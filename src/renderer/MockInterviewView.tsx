@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { JobFolderSummary } from "../shared/schemas";
 import { MOCK_MODEL, type MockSession, type MockTurn } from "../shared/mock-interview";
+import type { MockReview } from "../shared/mock-review";
 import { LiveCall, MicSource, RecordedSource } from "./mock/live-call";
 import { PageHead } from "./BentoPrimitives";
 
@@ -23,11 +24,15 @@ export function MockInterviewView({ jobs, onToast, onOpenFile }: { jobs: JobFold
   const [muted, setMuted] = useState(false);
   const [problem, setProblem] = useState("");
   const [mocks, setMocks] = useState<Array<{ file: string; session: MockSession }>>([]);
+  const [reviews, setReviews] = useState<Awaited<ReturnType<typeof window.sensei.mock.reviews>>>({});
   const call = useRef<LiveCall | null>(null);
   const captions = useRef<HTMLDivElement | null>(null);
 
-  const loadMocks = () => void window.sensei.mock.list().then(setMocks).catch(() => setMocks([]));
-  useEffect(loadMocks, []);
+  const loadMocks = () => {
+    void window.sensei.mock.list().then(setMocks).catch(() => setMocks([]));
+    void window.sensei.mock.reviews().then(setReviews).catch(() => setReviews({}));
+  };
+  useEffect(() => { loadMocks(); return window.sensei.mock.onChanged(loadMocks); }, []);
   useEffect(() => {
     setRounds([]);
     setRoundId("");
@@ -128,7 +133,43 @@ export function MockInterviewView({ jobs, onToast, onOpenFile }: { jobs: JobFold
       <ul>{mocks.map(({ file, session }) => <li key={file}>
         <button className="btn-link" onClick={() => onOpenFile(`debrief/mocks/${file.replace(/\.json$/, ".md")}`)}>{[session.company, session.roundLabel].filter(Boolean).join(" · ")}</button>
         <span className="muted">{new Date(session.startedAt).toLocaleDateString([], { month: "short", day: "numeric" })} · {Math.max(1, Math.round((Date.parse(session.endedAt) - Date.parse(session.startedAt)) / 60_000))} min · {ENDED[session.endedBy]}</span>
+        {reviews[file]?.state === "reviewing" && <span className="doc-state">Agy is reviewing…</span>}
+        {reviews[file]?.state === "failed" && <span className="inline-error">{reviews[file]!.message} <button className="btn-link" onClick={() => void window.sensei.mock.review(file)}>Try again</button></span>}
+        {reviews[file]?.review && <MockReviewView file={file} review={reviews[file]!.review!} onToast={onToast} />}
       </li>)}</ul>
     </section>}
   </section>;
+}
+
+/** Agy's review of one mock (#258): what to fix, progress since earlier mocks, each answer, and evidence to approve. */
+function MockReviewView({ file, review, onToast }: { file: string; review: MockReview; onToast: (message: string) => void }) {
+  const better = review.progress.filter((item) => item.status === "improved");
+  const still = review.progress.filter((item) => item.status !== "improved");
+  const open = review.evidence.filter((item) => item.status === "open");
+  async function decide(id: string, accept: boolean) {
+    try {
+      await window.sensei.mock.decideEvidence(file, id, accept);
+      onToast(accept ? "Added. Agy will put it in the matching career record." : "Won't suggest that again.");
+    } catch (reason) { onToast(errorText(reason)); }
+  }
+  return <details className="mock-review">
+    <summary>Review{open.length > 0 ? ` · ${open.length} to approve` : ""}</summary>
+    <h3>Top fixes</h3>
+    <ol>{review.overall.topFixes.map((fix) => <li key={fix}>{fix}</li>)}</ol>
+    {better.length > 0 && <><h3>Getting better at</h3><ul>{better.map((item) => <li key={item.item}>{item.item}{item.quote && <q>{item.quote}</q>}</li>)}</ul></>}
+    {still.length > 0 && <><h3>Still working on</h3><ul>{still.map((item) => <li key={item.item}>{item.item}{item.status === "worse" ? " (slipped)" : ""}</li>)}</ul></>}
+    {open.length > 0 && <><h3>Add to your evidence?</h3><ul className="mock-evidence">{open.map((item) => <li key={item.id}>
+      <p>{item.fact}</p><q>{item.quote}</q>
+      <div className="mock-evidence-actions"><button className="btn-quiet btn-small" onClick={() => void decide(item.id, true)}>Accept</button><button className="btn-link" onClick={() => void decide(item.id, false)}>Decline</button></div>
+    </li>)}</ul></>}
+    <h3>Each answer</h3>
+    <ul className="mock-answers">{review.answers.map((answer, index) => <li key={index}>
+      <strong>{answer.question}</strong>
+      <p><span>Worked:</span> {answer.worked}</p>
+      <p><span>Improve:</span> {answer.improve}{answer.betterStory ? ` Try ${answer.betterStory}.` : ""}</p>
+      {answer.missedKeywords.length > 0 && <p><span>Could name:</span> {answer.missedKeywords.join(", ")}</p>}
+      <p className="muted">{answer.delivery}</p>
+    </li>)}</ul>
+    {review.overall.etiquette.length > 0 && <><h3>Etiquette</h3><ul>{review.overall.etiquette.map((note) => <li key={note}>{note}</li>)}</ul></>}
+  </details>;
 }

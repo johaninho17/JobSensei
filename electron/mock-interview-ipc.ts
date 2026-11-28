@@ -2,10 +2,14 @@
 // Main holds the Gemini key and mints a single-use token locked to the model and session config; the renderer opens
 // the live session with that token, so the key never reaches the page.
 import { app, ipcMain, systemPreferences } from "electron";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir, stat } from "node:fs/promises";
+import { join } from "node:path";
 import type { FeatureContext } from "./feature-context";
 import { MOCK_API_VERSION, MOCK_MODEL, buildSystemInstruction, mockLiveConfig, type MockSessionStart } from "../src/shared/mock-interview";
 import { buildMockBrief, listMocks, mockRounds, saveMock } from "./mock-interview";
+import { decideEvidence, MOCK_REVIEW_JSON_SCHEMA, readReview, reviewMock, unreviewedMocks } from "./mock-review";
+import { headlessAgy } from "./question-agent";
+import { resolveAgyExecutable } from "./terminal";
 
 import { hasStoredGeminiKey, readGeminiKey, removeGeminiKey, saveGeminiKey } from "./gemini-key";
 
@@ -46,6 +50,30 @@ export function geminiErrorMessage(error: unknown): string {
 type StartInput = { jobId?: unknown; roundId?: unknown; instructions?: unknown; systemInstruction?: unknown };
 
 export function registerMockInterviewIpc(ctx: FeatureContext): void {
+  const changed = () => ctx.mainWindow()?.webContents.send("mock:changed");
+  const reviewing = new Set<string>();
+  const failed = new Map<string, string>();
+  // Agy reviews a saved mock in the background (U44: leaving the page doesn't stop it).
+  const review = (file: string) => {
+    if (reviewing.has(file)) return;
+    const agyPath = resolveAgyExecutable();
+    if (!agyPath) { failed.set(file, "Agy isn't available, so the mock wasn't reviewed."); changed(); return; }
+    reviewing.add(file);
+    failed.delete(file);
+    changed();
+    void (async () => {
+      try {
+        const workspace = ctx.requireWorkspace();
+        await reviewMock(workspace, file, headlessAgy({ agyPath, agyHome: await ctx.agyHomeFor(workspace), cwd: workspace, timeoutSeconds: 300, jsonSchema: MOCK_REVIEW_JSON_SCHEMA }));
+      } catch (error) {
+        console.error("Mock review failed:", error);
+        failed.set(file, "The review didn't finish. Try again.");
+      } finally {
+        reviewing.delete(file);
+        changed();
+      }
+    })();
+  };
   // The interviewer's brief is built here from the job's workspace; the page only names the job, round, and its extra
   // instructions. A raw instruction is accepted in development only (the recorded-answer test hook).
   ipcMain.handle("mock:start", async (_event, input: StartInput) => {
@@ -68,7 +96,25 @@ export function registerMockInterviewIpc(ctx: FeatureContext): void {
     const file = await saveMock(ctx.requireWorkspace(), session);
     // The transcript is a new practice recording: the Interviews badge and "Learn from new recordings" pick it up.
     ctx.mainWindow()?.webContents.send("workspace:changed", ["debrief/mocks"]);
+    review(file);
     return file;
+  });
+  // Each mock with its review, or whether one is running or failed.
+  ipcMain.handle("mock:reviews", async () => {
+    const workspace = ctx.requireWorkspace();
+    const waiting = new Set(await unreviewedMocks(workspace));
+    const out: Record<string, { review: Awaited<ReturnType<typeof readReview>>; state: "done" | "reviewing" | "failed" | "waiting"; message: string | null }> = {};
+    for (const { file } of await listMocks(workspace)) {
+      out[file] = { review: waiting.has(file) ? null : await readReview(workspace, file), state: reviewing.has(file) ? "reviewing" : failed.has(file) ? "failed" : waiting.has(file) ? "waiting" : "done", message: failed.get(file) ?? null };
+    }
+    return out;
+  });
+  ipcMain.handle("mock:review", async (_event, file: unknown) => { review(String(file)); });
+  ipcMain.handle("mock:decide-evidence", async (_event, file: unknown, id: unknown, accept: unknown) => {
+    const result = await decideEvidence(ctx.requireWorkspace(), String(file), String(id), accept === true);
+    if (result.queued) void import("./profile-questions-ipc.js").then((module) => module.requestAnswerFiling()).catch(() => undefined);
+    changed();
+    return result;
   });
   ipcMain.handle("mock:key-status", async () => ({ saved: await hasStoredGeminiKey(), usable: Boolean(await readGeminiKey()) }));
   // A key is checked by minting one session token before it is saved, so a wrong key fails here, not mid-interview.
@@ -85,11 +131,12 @@ export function registerMockInterviewIpc(ctx: FeatureContext): void {
     if (process.platform !== "darwin") return true;
     return systemPreferences.getMediaAccessStatus("microphone") === "granted" || systemPreferences.askForMediaAccess("microphone");
   });
-  // Development only: a WAV file stands in for the microphone, so the whole flow can be checked without speaking.
+  // Development only: WAV answers stand in for the microphone, so the whole flow can be checked without speaking.
+  // A folder of WAV files gives a different answer per question, in name order.
   ipcMain.handle("mock:dev-audio", async () => {
-    const file = process.env.JOBSENSEI_MOCK_AUDIO_FILE;
-    if (app.isPackaged || !file) return null;
-    const wav = await readFile(file);
-    return new Uint8Array(wav.subarray(44));
+    const path = process.env.JOBSENSEI_MOCK_AUDIO_FILE;
+    if (app.isPackaged || !path) return null;
+    const files = (await stat(path)).isDirectory() ? (await readdir(path)).filter((name) => name.endsWith(".wav")).sort().map((name) => join(path, name)) : [path];
+    return Promise.all(files.map(async (file) => new Uint8Array((await readFile(file)).subarray(44))));
   });
 }

@@ -1463,8 +1463,14 @@ export interface SenseiApi {
     list(): Promise<Array<{ file: string; session: import("./mock-interview").MockSession }>>;
     /** Saves a finished (or stopped) mock to debrief/mocks; returns the JSON's file name. */
     save(session: import("./mock-interview").MockSession): Promise<string>;
-    /** Development only: a recorded answer (16 kHz PCM) used in place of the mic, or null. */
-    devAudio(): Promise<Uint8Array | null>;
+    /** Each saved mock's review (by file), or whether it is still running or failed. */
+    reviews(): Promise<Record<string, { review: import("./mock-review").MockReview | null; state: "done" | "reviewing" | "failed" | "waiting"; message: string | null }>>;
+    review(file: string): Promise<void>;
+    /** Accept files the fact through answer filing (update first); decline is remembered. */
+    decideEvidence(file: string, id: string, accept: boolean): Promise<{ queued: boolean }>;
+    onChanged(callback: () => void): () => void;
+    /** Development only: recorded answers (16 kHz PCM) used in place of the mic, one per question, or null. */
+    devAudio(): Promise<Uint8Array[] | null>;
     /** Whether a key is saved (and whether one can be used); the key itself never comes back to the page. */
     keyStatus(): Promise<{ saved: boolean; usable: boolean }>;
     setKey(key: string): Promise<{ saved: boolean; usable: boolean }>;
