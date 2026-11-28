@@ -1459,7 +1459,11 @@ export interface SenseiApi {
   mock: {
     /** Builds the interviewer brief for the job and round in main and mints the session token. */
     start(input: { jobId: string; roundId: string; instructions: string } | { systemInstruction: string }): Promise<import("./mock-interview").MockSessionStart>;
-    rounds(jobId: string): Promise<Array<{ id: string; label: string }>>;
+    /** Every stage; `prepared` says whether a question bank will be sent. */
+    rounds(jobId: string): Promise<Array<{ id: string; label: string; prepared: boolean }>>;
+    prep(jobId: string, roundId: string): Promise<{ research: string | null; prep: string | null; questions: string | null }>;
+    /** Moves a mock, its transcript, and its review to the Trash. */
+    remove(file: string): Promise<void>;
     list(): Promise<Array<{ file: string; session: import("./mock-interview").MockSession }>>;
     /** Saves a finished (or stopped) mock to debrief/mocks; returns the JSON's file name. */
     save(session: import("./mock-interview").MockSession): Promise<string>;

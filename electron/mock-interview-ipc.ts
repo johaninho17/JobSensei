@@ -1,12 +1,12 @@
 // Mock interview IPC (#255). Loaded only when the edition has `features.mockInterview` (src/shared/edition.ts).
 // Main holds the Gemini key and mints a single-use token locked to the model and session config; the renderer opens
 // the live session with that token, so the key never reaches the page.
-import { app, ipcMain, systemPreferences } from "electron";
+import { app, ipcMain, shell, systemPreferences } from "electron";
 import { readFile, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import type { FeatureContext } from "./feature-context";
 import { MOCK_API_VERSION, MOCK_MODEL, buildSystemInstruction, mockLiveConfig, type MockSessionStart } from "../src/shared/mock-interview";
-import { buildMockBrief, listMocks, mockRounds, saveMock } from "./mock-interview";
+import { buildMockBrief, deleteMock, listMocks, mockPrep, mockRounds, saveMock } from "./mock-interview";
 import { decideEvidence, MOCK_REVIEW_JSON_SCHEMA, readReview, reviewMock, unreviewedMocks } from "./mock-review";
 import { headlessAgy } from "./question-agent";
 import { resolveAgyExecutable } from "./terminal";
@@ -92,6 +92,12 @@ export function registerMockInterviewIpc(ctx: FeatureContext): void {
   });
   ipcMain.handle("mock:rounds", async (_event, jobId: unknown) => mockRounds(ctx.requireWorkspace(), String(jobId)));
   ipcMain.handle("mock:list", async () => listMocks(ctx.requireWorkspace()));
+  ipcMain.handle("mock:prep", async (_event, jobId: unknown, roundId: unknown) => mockPrep(ctx.requireWorkspace(), String(jobId), String(roundId)));
+  ipcMain.handle("mock:delete", async (_event, file: unknown) => {
+    await deleteMock(ctx.requireWorkspace(), String(file), (path) => shell.trashItem(path));
+    ctx.mainWindow()?.webContents.send("workspace:changed", ["debrief/mocks"]);
+    changed();
+  });
   ipcMain.handle("mock:save", async (_event, session: unknown) => {
     const file = await saveMock(ctx.requireWorkspace(), session);
     // The transcript is a new practice recording: the Interviews badge and "Learn from new recordings" pick it up.

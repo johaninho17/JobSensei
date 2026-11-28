@@ -73,6 +73,8 @@ export class RecordedSource implements AudioSource {
 
 export type LiveCallEvents = {
   onTurns(turns: MockTurn[]): void;
+  /** What the candidate is saying right now, before the final transcript (live captions, #263). */
+  onDraft?(text: string): void;
   onState(state: "connecting" | "live" | "ended"): void;
   onEnd(result: { reason: MockEndReason; turns: MockTurn[]; message: string | null; startedAt: string; endedAt: string }): void;
 };
@@ -95,6 +97,8 @@ export class LiveCall {
   private turnClosed = false;
   /** When the interviewer's audio last finished: an answer is timed from here (transcripts arrive in a burst at its end). */
   private interviewerDoneAt: string | null = null;
+  /** The interviewer called end_interview: hang up once its last words (and their transcripts) are in. */
+  private endRequested = false;
   private startedAt = new Date().toISOString();
 
   constructor(private readonly source: AudioSource, private readonly events: LiveCallEvents, private readonly limits = { nudgeAtMs: MOCK_NUDGE_AT_MS, hardStopMs: MOCK_HARD_STOP_MS }) {}
@@ -145,17 +149,21 @@ export class LiveCall {
     const content = message.serverContent;
     for (const part of content?.modelTurn?.parts ?? []) if (part.inlineData?.data && part.inlineData.mimeType?.startsWith("audio/")) this.play(base64ToBytes(part.inlineData.data));
     if (content?.outputTranscription?.text) this.append("interviewer", content.outputTranscription.text);
-    if (content?.inputTranscription?.text) this.append("candidate", content.inputTranscription.text);
+    if (content?.interimInputTranscription?.text) this.draft(content.interimInputTranscription.text);
+    if (content?.inputTranscription?.text) { this.append("candidate", content.inputTranscription.text); this.draft(null); }
+    if (content?.outputTranscription?.text) this.draft(null);
     if (content?.interrupted) this.flush();
     if (content?.turnComplete) this.turnClosed = true;
+    if (content?.turnComplete && this.endRequested) void this.drained().then(() => this.finish("gemini"));
     if (content?.turnComplete) void this.drained().then(() => { this.interviewerDoneAt = new Date().toISOString(); this.source.interviewerDone?.(); });
     if (message.sessionResumptionUpdate?.resumable && message.sessionResumptionUpdate.newHandle) this.handle = message.sessionResumptionUpdate.newHandle;
     if (message.goAway) void this.resume();
     for (const call of message.toolCall?.functionCalls ?? []) {
       if (call.name !== END_INTERVIEW_TOOL) continue;
       this.session?.sendToolResponse({ functionResponses: [{ id: call.id, name: call.name, response: { ok: true } }] });
-      // Let the closing line finish playing before hanging up.
-      void this.drained().then(() => new Promise((resolve) => setTimeout(resolve, 600))).then(() => this.finish("gemini"));
+      // Hang up after the closing line has played and its transcript has arrived (the turn's end), or after 5 s.
+      this.endRequested = true;
+      window.setTimeout(() => void this.drained().then(() => this.finish("gemini")), 5000);
     }
   }
 
@@ -172,6 +180,14 @@ export class LiveCall {
     } finally {
       this.reconnecting = false;
     }
+  }
+
+  private draftText = "";
+  /** Interim text can arrive as the whole sentence so far or as pieces; either way the caption shows the sentence so far. */
+  private draft(text: string | null) {
+    if (text === null) { if (this.draftText) { this.draftText = ""; this.events.onDraft?.(""); } return; }
+    this.draftText = text.startsWith(this.draftText.slice(0, 12)) && text.length >= this.draftText.length ? text : `${this.draftText}${text}`;
+    this.events.onDraft?.(this.draftText.trim());
   }
 
   private append(speaker: MockTurn["speaker"], text: string) {
@@ -214,6 +230,8 @@ export class LiveCall {
   private finish(reason: MockEndReason, message: string | null = null) {
     if (this.ended) return;
     this.ended = true;
+    // Words still only in the live caption (the call ended before their final transcript) are kept.
+    if (this.draftText.trim()) { this.append("candidate", this.draftText); this.draftText = ""; }
     this.timers.forEach((timer) => window.clearTimeout(timer));
     this.source.stop();
     try { this.session?.close(); } catch { /* already closed */ }

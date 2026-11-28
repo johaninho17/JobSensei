@@ -7,6 +7,8 @@ import { MOCK_MODEL, type MockSession, type MockTurn } from "../shared/mock-inte
 import type { MockReview } from "../shared/mock-review";
 import { LiveCall, MicSource, RecordedSource } from "./mock/live-call";
 import { PageHead } from "./BentoPrimitives";
+import { askConfirm } from "./confirm";
+import { markdownHtml, sanitizeHtml } from "./markdown";
 
 const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason)).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
 const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor((ms % 60_000) / 1000)).padStart(2, "0")}`;
@@ -14,11 +16,14 @@ const ENDED: Record<MockSession["endedBy"], string> = { gemini: "Completed", use
 
 export function MockInterviewView({ jobs, onToast, onOpenFile }: { jobs: JobFolderSummary[]; onToast: (message: string) => void; onOpenFile: (path: string) => void }) {
   const [jobId, setJobId] = useState(jobs[0]?.id ?? "");
-  const [rounds, setRounds] = useState<Array<{ id: string; label: string }>>([]);
+  const [rounds, setRounds] = useState<Array<{ id: string; label: string; prepared: boolean }>>([]);
   const [roundId, setRoundId] = useState("");
   const [instructions, setInstructions] = useState("");
   const [phase, setPhase] = useState<"setup" | "connecting" | "live" | "saving">("setup");
   const [turns, setTurns] = useState<MockTurn[]>([]);
+  const [draft, setDraft] = useState("");
+  const [showCaptions, setShowCaptions] = useState(() => { try { return window.localStorage.getItem("sensei-mock-captions") !== "off"; } catch { return true; } });
+  const [prepOpen, setPrepOpen] = useState(false);
   const [startedAt, setStartedAt] = useState(0);
   const [now, setNow] = useState(Date.now());
   const [muted, setMuted] = useState(false);
@@ -44,12 +49,18 @@ export function MockInterviewView({ jobs, onToast, onOpenFile }: { jobs: JobFold
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, [phase]);
-  useEffect(() => { captions.current?.scrollTo({ top: captions.current.scrollHeight }); }, [turns]);
+  useEffect(() => { captions.current?.scrollTo({ top: captions.current.scrollHeight }); }, [turns, draft]);
   // Leaving the page ends the call and still saves it.
   useEffect(() => () => call.current?.end(), []);
 
   const job = jobs.find((candidate) => candidate.id === jobId);
   const round = rounds.find((candidate) => candidate.id === roundId);
+
+  async function removeMock(file: string) {
+    if (!(await askConfirm({ title: "Delete this mock?", body: "It moves to the Trash with its review.", confirmLabel: "Move to Trash", danger: true }))) return;
+    try { await window.sensei.mock.remove(file); onToast("Mock moved to the Trash."); loadMocks(); }
+    catch (reason) { onToast(errorText(reason)); }
+  }
 
   async function start() {
     setProblem("");
@@ -64,6 +75,7 @@ export function MockInterviewView({ jobs, onToast, onOpenFile }: { jobs: JobFold
       const session = await window.sensei.mock.start({ jobId, roundId, instructions });
       const live = new LiveCall(recorded ? new RecordedSource(recorded) : new MicSource(), {
         onTurns: setTurns,
+        onDraft: setDraft,
         onState: (state) => { if (state === "live") { setStartedAt(Date.now()); setPhase("live"); } },
         onEnd: (result) => void finish(result),
       });
@@ -78,6 +90,7 @@ export function MockInterviewView({ jobs, onToast, onOpenFile }: { jobs: JobFold
 
   async function finish(result: { reason: MockSession["endedBy"]; turns: MockTurn[]; message: string | null; startedAt: string; endedAt: string }) {
     call.current = null;
+    setDraft("");
     setPhase("saving");
     if (result.message) setProblem(result.reason === "quota" ? "Gemini's free-tier limit was reached. What you said so far is saved." : `The call stopped: ${result.message}`);
     try {
@@ -96,8 +109,9 @@ export function MockInterviewView({ jobs, onToast, onOpenFile }: { jobs: JobFold
     }
   }
 
-  return <section className="jobs-home mock-page">
+  return <section className={`jobs-home mock-page${prepOpen ? " has-prep" : ""}`}>
     <PageHead title="Mock interview" />
+    {prepOpen && jobId && roundId && <MockPrepPanel jobId={jobId} roundId={roundId} onClose={() => setPrepOpen(false)} />}
     {phase === "setup" || phase === "saving" ? <section className="context-block mock-setup" aria-label="Start a mock interview">
       {!jobs.length ? <p className="muted">Jobs you are interviewing for appear here.</p> : <>
         <div className="mock-pickers">
@@ -105,14 +119,16 @@ export function MockInterviewView({ jobs, onToast, onOpenFile }: { jobs: JobFold
             {jobs.map((candidate) => <option key={candidate.id} value={candidate.id}>{[candidate.company, candidate.title].filter(Boolean).join(", ") || candidate.name}</option>)}
           </select></label>
           <label className="search-field"><span>Round</span><select value={roundId} onChange={(event) => setRoundId(event.target.value)} disabled={!rounds.length}>
-            {rounds.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.label}</option>)}
+            {rounds.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.label}{candidate.prepared ? " · prep ready" : ""}</option>)}
           </select></label>
         </div>
+        {round && !round.prepared && <p className="muted mock-note">No question bank for this round yet: the interviewer writes its own questions.</p>}
         <label className="search-field mock-instructions"><span>Your instructions (optional)</span>
           <textarea rows={3} value={instructions} onChange={(event) => setInstructions(event.target.value)} placeholder="e.g. Push me on SQL. Be a tough interviewer." />
         </label>
         <div className="mock-actions">
           <button className="btn-primary" disabled={!jobId || !roundId || phase === "saving"} onClick={() => void start()}>{phase === "saving" ? "Saving…" : "Start mock"}</button>
+          <button className="btn-quiet" aria-pressed={prepOpen} disabled={!jobId || !roundId} onClick={() => setPrepOpen(!prepOpen)}>{prepOpen ? "Hide prep" : "Prep"}</button>
         </div>
       </>}
       {problem && <p className="inline-error" role="alert">{problem}</p>}
@@ -122,16 +138,20 @@ export function MockInterviewView({ jobs, onToast, onOpenFile }: { jobs: JobFold
         <strong>{[job?.company, round?.label].filter(Boolean).join(" · ")}</strong>
         <span className="mock-timer" aria-label="Elapsed time">{phase === "live" ? clock(now - startedAt) : "Connecting…"}</span>
         <button className="btn-quiet btn-small" aria-pressed={muted} disabled={phase !== "live"} onClick={() => { setMuted(!muted); call.current?.setMuted(!muted); }}>{muted ? "Unmute" : "Mute"}</button>
+        <button className="btn-quiet btn-small" aria-pressed={showCaptions} onClick={() => { const next = !showCaptions; setShowCaptions(next); try { window.localStorage.setItem("sensei-mock-captions", next ? "on" : "off"); } catch { /* this session only */ } }}>{showCaptions ? "Hide captions" : "Captions"}</button>
+        <button className="btn-quiet btn-small" aria-pressed={prepOpen} onClick={() => setPrepOpen(!prepOpen)}>{prepOpen ? "Hide prep" : "Prep"}</button>
         <button className="btn-quiet btn-small" onClick={() => call.current?.end()}>End</button>
       </div>
-      <div className="mock-captions" ref={captions} aria-live="polite">
+      {showCaptions && <div className="mock-captions" ref={captions} aria-live="polite">
         {turns.map((turn, index) => <p key={index} className={`mock-turn is-${turn.speaker}`}><span>{turn.speaker === "interviewer" ? "Interviewer" : "You"}</span>{turn.text}</p>)}
-      </div>
+        {draft && <p className="mock-turn is-candidate is-draft"><span>You</span>{draft}</p>}
+      </div>}
     </section>}
     {mocks.length > 0 && <section className="context-block mock-history" aria-labelledby="mock-history-title">
       <h2 id="mock-history-title">Past mocks</h2>
       <ul>{mocks.map(({ file, session }) => <li key={file}>
         <button className="btn-link" onClick={() => onOpenFile(`debrief/mocks/${file.replace(/\.json$/, ".md")}`)}>{[session.company, session.roundLabel].filter(Boolean).join(" · ")}</button>
+        <button className="btn-link mock-delete" onClick={() => void removeMock(file)}>Delete</button>
         <span className="muted">{new Date(session.startedAt).toLocaleDateString([], { month: "short", day: "numeric" })} · {Math.max(1, Math.round((Date.parse(session.endedAt) - Date.parse(session.startedAt)) / 60_000))} min · {ENDED[session.endedBy]}</span>
         {reviews[file]?.state === "reviewing" && <span className="doc-state">Agy is reviewing…</span>}
         {reviews[file]?.state === "failed" && <span className="inline-error">{reviews[file]!.message} <button className="btn-link" onClick={() => void window.sensei.mock.review(file)}>Try again</button></span>}
@@ -172,4 +192,20 @@ function MockReviewView({ file, review, onToast }: { file: string; review: MockR
     </li>)}</ul>
     {review.overall.etiquette.length > 0 && <><h3>Etiquette</h3><ul>{review.overall.etiquette.map((note) => <li key={note}>{note}</li>)}</ul></>}
   </details>;
+}
+
+/** The round's prep beside the mock (#263): prep notes, company research, and the question bank, closed by default. */
+function MockPrepPanel({ jobId, roundId, onClose }: { jobId: string; roundId: string; onClose: () => void }) {
+  const [prep, setPrep] = useState<{ research: string | null; prep: string | null; questions: string | null } | null>(null);
+  const [tab, setTab] = useState<"prep" | "research" | "questions">("prep");
+  useEffect(() => { setPrep(null); void window.sensei.mock.prep(jobId, roundId).then(setPrep).catch(() => setPrep({ research: null, prep: null, questions: null })); }, [jobId, roundId]);
+  const tabs = ([["prep", "Prep"], ["questions", "Questions"], ["research", "Research"]] as const).filter(([id]) => prep?.[id]);
+  const shown = prep?.[tab] ?? prep?.[tabs[0]?.[0] ?? "prep"] ?? null;
+  return <aside className="mock-prep" aria-label="Interview prep">
+    <div className="mock-prep-head">
+      <div className="mock-prep-tabs" role="tablist">{tabs.map(([id, label]) => <button key={id} role="tab" aria-selected={tab === id || (!prep?.[tab] && tabs[0]?.[0] === id)} onClick={() => setTab(id)}>{label}</button>)}</div>
+      <button className="btn-link" onClick={onClose}>Close</button>
+    </div>
+    {!prep ? <p className="muted">Loading…</p> : shown ? <article className="iv-markdown" dangerouslySetInnerHTML={{ __html: sanitizeHtml(markdownHtml(shown, [], { readable: true })) }} /> : <p className="muted">No prep for this round yet.</p>}
+  </aside>;
 }
