@@ -49,6 +49,10 @@ const api: SenseiApi = {
     remove: (id) => ipcRenderer.invoke("profile-questions:remove", id),
     onChanged: (callback) => { const listener = () => callback(); ipcRenderer.on("profile-questions:changed", listener); return () => ipcRenderer.removeListener("profile-questions:changed", listener); },
   },
+  mock: {
+    start: (systemInstruction) => ipcRenderer.invoke("mock:start", systemInstruction),
+    devAudio: () => ipcRenderer.invoke("mock:dev-audio"),
+  },
   // Recruiter Edition only (registered when the edition has candidates).
   candidates: {
     state: () => ipcRenderer.invoke("candidates:state"),

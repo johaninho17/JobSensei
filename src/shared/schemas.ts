@@ -1455,6 +1455,12 @@ export interface SenseiApi {
     remove(id: string): Promise<void>;
     onChanged(callback: () => void): () => void;
   };
+  /** Mock interviews (#255): main mints a single-use Gemini Live token locked to the session config. */
+  mock: {
+    start(systemInstruction: string): Promise<import("./mock-interview").MockSessionStart>;
+    /** Development only: a recorded answer (16 kHz PCM) used in place of the mic, or null. */
+    devAudio(): Promise<Uint8Array | null>;
+  };
   /** Job Search: settings, the inbox of found postings, and the search run (Agy finds links; the app checks them). */
   jobSearch: {
     get(): Promise<{ settings: JobSearchSettings; state: JobSearchState; status: SearchStatus }>;
