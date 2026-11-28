@@ -111,7 +111,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   // Favorites fold like the Jobs views; a remembered choice wins, otherwise more than 3 starts folded (U89).
   const [favoritesOpenPick, setFavoritesOpenPick] = useState<boolean | null>(() => { try { const value = window.localStorage.getItem("sensei-side-favorites"); return value === null ? null : value === "open"; } catch { return null; } });
   const [sideJobsOpen, setSideJobsOpen] = useState(() => { try { return window.localStorage.getItem("sensei-side-jobs") !== "closed"; } catch { return true; } });
-  const [sideInterviewsOpen, setSideInterviewsOpen] = useState(() => { try { return window.localStorage.getItem("sensei-side-interviews") === "open"; } catch { return false; } });
+  const [sideInterviewsOpen, setSideInterviewsOpen] = useState(() => { try { return window.localStorage.getItem("sensei-side-interviews") !== "closed"; } catch { return true; } });
   const toggleSideInterviews = () => setSideInterviewsOpen((open) => { try { window.localStorage.setItem("sensei-side-interviews", open ? "closed" : "open"); } catch { /* stays for this session */ } return !open; });
   const toggleSideJobs = () => setSideJobsOpen((open) => { try { window.localStorage.setItem("sensei-side-jobs", open ? "closed" : "open"); } catch { /* stays for this session */ } return !open; });
   const [update, setUpdate] = useState<{ version: string; url: string } | null>(null);
