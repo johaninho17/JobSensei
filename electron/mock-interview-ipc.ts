@@ -1,15 +1,16 @@
 // Mock interview IPC (#255). Loaded only when the edition has `features.mockInterview` (src/shared/edition.ts).
 // Main holds the Gemini key and mints a single-use token locked to the model and session config; the renderer opens
 // the live session with that token, so the key never reaches the page.
-import { app, ipcMain } from "electron";
+import { app, ipcMain, systemPreferences } from "electron";
 import { readFile } from "node:fs/promises";
 import type { FeatureContext } from "./feature-context";
 import { MOCK_API_VERSION, MOCK_MODEL, mockLiveConfig, type MockSessionStart } from "../src/shared/mock-interview";
 
-/** The key: Settings stores it from #256; until then a developer sets GEMINI_API_KEY in the shell (never in a file in the repo). */
+import { hasStoredGeminiKey, readGeminiKey, removeGeminiKey, saveGeminiKey } from "./gemini-key";
+
 async function geminiKey(): Promise<string> {
-  const key = process.env.GEMINI_API_KEY?.trim();
-  if (!key) throw new Error("Add your Gemini API key first.");
+  const key = await readGeminiKey();
+  if (!key) throw new Error("Add your Gemini API key in Settings → Interview first.");
   return key;
 }
 
@@ -48,6 +49,21 @@ export function registerMockInterviewIpc(_ctx: FeatureContext): void {
     } catch (error) {
       throw new Error(geminiErrorMessage(error));
     }
+  });
+  ipcMain.handle("mock:key-status", async () => ({ saved: await hasStoredGeminiKey(), usable: Boolean(await readGeminiKey()) }));
+  // A key is checked by minting one session token before it is saved, so a wrong key fails here, not mid-interview.
+  ipcMain.handle("mock:set-key", async (_event, key: unknown) => {
+    const value = typeof key === "string" ? key.trim() : "";
+    if (value.length < 20) throw new Error("That doesn't look like a Gemini API key.");
+    try { await mintMockSession(value, "Key check."); } catch (error) { throw new Error(geminiErrorMessage(error)); }
+    await saveGeminiKey(value);
+    return { saved: true, usable: true };
+  });
+  ipcMain.handle("mock:clear-key", async () => { await removeGeminiKey(); return { saved: false, usable: Boolean(await readGeminiKey()) }; });
+  // macOS asks once for the microphone; Windows answers in the page (getUserMedia) and the page explains a refusal.
+  ipcMain.handle("mock:prepare-mic", async () => {
+    if (process.platform !== "darwin") return true;
+    return systemPreferences.getMediaAccessStatus("microphone") === "granted" || systemPreferences.askForMediaAccess("microphone");
   });
   // Development only: a WAV file stands in for the microphone, so the whole flow can be checked without speaking.
   ipcMain.handle("mock:dev-audio", async () => {

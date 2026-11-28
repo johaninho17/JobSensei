@@ -1325,3 +1325,8 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .settings-preset-line { margin: var(--space-2) 0 0; color: var(--muted); font-size: var(--fs-13); }
 .settings-group-title .info-tip, .settings-group-title button { vertical-align: middle; }
 .settings-group-title { display: flex; align-items: center; gap: var(--space-2); }
+
+/* Settings → Mock interviews (#256): the key field and its button on one row. */
+.gemini-key-row { display: flex; gap: var(--space-2); align-items: center; }
+.gemini-key-row input { flex: 1; min-width: 0; min-height: 32px; }
+.gemini-key-row .btn-link { font-size: var(--fs-13); }

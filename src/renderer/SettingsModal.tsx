@@ -2,6 +2,7 @@ import { logisticsUpdate, parseNames, readLogistics, readStoryFields, storyUpdat
 import { IdentityForm, LogisticsForm, PrivateNamesField, StoryFieldsForm, VoiceFileField, type IdentityValues } from "./ProfileFields";
 import { BackupSetting } from "./BackupSetting";
 import { BrowserSetting } from "./BrowserSetting";
+import { GeminiKeySetting } from "./GeminiKeySetting";
 import { PrivacyAndTerms } from "./Privacy";
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { EMPTY_INTERVIEW_LOGISTICS, type BulletBank, type BulletBankItem, type CandidateProfile, type InterviewLogistics, type Settings, type VoiceSettings } from "../shared/schemas";
@@ -524,6 +525,7 @@ export function SettingsModal({
                 <h3 className="settings-group-title" id="settings-interview-logistics">Interview logistics</h3>
                 <LogisticsForm values={logistics} onChange={setLogistics} />
               </div>
+              {FEATURES.mockInterview && <GeminiKeySetting />}
               <div className="settings-group">
                 <h3 className="settings-group-title" id="settings-story-bank">Story bank <InfoTip label="About story bank"><p>
                   6–8 true stories every interview round picks from. Agy builds it the first time you prepare an interview; you edit the file directly.

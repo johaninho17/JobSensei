@@ -1460,6 +1460,12 @@ export interface SenseiApi {
     start(systemInstruction: string): Promise<import("./mock-interview").MockSessionStart>;
     /** Development only: a recorded answer (16 kHz PCM) used in place of the mic, or null. */
     devAudio(): Promise<Uint8Array | null>;
+    /** Whether a key is saved (and whether one can be used); the key itself never comes back to the page. */
+    keyStatus(): Promise<{ saved: boolean; usable: boolean }>;
+    setKey(key: string): Promise<{ saved: boolean; usable: boolean }>;
+    clearKey(): Promise<{ saved: boolean; usable: boolean }>;
+    /** Asks macOS for the microphone once; true when it may be used. */
+    prepareMic(): Promise<boolean>;
   };
   /** Job Search: settings, the inbox of found postings, and the search run (Agy finds links; the app checks them). */
   jobSearch: {

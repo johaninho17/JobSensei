@@ -114,6 +114,7 @@ export const FEATURE_MODULES: Record<string, keyof Features> = {
   "profile-questions": "profileQuestions",
   "answer-filing": "profileQuestions",
   "mock-interview-ipc": "mockInterview",
+  "gemini-key": "mockInterview",
   "search-ipc": "jobSearch",
   "job-search": "jobSearch",
   "job-search-runner": "jobSearch",

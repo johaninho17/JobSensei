@@ -52,6 +52,10 @@ const api: SenseiApi = {
   mock: {
     start: (systemInstruction) => ipcRenderer.invoke("mock:start", systemInstruction),
     devAudio: () => ipcRenderer.invoke("mock:dev-audio"),
+    keyStatus: () => ipcRenderer.invoke("mock:key-status"),
+    setKey: (key) => ipcRenderer.invoke("mock:set-key", key),
+    clearKey: () => ipcRenderer.invoke("mock:clear-key"),
+    prepareMic: () => ipcRenderer.invoke("mock:prepare-mic"),
   },
   // Recruiter Edition only (registered when the edition has candidates).
   candidates: {
