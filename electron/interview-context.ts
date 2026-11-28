@@ -215,7 +215,8 @@ export async function companyResearchFor(workspace: string, jobId: string, compa
   return best && age !== null && age <= 60 ? { path: null, reuseFrom: best.path, reuseAgeDays: age } : { path: null, reuseFrom: null, reuseAgeDays: null };
 }
 
-export async function buildInterviewContext(workspacePath: string, jobId: string, stageInput: string, now = new Date()) {
+/** The interview context, read only: nothing is written (the mock interview's brief uses it, #257). */
+export async function interviewContextData(workspacePath: string, jobId: string, stageInput: string, now = new Date()) {
   if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(jobId)) throw new Error("Job identifier is invalid.");
   const workspace = resolve(workspacePath);
   const stage = normalizeInterviewStage(stageInput);
@@ -293,11 +294,17 @@ export async function buildInterviewContext(workspacePath: string, jobId: string
       outputFiles: [`${interviewsRoot}/${spec.roundId}/prep.json`, `${interviewsRoot}/${spec.roundId}/question_bank.json`, `${interviewsRoot}/company_research.json`],
     },
   };
+  return { workspace, interviewsRoot, roundId: spec.roundId, context };
+}
+
+/** Builds the interview context and writes it, with the round's start time, for the prep run (`npm run interview:context`). */
+export async function buildInterviewContext(workspacePath: string, jobId: string, stageInput: string, now = new Date()) {
+  const { workspace, interviewsRoot, roundId, context } = await interviewContextData(workspacePath, jobId, stageInput, now);
   const stateDir = assertInsideWorkspace(workspace, join(workspace, interviewsRoot, ".sensei"));
   await mkdir(stateDir, { recursive: true });
   const contextPath = `${interviewsRoot}/.sensei/interview_context.json`;
   await writeJsonAtomic(join(workspace, contextPath), context);
-  await writeJsonAtomic(join(stateDir, `run_timing_${spec.roundId}.json`), { startedAt: now.toISOString() });
+  await writeJsonAtomic(join(stateDir, `run_timing_${roundId}.json`), { startedAt: now.toISOString() });
   return { contextPath, context };
 }
 

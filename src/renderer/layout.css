@@ -1330,3 +1330,18 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .gemini-key-row { display: flex; gap: var(--space-2); align-items: center; }
 .gemini-key-row input { flex: 1; min-width: 0; min-height: 32px; }
 .gemini-key-row .btn-link { font-size: var(--fs-13); }
+
+/* Interviews → Mock Interview (#257): setup, the live call's captions, and past mocks. */
+.mock-pickers { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-3); }
+.mock-instructions { margin-top: var(--space-3); }
+.mock-instructions textarea { width: 100%; }
+.mock-actions { margin-top: var(--space-3); display: flex; gap: var(--space-2); }
+.mock-live-head { display: flex; align-items: center; gap: var(--space-3); }
+.mock-live-head strong { flex: 1; }
+.mock-timer { font-variant-numeric: tabular-nums; color: var(--muted); }
+.mock-captions { margin-top: var(--space-3); max-height: 52vh; overflow-y: auto; display: grid; gap: var(--space-2); }
+.mock-turn { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); background: var(--raised); font-size: var(--fs-15); }
+.mock-turn span { display: block; font-size: var(--fs-12); font-weight: 650; color: var(--muted); }
+.mock-turn.is-candidate { background: var(--brass-tint); }
+.mock-history ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2); }
+.mock-history li { display: flex; gap: var(--space-3); align-items: baseline; flex-wrap: wrap; }

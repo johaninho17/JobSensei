@@ -1457,7 +1457,12 @@ export interface SenseiApi {
   };
   /** Mock interviews (#255): main mints a single-use Gemini Live token locked to the session config. */
   mock: {
-    start(systemInstruction: string): Promise<import("./mock-interview").MockSessionStart>;
+    /** Builds the interviewer brief for the job and round in main and mints the session token. */
+    start(input: { jobId: string; roundId: string; instructions: string } | { systemInstruction: string }): Promise<import("./mock-interview").MockSessionStart>;
+    rounds(jobId: string): Promise<Array<{ id: string; label: string }>>;
+    list(): Promise<Array<{ file: string; session: import("./mock-interview").MockSession }>>;
+    /** Saves a finished (or stopped) mock to debrief/mocks; returns the JSON's file name. */
+    save(session: import("./mock-interview").MockSession): Promise<string>;
     /** Development only: a recorded answer (16 kHz PCM) used in place of the mic, or null. */
     devAudio(): Promise<Uint8Array | null>;
     /** Whether a key is saved (and whether one can be used); the key itself never comes back to the page. */

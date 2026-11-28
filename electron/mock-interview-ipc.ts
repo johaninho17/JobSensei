@@ -4,7 +4,8 @@
 import { app, ipcMain, systemPreferences } from "electron";
 import { readFile } from "node:fs/promises";
 import type { FeatureContext } from "./feature-context";
-import { MOCK_API_VERSION, MOCK_MODEL, mockLiveConfig, type MockSessionStart } from "../src/shared/mock-interview";
+import { MOCK_API_VERSION, MOCK_MODEL, buildSystemInstruction, mockLiveConfig, type MockSessionStart } from "../src/shared/mock-interview";
+import { buildMockBrief, listMocks, mockRounds, saveMock } from "./mock-interview";
 
 import { hasStoredGeminiKey, readGeminiKey, removeGeminiKey, saveGeminiKey } from "./gemini-key";
 
@@ -42,13 +43,32 @@ export function geminiErrorMessage(error: unknown): string {
   return `Gemini: ${text.replace(/^Error:\s*/, "").slice(0, 300)}`;
 }
 
-export function registerMockInterviewIpc(_ctx: FeatureContext): void {
-  ipcMain.handle("mock:start", async (_event, systemInstruction: unknown) => {
+type StartInput = { jobId?: unknown; roundId?: unknown; instructions?: unknown; systemInstruction?: unknown };
+
+export function registerMockInterviewIpc(ctx: FeatureContext): void {
+  // The interviewer's brief is built here from the job's workspace; the page only names the job, round, and its extra
+  // instructions. A raw instruction is accepted in development only (the recorded-answer test hook).
+  ipcMain.handle("mock:start", async (_event, input: StartInput) => {
+    let instruction: string;
+    if (!app.isPackaged && typeof input?.systemInstruction === "string") instruction = input.systemInstruction;
+    else {
+      if (typeof input?.jobId !== "string" || typeof input?.roundId !== "string") throw new Error("Pick a job and a round first.");
+      const brief = await buildMockBrief(ctx.requireWorkspace(), input.jobId, input.roundId);
+      instruction = buildSystemInstruction(brief, typeof input.instructions === "string" ? input.instructions.slice(0, 2000) : "");
+    }
     try {
-      return await mintMockSession(await geminiKey(), typeof systemInstruction === "string" ? systemInstruction : "");
+      return await mintMockSession(await geminiKey(), instruction);
     } catch (error) {
       throw new Error(geminiErrorMessage(error));
     }
+  });
+  ipcMain.handle("mock:rounds", async (_event, jobId: unknown) => mockRounds(ctx.requireWorkspace(), String(jobId)));
+  ipcMain.handle("mock:list", async () => listMocks(ctx.requireWorkspace()));
+  ipcMain.handle("mock:save", async (_event, session: unknown) => {
+    const file = await saveMock(ctx.requireWorkspace(), session);
+    // The transcript is a new practice recording: the Interviews badge and "Learn from new recordings" pick it up.
+    ctx.mainWindow()?.webContents.send("workspace:changed", ["debrief/mocks"]);
+    return file;
   });
   ipcMain.handle("mock:key-status", async () => ({ saved: await hasStoredGeminiKey(), usable: Boolean(await readGeminiKey()) }));
   // A key is checked by minting one session token before it is saved, so a wrong key fails here, not mid-interview.

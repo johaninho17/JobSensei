@@ -50,7 +50,10 @@ const api: SenseiApi = {
     onChanged: (callback) => { const listener = () => callback(); ipcRenderer.on("profile-questions:changed", listener); return () => ipcRenderer.removeListener("profile-questions:changed", listener); },
   },
   mock: {
-    start: (systemInstruction) => ipcRenderer.invoke("mock:start", systemInstruction),
+    start: (input) => ipcRenderer.invoke("mock:start", input),
+    rounds: (jobId) => ipcRenderer.invoke("mock:rounds", jobId),
+    list: () => ipcRenderer.invoke("mock:list"),
+    save: (session) => ipcRenderer.invoke("mock:save", session),
     devAudio: () => ipcRenderer.invoke("mock:dev-audio"),
     keyStatus: () => ipcRenderer.invoke("mock:key-status"),
     setKey: (key) => ipcRenderer.invoke("mock:set-key", key),
