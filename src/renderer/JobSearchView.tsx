@@ -2,13 +2,12 @@
 // Agy only finds links; the app opened, saved, and rated every posting shown here (electron/job-search.ts).
 import { FitRing, InfoTip, PageHead } from "./BentoPrimitives";
 import { askConfirm } from "./confirm";
-import { locationLine, normalLocation, workModeOf } from "../shared/posting-fields";
+import { focusLocation, locationLine, workModeOf } from "../shared/posting-fields";
 import { normalPayText } from "../shared/pay";
 import { useEffect, useMemo, useState } from "react";
 import {
   DEFAULT_JOB_SEARCH_SETTINGS, SEARCH_BOARDS, SEARCH_LEVELS, SKIPPED_BOARDS, WORK_SETUPS, DEFAULT_RANKING, effectiveFit, rankInbox, searchProgressText, type RankingWeights,
-  type InboxItem, type JobSearchSettings, type JobSearchState, type ScheduleInfo, type SearchRun, type SearchStatus, type WatchedSuggestion,
-} from "../shared/job-search";
+  type InboxItem, type JobSearchSettings, type JobSearchState, type ScheduleInfo, type SearchRun, type SearchStatus, type WatchedSuggestion, areasFor } from "../shared/job-search";
 import { SubTabs } from "./SubTabs";
 import { Section } from "./Section";
 import { draftFound, foundError, foundRowId, saveFound } from "./found-actions";
@@ -194,7 +193,7 @@ export function JobSearchView({ ranking = DEFAULT_RANKING, status, focusId, onQu
   function renderItem(item: InboxItem) {
     const isSelected = selected.has(item.id);
     // Every fact in one style (#210): place and setup on one line, pay through formatPay, no raw board text.
-    const facts = [locationLine(normalLocation(item.location), workModeOf(item.workSetup) ?? workModeOf(item.location)), normalPayText(item.pay), capital(item.level), item.postedAt ? `Posted ${item.postedAt}` : null, boardName(item.board)].filter(Boolean);
+    const facts = [locationLine(focusLocation(item.location, areasFor(settings?.locations ?? [])), workModeOf(item.workSetup) ?? workModeOf(item.location)), normalPayText(item.pay), capital(item.level), item.postedAt ? `Posted ${item.postedAt}` : null, boardName(item.board)].filter(Boolean);
     return <li key={item.id} id={foundRowId(item.id)} className={`find-row${isSelected ? " is-selected" : ""}${item.id === focusId ? " is-focused" : ""}`} onClick={selecting ? () => toggle(item.id) : undefined}>
       {selecting && <input type="checkbox" checked={isSelected} onChange={() => toggle(item.id)} onClick={(event) => event.stopPropagation()} aria-label={`Select ${item.company ?? ""} ${item.title ?? ""}`} />}
       <span className="find-fit" title={item.agyFit ? `Agy's light rating (quick fit ${item.fit.score.toFixed(1)}); the full rating runs when you draft` : "Quick fit: the app's own check of your files against the posting, not a full rating"}><FitRing rating={effectiveFit(item)} size={40} />{item.agyFit && <small className="fit-badge-source">Agy</small>}</span>
