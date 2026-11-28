@@ -230,7 +230,8 @@ function RecordingAdder({ jobs, onAdded }: { jobs: JobFolderSummary[]; onAdded: 
   const [jobId, setJobId] = useState("");
   const [over, setOver] = useState(false);
   const [pasted, setPasted] = useState("");
-  const sorted = [...jobs].sort((a, b) => (a.company ?? a.name).localeCompare(b.company ?? b.name));
+  // Only jobs that are Interviewing can be linked (#248); a job already picked stays listed.
+  const sorted = jobs.filter((job) => effectiveStatus(job) === "interviewing" || job.id === jobId).sort((a, b) => (a.company ?? a.name).localeCompare(b.company ?? b.name));
   async function add(paths?: string[]) {
     try {
       const result = paths ? await window.sensei.content.importRecordingPaths(paths, kind, jobId || null) : await window.sensei.content.addRecordings(kind, jobId || null);
@@ -255,7 +256,7 @@ function RecordingAdder({ jobs, onAdded }: { jobs: JobFolderSummary[]; onAdded: 
       <button aria-pressed={kind === "practice"} onClick={() => setKind("practice")}>Practice interview</button>
     </div>
     <textarea className="debrief-paste" value={pasted} onChange={(event) => setPasted(event.target.value)} rows={4} placeholder="Paste notes or a transcript" aria-label="Paste notes or a transcript" />
-    {kind === "interview" && <details className="debrief-job"><summary>{jobId ? `Linked to ${(() => { const job = sorted.find((candidate) => candidate.id === jobId); return job?.company ?? jobId; })()}` : "Link to a job (optional)"}</summary><label className="search-field"><span>Job</span><select value={jobId} onChange={(event) => setJobId(event.target.value)}>
+    {kind === "interview" && sorted.length > 0 && <details className="debrief-job"><summary>{jobId ? `Linked to ${(() => { const job = sorted.find((candidate) => candidate.id === jobId); return job?.company ?? jobId; })()}` : "Link to a job (optional)"}</summary><label className="search-field"><span>Job</span><select value={jobId} onChange={(event) => setJobId(event.target.value)}>
       <option value="">No job</option>
       {sorted.map((job) => <option key={job.id} value={job.id}>{job.company ?? displayJobName(job.name)}{job.title ? `, ${job.title}` : ""}</option>)}
     </select></label></details>}
