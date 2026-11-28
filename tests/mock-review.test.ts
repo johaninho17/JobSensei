@@ -4,8 +4,9 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { saveMock } from "../electron/mock-interview";
 import { decideEvidence, reviewMock } from "../electron/mock-review";
+import { fileAnswers } from "../electron/answer-filing";
 import { readAnswerInbox } from "../electron/answer-filing";
-import { checkEvidence, namedTerms, pacingFacts, previousFocus } from "../src/shared/mock-review";
+import { checkEvidence, mockScore, namedTerms, pacingFacts, previousFocus, weakQuestions } from "../src/shared/mock-review";
 import type { MockSession } from "../src/shared/mock-interview";
 
 // #258: Agy's mock review, progress across mocks, and evidence only after approval (fictional candidate only).
@@ -59,7 +60,7 @@ describe("review checks", () => {
   });
 
   it("carries earlier top fixes and repeated notes into the next review, never transcripts", () => {
-    const review = (at: string, fixes: string[], improve: string[]) => ({ reviewedAt: at, overall: { topFixes: fixes, etiquette: [] }, answers: improve.map((item) => ({ question: "q", worked: "w", improve: item, betterStory: null, missedKeywords: [], delivery: "d" })) });
+    const review = (at: string, fixes: string[], improve: string[]) => ({ reviewedAt: at, overall: { verdict: "borderline" as const, verdictReason: "r", topFixes: fixes, etiquette: [] }, answers: improve.map((item) => ({ question: "q", scores: { structure: 3, specifics: 3, relevance: 3 }, worked: "w", improve: item, didntSay: [], nextTime: "n", bestStory: null, missedKeywords: [], delivery: "d" })) });
     expect(previousFocus([review("2026-11-01", ["Lead with the result"], ["Say your own part", "Say your own part"]), review("2026-11-02", ["Shorter answers"], [])]))
       .toEqual(["Shorter answers", "Lead with the result", "Say your own part"]);
   });
@@ -70,8 +71,8 @@ describe("reviewing a saved mock", () => {
     const root = await workspace();
     const file = await saveMock(root, session([turn("interviewer", "Tell me about a hard support problem.", 0, 3), turn("candidate", SAID, 4, 30)]));
     const reply = {
-      answers: [{ question: "A hard support problem", worked: "Clear problem and fix.", improve: "Say the result first.", betterStory: "S2", missedKeywords: ["customer discovery"], delivery: "About 60 words per minute; one filler." }],
-      overall: { topFixes: ["Lead with the result"], etiquette: ["Ask a question at the end."] },
+      answers: [{ question: "A hard support problem", scores: { structure: 4, specifics: 3, relevance: 5 }, worked: "Clear problem and fix.", improve: "Say the result first.", didntSay: ["The runbook cut repeat tickets"], nextTime: "Lead with the fix and the result", bestStory: "S2", missedKeywords: ["customer discovery"], delivery: "About 60 words per minute; one filler." }],
+      overall: { verdict: "borderline", verdictReason: "Solid example, thin on results.", topFixes: ["Lead with the result"], etiquette: ["Ask a question at the end."] },
       progress: [{ item: "ignored on a first mock", status: "same", quote: "" }],
       evidenceProposals: [
         { id: "ev-1", kind: "tool", fact: "Wrote SQL queries at Northwind to find failed webhook retries.", quote: "at Northwind I wrote SQL queries to find failed webhook retries" },
@@ -83,6 +84,8 @@ describe("reviewing a saved mock", () => {
     expect(prompt).toContain(".agents/workflows/jobsensei-mock-review.md");
     expect(prompt).toContain('"wordsPerMinute"');
     expect(review.progress).toEqual([]);
+    expect(review.score).toBe(4);
+    expect(review.overall.verdict).toBe("borderline");
     expect(review.evidence.map((item) => item.id)).toEqual(["ev-1", "ev-2"]);
     expect(JSON.parse(await readFile(join(root, "debrief/mocks", file.replace(".json", "-review.json")), "utf8")).overall.topFixes).toEqual(["Lead with the result"]);
 
@@ -104,5 +107,37 @@ describe("reviewing a saved mock", () => {
     const root = await workspace();
     const file = await saveMock(root, session([turn("candidate", SAID, 0, 10)]));
     await expect(reviewMock(root, file, async () => ({ response: JSON.stringify({ answers: "nope" }), conversationId: null }))).rejects.toThrow();
+  });
+});
+
+describe("review v2 and mock evidence in the records (#264)", () => {
+  it("scores each answer and the mock, and picks the weakest questions for the next mock", () => {
+    const answer = (question: string, structure: number, specifics: number, relevance: number) => ({ question, scores: { structure, specifics, relevance } });
+    expect(mockScore([answer("a", 5, 4, 3), answer("b", 2, 2, 2)])).toBe(3);
+    expect(weakQuestions([{ answers: [answer("Tell me about yourself", 4, 4, 4), answer("A conflict", 2, 3, 2), answer("Why us", 3, 3, 3)] as never }])).toEqual(["A conflict", "Why us"]);
+  });
+
+  it("files accepted mock evidence as a row in the record's own format, with the mock as its source", async () => {
+    const root = await workspace();
+    const file = await saveMock(root, session([turn("interviewer", "Tell me about a hard support problem.", 0, 3), turn("candidate", SAID, 4, 30)]));
+    const reply = { answers: [], overall: { verdict: "not-yet", verdictReason: "Short.", topFixes: ["More detail"], etiquette: [] }, progress: [], evidenceProposals: [{ id: "ev-1", kind: "tool", fact: "Wrote SQL queries at Northwind to find failed webhook retries.", quote: "at Northwind I wrote SQL queries to find failed webhook retries" }] };
+    await reviewMock(root, file, async () => ({ response: JSON.stringify(reply), conversationId: null }));
+    await decideEvidence(root, file, "ev-1", true);
+    // Agy's filing reply (fixed FILING_SCHEMA JSON): add a row to the Northwind record.
+    const [pending] = await readAnswerInbox(root);
+    await fileAnswers(root, async () => ({ response: JSON.stringify({ filings: [{ answerId: pending!.id, action: "add", file: "context/structured/northwind.md", evidenceId: "context:northwind:sql-webhook-retries", year: "2021", project: "Support", claim: "Wrote SQL queries to find failed webhook retries", scope: "Support data checks", publicUse: "eligible" }], skipped: [] }), conversationId: null }));
+    const text = await readFile(join(root, "context/structured/northwind.md"), "utf8");
+    const header = text.split("\n").find((line) => line.startsWith("| Evidence ID"))!;
+    const row = text.split("\n").find((line) => line.startsWith("| context:northwind:sql-webhook-retries"))!;
+    expect(row.split("|").length).toBe(header.split("|").length);
+    expect(row).toContain(`Mock interview ${new Date().toISOString().slice(0, 10)} (debrief/mocks/${file.replace(".json", ".md")})`);
+  });
+});
+
+describe("review v2 screens (#264)", () => {
+  it("shows the verdict and scores, a card per answer, practice-again, and the weak-answer option", async () => {
+    const { readFileSync } = await import("node:fs");
+    const view = readFileSync("src/renderer/MockInterviewView.tsx", "utf8");
+    for (const text of ["How to pass this round", "You didn't say", "Next time", "Practice this again", "weakest answer", "mock-trend"]) expect(view).toContain(text);
   });
 });

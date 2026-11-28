@@ -10,19 +10,34 @@ import type { MockSession } from "./mock-interview";
 const text = z.string().transform((value) => value.replace(/\s+/g, " ").trim());
 const line = text.pipe(z.string().min(1).max(400));
 
+const score = z.number().int().min(1).max(5);
+export const VERDICTS = ["likely-pass", "borderline", "not-yet"] as const;
+
 export const mockReviewReplySchema = z.object({
   answers: z.array(z.object({
     question: line,
+    /** 1–5 each: structure (clear, situation to result), specifics (their own part, real details, results), relevance (answers what was asked, ties to the role). */
+    scores: z.object({ structure: score, specifics: score, relevance: score }),
     worked: line,
     improve: line,
-    /** A story-bank ID (S1–S99) that would have fit better, or null. */
-    betterStory: z.string().regex(/^S\d{1,2}$/).nullable().default(null),
+    /** Points from the prep card for this question, or the posting's must-haves, that the answer left out (up to 3). */
+    didntSay: z.array(line).max(3).default([]),
+    /** How to open the answer next time: a cue, not a script. */
+    nextTime: line,
+    /** The story-bank ID (S1–S99) that fits this question best, or null when none fits. */
+    bestStory: z.string().regex(/^S\d{1,2}$/).nullable().default(null),
     /** Must-have terms from the posting the answer could have named and didn't. */
     missedKeywords: z.array(line).max(6).default([]),
     /** Pacing and filler notes, from the numbers the app computed. */
     delivery: line,
   })).max(12),
-  overall: z.object({ topFixes: z.array(line).min(1).max(3), etiquette: z.array(line).max(4).default([]) }),
+  overall: z.object({
+    /** Whether this round, answered like this, would likely move the candidate forward. */
+    verdict: z.enum(VERDICTS),
+    verdictReason: line,
+    topFixes: z.array(line).min(1).max(3),
+    etiquette: z.array(line).max(4).default([]),
+  }),
   progress: z.array(z.object({ item: line, status: z.enum(["improved", "same", "worse"]), quote: text.default("") })).max(8).default([]),
   evidenceProposals: z.array(z.object({ id: z.string().min(1).max(20), kind: z.enum(["skill", "tool", "story", "outcome"]), fact: line, quote: line })).max(8).default([]),
 });
@@ -35,6 +50,8 @@ export const evidenceItemSchema = z.object({
 export const mockReviewSchema = mockReviewReplySchema.omit({ evidenceProposals: true }).extend({
   schemaVersion: z.literal(1),
   mockFile: z.string(),
+  /** The average of every answer's three scores (1–5), computed by the app. */
+  score: z.number().min(0).max(5),
   reviewedAt: z.string(),
   evidence: z.array(evidenceItemSchema).default([]),
   /** Proposals the checks dropped, with why (kept for checking, never shown as choices). */
@@ -47,9 +64,12 @@ export const MOCK_REVIEW_JSON_SCHEMA = JSON.stringify({
   type: "object",
   required: ["answers", "overall", "progress", "evidenceProposals"],
   properties: {
-    answers: { type: "array", items: { type: "object", required: ["question", "worked", "improve", "betterStory", "missedKeywords", "delivery"], properties: {
-      question: { type: "string" }, worked: { type: "string" }, improve: { type: "string" }, betterStory: { type: ["string", "null"] }, missedKeywords: { type: "array", items: { type: "string" } }, delivery: { type: "string" } } } },
-    overall: { type: "object", required: ["topFixes", "etiquette"], properties: { topFixes: { type: "array", items: { type: "string" } }, etiquette: { type: "array", items: { type: "string" } } } },
+    answers: { type: "array", items: { type: "object", required: ["question", "scores", "worked", "improve", "didntSay", "nextTime", "bestStory", "missedKeywords", "delivery"], properties: {
+      question: { type: "string" },
+      scores: { type: "object", required: ["structure", "specifics", "relevance"], properties: { structure: { type: "integer" }, specifics: { type: "integer" }, relevance: { type: "integer" } } },
+      worked: { type: "string" }, improve: { type: "string" }, didntSay: { type: "array", items: { type: "string" } }, nextTime: { type: "string" },
+      bestStory: { type: ["string", "null"] }, missedKeywords: { type: "array", items: { type: "string" } }, delivery: { type: "string" } } } },
+    overall: { type: "object", required: ["verdict", "verdictReason", "topFixes", "etiquette"], properties: { verdict: { type: "string", enum: [...VERDICTS] }, verdictReason: { type: "string" }, topFixes: { type: "array", items: { type: "string" } }, etiquette: { type: "array", items: { type: "string" } } } },
     progress: { type: "array", items: { type: "object", required: ["item", "status", "quote"], properties: { item: { type: "string" }, status: { type: "string", enum: ["improved", "same", "worse"] }, quote: { type: "string" } } } },
     evidenceProposals: { type: "array", items: { type: "object", required: ["id", "kind", "fact", "quote"], properties: { id: { type: "string" }, kind: { type: "string", enum: ["skill", "tool", "story", "outcome"] }, fact: { type: "string" }, quote: { type: "string" } } } },
   },
@@ -118,4 +138,18 @@ export function checkEvidence(proposals: MockReviewReply["evidenceProposals"], i
     kept.push(proposal);
   }
   return { kept, dropped };
+}
+
+/** An answer's score: the average of its three scores. */
+export const answerScore = (answer: { scores: { structure: number; specifics: number; relevance: number } }) => (answer.scores.structure + answer.scores.specifics + answer.scores.relevance) / 3;
+/** The mock's score: the average of its answers, one decimal (0 when nothing was answered). */
+export function mockScore(answers: Array<{ scores: { structure: number; specifics: number; relevance: number } }>): number {
+  return answers.length ? Math.round((answers.reduce((sum, answer) => sum + answerScore(answer), 0) / answers.length) * 10) / 10 : 0;
+}
+
+/** Questions answered weakly before (score under 3.5), weakest first, for a mock that starts with them. */
+export function weakQuestions(reviews: Array<Pick<MockReview, "answers">>, limit = 4): string[] {
+  const scored = reviews.flatMap((review) => review.answers.map((answer) => ({ question: answer.question, score: answerScore(answer) })))
+    .filter((entry) => entry.score < 3.5).sort((a, b) => a.score - b.score);
+  return [...new Set(scored.map((entry) => entry.question))].slice(0, limit);
 }

@@ -20,6 +20,8 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #256 | Mock interview: Gemini key in Settings, ephemeral tokens, mic access | FEAT-005 |  |
 | #257 | Mock interview page: live call and saved session | FEAT-005 |  |
 | #258 | Agy reviews each mock interview, tracks progress, proposes evidence | FEAT-005 |  |
+| #263 | Mock interview: interviewer pushes on vague answers, live captions, current jobs and every stage, prep panel, delete | FEAT-005 |  |
+| #264 | Mock review v2: scores, verdict, what you didn't say, layout, trend, redo an answer, weak-answer mock | FEAT-005 |  |
 
 ## P2
 
@@ -28,6 +30,7 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #112 | Phase 1.5: Add scoped --continue settings (Solo terminal, auto-reset after Tune, per-job interview continuity) | FEAT-006 |  |
 | #200 | Data analysis: show where Agy thinks the user's data can improve | FEAT-008 |  |
 | #248 | Interviews: Link to a job lists only Interviewing jobs | FEAT-005 |  |
+| #265 | Posting sections: 'Your Strengths' read as requirements, and a heading glued to the sentence before it | FEAT-013 |  |
 
 ## P3
 
@@ -48,4 +51,4 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #124 | Phase 4.4: Global Connectors tab, per-job Activity & Emails timeline, Email Prep PDF action, and Undo toasts | FEAT-002, FEAT-014 | yes |
 | #133 | Multi-AI groundwork: agent brief, activity log, headless streaming, prompt caching, quota backoff | FEAT-006 |  |
 
-21 open, 8 of them for later.
+24 open, 8 of them for later.
