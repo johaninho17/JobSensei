@@ -13,6 +13,10 @@ import { answerQuestion, refreshQuestions, removeQuestion } from "./profile-ques
 /** A minute after the last answer (so several answers go in one Agy call). */
 const FILING_DELAY_MS = 60_000;
 
+/** Lets another feature (accepted mock-interview evidence, #258) ask for a filing run soon. */
+let requestFiling: (() => void) | null = null;
+export function requestAnswerFiling(): void { requestFiling?.(); }
+
 export function registerProfileQuestionsIpc(ctx: FeatureContext): void {
   let filingTimer: NodeJS.Timeout | null = null;
   let filing = false;
@@ -43,6 +47,7 @@ export function registerProfileQuestionsIpc(ctx: FeatureContext): void {
       filing = false;
     }
   };
+  requestFiling = () => fileSoon(5_000);
   // Answers left from an earlier session (or the old answers file) are filed shortly after the app opens.
   fileSoon(20_000);
 

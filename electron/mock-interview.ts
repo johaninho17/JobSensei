@@ -14,10 +14,39 @@ import { assertInsideWorkspace, workspaceFile } from "./workspace";
 
 const readText = (path: string) => readFile(path, "utf8").catch(() => "");
 
-/** The rounds a job has prepared, for the Mock Interview picker; the four standard rounds when none are prepared yet. */
-export async function mockRounds(workspace: string, jobId: string): Promise<Array<{ id: string; label: string }>> {
-  const prepared = (await listInterviewRounds(workspace, jobId).catch(() => [])).map((round) => ({ id: round.id, label: round.label }));
-  return prepared.length ? prepared : Object.values(INTERVIEW_STAGES).map((stage) => ({ id: stage.roundId, label: stage.label }));
+/**
+ * Every stage for the Mock Interview picker (#263): the four standard rounds, each using the job's own prepared round
+ * when it has one, plus any other round it prepared. `prepared` says whether a question bank exists to send.
+ */
+export async function mockRounds(workspace: string, jobId: string): Promise<Array<{ id: string; label: string; prepared: boolean }>> {
+  const jobRoot = workspaceFile(workspace, `jobs/${jobId}`);
+  const hasBank = async (id: string) => Boolean(await stat(join(jobRoot, "interviews", id, QUESTION_BANK_JSON)).catch(() => null));
+  const own = await listInterviewRounds(workspace, jobId).catch(() => []);
+  const stageOf = (id: string) => { try { return stageForRoundId(id) ?? normalizeInterviewStage(id.replace(/^\d+-/, "")); } catch { return null; } };
+  const out: Array<{ id: string; label: string; prepared: boolean }> = [];
+  for (const [stage, spec] of Object.entries(INTERVIEW_STAGES)) {
+    const match = own.find((round) => stageOf(round.id) === stage);
+    const id = match?.id ?? spec.roundId;
+    out.push({ id, label: match?.label ?? spec.label, prepared: await hasBank(id) });
+  }
+  for (const round of own.filter((candidate) => !out.some((entry) => entry.id === candidate.id))) out.push({ id: round.id, label: round.label, prepared: await hasBank(round.id) });
+  return out;
+}
+
+/** The round's prep, for the side panel (#263): company research and the round's prep notes, as Markdown, when they exist. */
+export async function mockPrep(workspace: string, jobId: string, roundId: string): Promise<{ research: string | null; prep: string | null; questions: string | null }> {
+  const root = workspaceFile(workspace, `jobs/${jobId}/interviews`);
+  const read = async (path: string) => (await readText(join(root, path))) || null;
+  return { research: await read("company_research.md"), prep: await read(join(roundId, "prep.md")), questions: await read(join(roundId, "question_bank.md")) };
+}
+
+/** Moves a mock, its transcript, and its review to the Trash (#263). */
+export async function deleteMock(workspace: string, file: string, trash: (path: string) => Promise<void>): Promise<void> {
+  if (!/^mock-[a-z0-9-]+\.json$/.test(file) || file.endsWith("-review.json")) throw new Error("Not a mock file.");
+  const dir = mocksDir(workspace);
+  for (const name of [file, file.replace(/\.json$/, ".md"), file.replace(/\.json$/, "-review.json")]) {
+    if (await stat(join(dir, name)).catch(() => null)) await trash(join(dir, name));
+  }
 }
 
 export async function buildMockBrief(workspace: string, jobId: string, roundId: string): Promise<MockBrief> {

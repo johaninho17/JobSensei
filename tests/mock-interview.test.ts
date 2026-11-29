@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { buildMockBrief, listMocks, saveMock } from "../electron/mock-interview";
+import { buildMockBrief, deleteMock, listMocks, mockPrep, mockRounds, saveMock } from "../electron/mock-interview";
 import { buildSystemInstruction, mockFileBase, mockRoleFor, renderMockMarkdown, type MockSession } from "../src/shared/mock-interview";
 
 // #257: the interviewer's brief and the saved sessions (fictional candidate only).
@@ -81,5 +81,48 @@ describe("saved mocks", () => {
     expect(app).toContain('id="side-interviews-views"');
     expect(app).toContain("Mock Interview");
     expect(readFileSync("src/renderer/MockInterviewView.tsx", "utf8")).toContain("useEffect(() => () => call.current?.end(), [])");
+  });
+});
+
+describe("mock interview, after the first live test (#263)", () => {
+  it("pushes on vague answers, reacts like a real interviewer, and doesn't close before the candidate is done asking", async () => {
+    const root = await workspace();
+    const instruction = buildSystemInstruction(await buildMockBrief(root, "northwind-se", "02-hiring-manager"), "");
+    expect(instruction).toMatch(/Push on vague answers/);
+    expect(instruction).toMatch(/say when an answer is a good one, or ask for more/);
+    expect(instruction).toMatch(/ask if there's anything else\. Close only when they say they're done/);
+    expect(instruction).not.toMatch(/praise-grade/);
+  });
+
+  it("offers every stage, marks which have a question bank, and uses the job's own prepared round", async () => {
+    const root = await workspace();
+    expect(await mockRounds(root, "northwind-se")).toEqual([
+      { id: "01-recruiter-screen", label: "Recruiter screen", prepared: false },
+      { id: "02-hiring-manager", label: "Hiring manager", prepared: true },
+      { id: "03-practical-evaluation", label: "Practical evaluation", prepared: false },
+      { id: "04-final-panel", label: "Final panel", prepared: false },
+    ]);
+  });
+
+  it("reads the round's prep for the side panel and moves a mock with its review to the Trash", async () => {
+    const root = await workspace();
+    await writeFile(join(root, "jobs/northwind-se/interviews/company_research.md"), "# Research\n- Northwind sells support tools.");
+    const prep = await mockPrep(root, "northwind-se", "02-hiring-manager");
+    expect(prep.research).toContain("Northwind sells support tools");
+    expect(prep.prep).toBeNull();
+    const file = await saveMock(root, session());
+    await writeFile(join(root, "debrief/mocks", file.replace(".json", "-review.json")), "{}");
+    const trashed: string[] = [];
+    await deleteMock(root, file, async (path) => { trashed.push(path.split("/").pop()!); });
+    expect(trashed).toEqual([file, file.replace(".json", ".md"), file.replace(".json", "-review.json")]);
+    await expect(deleteMock(root, "../profile/candidate.json", async () => undefined)).rejects.toThrow(/Not a mock/);
+  });
+
+  it("lists only current interviews (interviewing, not archived), with live captions and a prep panel", () => {
+    expect(readFileSync("src/renderer/App.tsx", "utf8")).toContain('jobs.filter((job) => effectiveStatus(job) === "interviewing" && !isArchived(job))');
+    const view = readFileSync("src/renderer/MockInterviewView.tsx", "utf8");
+    expect(view).toContain("onDraft: setDraft");
+    expect(view).toContain("MockPrepPanel");
+    expect(readFileSync("src/renderer/mock/live-call.ts", "utf8")).toContain("interimInputTranscription");
   });
 });

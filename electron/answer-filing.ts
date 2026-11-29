@@ -20,6 +20,8 @@ const answerSchema = z.object({
   question: z.string(),
   answer: z.string(),
   answeredAt: z.string(),
+  /** Where the answer came from, written as the row's source locator ("Mock interview <date> (<transcript>)"); Profile questions when empty. */
+  source: z.string().nullable().default(null),
   status: z.enum(["pending", "filed", "skipped"]).default("pending"),
   filedTo: z.string().nullable().default(null),
   /** What filing did to the record: updated an existing row, added a new one, or removed a row the answer contradicts. */
@@ -49,7 +51,7 @@ export async function readAnswerInbox(workspace: string): Promise<FiledAnswer[]>
 const saveInbox = (workspace: string, answers: FiledAnswer[]) => writeJsonAtomic(workspaceFile(workspace, ANSWERS_INBOX), { answers });
 
 /** Queues an answer for filing. */
-export async function queueAnswer(workspace: string, input: { subject: string; question: string; answer: string }, now = new Date()): Promise<FiledAnswer> {
+export async function queueAnswer(workspace: string, input: { subject: string; question: string; answer: string; source?: string | null }, now = new Date()): Promise<FiledAnswer> {
   const answers = await readAnswerInbox(workspace);
   let id = `answer-${now.getTime().toString(36)}`;
   for (let n = 2; answers.some((answer) => answer.id === id); n += 1) id = `answer-${now.getTime().toString(36)}-${n}`;
@@ -149,7 +151,7 @@ export async function fileAnswers(workspace: string, runner: AgyRunner, now = ne
     // Only an existing career record file; anything else waits for the next run.
     if (!known.has(filing.file)) continue;
     const action = filing.action === "update" || filing.action === "remove" ? filing.action : "add";
-    const evidenceId = await writeRecordRow(workspace, filing.file, action, { ...filing, locator: `Profile question, answered ${answer.answeredAt.slice(0, 10)}` }, now);
+    const evidenceId = await writeRecordRow(workspace, filing.file, action, { ...filing, locator: answer.source ?? `Profile question, answered ${answer.answeredAt.slice(0, 10)}` }, now);
     // An update or remove of a row that isn't there writes nothing; the answer waits for the next run.
     if (!evidenceId) continue;
     updates.set(answer.id, { status: "filed", filedTo: filing.file, action, evidenceId, filedAt: now.toISOString() });
