@@ -11,7 +11,7 @@ import { parseJobDescriptionMetadata } from "./job-description";
 import { POSTING_BOARDS, POSTING_EXPECTED_FIELDS, POSTING_SCHEMA_VERSION, postingRecordSchema, type PostingPay, type PostingRecord, type PostingWorkSetup } from "../src/shared/posting";
 
 /** Bump when any parsing rule changes: saved records with an older version are rebuilt. */
-export const POSTING_PARSER_VERSION = 8;
+export const POSTING_PARSER_VERSION = 9;
 export const POSTING_RECORD_FILE = ".sensei/posting.json";
 
 type SectionKind = "requirements" | "responsibilities" | "preferred" | "benefits" | "pay" | "company" | "role" | "legal" | "other";

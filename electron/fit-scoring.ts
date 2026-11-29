@@ -490,7 +490,7 @@ export function normalizeEvidenceClassifications(markdown: string, snapshot: Evi
 }
 
 /** Headings are matched by meaning, not exact text, across ATS formats (Workday, Greenhouse, Lever, Ashby, bank postings). */
-export const REQUIRED_HEADING = /\b(?:required|requirements?|minimum|basic qualifications|qualifications|what you(?:'|’)?ll need|what you need|what you(?:'|’)?ll bring|what you bring|what we(?:'|’)?re looking for|what we need(?: to see)?|must[- ]haves?|you have|you(?:'|’)?ll have|who you are|about you|ideal candidates?|(?:great|good) fit|a fit if|skills and experience|looking for someone|someone who (?:has|is)|you should apply if|candidates? (?:will )?have|your (?:background|experience|skills)|experience (?:and|&) skills)\b/i;
+export const REQUIRED_HEADING = /\b(?:required|requirements?|minimum|basic qualifications|qualifications|what you(?:'|’)?ll need|what you need|what you(?:'|’)?ll bring|what you bring|what we(?:'|’)?re looking for|what we need(?: to see)?|must[- ]haves?|you have|you(?:'|’)?ll have|who you are|about you|ideal candidates?|(?:great|good) fit|a fit if|skills and experience|looking for someone|someone who (?:has|is)|you should apply if|candidates? (?:will )?have|your (?:background|experience|skills)|experience (?:and|&) skills|(?:your |key )?strengths|what makes you (?:a )?(?:great )?fit)\b/i;
 export const NOT_REQUIRED_HEADING = /\b(?:preferred|nice|bonus|stand out|set you apart|plus(?:es)?|desired|desirable|optional|extra credit|benefits|perks|compensation|salary|about us|about the company|required fields?)\b/i;
 /**
  * The posting itself, without the application form a fetched page often ends with, and with headings that were
@@ -498,7 +498,13 @@ export const NOT_REQUIRED_HEADING = /\b(?:preferred|nice|bonus|stand out|set you
  */
 export function postingBody(jobDescription: string): string {
   const body = splitApplicationForm(stripInvisible(jobDescription.replaceAll("\r\n", "\n"))).posting;
-  return body.split("\n").map((line) => /^\s*(?:#|\*\*)/.test(line) ? line.replace(/([a-z\u2019'])([A-Z][a-z])/g, "$1 $2") : line).join("\n");
+  return body.split("\n").flatMap((line) => {
+    // A sentence and the next heading glued into one bold line ("**…4x per week.Your Impact**", #265): the sentence
+    // stays as text, the heading becomes its own line.
+    const glued = /^(\s*)\*\*(.+?[a-z0-9)][.!?])\s*([A-Z][A-Za-z'’&/ ]{2,40})\*\*(:?)\s*$/.exec(line);
+    if (glued) return [`${glued[1]}${glued[2]}`, `${glued[1]}**${glued[3]!.trim()}**${glued[4]}`];
+    return [/^\s*(?:#|\*\*)/.test(line) ? line.replace(/([a-z\u2019'])([A-Z][a-z])/g, "$1 $2") : line];
+  }).join("\n");
 }
 /** A line that reads like a section heading: markdown heading, bold line, "Label:", or a short line without a full stop. */
 export function isHeadingLike(line: string): boolean {
