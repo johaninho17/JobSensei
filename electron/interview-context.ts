@@ -8,6 +8,9 @@ import { readActiveContextManifest } from "./context";
 import { bestEvidenceForRequirement, parseMustHaves } from "./fit-scoring";
 import { writeJsonAtomic, readTextFile } from "./persistence";
 import { toDisk } from "../src/shared/workspace-layout";
+import { previousFocus, weakQuestions, mockReviewSchema } from "../src/shared/mock-review";
+import { MOCKS_DIR, mockSessionSchema } from "../src/shared/mock-interview";
+
 import { assertInsideWorkspace, layoutVersion, workspaceFile } from "./workspace";
 
 /** The four canonical rounds and their question limits. Single owner for round IDs and bounds. */
@@ -215,7 +218,23 @@ export async function companyResearchFor(workspace: string, jobId: string, compa
   return best && age !== null && age <= 60 ? { path: null, reuseFrom: best.path, reuseAgeDays: age } : { path: null, reuseFrom: null, reuseAgeDays: null };
 }
 
-export async function buildInterviewContext(workspacePath: string, jobId: string, stageInput: string, now = new Date()) {
+/** The interview context, read only: nothing is written (the mock interview's brief uses it, #257). */
+/** The last 3 mock reviews for a job: their top fixes and weak questions (reviews only, never transcripts). */
+async function mockFocusFor(workspace: string, jobId: string): Promise<{ topFixes: string[]; weakQuestions: string[] }> {
+  const dir = workspaceFile(workspace, MOCKS_DIR);
+  const reviews = [];
+  for (const name of (await readdir(dir).catch(() => [] as string[])).filter((entry) => entry.endsWith("-review.json"))) {
+    // Read from where the workspace's layout keeps debrief/mocks (workspaceFile), like the mocks themselves.
+    const json = (file: string) => readTextFile(join(dir, file)).then((text) => JSON.parse(text) as unknown).catch(() => null);
+    const review = mockReviewSchema.safeParse(await json(name));
+    const session = mockSessionSchema.safeParse(await json(name.replace(/-review\.json$/, ".json")));
+    if (review.success && session.success && session.data.jobId === jobId) reviews.push(review.data);
+  }
+  const recent = reviews.sort((a, b) => b.reviewedAt.localeCompare(a.reviewedAt)).slice(0, 3);
+  return { topFixes: previousFocus(recent), weakQuestions: weakQuestions(recent) };
+}
+
+export async function interviewContextData(workspacePath: string, jobId: string, stageInput: string, now = new Date()) {
   if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(jobId)) throw new Error("Job identifier is invalid.");
   const workspace = resolve(workspacePath);
   const stage = normalizeInterviewStage(stageInput);
@@ -284,6 +303,8 @@ export async function buildInterviewContext(workspacePath: string, jobId: string
     careerStory: narrativeStoryLines(profile),
     logistics: logisticsLines(profile?.preferences.interview),
     roleMemory: await roleMemoryFor(workspace, title),
+    /** What recent mock interviews for this job say to work on (#271): their top fixes and the questions answered weakly. */
+    mockFocus: await mockFocusFor(workspace, jobId),
     priorRounds,
     companyResearch: await companyResearchFor(workspace, jobId, job.company ?? null, now),
     rules: {
@@ -293,11 +314,17 @@ export async function buildInterviewContext(workspacePath: string, jobId: string
       outputFiles: [`${interviewsRoot}/${spec.roundId}/prep.json`, `${interviewsRoot}/${spec.roundId}/question_bank.json`, `${interviewsRoot}/company_research.json`],
     },
   };
+  return { workspace, interviewsRoot, roundId: spec.roundId, context };
+}
+
+/** Builds the interview context and writes it, with the round's start time, for the prep run (`npm run interview:context`). */
+export async function buildInterviewContext(workspacePath: string, jobId: string, stageInput: string, now = new Date()) {
+  const { workspace, interviewsRoot, roundId, context } = await interviewContextData(workspacePath, jobId, stageInput, now);
   const stateDir = assertInsideWorkspace(workspace, join(workspace, interviewsRoot, ".sensei"));
   await mkdir(stateDir, { recursive: true });
   const contextPath = `${interviewsRoot}/.sensei/interview_context.json`;
   await writeJsonAtomic(join(workspace, contextPath), context);
-  await writeJsonAtomic(join(stateDir, `run_timing_${spec.roundId}.json`), { startedAt: now.toISOString() });
+  await writeJsonAtomic(join(stateDir, `run_timing_${roundId}.json`), { startedAt: now.toISOString() });
   return { contextPath, context };
 }
 

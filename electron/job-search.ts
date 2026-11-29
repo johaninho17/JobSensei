@@ -7,8 +7,7 @@ import type { PostingRecord } from "../src/shared/posting";
 import {
   DEFAULT_JOB_SEARCH_SETTINGS, EMPTY_JOB_SEARCH_STATE, LEFT_OUT_EXAMPLES, SEARCH_BOARDS, SKIPPED_BOARDS,
   canonicalUrl, jobKey, jobSearchSettingsSchema, lightRatingPicks, locationFits, titleExcluded, jobSearchStateSchema, skippedSite,
-  type InboxItem, type LeftOutItem, type JobSearchSettings, type JobSearchState, type QuickFit, type SearchProgress, type SearchRun, type WatchedSuggestion,
-} from "../src/shared/job-search";
+  type InboxItem, type LeftOutItem, type JobSearchSettings, type JobSearchState, type QuickFit, type SearchProgress, type SearchRun, type WatchedSuggestion, defaultSearchPlaces } from "../src/shared/job-search";
 import { readActiveContextManifest } from "./context";
 import { loadCanonicalResumeBaseline } from "./canonical-resume";
 import { fetchAndClean, postingFromBoard, stageCleanedPosting, suggestJobId } from "./jd-fetch";
@@ -79,7 +78,7 @@ export async function readSearchSettings(workspace: string, profile: CandidatePr
   return {
     ...DEFAULT_JOB_SEARCH_SETTINGS,
     titles: profile?.career.preferredRoleFamilies.filter(Boolean).slice(0, 8) ?? [],
-    locations: profile?.preferences.interview.location ? [profile.preferences.interview.location] : profile?.identity.location ? [profile.identity.location] : [],
+    locations: defaultSearchPlaces(profile),
     workSetups: setups.length ? [...setups] : DEFAULT_JOB_SEARCH_SETTINGS.workSetups,
   };
 }

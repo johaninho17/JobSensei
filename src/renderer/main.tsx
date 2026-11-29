@@ -12,6 +12,8 @@ import "./layout.css";
 document.title = EDITION.productName;
 // Drafts count as applied only where the edition says so (a recruiter marks jobs applied).
 setPdfsMarkApplied(FEATURES.pdfsMarkApplied);
+// Development only: a test script can run a mock with a recorded answer (#255).
+if (FEATURES.mockInterview) void import("./mock/dev-spike").then((module) => module.registerMockDevHook()).catch(() => undefined);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

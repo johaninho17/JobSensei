@@ -46,6 +46,17 @@ export async function renderPage(url: string): Promise<string | null> {
       last = length;
       if (stable >= 2) break;
     }
+    // Folded sections (#250): open every <details> and press each collapsed toggle in the content once, so text that is
+    // only added on click is there before reading. Navigation is blocked so a toggle can't leave the page.
+    window.webContents.on("will-navigate", (event) => event.preventDefault());
+    const opened = Number(await window.webContents.executeJavaScript(`(() => {
+      document.querySelectorAll("details:not([open])").forEach((d) => { d.open = true; });
+      const toggles = [...document.querySelectorAll('button[aria-expanded="false"], [role="button"][aria-expanded="false"]')]
+        .filter((el) => !el.closest("nav, header, footer, [role=navigation], [role=dialog]")).slice(0, 40);
+      toggles.forEach((el) => { try { el.click(); } catch {} });
+      return toggles.length;
+    })()`).catch(() => 0));
+    if (opened > 0) await new Promise((resolve) => setTimeout(resolve, 1200));
     // Scripts often put the posting in the page as text only; keep JSON-LD and add the visible text as the body.
     return await window.webContents.executeJavaScript(`(() => {
       const ld = [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => s.outerHTML).join("");

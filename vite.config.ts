@@ -28,5 +28,7 @@ export default defineConfig({
   build: {
     outDir: "dist-renderer",
     emptyOutDir: true,
+    // The mock interview's mic worklet must be its own file: the page's script policy blocks data: URLs (#255).
+    assetsInlineLimit: (file) => (file.includes("worklet") ? false : undefined),
   },
 });

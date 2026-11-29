@@ -1,0 +1,38 @@
+import { mkdtemp, readFile, readdir } from "node:fs/promises";
+import { readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { importRecordingText } from "../electron/recording-import";
+
+// #268: a round's page is Prep, Questions, Mock, Debrief; research is the job's, shown once; files sit in a menu.
+describe("interview round page", () => {
+  const view = readFileSync("src/renderer/InterviewView.tsx", "utf8");
+
+  it("has Prep, Questions, Mock and Debrief tabs, and no Research or Files tab", () => {
+    expect(view).toContain('type RoundView = "prep" | "questions" | "mock" | "debrief";');
+    expect(view).not.toMatch(/\{ id: "research"/);
+    expect(view).not.toMatch(/\{ id: "files"/);
+    expect(view).toContain("Company research");
+    expect(view).toContain('className="iv-files-menu"');
+  });
+
+  it("embeds this round's mock and a debrief for it", () => {
+    expect(view).toContain("<MockInterviewView jobs={[job]} fixed={{ jobId: job.id, roundId: round.id }}");
+    expect(view).toContain('importRecordingText(text, "interview", job.id, round.id)');
+  });
+
+  it("the sidebar's Mock Interview opens the latest current interview's Mock tab", () => {
+    const app = readFileSync("src/renderer/App.tsx", "utf8");
+    expect(app).toContain('window.sessionStorage.setItem("sensei-round-view", "mock")');
+    expect(app).toContain("onClick={openMockInterview}");
+  });
+
+  it("names a round's debrief notes for the round", async () => {
+    const root = await mkdtemp(join(tmpdir(), "sensei-debrief-"));
+    const result = await importRecordingText(root, "They asked about onboarding and a tough customer.", "interview", null, new Date("2026-11-28T12:00:00Z"), "02-hiring-manager");
+    expect(result.added).toEqual(["hiring-manager-notes-2026-11-28.md"]);
+    const files = await readdir(join(root, "debrief"));
+    expect(await readFile(join(root, "debrief", files[0]!), "utf8")).toContain("tough customer");
+  });
+});

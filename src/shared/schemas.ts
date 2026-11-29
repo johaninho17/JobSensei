@@ -1434,7 +1434,7 @@ export interface SenseiApi {
     addRecordings(kind: "interview" | "practice", jobId: string | null): Promise<ContextImportResult>;
     importRecordingPaths(paths: string[], kind: "interview" | "practice", jobId: string | null): Promise<ContextImportResult>;
     /** Pasted notes or a transcript, saved as a recording; the job is optional (#213). */
-    importRecordingText(text: string, kind: "interview" | "practice", jobId: string | null): Promise<ContextImportResult>;
+    importRecordingText(text: string, kind: "interview" | "practice", jobId: string | null, stage?: string | null): Promise<ContextImportResult>;
   };
   /** Workspace folders: preview the tidy layout, apply it, undo it. */
   /** Tidy files (#238, electron/tidy-files.ts): recordings into job folders, one name pattern, leftovers to a backup. */
@@ -1454,6 +1454,33 @@ export interface SenseiApi {
     answer(id: string, answer: string): Promise<{ queued: boolean }>;
     remove(id: string): Promise<void>;
     onChanged(callback: () => void): () => void;
+  };
+  /** Mock interviews (#255): main mints a single-use Gemini Live token locked to the session config. */
+  mock: {
+    /** Builds the interviewer brief for the job and round in main and mints the session token. */
+    start(input: { jobId: string; roundId: string; instructions: string } | { systemInstruction: string }): Promise<import("./mock-interview").MockSessionStart>;
+    /** Every stage; `prepared` says whether a question bank will be sent. */
+    rounds(jobId: string): Promise<Array<{ id: string; label: string; prepared: boolean }>>;
+    prep(jobId: string, roundId: string): Promise<{ research: string | null; prep: string | null; questions: string | null }>;
+    /** Moves a mock, its transcript, and its review to the Trash. */
+    remove(file: string): Promise<void>;
+    list(): Promise<Array<{ file: string; session: import("./mock-interview").MockSession }>>;
+    /** Saves a finished (or stopped) mock to debrief/mocks; returns the JSON's file name. */
+    save(session: import("./mock-interview").MockSession): Promise<string>;
+    /** Each saved mock's review (by file), or whether it is still running or failed. */
+    reviews(): Promise<Record<string, { review: import("./mock-review").MockReview | null; state: "done" | "reviewing" | "failed" | "waiting"; message: string | null }>>;
+    review(file: string): Promise<void>;
+    /** Accept files the fact through answer filing (update first); decline is remembered. */
+    decideEvidence(file: string, id: string, accept: boolean): Promise<{ queued: boolean }>;
+    onChanged(callback: () => void): () => void;
+    /** Development only: recorded answers (16 kHz PCM) used in place of the mic, one per question, or null. */
+    devAudio(): Promise<Uint8Array[] | null>;
+    /** Whether a key is saved (and whether one can be used); the key itself never comes back to the page. */
+    keyStatus(): Promise<{ saved: boolean; usable: boolean }>;
+    setKey(key: string): Promise<{ saved: boolean; usable: boolean }>;
+    clearKey(): Promise<{ saved: boolean; usable: boolean }>;
+    /** Asks macOS for the microphone once; true when it may be used. */
+    prepareMic(): Promise<boolean>;
   };
   /** Job Search: settings, the inbox of found postings, and the search run (Agy finds links; the app checks them). */
   jobSearch: {
