@@ -31,7 +31,7 @@ const api: SenseiApi = {
     skip: (paths) => ipcRenderer.invoke("content:skip", paths),
     addRecordings: (kind, jobId) => ipcRenderer.invoke("content:add-recordings", kind, jobId),
     importRecordingPaths: (paths, kind, jobId) => ipcRenderer.invoke("content:import-recording-paths", paths, kind, jobId),
-    importRecordingText: (text, kind, jobId) => ipcRenderer.invoke("content:import-recording-text", text, kind, jobId),
+    importRecordingText: (text, kind, jobId, stage) => ipcRenderer.invoke("content:import-recording-text", text, kind, jobId, stage),
   },
   tidy: {
     plan: () => ipcRenderer.invoke("tidy:plan"),
@@ -53,6 +53,8 @@ const api: SenseiApi = {
     start: (input) => ipcRenderer.invoke("mock:start", input),
     rounds: (jobId) => ipcRenderer.invoke("mock:rounds", jobId),
     list: () => ipcRenderer.invoke("mock:list"),
+    prep: (jobId, roundId) => ipcRenderer.invoke("mock:prep", jobId, roundId),
+    remove: (file) => ipcRenderer.invoke("mock:delete", file),
     save: (session) => ipcRenderer.invoke("mock:save", session),
     reviews: () => ipcRenderer.invoke("mock:reviews"),
     review: (file) => ipcRenderer.invoke("mock:review", file),
