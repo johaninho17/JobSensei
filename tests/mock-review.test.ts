@@ -162,3 +162,20 @@ describe("question cards learn from mocks (#269)", () => {
     expect(readFileSync("src/renderer/MockInterviewView.tsx", "utf8")).toContain("instructions: practiceInstructions(practice)");
   });
 });
+
+describe("interview prep builds on mock reviews (#271)", () => {
+  it("the interview context carries the job's mock focus, and the pipeline skill says to target it without replacing anything", async () => {
+    const { interviewContextData } = await import("../electron/interview-context");
+    const root = await workspace();
+    const file = await saveMock(root, session([turn("interviewer", "Why Northwind?", 0, 2), turn("candidate", SAID, 3, 20)]));
+    const answer = (question: string, value: number) => ({ question, scores: { structure: value, specifics: value, relevance: value }, worked: "w", improve: "Say the result first", didntSay: [], nextTime: "n", bestStory: null, missedKeywords: [], delivery: "d" });
+    const reply = { answers: [answer("Why Northwind", 2), answer("A hard support problem", 4)], overall: { verdict: "borderline", verdictReason: "r", topFixes: ["Name why this company"], etiquette: [] }, progress: [], evidenceProposals: [] };
+    await reviewMock(root, file, async () => ({ response: JSON.stringify(reply), conversationId: null }));
+    const { context } = await interviewContextData(root, "northwind-se", "hiring_manager");
+    expect(context.mockFocus).toEqual({ topFixes: ["Name why this company", "Say the result first"], weakQuestions: ["Why Northwind"] });
+    const { readFileSync } = await import("node:fs");
+    const skill = readFileSync(".agents/skills/jobsensei-interview-pipeline/SKILL.md", "utf8");
+    expect(skill).toContain("When the context's `mockFocus` has items");
+    expect(skill).toContain("it never replaces it");
+  });
+});
