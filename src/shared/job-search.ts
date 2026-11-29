@@ -430,3 +430,13 @@ export function autoDraftPicks(state: JobSearchState, settings: JobSearchSetting
   const room = Math.max(0, settings.autoDraftDailyCap - queuedToday);
   return rankInbox(state.items.filter((item) => item.status === "new" && item.fit.blockers.length === 0 && effectiveFit(item) >= settings.autoDraftAt!), "fit", weights).slice(0, room);
 }
+
+/** The user's places when Job Search has no saved settings: interview location, else the profile's location. */
+export function defaultSearchPlaces(profile: { preferences: { interview: { location: string } }; identity: { location?: string | null } } | null | undefined): string[] {
+  return profile?.preferences.interview.location ? [profile.preferences.interview.location] : profile?.identity.location ? [profile.identity.location] : [];
+}
+
+/** Lowercase place names to match job locations against (each place with its metro area's towns). */
+export function areasFor(places: string[]): string[] {
+  return [...new Set(places.flatMap(placesFor))];
+}

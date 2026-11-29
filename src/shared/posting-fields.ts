@@ -114,3 +114,18 @@ export function normalPostedDate(value: string | null | undefined): string | nul
   const parsed = /\b\d{4}\b/.test(text) ? new Date(text.replace(/^posted(?: on)?:?\s*/i, "")) : null;
   return parsed && !Number.isNaN(parsed.getTime()) ? `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, "0")}-${String(parsed.getDate()).padStart(2, "0")}` : null;
 }
+
+/** How a list of offices is written: " / " (structured data), "; " (job boards), or " | ". */
+const LOCATION_LIST = /\s+\/\s+|\s*;\s*|\s+\|\s+/;
+
+/**
+ * A posting with many offices (#249): the one in the user's area, else the first, plus "Multiple locations".
+ * `areas` are lowercase place names from the user's Job Search places (`areasFor` in src/shared/job-search.ts).
+ * Two places or fewer stay as they are. The full list stays in the saved posting.
+ */
+export function focusLocation(value: string | null | undefined, areas: string[]): string | null {
+  const parts = (value ?? "").split(LOCATION_LIST).map((part) => part.trim()).filter(Boolean);
+  if (parts.length <= 2) return normalLocation(value);
+  const pick = parts.find((part) => areas.some((area) => part.toLowerCase().includes(area))) ?? parts[0]!;
+  return `${normalLocation(pick) ?? pick} · Multiple locations`;
+}
