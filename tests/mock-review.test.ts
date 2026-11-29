@@ -141,3 +141,41 @@ describe("review v2 screens (#264)", () => {
     for (const text of ["How to pass this round", "You didn't say", "Next time", "Practice this again", "weakest answer", "mock-trend"]) expect(view).toContain(text);
   });
 });
+
+describe("question cards learn from mocks (#269)", () => {
+  it("gives a card the newest review's score for the most alike question, and nothing for questions no mock asked", async () => {
+    const { cardScores, questionSimilarity } = await import("../src/shared/mock-review");
+    const answer = (question: string, value: number) => ({ question, scores: { structure: value, specifics: value, relevance: value } });
+    const reviews = [
+      { reviewedAt: "2026-11-20", answers: [answer("Tell me about a hard integration you fixed", 2)] },
+      { reviewedAt: "2026-11-27", answers: [answer("A hard integration you fixed", 4), answer("Why this company", 3)] },
+    ] as never;
+    expect(cardScores(["Walk me through a hard integration you fixed.", "What salary are you looking for?"], reviews)).toEqual([{ score: 4, reviewedAt: "2026-11-27" }, null]);
+    expect(questionSimilarity("Why Plaid?", "Why do you want to work at Plaid?")).toBeGreaterThan(0.2);
+  });
+
+  it("cards show the score and a one-question mock", async () => {
+    const { readFileSync } = await import("node:fs");
+    const view = readFileSync("src/renderer/InterviewView.tsx", "utf8");
+    expect(view).toContain("Practice this one (mock)");
+    expect(view).toContain("Weak first");
+    expect(readFileSync("src/renderer/MockInterviewView.tsx", "utf8")).toContain("instructions: practiceInstructions(practice)");
+  });
+});
+
+describe("interview prep builds on mock reviews (#271)", () => {
+  it("the interview context carries the job's mock focus, and the pipeline skill says to target it without replacing anything", async () => {
+    const { interviewContextData } = await import("../electron/interview-context");
+    const root = await workspace();
+    const file = await saveMock(root, session([turn("interviewer", "Why Northwind?", 0, 2), turn("candidate", SAID, 3, 20)]));
+    const answer = (question: string, value: number) => ({ question, scores: { structure: value, specifics: value, relevance: value }, worked: "w", improve: "Say the result first", didntSay: [], nextTime: "n", bestStory: null, missedKeywords: [], delivery: "d" });
+    const reply = { answers: [answer("Why Northwind", 2), answer("A hard support problem", 4)], overall: { verdict: "borderline", verdictReason: "r", topFixes: ["Name why this company"], etiquette: [] }, progress: [], evidenceProposals: [] };
+    await reviewMock(root, file, async () => ({ response: JSON.stringify(reply), conversationId: null }));
+    const { context } = await interviewContextData(root, "northwind-se", "hiring_manager");
+    expect(context.mockFocus).toEqual({ topFixes: ["Name why this company", "Say the result first"], weakQuestions: ["Why Northwind"] });
+    const { readFileSync } = await import("node:fs");
+    const skill = readFileSync(".agents/skills/jobsensei-interview-pipeline/SKILL.md", "utf8");
+    expect(skill).toContain("When the context's `mockFocus` has items");
+    expect(skill).toContain("it never replaces it");
+  });
+});

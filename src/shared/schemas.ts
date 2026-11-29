@@ -1434,7 +1434,7 @@ export interface SenseiApi {
     addRecordings(kind: "interview" | "practice", jobId: string | null): Promise<ContextImportResult>;
     importRecordingPaths(paths: string[], kind: "interview" | "practice", jobId: string | null): Promise<ContextImportResult>;
     /** Pasted notes or a transcript, saved as a recording; the job is optional (#213). */
-    importRecordingText(text: string, kind: "interview" | "practice", jobId: string | null): Promise<ContextImportResult>;
+    importRecordingText(text: string, kind: "interview" | "practice", jobId: string | null, stage?: string | null): Promise<ContextImportResult>;
   };
   /** Workspace folders: preview the tidy layout, apply it, undo it. */
   /** Tidy files (#238, electron/tidy-files.ts): recordings into job folders, one name pattern, leftovers to a backup. */

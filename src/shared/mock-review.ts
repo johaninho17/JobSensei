@@ -153,3 +153,28 @@ export function weakQuestions(reviews: Array<Pick<MockReview, "answers">>, limit
     .filter((entry) => entry.score < 3.5).sort((a, b) => a.score - b.score);
   return [...new Set(scored.map((entry) => entry.question))].slice(0, limit);
 }
+
+const words = (value: string) => new Set(value.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter((word) => word.length > 2));
+/** How alike two questions are (shared words over all words), 0–1. Reviews shorten questions, so exact text rarely matches. */
+export function questionSimilarity(a: string, b: string): number {
+  const left = words(a);
+  const right = words(b);
+  if (!left.size || !right.size) return 0;
+  const shared = [...left].filter((word) => right.has(word)).length;
+  return shared / new Set([...left, ...right]).size;
+}
+
+/**
+ * The latest mock score for each question card (#269): the newest review's answer whose question is most like the
+ * card's (at least 0.4 alike). Cards no mock asked get no score.
+ */
+export function cardScores(cards: string[], reviews: Array<Pick<MockReview, "reviewedAt" | "answers">>): Array<{ score: number; reviewedAt: string } | null> {
+  const newestFirst = [...reviews].sort((a, b) => b.reviewedAt.localeCompare(a.reviewedAt));
+  return cards.map((card) => {
+    for (const review of newestFirst) {
+      const best = review.answers.map((answer) => ({ answer, alike: questionSimilarity(card, answer.question) })).sort((a, b) => b.alike - a.alike)[0];
+      if (best && best.alike >= 0.4) return { score: Math.round(answerScore(best.answer) * 10) / 10, reviewedAt: review.reviewedAt };
+    }
+    return null;
+  });
+}
