@@ -25,7 +25,8 @@ export class MicSource implements AudioSource {
     this.context = new AudioContext({ sampleRate: MOCK_INPUT_RATE });
     await this.context.audioWorklet.addModule(workletUrl);
     const node = new AudioWorkletNode(this.context, "mic-capture");
-    node.port.onmessage = (event: MessageEvent<Float32Array>) => { if (!this.muted) send(floatToPcm16(event.data)); };
+    // Muted still sends silence: Gemini closes a session that gets no audio for a while.
+    node.port.onmessage = (event: MessageEvent<Float32Array>) => send(floatToPcm16(this.muted ? new Float32Array(event.data.length) : event.data));
     // The mic feeds only the capture node, never the speakers.
     this.context.createMediaStreamSource(this.stream).connect(node);
   }
@@ -38,20 +39,27 @@ export class MicSource implements AudioSource {
   }
 }
 
-/** Development only: answers each question with the same recording, in real time, then silence. */
+/** Development only: answers each question with the next recording (the last one repeats), in real time, then silence. */
 export class RecordedSource implements AudioSource {
   private send: ((pcm: Uint8Array) => void) | null = null;
   private stopped = false;
   private playing = false;
   private answers = 0;
-  constructor(private readonly pcm: Uint8Array, private readonly maxAnswers = 6) {}
-  async start(send: (pcm: Uint8Array) => void) { this.send = send; }
+  constructor(private readonly answers_: Uint8Array[], private readonly maxAnswers = 8) {}
+  private silence: number | null = null;
+  async start(send: (pcm: Uint8Array) => void) {
+    this.send = send;
+    // Between answers it sends silence, like an open microphone.
+    const quiet = new Uint8Array(MOCK_INPUT_RATE * 2 * 0.04);
+    this.silence = window.setInterval(() => { if (!this.playing && !this.stopped) send(quiet); }, 40);
+  }
   interviewerDone() {
     if (this.playing || this.stopped || this.answers >= this.maxAnswers) return;
     this.playing = true;
     this.answers += 1;
     void (async () => {
-      for (const chunk of [...pcmChunks(this.pcm, MOCK_INPUT_RATE, 40), ...pcmChunks(new Uint8Array(MOCK_INPUT_RATE * 2 * 2), MOCK_INPUT_RATE, 40)]) {
+      const answer = this.answers_[Math.min(this.answers - 1, this.answers_.length - 1)]!;
+      for (const chunk of [...pcmChunks(answer, MOCK_INPUT_RATE, 40), ...pcmChunks(new Uint8Array(MOCK_INPUT_RATE * 2 * 2), MOCK_INPUT_RATE, 40)]) {
         if (this.stopped) break;
         this.send?.(chunk);
         await new Promise((resolve) => setTimeout(resolve, 40));
@@ -60,11 +68,13 @@ export class RecordedSource implements AudioSource {
     })();
   }
   setMuted() { /* nothing to mute */ }
-  stop() { this.stopped = true; }
+  stop() { this.stopped = true; if (this.silence !== null) window.clearInterval(this.silence); }
 }
 
 export type LiveCallEvents = {
   onTurns(turns: MockTurn[]): void;
+  /** What the candidate is saying right now, before the final transcript (live captions, #263). */
+  onDraft?(text: string): void;
   onState(state: "connecting" | "live" | "ended"): void;
   onEnd(result: { reason: MockEndReason; turns: MockTurn[]; message: string | null; startedAt: string; endedAt: string }): void;
 };
@@ -85,6 +95,10 @@ export class LiveCall {
   private generation = 0;
   /** The interviewer finished a turn: the next text of the same speaker starts a new sentence. */
   private turnClosed = false;
+  /** When the interviewer's audio last finished: an answer is timed from here (transcripts arrive in a burst at its end). */
+  private interviewerDoneAt: string | null = null;
+  /** The interviewer called end_interview: hang up once its last words (and their transcripts) are in. */
+  private endRequested = false;
   private startedAt = new Date().toISOString();
 
   constructor(private readonly source: AudioSource, private readonly events: LiveCallEvents, private readonly limits = { nudgeAtMs: MOCK_NUDGE_AT_MS, hardStopMs: MOCK_HARD_STOP_MS }) {}
@@ -135,17 +149,21 @@ export class LiveCall {
     const content = message.serverContent;
     for (const part of content?.modelTurn?.parts ?? []) if (part.inlineData?.data && part.inlineData.mimeType?.startsWith("audio/")) this.play(base64ToBytes(part.inlineData.data));
     if (content?.outputTranscription?.text) this.append("interviewer", content.outputTranscription.text);
-    if (content?.inputTranscription?.text) this.append("candidate", content.inputTranscription.text);
+    if (content?.interimInputTranscription?.text) this.draft(content.interimInputTranscription.text);
+    if (content?.inputTranscription?.text) { this.append("candidate", content.inputTranscription.text); this.draft(null); }
+    if (content?.outputTranscription?.text) this.draft(null);
     if (content?.interrupted) this.flush();
     if (content?.turnComplete) this.turnClosed = true;
-    if (content?.turnComplete) void this.drained().then(() => this.source.interviewerDone?.());
+    if (content?.turnComplete && this.endRequested) void this.drained().then(() => this.finish("gemini"));
+    if (content?.turnComplete) void this.drained().then(() => { this.interviewerDoneAt = new Date().toISOString(); this.source.interviewerDone?.(); });
     if (message.sessionResumptionUpdate?.resumable && message.sessionResumptionUpdate.newHandle) this.handle = message.sessionResumptionUpdate.newHandle;
     if (message.goAway) void this.resume();
     for (const call of message.toolCall?.functionCalls ?? []) {
       if (call.name !== END_INTERVIEW_TOOL) continue;
       this.session?.sendToolResponse({ functionResponses: [{ id: call.id, name: call.name, response: { ok: true } }] });
-      // Let the closing line finish playing before hanging up.
-      void this.drained().then(() => new Promise((resolve) => setTimeout(resolve, 600))).then(() => this.finish("gemini"));
+      // Hang up after the closing line has played and its transcript has arrived (the turn's end), or after 5 s.
+      this.endRequested = true;
+      window.setTimeout(() => void this.drained().then(() => this.finish("gemini")), 5000);
     }
   }
 
@@ -164,11 +182,19 @@ export class LiveCall {
     }
   }
 
+  private draftText = "";
+  /** Interim text can arrive as the whole sentence so far or as pieces; either way the caption shows the sentence so far. */
+  private draft(text: string | null) {
+    if (text === null) { if (this.draftText) { this.draftText = ""; this.events.onDraft?.(""); } return; }
+    this.draftText = text.startsWith(this.draftText.slice(0, 12)) && text.length >= this.draftText.length ? text : `${this.draftText}${text}`;
+    this.events.onDraft?.(this.draftText.trim());
+  }
+
   private append(speaker: MockTurn["speaker"], text: string) {
     const now = new Date().toISOString();
     const last = this.turns.at(-1);
     if (last && last.speaker === speaker) { last.text += this.turnClosed && !/\s$/.test(last.text) ? ` ${text.trimStart()}` : text; last.endedAt = now; }
-    else this.turns.push({ speaker, text: text.trimStart(), startedAt: now, endedAt: now });
+    else this.turns.push({ speaker, text: text.trimStart(), startedAt: speaker === "candidate" && this.interviewerDoneAt && this.interviewerDoneAt < now ? this.interviewerDoneAt : now, endedAt: now });
     this.turnClosed = false;
     this.events.onTurns(this.turns.map((turn) => ({ ...turn })));
   }
@@ -204,6 +230,8 @@ export class LiveCall {
   private finish(reason: MockEndReason, message: string | null = null) {
     if (this.ended) return;
     this.ended = true;
+    // Words still only in the live caption (the call ended before their final transcript) are kept.
+    if (this.draftText.trim()) { this.append("candidate", this.draftText); this.draftText = ""; }
     this.timers.forEach((timer) => window.clearTimeout(timer));
     this.source.stop();
     try { this.session?.close(); } catch { /* already closed */ }
