@@ -5,7 +5,8 @@
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { MOCKS_DIR, mockSessionSchema } from "../src/shared/mock-interview";
-import { checkEvidence, declineKey, MOCK_REVIEW_JSON_SCHEMA, mockReviewReplySchema, mockReviewSchema, pacingFacts, previousFocus, type MockReview } from "../src/shared/mock-review";
+import { checkEvidence, declineKey, MOCK_REVIEW_JSON_SCHEMA, mockReviewReplySchema, mockReviewSchema, mockScore, pacingFacts, previousFocus, type MockReview } from "../src/shared/mock-review";
+import { questionBankSchema, QUESTION_BANK_JSON } from "../src/shared/question-bank";
 import { queueAnswer, recordFiles } from "./answer-filing";
 import { interviewContextData, normalizeInterviewStage, stageForRoundId } from "./interview-context";
 import type { AgyRunner } from "./question-agent";
@@ -44,9 +45,12 @@ export async function reviewMock(workspace: string, mockFile: string, runner: Ag
   const stage = stageForRoundId(session.roundId) ?? normalizeInterviewStage(session.roundId.replace(/^\d+-/, ""));
   const { context } = await interviewContextData(workspace, session.jobId, stage).catch(() => ({ context: null }));
   const earlier = (await readReviews(workspace)).filter((review) => review.mockFile !== mockFile);
+  // The prep card behind each bank question: what the candidate planned to say, so the review can name what they left out.
+  const bank = questionBankSchema.safeParse(await readJson<unknown>(workspaceFile(workspace, `jobs/${session.jobId}/interviews/${session.roundId}/${QUESTION_BANK_JSON}`)));
   const brief = {
-    job: { company: session.company, title: session.title, round: session.roundLabel, mustHaves: context?.job.requiredItems ?? [], gaps: context?.gaps.map((gap) => gap.requirement) ?? [] },
-    storyBank: (context?.storyBank.stories ?? []).map((story) => ({ id: story.id, title: story.title })),
+    job: { company: session.company, title: session.title, round: session.roundLabel, mustHaves: context?.job.requiredItems ?? [], responsibilities: context?.job.responsibilities ?? [], gaps: context?.gaps.map((gap) => gap.requirement) ?? [] },
+    storyBank: (context?.storyBank.stories ?? []).map((story) => ({ id: story.id, title: story.title, themes: story.themes, cues: story.cues })),
+    prepCards: bank.success ? bank.data.primary.map((card) => ({ question: card.question, say: card.say, landOn: card.landOn })) : [],
     pacing: pacingFacts(session),
     previousFocus: previousFocus(earlier),
     candidateInstructions: session.instructions,
@@ -61,7 +65,7 @@ export async function reviewMock(workspace: string, mockFile: string, runner: Ag
     declined: await declined(workspace),
   });
   const review = mockReviewSchema.parse({
-    schemaVersion: 1, mockFile, reviewedAt: now.toISOString(),
+    schemaVersion: 1, mockFile, reviewedAt: now.toISOString(), score: mockScore(reply.answers),
     answers: reply.answers, overall: reply.overall, progress: brief.previousFocus.length ? reply.progress : [],
     evidence: kept.map((item) => ({ ...item, status: "open" })), dropped,
   });
@@ -85,7 +89,8 @@ export async function decideEvidence(workspace: string, mockFile: string, id: st
   const item = review?.evidence.find((candidate) => candidate.id === id && candidate.status === "open");
   if (!review || !item) throw new Error("That item was already decided.");
   if (accept) {
-    await queueAnswer(workspace, { subject: item.kind, question: `From your mock interview (${review.reviewedAt.slice(0, 10)}): is this true?`, answer: item.fact }, now);
+    // Filed like any answer, in the records' own row format; its source says which mock it came from.
+    await queueAnswer(workspace, { subject: item.kind, question: `From your mock interview (${review.reviewedAt.slice(0, 10)}): is this true?`, answer: item.fact, source: `Mock interview ${review.reviewedAt.slice(0, 10)} (debrief/mocks/${mockFile.replace(/\.json$/, ".md")})` }, now);
   } else {
     const keys = await declined(workspace);
     keys.add(declineKey(item.fact));

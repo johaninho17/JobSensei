@@ -31,7 +31,7 @@ const api: SenseiApi = {
     skip: (paths) => ipcRenderer.invoke("content:skip", paths),
     addRecordings: (kind, jobId) => ipcRenderer.invoke("content:add-recordings", kind, jobId),
     importRecordingPaths: (paths, kind, jobId) => ipcRenderer.invoke("content:import-recording-paths", paths, kind, jobId),
-    importRecordingText: (text, kind, jobId) => ipcRenderer.invoke("content:import-recording-text", text, kind, jobId),
+    importRecordingText: (text, kind, jobId, stage) => ipcRenderer.invoke("content:import-recording-text", text, kind, jobId, stage),
   },
   tidy: {
     plan: () => ipcRenderer.invoke("tidy:plan"),
