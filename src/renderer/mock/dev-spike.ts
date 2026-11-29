@@ -7,7 +7,7 @@ export async function registerMockDevHook(): Promise<void> {
   const pcm = await window.sensei.mock.devAudio().catch(() => null);
   if (!pcm) return;
   (window as unknown as { __senseiMockSpike: (instruction: string, limits?: { nudgeAtMs: number; hardStopMs: number }, resumeAtMs?: number) => Promise<unknown> }).__senseiMockSpike = async (instruction, limits, resumeAtMs) => {
-    const start = await window.sensei.mock.start(instruction);
+    const start = await window.sensei.mock.start({ systemInstruction: instruction });
     const log: string[] = [];
     return new Promise<{ reason: MockEndReason; turns: MockTurn[]; message: string | null; log: string[] }>((resolve) => {
       const call = new LiveCall(new RecordedSource(pcm), {
