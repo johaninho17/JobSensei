@@ -1340,3 +1340,92 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .settings-preset-line { margin: var(--space-2) 0 0; color: var(--muted); font-size: var(--fs-13); }
 .settings-group-title .info-tip, .settings-group-title button { vertical-align: middle; }
 .settings-group-title { display: flex; align-items: center; gap: var(--space-2); }
+
+/* Settings → Mock interviews (#256): the key field and its button on one row. */
+.gemini-key-row { display: flex; gap: var(--space-2); align-items: center; }
+.gemini-key-row input { flex: 1; min-width: 0; min-height: 32px; }
+.gemini-key-row .btn-link { font-size: var(--fs-13); }
+
+/* Interviews → Mock Interview (#257): setup, the live call's captions, and past mocks. */
+.mock-pickers { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-3); }
+.mock-instructions { margin-top: var(--space-3); }
+.mock-instructions textarea { width: 100%; }
+.mock-actions { margin-top: var(--space-3); display: flex; gap: var(--space-2); }
+.mock-live-head { display: flex; align-items: center; gap: var(--space-3); }
+.mock-live-head strong { flex: 1; }
+.mock-timer { font-variant-numeric: tabular-nums; color: var(--muted); }
+.mock-captions { margin-top: var(--space-3); max-height: 52vh; overflow-y: auto; display: grid; gap: var(--space-2); }
+.mock-turn { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); background: var(--raised); font-size: var(--fs-15); }
+.mock-turn span { display: block; font-size: var(--fs-12); font-weight: 650; color: var(--muted); }
+.mock-turn.is-candidate { background: var(--brass-tint); }
+.mock-history ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2); }
+.mock-history li { display: flex; gap: var(--space-3); align-items: baseline; flex-wrap: wrap; }
+.mock-review { flex-basis: 100%; margin-top: var(--space-2); font-size: var(--fs-13); }
+.mock-review summary { cursor: pointer; font-weight: 600; }
+.mock-review h3 { margin: var(--space-3) 0 var(--space-1); font-size: var(--fs-13); }
+.mock-review ol, .mock-review ul { margin: 0; padding-left: var(--space-4); display: grid; gap: var(--space-1); }
+.mock-review q { display: block; color: var(--muted); }
+.mock-evidence, .mock-answers { list-style: none; padding-left: 0 !important; }
+.mock-evidence li, .mock-answers li { padding: var(--space-2) 0; border-top: 1px solid var(--line); }
+.mock-evidence p, .mock-answers p { margin: 0 0 var(--space-1); }
+.mock-answers span { font-weight: 600; }
+.mock-evidence-actions { display: flex; gap: var(--space-2); align-items: center; margin-top: var(--space-1); }
+/* Mock interview (#263): live caption while speaking, the prep side panel, and Delete. */
+.mock-turn.is-draft { opacity: 0.7; }
+.mock-note { margin: var(--space-2) 0 0; font-size: var(--fs-13); }
+.mock-page.has-prep { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); column-gap: var(--space-4); align-items: start; }
+.mock-page.has-prep > :not(.mock-prep) { grid-column: 1; }
+.mock-prep { grid-column: 2; grid-row: 1 / span 4; position: sticky; top: var(--space-3); max-height: calc(100vh - 120px); overflow-y: auto; padding: var(--card-pad); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); font-size: var(--fs-13); }
+.mock-prep-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); }
+.mock-prep-tabs { display: flex; gap: var(--space-1); }
+.mock-prep-tabs button { padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--muted); font-size: var(--fs-13); cursor: pointer; }
+.mock-prep-tabs button[aria-selected="true"] { background: var(--brass-tint); color: var(--ink); font-weight: 600; }
+.mock-delete { font-size: var(--fs-12); color: var(--muted); }
+/* Mock review v2 (#264): verdict and scores in colour, one card per answer, coloured edges for worked / improve / didn't say. */
+.mock-review summary { display: flex; align-items: center; gap: var(--space-2); }
+.mock-verdict, .mock-score { display: inline-block; padding: 0 var(--space-2); border-radius: var(--radius-pill); font-size: var(--fs-13); font-weight: 650; font-variant-numeric: tabular-nums; }
+.mock-verdict.is-good, .mock-score.is-good { background: var(--leaf-tint); color: var(--leaf); }
+.mock-verdict.is-mid, .mock-score.is-mid { background: var(--brass-tint); color: var(--brass); }
+.mock-verdict.is-low, .mock-score.is-low { background: var(--risk-tint); color: var(--risk); }
+.mock-card { margin-top: var(--space-3); padding: var(--card-pad); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); font-size: var(--fs-15); }
+.mock-card h3 { margin: 0 0 var(--space-2); font-size: var(--fs-15); }
+.mock-pass ol { font-size: var(--fs-15); }
+.mock-verdict-reason { margin: 0 0 var(--space-3); font-size: var(--fs-15); }
+.mock-answer header { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); }
+.mock-subscores { margin: 0 0 var(--space-2); font-size: var(--fs-12); color: var(--muted); }
+.mock-answer p, .mock-answer > div { margin: 0 0 var(--space-2); }
+.is-good-edge, .is-mid-edge, .is-low-edge { padding-left: var(--space-3); border-left: 3px solid var(--line-strong); }
+.is-good-edge { border-left-color: var(--leaf); }
+.is-mid-edge { border-left-color: var(--brass); }
+.is-low-edge { border-left-color: var(--risk); }
+.mock-answer span:first-child:not(.mock-chip) { display: block; font-size: var(--fs-12); font-weight: 650; color: var(--muted); text-transform: none; }
+.mock-next { font-style: italic; }
+.mock-meta { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; font-size: var(--fs-13); }
+.mock-chip { padding: 0 var(--space-2); border-radius: var(--radius-pill); background: var(--hover); font-size: var(--fs-12); }
+.mock-trend { display: flex; gap: var(--space-1); margin: 0 0 var(--space-2); }
+.mock-weak { margin-top: var(--space-2); }
+.mock-review ol { list-style: decimal; padding-left: var(--space-5); }
+.mock-delete { margin-left: auto; }
+/* Interview round page (#268): research once at the job level, files in a menu, debrief and an embedded mock. */
+.iv-head { display: flex; align-items: baseline; gap: var(--space-3); flex-wrap: wrap; }
+.iv-research-toggle { margin-left: auto; }
+.iv-research-job { margin: 0 0 var(--space-4); padding: var(--card-pad); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); }
+.iv-files-menu { position: relative; }
+.iv-files-menu summary { list-style: none; cursor: pointer; }
+.iv-files-menu summary::-webkit-details-marker { display: none; }
+.iv-files-menu ul { position: absolute; right: 0; z-index: 5; min-width: 200px; margin: var(--space-1) 0 0; padding: var(--space-2); list-style: none; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--canvas); box-shadow: var(--shadow-s); display: grid; gap: var(--space-1); }
+.iv-debrief { display: grid; gap: var(--space-3); max-width: 760px; }
+.iv-debrief textarea { width: 100%; }
+.mock-embedded { display: block; }
+.icard-toggle .mock-score { margin-left: auto; }
+.icard-actions { display: flex; gap: var(--space-3); flex-wrap: wrap; }
+/* Interviews home (#270): one card per interview process, its next round, mock scores, and one next action. */
+.process-cards { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.process-card { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--card-pad); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); }
+.process-card.is-closed { opacity: 0.75; }
+.process-main { flex: 1; display: grid; grid-template-columns: minmax(180px, 1.4fr) minmax(140px, 1fr) auto auto; align-items: center; gap: var(--space-3); border: 0; background: none; text-align: left; cursor: pointer; color: inherit; font: inherit; padding: 0; }
+.process-title, .process-round { display: grid; }
+.process-title span, .process-round span { color: var(--muted); font-size: var(--fs-13); }
+.process-mock { display: flex; gap: var(--space-2); align-items: center; font-size: var(--fs-12); }
+.process-action { flex: none; }
+.learned { display: grid; gap: var(--space-5); }

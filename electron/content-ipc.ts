@@ -24,7 +24,7 @@ export function registerContentIpc(ctx: FeatureContext): void {
     if (!Array.isArray(paths) || paths.length > 50 || paths.some((path) => typeof path !== "string" || !path)) throw new Error("Choose up to 50 files.");
     return importRecordings(ctx.requireWorkspace(), paths as string[], kindOf(kind), jobOf(jobId));
   });
-  ipcMain.handle("content:import-recording-text", async (_event, text: unknown, kind: unknown, jobId: unknown) => importRecordingText(ctx.requireWorkspace(), typeof text === "string" ? text : "", kindOf(kind), jobOf(jobId)));
+  ipcMain.handle("content:import-recording-text", async (_event, text: unknown, kind: unknown, jobId: unknown, stage: unknown) => importRecordingText(ctx.requireWorkspace(), typeof text === "string" ? text : "", kindOf(kind), jobOf(jobId), new Date(), typeof stage === "string" ? stage.slice(0, 40) : null));
   ipcMain.handle("content:review-update", async () => reviewUpdate(ctx.requireWorkspace()));
   ipcMain.handle("content:finish-update", async (_event, keepOld: unknown) => finishUpdate(ctx.requireWorkspace(), Array.isArray(keepOld) ? keepOld.filter((item): item is string => typeof item === "string") : []));
   ipcMain.handle("content:undo-update", async () => undoUpdate(ctx.requireWorkspace()));

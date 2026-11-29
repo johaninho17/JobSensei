@@ -1,6 +1,9 @@
 import { readFile, readdir, stat } from "node:fs/promises";
 import { jobSettingsScore, settingsScoreSchema } from "../src/shared/agy-behavior";
-import { normalCompany, normalLocation, normalTitle, workSetupInLocation } from "../src/shared/posting-fields";
+import { focusLocation, normalCompany, normalLocation, normalTitle, workSetupInLocation } from "../src/shared/posting-fields";
+import { areasFor, defaultSearchPlaces } from "../src/shared/job-search";
+import { readCandidateProfile } from "./candidate-profile";
+import { readJson as readJsonFile } from "./persistence";
 import { basename, join } from "node:path";
 import { evidenceSnapshotSchema, stretchScoreSchema, type ArtifactFile, type FileTreeNode, type JobFolderSummary } from "../src/shared/schemas";
 import { previewFile } from "./files";
@@ -217,6 +220,13 @@ export function invalidateJobCache(workspacePath: string, changedPath: string): 
   treeCache.delete(path);
 }
 
+/** The user's places: Job Search settings when saved, else the profile (`defaultSearchPlaces`). */
+async function userAreas(workspacePath: string): Promise<string[]> {
+  const saved = await readJsonFile<{ locations?: unknown }>(join(workspacePath, ".sensei", "job-search", "settings.json")).catch(() => null);
+  const places = Array.isArray(saved?.locations) ? saved.locations.filter((place): place is string => typeof place === "string") : defaultSearchPlaces(await readCandidateProfile(workspacePath).catch(() => null));
+  return areasFor(places);
+}
+
 export async function listJobFolders(workspacePath: string): Promise<JobFolderSummary[]> {
   const root = assertInsideWorkspace(workspacePath, join(workspacePath, "jobs"));
   const entries = await readdir(root, { withFileTypes: true }).catch(() => []);
@@ -230,7 +240,10 @@ export async function listJobFolders(workspacePath: string): Promise<JobFolderSu
     summaryCache.set(path, { key: await summaryKey(path), summary });
     return summary;
   }));
-  return summaries.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || a.name.localeCompare(b.name));
+  // Many offices show as the user's area plus "Multiple locations" (#249); the posting keeps the full list.
+  const areas = await userAreas(workspacePath);
+  return summaries.map((summary) => ({ ...summary, location: focusLocation(summary.location, areas) }))
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || a.name.localeCompare(b.name));
 }
 
 async function readJobSummary(path: string, name: string): Promise<JobFolderSummary> {

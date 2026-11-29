@@ -87,6 +87,46 @@ interface JobPostingLd {
   jobLocation?: unknown;
   datePosted?: string;
   baseSalary?: { currency?: string; value?: { minValue?: number; maxValue?: number; value?: number; unitText?: string } | number };
+  [field: string]: unknown;
+}
+
+/**
+ * JobPosting text fields beyond `description` (#250). Sites that fold sections behind "+" often put each one in its own
+ * field (Accenture: `qualifications` holds "Here's what you'll need" and "Bonus points"); a field without a heading of
+ * its own gets this label.
+ */
+const POSTING_TEXT_FIELDS: Array<[field: string, label: string]> = [
+  ["responsibilities", "Responsibilities"],
+  ["qualifications", "Qualifications"],
+  ["educationRequirements", "Education"],
+  ["experienceRequirements", "Experience"],
+  ["skills", "Skills"],
+  ["jobBenefits", "Benefits"],
+  ["incentiveCompensation", "Compensation"],
+];
+const fieldText = (value: unknown): string => typeof value === "string" ? value
+  : Array.isArray(value) ? value.map(fieldText).filter(Boolean).join("\n")
+  : value && typeof value === "object" ? fieldText((value as { description?: unknown; name?: unknown }).description ?? (value as { name?: unknown }).name ?? "")
+  : "";
+const comparable = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+/** The posting's whole text: its description, then every other text field the description doesn't already hold. */
+export function postingBody(posting: JobPostingLd): string {
+  const description = posting.description ? htmlToText(decodeEntities(posting.description)) : "";
+  const parts = [description];
+  for (const [field, label] of POSTING_TEXT_FIELDS) {
+    const text = htmlToText(decodeEntities(fieldText(posting[field])));
+    // Short values are labels ("AI Science, Engineering, & Assurance", a job title in `responsibilities`), not sections.
+    if (text.length < 60 || comparable(parts.join(" ")).includes(comparable(text))) continue;
+    parts.push(/^(?:\*\*|#)/.test(text) ? text : `**${label}:**\n${text}`);
+  }
+  return parts.filter(Boolean).join("\n\n");
+}
+
+/** Whether a posting's text has its requirements (by meaning: what the candidate needs or brings). */
+const REQUIREMENTS = /\b(?:qualifications?|requirements?|what you(?:'|’)ll need|you(?:'|’)ll need|you have|you bring|must[- ]haves?|skills and experience|experience you|we(?:'|’)re looking for)\b/i;
+export function hasRequirements(text: string): boolean {
+  return text.split("\n").some((line) => /^(?:#+\s|\*\*)/.test(line.trim()) && REQUIREMENTS.test(line));
 }
 
 /** Pay from the posting's structured data, else Ashby's embedded compensation summary (shown beside the text, not in it). */
@@ -176,7 +216,10 @@ export function extractJobDescription(html: string, url: string): Omit<FetchedJo
   const location = locationText(posting?.jobLocation);
   const pay = pagePay(posting, html);
   const posted = pagePosted(posting, html);
-  const body = posting?.description ? htmlToText(decodeEntities(posting.description)) : htmlToText(mainContent(html));
+  // The structured data's text, unless it lacks the requirements the page itself shows (folded sections, #250).
+  const fromData = posting ? postingBody(posting) : "";
+  const fromPage = fromData && hasRequirements(fromData) ? "" : htmlToText(mainContent(html));
+  const body = fromData && (hasRequirements(fromData) || !hasRequirements(fromPage)) ? fromData : fromPage;
   const header = [
     `# ${title ?? "Job Description"}`,
     "",

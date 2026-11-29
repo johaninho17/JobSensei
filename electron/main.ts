@@ -717,6 +717,7 @@ async function registerFeatureIpc(): Promise<void> {
   if (features.jobSearch) (await import("./search-ipc.js")).registerSearchIpc(featureContext);
   if (features.profileQuestions) (await import("./profile-questions-ipc.js")).registerProfileQuestionsIpc(featureContext);
   if (features.dataAnalysis) (await import("./data-analysis-ipc.js")).registerDataAnalysisIpc(featureContext);
+  if (features.mockInterview) (await import("./mock-interview-ipc.js")).registerMockInterviewIpc(featureContext);
   if (features.candidates) (await import("./candidate-ipc.js")).registerCandidateIpc({
     root: () => { if (!recruiterRoot) throw new Error("The recruiter folder isn't open."); return recruiterRoot; },
     busyReason: candidateBusyReason,
@@ -855,8 +856,13 @@ app.whenReady().then(async () => {
     console.error("Sensei startup initialization error:", error);
   }
 
+  // Mock interviews (#256) use the microphone; the page may never open the camera. Other permissions keep Electron's defaults.
+  session.defaultSession.setPermissionRequestHandler((_contents, permission, callback, details) => {
+    if (permission === "media") return callback(!((details as { mediaTypes?: string[] }).mediaTypes ?? []).includes("video"));
+    callback(true);
+  });
   const scriptPolicy = process.env.VITE_DEV_SERVER_URL ? "'self' 'unsafe-inline'" : "'self'";
-  session.defaultSession.webRequest.onHeadersReceived((details, callback) => callback({ responseHeaders: { ...details.responseHeaders, "Content-Security-Policy": [`default-src 'self'; style-src 'self' 'unsafe-inline'; script-src ${scriptPolicy}; worker-src 'self' blob:; img-src 'self' data:; object-src 'self' data:; frame-src 'self' data:; connect-src 'self' ${DEV_URL} ${DEV_URL.replace("http", "ws")}`] } }));
+  session.defaultSession.webRequest.onHeadersReceived((details, callback) => callback({ responseHeaders: { ...details.responseHeaders, "Content-Security-Policy": [`default-src 'self'; style-src 'self' 'unsafe-inline'; script-src ${scriptPolicy}; worker-src 'self' blob:; img-src 'self' data:; object-src 'self' data:; frame-src 'self' data:; connect-src 'self' ${DEV_URL} ${DEV_URL.replace("http", "ws")} wss://generativelanguage.googleapis.com`] } }));
   terminal.onData((data) => mainWindow?.webContents.send("terminal:data", data));
   terminal.onExit((code) => mainWindow?.webContents.send("terminal:exit", code));
   createWindow();

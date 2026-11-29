@@ -8,6 +8,12 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 |---|---|---|---|
 | #120 | Questions for new users: Ask me 10, fewer as coverage fills | FEAT-007 | yes |
 | #162 | Reuse approved application answers across jobs | FEAT-003 | yes |
+| #256 | Mock interview: Gemini key in Settings, ephemeral tokens, mic access | FEAT-005 |  |
+| #257 | Mock interview page: live call and saved session | FEAT-005 |  |
+| #258 | Agy reviews each mock interview, tracks progress, proposes evidence | FEAT-005 |  |
+| #263 | Mock interview: interviewer pushes on vague answers, live captions, current jobs and every stage, prep panel, delete | FEAT-005 |  |
+| #264 | Mock review v2: scores, verdict, what you didn't say, layout, trend, redo an answer, weak-answer mock | FEAT-005 |  |
+| #268 | Interview round page: Prep, Questions, Mock, Debrief; research once per job | FEAT-005 |  |
 
 ## P2
 
@@ -15,12 +21,10 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 |---|---|---|---|
 | #112 | Phase 1.5: Add scoped --continue settings (Solo terminal, auto-reset after Tune, per-job interview continuity) | FEAT-006 |  |
 | #200 | Data analysis: show where Agy thinks the user's data can improve | FEAT-008 |  |
-
-## P3
-
-| # | Issue | Features | Blocked |
-|---|---|---|---|
-| #227 | Sidebar: job views without counts on every item | FEAT-009 |  |
+| #265 | Posting sections: 'Your Strengths' read as requirements, and a heading glued to the sentence before it | FEAT-013 |  |
+| #269 | Question cards show mock scores and practice one question | FEAT-005 |  |
+| #270 | Interviews home by interview process; learnings and content in one place | FEAT-005 |  |
+| #271 | Interview prep builds on mock reviews | FEAT-005 |  |
 
 ## Later (future)
 
@@ -35,4 +39,4 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #124 | Phase 4.4: Global Connectors tab, per-job Activity & Emails timeline, Email Prep PDF action, and Undo toasts | FEAT-002, FEAT-014 | yes |
 | #133 | Multi-AI groundwork: agent brief, activity log, headless streaming, prompt caching, quota backoff | FEAT-006 |  |
 
-13 open, 8 of them for later.
+22 open, 8 of them for later.
