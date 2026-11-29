@@ -12,20 +12,36 @@ import { interviewIsPast, nextInterviewStep } from "../shared/interview-progress
 import { storyTitles } from "./interview-cards";
 import { TrackerPill, displayJobName, messageOf, plural } from "./app-shared";
 import { PageHead } from "./BentoPrimitives";
+import { isArchived } from "../shared/tracker";
+import type { MockReview } from "../shared/mock-review";
 
 export function InterviewsHome({ jobs, allJobs, newRecordings, onRecordingsChanged, onSendPrompt, onOpen, onOpenFile }: { jobs: JobFolderSummary[]; allJobs: JobFolderSummary[]; newRecordings: number; onRecordingsChanged: () => void; onSendPrompt: (action: Pick<JobAction, "prompt" | "label">) => void; onOpen: (jobId: string, roundId?: string) => void; onOpenFile: (path: string) => void }) {
   // Another page can ask for a subtab once (the Agy page opens Your content).
-  const [view, setView] = useState<"active" | "past" | "learnings" | "content">(() => {
-    try { const asked = window.sessionStorage.getItem("sensei-interviews-view"); window.sessionStorage.removeItem("sensei-interviews-view"); return asked === "content" ? "content" : "active"; } catch { return "active"; }
+  // Current processes, past ones, and what you've learned (#270). Another page can ask for "learned" (old "content").
+  const [view, setView] = useState<"active" | "past" | "learned">(() => {
+    try { const asked = window.sessionStorage.getItem("sensei-interviews-view"); window.sessionStorage.removeItem("sensei-interviews-view"); return asked === "content" || asked === "learned" ? "learned" : "active"; } catch { return "active"; }
   });
+  // Current interviews without prep yet count too: they are processes with a first round to prepare.
+  const processJobs = useMemo(() => [...jobs, ...allJobs.filter((job) => !jobs.some((other) => other.id === job.id) && effectiveStatus(job) === "interviewing" && !isArchived(job))], [jobs, allJobs]);
+  const [mockScores, setMockScores] = useState<Record<string, number[]>>({});
+  useEffect(() => {
+    if (!FEATURES.mockInterview) return;
+    const load = () => void Promise.all([window.sensei.mock.list(), window.sensei.mock.reviews()]).then(([mocks, reviews]) => {
+      const out: Record<string, number[]> = {};
+      for (const mock of [...mocks].reverse()) { const review: MockReview | null | undefined = reviews[mock.file]?.review; if (review) (out[mock.session.jobId] ??= []).push(review.score); }
+      setMockScores(out);
+    }).catch(() => setMockScores({}));
+    load();
+    return window.sensei.mock.onChanged(load);
+  }, []);
   const [overviews, setOverviews] = useState<Record<string, InterviewOverview | null>>({});
   useEffect(() => {
     let cancelled = false;
-    void Promise.all(jobs.map(async (job) => [job.id, await window.sensei.interviews.getOverview(job.id).catch(() => null)] as const))
+    void Promise.all(processJobs.map(async (job) => [job.id, await window.sensei.interviews.getOverview(job.id).catch(() => null)] as const))
       .then((entries) => { if (!cancelled) setOverviews(Object.fromEntries(entries)); });
     return () => { cancelled = true; };
-  }, [jobs]);
-  const rows = jobs.map((job) => {
+  }, [processJobs]);
+  const rows = processJobs.map((job) => {
     const overview = overviews[job.id];
     // The round that's actually next (after interviews the user recorded), else the one last opened.
     const next = overview ? nextInterviewStep({ rounds: overview.rounds, knownProcess: overview.knownProcess, recorded: job.tracker?.interviews ?? [] }) : null;
@@ -34,31 +50,47 @@ export function InterviewsHome({ jobs, allJobs, newRecordings, onRecordingsChang
     return { job, overview, round };
   }).sort((a, b) => Number(interviewIsPast(a.job)) - Number(interviewIsPast(b.job)) || (a.round?.scheduledDate ?? "9999").localeCompare(b.round?.scheduledDate ?? "9999") || Date.parse(b.job.modifiedAt) - Date.parse(a.job.modifiedAt));
   const closed = interviewIsPast;
+  /** The one thing to do next for a process: prepare its first round, practice the round, or debrief it. */
+  const nextAction = (job: JobFolderSummary, round: (typeof rows)[number]["round"]) => {
+    if (!round) return { label: "Prepare first round", run: () => onSendPrompt({ prompt: `Prepare ${job.company ?? displayJobName(job.name)} ${job.title ?? ""} recruiter interview (job: ${job.id})`.replace(/\s+/g, " "), label: "Prepare recruiter interview" }) };
+    const open = (tab: string) => () => { try { window.sessionStorage.setItem("sensei-round-view", tab); } catch { /* opens on Questions */ } onOpen(job.id, round.id); };
+    if (round.status === "completed") return { label: "Debrief", run: open("debrief") };
+    if (FEATURES.mockInterview) return { label: "Mock interview", run: open("mock") };
+    return { label: "Open prep", run: open("questions") };
+  };
   const renderRows = (list: typeof rows) => <>
-    {list.length > 0 && <ul className="interview-rows">{list.map(({ job, overview, round }) => <li key={job.id} className={interviewIsPast(job) ? "is-closed" : ""}>
-      <button className="interview-row" onClick={() => onOpen(job.id, round?.id)}>
-        <span className="interview-row-main"><strong>{job.company ?? displayJobName(job.name)}</strong><span>{job.title ?? "Role not recorded"}</span></span>
-        <TrackerPill status={effectiveStatus(job)} job={job} />
-        <span className="interview-row-round"><strong>{round?.label ?? job.interviewRoundLabel}</strong><span>{round ? (round.scheduledDate ?? (round.status === "prep_ready" ? "Prep ready" : round.status.replace("_", " "))) : "Loading…"}</span></span>
-        <span className="interview-row-steps" aria-label={`${overview?.rounds.length ?? 0} rounds`}>{(overview?.rounds ?? []).map((candidate) => <i key={candidate.id} className={`is-${candidate.status} ${candidate.id === round?.id ? "is-current" : ""}`} />)}</span>
-      </button>
-    </li>)}</ul>}
+    {list.length > 0 && <ul className="process-cards">{list.map(({ job, overview, round }) => {
+      const scores = mockScores[job.id] ?? [];
+      const latest = scores.at(-1);
+      const action = nextAction(job, round);
+      return <li key={job.id} className={`process-card ${interviewIsPast(job) ? "is-closed" : ""}`}>
+        <button className="process-main" onClick={() => onOpen(job.id, round?.id)}>
+          <span className="process-title"><strong>{job.company ?? displayJobName(job.name)}</strong><span>{job.title ?? "Role not recorded"}</span></span>
+          <span className="process-round"><strong>{round?.label ?? "No rounds yet"}</strong><span>{round ? (round.scheduledDate ?? (round.status === "prep_ready" ? "Prep ready" : round.status.replace("_", " "))) : "Prepare the first one"}</span></span>
+          <span className="interview-row-steps" aria-label={`${overview?.rounds.length ?? 0} rounds`}>{(overview?.rounds ?? []).map((candidate) => <i key={candidate.id} className={`is-${candidate.status} ${candidate.id === round?.id ? "is-current" : ""}`} />)}</span>
+          {latest !== undefined && <span className="process-mock" title={`Mock scores, oldest first: ${scores.map((value) => value.toFixed(1)).join(", ")}`}><span className={`mock-score ${latest >= 4 ? "is-good" : latest >= 3 ? "is-mid" : "is-low"}`}>{latest.toFixed(1)}</span>{scores.length > 1 && <span className="muted">{scores.slice(-4).map((value) => value.toFixed(1)).join(" → ")}</span>}</span>}
+        </button>
+        {!interviewIsPast(job) && <button className="btn-quiet btn-small process-action" onClick={action.run}>{action.label}</button>}
+      </li>;
+    })}</ul>}
     {!list.length && <p className="doc-inline-empty">Nothing here.</p>}
   </>;
   return <section className="jobs-home">
-    <PageHead title="Interviews" status={jobs.length ? `${jobs.length} job${jobs.length === 1 ? "" : "s"} with prep` : null} tip="Open a job with prep to practice its current round. No prep yet? Open a job and prepare its first round when you get the call." />
-    <SubTabs<"active" | "past" | "learnings" | "content">
+    <PageHead title="Interviews" status={rows.filter((row) => !closed(row.job)).length ? `${rows.filter((row) => !closed(row.job)).length} in progress` : null} tip="One card per interview process: its next round, your mock scores, and the next thing to do." />
+    <SubTabs<"active" | "past" | "learned">
       idPrefix="ivhome"
       label="Interviews"
       value={view}
       onChange={setView}
-      tabs={[{ id: "active", label: "Active", count: rows.filter((row) => !closed(row.job)).length }, { id: "past", label: "Past", count: rows.filter((row) => closed(row.job)).length }, { id: "learnings", label: "Learnings" }, { id: "content", label: "Your content", count: newRecordings || null }]}
+      tabs={[{ id: "active", label: "Current", count: rows.filter((row) => !closed(row.job)).length }, { id: "past", label: "Past", count: rows.filter((row) => closed(row.job)).length }, { id: "learned", label: "What you've learned", count: newRecordings || null }]}
     />
     <SubTabPanel idPrefix="ivhome" value={view}>
       {view === "active" && renderRows(rows.filter((row) => !closed(row.job)))}
       {view === "past" && renderRows(rows.filter((row) => closed(row.job)))}
-      {view === "learnings" && <LearningsView jobs={allJobs} overviews={overviews} onOpenFile={onOpenFile} />}
-      {view === "content" && <YourContent jobs={allJobs} onSendPrompt={onSendPrompt} onChanged={onRecordingsChanged} onOpenFile={onOpenFile} />}
+      {view === "learned" && <div className="learned">
+        <YourContent jobs={allJobs} onSendPrompt={onSendPrompt} onChanged={onRecordingsChanged} onOpenFile={onOpenFile} />
+        <LearningsView jobs={allJobs} overviews={overviews} onOpenFile={onOpenFile} />
+      </div>}
     </SubTabPanel>
   </section>;
 }

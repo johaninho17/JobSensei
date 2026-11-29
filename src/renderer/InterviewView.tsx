@@ -8,6 +8,7 @@ import { markdownHtml } from "./markdown";
 import { SubTabPanel, SubTabs } from "./SubTabs";
 import { MockInterviewView } from "./MockInterviewView";
 import { toast } from "./app-shared";
+import { cardScores, type MockReview } from "../shared/mock-review";
 
 /** A round's tabs (#268): research is the job's, shown once from the header; files sit in a small menu. */
 type RoundView = "prep" | "questions" | "mock" | "debrief";
@@ -50,6 +51,10 @@ export function InterviewView({ job, overview, loading, initialRoundId, standalo
   // Another page can open a round on a given tab (the sidebar's Mock Interview opens "mock").
   const [view, setView] = useState<RoundView>(() => { try { const wanted = window.sessionStorage.getItem("sensei-round-view"); window.sessionStorage.removeItem("sensei-round-view"); return wanted === "mock" || wanted === "debrief" || wanted === "prep" ? wanted : "questions"; } catch { return "questions"; } });
   const [researchOpen, setResearchOpen] = useState(false);
+  /** This round's mock reviews (#269): each card shows its latest mock score. */
+  const [roundReviews, setRoundReviews] = useState<MockReview[]>([]);
+  const [weakFirst, setWeakFirst] = useState(false);
+  const [practice, setPractice] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [liveIndex, setLiveIndex] = useState<number | null>(null);
@@ -78,6 +83,15 @@ export function InterviewView({ job, overview, loading, initialRoundId, standalo
   }
 
   const cards = useMemo(() => parseInterviewCards(files.bank), [files.bank]);
+  useEffect(() => {
+    if (!FEATURES.mockInterview || !round) return;
+    const load = () => void Promise.all([window.sensei.mock.list(), window.sensei.mock.reviews()]).then(([mocks, reviews]) => {
+      setRoundReviews(mocks.filter((mock) => mock.session.jobId === job.id && mock.session.roundId === round.id).flatMap((mock) => reviews[mock.file]?.review ? [reviews[mock.file]!.review!] : []));
+    }).catch(() => setRoundReviews([]));
+    load();
+    return window.sensei.mock.onChanged(load);
+  }, [job.id, round?.id]);
+  const scores = useMemo(() => new Map(cardScores(cards.map((card) => card.question), roundReviews).map((score, index) => [cards[index]!.id, score])), [cards, roundReviews]);
   const prepSections = useMemo(() => markdownSections(files.prep), [files.prep]);
   const keyPoints = listItems(prepSections.find((section) => /things to get across/i.test(section.title))?.body ?? "");
   const reminders = listItems(prepSections.find((section) => /before you start/i.test(section.title))?.body ?? "");
@@ -85,8 +99,10 @@ export function InterviewView({ job, overview, loading, initialRoundId, standalo
   const researchSections = useMemo(() => markdownSections(files.research), [files.research]);
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return cards.filter((card) => !needle || [card.question, card.why, card.example, card.followUp, card.landOn, card.gap, card.closest, ...card.cues].join(" ").toLowerCase().includes(needle));
-  }, [cards, query]);
+    const matching = cards.filter((card) => !needle || [card.question, card.why, card.example, card.followUp, card.landOn, card.gap, card.closest, ...card.cues].join(" ").toLowerCase().includes(needle));
+    // Weak first: lowest mock score first; questions no mock asked keep their order at the end.
+    return weakFirst ? [...matching].sort((a, b) => (scores.get(a.id)?.score ?? 9) - (scores.get(b.id)?.score ?? 9)) : matching;
+  }, [cards, query, weakFirst, scores]);
   const liveCards = visible.length ? visible : cards;
 
   function selectRound(nextId: string) {
@@ -216,17 +232,18 @@ export function InterviewView({ job, overview, loading, initialRoundId, standalo
           <div className="iv-main">
             <div className="iv-toolbar">
               <label className="iv-search"><span className="sr-only">Search this round</span><input ref={searchRef} type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search this round  /" /></label>
+              {[...scores.values()].some(Boolean) && <button className="btn-link" aria-pressed={weakFirst} onClick={() => setWeakFirst(!weakFirst)}>{weakFirst ? "Bank order" : "Weak first"}</button>}
               <button className="btn-link" onClick={() => setOpen(open.size ? new Set() : new Set(visible.map((card) => card.id)))}>{open.size ? "Collapse all" : "Expand all"}</button>
             </div>
             <ol className="icard-list" ref={listRef} onKeyDown={onListKeyDown} aria-label="Interview questions">
-              {visible.map((card) => <InterviewCardItem key={card.id} card={card} number={numbers.get(card.id) ?? 0} open={open.has(card.id)} stories={files.stories} onToggle={() => toggle(card.id)} onLive={() => setLiveIndex(liveCards.indexOf(card))} />)}
+              {visible.map((card) => <InterviewCardItem key={card.id} card={card} number={numbers.get(card.id) ?? 0} open={open.has(card.id)} stories={files.stories} score={scores.get(card.id)?.score ?? null} onToggle={() => toggle(card.id)} onLive={() => setLiveIndex(liveCards.indexOf(card))} onPractice={FEATURES.mockInterview ? () => { setPractice(card.question); setView("mock"); } : null} />)}
               {!visible.length && <li className="iv-empty">Nothing matches “{query}”.</li>}
             </ol>
             <p className="iv-hint">↑ ↓ to move between questions, Enter to open one, / to search, L for live mode.</p>
           </div>
         </div>)}
 
-      {view === "mock" && FEATURES.mockInterview && <MockInterviewView jobs={[job]} fixed={{ jobId: job.id, roundId: round.id }} onToast={toast} onOpenFile={onOpenFile} />}
+      {view === "mock" && FEATURES.mockInterview && <MockInterviewView jobs={[job]} fixed={{ jobId: job.id, roundId: round.id }} practice={practice} onPracticeStarted={() => setPractice(null)} onToast={toast} onOpenFile={onOpenFile} />}
       {view === "debrief" && <RoundDebrief job={job} round={round} />}
     </SubTabPanel>
 
@@ -261,16 +278,17 @@ function CardFields({ card, stories, large = false }: { card: InterviewCard; sto
   </dl>;
 }
 
-function InterviewCardItem({ card, number, open, stories, onToggle, onLive }: { card: InterviewCard; number: number; open: boolean; stories: Record<string, string>; onToggle: () => void; onLive: () => void }) {
+function InterviewCardItem({ card, number, open, stories, score, onToggle, onLive, onPractice }: { card: InterviewCard; number: number; open: boolean; stories: Record<string, string>; score: number | null; onToggle: () => void; onLive: () => void; onPractice: (() => void) | null }) {
   const hasDetail = Boolean(card.why || card.example || card.cues.length || card.approach.length || card.landOn || card.gap || card.notes || card.followUp);
   return <li className={`icard is-${card.kind} ${open ? "is-open" : ""}`} id={`icard-${card.id}`}>
     <button className="icard-toggle" aria-expanded={hasDetail ? open : undefined} onClick={hasDetail ? onToggle : undefined}>
       <span className="icard-num">{number}</span>
       <span className="icard-q">{card.question}</span>
       {card.kind !== "question" && <span className="icard-kind">{KIND_LABEL[card.kind]}</span>}
+      {score !== null && <span className={`mock-score ${score >= 4 ? "is-good" : score >= 3 ? "is-mid" : "is-low"}`} title="Your latest mock score for this question">{score.toFixed(1)}</span>}
     </button>
     {!open && card.cues.length > 0 && <p className="icard-peek">{card.cues.join("  ·  ")}</p>}
-    {open && <div className="icard-body"><CardFields card={card} stories={stories} /><button className="btn-link" onClick={onLive}>Practice in live mode</button></div>}
+    {open && <div className="icard-body"><CardFields card={card} stories={stories} /><div className="icard-actions"><button className="btn-link" onClick={onLive}>Practice in live mode</button>{onPractice && card.kind !== "ask" && <button className="btn-link" onClick={onPractice}>Practice this one (mock)</button>}</div></div>}
   </li>;
 }
 
