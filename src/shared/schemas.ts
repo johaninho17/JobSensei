@@ -1455,6 +1455,14 @@ export interface SenseiApi {
     remove(id: string): Promise<void>;
     onChanged(callback: () => void): () => void;
   };
+  /** Data analysis on the Profile page (#200, electron/data-analysis.ts). */
+  analysis: {
+    get(): Promise<import("./data-analysis").AnalysisView>;
+    /** Starts the check in the background; the result arrives through onChanged. */
+    run(): Promise<void>;
+    decide(id: string, decision: "accept" | "edit" | "ask" | "refuse", row?: Partial<import("./data-analysis").FixRow> | null): Promise<{ changed: string | null }>;
+    onChanged(callback: () => void): () => void;
+  };
   /** Mock interviews (#255): main mints a single-use Gemini Live token locked to the session config. */
   mock: {
     /** Builds the interviewer brief for the job and round in main and mints the session token. */
