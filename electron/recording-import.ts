@@ -28,14 +28,16 @@ async function namePrefix(workspacePath: string, jobId: string | null): Promise<
  * Pasted notes or a transcript (#213): saved as a Markdown recording in the same folder a file would go to, so the
  * recording scan lists it as new. A job is optional; without one it is still interview content and evidence.
  */
-export async function importRecordingText(workspacePath: string, text: string, kind: RecordingKind, jobId: string | null, now = new Date()): Promise<ImportResult> {
+export async function importRecordingText(workspacePath: string, text: string, kind: RecordingKind, jobId: string | null, now = new Date(), stage: string | null = null): Promise<ImportResult> {
   const body = text.replace(/\r\n/g, "\n").trim();
   if (body.length < 20) throw new Error("Paste the notes or transcript first.");
   if (body.length > 400_000) throw new Error("That's too long to paste; add it as a file instead.");
   const day = now.toISOString().slice(0, 10);
   const folder = recordingFolder(kind, jobId);
   const prefix = await namePrefix(workspacePath, jobId);
-  const base = kind === "practice" ? `mock-notes-${day}` : `${prefix ? `${prefix}-` : ""}interview-notes-${day}`;
+  // A debrief added from a round page (#268) is named for its round: `<company>-<stage>-notes-<date>`.
+  const round = stage ? `${stage.toLowerCase().replace(/^\d+-/, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}-` : "";
+  const base = kind === "practice" ? `mock-notes-${day}` : `${prefix ? `${prefix}-` : ""}${round || "interview-"}notes-${day}`;
   let name = `${base}.md`;
   for (let n = 2; await stat(workspaceFile(workspacePath, `${folder}/${name}`)).catch(() => null); n += 1) name = `${base}-${n}.md`;
   const path = workspaceFile(workspacePath, `${folder}/${name}`);
