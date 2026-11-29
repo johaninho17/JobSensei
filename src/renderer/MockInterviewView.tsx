@@ -15,7 +15,9 @@ const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor((m
 const ENDED: Record<MockSession["endedBy"], string> = { gemini: "Completed", user: "Ended by you", time: "Time limit", quota: "Quota reached", error: "Connection failed" };
 
 /** `fixed` embeds it in a round page (#268): that job and round only, no pickers, and only that round's past mocks. */
-export function MockInterviewView({ jobs, onToast, onOpenFile, fixed }: { jobs: JobFolderSummary[]; onToast: (message: string) => void; onOpenFile: (path: string) => void; fixed?: { jobId: string; roundId?: string } }) {
+export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice = null, onPracticeStarted }: { jobs: JobFolderSummary[]; onToast: (message: string) => void; onOpenFile: (path: string) => void; fixed?: { jobId: string; roundId?: string };
+  /** A card's "Practice this one" (#269): starts a one-question mock as soon as the round is ready. */
+  practice?: string | null; onPracticeStarted?: () => void }) {
   const [jobId, setJobId] = useState(fixed?.jobId ?? jobs[0]?.id ?? "");
   const [rounds, setRounds] = useState<Array<{ id: string; label: string; prepared: boolean }>>([]);
   const [roundId, setRoundId] = useState("");
@@ -53,6 +55,11 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed }: { jobs: 
     return () => window.clearInterval(timer);
   }, [phase]);
   useEffect(() => { captions.current?.scrollTo({ top: captions.current.scrollHeight }); }, [turns, draft]);
+  useEffect(() => {
+    if (!practice || phase !== "setup" || !roundId || !jobId) return;
+    onPracticeStarted?.();
+    void start({ jobId, roundId, instructions: practiceInstructions(practice) });
+  }, [practice, roundId, jobId, phase]);
   // Leaving the page ends the call and still saves it.
   useEffect(() => () => call.current?.end(), []);
 
@@ -167,11 +174,14 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed }: { jobs: 
         <button className="btn-link mock-delete" onClick={() => void removeMock(file)}>Delete</button>
         {reviews[file]?.state === "reviewing" && <span className="doc-state">Agy is reviewing…</span>}
         {reviews[file]?.state === "failed" && <span className="inline-error">{reviews[file]!.message} <button className="btn-link" onClick={() => void window.sensei.mock.review(file)}>Try again</button></span>}
-        {reviews[file]?.review && <MockReviewView file={file} review={reviews[file]!.review!} onToast={onToast} onPractice={phase === "setup" ? (question) => { setJobId(session.jobId); void start({ jobId: session.jobId, roundId: session.roundId, instructions: `Ask exactly this question first: "${question}". Push once for specifics if the answer is vague, then close the interview without other questions.` }); } : null} />}
+        {reviews[file]?.review && <MockReviewView file={file} review={reviews[file]!.review!} onToast={onToast} onPractice={phase === "setup" ? (question) => { setJobId(session.jobId); void start({ jobId: session.jobId, roundId: session.roundId, instructions: practiceInstructions(question) }); } : null} />}
       </li>)}</ul>
     </section>}
   </section>;
 }
+
+/** A one-question mock: ask it, push once if the answer is vague, then close. */
+export const practiceInstructions = (question: string) => `Ask exactly this question first: "${question}". Push once for specifics if the answer is vague, then close the interview without other questions.`;
 
 const scoreClass = (value: number) => value >= 4 ? "is-good" : value >= 3 ? "is-mid" : "is-low";
 const VERDICT: Record<MockReview["overall"]["verdict"], { label: string; tone: string }> = { "likely-pass": { label: "Likely pass", tone: "is-good" }, borderline: { label: "Borderline", tone: "is-mid" }, "not-yet": { label: "Not yet", tone: "is-low" } };

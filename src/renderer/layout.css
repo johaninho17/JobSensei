@@ -1402,3 +1402,5 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .iv-debrief { display: grid; gap: var(--space-3); max-width: 760px; }
 .iv-debrief textarea { width: 100%; }
 .mock-embedded { display: block; }
+.icard-toggle .mock-score { margin-left: auto; }
+.icard-actions { display: flex; gap: var(--space-3); flex-wrap: wrap; }
