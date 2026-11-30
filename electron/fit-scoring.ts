@@ -490,7 +490,7 @@ export function normalizeEvidenceClassifications(markdown: string, snapshot: Evi
 }
 
 /** Headings are matched by meaning, not exact text, across ATS formats (Workday, Greenhouse, Lever, Ashby, bank postings). */
-export const REQUIRED_HEADING = /\b(?:required|requirements?|minimum|basic qualifications|qualifications|what you(?:'|’)?ll need|what you need|what you(?:'|’)?ll bring|what you bring|what we(?:'|’)?re looking for|what we need(?: to see)?|must[- ]haves?|you have|you(?:'|’)?ll have|who you are|about you|ideal candidates?|(?:great|good) fit|a fit if|skills and experience|looking for someone|someone who (?:has|is)|you should apply if|candidates? (?:will )?have|your (?:background|experience|skills)|experience (?:and|&) skills)\b/i;
+export const REQUIRED_HEADING = /\b(?:required|requirements?|minimum|basic qualifications|qualifications|what you(?:'|’)?ll need|what you need|what you(?:'|’)?ll bring|what you bring|what we(?:'|’)?re looking for|what we need(?: to see)?|must[- ]haves?|you have|you(?:'|’)?ll have|who you are|about you|ideal candidates?|(?:great|good) fit|a fit if|skills and experience|looking for someone|someone who (?:has|is)|you should apply if|candidates? (?:will )?have|your (?:background|experience|skills)|experience (?:and|&) skills|(?:your |key )?strengths|what makes you (?:a )?(?:great )?fit)\b/i;
 export const NOT_REQUIRED_HEADING = /\b(?:preferred|nice|bonus|stand out|set you apart|plus(?:es)?|desired|desirable|optional|extra credit|benefits|perks|compensation|salary|about us|about the company|required fields?)\b/i;
 /**
  * The posting itself, without the application form a fetched page often ends with, and with headings that were
@@ -498,7 +498,13 @@ export const NOT_REQUIRED_HEADING = /\b(?:preferred|nice|bonus|stand out|set you
  */
 export function postingBody(jobDescription: string): string {
   const body = splitApplicationForm(stripInvisible(jobDescription.replaceAll("\r\n", "\n"))).posting;
-  return body.split("\n").map((line) => /^\s*(?:#|\*\*)/.test(line) ? line.replace(/([a-z\u2019'])([A-Z][a-z])/g, "$1 $2") : line).join("\n");
+  return body.split("\n").flatMap((line) => {
+    // A sentence and the next heading glued into one bold line ("**…4x per week.Your Impact**", #265): the sentence
+    // stays as text, the heading becomes its own line.
+    const glued = /^(\s*)\*\*(.+?[a-z0-9)][.!?])\s*([A-Z][A-Za-z'’&/ ]{2,40})\*\*(:?)\s*$/.exec(line);
+    if (glued) return [`${glued[1]}${glued[2]}`, `${glued[1]}**${glued[3]!.trim()}**${glued[4]}`];
+    return [/^\s*(?:#|\*\*)/.test(line) ? line.replace(/([a-z\u2019'])([A-Z][a-z])/g, "$1 $2") : line];
+  }).join("\n");
 }
 /** A line that reads like a section heading: markdown heading, bold line, "Label:", or a short line without a full stop. */
 export function isHeadingLike(line: string): boolean {
@@ -558,7 +564,7 @@ export function extractRequiredItems(jobDescription: string): string[] {
       // A sub-heading like "Basic Qualifications" under "Qualifications" continues the section.
       if ((!items.length || plain) && isRequiredHeading(heading(line))) { items.length = 0; plain = false; continue; }
       // "What we're looking for" written as paragraphs describes the role, not requirements: keep looking.
-      if (plain && isProse(items)) { items.length = 0; plain = false; inside = isRequiredHeading(heading(line)); continue; }
+      if (plain && (isProse(items) || isParagraphs(items))) { items.length = 0; plain = false; inside = isRequiredHeading(heading(line)); continue; }
       break;
     }
     // A bold paragraph inside a bulleted list ("**Strong coding skills - You can build…, specifically:**") is one of
@@ -571,7 +577,7 @@ export function extractRequiredItems(jobDescription: string): string[] {
     if (inside && items.length) break;
     if (!inside && isHeadingLike(line) && isRequiredHeading(heading(line))) inside = true;
   }
-  if (plain && isProse(items)) items.length = 0;
+  if (plain && (isProse(items) || isParagraphs(items))) items.length = 0;
   const extra = skillSectionItems(lines).filter((item) => !items.includes(item));
   return [...items, ...extra]
     .flatMap(splitSkillList)
@@ -588,6 +594,14 @@ const ROLE_TALK = /^(?:we\b|we(?:'|’)re\b|our\b|(?:this|the) (?:role|position|
  * company or role ("Acme is looking to hire…", "This role is…") instead of the candidate. Labeled lines
  * ("Skills Required: …") and semicolon lists are items, never overview.
  */
+/**
+ * Lines that are paragraphs, not list items: every line runs long with more than one sentence (a "Who you are"
+ * section written as prose, #265). Requirements are read from the next requirements heading instead.
+ */
+export function isParagraphs(lines: string[]): boolean {
+  return lines.length > 0 && lines.every((line) => line.length > 160 && (line.match(/[.!?](?:\s|$)/g) ?? []).length >= 2);
+}
+
 export function isProse(lines: string[]): boolean {
   const about = lines.filter((line) => !/^[^.:;]{2,40}:/.test(line) && !line.includes(";") && ROLE_TALK.test(line)).length;
   return lines.length > 0 && about * 2 > lines.length;
@@ -637,7 +651,7 @@ function skillSectionItems(lines: string[]): string[] {
 
 const PREFERRED_ITEM = /\b(?:is|are) (?:preferred|a plus|desired|advantageous)\b|\b(?:advantageous|nice to have|a plus|bonus points?)\b/i;
 
-export const RESPONSIBILITY_HEADING = /\b(?:responsibilit(?:y|ies)|activities|(?:your |key |main )?tasks|what you(?:'|’)?ll do|what you will do|what you(?:'|’)?ll be doing|the role|in this role|your role|your impact|day[- ]to[- ]day|duties|what you(?:'|’)?ll work on)\b/i;
+export const RESPONSIBILITY_HEADING = /\b(?:responsibilit(?:y|ies)|activities|(?:your |key |main )?tasks|what you(?:'|’)?ll do|what you will do|what you(?:'|’)?ll be doing|the role|in this role|your role|your impact|day[- ]to[- ]day|duties|what you(?:'|’)?ll work on|the work|the job|what the job involves)\b/i;
 
 /** Headings that name the duties outright; "the role" / "your role" headings are often an overview instead. */
 const DUTY_HEADING = /\b(?:responsibilit(?:y|ies)|activities|(?:your |key |main )?tasks|what you(?:'|’)?ll do|what you will do|what you(?:'|’)?ll be doing|in this role|your impact|day[- ]to[- ]day|duties|what you(?:'|’)?ll work on)\b/i;
