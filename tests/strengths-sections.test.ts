@@ -29,3 +29,20 @@ describe("posting sections by meaning", () => {
     expect(record.responsibilities).toEqual(["Diagnose and troubleshoot integration issues for customers", "Lead technical onboarding for a portfolio of mid-market customers"]);
   });
 });
+
+describe("a 'Who you are' section written as paragraphs (#265)", () => {
+  const record = buildPostingRecord([
+    "# AI Solutions Consultant", "", "**Company:** Northwind", "",
+    "**Who you are:**",
+    "You are an engineer who turns AI into products people actually use. You embed directly with clients to build reliable production systems that real teams depend on every day.",
+    "You are a builder who is just as comfortable in a client workshop as in a code editor. You thrive in fast-moving, ambiguous environments and explain choices plainly.",
+    "", "**The work:**", "- Build rapid prototypes with clients", "- Ship production AI applications", "",
+    "**Here's what you'll need:**", "- 3+ years of professional software engineering experience", "- Strong programming skills in Python and SQL", "",
+  ].join("\n"));
+  it("reads the requirements from the list, not the paragraphs", () => {
+    expect(record.requiredItems).toEqual(["3+ years of professional software engineering experience", "Strong programming skills in Python and SQL"]);
+  });
+  it("reads 'The work' as the responsibilities", () => {
+    expect(record.responsibilities).toEqual(["Build rapid prototypes with clients", "Ship production AI applications"]);
+  });
+});
