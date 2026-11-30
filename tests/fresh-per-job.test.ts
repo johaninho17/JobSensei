@@ -1,0 +1,29 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { clearBeforeJob, CONTINUE_LIMIT, DEFAULT_AGY_BEHAVIOR, settingScore, effectiveBehavior } from "../src/shared/agy-behavior";
+
+// #112 (decided 2026-11-26): each queued job starts in a clean Agy conversation unless the user turns continuing on.
+describe("one conversation per job", () => {
+  it("is off by default and doesn't change the settings score", () => {
+    expect(DEFAULT_AGY_BEHAVIOR.continueAcrossJobs).toBe(false);
+    expect(settingScore(effectiveBehavior({ continueAcrossJobs: true })).score).toBe(settingScore(DEFAULT_AGY_BEHAVIOR).score);
+  });
+
+  it("clears before every job after the first when off, and every few jobs when on", () => {
+    const off = { continueAcrossJobs: false };
+    const on = { continueAcrossJobs: true };
+    expect(clearBeforeJob(off, 0)).toBe(false);
+    expect(clearBeforeJob(off, 1)).toBe(true);
+    expect(clearBeforeJob(on, 1)).toBe(false);
+    expect(clearBeforeJob(on, CONTINUE_LIMIT - 1)).toBe(false);
+    expect(clearBeforeJob(on, CONTINUE_LIMIT)).toBe(true);
+  });
+
+  it("the queue sends /clear before a job when the rule says so, in the regular app only", () => {
+    const app = readFileSync("src/renderer/App.tsx", "utf8");
+    const send = app.slice(app.indexOf("if (send) {"), app.indexOf("sensei-agy-sent"));
+    expect(send).toContain("!FEATURES.candidates && clearBeforeJob(");
+    expect(send).toContain('terminal.write("/clear\\r")');
+    expect(send.indexOf("/clear")).toBeLessThan(send.indexOf("promptForItem(send)"));
+  });
+});

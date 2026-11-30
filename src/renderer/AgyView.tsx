@@ -5,7 +5,7 @@ import { toast } from "./app-shared";
 import type { AgyActivity } from "../shared/schemas";
 import howAgy from "../../docs/app/how-agy-uses-it.md?raw";
 import { AGY_ACTION_GROUPS, buildAgyActions, type AgyAction, type AgyActionContext } from "../shared/agy-actions";
-import { AGY_EFFORTS, CONNECTED, DEFAULT_AGY_BEHAVIOR, type AgyModelChoice, FRAMING_FLOOR, FRAMING_LABELS, FRAMING_STOPS, type FramingStop, SETTINGS_BANDS, agyBehaviorSchema, bandFor, effectiveBehavior, settingScore, type AgyBehavior, type BehaviorSetting } from "../shared/agy-behavior";
+import { AGY_EFFORTS, CONNECTED, DEFAULT_AGY_BEHAVIOR, type AgyModelChoice, FRAMING_FLOOR, FRAMING_LABELS, FRAMING_STOPS, type FramingStop, SETTINGS_BANDS, agyBehaviorSchema, bandFor, effectiveBehavior, settingScore, type AgyBehavior, type BehaviorSetting, CONTINUE_LIMIT } from "../shared/agy-behavior";
 import { AgyMemory } from "./AgyMemory";
 import { AgyConversations } from "./AgyConversations";
 import { markdownHtml } from "./markdown";
@@ -85,6 +85,10 @@ function BehaviorTab({ saved, onSave }: { saved: AgyBehavior; onSave: (next: Agy
         <input type="range" min={0} max={slider.max} step={0.05} value={draft.search[slider.key]} aria-describedby={`rank-${slider.key}`} onChange={(event) => { const value = Number(event.target.value); setDraft((current) => ({ ...current, search: { ...current.search, [slider.key]: value } })); setState("idle"); }} />
         <small id={`rank-${slider.key}`} className="muted">{slider.help}</small>
       </label>)}
+    </section>}
+    {!FEATURES.candidates && <section className="behavior-weights" aria-labelledby="behavior-conversation-title">
+      <h2 id="behavior-conversation-title">Conversation</h2>
+      <label className="search-check"><input type="checkbox" checked={draft.continueAcrossJobs} onChange={(event) => { setDraft((current) => ({ ...current, continueAcrossJobs: event.target.checked })); setState("idle"); }} />Continue one conversation across queued jobs (faster; cleared every {CONTINUE_LIMIT} jobs)</label>
     </section>}
     <section className="behavior-weights" aria-labelledby="behavior-models-title">
       <h2 id="behavior-models-title">Model and effort</h2>
