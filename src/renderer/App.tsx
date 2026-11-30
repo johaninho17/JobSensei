@@ -25,7 +25,7 @@ import { ProfileQuestions } from "./ProfileQuestions";
 import { DataAnalysis } from "./DataAnalysis";
 import { DocsView } from "./DocsView";
 import { AgyView } from "./AgyView";
-import { agyBehaviorSchema, effectiveBehavior } from "../shared/agy-behavior";
+import { agyBehaviorSchema, clearBeforeJob, effectiveBehavior } from "../shared/agy-behavior";
 import type { AgyAction } from "../shared/agy-actions";
 import { findDuplicateJob } from "../shared/job-organize";
 import { autoDraftPicks, searchProgressText, type SearchRun, type SearchStatus } from "../shared/job-search";
@@ -133,6 +133,10 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   const [jobQueue, setJobQueue] = useState<JobQueue>({ autoRun: true, items: [] });
   const [agyReady, setAgyReady] = useState(false);
   const queueRef = useRef(jobQueue);
+  /** How many queued jobs the current Agy conversation has held (#112); the profile, read inside the queue's timer. */
+  const jobsInConversation = useRef(0);
+  const profileRef = useRef(candidateProfile);
+  profileRef.current = candidateProfile;
   useEffect(() => { if (workspace.status === "ready") void window.sensei.queue.get().then((queue) => { queueRef.current = queue; setJobQueue(queue); }).catch(() => undefined); }, [workspace.status]);
   async function saveQueue(next: JobQueue) {
     queueRef.current = next;
@@ -267,7 +271,16 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       }
       if (JSON.stringify(queue) !== JSON.stringify(queueRef.current)) await saveQueue(queue);
       // A queued draft never opens the Agy panel (#247): it runs in the background; the job list shows its progress.
-      if (send) { const text = promptForItem(send); await window.sensei.terminal.write(`${text}\r`); window.dispatchEvent(new CustomEvent("sensei-agy-sent", { detail: { text, label: send.label ?? send.url ?? "Queued job" } })); }
+      if (send) {
+        // A clean conversation for each job unless the user turned continuing on (#112); the Recruiter Edition keeps
+        // each candidate's conversation (its own --continue).
+        if (!FEATURES.candidates && clearBeforeJob(effectiveBehavior(profileRef.current?.preferences.agy), jobsInConversation.current)) {
+          await window.sensei.terminal.write("/clear\r");
+          await new Promise((resolve) => window.setTimeout(resolve, 2500));
+          jobsInConversation.current = 0;
+        }
+        jobsInConversation.current += 1;
+        const text = promptForItem(send); await window.sensei.terminal.write(`${text}\r`); window.dispatchEvent(new CustomEvent("sensei-agy-sent", { detail: { text, label: send.label ?? send.url ?? "Queued job" } })); }
     };
     void tick();
     const timer = window.setInterval(() => void tick(), 5000);

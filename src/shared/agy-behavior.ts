@@ -87,7 +87,19 @@ export const agyBehaviorSchema = z.object({
   /** Model and effort for the Agy panel (applications, interview prep) and for background runs (job search,
    * ratings, written answers, filing Today's answers) (#38). Not part of the settings score. */
   models: z.object({ panel: agyModelChoiceSchema, background: agyModelChoiceSchema }).prefault({}),
+  /**
+   * Queued jobs share one Agy conversation (#112, decided 2026-11-26): off by default, so each job starts clean; on, the
+   * conversation continues but is still cleared every `CONTINUE_LIMIT` jobs. Not part of the settings score.
+   */
+  continueAcrossJobs: z.boolean().default(false),
 });
+/** With continuing on, the conversation is still cleared after this many jobs so it never grows without end. */
+export const CONTINUE_LIMIT = 5;
+/** Whether the queue starts the next job in a clean conversation (`/clear`), given how many jobs this one already held. */
+export function clearBeforeJob(behavior: Pick<AgyBehavior, "continueAcrossJobs">, jobsInConversation: number): boolean {
+  if (jobsInConversation === 0) return false;
+  return !behavior.continueAcrossJobs || jobsInConversation >= CONTINUE_LIMIT;
+}
 export type AgyBehavior = z.infer<typeof agyBehaviorSchema>;
 export const DEFAULT_AGY_BEHAVIOR: AgyBehavior = agyBehaviorSchema.parse({});
 
@@ -109,6 +121,7 @@ export function effectiveBehavior(saved?: unknown): AgyBehavior {
     linesReworked: CONNECTED.has("lines-reworked") ? chosen.linesReworked : DEFAULT_AGY_BEHAVIOR.linesReworked,
     search: chosen.search,
     models: chosen.models,
+    continueAcrossJobs: chosen.continueAcrossJobs,
   };
 }
 
