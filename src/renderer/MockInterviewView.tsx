@@ -15,9 +15,11 @@ const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor((m
 const ENDED: Record<MockSession["endedBy"], string> = { gemini: "Completed", user: "Ended by you", time: "Time limit", quota: "Quota reached", error: "Connection failed" };
 
 /** `fixed` embeds it in a round page (#268): that job and round only, no pickers, and only that round's past mocks. */
-export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice = null, onPracticeStarted }: { jobs: JobFolderSummary[]; onToast: (message: string) => void; onOpenFile: (path: string) => void; fixed?: { jobId: string; roundId?: string };
+export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice = null, onPracticeStarted, defaultRoundId }: { jobs: JobFolderSummary[]; onToast: (message: string) => void; onOpenFile: (path: string) => void; fixed?: { jobId: string; roundId?: string };
   /** A card's "Practice this one" (#269): starts a one-question mock as soon as the round is ready. */
-  practice?: string | null; onPracticeStarted?: () => void }) {
+  practice?: string | null; onPracticeStarted?: () => void;
+  /** The round picked first in a job's Mock tab (#279); the round picker stays, so any round can be practiced. */
+  defaultRoundId?: string }) {
   const [jobId, setJobId] = useState(fixed?.jobId ?? jobs[0]?.id ?? "");
   const [rounds, setRounds] = useState<Array<{ id: string; label: string; prepared: boolean }>>([]);
   const [roundId, setRoundId] = useState("");
@@ -38,6 +40,8 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
   const [weakFirst, setWeakFirst] = useState(false);
   const captions = useRef<HTMLDivElement | null>(null);
 
+  // The job list can arrive after the page opens: pick the first job then, and again if the picked one leaves the list.
+  useEffect(() => { if (!jobs.some((candidate) => candidate.id === jobId)) setJobId(fixed?.jobId ?? jobs[0]?.id ?? ""); }, [jobs.map((candidate) => candidate.id).join(","), fixed?.jobId]);
   const loadMocks = () => {
     void window.sensei.mock.list().then(setMocks).catch(() => setMocks([]));
     void window.sensei.mock.reviews().then(setReviews).catch(() => setReviews({}));
@@ -47,7 +51,8 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
     setRounds([]);
     setRoundId("");
     if (!jobId) return;
-    void window.sensei.mock.rounds(jobId).then((list) => { setRounds(list); setRoundId(fixed?.roundId && list.some((entry) => entry.id === fixed.roundId) ? fixed.roundId : list[0]?.id ?? ""); }).catch(() => undefined);
+    void window.sensei.mock.rounds(jobId).then((list) => { setRounds(list); const first = fixed?.roundId ?? defaultRoundId;
+      setRoundId(first && list.some((entry) => entry.id === first) ? first : list[0]?.id ?? ""); }).catch(() => undefined);
   }, [jobId]);
   useEffect(() => {
     if (phase !== "live") return;
@@ -146,7 +151,7 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
         {weak.length > 0 && <label className="search-check mock-weak"><input type="checkbox" checked={weakFirst} onChange={(event) => setWeakFirst(event.target.checked)} />Start with my {weak.length} weakest answer{weak.length === 1 ? "" : "s"} from earlier mocks</label>}
         <div className="mock-actions">
           <button className="btn-primary" disabled={!jobId || !roundId || phase === "saving"} onClick={() => void start()}>{phase === "saving" ? "Saving…" : "Start mock"}</button>
-          {!fixed?.roundId && <button className="btn-quiet" aria-pressed={prepOpen} disabled={!jobId || !roundId} onClick={() => setPrepOpen(!prepOpen)}>{prepOpen ? "Hide prep" : "Prep"}</button>}
+          {!fixed && <button className="btn-quiet" aria-pressed={prepOpen} disabled={!jobId || !roundId} onClick={() => setPrepOpen(!prepOpen)}>{prepOpen ? "Hide prep" : "Prep"}</button>}
         </div>
       </>}
       {problem && <p className="inline-error" role="alert">{problem}</p>}

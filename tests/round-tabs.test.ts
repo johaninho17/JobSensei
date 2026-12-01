@@ -18,13 +18,14 @@ describe("interview round page", () => {
   });
 
   it("embeds this round's mock and a debrief for it", () => {
-    expect(view).toContain("<MockInterviewView jobs={[job]} fixed={{ jobId: job.id, roundId: round.id }}");
+    // It starts on this round but keeps the round picker, so any round can be practiced (#279).
+    expect(view).toContain("<MockInterviewView key={round.id} jobs={[job]} fixed={{ jobId: job.id }} defaultRoundId={round.id}");
     expect(view).toContain('importRecordingText(text, "interview", job.id, round.id)');
   });
 
-  it("the sidebar's Mock Interview opens the latest current interview's Mock tab", () => {
+  it("the sidebar's Mock Interview opens the mock page, where any current job and round can be practiced (#279)", () => {
     const app = readFileSync("src/renderer/App.tsx", "utf8");
-    expect(app).toContain('window.sessionStorage.setItem("sensei-round-view", "mock")');
+    expect(app).toContain('const openMockInterview = () => void showPage("mock-home");');
     expect(app).toContain("onClick={openMockInterview}");
   });
 
