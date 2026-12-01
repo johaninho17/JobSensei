@@ -18,7 +18,8 @@ describe("interview round page", () => {
   });
 
   it("embeds this round's mock and a debrief for it", () => {
-    expect(view).toContain("<MockInterviewView jobs={[job]} fixed={{ jobId: job.id, roundId: round.id }}");
+    // It starts on this round but keeps the round picker, so any round can be practiced (#279).
+    expect(view).toContain("<MockInterviewView key={round.id} jobs={[job]} fixed={{ jobId: job.id }} defaultRoundId={round.id}");
     expect(view).toContain('importRecordingText(text, "interview", job.id, round.id)');
   });
 

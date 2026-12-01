@@ -134,3 +134,11 @@ describe("mock rounds by name (#279)", () => {
     expect((await mockRounds(root, "northwind-se")).map((round) => round.label)).toEqual(["Recruiter screen", "Hiring manager", "Technical challenge", "Final panel"]);
   });
 });
+
+describe("the mock page's job list (#279)", () => {
+  it("picks a job once the list arrives, not only when the page opens", async () => {
+    const { readFileSync } = await import("node:fs");
+    const view = readFileSync("src/renderer/MockInterviewView.tsx", "utf8");
+    expect(view).toContain('if (!jobs.some((candidate) => candidate.id === jobId)) setJobId(fixed?.jobId ?? jobs[0]?.id ?? "")');
+  });
+});
