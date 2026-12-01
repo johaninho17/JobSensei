@@ -9,7 +9,6 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #120 | Questions for new users: Ask me 10, fewer as coverage fills | FEAT-007 | yes |
 | #162 | Reuse approved application answers across jobs | FEAT-003 | yes |
 | #286 | Debriefs: an honest count, a review for every real interview, one view across all | FEAT-005 |  |
-| #287 | Recordings: badge counts only what's new, rows show date and kind, short files fold | FEAT-005 |  |
 | #288 | Every real debrief gets a background review with scores, like mocks | FEAT-005 |  |
 
 ## P2
@@ -17,6 +16,7 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | # | Issue | Features | Blocked |
 |---|---|---|---|
 | #289 | What you've learned: scores across real interviews and mocks over time | FEAT-005 | yes |
+| #291 | Job page scrolls sideways in a narrow window with the Agy panel open | FEAT-002 |  |
 
 ## Later (future)
 

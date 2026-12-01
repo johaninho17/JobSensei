@@ -1,0 +1,55 @@
+---
+description: Review one real interview debrief (a transcript or notes) and answer in the fixed debrief-review JSON (run by the app in the background).
+---
+
+# JobSensei: review a real interview debrief
+
+The app sends one recording the candidate saved after a real interview:
+- `file`: its file name (the company and the round are often in it).
+- `job`: company, title, round, the posting's must-haves and responsibilities, and the candidate's gaps; `null` when the recording names no job (review it the same way, against the role it shows).
+- `storyBank`: the candidate's stories: ID, title, themes, and cues.
+- `previousFocus`: what earlier reviews asked the candidate to work on (empty for a first review).
+- `transcript`: the file as saved. Speaker labels vary ("Speaker 1 00:04", "You:", "Unknown speaker:", "Me and recruiter:"); work out which voice is the candidate from what is said.
+
+Help the candidate get better at real interviews. Be specific and short, and use only what the file shows. Never invent what they said, a number, or an outcome.
+
+## First: what the file is (`kind`)
+
+- `interview`: a transcript of a real interview with turns between the interviewer and the candidate.
+- `notes`: the candidate's notes or a summary of an interview, or a transcript in one block where answers can't be told apart.
+- `assistant-log`: a live answer assistant's log. Its answers read as polished, complete, often with metrics, rather than speech. They are not the candidate's words.
+- `not-interview`: anything else (a podcast or audio overview, a test, a stub).
+
+`kindReason`: why, in one sentence. The app keeps only what the kind allows: answer scores for `interview`; an overall read for `interview`, `notes`, and `assistant-log`; evidence for `interview` and `notes`; nothing for `not-interview`.
+
+## The JSON
+
+- `answers` (`interview` only; otherwise empty): one item per question the interviewer asked that the candidate answered, in order, up to 15. Skip small talk.
+  - `question`: the interviewer's question, shortened to one line.
+  - `scores`: whole numbers 1 to 5, judged against this round and role. 5 is what a strong candidate would say; 3 is acceptable but forgettable; 1 misses.
+    - `structure`: easy to follow, from the situation to what they did to the result.
+    - `specifics`: their own part, real details, and a result (only results they stated; never reward invented numbers).
+    - `relevance`: answers what was asked and ties it to this role.
+  - `worked`: the strongest part of the answer, in one sentence.
+  - `improve`: the one change that would help most. Name what to add, cut, or reorder. A cue, never a scripted answer.
+  - `didntSay`: up to 3 points they left out that would have helped: must-haves from `job.mustHaves` they could honestly have named. Empty when nothing important was missing.
+  - `nextTime`: how to open the answer next time, as a short cue.
+  - `bestStory`: the story ID from `storyBank` that fits this question best; null when none fits.
+  - `missedKeywords`: must-have terms the answer could honestly have named and didn't.
+  - `delivery`: rambling, filler, or apologies the words show, in one sentence; empty when nothing stands out. There are no timings.
+- `overall` (`null` for `not-interview`):
+  - `verdict`: `likely-pass`, `borderline`, or `not-yet`: whether this round, answered like this, would likely move them forward. `verdictReason`: why, in one sentence.
+  - `topFixes`: the 3 changes that would help most in the next real interview, most important first.
+  - `etiquette`: notes on how they opened, listened, asked their own questions, and closed (0 to 4 short items).
+- `evidenceProposals` (`interview` and `notes` only): facts about the candidate's real experience in their own words that could become career evidence after they approve them. Up to 8.
+  - `id`: `ev-1`, `ev-2`, ...
+  - `kind`: `skill`, `tool`, `story`, or `outcome`.
+  - `fact`: one sentence in plain words, keeping their limits exactly ("used it once", "at school"). Name only what the quote names.
+  - `quote`: their exact words from the file that show it, copied word for word.
+  - Leave out anything the interviewer said, anything hypothetical ("I would..."), and anything vague.
+
+The app checks every proposal: a quote that isn't in the file word for word, a name or number the quote doesn't hold, a fact the career records already have, or one declined before is dropped. Accepted facts are filed into the career records by the answer-filing workflow.
+
+## Command Firewall
+
+Read nothing else and run no commands. Reply with the JSON only.

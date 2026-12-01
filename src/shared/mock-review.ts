@@ -23,33 +23,39 @@ const label = <T extends readonly [string, ...string[]]>(values: T, fallback: T[
   });
 export const VERDICTS = ["likely-pass", "borderline", "not-yet"] as const;
 
+/** One answer's review: shared by mock reviews and real-debrief reviews (src/shared/debrief-review.ts, U134). */
+export const reviewAnswerSchema = z.object({
+  question: line,
+  /** 1–5 each: structure (clear, situation to result), specifics (their own part, real details, results), relevance (answers what was asked, ties to the role). */
+  scores: z.object({ structure: score, specifics: score, relevance: score }),
+  worked: line,
+  improve: line,
+  /** Points from the prep card for this question, or the posting's must-haves, that the answer left out (up to 3). */
+  didntSay: lines(3).default([]),
+  /** How to open the answer next time: a cue, not a script. */
+  nextTime: line,
+  /** The story-bank ID (S1–S99) that fits this question best, or null when none fits. */
+  bestStory: storyId.default(null),
+  /** Must-have terms from the posting the answer could have named and didn't. */
+  missedKeywords: lines(6).default([]),
+  /** Pacing and filler notes, from the numbers the app computed. */
+  delivery: line,
+});
+export const reviewOverallSchema = z.object({
+  /** Whether this round, answered like this, would likely move the candidate forward. */
+  verdict: label(VERDICTS, "borderline"),
+  verdictReason: line,
+  topFixes: lines(3).pipe(z.array(z.string()).min(1)),
+  etiquette: lines(4).default([]),
+});
+export const evidenceProposalsSchema = z.array(z.object({ id: z.string().min(1).transform((value) => value.slice(0, 20)), kind: label(["skill", "tool", "story", "outcome"] as const, "skill"), fact: line, quote: line })).transform((items) => items.slice(0, 8)).default([]);
+export { label as reviewLabel, line as reviewLine, text as reviewText };
+
 export const mockReviewReplySchema = z.object({
-  answers: z.array(z.object({
-    question: line,
-    /** 1–5 each: structure (clear, situation to result), specifics (their own part, real details, results), relevance (answers what was asked, ties to the role). */
-    scores: z.object({ structure: score, specifics: score, relevance: score }),
-    worked: line,
-    improve: line,
-    /** Points from the prep card for this question, or the posting's must-haves, that the answer left out (up to 3). */
-    didntSay: lines(3).default([]),
-    /** How to open the answer next time: a cue, not a script. */
-    nextTime: line,
-    /** The story-bank ID (S1–S99) that fits this question best, or null when none fits. */
-    bestStory: storyId.default(null),
-    /** Must-have terms from the posting the answer could have named and didn't. */
-    missedKeywords: lines(6).default([]),
-    /** Pacing and filler notes, from the numbers the app computed. */
-    delivery: line,
-  })).transform((answers) => answers.slice(0, 12)),
-  overall: z.object({
-    /** Whether this round, answered like this, would likely move the candidate forward. */
-    verdict: label(VERDICTS, "borderline"),
-    verdictReason: line,
-    topFixes: lines(3).pipe(z.array(z.string()).min(1)),
-    etiquette: lines(4).default([]),
-  }),
+  answers: z.array(reviewAnswerSchema).transform((answers) => answers.slice(0, 12)),
+  overall: reviewOverallSchema,
   progress: z.array(z.object({ item: line, status: label(["improved", "same", "worse"] as const, "same"), quote: text.default("") })).transform((items) => items.slice(0, 8)).default([]),
-  evidenceProposals: z.array(z.object({ id: z.string().min(1).transform((value) => value.slice(0, 20)), kind: label(["skill", "tool", "story", "outcome"] as const, "skill"), fact: line, quote: line })).transform((items) => items.slice(0, 8)).default([]),
+  evidenceProposals: evidenceProposalsSchema,
 });
 export type MockReviewReply = z.infer<typeof mockReviewReplySchema>;
 

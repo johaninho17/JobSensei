@@ -4,11 +4,70 @@ import type { RecordingKind } from "../src/shared/recordings";
 import { dialog, ipcMain } from "electron";
 import { finishUpdate, markRecordingsSeen, readPendingUpdate, recordingsSeenAt, reviewUpdate, scanRecordings, skipRecordings, undoUpdate } from "./content-refresh";
 import type { FeatureContext } from "./feature-context";
+import { DEBRIEF_REVIEW_JSON_SCHEMA, reviewableDebrief, type DebriefReview } from "../src/shared/debrief-review";
+import { SHORT_RECORDING_WORDS } from "../src/shared/recordings";
+import { autoReviewFrom, decideDebriefEvidence, readDebriefReview, reviewDebrief, reviewIsCurrent } from "./debrief-review";
+import { headlessAgy } from "./question-agent";
+import { draftRunning } from "./run-status";
+import { resolveAgyExecutable } from "./terminal";
 
 export function registerContentIpc(ctx: FeatureContext): void {
+  // Debrief reviews (U134, #288): one at a time in the background, never during a running draft (U131's rule), so a
+  // review doesn't compete with the application Agy is writing. Leaving the page doesn't stop them (U44).
+  const changed = () => ctx.mainWindow()?.webContents.send("debrief-reviews:changed");
+  const queue: string[] = [];
+  let reviewing: string | null = null;
+  const failed = new Map<string, string>();
+  const enqueue = (path: string) => { if (reviewing !== path && !queue.includes(path)) { queue.push(path); failed.delete(path); changed(); void next(); } };
+  const next = async (): Promise<void> => {
+    if (reviewing || !queue.length) return;
+    const workspace = ctx.requireWorkspace();
+    if (await draftRunning(workspace)) { setTimeout(() => void next(), 60_000); return; }
+    const path = queue.shift()!;
+    const agyPath = resolveAgyExecutable();
+    if (!agyPath) { failed.set(path, "Agy isn't available, so it wasn't reviewed."); changed(); return void next(); }
+    reviewing = path;
+    changed();
+    try {
+      await reviewDebrief(workspace, path, Object.keys(await ctx.jobNames()), headlessAgy({ agyPath, agyHome: await ctx.agyHomeFor(workspace), cwd: workspace, timeoutSeconds: 420, jsonSchema: DEBRIEF_REVIEW_JSON_SCHEMA }));
+    } catch (error) {
+      console.error("Debrief review failed:", error);
+      const reason = error instanceof Error ? error.message : String(error);
+      failed.set(path, `The review didn't finish (${/print_timeout|didn't finish in time/i.test(reason) ? "Agy ran out of time" : /JSON|Unexpected token|invalid_type|ZodError|expected/i.test(reason) ? "Agy's reply wasn't in the review format" : reason.slice(0, 120)}). Try again.`);
+    } finally {
+      reviewing = null;
+      changed();
+      void next();
+    }
+  };
   ipcMain.handle("content:recordings", async () => {
+    const workspace = ctx.requireWorkspace();
     const names = await ctx.jobNames();
-    return { recordings: await scanRecordings(ctx.requireWorkspace(), Object.keys(names)), pending: await readPendingUpdate(ctx.requireWorkspace()), seenAt: await recordingsSeenAt(ctx.requireWorkspace()) };
+    const recordings = await scanRecordings(workspace, Object.keys(names));
+    // New debriefs added after automatic reviews began are reviewed on their own; older ones wait for Review.
+    const from = await autoReviewFrom(workspace);
+    for (const recording of recordings) {
+      if ((recording.state === "new" || recording.state === "changed") && recording.addedAt > from && reviewableDebrief(recording, SHORT_RECORDING_WORDS) && !failed.has(recording.path) && !await reviewIsCurrent(workspace, recording.path)) enqueue(recording.path);
+    }
+    return { recordings, pending: await readPendingUpdate(workspace), seenAt: await recordingsSeenAt(workspace) };
+  });
+  // Each reviewable debrief with its review, or whether one is queued, running, failed, or not asked for yet.
+  ipcMain.handle("content:debrief-reviews", async () => {
+    const workspace = ctx.requireWorkspace();
+    const out: Record<string, { review: DebriefReview | null; state: "done" | "queued" | "reviewing" | "failed" | "none"; message: string | null }> = {};
+    for (const recording of await scanRecordings(workspace, Object.keys(await ctx.jobNames()))) {
+      if (!reviewableDebrief(recording, SHORT_RECORDING_WORDS)) continue;
+      const current = await reviewIsCurrent(workspace, recording.path);
+      out[recording.path] = { review: current ? await readDebriefReview(workspace, recording.path) : null, state: reviewing === recording.path ? "reviewing" : queue.includes(recording.path) ? "queued" : failed.has(recording.path) ? "failed" : current ? "done" : "none", message: failed.get(recording.path) ?? null };
+    }
+    return out;
+  });
+  ipcMain.handle("content:review-debrief", async (_event, path: unknown) => { if (typeof path === "string") enqueue(path); });
+  ipcMain.handle("content:decide-debrief-evidence", async (_event, path: unknown, id: unknown, accept: unknown) => {
+    const result = await decideDebriefEvidence(ctx.requireWorkspace(), String(path), String(id), accept === true);
+    if (result.queued) void import("./profile-questions-ipc.js").then((module) => module.requestAnswerFiling()).catch(() => undefined);
+    changed();
+    return result;
   });
   ipcMain.handle("content:mark-seen", async () => markRecordingsSeen(ctx.requireWorkspace()));
   // Recordings added from Interviews → Your content: a file dialog, or paths of dropped files (electron/recording-import.ts).

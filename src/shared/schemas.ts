@@ -1428,6 +1428,11 @@ export interface SenseiApi {
     recordings(): Promise<{ recordings: RecordingInfo[]; pending: { startedAt: string; recordings: Array<{ path: string }> } | null; /** When the list was last opened (U134). */ seenAt: string | null }>;
     /** The recordings list was opened: the badge stops counting what is there now (U134). */
     markSeen(): Promise<void>;
+    /** Real-debrief reviews (U134, #288), keyed by recording path. */
+    debriefReviews(): Promise<Record<string, { review: import("./debrief-review").DebriefReview | null; state: "done" | "queued" | "reviewing" | "failed" | "none"; message: string | null }>>;
+    reviewDebrief(path: string): Promise<void>;
+    decideDebriefEvidence(path: string, id: string, accept: boolean): Promise<{ queued: boolean }>;
+    onDebriefReviewsChanged(callback: () => void): () => void;
     reviewUpdate(): Promise<ContentReviewInfo>;
     finishUpdate(keepOld: string[]): Promise<{ restored: number }>;
     undoUpdate(): Promise<void>;
