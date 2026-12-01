@@ -1346,7 +1346,7 @@ export type AgyActivity = {
   open: { jobId?: string; tab?: "application" | "interview"; roundId?: string; page?: "search-home" | "setup-home" | "interviews-home" };
 };
 
-export type RecordingInfo = { path: string; size: number; state: "new" | "changed" | "imported" | "duplicate" | "skipped"; duplicateOf: string | null; jobId: string | null; usedIn?: Array<{ area: "Story bank" | "Interview voice" | "Role memory" | "Interview stories"; count: number }>; usedInShared?: boolean; importedAt?: string | null };
+export type RecordingInfo = { path: string; size: number; state: "new" | "changed" | "imported" | "duplicate" | "skipped"; duplicateOf: string | null; jobId: string | null; usedIn?: Array<{ area: "Story bank" | "Interview voice" | "Role memory" | "Interview stories"; count: number }>; usedInShared?: boolean; importedAt?: string | null; addedAt: string; words: number; kind: "interview" | "practice" | "notes" };
 type ContentItemInfo = { file: string; section: string; key: string; text: string };
 export type ContentReviewInfo = { added: ContentItemInfo[]; upgraded: Array<{ before: ContentItemInfo; after: ContentItemInfo }>; replaced: Array<{ before: ContentItemInfo; after: ContentItemInfo | null; replacement: string; why: string }>; lost: Array<{ before: ContentItemInfo; after: ContentItemInfo | null }>; files: string[]; changeListFound: boolean };
 
@@ -1425,7 +1425,9 @@ export interface SenseiApi {
     cancel(area: TuneArea): Promise<void>;
   };
   content: {
-    recordings(): Promise<{ recordings: RecordingInfo[]; pending: { startedAt: string; recordings: Array<{ path: string }> } | null }>;
+    recordings(): Promise<{ recordings: RecordingInfo[]; pending: { startedAt: string; recordings: Array<{ path: string }> } | null; /** When the list was last opened (U134). */ seenAt: string | null }>;
+    /** The recordings list was opened: the badge stops counting what is there now (U134). */
+    markSeen(): Promise<void>;
     reviewUpdate(): Promise<ContentReviewInfo>;
     finishUpdate(keepOld: string[]): Promise<{ restored: number }>;
     undoUpdate(): Promise<void>;

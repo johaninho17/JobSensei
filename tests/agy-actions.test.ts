@@ -19,7 +19,7 @@ describe("Agy page actions", () => {
     const actions = buildAgyActions(context({ newRecordings: 3 }));
     expect(new Set(actions.map((action) => action.group))).toEqual(new Set(AGY_ACTION_GROUPS));
     for (const action of actions) { expect(action.what.length).toBeGreaterThan(10); expect(["Agy panel", "Background", "In the app"]).toContain(action.where); }
-    expect(actions.find((action) => action.id === "recordings")!.label).toBe("Read 3 new recordings");
+    expect(actions.find((action) => action.id === "recordings")!.label).toBe("Read 3 recordings not read yet");
     expect(actions.find((action) => action.id === "search-watched")).toMatchObject({ where: "Background", run: { kind: "app", call: "search-watched" } });
     expect(actions.filter((action) => action.group === "Agy").map((action) => action.run)).toEqual(["/model", "/effort", "/usage", "/resume", "/clear"].map((text) => ({ kind: "command", text })));
     expect(new Set(actions.map((action) => action.id)).size).toBe(actions.length);
