@@ -7,6 +7,7 @@ import { readCandidateProfile } from "./candidate-profile";
 import type { FeatureContext } from "./feature-context";
 import { listJobFolders } from "./job-folders";
 import { headlessAgy } from "./question-agent";
+import { draftRunning } from "./run-status";
 import { resolveAgyExecutable } from "./terminal";
 import { answerQuestion, refreshQuestions, removeQuestion } from "./profile-questions";
 
@@ -30,6 +31,9 @@ export function registerProfileQuestionsIpc(ctx: FeatureContext): void {
     if (!agyPath) return;
     let workspace: string;
     try { workspace = ctx.requireWorkspace(); } catch { return; }
+    // A running draft pins the career evidence it read; editing a record now would stop it at finalize (#278).
+    // Filing waits and tries again a minute later.
+    if (await draftRunning(workspace)) { fileSoon(); return; }
     filing = true;
     try {
       await migrateOldAnswersFile(workspace);

@@ -67,3 +67,9 @@ export async function latestRun(workspacePath: string, now = Date.now()): Promis
   const newest = candidates.sort((a, b) => b.at - a.at)[0];
   return newest ? newest.load() : null;
 }
+
+/** Whether an application draft is running (started, not finalized, recent; `latestRun` owns the rule). */
+export async function draftRunning(workspace: string, now = Date.now()): Promise<boolean> {
+  const run = await latestRun(workspace, now).catch(() => null);
+  return run?.kind === "application" && run.state === "running";
+}
