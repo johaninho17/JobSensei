@@ -114,14 +114,8 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   const [sideJobsOpen, setSideJobsOpen] = useState(() => { try { return window.localStorage.getItem("sensei-side-jobs") !== "closed"; } catch { return true; } });
   const [sideInterviewsOpen, setSideInterviewsOpen] = useState(() => { try { return window.localStorage.getItem("sensei-side-interviews") !== "closed"; } catch { return true; } });
   const toggleSideInterviews = () => setSideInterviewsOpen((open) => { try { window.localStorage.setItem("sensei-side-interviews", open ? "closed" : "open"); } catch { /* stays for this session */ } return !open; });
-  /** Interviews ▸ Mock Interview (#268): the Mock tab of the latest current interview's round; the mock page when there is none. */
-  function openMockInterview() {
-    const current = jobs.filter((job) => effectiveStatus(job) === "interviewing" && !isArchived(job))
-      .sort((a, b) => Date.parse(b.modifiedAt) - Date.parse(a.modifiedAt))[0];
-    if (!current) { void showPage("mock-home"); return; }
-    try { window.sessionStorage.setItem("sensei-round-view", "mock"); } catch { /* opens on Questions */ }
-    openJobView(current.id, "interview");
-  }
+  /** Interviews ▸ Mock Interview (#279): the mock page, where any current job and any round can be practiced. */
+  const openMockInterview = () => void showPage("mock-home");
   const toggleSideJobs = () => setSideJobsOpen((open) => { try { window.localStorage.setItem("sensei-side-jobs", open ? "closed" : "open"); } catch { /* stays for this session */ } return !open; });
   const [update, setUpdate] = useState<{ version: string; url: string } | null>(null);
   const [notificationsOn, setNotificationsOn] = useState(() => { try { return window.localStorage.getItem("sensei-notifications") !== "off"; } catch { return true; } });

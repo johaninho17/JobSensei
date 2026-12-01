@@ -22,7 +22,8 @@ export async function mockRounds(workspace: string, jobId: string): Promise<Arra
   const jobRoot = workspaceFile(workspace, `jobs/${jobId}`);
   const hasBank = async (id: string) => Boolean(await stat(join(jobRoot, "interviews", id, QUESTION_BANK_JSON)).catch(() => null));
   const own = await listInterviewRounds(workspace, jobId).catch(() => []);
-  const stageOf = (id: string) => { try { return stageForRoundId(id) ?? normalizeInterviewStage(id.replace(/^\d+-/, "")); } catch { return null; } };
+  // The round's name decides its stage ("02-technical-challenge" is the practical round); the number only when the name says nothing.
+  const stageOf = (id: string) => { try { return normalizeInterviewStage(id.replace(/^\d+-/, "")); } catch { return stageForRoundId(id); } };
   const out: Array<{ id: string; label: string; prepared: boolean }> = [];
   for (const [stage, spec] of Object.entries(INTERVIEW_STAGES)) {
     const match = own.find((round) => stageOf(round.id) === stage);
