@@ -16,7 +16,16 @@ export interface AudioSource {
   stop(): void;
 }
 
+/** How loud a slice of audio is, 0–1 (#284): the mic level bar on the mock screen. */
+export function micLevel(samples: Float32Array): number {
+  let sum = 0;
+  for (let i = 0; i < samples.length; i += 1) sum += samples[i]! * samples[i]!;
+  return Math.min(1, Math.sqrt(sum / Math.max(1, samples.length)) * 6);
+}
+
 export class MicSource implements AudioSource {
+  /** `onLevel` gets the mic level for every 40 ms of audio (0 while muted). */
+  constructor(private readonly onLevel?: (level: number) => void) {}
   private stream: MediaStream | null = null;
   private context: AudioContext | null = null;
   private muted = false;
@@ -26,7 +35,10 @@ export class MicSource implements AudioSource {
     await this.context.audioWorklet.addModule(workletUrl);
     const node = new AudioWorkletNode(this.context, "mic-capture");
     // Muted still sends silence: Gemini closes a session that gets no audio for a while.
-    node.port.onmessage = (event: MessageEvent<Float32Array>) => send(floatToPcm16(this.muted ? new Float32Array(event.data.length) : event.data));
+    node.port.onmessage = (event: MessageEvent<Float32Array>) => {
+      this.onLevel?.(this.muted ? 0 : micLevel(event.data));
+      send(floatToPcm16(this.muted ? new Float32Array(event.data.length) : event.data));
+    };
     // The mic feeds only the capture node, never the speakers.
     this.context.createMediaStreamSource(this.stream).connect(node);
   }
@@ -45,7 +57,7 @@ export class RecordedSource implements AudioSource {
   private stopped = false;
   private playing = false;
   private answers = 0;
-  constructor(private readonly answers_: Uint8Array[], private readonly maxAnswers = 8) {}
+  constructor(private readonly answers_: Uint8Array[], private readonly maxAnswers = 8, private readonly onLevel?: (level: number) => void) {}
   private silence: number | null = null;
   async start(send: (pcm: Uint8Array) => void) {
     this.send = send;
@@ -61,6 +73,7 @@ export class RecordedSource implements AudioSource {
       const answer = this.answers_[Math.min(this.answers - 1, this.answers_.length - 1)]!;
       for (const chunk of [...pcmChunks(answer, MOCK_INPUT_RATE, 40), ...pcmChunks(new Uint8Array(MOCK_INPUT_RATE * 2 * 2), MOCK_INPUT_RATE, 40)]) {
         if (this.stopped) break;
+        this.onLevel?.(micLevel(pcm16ToFloat(chunk)));
         this.send?.(chunk);
         await new Promise((resolve) => setTimeout(resolve, 40));
       }

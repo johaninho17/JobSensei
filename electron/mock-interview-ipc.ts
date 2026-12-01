@@ -67,7 +67,9 @@ export function registerMockInterviewIpc(ctx: FeatureContext): void {
         await reviewMock(workspace, file, headlessAgy({ agyPath, agyHome: await ctx.agyHomeFor(workspace), cwd: workspace, timeoutSeconds: 300, jsonSchema: MOCK_REVIEW_JSON_SCHEMA }));
       } catch (error) {
         console.error("Mock review failed:", error);
-        failed.set(file, "The review didn't finish. Try again.");
+        // Say why (#284): a timeout, Agy's own error, or a reply the review couldn't read.
+        const reason = error instanceof Error ? error.message : String(error);
+        failed.set(file, `The review didn't finish (${/print_timeout|didn't finish in time/i.test(reason) ? "Agy ran out of time" : /JSON|Unexpected token|invalid_type|ZodError|expected/i.test(reason) ? "Agy's reply wasn't in the review format" : reason.slice(0, 120)}). Try again.`);
       } finally {
         reviewing.delete(file);
         changed();

@@ -8,9 +8,19 @@ import type { MockSession } from "./mock-interview";
  */
 
 const text = z.string().transform((value) => value.replace(/\s+/g, " ").trim());
-const line = text.pipe(z.string().min(1).max(400));
-
-const score = z.number().int().min(1).max(5);
+/**
+ * Agy words things a little differently each run (#284): a long line is cut, an extra item is trimmed, a score is
+ * rounded into 1–5, and an unknown story ID or label falls back, instead of the whole review failing.
+ */
+const line = text.transform((value) => value.slice(0, 400)).pipe(z.string().min(1));
+const lines = (limit: number) => z.array(text).transform((items) => items.filter(Boolean).map((item) => item.slice(0, 400)).slice(0, limit));
+const score = z.coerce.number().transform((value) => Math.min(5, Math.max(1, Math.round(Number.isFinite(value) ? value : 3))));
+const storyId = z.unknown().transform((value) => (typeof value === "string" && /^S\d{1,2}$/i.test(value.trim()) ? value.trim().toUpperCase() : null));
+const label = <T extends readonly [string, ...string[]]>(values: T, fallback: T[number]) =>
+  z.unknown().transform((value): T[number] => {
+    const key = String(value ?? "").toLowerCase().trim().replace(/[\s_]+/g, "-");
+    return (values as readonly string[]).includes(key) ? key as T[number] : fallback;
+  });
 export const VERDICTS = ["likely-pass", "borderline", "not-yet"] as const;
 
 export const mockReviewReplySchema = z.object({
@@ -21,25 +31,25 @@ export const mockReviewReplySchema = z.object({
     worked: line,
     improve: line,
     /** Points from the prep card for this question, or the posting's must-haves, that the answer left out (up to 3). */
-    didntSay: z.array(line).max(3).default([]),
+    didntSay: lines(3).default([]),
     /** How to open the answer next time: a cue, not a script. */
     nextTime: line,
     /** The story-bank ID (S1–S99) that fits this question best, or null when none fits. */
-    bestStory: z.string().regex(/^S\d{1,2}$/).nullable().default(null),
+    bestStory: storyId.default(null),
     /** Must-have terms from the posting the answer could have named and didn't. */
-    missedKeywords: z.array(line).max(6).default([]),
+    missedKeywords: lines(6).default([]),
     /** Pacing and filler notes, from the numbers the app computed. */
     delivery: line,
-  })).max(12),
+  })).transform((answers) => answers.slice(0, 12)),
   overall: z.object({
     /** Whether this round, answered like this, would likely move the candidate forward. */
-    verdict: z.enum(VERDICTS),
+    verdict: label(VERDICTS, "borderline"),
     verdictReason: line,
-    topFixes: z.array(line).min(1).max(3),
-    etiquette: z.array(line).max(4).default([]),
+    topFixes: lines(3).pipe(z.array(z.string()).min(1)),
+    etiquette: lines(4).default([]),
   }),
-  progress: z.array(z.object({ item: line, status: z.enum(["improved", "same", "worse"]), quote: text.default("") })).max(8).default([]),
-  evidenceProposals: z.array(z.object({ id: z.string().min(1).max(20), kind: z.enum(["skill", "tool", "story", "outcome"]), fact: line, quote: line })).max(8).default([]),
+  progress: z.array(z.object({ item: line, status: label(["improved", "same", "worse"] as const, "same"), quote: text.default("") })).transform((items) => items.slice(0, 8)).default([]),
+  evidenceProposals: z.array(z.object({ id: z.string().min(1).transform((value) => value.slice(0, 20)), kind: label(["skill", "tool", "story", "outcome"] as const, "skill"), fact: line, quote: line })).transform((items) => items.slice(0, 8)).default([]),
 });
 export type MockReviewReply = z.infer<typeof mockReviewReplySchema>;
 
