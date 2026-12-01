@@ -37,3 +37,22 @@ describe("mock interview session", () => {
     expect(geminiErrorMessage(new Error("socket hang up"))).toBe("Gemini: socket hang up");
   });
 });
+
+describe("mic level (#284)", () => {
+  it("is 0 for silence and rises with loudness, capped at 1", async () => {
+    const { micLevel } = await import("../src/renderer/mock/live-call");
+    expect(micLevel(new Float32Array(640))).toBe(0);
+    const quiet = micLevel(new Float32Array(640).fill(0.02));
+    const loud = micLevel(new Float32Array(640).fill(0.3));
+    expect(quiet).toBeGreaterThan(0);
+    expect(loud).toBeGreaterThan(quiet);
+    expect(micLevel(new Float32Array(640).fill(1))).toBe(1);
+  });
+  it("the mock screen shows the level and Listening while live", async () => {
+    const { readFileSync } = await import("node:fs");
+    const view = readFileSync("src/renderer/MockInterviewView.tsx", "utf8");
+    expect(view).toContain('className="mock-mic"');
+    expect(view).toContain('"Hearing you"');
+    expect(view).toContain('"Listening…"');
+  });
+});

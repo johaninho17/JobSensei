@@ -179,3 +179,29 @@ describe("interview prep builds on mock reviews (#271)", () => {
     expect(skill).toContain("it never replaces it");
   });
 });
+
+describe("reviews tolerate small differences in Agy's reply (#284)", () => {
+  it("trims extra items, rounds scores, drops a bad story ID, and normalizes labels instead of failing", async () => {
+    const { mockReviewReplySchema } = await import("../src/shared/mock-review");
+    const reply = mockReviewReplySchema.parse({
+      answers: [{ question: "Q", scores: { structure: 4.6, specifics: "2", relevance: 9 }, worked: "w", improve: "i", didntSay: ["a", "b", "c", "d"], nextTime: "n", bestStory: "story 3", missedKeywords: ["1", "2", "3", "4", "5", "6", "7"], delivery: "d" }],
+      overall: { verdict: "Likely pass", verdictReason: "r", topFixes: ["1", "2", "3", "4"], etiquette: [] },
+      progress: [{ item: "x", status: "Improved", quote: "" }],
+      evidenceProposals: [{ id: "ev-1", kind: "Skill", fact: "f", quote: "q" }],
+    });
+    expect(reply.answers[0]!.scores).toEqual({ structure: 5, specifics: 2, relevance: 5 });
+    expect(reply.answers[0]!.didntSay).toHaveLength(3);
+    expect(reply.answers[0]!.missedKeywords).toHaveLength(6);
+    expect(reply.answers[0]!.bestStory).toBeNull();
+    expect(reply.overall.verdict).toBe("likely-pass");
+    expect(reply.overall.topFixes).toHaveLength(3);
+    expect(reply.progress[0]!.status).toBe("improved");
+    expect(reply.evidenceProposals[0]!.kind).toBe("skill");
+  });
+
+  it("still rejects a reply with no answers shape or no fixes at all", async () => {
+    const { mockReviewReplySchema } = await import("../src/shared/mock-review");
+    expect(mockReviewReplySchema.safeParse({ answers: "nope" }).success).toBe(false);
+    expect(mockReviewReplySchema.safeParse({ answers: [], overall: { verdict: "borderline", verdictReason: "r", topFixes: [] } }).success).toBe(false);
+  });
+});

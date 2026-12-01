@@ -27,6 +27,8 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
   const [phase, setPhase] = useState<"setup" | "connecting" | "live" | "saving">("setup");
   const [turns, setTurns] = useState<MockTurn[]>([]);
   const [draft, setDraft] = useState("");
+  /** The mic level (0–1), so you can see the app hears you; Gemini's words for you arrive only after you pause. */
+  const [level, setLevel] = useState(0);
   const [showCaptions, setShowCaptions] = useState(() => { try { return window.localStorage.getItem("sensei-mock-captions") !== "off"; } catch { return true; } });
   const [prepOpen, setPrepOpen] = useState(false);
   const [startedAt, setStartedAt] = useState(0);
@@ -93,7 +95,8 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
       setPhase("connecting");
       const session = await window.sensei.mock.start(pick);
       started.current = pick;
-      const live = new LiveCall(recorded ? new RecordedSource(recorded) : new MicSource(), {
+      const onLevel = (value: number) => setLevel((current) => (Math.abs(current - value) > 0.02 ? value : current));
+      const live = new LiveCall(recorded ? new RecordedSource(recorded, 8, onLevel) : new MicSource(onLevel), {
         onTurns: setTurns,
         onDraft: setDraft,
         onState: (state) => { if (state === "live") { setStartedAt(Date.now()); setPhase("live"); } },
@@ -111,6 +114,7 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
   async function finish(result: { reason: MockSession["endedBy"]; turns: MockTurn[]; message: string | null; startedAt: string; endedAt: string }) {
     call.current = null;
     setDraft("");
+    setLevel(0);
     setPhase("saving");
     if (result.message) setProblem(result.reason === "quota" ? "Gemini's free-tier limit was reached. What you said so far is saved." : `The call stopped: ${result.message}`);
     try {
@@ -159,6 +163,7 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
     : <section className="context-block mock-live" aria-label="Mock interview in progress">
       <div className="mock-live-head">
         <strong>{[job?.company, round?.label].filter(Boolean).join(" · ")}</strong>
+        {phase === "live" && <span className="mock-mic" role="status" aria-live="polite"><span className="mock-mic-bar" aria-hidden="true"><span style={{ transform: `scaleX(${muted ? 0 : Math.max(0.04, level)})` }} /></span>{muted ? "Muted" : level > 0.08 ? "Hearing you" : "Listening…"}</span>}
         <span className="mock-timer" aria-label="Elapsed time">{phase === "live" ? clock(now - startedAt) : "Connecting…"}</span>
         <button className="btn-quiet btn-small" aria-pressed={muted} disabled={phase !== "live"} onClick={() => { setMuted(!muted); call.current?.setMuted(!muted); }}>{muted ? "Unmute" : "Mute"}</button>
         <button className="btn-quiet btn-small" aria-pressed={showCaptions} onClick={() => { const next = !showCaptions; setShowCaptions(next); try { window.localStorage.setItem("sensei-mock-captions", next ? "on" : "off"); } catch { /* this session only */ } }}>{showCaptions ? "Hide captions" : "Captions"}</button>
