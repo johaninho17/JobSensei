@@ -1429,3 +1429,5 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .process-mock { display: flex; gap: var(--space-2); align-items: center; font-size: var(--fs-12); }
 .process-action { flex: none; }
 .learned { display: grid; gap: var(--space-5); }
+.job-debriefs ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-1); }
+.job-debriefs li { display: flex; gap: var(--space-2); align-items: center; }

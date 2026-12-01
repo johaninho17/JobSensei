@@ -153,6 +153,7 @@ export function InterviewView({ job, overview, loading, initialRoundId, standalo
       {onInsertPrompt && <button className="btn-primary" onClick={() => onInsertPrompt(`Prepare ${company} ${job.title ?? ""} recruiter interview ${jobRef}`.replace(/\s+/g, " "), "Prepare recruiter interview")}>Prepare recruiter round</button>}
       {/* A mock works before any prep (#268): the interviewer writes its own questions for the stage you pick. */}
       {FEATURES.mockInterview && <MockInterviewView jobs={[job]} fixed={{ jobId: job.id }} onToast={toast} onOpenFile={onOpenFile} />}
+      <JobDebriefs job={job} round={null} onOpenFile={onOpenFile} />
     </section>;
   }
   const meta = [round.interviewer, round.format, round.scheduledDate].filter(Boolean);
@@ -244,7 +245,7 @@ export function InterviewView({ job, overview, loading, initialRoundId, standalo
         </div>)}
 
       {view === "mock" && FEATURES.mockInterview && <MockInterviewView key={round.id} jobs={[job]} fixed={{ jobId: job.id }} defaultRoundId={round.id} practice={practice} onPracticeStarted={() => setPractice(null)} onToast={toast} onOpenFile={onOpenFile} />}
-      {view === "debrief" && <RoundDebrief job={job} round={round} />}
+      {view === "debrief" && <RoundDebrief job={job} round={round} onOpenFile={onOpenFile} />}
     </SubTabPanel>
 
     {liveIndex !== null && liveCards[liveIndex] && <LiveMode cards={liveCards} index={liveIndex} stories={files.stories} reminder={reminders[0] ?? null} title={`${company}: ${round.label}`} onIndex={setLiveIndex} onClose={() => setLiveIndex(null)} />}
@@ -363,7 +364,7 @@ export function LiveWindow({ jobId, roundId }: { jobId: string; roundId: string 
 }
 
 /** After the real interview (#268): notes or a recording for this round, saved as a recording named for it. */
-function RoundDebrief({ job, round }: { job: JobFolderSummary; round: InterviewRound }) {
+function RoundDebrief({ job, round, onOpenFile }: { job: JobFolderSummary; round: InterviewRound; onOpenFile: (path: string) => void }) {
   const [text, setText] = useState("");
   const [problem, setProblem] = useState("");
   const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason)).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
@@ -385,5 +386,37 @@ function RoundDebrief({ job, round }: { job: JobFolderSummary; round: InterviewR
       <button className="btn-quiet" onClick={() => void addFiles()}>Add a recording</button>
     </div>
     {problem && <p className="inline-error" role="alert">{problem}</p>}
+    <JobDebriefs job={job} round={round} onOpenFile={onOpenFile} />
+  </section>;
+}
+
+/** Words in a debrief's file name that say which round it was. */
+const ROUND_WORDS: Array<[RegExp, RegExp]> = [
+  [/recruit|screen/i, /recruit|screen|phone/i],
+  [/hiring|manager/i, /hiring|manager|\bhm\b/i],
+  [/practical|technical|challenge|case/i, /practical|technical|tech|challenge|case|assessment/i],
+  [/final|panel|onsite/i, /final|panel|onsite|on-site/i],
+];
+
+/**
+ * This job's debriefs (#282): recordings the scan links to the job by file name, this round's first, each opening in
+ * the app's viewer. Practice mocks are listed on the Mock tab, not here.
+ */
+export function JobDebriefs({ job, round, onOpenFile }: { job: JobFolderSummary; round: InterviewRound | null; onOpenFile: (path: string) => void }) {
+  const [paths, setPaths] = useState<string[] | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void window.sensei.content.recordings().then(({ recordings }) => {
+      if (!cancelled) setPaths(recordings.filter((recording) => recording.jobId === job.id && !/(^|\/)(mocks?\/|mock-)/.test(recording.path)).map((recording) => recording.path));
+    }).catch(() => { if (!cancelled) setPaths([]); });
+    return () => { cancelled = true; };
+  }, [job.id]);
+  if (!paths?.length) return null;
+  const roundWords = round ? ROUND_WORDS.find(([roundPattern]) => roundPattern.test(`${round.id} ${round.label}`))?.[1] ?? null : null;
+  const thisRound = (path: string) => Boolean(roundWords?.test(path.split("/").pop() ?? ""));
+  const sorted = [...paths].sort((a, b) => Number(thisRound(b)) - Number(thisRound(a)) || b.localeCompare(a));
+  return <section className="iv-section job-debriefs" aria-labelledby={`debriefs-${job.id}`}>
+    <h3 id={`debriefs-${job.id}`}>Debriefs for this job</h3>
+    <ul>{sorted.map((path) => <li key={path}><button className="btn-link" onClick={() => onOpenFile(path)}>{path.split("/").pop()}</button>{thisRound(path) && <span className="doc-state">This round</span>}</li>)}</ul>
   </section>;
 }
