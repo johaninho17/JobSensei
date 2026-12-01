@@ -244,7 +244,7 @@ export function InterviewView({ job, overview, loading, initialRoundId, standalo
           </div>
         </div>)}
 
-      {view === "mock" && FEATURES.mockInterview && <MockInterviewView jobs={[job]} fixed={{ jobId: job.id, roundId: round.id }} practice={practice} onPracticeStarted={() => setPractice(null)} onToast={toast} onOpenFile={onOpenFile} />}
+      {view === "mock" && FEATURES.mockInterview && <MockInterviewView key={round.id} jobs={[job]} fixed={{ jobId: job.id }} defaultRoundId={round.id} practice={practice} onPracticeStarted={() => setPractice(null)} onToast={toast} onOpenFile={onOpenFile} />}
       {view === "debrief" && <RoundDebrief job={job} round={round} onOpenFile={onOpenFile} />}
     </SubTabPanel>
 

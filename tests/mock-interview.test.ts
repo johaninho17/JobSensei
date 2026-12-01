@@ -126,3 +126,19 @@ describe("mock interview, after the first live test (#263)", () => {
     expect(readFileSync("src/renderer/mock/live-call.ts", "utf8")).toContain("interimInputTranscription");
   });
 });
+
+describe("mock rounds by name (#279)", () => {
+  it("a job's own round goes to the stage its name says, not its number", async () => {
+    const root = await workspace();
+    await writeFile(join(root, "jobs/northwind-se/interviews/interview.json"), JSON.stringify({ schemaVersion: 2, rounds: [{ id: "01-recruiter-screen", stage: "recruiter_screen", label: "Recruiter screen", status: "prepared" }, { id: "02-technical-challenge", stage: "practical_evaluation", label: "Technical challenge", status: "planned" }] }));
+    expect((await mockRounds(root, "northwind-se")).map((round) => round.label)).toEqual(["Recruiter screen", "Hiring manager", "Technical challenge", "Final panel"]);
+  });
+});
+
+describe("the mock page's job list (#279)", () => {
+  it("picks a job once the list arrives, not only when the page opens", async () => {
+    const { readFileSync } = await import("node:fs");
+    const view = readFileSync("src/renderer/MockInterviewView.tsx", "utf8");
+    expect(view).toContain('if (!jobs.some((candidate) => candidate.id === jobId)) setJobId(fixed?.jobId ?? jobs[0]?.id ?? "")');
+  });
+});
