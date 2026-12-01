@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { isRecordingPath, usedInText, waitingToImport, type RecordingKind } from "../shared/recordings";
+import { isRecordingPath, splitWaiting, usedInText, type RecordingKind } from "../shared/recordings";
 import { type ContentReviewInfo, type RecordingInfo, type InterviewOverview, type JobFolderSummary } from "../shared/schemas";
 import { effectiveStatus } from "../shared/tracker";
 import { computeLearnings, STAGE_LABELS } from "../shared/learnings";
@@ -15,7 +15,7 @@ import { PageHead } from "./BentoPrimitives";
 import { isArchived } from "../shared/tracker";
 import type { MockReview } from "../shared/mock-review";
 
-export function InterviewsHome({ jobs, allJobs, newRecordings, onRecordingsChanged, onSendPrompt, onOpen, onOpenFile }: { jobs: JobFolderSummary[]; allJobs: JobFolderSummary[]; newRecordings: number; onRecordingsChanged: () => void; onSendPrompt: (action: Pick<JobAction, "prompt" | "label">) => void; onOpen: (jobId: string, roundId?: string) => void; onOpenFile: (path: string) => void }) {
+export function InterviewsHome({ jobs, allJobs, unreadRecordings, onRecordingsChanged, onSendPrompt, onOpen, onOpenFile }: { jobs: JobFolderSummary[]; allJobs: JobFolderSummary[]; /** Recordings worth reading that Learn hasn't read (U134). */ unreadRecordings: number; onRecordingsChanged: () => void; onSendPrompt: (action: Pick<JobAction, "prompt" | "label">) => void; onOpen: (jobId: string, roundId?: string) => void; onOpenFile: (path: string) => void }) {
   // Another page can ask for a subtab once (the Agy page opens Your content).
   // Current processes, past ones, and what you've learned (#270). Another page can ask for "learned" (old "content").
   const [view, setView] = useState<"active" | "past" | "learned">(() => {
@@ -82,7 +82,7 @@ export function InterviewsHome({ jobs, allJobs, newRecordings, onRecordingsChang
       label="Interviews"
       value={view}
       onChange={setView}
-      tabs={[{ id: "active", label: "Current", count: rows.filter((row) => !closed(row.job)).length }, { id: "past", label: "Past", count: rows.filter((row) => closed(row.job)).length }, { id: "learned", label: "What you've learned", count: newRecordings || null }]}
+      tabs={[{ id: "active", label: "Current", count: rows.filter((row) => !closed(row.job)).length }, { id: "past", label: "Past", count: rows.filter((row) => closed(row.job)).length }, { id: "learned", label: "What you've learned", count: unreadRecordings || null }]}
     />
     <SubTabPanel idPrefix="ivhome" value={view}>
       {view === "active" && renderRows(rows.filter((row) => !closed(row.job)))}
@@ -166,6 +166,8 @@ function LearningsView({ jobs, overviews, onOpenFile }: { jobs: JobFolderSummary
 }
 
 const RECORDING_STATE: Record<RecordingInfo["state"], string> = { new: "New", changed: "Fuller version", imported: "Imported", duplicate: "Duplicate", skipped: "Skipped" };
+const RECORDING_KIND: Record<RecordingInfo["kind"], string> = { interview: "Interview", practice: "Practice", notes: "Notes" };
+const addedOn = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", ...(new Date(iso).getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
 const CONTENT_SOURCES: Array<{ path: string; title: string; what: string }> = [
   { path: "profile/story_bank.md", title: "Story bank", what: "Your best real examples; each prep round uses different ones." },
   { path: "profile/interview_voice.md", title: "Interview voice", what: "Your phrases, how you structure answers, and the delivery fixes you're working on." },
@@ -185,11 +187,14 @@ function YourContent({ jobs, onSendPrompt, onChanged, onOpenFile }: { jobs: JobF
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const load = () => window.sensei.content.recordings().then(setData).catch((caught) => setMessage(messageOf(caught, "Couldn't read your recordings.")));
-  useEffect(() => { void load(); }, []);
+  // Opening the list means what's in it is no longer new: the sidebar badge clears (U134).
+  useEffect(() => { void load(); void window.sensei.content.markSeen().then(onChanged).catch(() => undefined); }, []);
   // Files placed in the recordings folder by hand show up without a restart (#16).
   useEffect(() => window.sensei.workspace.onChanged((paths) => { if (!paths.length || paths.some(isRecordingPath)) { void load(); onChanged(); } }), []);
   const jobName = (id: string | null) => { const job = id ? jobs.find((candidate) => candidate.id === id) : null; return job ? `${job.company ?? displayJobName(job.name)}${job.title ? `, ${job.title}` : ""}` : null; };
-  const waiting = waitingToImport(data?.recordings ?? []);
+  // Newest first; files too short to learn from fold under the list with one Skip (U134).
+  const { worth, short } = splitWaiting(data?.recordings ?? []);
+  worth.sort((a, b) => b.addedAt.localeCompare(a.addedAt));
   const flagged = (data?.recordings ?? []).filter((recording) => recording.state === "duplicate");
   // Imported recordings and what they were used for, newest import first (#17).
   const imported = (data?.recordings ?? []).filter((recording) => recording.state === "imported").sort((a, b) => (b.importedAt ?? "").localeCompare(a.importedAt ?? ""));
@@ -203,25 +208,35 @@ function YourContent({ jobs, onSendPrompt, onChanged, onOpenFile }: { jobs: JobF
   const snippet = (text: string) => text.replace(/^#+\s*|^\s*[-*]\s+|^\|\s*/gm, "").replace(/\s+/g, " ").slice(0, 140);
   return <div className="your-content">
     <section className="iv-section">
-      <h3>New recordings</h3>
+      <h3>Not read yet{worth.length ? <span className="muted"> {worth.length}</span> : null}</h3>
       {data?.pending ? <div className="onboarding-result" role="status">
         <strong>Update in progress</strong>
         <p>Agy is importing {plural(data.pending.recordings.length, "recording")} (started {new Date(data.pending.startedAt).toLocaleString()}). Confirm its proposals in the Agy panel; once it has saved, review the changes here.</p>
         <ul className="recording-list">{data.pending.recordings.map((recording) => <li key={recording.path}><span className="setup-state">Importing</span><span><strong>{recording.path.replace(/^debrief\//, "")}</strong></span></li>)}</ul>
         <div className="onboarding-actions"><button className="btn-primary" disabled={busy} onClick={() => void check()}>Review changes</button><button className="btn-quiet" disabled={busy} onClick={() => void undo()}>Undo the update</button></div>
       </div> : <>
-        {waiting.length ? <ul className="recording-list">{waiting.map((recording) => <li key={recording.path}>
-          <span className="setup-state">{RECORDING_STATE[recording.state]}</span>
-          <span><strong>{recording.path.split("/").pop()}</strong><small>{jobName(recording.jobId) ?? "Not linked to a job"}</small></span>
+        {worth.length ? <ul className="recording-list">{worth.map((recording) => <li key={recording.path}>
+          <span className="setup-state">{recording.state === "changed" ? RECORDING_STATE.changed : RECORDING_KIND[recording.kind]}</span>
+          <span><strong>{recording.path.split("/").pop()}</strong><small>{addedOn(recording.addedAt)} · {jobName(recording.jobId) ?? "Not linked to a job"}</small></span>
           <button className="btn-link" onClick={() => onOpenFile(recording.path)}>Open</button>
           <button className="btn-link" disabled={busy} onClick={() => void run(() => window.sensei.content.skip([recording.path]), "Couldn't skip it.")}>Skip</button>
-        </li>)}</ul> : <p className="muted">No new recordings. Add a transcript or your notes below and it shows up here.</p>}
+        </li>)}</ul> : <p className="muted">Nothing waiting. Add a transcript or your notes below and it shows up here.</p>}
+        {short.length > 0 && <details className="recording-short">
+          <summary>Too short to learn from ({short.length})</summary>
+          <p className="muted">Learn from new recordings still reads these unless you skip them.</p>
+          <ul className="recording-list">{short.map((recording) => <li key={recording.path}>
+            <span className="setup-state">{recording.words} words</span>
+            <span><strong>{recording.path.split("/").pop()}</strong><small>{addedOn(recording.addedAt)}</small></span>
+            <button className="btn-link" onClick={() => onOpenFile(recording.path)}>Open</button>
+          </li>)}</ul>
+          <button className="btn-quiet" disabled={busy} onClick={() => void run(() => window.sensei.content.skip(short.map((recording) => recording.path)), "Couldn't skip them.")}>Skip these</button>
+        </details>}
         <RecordingAdder jobs={jobs} onAdded={(message) => { setMessage(message); void load(); onChanged(); }} />
         {flagged.length > 0 && <p className="learn-note">{flagged.map((recording) => `${recording.path.replace(/^debrief\//, "")} is an exact copy of ${recording.duplicateOf?.replace(/^debrief\//, "")}`).join("; ")}. Copies are never imported twice; if one is filed under the wrong company, move or delete it.</p>}
       </>}
       {message && <p role="status" className="export-note">{message}</p>}
     </section>
-    {!data?.pending && <TunePanel key={waiting.map((recording) => recording.path).join("|")} area="interviews" title="Learn from new recordings" what="Agy suggests updates to your story bank, interview voice, role memory, and interview stories. You pick what to apply." onSendPrompt={onSendPrompt} onOpenFile={onOpenFile} onApplied={() => { void load(); onChanged(); }} />}
+    {!data?.pending && <TunePanel key={[...worth, ...short].map((recording) => recording.path).join("|")} area="interviews" title="Learn from new recordings" what="Agy suggests updates to your story bank, interview voice, role memory, and interview stories. You pick what to apply." onSendPrompt={onSendPrompt} onOpenFile={onOpenFile} onApplied={() => { void load(); onChanged(); }} />}
     {review && <section className="iv-section content-review" aria-label="What the update changed">
       <h3>What the update changed</h3>
       {!review.changeListFound && <p className="learn-note">Agy didn't write its change list, so anything removed or shortened will be put back.</p>}

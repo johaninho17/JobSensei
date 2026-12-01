@@ -2,7 +2,7 @@
 // never loses content without a better replacement (`.agents/workflows/jobsensei-interview-review.md` step 4 owns the
 // rule for Agy; this file owns the check).
 import { CAREER_LOCK, withWriteLock } from "./write-lock";
-import { isPracticeRecording, jobAtCompany, usageByRecording, waitingToImport, type UsedIn } from "../src/shared/recordings";
+import { isPracticeRecording, jobAtCompany, recordingKind, usageByRecording, waitingToImport, wordCount, type RecordingType, type UsedIn } from "../src/shared/recordings";
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
@@ -34,6 +34,8 @@ const ledgerSchema = z.object({
     usedIn: z.array(z.object({ area: z.enum(["Story bank", "Interview voice", "Role memory", "Interview stories"]), count: z.number() })).default([]),
     usedInShared: z.boolean().default(false),
   })),
+  /** When the user last opened the recordings list (U134): the Interviews badge counts only recordings added after it. */
+  seenAt: z.string().nullable().default(null),
 });
 type Ledger = z.infer<typeof ledgerSchema>;
 
@@ -49,6 +51,10 @@ export type Recording = {
   usedIn?: UsedIn[];
   usedInShared?: boolean;
   importedAt?: string | null;
+  /** When the file was added to the folder (its creation time), for the date on the row and the badge (U134). */
+  addedAt: string;
+  words: number;
+  kind: RecordingType;
 };
 
 const sha = (data: Buffer | string) => createHash("sha256").update(data).digest("hex");
@@ -74,7 +80,7 @@ export function importedFromList(interviewStories: string): string[] {
 
 async function readLedger(workspace: string): Promise<Ledger> {
   const parsed = ledgerSchema.safeParse(await readJson<unknown>(workspaceFile(workspace, LEDGER_FILE)));
-  return parsed.success ? parsed.data : { files: {} };
+  return parsed.success ? parsed.data : { files: {}, seenAt: null };
 }
 
 /** Every recording under debrief/, with what the app knows about it. The ledger is seeded once from the old list. */
@@ -98,11 +104,17 @@ export async function scanRecordings(workspacePath: string, jobIds: string[] = [
     if (Object.keys(ledger.files).length) await writeJsonAtomic(workspaceFile(root, LEDGER_FILE), ledger);
   }
   // A file with the same content as one already imported, or as an earlier file in this scan, is a duplicate.
-  const hashed = await Promise.all(paths.map(async (path) => { const data = await readFile(workspaceFile(root, path)); return { path, size: data.length, hash: sha(data) }; }));
+  const hashed = await Promise.all(paths.map(async (path) => {
+    const file = workspaceFile(root, path);
+    const [data, info] = await Promise.all([readFile(file), stat(file)]);
+    const text = data.toString("utf8");
+    const added = info.birthtimeMs > 0 ? Math.min(info.birthtimeMs, info.mtimeMs) : info.mtimeMs;
+    return { path, size: data.length, hash: sha(data), addedAt: new Date(added).toISOString(), words: wordCount(text), kind: recordingKind(path, text) };
+  }));
   const owner = new Map<string, string>();
   for (const [path, entry] of Object.entries(ledger.files)) if (!owner.has(entry.hash)) owner.set(entry.hash, path);
   const recordings: Recording[] = [];
-  for (const { path, size, hash } of hashed) {
+  for (const { path, size, hash, addedAt, words, kind } of hashed) {
     const known = ledger.files[path];
     const first = owner.get(hash);
     const state: Recording["state"] = known?.status === "skipped" ? "skipped"
@@ -110,7 +122,7 @@ export async function scanRecordings(workspacePath: string, jobIds: string[] = [
       : first && first !== path ? "duplicate"
       : known ? "changed" : "new";
     if (!owner.has(hash)) owner.set(hash, path);
-    recordings.push({ path, size, state, duplicateOf: state === "duplicate" ? first! : null, jobId: matchJob(path, jobIds), ...(state === "imported" && known ? { usedIn: known.usedIn, usedInShared: known.usedInShared, importedAt: known.importedAt } : {}) });
+    recordings.push({ path, size, addedAt, words, kind, state, duplicateOf: state === "duplicate" ? first! : null, jobId: matchJob(path, jobIds), ...(state === "imported" && known ? { usedIn: known.usedIn, usedInShared: known.usedInShared, importedAt: known.importedAt } : {}) });
   }
   return recordings;
 }
@@ -305,6 +317,21 @@ export async function finishUpdate(workspacePath: string, keepOld: string[] = []
     await rm(workspaceFile(root, UPDATE_BRIEF_FILE), { force: true });
     return { restored: putBack.length };
   });
+}
+
+/** When the user last saw the recordings list (U134); never opened: the last import, so old unread files aren't "new". */
+export async function recordingsSeenAt(workspacePath: string): Promise<string | null> {
+  const ledger = await readLedger(assertInsideWorkspace(workspacePath, workspacePath));
+  if (ledger.seenAt) return ledger.seenAt;
+  const imports = Object.values(ledger.files).map((entry) => entry.importedAt ?? "").filter(Boolean).sort();
+  return imports.at(-1) ?? null;
+}
+
+/** The user opened the recordings list: what's there now is no longer new (U134). */
+export async function markRecordingsSeen(workspacePath: string, now = new Date()): Promise<void> {
+  const root = assertInsideWorkspace(workspacePath, workspacePath);
+  const ledger = await readLedger(root);
+  await writeJsonAtomic(workspaceFile(root, LEDGER_FILE), { ...ledger, seenAt: now.toISOString() });
 }
 
 /** Marks recordings imported once Tune has read them (electron/tune-runner.ts), so they stop counting as new. */

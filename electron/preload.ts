@@ -29,6 +29,7 @@ const api: SenseiApi = {
     finishUpdate: (keepOld) => ipcRenderer.invoke("content:finish-update", keepOld),
     undoUpdate: () => ipcRenderer.invoke("content:undo-update"),
     skip: (paths) => ipcRenderer.invoke("content:skip", paths),
+    markSeen: () => ipcRenderer.invoke("content:mark-seen"),
     addRecordings: (kind, jobId) => ipcRenderer.invoke("content:add-recordings", kind, jobId),
     importRecordingPaths: (paths, kind, jobId) => ipcRenderer.invoke("content:import-recording-paths", paths, kind, jobId),
     importRecordingText: (text, kind, jobId, stage) => ipcRenderer.invoke("content:import-recording-text", text, kind, jobId, stage),

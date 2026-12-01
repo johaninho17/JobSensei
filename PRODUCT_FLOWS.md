@@ -116,7 +116,7 @@ The detailed rules live in `.agents/skills/jobsensei-interview-pipeline/SKILL.md
 
 ### Learn from new recordings
 
-Interviews → Your content → **Learn from new recordings** updates your interview content (story bank, interview voice, role memory, interview stories) from recordings Agy hasn't read yet. The app briefs Agy on only those. Agy writes suggestions and never edits your files. You see the strongest five, check the ones to apply, and decline the ones you never want suggested again. The rest wait for the next Tune, and drop once the file they came from changes. Applying backs up first and can be undone; anything replaced or archived keeps its old text in history.
+Interviews → Your content → **Learn from new recordings** updates your interview content (story bank, interview voice, role memory, interview stories) from recordings Agy hasn't read yet. The list says "Not read yet", newest first, with the date each was added and what it is (Interview, Practice, Notes); files under 300 words fold under "Too short to learn from" with one Skip. The Interviews badge counts only recordings added since you last opened the list. The app briefs Agy on only the unread ones. Agy writes suggestions and never edits your files. You see the strongest five, check the ones to apply, and decline the ones you never want suggested again. The rest wait for the next Tune, and drop once the file they came from changes. Applying backs up first and can be undone; anything replaced or archived keeps its old text in history.
 
 ## Context Selection
 

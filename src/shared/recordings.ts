@@ -3,6 +3,45 @@
 
 export type RecordingState = "new" | "changed" | "imported" | "duplicate" | "skipped";
 
+export type RecordingType = "interview" | "practice" | "notes";
+
+/** Under this many words a recording is likely too short to learn from (a test session, a stub): it folds under the list
+ * and never counts in the badge; Learn still reads it unless the user skips it (U134, #287). */
+export const SHORT_RECORDING_WORDS = 300;
+
+const TURN = /^\s*(?:[-*]\s+)?\**(Speaker \d+|[A-Z][\w'.-]*(?: [\w'.-]+){0,2})\**\s*(?:\(?\d{1,2}:\d{2}(?::\d{2})?\)?\s*$|\**:\**\s)/;
+
+/** What a recording is (U134): practice by its name, an interview when it has turns between two main speakers, else
+ * notes. Turns: six or more lines that start with a speaker ("Speaker 1  00:04", "Interviewer: …", "**Unknown speaker:**"), with
+ * the two most frequent speakers saying most of them (so "Date: …" and "Location: …" lines don't count). */
+export function recordingKind(path: string, text: string): RecordingType {
+  if (isPracticeRecording(path)) return "practice";
+  const speakers = new Map<string, number>();
+  let turns = 0;
+  for (const line of text.split(/\r?\n/)) {
+    const name = TURN.exec(line)?.[1];
+    if (!name) continue;
+    turns += 1;
+    speakers.set(name.toLowerCase(), (speakers.get(name.toLowerCase()) ?? 0) + 1);
+  }
+  const top = [...speakers.values()].sort((a, b) => b - a);
+  return turns >= 6 && top.length >= 2 && (top[0]! + top[1]!) / turns >= 0.7 ? "interview" : "notes";
+}
+
+export const wordCount = (text: string): number => (text.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? []).length;
+
+/** Waiting recordings long enough to learn from, and the short ones that fold (U134). */
+export function splitWaiting<T extends { state: RecordingState; words: number }>(recordings: T[]): { worth: T[]; short: T[] } {
+  const waiting = waitingToImport(recordings);
+  return { worth: waiting.filter((recording) => recording.words >= SHORT_RECORDING_WORDS), short: waiting.filter((recording) => recording.words < SHORT_RECORDING_WORDS) };
+}
+
+/** The Interviews badge (U134): waiting recordings worth reading that were added after the user last looked at them.
+ * Never looked: after the last import, so a backlog read long ago doesn't read as new. */
+export function newSinceSeen<T extends { state: RecordingState; words: number; addedAt: string }>(recordings: T[], seenAt: string | null): T[] {
+  return splitWaiting(recordings).worth.filter((recording) => !seenAt || recording.addedAt > seenAt);
+}
+
 /** New files and fuller versions of ones imported before; duplicates and skipped files never wait. */
 export function waitingToImport<T extends { state: RecordingState }>(recordings: T[]): T[] {
   return recordings.filter((recording) => recording.state === "new" || recording.state === "changed");
