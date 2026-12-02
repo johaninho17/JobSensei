@@ -27,7 +27,7 @@ Audit date: 2026-10-23, updated after Phase 4. ⚠ marks copies still known to c
 | Skills line count / Languages line | `application-artifacts.ts` | Pipeline skill "curate categories" (truth rule folded into AGENTS.md 2026-10-24) |
 | Interview rules (framing, knowability, question card, story fit incl. tool/AI questions → project stories, gap questions, no overlap, One-Pass flow) | `interview-pipeline/SKILL.md` | Pointers: `AGENTS.md`, `PRODUCT_FLOWS.md` (user summary), coach + challenge skills. Checked by `interview:check`; tests in `interview-check.test.ts` |
 | Company research format | `interview-pipeline/references/research.md` (loaded only when research is written); checked by `interview:check` | — |
-| Debrief mode | `interview-pipeline/references/debrief.md` | Pipeline SKILL points to it |
+| Debrief mode (round-level: questions asked, missed in prep, signals, next steps) | `interview-pipeline/references/debrief.md`; format `debriefAnalysisSchema` in `src/shared/interview-docs.ts`; checked and registered by `interview:check --debrief` (`checkDebrief`) | Pipeline SKILL points to it; scores and stories belong to the recording's review |
 | Interview round archetypes and `prep.json` sections | `interview-pipeline/references/stage-0N-*.md` (no card format there) | — |
 | Round IDs and question limits | `INTERVIEW_STAGES` in `electron/interview-context.ts` | Stage refs state the same numbers for Agy |
 | Mock interviews: interviewer rules and round roles | `buildSystemInstruction`, `MOCK_ROUND_ROLES` in `src/shared/mock-interview.ts` | Gemini Live only; no Agy copy |
@@ -38,7 +38,7 @@ Audit date: 2026-10-23, updated after Phase 4. ⚠ marks copies still known to c
 | Interview logistics | Profile `preferences.interview` (Settings → Interview Prep) → `interview:context` `logistics`; `INVENTED_COMPENSATION` / `INVENTED_NOTICE` in `interview-check.ts` | — |
 | Story bank format | `parseStoryBank` (`interview-context.ts`) + `workflows/jobsensei-story-bank.md` | Coach skill reads it |
 | Interview voice format and delivery tracker | `parseInterviewVoice` + `workflows/jobsensei-interview-review.md` | Coach scores against it |
-| Interview stories as evidence | User-confirmed rows in `context/structured/interview-stories.md` (review workflow; debrief proposes) | `AGENTS.md` pointer |
+| Interview stories as evidence | User-confirmed rows in `context/structured/interview-stories.md` (review workflow; a recording's debrief review proposes) | `AGENTS.md` pointer |
 | Banned phrases | `BANNED_PHRASES` in `electron/evidence-snapshot.ts` | Read by the letter brief and `interview:check` |
 | Interview dashboard | Derived by the app from round files (`electron/interviews.ts`); Agy never writes `dashboardBrief` | — |
 | Run budget (fetch, one snapshot, one bundle, one finalize; <60s) | `application-pipeline/SKILL.md` (One-Pass Flow) | Pointers: `AGENTS.md` "New job flow", `workflows/jobsensei-apply.md`. Timing recorded in `.sensei/run_timing.json`, reported as `durationSeconds` |

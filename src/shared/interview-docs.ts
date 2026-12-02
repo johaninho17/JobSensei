@@ -7,10 +7,14 @@ import { z } from "zod";
 
 export const PREP_JSON = "prep.json";
 export const RESEARCH_JSON = "company_research.json";
+export const DEBRIEF_JSON = "debrief_analysis.json";
 
 /** One line of text: newlines and runs of spaces become one space, so a field can't break the layout. */
 const line = z.string().transform((value) => value.replace(/\s+/g, " ").trim()).pipe(z.string().min(1));
 const optionalLine = z.string().transform((value) => value.replace(/\s+/g, " ").trim() || undefined).optional();
+/** A line Agy may not be able to support: null, never filler (#308, ledger U140). */
+const nullableLine = z.string().transform((value) => value.replace(/\s+/g, " ").trim()).nullable().default(null)
+  .refine((value) => value === null || (value.length > 0 && !/^(?:tbd|n\/?a|none|unknown|not available|-+)\.?$/i.test(value)), "Leave a line you can't support as null, not filler.");
 const cell = z.string().transform((value) => value.replace(/\s+/g, " ").replace(/\|/g, "/").trim());
 
 const table = z.object({
@@ -110,5 +114,46 @@ export function renderResearch(research: Research, company: string): string {
   if (research.recentNews.length) out.push("## Recent news", "", ...research.recentNews.map(factLine), "");
   if (research.competitors) out.push("## Competitors", "", research.competitors, "");
   if (research.interviewProcess.length) out.push("## Interview process", "", ...research.interviewProcess.map(factLine), "");
+  return out.join("\n");
+}
+
+/**
+ * A round's debrief (#308): only what a recording's review (src/shared/debrief-review.ts, U134) doesn't already hold.
+ * The review owns answer scores, what worked, delivery, and stories to add; this owns the round: what was asked,
+ * what the prep missed, what the interviewer signalled, and what changes for the next round.
+ */
+export const debriefAnalysisSchema = z.object({
+  schemaVersion: z.literal(1),
+  /** The recordings under `debrief/` this was written from. */
+  sources: z.array(line).min(1),
+  questionsAsked: z.array(z.object({ question: line, followUps: z.array(line).default([]), inPrep: z.boolean() })).default([]),
+  /** What the interviewer said or showed, never a pass/fail guess. */
+  interviewerSignals: z.array(line).max(6).default([]),
+  /** Next steps as the interviewer said them; null when they didn't. */
+  nextSteps: nullableLine,
+  /** Later rounds the interviewer named; the app adds them to the job's known process. */
+  reportedRounds: z.array(z.object({ label: line, interviewer: nullableLine, format: nullableLine })).default([]),
+  nextRoundChanges: z.array(line).max(5).default([]),
+});
+export type DebriefAnalysis = z.infer<typeof debriefAnalysisSchema>;
+export type DebriefAnalysisInput = z.input<typeof debriefAnalysisSchema>;
+
+/** The Markdown the app writes from a checked debrief, for export and older pages. */
+export function renderDebrief(debrief: DebriefAnalysis, title: string): string {
+  const out: string[] = [`# ${title}: debrief`, "", `Sources: ${debrief.sources.join(", ")}`, ""];
+  if (debrief.questionsAsked.length) {
+    out.push("## Questions asked", "");
+    for (const asked of debrief.questionsAsked) {
+      out.push(`- ${asked.question}${asked.inPrep ? "" : " (not in prep)"}`, ...asked.followUps.map((followUp) => `  - ${followUp}`));
+    }
+    out.push("");
+  }
+  if (debrief.interviewerSignals.length) out.push("## Interviewer signals", "", ...debrief.interviewerSignals.map((signal) => `- ${signal}`), "");
+  if (debrief.nextSteps || debrief.reportedRounds.length) {
+    out.push("## Process and next steps", "");
+    if (debrief.nextSteps) out.push(debrief.nextSteps, "");
+    if (debrief.reportedRounds.length) out.push(...debrief.reportedRounds.map((round) => `- ${[round.label, round.interviewer, round.format].filter(Boolean).join(" · ")}`), "");
+  }
+  if (debrief.nextRoundChanges.length) out.push("## For the next round", "", ...debrief.nextRoundChanges.map((change) => `- ${change}`), "");
   return out.join("\n");
 }

@@ -4,8 +4,8 @@ import { roundDone } from "../shared/interview-progress";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { InterviewOverview, InterviewRound, JobFolderSummary } from "../shared/schemas";
 import { cardsFromBank, listItems, markdownSections, moveOpen, openOnly, parseInterviewCards, splitIds, toggleCard, storyTitles, type CardKind, type InterviewCard } from "./interview-cards";
-import { PrepPanels, ResearchPanels } from "./InterviewDocs";
-import type { Prep, Research } from "../shared/interview-docs";
+import { DebriefPanels, PrepPanels, ResearchPanels } from "./InterviewDocs";
+import type { DebriefAnalysis, Prep, Research } from "../shared/interview-docs";
 import type { QuestionBank } from "../shared/question-bank";
 import { markdownHtml } from "./markdown";
 import { SubTabPanel, SubTabs } from "./SubTabs";
@@ -55,7 +55,7 @@ export function InterviewView({ job, overview, loading, initialRoundId, standalo
   // Another page can open a round on a given tab (the sidebar's Mock Interview opens "mock").
   const [view, setView] = useState<RoundView>(() => { try { const wanted = window.sessionStorage.getItem("sensei-round-view"); window.sessionStorage.removeItem("sensei-round-view"); return wanted === "mock" || wanted === "debrief" || wanted === "prep" ? wanted : "questions"; } catch { return "questions"; } });
   /** The same files as data (#307), when their Markdown is the app's own; the page draws these first. */
-  const [data, setData] = useState<{ prep: Prep | null; research: Research | null; bank: QuestionBank | null }>({ prep: null, research: null, bank: null });
+  const [data, setData] = useState<{ prep: Prep | null; research: Research | null; bank: QuestionBank | null; debrief: DebriefAnalysis | null }>({ prep: null, research: null, bank: null, debrief: null });
   /** This round's mock reviews (#269): each card shows its latest mock score. */
   const [roundReviews, setRoundReviews] = useState<Array<Pick<MockReview, "reviewedAt" | "answers">>>([]);
   const [weakFirst, setWeakFirst] = useState(false);
@@ -72,7 +72,7 @@ export function InterviewView({ job, overview, loading, initialRoundId, standalo
     setFilesLoading(true);
     setOpen(new Set());
     void Promise.all([readText(round?.artifactPaths.prep ?? null), readText(round?.artifactPaths.questionBank ?? null), readText(round?.artifactPaths.research ?? null), readText("profile/story_bank.md"), round ? window.sensei.interviews.docData(job.id, round.id).catch(() => null) : Promise.resolve(null)])
-      .then(([prep, bank, research, stories, docs]) => { if (!cancelled) { setFiles({ prep, bank, research, stories: storyTitles(stories) }); setData(docs ?? { prep: null, research: null, bank: null }); } })
+      .then(([prep, bank, research, stories, docs]) => { if (!cancelled) { setFiles({ prep, bank, research, stories: storyTitles(stories) }); setData(docs ?? { prep: null, research: null, bank: null, debrief: null }); } })
       .finally(() => { if (!cancelled) setFilesLoading(false); });
     return () => { cancelled = true; };
   }, [round?.id, round?.artifactPaths.prep, round?.artifactPaths.questionBank, round?.artifactPaths.research, reload]);
@@ -258,7 +258,7 @@ export function InterviewView({ job, overview, loading, initialRoundId, standalo
         </div>)}
 
       {view === "mock" && FEATURES.mockInterview && <MockInterviewView key={round.id} jobs={[job]} fixed={{ jobId: job.id }} defaultRoundId={round.id} practice={practice} onPracticeStarted={() => setPractice(null)} onToast={toast} onOpenFile={onOpenFile} />}
-      {view === "debrief" && <RoundDebrief job={job} round={round} onOpenFile={onOpenFile} />}
+      {view === "debrief" && <RoundDebrief job={job} round={round} debrief={data.debrief} onOpenFile={onOpenFile} />}
     </SubTabPanel>
 
     {liveIndex !== null && liveCards[liveIndex] && <LiveMode cards={liveCards} index={liveIndex} stories={files.stories} reminder={reminders[0] ?? null} title={`${company}: ${round.label}`} onIndex={setLiveIndex} onClose={() => setLiveIndex(null)} />}
@@ -345,7 +345,7 @@ function LiveMode({ cards, index, stories, reminder, title, onIndex, onClose }: 
 }
 
 /** After the real interview (#268): notes or a recording for this round, saved as a recording named for it. */
-function RoundDebrief({ job, round, onOpenFile }: { job: JobFolderSummary; round: InterviewRound; onOpenFile: (path: string) => void }) {
+function RoundDebrief({ job, round, debrief, onOpenFile }: { job: JobFolderSummary; round: InterviewRound; debrief: DebriefAnalysis | null; onOpenFile: (path: string) => void }) {
   const [text, setText] = useState("");
   const [problem, setProblem] = useState("");
   const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason)).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
@@ -360,7 +360,7 @@ function RoundDebrief({ job, round, onOpenFile }: { job: JobFolderSummary; round
     catch (reason) { setProblem(errorText(reason)); }
   }
   return <section className="iv-debrief" aria-label="Debrief this round">
-    {["completed", "debriefed"].includes(round.status) && <p className="muted">{round.status === "debriefed" ? "This round is debriefed." : "This round is done."}</p>}
+    {debrief ? <DebriefPanels debrief={debrief} /> : ["completed", "debriefed"].includes(round.status) && <p className="muted">{round.status === "debriefed" ? "This round is debriefed." : "This round is done."}</p>}
     <textarea className="debrief-paste" rows={6} value={text} onChange={(event) => setText(event.target.value)} placeholder={`Notes or a transcript from the ${round.label.toLowerCase()}`} aria-label="Debrief notes" />
     <div className="context-add-actions">
       <button className="btn-primary" disabled={!text.trim()} onClick={() => void addNotes()}>Save debrief</button>

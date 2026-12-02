@@ -634,6 +634,11 @@ export const challengePracticeSchema = z.object({
   approximationNotice: z.string().nullable().default(null),
   /** URLs behind a reported or official process; required when sourceBasis is reported_process. */
   sources: z.array(z.string().min(1)).default([]),
+  /** What is known about the real assessment (#308; was challenge.json): null or empty when not known, never guessed. */
+  timeboxMinutes: z.number().int().positive().max(600).nullable().default(null),
+  allowedTools: z.array(z.string().min(1)).default([]),
+  constraints: z.array(z.string().min(1)).default([]),
+  unknowns: z.array(z.string().min(1)).default([]),
   exercises: z.array(challengeExerciseSchema).min(1).max(12),
 });
 export type ChallengePractice = z.infer<typeof challengePracticeSchema>;
@@ -1617,7 +1622,7 @@ export interface SenseiApi {
     /** Files with a new version waiting because they were edited by hand (#113): keys under `interviews/`, e.g. `01-recruiter-screen/prep.md`. */
     pendingDocs(jobId: string, roundId: string): Promise<string[]>;
     /** Prep, research, and questions as data when their Markdown is the app's own (#307); null where edited by hand. */
-    docData(jobId: string, roundId: string): Promise<{ prep: import("./interview-docs").Prep | null; research: import("./interview-docs").Research | null; bank: import("./question-bank").QuestionBank | null }>;
+    docData(jobId: string, roundId: string): Promise<{ prep: import("./interview-docs").Prep | null; research: import("./interview-docs").Research | null; bank: import("./question-bank").QuestionBank | null; debrief: import("./interview-docs").DebriefAnalysis | null }>;
     /** Replace the edited file with the new version, or keep it and drop the new version. */
     resolveDoc(jobId: string, key: string, choice: "replace" | "keep"): Promise<void>;
     openWorkspaceWindow(jobId: string, roundId: string): Promise<void>;

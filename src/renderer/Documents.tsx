@@ -110,6 +110,12 @@ function ChallengePracticeDocument({ preview, practice, focusAnchor }: { preview
       <div><span className="eyebrow">Technical challenge</span><h2>{practice.title}</h2><p>{practice.company} · {practice.role}</p></div>
       <div className="challenge-mode"><small>Assessment mode</small><strong>{practice.assessmentMode.replaceAll("_", " ")}</strong><span>{practice.sourceBasis.replaceAll("_", " ")}</span></div>
     </header>
+    {(practice.timeboxMinutes || practice.allowedTools.length > 0 || practice.constraints.length > 0 || practice.unknowns.length > 0) && <dl className="challenge-facts">
+      {practice.timeboxMinutes && <div><dt>Time</dt><dd>{practice.timeboxMinutes} min</dd></div>}
+      {practice.allowedTools.length > 0 && <div><dt>Tools</dt><dd>{practice.allowedTools.join(", ")}</dd></div>}
+      {practice.constraints.length > 0 && <div><dt>Rules</dt><dd>{practice.constraints.join(" · ")}</dd></div>}
+      {practice.unknowns.length > 0 && <div><dt>Not known yet</dt><dd>{practice.unknowns.join(" · ")}</dd></div>}
+    </dl>}
     {!practice.realPromptSupplied && <p className="challenge-notice"><strong>Practice approximation.</strong> {practice.approximationNotice ?? "These exercises are based on the known process and role, not an employer-supplied assessment prompt."}</p>}
     <div className="challenge-toolbar">
       <div className="challenge-filters" aria-label="Filter challenge exercises">

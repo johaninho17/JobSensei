@@ -44,17 +44,13 @@ Create or attach one requested round under:
 
 `data/jobs/<job-id>/interviews/03-practical-evaluation/challenge/` (or active practical/technical stage)
 
-Create only:
+Create only `practice_labs.json`. The app shows it as the practice page; there is no separate brief.
 
-- `challenge_brief.md`
-- `practice_labs.json`
-- `challenge.json`
+Update `interviews/interview.json` only to register the requested round and this file. Do not modify existing resume, cover letter, evaluation, question bank, prep, mock, or debrief files.
 
-Update `interviews/interview.json` only to register the requested round and these artifact paths. Do not modify existing resume, cover letter, evaluation, question bank, prep, mock, or debrief files.
+Never write `dashboardBrief`. After writing the file, run `sensei interview:check <job-id> <round-id>` once; it validates the labs and registers them, and the app builds the dashboard from the files.
 
-Never write `dashboardBrief`. After writing the files, run `sensei interview:check <job-id> <round-id>` once; it validates the labs and registers them, and the app builds the dashboard from the files.
-
-`challenge.json` records schema version, job ID, round ID, assessment mode, known timebox, allowed tools, confirmed constraints, source basis, whether the real prompt was supplied, artifact paths, and unresolved unknowns.
+What is known about the real assessment goes in `practice_labs.json` itself: `timeboxMinutes`, `allowedTools`, `constraints`, and `unknowns`. A fact nobody stated stays `null` or an empty list; never guess one.
 
 ## Practice Contract
 
@@ -88,4 +84,4 @@ Coding work should resemble realistic role tasks rather than difficult algorithm
 - When an actual prompt is supplied, create analogous practice, a plan, review criteria, and coaching unless the user explicitly requests permitted assistance.
 - Do not invent assessment details, tools, time limits, company systems, or evaluation criteria.
 - Do not create later interview rounds.
-- Stop after the three challenge artifacts and interview-index update.
+- Stop after `practice_labs.json` and the interview-index update.
