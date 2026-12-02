@@ -12,7 +12,7 @@ import { type Readiness, type ReadinessItem } from "../shared/readiness";
 import { DRAFT_ACTION_ID, buildJobActions, type JobAction } from "./job-actions";
 import { SearchPalette, type PaletteAction } from "./SearchPalette";
 import { SettingsModal } from "./SettingsModal";
-import { InterviewView, LiveWindow } from "./InterviewView";
+import { InterviewView } from "./InterviewView";
 import { BaseResumeTab, CandidateSettingsTab, ProfilePage } from "./CandidateProfile";
 import { RecruiterSettingsDialog } from "./RecruiterSettings";
 import { PostingsView } from "./Postings";
@@ -65,7 +65,6 @@ function storedPanelOpen(key: string): boolean {
 
 export function App() {
   const params = new URLSearchParams(window.location.search);
-  if (FEATURES.interviews && params.get("interviewWorkspace") === "1" && params.get("live") === "1") return <LiveWindow jobId={params.get("jobId") ?? ""} roundId={params.get("roundId") ?? ""} />;
   if (FEATURES.interviews && params.get("interviewWorkspace") === "1") return <InterviewWorkspaceStandalone jobId={params.get("jobId") ?? ""} roundId={params.get("roundId") ?? ""} />;
   // Recruiter Edition: the candidate list comes first; the workspace is the open candidate's folder.
   if (FEATURES.candidates) return <CandidateGate>{(candidates) => <WorkspaceApp candidates={candidates} />}</CandidateGate>;

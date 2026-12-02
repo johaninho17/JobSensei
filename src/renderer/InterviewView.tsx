@@ -3,7 +3,10 @@
 import { roundDone } from "../shared/interview-progress";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { InterviewOverview, InterviewRound, JobFolderSummary } from "../shared/schemas";
-import { listItems, markdownSections, moveOpen, openOnly, parseInterviewCards, splitIds, toggleCard, storyTitles, type CardKind, type InterviewCard } from "./interview-cards";
+import { cardsFromBank, listItems, markdownSections, moveOpen, openOnly, parseInterviewCards, splitIds, toggleCard, storyTitles, type CardKind, type InterviewCard } from "./interview-cards";
+import { PrepPanels, ResearchPanels } from "./InterviewDocs";
+import type { Prep, Research } from "../shared/interview-docs";
+import type { QuestionBank } from "../shared/question-bank";
 import { markdownHtml } from "./markdown";
 import { SubTabPanel, SubTabs } from "./SubTabs";
 import { MockInterviewView } from "./MockInterviewView";
@@ -12,7 +15,7 @@ import { cardScores, type MockReview } from "../shared/mock-review";
 import { DebriefReviewBlock, useDebriefReviews, type DebriefReviewMap } from "./DebriefReview";
 
 /** A round's tabs (#268): research is the job's, shown once from the header; files sit in a small menu. */
-type RoundView = "prep" | "questions" | "mock" | "debrief";
+type RoundView = "prep" | "research" | "questions" | "mock" | "debrief";
 /** Question rail groups, in the order the bank lists them. */
 const RAIL_GROUPS: Array<{ kind: CardKind; label: string }> = [
   { kind: "question", label: "Questions" },
@@ -51,7 +54,8 @@ export function InterviewView({ job, overview, loading, initialRoundId, standalo
   const [reload, setReload] = useState(0);
   // Another page can open a round on a given tab (the sidebar's Mock Interview opens "mock").
   const [view, setView] = useState<RoundView>(() => { try { const wanted = window.sessionStorage.getItem("sensei-round-view"); window.sessionStorage.removeItem("sensei-round-view"); return wanted === "mock" || wanted === "debrief" || wanted === "prep" ? wanted : "questions"; } catch { return "questions"; } });
-  const [researchOpen, setResearchOpen] = useState(false);
+  /** The same files as data (#307), when their Markdown is the app's own; the page draws these first. */
+  const [data, setData] = useState<{ prep: Prep | null; research: Research | null; bank: QuestionBank | null }>({ prep: null, research: null, bank: null });
   /** This round's mock reviews (#269): each card shows its latest mock score. */
   const [roundReviews, setRoundReviews] = useState<Array<Pick<MockReview, "reviewedAt" | "answers">>>([]);
   const [weakFirst, setWeakFirst] = useState(false);
@@ -67,8 +71,8 @@ export function InterviewView({ job, overview, loading, initialRoundId, standalo
     let cancelled = false;
     setFilesLoading(true);
     setOpen(new Set());
-    void Promise.all([readText(round?.artifactPaths.prep ?? null), readText(round?.artifactPaths.questionBank ?? null), readText(round?.artifactPaths.research ?? null), readText("profile/story_bank.md")])
-      .then(([prep, bank, research, stories]) => { if (!cancelled) setFiles({ prep, bank, research, stories: storyTitles(stories) }); })
+    void Promise.all([readText(round?.artifactPaths.prep ?? null), readText(round?.artifactPaths.questionBank ?? null), readText(round?.artifactPaths.research ?? null), readText("profile/story_bank.md"), round ? window.sensei.interviews.docData(job.id, round.id).catch(() => null) : Promise.resolve(null)])
+      .then(([prep, bank, research, stories, docs]) => { if (!cancelled) { setFiles({ prep, bank, research, stories: storyTitles(stories) }); setData(docs ?? { prep: null, research: null, bank: null }); } })
       .finally(() => { if (!cancelled) setFilesLoading(false); });
     return () => { cancelled = true; };
   }, [round?.id, round?.artifactPaths.prep, round?.artifactPaths.questionBank, round?.artifactPaths.research, reload]);
@@ -83,7 +87,7 @@ export function InterviewView({ job, overview, loading, initialRoundId, standalo
     setReload((value) => value + 1);
   }
 
-  const cards = useMemo(() => parseInterviewCards(files.bank), [files.bank]);
+  const cards = useMemo(() => data.bank ? cardsFromBank(data.bank) : parseInterviewCards(files.bank), [data.bank, files.bank]);
   useEffect(() => {
     if (!FEATURES.mockInterview || !round) return;
     // Mock reviews for this round, and reviews of this job's real debriefs for this round (U134): newest wins on a card.
@@ -100,8 +104,9 @@ export function InterviewView({ job, overview, loading, initialRoundId, standalo
   }, [job.id, round?.id]);
   const scores = useMemo(() => new Map(cardScores(cards.map((card) => card.question), roundReviews).map((score, index) => [cards[index]!.id, score])), [cards, roundReviews]);
   const prepSections = useMemo(() => markdownSections(files.prep), [files.prep]);
-  const keyPoints = listItems(prepSections.find((section) => /things to get across/i.test(section.title))?.body ?? "");
-  const reminders = listItems(prepSections.find((section) => /before you start/i.test(section.title))?.body ?? "");
+  // From data when Agy's JSON is the source; the Markdown reading stays only for prep the user edited by hand.
+  const keyPoints = data.prep ? data.prep.keyPoints.map((point) => point.ids.length ? `${point.text} (${point.ids.join(", ")})` : point.text) : listItems(prepSections.find((section) => /things to get across/i.test(section.title))?.body ?? "");
+  const reminders = data.prep ? data.prep.beforeYouStart : listItems(prepSections.find((section) => /before you start/i.test(section.title))?.body ?? "");
   const otherPrep = prepSections.filter((section) => !/things to get across|before you start/i.test(section.title));
   const researchSections = useMemo(() => markdownSections(files.research), [files.research]);
   const visible = useMemo(() => {
@@ -183,12 +188,8 @@ export function InterviewView({ job, overview, loading, initialRoundId, standalo
     <header className="iv-head">
       <h2>{round.label}</h2>
       <p>{meta.length ? meta.join(", ") : STATUS_LABEL[round.status]}</p>
-      {files.research && <button className="btn-quiet iv-research-toggle" aria-expanded={researchOpen} onClick={() => setResearchOpen(!researchOpen)}>{researchOpen ? "Hide company research" : "Company research"}</button>}
     </header>
-    {researchOpen && files.research && <section className="iv-research iv-research-job" aria-label="Company research">
-      {researchSections.length > 1 && <nav className="iv-research-index" aria-label="Research sections"><ol>{researchSections.map((section, index) => <li key={section.title}><a href={`#iv-research-${index}`} onClick={(event) => { event.preventDefault(); document.getElementById(`iv-research-${index}`)?.scrollIntoView({ block: "start" }); }}>{section.title}</a></li>)}</ol></nav>}
-      <div className="iv-research-body">{researchSections.map((section, index) => <section key={section.title} id={`iv-research-${index}`} className="iv-section"><h3>{section.title}</h3><div className="iv-markdown" dangerouslySetInnerHTML={{ __html: markdownHtml(section.body, [], { readable: true }) }} /></section>)}</div>
-    </section>}
+
 
     <SubTabs<RoundView>
       idPrefix="iv"
@@ -196,16 +197,16 @@ export function InterviewView({ job, overview, loading, initialRoundId, standalo
       value={view}
       onChange={setView}
       tabs={[
-        { id: "prep", label: "Prep", disabled: !files.prep },
+        { id: "prep", label: "Prep", disabled: !files.prep && !data.prep },
+        { id: "research", label: "Research", disabled: !files.research && !data.research },
         { id: "questions", label: "Questions", count: cards.length || null },
         ...(FEATURES.mockInterview ? [{ id: "mock" as const, label: "Mock" }] : []),
         { id: "debrief", label: "Debrief" },
       ]}
       actions={<>
         {roundFiles.length > 0 && <details className="iv-files-menu"><summary className="btn-quiet">Files</summary><ul>{roundFiles.map(([label, path]) => <li key={label}><button className="btn-link" onClick={() => onOpenFile(path)}>{label}</button></li>)}</ul></details>}
-        {(view === "prep" || view === "questions") && <>{onInsertPrompt && <button className="btn-quiet" onClick={() => onInsertPrompt(`Refresh ${company} ${job.title ?? ""} ${round.label} interview prep with current research ${jobRef}`.replace(/\s+/g, " "), "Update research")}>Update research</button>}
+        {(view === "prep" || view === "research" || view === "questions") && <>{onInsertPrompt && <button className="btn-quiet" onClick={() => onInsertPrompt(`Refresh ${company} ${job.title ?? ""} ${round.label} interview prep with current research ${jobRef}`.replace(/\s+/g, " "), "Update research")}>Update research</button>}
         {!standalone && <button className="btn-quiet" onClick={() => void window.sensei.interviews.openWorkspaceWindow(job.id, round.id)}>Open in window</button>}
-        <button className="btn-quiet" title="A small window that stays on top of your video call" onClick={() => void window.sensei.interviews.openWorkspaceWindow(job.id, round.id, true)}>Live window</button>
         <button className="btn-primary" disabled={!liveCards.length} onClick={() => setLiveIndex(0)} title="Shortcut: L">Start live mode</button></>}
       </>}
     />
@@ -217,9 +218,14 @@ export function InterviewView({ job, overview, loading, initialRoundId, standalo
           <ol className="iv-keystrip">{keyPoints.map((point) => { const { text, ids } = splitIds(point); return <li key={point} title={ids.join(", ") || undefined}>{text.replace(/[*_`]/g, "")}</li>; })}</ol>
         </section>}
         {reminders.length > 0 && <section className="iv-section"><h3>Before you start</h3><ul className="iv-reminders">{reminders.map((item) => <li key={item}>{item.replace(/[*_`]/g, "")}</li>)}</ul></section>}
-        {otherPrep.map((section) => <section key={section.title} className="iv-section"><h3>{section.title}</h3><div className="iv-markdown" dangerouslySetInnerHTML={{ __html: markdownHtml(section.body, [], { readable: true }) }} /></section>)}
+        {data.prep ? <PrepPanels prep={data.prep} /> : otherPrep.map((section) => <section key={section.title} className="iv-section"><h3>{section.title}</h3><div className="iv-markdown" dangerouslySetInnerHTML={{ __html: markdownHtml(section.body, [], { readable: true }) }} /></section>)}
         <section className="iv-section"><h3>Ready for this round</h3><ul className="iv-checklist">{checklist.map(([label, done]) => <li key={label} className={done ? "is-done" : ""}><span aria-hidden="true">{done ? "✓" : "○"}</span>{label}<span className="sr-only">{done ? " (done)" : " (not yet)"}</span></li>)}</ul></section>
       </div>}
+
+      {view === "research" && (data.research ? <ResearchPanels research={data.research} /> : files.research ? <section className="iv-research" aria-label="Company research">
+      {researchSections.length > 1 && <nav className="iv-research-index" aria-label="Research sections"><ol>{researchSections.map((section, index) => <li key={section.title}><a href={`#iv-research-${index}`} onClick={(event) => { event.preventDefault(); document.getElementById(`iv-research-${index}`)?.scrollIntoView({ block: "start" }); }}>{section.title}</a></li>)}</ol></nav>}
+      <div className="iv-research-body">{researchSections.map((section, index) => <section key={section.title} id={`iv-research-${index}`} className="iv-section"><h3>{section.title}</h3><div className="iv-markdown" dangerouslySetInnerHTML={{ __html: markdownHtml(section.body, [], { readable: true }) }} /></section>)}</div>
+      </section> : <p className="iv-empty">No company research yet. Use Update research to ask Agy for it.</p>)}
 
       {pendingDocs.map((key) => <div key={key} className="iv-pending" role="status">
         <p><strong>Agy wrote a new version of the {PENDING_LABELS[key.split("/").pop() ?? ""] ?? key}.</strong> You had edited it by hand, so it wasn't replaced.</p>
@@ -300,14 +306,8 @@ function InterviewCardItem({ card, number, open, stories, score, onToggle, onLiv
   </li>;
 }
 
-function LiveMode({ cards, index, stories, reminder, title, onIndex, onClose, compact = false }: { cards: InterviewCard[]; index: number; stories: Record<string, string>; reminder: string | null; title: string; onIndex: (index: number) => void; onClose: () => void; compact?: boolean }) {
+function LiveMode({ cards, index, stories, reminder, title, onIndex, onClose }: { cards: InterviewCard[]; index: number; stories: Record<string, string>; reminder: string | null; title: string; onIndex: (index: number) => void; onClose: () => void }) {
   const [seconds, setSeconds] = useState(0);
-  const [collapsed, setCollapsed] = useState(false);
-  function toggleCollapsed() {
-    const next = !collapsed;
-    setCollapsed(next);
-    void window.sensei.interviews.setLiveCollapsed(next).catch(() => undefined);
-  }
   const dialogRef = useRef<HTMLDivElement>(null);
   const card = cards[index]!;
   useEffect(() => { setSeconds(0); }, [index]);
@@ -322,52 +322,26 @@ function LiveMode({ cards, index, stories, reminder, title, onIndex, onClose, co
     else if (event.key === "ArrowRight" || event.key === "ArrowDown" || event.key === " ") { event.preventDefault(); onIndex(Math.min(cards.length - 1, index + 1)); }
     else if (event.key === "ArrowLeft" || event.key === "ArrowUp") { event.preventDefault(); onIndex(Math.max(0, index - 1)); }
     else if (event.key.toLowerCase() === "r") setSeconds(0);
-    else if (compact && event.key.toLowerCase() === "c") toggleCollapsed();
   }
   const over = seconds >= LIVE_TARGET_SECONDS;
-  return <div className={`live ${compact ? "is-compact" : ""} ${collapsed ? "is-collapsed" : ""}`} role="dialog" aria-modal="true" aria-label={`Live mode, ${title}`} tabIndex={-1} ref={dialogRef} onKeyDown={onKeyDown}>
+  return <div className="live" role="dialog" aria-modal="true" aria-label={`Live mode, ${title}`} tabIndex={-1} ref={dialogRef} onKeyDown={onKeyDown}>
     <header className="live-head">
       <span>{title}</span>
       <span className="live-count">{index + 1} of {cards.length}</span>
       <span className={`live-timer ${over ? "is-over" : ""}`} aria-live="off" title={`Aim for under ${LIVE_TARGET_SECONDS} seconds. R resets.`}>{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</span>
-      {compact && <button className="btn-quiet" aria-pressed={collapsed} title="Shortcut: C" onClick={toggleCollapsed}>{collapsed ? "Expand" : "Collapse"}</button>}
-      <button className="btn-quiet" onClick={onClose}>{compact ? "Close" : "Exit"}</button>
+      <button className="btn-quiet" onClick={onClose}>Exit</button>
     </header>
     <div className="live-card">
       <p className="live-kind">{KIND_LABEL[card.kind]}</p>
       <h2>{card.question}</h2>
-      {collapsed ? card.cues.length > 0 && <p className="live-strip-cues">{card.cues.join("  ·  ")}</p> : <CardFields card={card} stories={stories} large={!compact} />}
+      <CardFields card={card} stories={stories} large />
     </div>
-    {!collapsed && <footer className="live-foot">
+    <footer className="live-foot">
       <button className="btn-quiet" disabled={index === 0} onClick={() => onIndex(index - 1)}>Previous</button>
       {reminder && <p className="live-reminder">{reminder}</p>}
       <button className="btn-primary" disabled={index === cards.length - 1} onClick={() => onIndex(index + 1)}>Next</button>
-    </footer>}
+    </footer>
   </div>;
-}
-
-/** Body of the compact always-on-top live window (`?live=1`). */
-export function LiveWindow({ jobId, roundId }: { jobId: string; roundId: string }) {
-  const [state, setState] = useState<{ cards: InterviewCard[]; stories: Record<string, string>; reminder: string | null; title: string } | null>(null);
-  const [error, setError] = useState("");
-  const [index, setIndex] = useState(0);
-  useEffect(() => {
-    void (async () => {
-      const [overview, jobs] = await Promise.all([window.sensei.interviews.getOverview(jobId), window.sensei.jobs.list()]);
-      const round = overview?.rounds.find((candidate) => candidate.id === roundId);
-      if (!round) { setError("This interview round could not be found."); return; }
-      const job = jobs.find((candidate) => candidate.id === jobId);
-      const [prep, bank, stories] = await Promise.all([readText(round.artifactPaths.prep), readText(round.artifactPaths.questionBank), readText("profile/story_bank.md")]);
-      const reminders = listItems(markdownSections(prep).find((section) => /before you start/i.test(section.title))?.body ?? "");
-      setState({ cards: parseInterviewCards(bank), stories: storyTitles(stories), reminder: reminders[0] ?? null, title: `${job?.company ?? overview?.company ?? jobId}: ${round.label}` });
-    })().catch(() => setError("Unable to load this round."));
-  }, [jobId, roundId]);
-  useEffect(() => { document.title = state ? `Live: ${state.title}` : "Sensei Live"; }, [state]);
-  useEffect(() => { document.documentElement.dataset.theme = window.localStorage.getItem("sensei-theme-v2") === "dark" ? "dark" : "light"; }, []);
-  if (error) return <p className="iv-empty live-window-message">{error}</p>;
-  if (!state) return <p className="iv-empty live-window-message">Loading…</p>;
-  if (!state.cards.length) return <p className="iv-empty live-window-message">This round has no question bank yet.</p>;
-  return <LiveMode compact cards={state.cards} index={index} stories={state.stories} reminder={state.reminder} title={state.title} onIndex={setIndex} onClose={() => window.close()} />;
 }
 
 /** After the real interview (#268): notes or a recording for this round, saved as a recording named for it. */

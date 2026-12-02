@@ -7,8 +7,8 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, rename, rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import type { z } from "zod";
-import { PREP_JSON, RESEARCH_JSON, prepSchema, renderPrep, renderResearch, researchSchema } from "../src/shared/interview-docs";
-import { QUESTION_BANK_JSON, questionBankProblems, questionBankSchema, renderQuestionBank } from "../src/shared/question-bank";
+import { PREP_JSON, RESEARCH_JSON, prepSchema, renderPrep, renderResearch, researchSchema, type Prep, type Research } from "../src/shared/interview-docs";
+import { QUESTION_BANK_JSON, questionBankProblems, questionBankSchema, renderQuestionBank, type QuestionBank } from "../src/shared/question-bank";
 import { assertInsideWorkspace } from "./layout";
 import { readJson, writeJsonAtomic, writeTextAtomic } from "./persistence";
 
@@ -70,6 +70,29 @@ export async function renderInterviewDoc(workspacePath: string, jobId: string, r
     await rm(pending, { force: true });
     return { kind: "written", markdown };
   });
+}
+
+/**
+ * A round's prep, the job's research, and the round's questions as data, for the round page to draw (#307, U140).
+ * A file comes back only when its Markdown is still the one the app wrote from that JSON (or there is none) and no new
+ * version waits; a file the user edited by hand returns null, so the page keeps showing their Markdown.
+ */
+export async function interviewDocData(workspacePath: string, jobId: string, roundId: string): Promise<{ prep: Prep | null; research: Research | null; bank: QuestionBank | null }> {
+  if (!SAFE_ID.test(roundId)) throw new Error("The round ID is invalid.");
+  const job = jobFolder(workspacePath, jobId);
+  const rendered = await readRendered(job);
+  const load = async (doc: RenderedDoc): Promise<unknown> => {
+    const spec = DOCS[doc];
+    const key = spec.key(roundId);
+    const raw = await readFile(join(job, "interviews", spec.json(roundId)), "utf8").catch(() => null);
+    if (raw === null) return null;
+    if (await readFile(join(job, PENDING_DIR, key), "utf8").then(() => true, () => false)) return null;
+    const current = await readFile(join(job, "interviews", key), "utf8").catch(() => null);
+    if (current !== null && rendered[key] !== sha(current)) return null;
+    try { const parsed = spec.schema.safeParse(JSON.parse(raw)); return parsed.success ? parsed.data : null; } catch { return null; }
+  };
+  const [prep, research, bank] = await Promise.all([load("prep"), load("research"), load("question_bank")]);
+  return { prep: prep as Prep | null, research: research as Research | null, bank: bank as QuestionBank | null };
 }
 
 /** The files with a new version waiting for the user's choice on this round (keys under `interviews/`). */

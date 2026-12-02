@@ -5,13 +5,14 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { importRecordingText } from "../electron/recording-import";
 
-// #268: a round's page is Prep, Questions, Mock, Debrief; research is the job's, shown once; files sit in a menu.
+// #268: a round's page has Prep, Questions, Mock, Debrief; files sit in a menu. #307 (2026-12-02): the job's
+// company research is a Research tab beside Prep instead of a separate button.
 describe("interview round page", () => {
   const view = readFileSync("src/renderer/InterviewView.tsx", "utf8");
 
-  it("has Prep, Questions, Mock and Debrief tabs, and no Research or Files tab", () => {
-    expect(view).toContain('type RoundView = "prep" | "questions" | "mock" | "debrief";');
-    expect(view).not.toMatch(/\{ id: "research"/);
+  it("has Prep, Research, Questions, Mock and Debrief tabs, and no Files tab", () => {
+    expect(view).toContain('type RoundView = "prep" | "research" | "questions" | "mock" | "debrief";');
+    expect(view).toMatch(/\{ id: "research", label: "Research"/);
     expect(view).not.toMatch(/\{ id: "files"/);
     expect(view).toContain("Company research");
     expect(view).toContain('className="iv-files-menu"');

@@ -192,9 +192,9 @@ const api: SenseiApi = {
     setCurrentRound: (jobId, roundId) => ipcRenderer.invoke("interviews:set-current-round", { jobId, roundId }),
     refreshDashboard: (jobId) => ipcRenderer.invoke("interviews:refresh-dashboard", jobId),
     pendingDocs: (jobId, roundId) => ipcRenderer.invoke("interviews:pending-docs", { jobId, roundId }),
+    docData: (jobId, roundId) => ipcRenderer.invoke("interviews:doc-data", { jobId, roundId }),
     resolveDoc: (jobId, key, choice) => ipcRenderer.invoke("interviews:resolve-doc", { jobId, key, choice }),
-    openWorkspaceWindow: (jobId, roundId, live) => ipcRenderer.invoke("interviews:open-workspace-window", { jobId, roundId, live: live === true }),
-    setLiveCollapsed: (collapsed) => ipcRenderer.invoke("interviews:set-live-collapsed", collapsed === true),
+    openWorkspaceWindow: (jobId, roundId) => ipcRenderer.invoke("interviews:open-workspace-window", { jobId, roundId }),
   },
   questions: {
     get: (jobId) => ipcRenderer.invoke("questions:get", jobId),
