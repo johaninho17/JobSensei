@@ -371,23 +371,6 @@ ipcMain.handle("files:pdf-freshness", async (_event, jobId: unknown) => {
 ipcMain.handle("files:copy-pdf-path", async (_event, relativePath: unknown) => { clipboard.writeText(await jobPdfPath(requireWorkspace(), relativePath)); });
 ipcMain.handle("files:reveal-pdf", async (_event, relativePath: unknown) => { shell.showItemInFolder(await jobPdfPath(requireWorkspace(), relativePath)); });
 // One job PDF saved where the user picks (#236); only jobs/<id>/pdfs/*.pdf can leave this way (jobPdfPath).
-async function freeDownloadPath(folder: string, name: string): Promise<string> {
-  const dot = name.lastIndexOf(".");
-  const [stem, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ""];
-  for (let n = 1; n < 1000; n += 1) {
-    const candidate = join(folder, n === 1 ? name : `${stem} (${n})${ext}`);
-    if (!(await stat(candidate).catch(() => null))) return candidate;
-  }
-  throw new Error("Couldn't find a free name in Downloads.");
-}
-// One document's PDF goes straight to Downloads, like a browser download: no save dialog (U136, #297). A name already
-// there gets " (2)", " (3)"… so nothing is overwritten.
-ipcMain.handle("files:save-pdf-as", async (_event, relativePath: unknown) => {
-  const source = await jobPdfPath(requireWorkspace(), relativePath);
-  const target = await freeDownloadPath(app.getPath("downloads"), basename(source));
-  await copyFile(source, target);
-  return target;
-});
 let pdfDragIcon: Electron.NativeImage | null = null;
 /** A small page shape for the drag image (macOS refuses a drag without one); drawn once, no image file needed. */
 function dragIcon(): Electron.NativeImage {
