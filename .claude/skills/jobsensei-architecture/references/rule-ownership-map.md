@@ -32,6 +32,7 @@ Audit date: 2026-10-23, updated after Phase 4. ⚠ marks copies still known to c
 | Round IDs and question limits | `INTERVIEW_STAGES` in `electron/interview-context.ts` | Stage refs state the same numbers for Agy |
 | Mock interviews: interviewer rules and round roles | `buildSystemInstruction`, `MOCK_ROUND_ROLES` in `src/shared/mock-interview.ts` | Gemini Live only; no Agy copy |
 | Mock review format and evidence checks | `src/shared/mock-review.ts` (schema, `checkEvidence`, scores); Agy's wording in `.agents/workflows/jobsensei-mock-review.md` | Accepted evidence filed by `jobsensei-file-answers.md` |
+| Real debrief review format and what each kind keeps | `src/shared/debrief-review.ts` (schema, `settleDebriefReview`; evidence checks reused from `mock-review.ts`); Agy's wording in `.agents/workflows/jobsensei-debrief-review.md`; runner `electron/debrief-review.ts` | Accepted evidence filed by `jobsensei-file-answers.md` |
 | Prep targets what mocks showed | Data: `mockFocus` in `electron/interview-context.ts`; rule: interview-pipeline SKILL step 5 | Tests in `mock-review.test.ts` |
 | Interview logistics | Profile `preferences.interview` (Settings → Interview Prep) → `interview:context` `logistics`; `INVENTED_COMPENSATION` / `INVENTED_NOTICE` in `interview-check.ts` | — |
 | Story bank format | `parseStoryBank` (`interview-context.ts`) + `workflows/jobsensei-story-bank.md` | Coach skill reads it |

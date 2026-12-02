@@ -198,21 +198,27 @@ const VERDICT: Record<MockReview["overall"]["verdict"], { label: string; tone: s
 
 /** Agy's review of one mock (#258, #264): the verdict and score, how to pass, progress, evidence to approve, then each answer as its own card. */
 function MockReviewView({ file, review, onToast, onPractice }: { file: string; review: MockReview; onToast: (message: string) => void; onPractice: ((question: string) => void) | null }) {
-  const better = review.progress.filter((item) => item.status === "improved");
-  const still = review.progress.filter((item) => item.status !== "improved");
+  return <ReviewView review={review} onToast={onToast} onPractice={onPractice} onDecide={(id, accept) => window.sensei.mock.decideEvidence(file, id, accept)} />;
+}
+
+/** The same review view for a mock and a real debrief (U134): both have a score, an overall read, answers, and evidence. */
+export function ReviewView({ review, onToast, onPractice, onDecide, passTitle = "How to pass this round" }: { review: Pick<MockReview, "score" | "answers" | "evidence"> & { overall: MockReview["overall"]; progress?: MockReview["progress"] }; onToast: (message: string) => void; onPractice: ((question: string) => void) | null; onDecide: (id: string, accept: boolean) => Promise<unknown>; passTitle?: string }) {
+  const progress = review.progress ?? [];
+  const better = progress.filter((item) => item.status === "improved");
+  const still = progress.filter((item) => item.status !== "improved");
   const open = review.evidence.filter((item) => item.status === "open");
   const verdict = VERDICT[review.overall.verdict];
   async function decide(id: string, accept: boolean) {
     try {
-      await window.sensei.mock.decideEvidence(file, id, accept);
+      await onDecide(id, accept);
       onToast(accept ? "Added. Agy will put it in the matching career record." : "Won't suggest that again.");
     } catch (reason) { onToast(errorText(reason)); }
   }
   return <details className="mock-review">
-    <summary><span className={`mock-verdict ${verdict.tone}`}>{verdict.label}</span><span className={`mock-score ${scoreClass(review.score)}`}>{review.score.toFixed(1)} / 5</span>{open.length > 0 && <span className="muted">{open.length} to approve</span>}</summary>
+    <summary><span className={`mock-verdict ${verdict.tone}`}>{verdict.label}</span>{review.answers.length > 0 && <span className={`mock-score ${scoreClass(review.score)}`}>{review.score.toFixed(1)} / 5</span>}{open.length > 0 && <span className="muted">{open.length} to approve</span>}</summary>
     <section className="mock-card mock-pass">
       <p className="mock-verdict-reason">{review.overall.verdictReason}</p>
-      <h3>How to pass this round</h3>
+      <h3>{passTitle}</h3>
       <ol>{review.overall.topFixes.map((fix) => <li key={fix}>{fix}</li>)}</ol>
     </section>
     {(better.length > 0 || still.length > 0) && <section className="mock-card">

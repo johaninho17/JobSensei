@@ -9,6 +9,7 @@ import { SubTabPanel, SubTabs } from "./SubTabs";
 import { MockInterviewView } from "./MockInterviewView";
 import { toast } from "./app-shared";
 import { cardScores, type MockReview } from "../shared/mock-review";
+import { DebriefReviewBlock, useDebriefReviews, type DebriefReviewMap } from "./DebriefReview";
 
 /** A round's tabs (#268): research is the job's, shown once from the header; files sit in a small menu. */
 type RoundView = "prep" | "questions" | "mock" | "debrief";
@@ -52,7 +53,7 @@ export function InterviewView({ job, overview, loading, initialRoundId, standalo
   const [view, setView] = useState<RoundView>(() => { try { const wanted = window.sessionStorage.getItem("sensei-round-view"); window.sessionStorage.removeItem("sensei-round-view"); return wanted === "mock" || wanted === "debrief" || wanted === "prep" ? wanted : "questions"; } catch { return "questions"; } });
   const [researchOpen, setResearchOpen] = useState(false);
   /** This round's mock reviews (#269): each card shows its latest mock score. */
-  const [roundReviews, setRoundReviews] = useState<MockReview[]>([]);
+  const [roundReviews, setRoundReviews] = useState<Array<Pick<MockReview, "reviewedAt" | "answers">>>([]);
   const [weakFirst, setWeakFirst] = useState(false);
   const [practice, setPractice] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -85,11 +86,17 @@ export function InterviewView({ job, overview, loading, initialRoundId, standalo
   const cards = useMemo(() => parseInterviewCards(files.bank), [files.bank]);
   useEffect(() => {
     if (!FEATURES.mockInterview || !round) return;
-    const load = () => void Promise.all([window.sensei.mock.list(), window.sensei.mock.reviews()]).then(([mocks, reviews]) => {
-      setRoundReviews(mocks.filter((mock) => mock.session.jobId === job.id && mock.session.roundId === round.id).flatMap((mock) => reviews[mock.file]?.review ? [reviews[mock.file]!.review!] : []));
+    // Mock reviews for this round, and reviews of this job's real debriefs for this round (U134): newest wins on a card.
+    const roundWords = ROUND_WORDS.find(([roundPattern]) => roundPattern.test(`${round.id} ${round.label}`))?.[1] ?? null;
+    const load = () => void Promise.all([window.sensei.mock.list(), window.sensei.mock.reviews(), FEATURES.contentRefresh ? window.sensei.content.recordings() : Promise.resolve({ recordings: [] as Array<{ path: string; jobId: string | null }> }), FEATURES.contentRefresh ? window.sensei.content.debriefReviews() : Promise.resolve({} as DebriefReviewMap)]).then(([mocks, reviews, scan, debriefs]) => {
+      const mockReviews = mocks.filter((mock) => mock.session.jobId === job.id && mock.session.roundId === round.id).flatMap((mock) => reviews[mock.file]?.review ? [reviews[mock.file]!.review!] : []);
+      const realReviews = scan.recordings.filter((recording) => recording.jobId === job.id && Boolean(roundWords?.test(recording.path.split("/").pop() ?? ""))).flatMap((recording) => debriefs[recording.path]?.review?.answers.length ? [debriefs[recording.path]!.review!] : []);
+      setRoundReviews([...mockReviews, ...realReviews]);
     }).catch(() => setRoundReviews([]));
     load();
-    return window.sensei.mock.onChanged(load);
+    const offMock = window.sensei.mock.onChanged(load);
+    const offReal = FEATURES.contentRefresh ? window.sensei.content.onDebriefReviewsChanged(load) : () => undefined;
+    return () => { offMock(); offReal(); };
   }, [job.id, round?.id]);
   const scores = useMemo(() => new Map(cardScores(cards.map((card) => card.question), roundReviews).map((score, index) => [cards[index]!.id, score])), [cards, roundReviews]);
   const prepSections = useMemo(() => markdownSections(files.prep), [files.prep]);
@@ -286,7 +293,7 @@ function InterviewCardItem({ card, number, open, stories, score, onToggle, onLiv
       <span className="icard-num">{number}</span>
       <span className="icard-q">{card.question}</span>
       {card.kind !== "question" && <span className="icard-kind">{KIND_LABEL[card.kind]}</span>}
-      {score !== null && <span className={`mock-score ${score >= 4 ? "is-good" : score >= 3 ? "is-mid" : "is-low"}`} title="Your latest mock score for this question">{score.toFixed(1)}</span>}
+      {score !== null && <span className={`mock-score ${score >= 4 ? "is-good" : score >= 3 ? "is-mid" : "is-low"}`} title="Your latest score for this question, from a mock or a reviewed real interview">{score.toFixed(1)}</span>}
     </button>
     {!open && card.cues.length > 0 && <p className="icard-peek">{card.cues.join("  ·  ")}</p>}
     {open && <div className="icard-body"><CardFields card={card} stories={stories} /><div className="icard-actions"><button className="btn-link" onClick={onLive}>Practice in live mode</button>{onPractice && card.kind !== "ask" && <button className="btn-link" onClick={onPractice}>Practice this one (mock)</button>}</div></div>}
@@ -404,6 +411,7 @@ const ROUND_WORDS: Array<[RegExp, RegExp]> = [
  */
 export function JobDebriefs({ job, round, onOpenFile }: { job: JobFolderSummary; round: InterviewRound | null; onOpenFile: (path: string) => void }) {
   const [paths, setPaths] = useState<string[] | null>(null);
+  const reviews = useDebriefReviews();
   useEffect(() => {
     let cancelled = false;
     void window.sensei.content.recordings().then(({ recordings }) => {
@@ -417,6 +425,6 @@ export function JobDebriefs({ job, round, onOpenFile }: { job: JobFolderSummary;
   const sorted = [...paths].sort((a, b) => Number(thisRound(b)) - Number(thisRound(a)) || b.localeCompare(a));
   return <section className="iv-section job-debriefs" aria-labelledby={`debriefs-${job.id}`}>
     <h3 id={`debriefs-${job.id}`}>Debriefs for this job</h3>
-    <ul>{sorted.map((path) => <li key={path}><button className="btn-link" onClick={() => onOpenFile(path)}>{path.split("/").pop()}</button>{thisRound(path) && <span className="doc-state">This round</span>}</li>)}</ul>
+    <ul>{sorted.map((path) => <li key={path}><span className="job-debrief-name"><button className="btn-link" onClick={() => onOpenFile(path)}>{path.split("/").pop()}</button>{thisRound(path) && <span className="doc-state">This round</span>}</span><DebriefReviewBlock path={path} entry={reviews[path]} /></li>)}</ul>
   </section>;
 }

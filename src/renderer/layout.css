@@ -1430,8 +1430,14 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .process-action { flex: none; }
 .learned { display: grid; gap: var(--space-5); }
 .job-debriefs ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-1); }
-.job-debriefs li { display: flex; gap: var(--space-2); align-items: center; }
+.job-debriefs li { display: grid; gap: var(--space-1); padding: var(--space-2) 0; }
 /* Mock interview (#284): a mic level bar and "Listening…", so you can see the app hears you while you speak. */
 .mock-mic { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--fs-13); color: var(--muted); }
 .mock-mic-bar { position: relative; width: 72px; height: 6px; border-radius: var(--radius-pill); background: var(--line); overflow: hidden; }
 .mock-mic-bar > span { position: absolute; inset: 0; background: var(--leaf); transform-origin: left center; transition: transform 80ms linear; }
+
+/* Real debrief reviews (U134, #288): under the recording's row and on the job's Debrief tab, in the mock review view. */
+.recording-list li .recording-review { grid-column: 2 / -1; }
+.job-debrief-name { display: flex; align-items: center; gap: var(--space-2); }
+.debrief-review-state { font-size: var(--fs-13); }
+.debrief-review > p { margin: 0 0 var(--space-1); font-size: var(--fs-13); }

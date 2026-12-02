@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { isRecordingPath, splitWaiting, usedInText, type RecordingKind } from "../shared/recordings";
+import { DebriefReviewBlock, useDebriefReviews } from "./DebriefReview";
 import { type ContentReviewInfo, type RecordingInfo, type InterviewOverview, type JobFolderSummary } from "../shared/schemas";
 import { effectiveStatus } from "../shared/tracker";
 import { computeLearnings, STAGE_LABELS } from "../shared/learnings";
@@ -194,6 +195,7 @@ function YourContent({ jobs, onSendPrompt, onChanged, onOpenFile }: { jobs: JobF
   const jobName = (id: string | null) => { const job = id ? jobs.find((candidate) => candidate.id === id) : null; return job ? `${job.company ?? displayJobName(job.name)}${job.title ? `, ${job.title}` : ""}` : null; };
   // Newest first; files too short to learn from fold under the list with one Skip (U134).
   const { worth, short } = splitWaiting(data?.recordings ?? []);
+  const debriefReviews = useDebriefReviews();
   worth.sort((a, b) => b.addedAt.localeCompare(a.addedAt));
   const flagged = (data?.recordings ?? []).filter((recording) => recording.state === "duplicate");
   // Imported recordings and what they were used for, newest import first (#17).
@@ -220,6 +222,7 @@ function YourContent({ jobs, onSendPrompt, onChanged, onOpenFile }: { jobs: JobF
           <span><strong>{recording.path.split("/").pop()}</strong><small>{addedOn(recording.addedAt)} · {jobName(recording.jobId) ?? "Not linked to a job"}</small></span>
           <button className="btn-link" onClick={() => onOpenFile(recording.path)}>Open</button>
           <button className="btn-link" disabled={busy} onClick={() => void run(() => window.sensei.content.skip([recording.path]), "Couldn't skip it.")}>Skip</button>
+          {debriefReviews[recording.path] && <div className="recording-review"><DebriefReviewBlock path={recording.path} entry={debriefReviews[recording.path]} /></div>}
         </li>)}</ul> : <p className="muted">Nothing waiting. Add a transcript or your notes below and it shows up here.</p>}
         {short.length > 0 && <details className="recording-short">
           <summary>Too short to learn from ({short.length})</summary>
