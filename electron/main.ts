@@ -371,13 +371,22 @@ ipcMain.handle("files:pdf-freshness", async (_event, jobId: unknown) => {
 ipcMain.handle("files:copy-pdf-path", async (_event, relativePath: unknown) => { clipboard.writeText(await jobPdfPath(requireWorkspace(), relativePath)); });
 ipcMain.handle("files:reveal-pdf", async (_event, relativePath: unknown) => { shell.showItemInFolder(await jobPdfPath(requireWorkspace(), relativePath)); });
 // One job PDF saved where the user picks (#236); only jobs/<id>/pdfs/*.pdf can leave this way (jobPdfPath).
+async function freeDownloadPath(folder: string, name: string): Promise<string> {
+  const dot = name.lastIndexOf(".");
+  const [stem, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ""];
+  for (let n = 1; n < 1000; n += 1) {
+    const candidate = join(folder, n === 1 ? name : `${stem} (${n})${ext}`);
+    if (!(await stat(candidate).catch(() => null))) return candidate;
+  }
+  throw new Error("Couldn't find a free name in Downloads.");
+}
+// One document's PDF goes straight to Downloads, like a browser download: no save dialog (U136, #297). A name already
+// there gets " (2)", " (3)"… so nothing is overwritten.
 ipcMain.handle("files:save-pdf-as", async (_event, relativePath: unknown) => {
   const source = await jobPdfPath(requireWorkspace(), relativePath);
-  const options = { title: "Download PDF", defaultPath: join(app.getPath("downloads"), basename(source)), filters: [{ name: "PDF", extensions: ["pdf"] }] };
-  const result = mainWindow ? await dialog.showSaveDialog(mainWindow, options) : await dialog.showSaveDialog(options);
-  if (result.canceled || !result.filePath) return null;
-  await copyFile(source, result.filePath);
-  return result.filePath;
+  const target = await freeDownloadPath(app.getPath("downloads"), basename(source));
+  await copyFile(source, target);
+  return target;
 });
 let pdfDragIcon: Electron.NativeImage | null = null;
 /** A small page shape for the drag image (macOS refuses a drag without one); drawn once, no image file needed. */
@@ -541,10 +550,13 @@ async function startAgyTerminal(requestedCwd?: string): Promise<{ cwd: string; a
   // A candidate's Agy never runs outside the app's home: that would mix their history with the user's own Agy.
   if (!agyHome && agyHomeName) throw new Error(`Agy couldn't be prepared for this candidate (${homeError ?? "unknown error"}). Close and reopen the candidate, then try again.`);
   terminal.setAgyHome(agyHome);
-  // A candidate's Agy picks up their own last conversation (their history is the only one in the home).
-  terminal.setContinueConversation(Boolean(agyHomeName));
+  // A candidate's Agy picks up their own last conversation (their history is the only one in the home); with
+  // "Continue one conversation across queued jobs" on, the regular app does too, so reopening the app resumes it
+  // (U136, #297). Off, each start is a fresh conversation, as before.
+  const behavior = effectiveBehavior((await readCandidateProfile(workspace).catch(() => null))?.preferences.agy);
+  terminal.setContinueConversation(Boolean(agyHomeName) || behavior.continueAcrossJobs);
   // The panel's model and effort, from Agy → Behavior (#38).
-  terminal.setModelArgs(agyModelArgs(effectiveBehavior((await readCandidateProfile(workspace).catch(() => null))?.preferences.agy).models.panel));
+  terminal.setModelArgs(agyModelArgs(behavior.models.panel));
   // The terminal start rewrote the home's settings; background runs reuse it for this workspace.
   if (agyHome) agyHomes.set(workspace, agyHome);
   return terminal.start(cwd, workspace, manifest);

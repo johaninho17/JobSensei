@@ -8,7 +8,7 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 |---|---|---|---|
 | #120 | Questions for new users: Ask me 10, fewer as coverage fills | FEAT-007 | yes |
 | #162 | Reuse approved application answers across jobs | FEAT-003 | yes |
-| #295 | A draft stops as 'context changed' after the app restarts, though no career file changed | FEAT-006 |  |
+| #297 | Resume the conversation on app start when Continue is on; Download PDF without a save dialog | FEAT-002, FEAT-006 |  |
 
 ## P2
 

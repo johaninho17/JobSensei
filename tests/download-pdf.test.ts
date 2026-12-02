@@ -34,3 +34,20 @@ describe("Download PDF (#236)", () => {
     }
   });
 });
+
+describe("Download PDF goes straight to Downloads (U136, #297)", () => {
+  it("has no save dialog and never overwrites a file already there", async () => {
+    const { readFile } = await import("node:fs/promises");
+    const main = await readFile("electron/main.ts", "utf8");
+    const handler = main.slice(main.indexOf('ipcMain.handle("files:save-pdf-as"'), main.indexOf('ipcMain.handle("files:save-pdf-as"') + 400);
+    expect(handler).not.toContain("showSaveDialog");
+    expect(handler).toContain("freeDownloadPath(app.getPath(\"downloads\")");
+    expect(main).toContain("`${stem} (${n})${ext}`");
+  });
+
+  it("with Continue one conversation on, starting Agy resumes the last conversation", async () => {
+    const { readFile } = await import("node:fs/promises");
+    const main = await readFile("electron/main.ts", "utf8");
+    expect(main).toContain("terminal.setContinueConversation(Boolean(agyHomeName) || behavior.continueAcrossJobs);");
+  });
+});
