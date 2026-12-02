@@ -17,6 +17,13 @@ const COMMAND_DENIES = ["command(python3)", "command(python)", "command(node)", 
 const SETTINGS = [".gemini", "antigravity-cli", "settings.json"] as const;
 const GENERATED = [".gemini", "antigravity-cli", "jobsensei-rules.json"] as const;
 
+/**
+ * When Agy compacts a conversation, for every model it runs (Agy 1.5.15 applies the override to all eligible models;
+ * #310). Owner of the value: every Agy the app starts passes it, so a long continued conversation stays usable.
+ */
+export const AGY_AUTO_COMPACT = "80%";
+export const agyCompactEnv = (): Record<string, string> => ({ AGY_CLI_AUTO_COMPACT_OVERRIDE: AGY_AUTO_COMPACT });
+
 export function agyHomePath(userDataPath: string): string {
   return join(userDataPath, "agy-home");
 }

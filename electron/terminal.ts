@@ -1,5 +1,6 @@
 import type { IPty } from "node-pty";
 import { workspaceFile } from "./layout";
+import { agyCompactEnv } from "./agy-home";
 import { statSync } from "node:fs";
 import { execFile } from "node:child_process";
 import { delimiter, dirname, join, resolve } from "node:path";
@@ -213,6 +214,7 @@ export class TerminalSession {
     return {
       ...process.env,
       ...ownHome,
+      ...(agy ? agyCompactEnv() : {}),
       PATH: pathWithLauncher,
       TERM: "xterm-256color",
       SENSEI_WORKSPACE: this.workspacePath,
