@@ -214,32 +214,41 @@ export function ReviewView({ review, onToast, onPractice, onDecide, passTitle = 
       onToast(accept ? "Added. Agy will put it in the matching career record." : "Won't suggest that again.");
     } catch (reason) { onToast(errorText(reason)); }
   }
+  // Summary first (U137, #299): verdict, score, the three averages, and what to fix; every answer is one line that
+  // opens for its detail, so a long interview stays short on the page.
+  const averages = review.answers.length ? (["structure", "specifics", "relevance"] as const).map((key) => ({ key, value: review.answers.reduce((sum, answer) => sum + answer.scores[key], 0) / review.answers.length })) : [];
+  const weakest = review.answers.length ? Math.min(...review.answers.map((answer) => answerScore(answer))) : null;
   return <details className="mock-review">
     <summary><span className={`mock-verdict ${verdict.tone}`}>{verdict.label}</span>{review.answers.length > 0 && <span className={`mock-score ${scoreClass(review.score)}`}>{review.score.toFixed(1)} / 5</span>}{open.length > 0 && <span className="muted">{open.length} to approve</span>}</summary>
-    <section className="mock-card mock-pass">
-      <p className="mock-verdict-reason">{review.overall.verdictReason}</p>
+    <section className="review-summary">
+      <p className="review-reason">{review.overall.verdictReason}</p>
+      {averages.length > 0 && <div className="review-meters" aria-label="Average scores">{averages.map(({ key, value }) => <span key={key} className="review-meter"><span className="review-meter-label">{key[0]!.toUpperCase() + key.slice(1)}</span><span className="review-meter-track"><span className={`review-meter-fill ${scoreClass(value)}`} style={{ width: `${(value / 5) * 100}%` }} /></span><span className="tabular">{value.toFixed(1)}</span></span>)}</div>}
       <h3>{passTitle}</h3>
-      <ol>{review.overall.topFixes.map((fix) => <li key={fix}>{fix}</li>)}</ol>
+      <ol className="review-fixes">{review.overall.topFixes.map((fix) => <li key={fix}>{fix}</li>)}</ol>
     </section>
-    {(better.length > 0 || still.length > 0) && <section className="mock-card">
-      {better.length > 0 && <><h3>Getting better at</h3><ul>{better.map((item) => <li key={item.item} className="is-good-edge">{item.item}{item.quote && <q>{item.quote}</q>}</li>)}</ul></>}
-      {still.length > 0 && <><h3>Still working on</h3><ul>{still.map((item) => <li key={item.item} className="is-mid-edge">{item.item}{item.status === "worse" ? " (slipped)" : ""}</li>)}</ul></>}
+    {review.answers.length > 0 && <section className="review-answers" aria-label="Answers">
+      <h3>Answers <span className="muted">{review.answers.length}</span></h3>
+      <ul>{review.answers.map((answer, index) => <li key={index}><details className="review-answer">
+        <summary><span className="review-answer-q">{answer.question}</span><span className={`mock-score ${scoreClass(answerScore(answer))}`}>{answerScore(answer).toFixed(1)}</span>{answerScore(answer) === weakest && review.answers.length > 1 && <span className="review-flag">Weakest</span>}</summary>
+        <dl className="review-answer-body">
+          <dt>Worked</dt><dd>{answer.worked}</dd>
+          <dt>Improve</dt><dd>{answer.improve}</dd>
+          {answer.didntSay.length > 0 && <><dt>Missed</dt><dd>{answer.didntSay.join("; ")}</dd></>}
+          <dt>Next time</dt><dd>{answer.nextTime}</dd>
+          <dt>Scores</dt><dd className="muted">Structure {answer.scores.structure} · Specifics {answer.scores.specifics} · Relevance {answer.scores.relevance}{answer.bestStory ? ` · Best story ${answer.bestStory}` : ""}{answer.delivery ? ` · ${answer.delivery}` : ""}</dd>
+        </dl>
+        {onPractice && <button className="btn-link" onClick={() => onPractice(answer.question)}>Practice this again</button>}
+      </details></li>)}</ul>
     </section>}
-    {open.length > 0 && <section className="mock-card"><h3>Add to your evidence?</h3><ul className="mock-evidence">{open.map((item) => <li key={item.id}>
+    {(better.length > 0 || still.length > 0) && <details className="review-more"><summary>Progress since earlier reviews</summary>
+      {better.length > 0 && <><h3>Getting better at</h3><ul>{better.map((item) => <li key={item.item}>{item.item}</li>)}</ul></>}
+      {still.length > 0 && <><h3>Still working on</h3><ul>{still.map((item) => <li key={item.item}>{item.item}{item.status === "worse" ? " (slipped)" : ""}</li>)}</ul></>}
+    </details>}
+    {open.length > 0 && <details className="review-more" open><summary>Add to your evidence? <span className="muted">{open.length}</span></summary><ul className="mock-evidence">{open.map((item) => <li key={item.id}>
       <p>{item.fact}</p><q>{item.quote}</q>
       <div className="mock-evidence-actions"><button className="btn-quiet btn-small" onClick={() => void decide(item.id, true)}>Accept</button><button className="btn-link" onClick={() => void decide(item.id, false)}>Decline</button></div>
-    </li>)}</ul></section>}
-    {review.answers.map((answer, index) => <section key={index} className="mock-card mock-answer">
-      <header><h3>{answer.question}</h3><span className={`mock-score ${scoreClass(answerScore(answer))}`}>{answerScore(answer).toFixed(1)}</span></header>
-      <p className="mock-subscores">Structure {answer.scores.structure} · Specifics {answer.scores.specifics} · Relevance {answer.scores.relevance}</p>
-      <p className="is-good-edge"><span>Worked</span>{answer.worked}</p>
-      <p className="is-mid-edge"><span>Improve</span>{answer.improve}</p>
-      {answer.didntSay.length > 0 && <div className="is-low-edge"><span>You didn't say</span><ul>{answer.didntSay.map((point) => <li key={point}>{point}</li>)}</ul></div>}
-      <p className="mock-next"><span>Next time</span>{answer.nextTime}</p>
-      <p className="mock-meta">{answer.bestStory && <span className="mock-chip">Best story {answer.bestStory}</span>}{answer.missedKeywords.map((keyword) => <span key={keyword} className="mock-chip">Could name: {keyword}</span>)}<span className="muted">{answer.delivery}</span></p>
-      {onPractice && <button className="btn-link" onClick={() => onPractice(answer.question)}>Practice this again</button>}
-    </section>)}
-    {review.overall.etiquette.length > 0 && <section className="mock-card"><h3>Etiquette</h3><ul>{review.overall.etiquette.map((note) => <li key={note}>{note}</li>)}</ul></section>}
+    </li>)}</ul></details>}
+    {review.overall.etiquette.length > 0 && <details className="review-more"><summary>Etiquette</summary><ul>{review.overall.etiquette.map((note) => <li key={note}>{note}</li>)}</ul></details>}
   </details>;
 }
 
