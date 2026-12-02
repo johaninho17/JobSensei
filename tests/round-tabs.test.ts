@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { importRecordingText } from "../electron/recording-import";
 
-// #268: a round's page has Prep, Questions, Mock, Debrief; files sit in a menu. #307 (Johan 2026-12-02): the job's
+// #268: a round's page has Prep, Questions, Mock, Debrief; files sit in a menu. #307 (2026-12-02): the job's
 // company research is a Research tab beside Prep instead of a separate button.
 describe("interview round page", () => {
   const view = readFileSync("src/renderer/InterviewView.tsx", "utf8");
