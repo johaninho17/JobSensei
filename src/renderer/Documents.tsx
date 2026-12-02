@@ -495,13 +495,13 @@ export async function downloadDocumentPdf(source: string, textSize: PdfTextSize 
     documentsChanged();
   }
   const saved = await window.sensei.files.savePdfAs(pdf);
-  if (saved) toast(`PDF saved to ${saved.split(/[\\/]/).slice(-2).join("/")}.`);
+  if (saved) toast(`Downloaded to ${saved.split(/[\\/]/).slice(-2).join("/")}.`);
   return saved;
 }
 
 function DownloadPdfButton({ source }: { source: string }) {
   const [working, setWorking] = useState(false);
-  return <button className="editor-button" disabled={working} title="Save this document's PDF on its own (made or updated first if needed)" onClick={() => { setWorking(true); void downloadDocumentPdf(source).catch((caught: unknown) => toast(messageOf(caught, "Couldn't make the PDF."))).finally(() => setWorking(false)); }}>{working ? "Making PDF…" : "Download PDF"}</button>;
+  return <button className="editor-button" disabled={working} title="Download this document's PDF to your Downloads folder (made or updated first if needed)" onClick={() => { setWorking(true); void downloadDocumentPdf(source).catch((caught: unknown) => toast(messageOf(caught, "Couldn't make the PDF."))).finally(() => setWorking(false)); }}>{working ? "Making PDF…" : "Download PDF"}</button>;
 }
 
 function MarkdownExportButton({ relativePath, onExported }: { relativePath: string; onExported: () => void }) {

@@ -88,7 +88,7 @@ function BehaviorTab({ saved, onSave }: { saved: AgyBehavior; onSave: (next: Agy
     </section>}
     {!FEATURES.candidates && <section className="behavior-weights" aria-labelledby="behavior-conversation-title">
       <h2 id="behavior-conversation-title">Conversation</h2>
-      <label className="search-check"><input type="checkbox" checked={draft.continueAcrossJobs} onChange={(event) => { setDraft((current) => ({ ...current, continueAcrossJobs: event.target.checked })); setState("idle"); }} />Continue one conversation across queued jobs (faster; cleared every {CONTINUE_LIMIT} jobs)</label>
+      <label className="search-check"><input type="checkbox" checked={draft.continueAcrossJobs} onChange={(event) => { setDraft((current) => ({ ...current, continueAcrossJobs: event.target.checked })); setState("idle"); }} />Continue one conversation across queued jobs (faster; cleared every {CONTINUE_LIMIT} jobs; reopening the app picks it up again)</label>
     </section>}
     <section className="behavior-weights" aria-labelledby="behavior-models-title">
       <h2 id="behavior-models-title">Model and effort</h2>
