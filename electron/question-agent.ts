@@ -4,7 +4,7 @@
 // question whether to answer, skip, or give notes, and answers by question kind; the answers are checked here before
 // they are saved. Owner of the answer rules (application-questions.ts only drops form fields and plain logistics).
 import { fencePosting, POSTING_DATA_RULE } from "../src/shared/prompt-fence";
-import { recordHeadlessConversation } from "./agy-home";
+import { agyCompactEnv, recordHeadlessConversation } from "./agy-home";
 import { readCandidateProfile } from "./candidate-profile";
 import { agyModelArgs, effectiveBehavior } from "../src/shared/agy-behavior";
 import { spawn } from "node:child_process";
@@ -235,7 +235,7 @@ export function headlessAgy(options: { agyPath: string; agyHome: string; cwd: st
   function runHeadless(prompt: string, { conversationId }: { conversationId: string | null }, modelArgs: string[]): Promise<{ response: string; conversationId: string | null }> {
   return new Promise((resolve, reject) => {
     const args = ["--sandbox", "-p", prompt, ...modelArgs, "--output-format", "json", "--json-schema", options.jsonSchema ?? ANSWER_SCHEMA, "--print-timeout", `${options.timeoutSeconds ?? 240}s`, ...(conversationId ? ["--conversation", conversationId] : [])];
-    const child = spawn(options.agyPath, args, { cwd: options.cwd, env: { ...process.env, HOME: options.agyHome, ...(process.platform === "win32" ? { USERPROFILE: options.agyHome } : {}) }, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(options.agyPath, args, { cwd: options.cwd, env: { ...process.env, ...agyCompactEnv(), HOME: options.agyHome, ...(process.platform === "win32" ? { USERPROFILE: options.agyHome } : {}) }, stdio: ["ignore", "pipe", "pipe"] });
     let stdout = "";
     let stderr = "";
     child.stdout.on("data", (chunk: Buffer) => { stdout += chunk.toString(); });
