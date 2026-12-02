@@ -751,16 +751,59 @@ function fileTypeLabel(file: FileTreeNode): string {
 }
 
 
+
+/** Plain titles for the checker's codes (U137): one group per kind, so nobody reads codes or the same line twice. */
+const ISSUE_KINDS: Array<[RegExp, string]> = [
+  [/GROUNDING|BEYOND_EVIDENCE|PAST_FRAMING/, "Lines your evidence doesn't clearly back"],
+  [/PLAN_MISMATCH|DENSITY/, "Resume length differs from the plan"],
+  [/COVER_LETTER/, "Cover letter"],
+  [/FIT_SCORING|EVALUATION/, "Fit evaluation"],
+  [/ATS/, "PDF text for applicant systems"],
+  [/STALE|SNAPSHOT|RUN_|EVIDENCE_MAP|MISSING/, "Draft files"],
+];
+const issueKind = (code: string) => ISSUE_KINDS.find(([pattern]) => pattern.test(code))?.[1] ?? code.toLowerCase().replace(/_/g, " ").replace(/^\w/, (letter) => letter.toUpperCase());
+const issueWhere = (artifact: string) => /resume/i.test(artifact) ? "Resume" : /cover/i.test(artifact) ? "Cover letter" : /evaluation/i.test(artifact) ? "Evaluation" : null;
+
+/**
+ * The last check's findings, grouped by kind (U137, #299): each group is one line with where it is and how many;
+ * open it for the affected lines, one per row, with the fix only where something must change. Codes are in the
+ * tooltip for builders.
+ */
+/** One reason, said once: the same message with the line-specific names taken out is one reason. */
+function reasons(items: ApplicationValidationReport["issues"]): Map<string, ApplicationValidationReport["issues"]> {
+  const out = new Map<string, ApplicationValidationReport["issues"]>();
+  for (const item of items) out.set(item.message, [...(out.get(item.message) ?? []), item]);
+  return out;
+}
+const plainLine = (text: string) => text.replace(/\*\*|__|`/g, "").replace(/\s+/g, " ").trim();
+
+function CheckIssues({ issues }: { issues: ApplicationValidationReport["issues"] }) {
+  const groups = new Map<string, ApplicationValidationReport["issues"]>();
+  for (const issue of [...issues].sort((a, b) => Number(b.severity === "error") - Number(a.severity === "error"))) groups.set(issueKind(issue.code), [...(groups.get(issueKind(issue.code)) ?? []), issue]);
+  return <div className="check-issues" aria-label="Findings from the last check">
+    {[...groups.entries()].map(([title, items]) => {
+      const error = items.some((item) => item.severity === "error");
+      const where = [...new Set(items.map((item) => issueWhere(item.artifact)).filter(Boolean))].join(" · ");
+      return <details key={title} className={`check-group ${error ? "is-error" : "is-warning"}`}>
+        <summary title={[...new Set(items.map((item) => item.code))].join(", ")}><span className="check-dot" aria-hidden="true" /><span className="check-title">{title}</span>{where && <span className="check-where">{where}</span>}<span className="check-count tabular">{items.length}</span></summary>
+        <ul>{[...reasons(items).entries()].map(([message, lines]) => <li key={message}>
+          <span className="check-reason">{message}</span>
+          {lines.some((line) => line.explanation?.sentence) && <ul className="check-lines">{lines.filter((line) => line.explanation?.sentence).map((line, index) => { const text = plainLine(line.explanation!.sentence!); return <li key={index} title={text}>{text}</li>; })}</ul>}
+          {lines.some((line) => line.severity === "error") && <small>{lines.find((line) => line.severity === "error")!.repairHint}</small>}
+        </li>)}</ul>
+      </details>;
+    })}
+  </div>;
+}
+
 function ApplicationHealth({ job, files, status, loading, onStatus }: { job: JobFolderSummary; files: FileTreeNode[]; status: ApplicationStatus | null; loading: boolean; onStatus: (status: ApplicationStatus) => void }) {
   const jobId = job.id;
   const [validating, setValidating] = useState(false);
   const [message, setMessage] = useState("");
   const [lastReport, setLastReport] = useState<ApplicationValidationReport | null>(null);
-  const [issuesOpen, setIssuesOpen] = useState(false);
   useEffect(() => {
     setMessage("");
     setLastReport(null);
-    setIssuesOpen(false);
   }, [jobId]);
   async function validate() {
     setValidating(true);
@@ -768,7 +811,6 @@ function ApplicationHealth({ job, files, status, loading, onStatus }: { job: Job
     try {
       const report = await window.sensei.jobs.validateApplication(jobId);
       setLastReport(report);
-      setIssuesOpen(report.issues.length > 0);
       onStatus(await window.sensei.jobs.getApplicationStatus(jobId));
       const errors = report.issues.filter((issue) => issue.severity === "error").length;
       const warnings = report.issues.filter((issue) => issue.severity === "warning").length;
@@ -817,7 +859,7 @@ function ApplicationHealth({ job, files, status, loading, onStatus }: { job: Job
       <li className={hasCoverLetter ? "is-ready" : ""}><span aria-hidden="true">{hasCoverLetter ? "✓" : "○"}</span>Cover letter</li>
     </ul>
     <p className="app-check-next"><strong>Next:</strong> {recommendedAction}.</p>
-    {issues.length > 0 && <details className="application-issues" open={issuesOpen} onToggle={(event) => setIssuesOpen(event.currentTarget.open)}><summary>{plural(issues.filter((issue) => issue.severity === "error").length, "error")} and {plural(issues.filter((issue) => issue.severity === "warning").length, "warning")} from the last check</summary>{issues.map((issue, index) => <div className={`application-issue is-${issue.severity}`} key={`${issue.code}-${issue.artifact}-${index}`}><strong>{issue.severity === "warning" ? "Warning" : "Needs review"}</strong><span>{issue.code} · {issue.artifact}</span><p>{issue.message}</p>{issue.explanation && <div className="application-issue-explanation"><span><b>Sentence</b>{issue.explanation.sentence ?? "Unavailable"}</span><span><b>Source</b>{issue.explanation.sources.length ? issue.explanation.sources.map((source, sourceIndex) => <span className="application-issue-source" key={`${source.evidenceId}-${sourceIndex}`}><code>{source.evidenceId}</code> · <code>{source.sourcePath}</code><em>{source.claim}</em></span>) : "Unavailable"}</span></div>}<small>{issue.repairHint}</small></div>)}</details>}
+    {issues.length > 0 && <CheckIssues issues={issues} />}
     {/* Fit, strengths, and gaps live in Overview and Evaluation; Checks lists document checks only (#28). */}
     {(lastReport?.ats?.missingFields.length ?? 0) > 0 && <p className="app-check-message">ATS fields to review: {lastReport?.ats?.missingFields.join(", ")}</p>}
     <details className="app-check-details"><summary>Pipeline details</summary>

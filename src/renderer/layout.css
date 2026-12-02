@@ -391,7 +391,7 @@
 .app-check-docs li { display: flex; gap: 6px; }
 .app-check-docs li.is-ready { color: var(--ink); }
 .app-check-docs li.is-ready span { color: var(--leaf); }
-.app-check-details > summary, .app-check .application-issues > summary { padding: var(--space-2) 0; color: var(--ink); font-weight: 600; cursor: pointer; }
+.app-check-details > summary { padding: var(--space-2) 0; color: var(--ink); font-weight: 600; cursor: pointer; }
 .app-check-details { border-top: 1px solid var(--line); }
 
 /* ⋯ job actions button (cards, list rows, board cards). */
@@ -1447,3 +1447,51 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .score-trend { max-width: 760px; }
 .score-trend td small { display: block; color: var(--muted); }
 .score-trend-label { overflow-wrap: anywhere; }
+
+/* Interview reviews, summary first (U137, #299): one card with the verdict, three meters, and fixes; answers are one
+   line each and open for detail; evidence, progress, and etiquette fold. Tight spacing, body text size. */
+.mock-review > summary { padding: var(--space-1) 0; }
+.review-summary { margin-top: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); }
+.review-summary h3, .review-answers h3, .review-more h3 { margin: var(--space-2) 0 var(--space-1); font: 600 var(--fs-13) var(--font-ui); color: var(--muted); }
+.review-reason { margin: 0; font-size: var(--fs-15); line-height: 1.4; }
+.review-meters { display: grid; gap: 4px; margin-top: var(--space-2); max-width: 420px; }
+.review-meter { display: grid; grid-template-columns: 80px minmax(0, 1fr) 32px; align-items: center; gap: var(--space-2); font-size: var(--fs-13); }
+.review-meter-label { color: var(--muted); }
+.review-meter-track { height: 6px; border-radius: var(--radius-pill); background: var(--sunken); overflow: hidden; }
+.review-meter-fill { display: block; height: 100%; border-radius: var(--radius-pill); background: var(--line-strong); }
+.review-meter-fill.is-good { background: var(--leaf); }
+.review-meter-fill.is-mid { background: var(--brass); }
+.review-meter-fill.is-low { background: var(--risk); }
+.mock-review ol.review-fixes { margin: 0; padding-left: var(--space-4); gap: 2px; font-size: var(--fs-15); line-height: 1.4; }
+.review-answers { margin-top: var(--space-3); }
+.review-answers ul { list-style: none; margin: 0; padding: 0 !important; gap: 0; }
+.review-answers li { border-top: 1px solid var(--line); }
+.review-answer > summary { display: flex; align-items: center; gap: var(--space-2); padding: 6px 0; cursor: pointer; list-style: none; font-weight: 400; }
+.review-answer > summary::-webkit-details-marker { display: none; }
+.review-answer-q { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-15); }
+.review-answer[open] .review-answer-q { white-space: normal; }
+.review-flag { font-size: var(--fs-12); color: var(--risk); }
+.review-answer-body { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 2px var(--space-3); margin: 0 0 var(--space-2); font-size: var(--fs-15); line-height: 1.4; }
+.review-answer-body dt { color: var(--muted); font-size: var(--fs-13); }
+.review-answer-body dd { margin: 0; }
+.review-more { margin-top: var(--space-2); border-top: 1px solid var(--line); padding-top: var(--space-2); font-size: var(--fs-15); }
+.review-more > summary { cursor: pointer; font-weight: 600; }
+.review-more ul { margin: var(--space-1) 0 0; }
+
+/* Check findings (U137, #299): one row per kind, body-size text, details on demand. */
+.check-issues { display: grid; border-top: 1px solid var(--line); }
+.check-group { border-bottom: 1px solid var(--line); }
+.check-group > summary { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) 0; cursor: pointer; list-style: none; font-size: var(--fs-15); }
+.check-group > summary::-webkit-details-marker { display: none; }
+.check-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--brass); flex: none; }
+.check-group.is-error .check-dot { background: var(--risk); }
+.check-title { font-weight: 600; color: var(--ink); }
+.check-where { color: var(--muted); font-size: var(--fs-13); }
+.check-count { margin-left: auto; min-width: 24px; padding: 0 var(--space-2); border-radius: var(--radius-pill); background: var(--sunken); color: var(--ink); font-size: var(--fs-13); text-align: center; }
+.check-group ul { list-style: none; margin: 0 0 var(--space-2); padding: 0 0 0 var(--space-4); display: grid; gap: var(--space-2); }
+.check-group li { display: grid; gap: 2px; font-size: var(--fs-15); line-height: 1.4; }
+.check-reason { color: var(--ink); }
+.check-group ul.check-lines { margin: 2px 0 0; padding-left: var(--space-3); gap: 2px; border-left: 2px solid var(--line); }
+.check-lines li { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--fs-13); }
+.check-group li small { font-size: var(--fs-13); }
+.check-group li small { color: var(--risk); }

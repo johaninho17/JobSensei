@@ -28,8 +28,9 @@ try {
   const open = async (name) => {
     await page.locator(".app-sidebar button", { hasText: name.startsWith("Job") && name !== "Job Search" ? "Jobs" : name }).first().click();
     await page.waitForTimeout(700);
-    if (name === "Job" || name === "Job posting" || name === "Job resume") { await page.locator(".job-card").first().click(); await page.waitForTimeout(800); }
+    if (name === "Job" || name === "Job posting" || name === "Job resume" || name === "Job checks") { await page.locator(".job-card").first().click(); await page.waitForTimeout(800); }
     if (name === "Job posting") { await page.getByRole("tab", { name: "Posting" }).first().click(); await page.waitForTimeout(800); }
+    if (name === "Job checks") { await page.locator(".check-chip").first().click(); await page.waitForTimeout(800); await page.locator(".check-group > summary").first().click().catch(() => undefined); await page.waitForTimeout(300); }
     if (name === "Job resume") { await page.getByRole("tab", { name: "Resume", exact: true }).first().click(); await page.waitForTimeout(800); }
   };
   const toggle = page.locator(".topbar-toggle");

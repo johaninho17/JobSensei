@@ -135,10 +135,10 @@ describe("review v2 and mock evidence in the records (#264)", () => {
 });
 
 describe("review v2 screens (#264)", () => {
-  it("shows the verdict and scores, a card per answer, practice-again, and the weak-answer option", async () => {
+  it("shows the summary first, one folded line per answer, practice-again, and the weak-answer option (U137)", async () => {
     const { readFileSync } = await import("node:fs");
     const view = readFileSync("src/renderer/MockInterviewView.tsx", "utf8");
-    for (const text of ["How to pass this round", "You didn't say", "Next time", "Practice this again", "weakest answer", "mock-trend"]) expect(view).toContain(text);
+    for (const text of ["How to pass this round", "review-summary", "review-meters", "<details className=\"review-answer\">", "Missed", "Next time", "Practice this again", "weakest answer", "mock-trend"]) expect(view).toContain(text);
   });
 });
 
@@ -203,5 +203,16 @@ describe("reviews tolerate small differences in Agy's reply (#284)", () => {
     const { mockReviewReplySchema } = await import("../src/shared/mock-review");
     expect(mockReviewReplySchema.safeParse({ answers: "nope" }).success).toBe(false);
     expect(mockReviewReplySchema.safeParse({ answers: [], overall: { verdict: "borderline", verdictReason: "r", topFixes: [] } }).success).toBe(false);
+  });
+});
+
+describe("job check findings (U137, #299)", () => {
+  it("are grouped by kind with plain titles, codes only in the tooltip", async () => {
+    const { readFileSync } = await import("node:fs");
+    const page = readFileSync("src/renderer/JobWorkspace.tsx", "utf8");
+    expect(page).toContain("<CheckIssues issues={issues} />");
+    expect(page).toContain('[/GROUNDING|BEYOND_EVIDENCE|PAST_FRAMING/, "Lines your evidence doesn\'t clearly back"]');
+    expect(page).not.toContain("{issue.code} · {issue.artifact}");
+    expect(page).not.toContain('className="application-issue-explanation"');
   });
 });
