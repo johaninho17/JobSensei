@@ -19,7 +19,7 @@ Select the five or six highest-value JD requirements before expanding the comple
 
 Score each distinct capability once. Mark a row material only when it is reasonably needed on entry. Merge preferred tools, employer-specific systems, and learnable domain details into bounded rows instead of repeating them as separate penalties. The same underlying workflow or problem type can earn transferable credit when implementation vocabulary differs; exact tools, outcomes, scope, and ownership remain strict. Use `learning` once for demonstrated ramp readiness, never as a blanket bonus.
 
-Use exactly six capability rows, one for each weighted category. Group genuinely related entry-critical requirements instead of expanding the table. Never score soft adjectives such as rigorous, detail-oriented, collaborative, proactive, or strong communicator on their own; attach them to observable validation, QA, stakeholder, or delivery work. Hard requirements also go in the `### Must-Have Requirements` table defined in the pipeline skill's Evaluation section (met / learnable / blocker); a learnable must-have lowers the visible score slightly but never decides the gate.
+Use exactly six capability rows, one for each weighted category. Group genuinely related entry-critical requirements instead of expanding the table. Never score soft adjectives such as rigorous, detail-oriented, collaborative, proactive, or strong communicator on their own; attach them to observable validation, QA, stakeholder, or delivery work. Hard requirements also go in a `### Must-Have Requirements` table (`| Requirement | Status | Evidence | Note |`, status met / learnable / blocker); a learnable must-have lowers the visible score slightly but never decides the gate.
 
 Classify requirements as:
 
@@ -31,7 +31,7 @@ Classify requirements as:
 
 Use deterministic credit of `1.00` for direct, `0.80` for strong transferable, `0.65` for adjacent transferable, `0.25` for unclear, and `0.00` for gap. Multiple strong-transferable core requirements may reach `4.2` when no material core uncertainty or gap exists; adjacent, unclear, and gap core requirements retain progressively lower evidence-sensitive caps.
 
-Update or create only `evaluation.md`. Include the `### Requirement Scoring` table exactly as `$jobsensei-application-pipeline` defines it (one row per `req:N`; the app sets weights and credit). Include the weighted score, gate status, direct matches, transferable evidence, important gaps, relevant employers/projects, and a concise tailoring recommendation. Do not create `job_match.md`, a provenance document, an audit, a README, or a checklist.
+Update or create only `evaluation.md`. Include a `### Requirement Scoring` table with the columns `| Requirement | Category | Classification | Evidence | Blocker |`, using the categories and classifications of `$jobsensei-application-pipeline`'s Evaluation section (the app sets weights and credit). Include the weighted score, gate status, direct matches, transferable evidence, important gaps, relevant employers/projects, and a concise tailoring recommendation. Do not create `job_match.md`, a provenance document, an audit, a README, or a checklist.
 
 Treat the requirement table as the score authority. The finalizer normalizes the visible score and confidence from its deterministic arithmetic. Never inflate the narrative total or confidence above the table result.
 

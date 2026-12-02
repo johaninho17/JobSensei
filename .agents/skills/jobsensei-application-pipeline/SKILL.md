@@ -20,7 +20,7 @@ For a JD pasted in the app ("Evaluate the job description I pasted (paste ID <id
 ## One-Pass Flow
 
 1. Get the JD: for a URL, run `sensei jd:fetch "<url>"`; for a JD pasted in the app, run `sensei jd:fetch --staged <paste-id>`. If the user pastes a JD straight into this terminal, ask them to paste it in the app's Add jobs box instead and stop (the app cleans it and asks for a missing company). Screen it once.
-2. Screen once: stop only for a blocker you can see in the posting (legal, credential, clearance, location) or a role far outside the candidate's field. The app scores the fit from the Evaluation Table and reports it against `fitGate` in the context.
+2. Screen once: stop only for a blocker you can see in the posting (legal, credential, clearance, location) or a role far outside the candidate's field. The app scores the fit from your `evaluation` and reports it against `fitGate` in the context.
 3. Use the `suggestedJobId` from `jd:fetch`. Never run `ls` or create folders, `pdfs/`, or metadata files yourself.
 4. Run the snapshot exactly once, then read `jobs/<job-id>/.sensei/application_context.json` once in a single full read:
    `sensei context:snapshot <job-id> --from-fetched` (it creates the job folder and `original_jd.md` from the staged posting). If `jd:fetch` printed `"company": null`, add `--company "<employer>"` only when the JD names the hiring employer itself, and start the job ID with that name in kebab-case. A business unit, team, division, brand line, or recruiting agency is never the company; if the JD names no employer, ask the user for the company and stop.
@@ -28,7 +28,7 @@ For a JD pasted in the app ("Evaluate the job description I pasted (paste ID <id
    - Leave out earlier employers entirely. They are kept exactly as in the base resume.
    - For the current employer, follow the `Bullets` line in `instructions` (it says how many to rewrite and whether one may be added): write reworked bullets as text and keep each remaining bullet as `{ "baseline": N }` (N = its position in `baselineBullets`, starting at 1), in the order you want.
    - Skills lines: start from `resumeTemplate.editableSkillCategories` and follow the snapshot `instructions` (keep the base resume's items).
-   - `evaluationMarkdown`: the Requirement Scoring table and at most three one-line bullets (top strength, main gap, apply recommendation). The app writes the Must-Have table (only when `requirements` is empty do you write it; see Evaluation Table).
+   - `evaluation`: one rating per requirement and three short lines (see Evaluation). The app writes the must-have table (only when `requirements` is empty do you add `mustHaves`).
    - Draft the cover letter exactly as `coverLetterBrief` specifies. If the application context has no `coverLetterBrief`, its instructions say why: leave `coverLetter` out of the bundle.
 6. Run `sensei application:finalize <job-id>`. If it fails with a message or `repairHint` starting "Fix the draft and run finalize once more:", correct only what it names in the bundle (or add `--company` as it says) and run finalize one more time. Any other failure ("Stop: begin a fresh run."), or a second failure, ends the run: report the errors and stop. This is the owner of the retry rule. Report `fitScore`, `fitConfidence`, `gateStatus`, `durationSeconds`, and warnings, then stop. Never inspect code or patch output files.
 
@@ -47,25 +47,30 @@ For an explicit regeneration, the saved JD is the only job-specific input. Exist
 - Keep the cover letter candidate-first. `coverLetterBrief` in the application context is the only cover-letter specification (structure, opening, word range, banned phrases); follow it and nothing else.
 - Client names, `styleRules`, and evidence IDs in public files follow the `AGENTS.md` core rules.
 
-## Evaluation Table
+## Evaluation
 
-Put this table in `evaluationMarkdown`. Rate every item in the context's `requirements` list (the posting's own required items and main responsibilities), one row each, in order, starting the Requirement cell with its ID. The app writes the posting's wording, the weights, the Must-Have table, and the score; a skipped item counts as a gap.
+Put the evaluation in the bundle's `evaluation` object as data, never as markdown. Rate every item in the context's `requirements` list (the posting's own required items and main responsibilities), one entry each, in order, with `id` set to its ID. The app adds the posting's wording, the weights, the must-have table, and the score; a skipped item counts as a gap.
 
-```markdown
-### Requirement Scoring
-| Requirement | Category | Classification | Evidence | Blocker |
-| --- | --- | --- | --- | --- |
-| req:1 | technical | direct | context:exact:id | |
-| req:2 | core | adjacent_transferable | context:exact:id | |
-| req:3 | scope | gap | | |
+```json
+"evaluation": {
+  "requirements": [
+    { "id": "req:1", "category": "technical", "classification": "direct", "evidenceId": "context:exact:id", "blocker": false },
+    { "id": "req:2", "category": "core", "classification": "adjacent_transferable", "evidenceId": "context:exact:id", "blocker": false },
+    { "id": "req:3", "category": "scope", "classification": "gap", "evidenceId": null, "blocker": false }
+  ],
+  "topStrength": "One plain line, or null.",
+  "mainGap": "One plain line, or null.",
+  "recommendation": "One plain line, or null."
+}
 ```
 
-- **Category:** `core` (the central work), `technical` (skills, methods, systems), `scope` (ownership, seniority, stakeholders), `outcomes`, `domain` (industry or employer platform), or `learning`.
-- **Classification**, judged against the candidate's evidence rows, never the title or the posting: `direct` (same action, method, scope, and ownership), `strong_transferable` (substantially the same work with a different tool or setting), `adjacent_transferable` (a real foundation, clearly less), `unclear`, `gap`. The app checks each rating against the cited row and the posting's wording.
-- **Evidence:** the row that shows it. Never present foundation or coursework as production experience.
-- **Blocker:** `yes` only for a legal, credential, clearance, or location requirement the candidate cannot meet.
+- **category:** `core` (the central work), `technical` (skills, methods, systems), `scope` (ownership, seniority, stakeholders), `outcomes`, `domain` (industry or employer platform), or `learning`.
+- **classification**, judged against the candidate's evidence rows, never the title or the posting: `direct` (same action, method, scope, and ownership), `strong_transferable` (substantially the same work with a different tool or setting), `adjacent_transferable` (a real foundation, clearly less), `unclear`, `gap`. The app checks each rating against the cited row and the posting's wording.
+- **evidenceId:** the row that shows it, or `null`. Never present foundation or coursework as production experience.
+- **blocker:** `true` only for a legal, credential, clearance, or location requirement the candidate cannot meet.
+- **The three lines:** when you can't support one from the evidence, set it to `null`. Never write filler ("TBD", "N/A"); the user fills an empty line in the app.
 
-If `requirements` is empty, use the same five columns and write six rows of your own, one per category, with a short label in the Requirement cell instead of an ID (the app adds the weights and the score), plus a `### Must-Have Requirements` table (`| Requirement | Status | Evidence | Note |`, status `met` / `learnable` / `blocker`) for the posting's hard requirements.
+If `requirements` is empty, write six entries of your own, one per category, with a short label as `id`, plus `mustHaves` for the posting's hard requirements: `{ "requirement": "...", "status": "met" | "learnable" | "blocker", "evidenceId": "..." | null, "note": "..." | null }`.
 
 ## Single Bundle Contract
 
@@ -77,7 +82,7 @@ Write `jobs/<job-id>/.sensei/application_bundle.json` only. Put exact evidence I
   "applicationRunId": "<application_run.runId>",
   "evidenceSnapshotId": "<application_context.snapshotId>",
   "canonicalBaselineId": "<application_context.resumeTemplate.baselineId>",
-  "evaluationMarkdown": "# Application Evaluation\n\n### Requirement Scoring\n...",
+  "evaluation": { "requirements": [ ... ], "topStrength": null, "mainGap": null, "recommendation": null },
   "resume": {
     "skillsLines": [
       { "text": "**Engineering:** TypeScript, Node.js, REST APIs", "evidenceIds": ["context:exact:id"] }

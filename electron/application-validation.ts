@@ -40,7 +40,8 @@ import { currentManifestHash } from "./context-manifest-hash";
 import { changedSnapshotSources } from "./evidence-snapshot";
 import { writeJsonAtomic, readTextFile } from "./persistence";
 import { assertInsideWorkspace } from "./workspace";
-import { fitSettingsOf, normalizeEvidenceClassifications, scoreEvaluation } from "./fit-scoring";
+import { evaluationView, fitSettingsOf, normalizeEvidenceClassifications, scoreEvaluation } from "./fit-scoring";
+import { agyEvaluationSchema } from "../src/shared/evaluation";
 import { FRAMING_LABELS, FRAMING_MAX_LEVEL, type FramingStop } from "../src/shared/agy-behavior";
 import type { RatedLine } from "./stretch-score";
 import { baseBulletInPlace, canonicalCoverLetterDrifts, canonicalResumeDrifts } from "./canonical-resume";
@@ -392,6 +393,7 @@ export async function getJobApplicationStatus(workspacePath: string, jobId: stri
     currentEmployerBulletCount: stats.currentEmployerBulletCount,
     recentCurrentEmployerBulletCount,
     validation,
+    evaluation: loaded.evaluationMarkdown ? evaluationView(loaded.evaluationMarkdown, fitSettingsOf(loaded.snapshot), await agyEvaluationNotes(workspacePath, jobId)) : null,
   });
 }
 
@@ -1032,6 +1034,16 @@ function issue(
   explanation: ValidationIssue["explanation"] = null,
 ): ValidationIssue {
   return { code, artifact, field, message, expected: null, actual: null, repairHint, severity, explanation };
+}
+
+/** Agy's three evaluation lines from the bundle (#306); null for older runs or an unreadable bundle. */
+async function agyEvaluationNotes(workspacePath: string, jobId: string): Promise<{ topStrength: string | null; mainGap: string | null; recommendation: string | null } | null> {
+  const raw = await readOptionalText(join(workspacePath, "jobs", jobId, ".sensei", "application_bundle.json"));
+  if (!raw) return null;
+  try {
+    const parsed = agyEvaluationSchema.safeParse((JSON.parse(raw) as { evaluation?: unknown }).evaluation);
+    return parsed.success ? parsed.data : null;
+  } catch { return null; }
 }
 
 async function readOptionalText(path: string): Promise<string | null> {

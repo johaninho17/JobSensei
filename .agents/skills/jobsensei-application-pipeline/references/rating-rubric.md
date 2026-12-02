@@ -2,7 +2,7 @@
 
 Produce a calibrated `Fit Score` and a separate `Apply Recommendation`. The Fit Score measures demonstrated evidence; the recommendation decides whether a credible transferable path makes the role worth applying to. A positive recommendation never increases the Fit Score.
 
-The rows, columns, and classification meanings are defined in the pipeline skill's Evaluation Table section (one row per posting requirement). The app owns the arithmetic: category weights (core 40, technical 25, scope 15, outcomes 10, domain 5, learning 5, rescaled when a posting has nothing for a category), credit per classification (`src/shared/fit-credit.ts`), the evidence check against the posting's wording, core caps, and the gate.
+The fields and classification meanings are defined in the pipeline skill's Evaluation section (one rating per posting requirement). The app owns the arithmetic: category weights (core 40, technical 25, scope 15, outcomes 10, domain 5, learning 5, rescaled when a posting has nothing for a category), credit per classification (`src/shared/fit-credit.ts`), the evidence check against the posting's wording, core caps, and the gate.
 
 A title, base-resume wording, generic role label, or the JD itself cannot make a requirement direct. Demonstrated learning supports ramp readiness and the Apply Recommendation but never erases a role-defining gap or turns transferable work into direct experience. Fold soft adjectives (rigorous, collaborative, excellent communicator) into observable work; keep logistics out unless they are genuine hard gates.
 

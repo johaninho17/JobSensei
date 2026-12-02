@@ -1,5 +1,6 @@
 import type { TuneArea, TuneSuggestion } from "./tune-schemas";
 import { z } from "zod";
+import { agyEvaluationSchema, evaluationViewSchema } from "./evaluation";
 import { agyBehaviorSchema, settingsScoreSchema } from "./agy-behavior";
 import { SENIORITY_LEVELS, WORK_MODES } from "./posting";
 import { jobHealthSchema } from "./job-record";
@@ -1096,7 +1097,9 @@ export const applicationBundleSchema = z.object({
   applicationRunId: z.string().min(1),
   evidenceSnapshotId: z.string().min(1),
   canonicalBaselineId: z.string().min(1),
-  evaluationMarkdown: z.string().min(1),
+  /** The fit evaluation as data (#306). Runs before #306 wrote `evaluationMarkdown`; one of the two is required. */
+  evaluation: agyEvaluationSchema.optional(),
+  evaluationMarkdown: z.string().min(1).optional(),
   resume: z.object({
     summary: evidenceLinkedTextSchema.optional(),
     skillsLines: z.array(evidenceLinkedTextSchema).min(1),
@@ -1213,6 +1216,8 @@ export const applicationStatusSchema = z.object({
   currentEmployerBulletCount: z.number().int().nonnegative().nullable(),
   recentCurrentEmployerBulletCount: z.number().int().nonnegative().nullable(),
   validation: applicationValidationReportSchema.nullable(),
+  /** The scored evaluation the job page draws (#306); null before a run is scored. */
+  evaluation: evaluationViewSchema.nullable().default(null),
 });
 export type ApplicationStatus = z.infer<typeof applicationStatusSchema>;
 

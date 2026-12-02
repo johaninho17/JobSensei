@@ -1300,6 +1300,25 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .fit-tab[aria-selected="true"].is-met strong { color: var(--leaf); }
 .fit-tab:focus-visible { outline: none; box-shadow: var(--focus); }
 .fit-tabs-list { margin: var(--space-3) 0 0; padding-left: var(--space-4); font-size: var(--fs-13); }
+/* Fit evaluation as data (#306): Bento cards with rows, no document sheet (U140). */
+.eval { display: grid; gap: var(--space-3); max-width: 920px; }
+.eval-score { margin: 0; font: 650 var(--fs-28) var(--font-ui); }
+.eval-meta { margin: 0; color: var(--muted); font-size: var(--fs-13); }
+.eval-lines { display: grid; gap: var(--space-2); margin: var(--space-2) 0 0; }
+.eval-lines > div { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: var(--space-3); }
+.eval-lines dt { color: var(--muted); font: 600 var(--fs-13) var(--font-ui); }
+.eval-lines dd { margin: 0; font-size: var(--fs-15); }
+.eval-rows { display: grid; margin: 0; padding: 0; list-style: none; }
+.eval-rows li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--line); font-size: var(--fs-13); }
+.eval-rows li:first-child { border-top: 0; }
+.eval-req { display: grid; gap: 2px; min-width: 0; }
+.eval-note { font-size: var(--fs-12); }
+.eval-area { font-size: var(--fs-12); white-space: nowrap; }
+.eval-chip { padding: 2px var(--space-2); border-radius: var(--radius-m); background: var(--sunken); font: 600 var(--fs-12) var(--font-ui); white-space: nowrap; }
+.eval-chip.is-met { color: var(--leaf); background: var(--leaf-tint); }
+.eval-chip.is-learnable { color: var(--brass); }
+.eval-chip.is-gap { color: var(--risk); }
+@media (max-width: 720px) { .eval-rows li { grid-template-columns: minmax(0, 1fr) auto; } .eval-area { display: none; } .eval-lines > div { grid-template-columns: 1fr; gap: 2px; } }
 
 /* #235: the job page is centered when the Agy panel is closed (above); the header row's controls share one height,
    and chips center their text. */

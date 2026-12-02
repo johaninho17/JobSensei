@@ -186,7 +186,7 @@ describe("one plain bullet instruction (speed, 2026-11-11)", () => {
     const { readFileSync } = await import("node:fs");
     const skill = readFileSync(new URL("../.agents/skills/jobsensei-application-pipeline/SKILL.md", import.meta.url), "utf8");
     expect(skill).not.toMatch(/16[–-]20 words/);
-    expect(skill).toContain("The app writes the Must-Have table");
+    expect(skill).toContain("The app writes the must-have table");
     expect(skill).not.toMatch(/create only `\.sensei\/application_bundle\.json`/);
   });
 });

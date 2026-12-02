@@ -2,10 +2,10 @@ import { noFitCredit } from "./candidate-evidence";
 import { splitApplicationForm, stripInvisible } from "./posting-clean";
 import { DEFAULT_AGY_BEHAVIOR, type AgyBehavior } from "../src/shared/agy-behavior";
 import { FIT_CLASSIFICATION_CREDIT, FIT_GATE } from "../src/shared/fit-credit";
-export const FIT_CATEGORIES = ["core", "technical", "scope", "outcomes", "domain", "learning"] as const;
+import { FIT_CATEGORIES, FIT_CLASSIFICATIONS, MUST_HAVE_STATUSES, type EvaluationView } from "../src/shared/evaluation";
+export { FIT_CATEGORIES, FIT_CLASSIFICATIONS, MUST_HAVE_STATUSES };
 export type FitCategory = typeof FIT_CATEGORIES[number];
 
-export const FIT_CLASSIFICATIONS = ["direct", "strong_transferable", "adjacent_transferable", "unclear", "gap"] as const;
 export type FitClassification = typeof FIT_CLASSIFICATIONS[number];
 
 export type FitRequirement = {
@@ -17,7 +17,6 @@ export type FitRequirement = {
   evidence: string;
 };
 
-export const MUST_HAVE_STATUSES = ["met", "learnable", "blocker"] as const;
 export type MustHaveStatus = typeof MUST_HAVE_STATUSES[number];
 export type MustHaveRequirement = { requirement: string; status: MustHaveStatus; evidence: string; note: string };
 
@@ -217,6 +216,27 @@ export function gateStatusFor(result: FitScoreResult, gate: number = FIT_GATE): 
 export function scoreEvaluation(markdown: string, settings: FitSettings = DEFAULT_FIT_SETTINGS): FitScoreResult | null {
   const requirements = parseFitRequirements(completeFallbackTable(markdown, settings.weights));
   return requirements ? applyMustHaves(calculateFitScore(requirements, settings), parseMustHaves(markdown)) : null;
+}
+
+/**
+ * What the job page draws for a scored evaluation (#306): built from the evaluation the finalizer wrote (an app-owned
+ * format) plus Agy's three lines from the bundle, so the page never parses markdown itself.
+ */
+export function evaluationView(markdown: string, settings: FitSettings, notes?: { topStrength: string | null; mainGap: string | null; recommendation: string | null } | null): EvaluationView | null {
+  const result = scoreEvaluation(markdown, settings);
+  if (!result) return null;
+  const evidenced = (value: string) => evidenceIds(value).length > 0;
+  return {
+    score: result.score,
+    confidence: result.confidence,
+    gateStatus: gateStatusFor(result, settings.gate),
+    learnablePenalty: result.learnablePenalty ?? 0,
+    requirements: result.requirements.map((row) => ({ requirement: row.requirement.replace(/^req:\d+\s*[-:·]?\s*/i, ""), category: row.category, weight: row.weight, classification: row.classification, hasEvidence: evidenced(row.evidence) })),
+    mustHaves: (result.mustHaves ?? []).map((row) => ({ requirement: row.requirement.replace(/^must:\d+\s*[-:·]?\s*/i, ""), status: row.status, note: row.note.trim() || null })),
+    topStrength: notes?.topStrength ?? null,
+    mainGap: notes?.mainGap ?? null,
+    recommendation: notes?.recommendation ?? null,
+  };
 }
 
 const CLASSIFICATION_ORDER: FitClassification[] = ["gap", "unclear", "adjacent_transferable", "strong_transferable", "direct"];
