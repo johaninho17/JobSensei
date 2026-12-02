@@ -181,3 +181,21 @@ export function openOnly(id: string): Set<string> {
 export function moveOpen(open: OpenCards, toId: string): Set<string> {
   return open.size === 1 ? new Set([toId]) : new Set(open);
 }
+
+/** Cards from the round's checked `question_bank.json` (#307): the same card fields, read from data, not Markdown. */
+export function cardsFromBank(bank: import("../shared/question-bank").QuestionBank): InterviewCard[] {
+  const asked = (question: string) => /[?]$/.test(question) ? question : `${question.replace(/[.!]+$/, "")}?`;
+  const cited = (fact: { text: string; ids: string[] }) => fact.ids.length ? `${fact.text} (${fact.ids.join(", ")})` : fact.text;
+  return [
+    ...bank.primary.map((card, index): InterviewCard => ({
+      ...emptyCard(`question-${index + 1}`, "question", asked(card.question)),
+      why: card.whyTheyAsk, cues: card.say, example: card.proof ? cited(card.proof) : null, approach: card.approach ?? [],
+      followUp: card.followUp ? `${asked(card.followUp.question)} → ${card.followUp.cue}` : null, landOn: card.landOn, careful: card.careful ?? null,
+    })),
+    ...bank.gaps.map((gap, index): InterviewCard => ({
+      ...emptyCard(`gap-${index + 1}`, "gap", asked(gap.question)),
+      gap: gap.gap, closest: cited(gap.closestExperience), ramp: gap.rampPlan, landOn: gap.landOn,
+    })),
+    ...bank.questionsToAsk.map((question, index) => emptyCard(`ask-${index + 1}`, "ask", asked(question))),
+  ];
+}

@@ -1616,11 +1616,11 @@ export interface SenseiApi {
     refreshDashboard(jobId: string): Promise<InterviewOverview | null>;
     /** Files with a new version waiting because they were edited by hand (#113): keys under `interviews/`, e.g. `01-recruiter-screen/prep.md`. */
     pendingDocs(jobId: string, roundId: string): Promise<string[]>;
+    /** Prep, research, and questions as data when their Markdown is the app's own (#307); null where edited by hand. */
+    docData(jobId: string, roundId: string): Promise<{ prep: import("./interview-docs").Prep | null; research: import("./interview-docs").Research | null; bank: import("./question-bank").QuestionBank | null }>;
     /** Replace the edited file with the new version, or keep it and drop the new version. */
     resolveDoc(jobId: string, key: string, choice: "replace" | "keep"): Promise<void>;
-    /** `live` opens the compact always-on-top live window instead of the full interview window. */
-    openWorkspaceWindow(jobId: string, roundId: string, live?: boolean): Promise<void>;
-    setLiveCollapsed(collapsed: boolean): Promise<void>;
+    openWorkspaceWindow(jobId: string, roundId: string): Promise<void>;
   };
   runs: {
     latest(): Promise<RunStatus | null>;

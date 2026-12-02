@@ -9,7 +9,6 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #120 | Questions for new users: Ask me 10, fewer as coverage fills | FEAT-007 | yes |
 | #162 | Reuse approved application answers across jobs | FEAT-003 | yes |
 | #305 | Agy data in one shape: pages draw from JSON, unknown fields stay empty and editable | FEAT-003 |  |
-| #306 | Fit evaluation drawn from the bundle JSON, not evaluation.md | FEAT-002 |  |
 | #307 | Interview prep and research drawn from JSON; Research tab beside Prep; no Live window | FEAT-005 |  |
 
 ## P2
@@ -19,7 +18,6 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #293 | Job Search test 'keeps watched results when Agy fails' fails on main from 2026-12-01 | FEAT-004 |  |
 | #308 | Remaining free-markdown Agy outputs become JSON (challenge brief, debrief analysis, audits) | FEAT-005 |  |
 | #309 | Empty Agy fields are edited in place, never filled with filler | FEAT-002 |  |
-| #310 | Agy auto-compacts conversations on every model the app starts | FEAT-006 |  |
 
 ## Later (future)
 
@@ -34,4 +32,4 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #124 | Phase 4.4: Global Connectors tab, per-job Activity & Emails timeline, Email Prep PDF action, and Undo toasts | FEAT-002, FEAT-014 | yes |
 | #133 | Multi-AI groundwork: agent brief, activity log, headless streaming, prompt caching, quota backoff | FEAT-006 |  |
 
-17 open, 8 of them for later.
+15 open, 8 of them for later.
