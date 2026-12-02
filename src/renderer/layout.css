@@ -1441,3 +1441,9 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .job-debrief-name { display: flex; align-items: center; gap: var(--space-2); }
 .debrief-review-state { font-size: var(--fs-13); }
 .debrief-review > p { margin: 0 0 var(--space-1); font-size: var(--fs-13); }
+
+/* Scores over time (U134, #289): one row per reviewed interview or mock. */
+.score-trend-wrap { overflow-x: auto; }
+.score-trend { max-width: 760px; }
+.score-trend td small { display: block; color: var(--muted); }
+.score-trend-label { overflow-wrap: anywhere; }

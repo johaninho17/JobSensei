@@ -15,6 +15,7 @@ import { TrackerPill, displayJobName, messageOf, plural } from "./app-shared";
 import { PageHead } from "./BentoPrimitives";
 import { isArchived } from "../shared/tracker";
 import type { MockReview } from "../shared/mock-review";
+import { reviewTrend, type TrendInput } from "../shared/review-trend";
 
 export function InterviewsHome({ jobs, allJobs, unreadRecordings, onRecordingsChanged, onSendPrompt, onOpen, onOpenFile }: { jobs: JobFolderSummary[]; allJobs: JobFolderSummary[]; /** Recordings worth reading that Learn hasn't read (U134). */ unreadRecordings: number; onRecordingsChanged: () => void; onSendPrompt: (action: Pick<JobAction, "prompt" | "label">) => void; onOpen: (jobId: string, roundId?: string) => void; onOpenFile: (path: string) => void }) {
   // Another page can ask for a subtab once (the Agy page opens Your content).
@@ -96,6 +97,43 @@ export function InterviewsHome({ jobs, allJobs, unreadRecordings, onRecordingsCh
   </section>;
 }
 
+const VERDICT_LABEL: Record<string, string> = { "likely-pass": "Likely pass", borderline: "Borderline", "not-yet": "Not yet" };
+const signed = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : "±"}${Math.abs(value).toFixed(1)}`;
+
+/**
+ * How your answers score over time (U134, #289): every reviewed real interview and mock, oldest first, with the
+ * average structure, specifics, and relevance; with four or more, how the latest three compare with the ones before.
+ */
+function ScoreTrend() {
+  const [inputs, setInputs] = useState<TrendInput[] | null>(null);
+  useEffect(() => {
+    const load = () => void Promise.all([
+      FEATURES.mockInterview ? Promise.all([window.sensei.mock.list(), window.sensei.mock.reviews()]) : Promise.resolve(null),
+      FEATURES.contentRefresh ? window.sensei.content.debriefReviews() : Promise.resolve({} as Awaited<ReturnType<typeof window.sensei.content.debriefReviews>>),
+    ]).then(([mock, real]) => {
+      const mocks: TrendInput[] = mock ? mock[0].flatMap((entry) => { const review = mock[1][entry.file]?.review; return review ? [{ reviewedAt: review.reviewedAt, source: "mock" as const, label: `${entry.session.company ?? "Mock"} · ${entry.session.roundLabel}`, answers: review.answers, verdict: review.overall.verdict }] : []; }) : [];
+      const reals: TrendInput[] = Object.entries(real).flatMap(([path, entry]) => entry.review ? [{ reviewedAt: entry.review.reviewedAt, source: "real" as const, label: (path.split("/").pop() ?? path).replace(/\.[^.]+$/, ""), answers: entry.review.answers, verdict: entry.review.overall?.verdict ?? null }] : []);
+      setInputs([...mocks, ...reals]);
+    }).catch(() => setInputs([]));
+    load();
+    const offMock = FEATURES.mockInterview ? window.sensei.mock.onChanged(load) : () => undefined;
+    const offReal = FEATURES.contentRefresh ? window.sensei.content.onDebriefReviewsChanged(load) : () => undefined;
+    return () => { offMock(); offReal(); };
+  }, []);
+  const { rows, change } = useMemo(() => reviewTrend(inputs ?? []), [inputs]);
+  if (!rows.length) return null;
+  return <Section id="learn-scores" title="How your answers score" count={rows.length} defaultOpen={true}>
+    {change && <p className="learn-note">Your latest {change.recent} against the {change.earlier} before: structure {signed(change.structure)}, specifics {signed(change.specifics)}, relevance {signed(change.relevance)}.</p>}
+    <div className="score-trend-wrap"><table className="learn-table score-trend"><thead><tr><th>Date</th><th>Interview</th><th>Structure</th><th>Specifics</th><th>Relevance</th><th>Score</th><th>Verdict</th></tr></thead>
+      <tbody>{rows.map((row) => <tr key={`${row.source}${row.reviewedAt}${row.label}`}>
+        <td className="tabular">{new Date(row.reviewedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</td>
+        <td><span className="score-trend-label">{row.label}</span><small>{row.source === "real" ? "Real interview" : "Mock"} · {plural(row.answers, "answer")}</small></td>
+        <td className="tabular">{row.structure.toFixed(1)}</td><td className="tabular">{row.specifics.toFixed(1)}</td><td className="tabular">{row.relevance.toFixed(1)}</td>
+        <td className="tabular"><strong>{row.score.toFixed(1)}</strong></td><td>{row.verdict ? VERDICT_LABEL[row.verdict] ?? row.verdict : "—"}</td>
+      </tr>)}</tbody></table></div>
+  </Section>;
+}
+
 /**
  * What the search so far says: how far applications got, whether fit predicted interviews, the questions asked most
  * (role memory), delivery fixes, and which stories the prep used most. Computed from the workspace; nothing is saved.
@@ -124,6 +162,7 @@ function LearningsView({ jobs, overviews, onOpenFile }: { jobs: JobFolderSummary
   const recruiterQuestions = section(texts.memory, /^##\s*recruiter/i);
   const managerQuestions = section(texts.memory, /hiring manager/i);
   return <div className="learnings">
+    <ScoreTrend />
     {learn.unrecorded > 0 && <p className="learn-note" role="status">{plural(learn.unrecorded, "job")} with interview prep {learn.unrecorded === 1 ? "has" : "have"} no recorded interviews yet, so {learn.unrecorded === 1 ? "it isn't" : "they aren't"} counted below. Record them in each job's "What happened?" (Jobs ⋯ → Data health lists them).</p>}
     <Section id="learn-1" title="How far applications got" defaultOpen={true}>
       <dl className="learn-stats">

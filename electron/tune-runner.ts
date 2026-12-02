@@ -3,6 +3,8 @@
 // applies only what the user picks, with a backup, Undo, and history for anything replaced or archived.
 // `.agents/workflows/jobsensei-tune.md` owns what Agy may suggest; this file owns what the app accepts and how it lands.
 import { createHash } from "node:crypto";
+import { readDebriefReview, reviewIsCurrent } from "./debrief-review";
+import { answerScore } from "../src/shared/mock-review";
 import { copyFile, mkdir, readFile, readdir, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { waitingToImport } from "../src/shared/recordings";
@@ -116,6 +118,8 @@ export async function startTune(workspacePath: string, area: TuneArea, options: 
   const version = layoutVersion(root);
   const disk = (path: string) => `\`${toDisk(path, version)}\``;
   const targets = await areaTargets(root, area);
+  // Reviews the app already made of these recordings (U134, #289): Learn builds on their scores and fixes.
+  const reviewed = area === "interviews" ? await reviewNotes(root, paths, disk) : [];
   const brief = [
     `# Tune: ${TUNE_LABELS[area]}`,
     "",
@@ -127,6 +131,7 @@ export async function startTune(workspacePath: string, area: TuneArea, options: 
     "Content you may suggest changes to (read it; never edit it):",
     ...targets.map((path) => `- ${disk(path)}`),
     ...(area === "interviews" ? ["", "What to take from recordings: steps 1–2, 6, and 7 of `.agents/workflows/jobsensei-interview-review.md` (question patterns, interview voice, interview stories; no logistics)."] : []),
+    ...(reviewed.length ? ["", "Reviews already made of some of these files (use their scores and fixes rather than judging the answers again; delivery-fix statuses in interview voice should follow them):", ...reviewed] : []),
     ...(area === "interviews" && options.practiceStories === false ? ["", "Practice interviews are not evidence for me (my setting): from practice interviews, suggest only interview voice and question patterns, no interview-story rows."] : []),
     "",
     `Write your suggestions to \`${tuneSuggestionsFile(area)}\`, then stop.`,
@@ -136,6 +141,19 @@ export async function startTune(workspacePath: string, area: TuneArea, options: 
   await writeTextAtomic(workspaceFile(root, briefFile(area)), `${brief}\n`);
   await writeJsonAtomic(workspaceFile(root, runFile(area)), { area, startedAt: (options.now ?? new Date()).toISOString(), sources } satisfies Run);
   return { prompt: `Tune my ${TUNE_LABELS[area]}: read ${briefFile(area)} first, then follow it.`, sources: paths };
+}
+
+/** One line per listed recording that has a current debrief review: its verdict, score, top fixes, and weakest answers. */
+async function reviewNotes(root: string, paths: string[], disk: (path: string) => string): Promise<string[]> {
+  const out: string[] = [];
+  for (const path of paths) {
+    if (!(await reviewIsCurrent(root, path).catch(() => false))) continue;
+    const review = await readDebriefReview(root, path);
+    if (!review?.overall) continue;
+    const weak = review.answers.filter((answer) => answerScore(answer) < 3).map((answer) => `"${answer.question}" ${answerScore(answer).toFixed(1)}`);
+    out.push(`- ${disk(path)}: ${review.overall.verdict}${review.answers.length ? `, ${review.score.toFixed(1)} of 5` : ""}; fixes: ${review.overall.topFixes.join("; ")}${weak.length ? `; weakest: ${weak.join(", ")}` : ""}`);
+  }
+  return out;
 }
 
 // ---- Collect: check Agy's suggestions and bank them -----------------------------------------------------------
