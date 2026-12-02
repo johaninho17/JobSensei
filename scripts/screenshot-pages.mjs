@@ -29,9 +29,11 @@ try {
     await page.locator(".app-sidebar button", { hasText: name.startsWith("Job") && name !== "Job Search" ? "Jobs" : name }).first().click();
     await page.waitForTimeout(700);
     if (name === "Job" || name === "Job posting" || name === "Job resume" || name === "Job checks") { await page.locator(".job-card").first().click(); await page.waitForTimeout(800); }
-    if (name === "Job posting") { await page.getByRole("tab", { name: "Posting" }).first().click(); await page.waitForTimeout(800); }
+    // The documents sit in one dropdown tab (#222): open it, then pick the document.
+    const pickDoc = async (label) => { await page.locator("#job-tab-application").click(); await page.waitForTimeout(300); await page.getByRole("menuitem", { name: label, exact: true }).first().click(); await page.waitForTimeout(800); };
+    if (name === "Job posting") await pickDoc("Posting");
     if (name === "Job checks") { await page.locator(".check-chip").first().click(); await page.waitForTimeout(800); await page.locator(".check-group > summary").first().click().catch(() => undefined); await page.waitForTimeout(300); }
-    if (name === "Job resume") { await page.getByRole("tab", { name: "Resume", exact: true }).first().click(); await page.waitForTimeout(800); }
+    if (name === "Job resume") await pickDoc("Resume");
   };
   const toggle = page.locator(".topbar-toggle");
   const panelOpen = async () => (await toggle.getAttribute("aria-pressed")) === "true";
@@ -51,7 +53,14 @@ try {
       await togglePanel();
       await page.screenshot({ path: join(out, `${slug}-${theme}-${label}-agy.png`), fullPage: false });
       const overflow = await page.evaluate(() => { const pane = document.querySelector(".viewer-panel"); return pane ? pane.scrollWidth > pane.clientWidth + 1 : false; });
-      console.log(`${name} ${theme} ${label}: ${overflow ? "SIDE SCROLL" : "no side scroll"} with the Agy panel open`);
+      // Name what sticks out, so a side scroll can be fixed at its cause.
+      const culprits = overflow ? await page.evaluate(() => {
+        const pane = document.querySelector(".viewer-panel");
+        const edge = pane.getBoundingClientRect().right;
+        return [...pane.querySelectorAll("*")].filter((node) => node.getBoundingClientRect().right > edge + 1 && node.getBoundingClientRect().width > 0)
+          .map((node) => `${node.tagName.toLowerCase()}${node.className && typeof node.className === "string" ? `.${node.className.trim().split(/\s+/).join(".")}` : ""}`).slice(0, 4);
+      }) : [];
+      console.log(`${name} ${theme} ${label}: ${overflow ? "SIDE SCROLL" : "no side scroll"} with the Agy panel open${culprits.length ? ` (${culprits.join(", ")})` : ""}`);
       await togglePanel();
     }
   }

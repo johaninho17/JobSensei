@@ -1495,3 +1495,16 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .check-lines li { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--fs-13); }
 .check-group li small { font-size: var(--fs-13); }
 .check-group li small { color: var(--risk); }
+
+/* Side scroll at narrow widths (#291): Chromium keeps a closed <details> laid out, so a hidden popup still widened
+   the page; closed popups take no space. The job tab row wraps instead of running past the column. */
+.info-tip:not([open]) > .info-tip-body, .jobs-more:not([open]) > .jobs-more-menu { display: none; }
+.workspace-tabs-row .workspace-tabs { flex-wrap: wrap; row-gap: 0; }
+.subtabs-list { flex-wrap: wrap; row-gap: 0; }
+/* Documents inside the app (posting, evaluation, prep): headings sized like the app's, not a print page (#301). */
+.doc-inline .markdown-document h1 { margin-top: 0; font-size: var(--fs-22); letter-spacing: -.01em; }
+.doc-inline .markdown-document h2 { margin-top: var(--space-4); font-size: var(--fs-18); }
+.doc-inline .markdown-document h3 { margin-top: var(--space-3); font-size: var(--fs-15); }
+.doc-inline .markdown-document > div:last-child { font-size: var(--fs-15); line-height: 1.6; }
+/* Setup rows: the state tag takes only its own width, so the step name sits next to it (#301). */
+.setup-row { grid-template-columns: max-content minmax(0, 1fr) auto; }
