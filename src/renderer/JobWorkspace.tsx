@@ -17,6 +17,7 @@ import { TagEditor } from "./JobOrganize";
 import { type JobWorkspaceTab, TrackerPill, displayJobName, fileNodes, findNode, formatJobDate, formatRelativeDate, messageOf, plural, toast } from "./app-shared";
 import { DocumentView, PdfTextSizeSelect, documentsChanged, pdfsCreated, saveDocumentPdf, usePdfFreshness } from "./Documents";
 import { askConfirm } from "./confirm";
+import { CATEGORY_LABELS, CLASSIFICATION_LABELS, type EvaluationView } from "../shared/evaluation";
 
 function TrackerPanel({ job, onUpdate }: { job: JobFolderSummary; onUpdate: (update: JobTrackerUpdate) => Promise<void> }) {
   const tracker = job.tracker;
@@ -175,7 +176,7 @@ export function JobWorkspaceDashboard({ onOpenJobs, job, status, applicationLoad
         {appView === "resume" && <WithPosting on={split} postingPath={postingPath}><FramingLines jobId={job.id} artifact="resume" onReverted={() => setDocVersion((value) => value + 1)} /><DocInline key={docVersion} path={resumeMarkdown?.relativePath ?? null} label="resume" /></WithPosting>}
         {appView === "letter" && (letterSkipped ? <p className="muted doc-skipped">No cover letter: {letterSkipped}</p> : <WithPosting on={split} postingPath={postingPath}><FramingLines jobId={job.id} artifact="cover-letter" onReverted={() => undefined} /><DocInline path={coverLetterMarkdown?.relativePath ?? null} label="cover letter" /></WithPosting>)}
         {FEATURES.applicationQuestions && appView === "questions" && <QuestionsPanel jobId={job.id} />}
-        {appView === "evaluation" && <WithPosting on={split} postingPath={postingPath}><DocInline path={evaluation?.relativePath ?? null} label="evaluation" /></WithPosting>}
+        {appView === "evaluation" && <WithPosting on={split} postingPath={postingPath}>{status?.evaluation ? <EvaluationPanel view={status.evaluation} /> : <DocInline path={evaluation?.relativePath ?? null} label="evaluation" />}</WithPosting>}
         {appView === "posting" && <DocInline path={jobDescription?.relativePath ?? null} label="job posting" />}
         {appView === "checks" && <div className="dashboard-stack"><ApplicationHealth job={job} files={applicationFiles} status={status} loading={applicationLoading} onStatus={onStatus} /></div>}
       </div>
@@ -512,6 +513,40 @@ export function PostingPane({ path }: { path: string }) {
  * A document shown in place, with the full document view: read it, or press Edit Markdown to change it right here.
  * The file is reread each time the subtab opens, and a save updates the view, so it never shows stale text.
  */
+const MATCH_TONE: Record<string, string> = { direct: "met", strong_transferable: "met", adjacent_transferable: "learnable", unclear: "learnable", gap: "gap" };
+const MUST_LABEL: Record<string, string> = { met: "Met", learnable: "To learn", blocker: "Blocker" };
+const gateLine = (gate: string) => gate.startsWith("manual review") ? "Has a blocker" : gate === "accepted" ? "At or above your bar" : "Below your bar";
+
+/**
+ * The fit evaluation drawn from data (#306): the score, Agy's three lines when it wrote them, and one row per
+ * requirement and must-have. No document sheet (U140); evaluation.md is for export only.
+ */
+function EvaluationPanel({ view }: { view: EvaluationView }) {
+  const lines = ([["Strength", view.topStrength], ["Main gap", view.mainGap], ["Recommendation", view.recommendation]] as const).filter(([, text]) => text);
+  return <div className="eval">
+    <section className="overview-panel eval-head">
+      <p className="eval-score"><strong className="tabular">{view.score.toFixed(1)}</strong><span className="muted"> / 5</span></p>
+      <p className="eval-meta">{view.confidence[0]!.toUpperCase()}{view.confidence.slice(1)} confidence · {gateLine(view.gateStatus)}{view.learnablePenalty > 0 ? ` · −${view.learnablePenalty.toFixed(2)} for things to learn` : ""}</p>
+      {lines.length > 0 && <dl className="eval-lines">{lines.map(([label, text]) => <div key={label}><dt>{label}</dt><dd>{text}</dd></div>)}</dl>}
+    </section>
+    <section className="overview-panel">
+      <h2>Requirements</h2>
+      <ul className="eval-rows">{view.requirements.map((row, index) => <li key={`${index}-${row.requirement}`}>
+        <span className="eval-req">{row.requirement}</span>
+        <span className="eval-area muted">{CATEGORY_LABELS[row.category] ?? row.category} · <span className="tabular">{row.weight}%</span></span>
+        <span className={`eval-chip is-${MATCH_TONE[row.classification] ?? "gap"}`} title={row.hasEvidence ? "Backed by your records" : "No record cited"}>{CLASSIFICATION_LABELS[row.classification] ?? row.classification}</span>
+      </li>)}</ul>
+    </section>
+    {view.mustHaves.length > 0 && <section className="overview-panel">
+      <h2>Must-haves</h2>
+      <ul className="eval-rows">{view.mustHaves.map((row, index) => <li key={`${index}-${row.requirement}`}>
+        <span className="eval-req">{row.requirement}{row.note && <span className="eval-note muted">{row.note}</span>}</span>
+        <span className={`eval-chip is-${row.status === "blocker" ? "gap" : row.status}`}>{MUST_LABEL[row.status]}</span>
+      </li>)}</ul>
+    </section>}
+  </div>;
+}
+
 export function DocInline({ path, label }: { path: string | null; label: string }) {
   const [preview, setPreview] = useState<FilePreview | null>(null);
   const [failed, setFailed] = useState(false);

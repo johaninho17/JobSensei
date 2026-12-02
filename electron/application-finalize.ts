@@ -29,6 +29,7 @@ import {
 import { pruneUnsupportedSkills } from "./application-artifacts";
 import { changedSnapshotSources } from "./evidence-snapshot";
 import { mergeEvaluationAudit } from "./evaluation-audit";
+import { evaluationMarkdownFromAgy } from "../src/shared/evaluation";
 import { fitSettingsOf, gateStatusFor, normalizeEvaluationScore, scoreEvaluation } from "./fit-scoring";
 import { validateJobApplication } from "./application-validation";
 import { writeJsonAtomic, writeTextAtomic, readTextFile } from "./persistence";
@@ -147,6 +148,13 @@ export function pruneBundleSkills(bundle: ExpandedApplicationBundle, snapshot: E
   return { ...bundle, warnings: [...bundle.warnings, `Removed skills no evidence supports: ${removed.join(", ")}.`], resume: { ...bundle.resume, skillsLines } };
 }
 
+/** The bundle's evaluation as the scorer's table: from `evaluation` (#306), or a pre-#306 bundle's markdown. */
+function bundleEvaluationMarkdown(bundle: Pick<ApplicationBundle, "evaluation" | "evaluationMarkdown">): string {
+  if (bundle.evaluation) return evaluationMarkdownFromAgy(bundle.evaluation);
+  if (bundle.evaluationMarkdown) return bundle.evaluationMarkdown;
+  throw new Error(`${FIX_DRAFT} the bundle has no \`evaluation\`. Add it as the pipeline skill's Evaluation section describes.`);
+}
+
 function materializeBundle(
   bundle: ExpandedApplicationBundle,
   snapshot: EvidenceSnapshot,
@@ -218,7 +226,7 @@ function materializeBundle(
     }));
   const resumeName = publicResumeName(artifactPrefix, company);
   return {
-    evaluationMarkdown: bundle.evaluationMarkdown,
+    evaluationMarkdown: bundleEvaluationMarkdown(bundle),
     draft: applicationDraftSchema.parse({
       schemaVersion: 1,
       applicationRunId: bundle.applicationRunId,

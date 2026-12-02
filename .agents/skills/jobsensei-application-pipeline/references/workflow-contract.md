@@ -44,7 +44,7 @@ Within the one generation pass, select five or six requirements and prioritize t
 
 Write public content in direct, plain professional language suited to the candidate's field. Resume bullets use an accurate action and concrete tool or mechanism; include purpose or result only when evidence states it. When AI is central to the JD, supported AI/agent/ML evidence must appear in experience rather than only Skills, without upgrading integration or testing into model ownership. Skills use plain categories and concrete technologies. Cover letters stay candidate-first and chronological without buzzword chains, repeated model scaffolds, or keyword inventories.
 
-The evaluation is the `### Requirement Scoring` table defined in the pipeline skill's Evaluation Table section (one row per posting requirement, `req:N`). The app owns everything else: the posting's wording, weights, credit values, the Must-Have table, the evidence check, core caps, score, confidence, and gate. Model-written totals are not authoritative.
+The evaluation is the bundle's `evaluation` object defined in the pipeline skill's Evaluation section (one rating per posting requirement, `req:N`). The app owns everything else: the posting's wording, weights, credit values, the Must-Have table, the evidence check, core caps, score, confidence, and gate. Model-written totals are not authoritative.
 
 Current means explicitly ongoing (`isOngoing: true`). Completed current-year evidence is recent and cannot support continuing-language claims. Career stages come from dated evidence rather than the JD. Secondary-resume text may locate historical context, but only selected structured evidence or LinkedIn may substantiate public claims and score credit.
 
