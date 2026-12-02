@@ -222,7 +222,7 @@ export function InterviewView({ job, overview, loading, initialRoundId, standalo
         <section className="iv-section"><h3>Ready for this round</h3><ul className="iv-checklist">{checklist.map(([label, done]) => <li key={label} className={done ? "is-done" : ""}><span aria-hidden="true">{done ? "✓" : "○"}</span>{label}<span className="sr-only">{done ? " (done)" : " (not yet)"}</span></li>)}</ul></section>
       </div>}
 
-      {view === "research" && (data.research ? <ResearchPanels research={data.research} /> : files.research ? <section className="iv-research" aria-label="Company research">
+      {view === "research" && (data.research ? <ResearchPanels jobId={job.id} research={data.research} /> : files.research ? <section className="iv-research" aria-label="Company research">
       {researchSections.length > 1 && <nav className="iv-research-index" aria-label="Research sections"><ol>{researchSections.map((section, index) => <li key={section.title}><a href={`#iv-research-${index}`} onClick={(event) => { event.preventDefault(); document.getElementById(`iv-research-${index}`)?.scrollIntoView({ block: "start" }); }}>{section.title}</a></li>)}</ol></nav>}
       <div className="iv-research-body">{researchSections.map((section, index) => <section key={section.title} id={`iv-research-${index}`} className="iv-section"><h3>{section.title}</h3><div className="iv-markdown" dangerouslySetInnerHTML={{ __html: markdownHtml(section.body, [], { readable: true }) }} /></section>)}</div>
       </section> : <p className="iv-empty">No company research yet. Use Update research to ask Agy for it.</p>)}
@@ -360,7 +360,7 @@ function RoundDebrief({ job, round, debrief, onOpenFile }: { job: JobFolderSumma
     catch (reason) { setProblem(errorText(reason)); }
   }
   return <section className="iv-debrief" aria-label="Debrief this round">
-    {debrief ? <DebriefPanels debrief={debrief} /> : ["completed", "debriefed"].includes(round.status) && <p className="muted">{round.status === "debriefed" ? "This round is debriefed." : "This round is done."}</p>}
+    {debrief ? <DebriefPanels jobId={job.id} roundId={round.id} debrief={debrief} /> : ["completed", "debriefed"].includes(round.status) && <p className="muted">{round.status === "debriefed" ? "This round is debriefed." : "This round is done."}</p>}
     <textarea className="debrief-paste" rows={6} value={text} onChange={(event) => setText(event.target.value)} placeholder={`Notes or a transcript from the ${round.label.toLowerCase()}`} aria-label="Debrief notes" />
     <div className="context-add-actions">
       <button className="btn-primary" disabled={!text.trim()} onClick={() => void addNotes()}>Save debrief</button>

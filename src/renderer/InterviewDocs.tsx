@@ -2,6 +2,7 @@
 // rows, and real tables, never a document sheet and never Markdown parsed by heading. The round page falls back to
 // the Markdown only when the user edited a file by hand (electron/interview-render.ts `interviewDocData`).
 import type { DebriefAnalysis, Prep, Research } from "../shared/interview-docs";
+import { EditableLine, useFieldEdits } from "./EditableLine";
 
 type Fact = Research["roleDecoded"][number];
 
@@ -20,7 +21,8 @@ function Facts({ title, facts }: { title: string; facts: Fact[] }) {
 
 const FIT_LABEL: Record<Research["requirementMatch"][number]["fit"], string> = { met: "Met", learnable: "To learn", gap: "Gap" };
 
-export function ResearchPanels({ research }: { research: Research }) {
+export function ResearchPanels({ jobId, research }: { jobId: string; research: Research }) {
+  const { edits, save } = useFieldEdits(jobId);
   return <div className="ivd">
     <Facts title="The role, decoded" facts={research.roleDecoded} />
     <section className="overview-panel ivd-panel">
@@ -33,7 +35,7 @@ export function ResearchPanels({ research }: { research: Research }) {
     </section>
     <section className="overview-panel ivd-panel">
       <h2>Pay</h2>
-      <p className="ivd-text">{research.pay}</p>
+      <p className="ivd-text"><EditableLine label="Pay" fieldKey="research.pay" agy={research.pay} edits={edits} onSave={save} /></p>
     </section>
     {research.wordsToKnow.length > 0 && <section className="overview-panel ivd-panel">
       <h2>Words to know</h2>
@@ -41,7 +43,7 @@ export function ResearchPanels({ research }: { research: Research }) {
     </section>}
     <Facts title="What they sell" facts={research.whatTheySell} />
     <Facts title="Recent news" facts={research.recentNews} />
-    {research.competitors && <section className="overview-panel ivd-panel"><h2>Competitors</h2><p className="ivd-text">{research.competitors}</p></section>}
+    <section className="overview-panel ivd-panel"><h2>Competitors</h2><p className="ivd-text"><EditableLine label="Competitors" fieldKey="research.competitors" agy={research.competitors} edits={edits} onSave={save} multiline /></p></section>
     <Facts title="Their interview process" facts={research.interviewProcess} />
   </div>;
 }
@@ -68,7 +70,8 @@ export function PrepPanels({ prep }: { prep: Prep }) {
 
 /** A round's debrief (#308): what was asked, what the prep missed, signals, and what changes next. Scores and stories
  * live in each recording's review, shown below these panels. */
-export function DebriefPanels({ debrief }: { debrief: DebriefAnalysis }) {
+export function DebriefPanels({ jobId, roundId, debrief }: { jobId: string; roundId: string; debrief: DebriefAnalysis }) {
+  const { edits, save } = useFieldEdits(jobId);
   const missed = debrief.questionsAsked.filter((asked) => !asked.inPrep).length;
   return <div className="ivd">
     {debrief.questionsAsked.length > 0 && <section className="overview-panel ivd-panel">
@@ -80,11 +83,11 @@ export function DebriefPanels({ debrief }: { debrief: DebriefAnalysis }) {
       </li>)}</ul>
     </section>}
     {debrief.interviewerSignals.length > 0 && <section className="overview-panel ivd-panel"><h2>What they signalled</h2><ul className="ivd-list">{debrief.interviewerSignals.map((signal) => <li key={signal}>{signal}</li>)}</ul></section>}
-    {(debrief.nextSteps || debrief.reportedRounds.length > 0) && <section className="overview-panel ivd-panel">
+    <section className="overview-panel ivd-panel">
       <h2>Next steps</h2>
-      {debrief.nextSteps && <p className="ivd-text">{debrief.nextSteps}</p>}
+      <p className="ivd-text"><EditableLine label="Next steps" fieldKey={`debrief.${roundId}.nextSteps`} agy={debrief.nextSteps} edits={edits} onSave={save} multiline /></p>
       {debrief.reportedRounds.length > 0 && <ul className="ivd-list">{debrief.reportedRounds.map((round) => <li key={round.label}>{[round.label, round.interviewer, round.format].filter(Boolean).join(" · ")}</li>)}</ul>}
-    </section>}
+    </section>
     {debrief.nextRoundChanges.length > 0 && <section className="overview-panel ivd-panel"><h2>For the next round</h2><ul className="ivd-list">{debrief.nextRoundChanges.map((change) => <li key={change}>{change}</li>)}</ul></section>}
   </div>;
 }

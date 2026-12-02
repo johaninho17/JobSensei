@@ -1602,6 +1602,8 @@ export interface SenseiApi {
     getOverrides(jobId: string): Promise<JobOverrides>;
     /** Saves Edit details; returns the job as shown after the change. A blank field goes back to the posting's value. */
     saveOverrides(jobId: string, input: JobOverridesInput): Promise<JobFolderSummary>;
+    fieldEdits(jobId: string): Promise<import("./field-edits").FieldEdits>;
+    saveFieldEdit(jobId: string, key: string, text: string | null): Promise<import("./field-edits").FieldEdits>;
     /** Saves a pasted JD where `jd:fetch` stages links; Agy then gets one short prompt. */
     /** Saves CSV text to a file the user picks; returns its path, or null when cancelled. */
     exportCsv(csv: string): Promise<string | null>;

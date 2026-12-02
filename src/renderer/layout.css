@@ -1528,3 +1528,14 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .ivd-table th, .ivd-table td { padding: var(--space-2); border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 .ivd-table th { color: var(--muted); font-weight: 600; }
 @media (max-width: 720px) { .ivd-terms > div { grid-template-columns: 1fr; gap: 2px; } }
+
+/* A line the user fills or corrects in place (#309, src/renderer/EditableLine.tsx). */
+.edit-line { display: inline-flex; align-items: baseline; gap: var(--space-2); }
+.edit-line-pencil { padding: 0 var(--space-1); border: 0; color: var(--muted); background: none; opacity: 0; transition: opacity 0.12s; }
+.edit-line:hover .edit-line-pencil, .edit-line-pencil:focus-visible { opacity: 1; }
+.edit-line-pencil:hover { color: var(--ink); }
+.edit-line-add { padding: 0; border: 0; color: var(--muted); background: none; font: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
+.edit-line-add:hover { color: var(--accent); }
+.edit-line.is-editing { display: grid; gap: var(--space-2); width: 100%; }
+.edit-line-input { width: 100%; padding: var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-s); color: var(--ink); background: var(--raised); font: inherit; }
+.edit-line-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
