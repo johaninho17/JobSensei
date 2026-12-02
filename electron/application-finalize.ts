@@ -9,7 +9,6 @@ import {
   applicationEvidenceSchema,
   applicationRunSchema,
   applicationValidationReportSchema,
-  contextManifestSchema,
   evidenceSnapshotSchema,
   type ApplicationValidationReport,
   type ApplicationBundle,
@@ -28,7 +27,7 @@ import {
   roleOccurrence,
 } from "./canonical-resume";
 import { pruneUnsupportedSkills } from "./application-artifacts";
-import { currentManifestHash } from "./context-manifest-hash";
+import { changedSnapshotSources } from "./evidence-snapshot";
 import { mergeEvaluationAudit } from "./evaluation-audit";
 import { fitSettingsOf, gateStatusFor, normalizeEvaluationScore, scoreEvaluation } from "./fit-scoring";
 import { validateJobApplication } from "./application-validation";
@@ -312,10 +311,9 @@ async function finalizeApplicationUnchecked(workspacePath: string, jobId: string
   const workspace = resolve(workspacePath);
   const jobPath = assertInsideWorkspace(workspace, join(workspace, "jobs", jobId));
   const statePath = assertInsideWorkspace(jobPath, join(jobPath, ".sensei"));
-  const [run, snapshot, manifest, applicationContext, bundle] = await Promise.all([
+  const [run, snapshot, applicationContext, bundle] = await Promise.all([
     readJson(join(statePath, "application_run.json"), ".sensei/application_run.json", applicationRunSchema),
     readJson(join(statePath, "evidence_snapshot.json"), ".sensei/evidence_snapshot.json", evidenceSnapshotSchema),
-    readJson(join(workspace, ".sensei", "active-context.json"), "data/.sensei/active-context.json", contextManifestSchema),
     readFile(join(statePath, "application_context.json"), "utf8")
       .then((value) => applicationContextSchema.parse(JSON.parse(value)))
       .catch(() => null),
@@ -357,8 +355,11 @@ async function finalizeApplicationUnchecked(workspacePath: string, jobId: string
     || run.canonicalBaselineId !== snapshot.canonicalResume.baselineId) {
     throw new Error("The application draft does not identify the pinned canonical resume baseline.");
   }
-  if (snapshot.manifestHash !== currentManifestHash(manifest, snapshot.manifestHash)) {
-    throw new Error("The active context changed after the application snapshot. Begin a fresh run.");
+  // Stale only when a file the draft read changed (U135): the selection being rewritten (an app restart, Agy starting)
+  // is not a change to the evidence.
+  const changedSources = await changedSnapshotSources(workspace, snapshot);
+  if (changedSources.length) {
+    throw new Error(`${STOP_RUN} ${changedSources.slice(0, 3).join(", ")}${changedSources.length > 3 ? ` and ${changedSources.length - 3} more` : ""} changed after this draft started, so it may use old text. Use Draft application on this job in the app for a new run.`);
   }
   if (evidence.applicationRunId !== run.runId
     || evidence.evidenceSnapshotId !== snapshot.snapshotId

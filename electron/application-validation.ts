@@ -37,6 +37,7 @@ import {
   ClaimValidationError,
 } from "./application-artifacts";
 import { currentManifestHash } from "./context-manifest-hash";
+import { changedSnapshotSources } from "./evidence-snapshot";
 import { writeJsonAtomic, readTextFile } from "./persistence";
 import { assertInsideWorkspace } from "./workspace";
 import { fitSettingsOf, normalizeEvidenceClassifications, scoreEvaluation } from "./fit-scoring";
@@ -54,6 +55,8 @@ interface LoadedApplication {
   evidence: ApplicationEvidence | null;
   evidenceUnreadable: boolean;
   manifestHash: string | null;
+  /** Files the snapshot read that changed or are gone since (U135; electron/evidence-snapshot.ts owns the rule). */
+  changedSources: string[];
   evaluationMarkdown: string | null;
   resumeName: string | null;
   resumeMarkdown: string | null;
@@ -353,7 +356,7 @@ export async function getJobApplicationStatus(workspacePath: string, jobId: stri
       loaded.snapshot,
     ).recent;
   }
-  const manifestCurrent = Boolean(loaded.snapshot && loaded.manifestHash === loaded.snapshot.manifestHash);
+  const manifestCurrent = Boolean(loaded.snapshot && !loaded.changedSources.length);
   const snapshotConsistent = Boolean(loaded.run && loaded.snapshot
     && loaded.run.snapshotId === loaded.snapshot.snapshotId
     && loaded.run.manifestHash === loaded.snapshot.manifestHash);
@@ -435,8 +438,8 @@ function validateRunIntegrity(loaded: LoadedApplication, issues: ValidationIssue
       });
     }
   }
-  if (loaded.snapshot && loaded.manifestHash && loaded.snapshot.manifestHash !== loaded.manifestHash) {
-    issues.push(issue("MANIFEST_STALE", "data/.sensei/active-context.json", "manifestHash", "Selected context changed after the snapshot.", "Stop and leave the drafts pending review.", "error"));
+  if (loaded.snapshot && loaded.changedSources.length) {
+    issues.push(issue("MANIFEST_STALE", loaded.changedSources[0]!, "sha256", `${loaded.changedSources.join(", ")} changed after this draft started.`, "Ask Agy to draft this job again for a new run; leave these drafts pending review.", "error"));
   }
 }
 
@@ -947,6 +950,7 @@ async function loadApplication(workspacePath: string, jobId: string): Promise<Lo
     evidence: evidenceResult.value,
     evidenceUnreadable: evidenceResult.exists && !evidenceResult.value,
     manifestHash: manifest ? currentManifestHash(manifest, snapshot?.manifestHash) : null,
+    changedSources: snapshot ? await changedSnapshotSources(workspace, snapshot) : [],
     evaluationMarkdown: await readOptionalText(join(jobPath, "evaluation.md")),
     resumeName,
     resumeMarkdown: resumeName ? await readOptionalText(join(jobPath, resumeName)) : null,

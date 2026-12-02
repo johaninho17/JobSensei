@@ -43,7 +43,7 @@ import { readJobOverrides, saveJobOverrides } from "./job-overrides";
 import type { JobOverridesInput } from "../src/shared/job-overrides";
 import { capWorkspaceNpmCache, initializeWorkspace, syncWorkspaceAgentFiles, type AgentSyncReport } from "./workspace-init";
 import { TerminalSession, appRoot as terminalAppRoot, resolveAgyExecutable } from "./terminal";
-import { buildContextManifest, contextSources, readActiveContextManifest } from "./context";
+import { buildContextManifest, contextSources, readActiveContextManifest, refreshActiveContextManifest } from "./context";
 import { exportMarkdownPdf } from "./pdf-export";
 import { invalidateSearchIndex, searchWorkspace } from "./search";
 import { getJobApplicationStatus, validateJobApplication } from "./application-validation";
@@ -531,7 +531,8 @@ async function startAgyTerminal(requestedCwd?: string): Promise<{ cwd: string; a
   const cwd = requestedCwd && requestedCwd !== "." ? resolve(workspace, requestedCwd) : workspace;
   logAgentSync(await syncWorkspaceAgentFiles(workspace).catch((error) => { console.error("Agy skill sync failed:", error); return null; }));
   if (await capWorkspaceNpmCache(workspace).catch(() => false)) console.info("Agy npm cache passed its size limit and was cleared.");
-  const manifest = await buildContextManifest(workspace, {}, await settingsStore.get());
+  // Keep the user's file selection; only file versions refresh (U135).
+  const manifest = await refreshActiveContextManifest(workspace, await settingsStore.get());
   // Agy runs with an app-owned home whose rules keep its file tools inside the workspace.
   let homeError: string | null = null;
   const agyHome = await prepareAgyHome(app.getPath("userData"), workspace, [], { appRoot: terminalAppRoot(), runtimePath: process.execPath }, agyHomeName)

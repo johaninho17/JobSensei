@@ -57,6 +57,25 @@ function sha256(value: string | Buffer): string {
   return createHash("sha256").update(value).digest("hex");
 }
 
+/**
+ * The files a snapshot read whose content changed, or that are gone, since it was taken (U135, #295). This is the one
+ * rule for "the draft's evidence is stale": finalize and the validator both use it. It compares each file's pinned
+ * sha256, so rewriting the selection (starting Agy, opening a job, a README beside the records) never counts; a
+ * career file, the posting, or a policy file edited mid-run does. Files added to the selection later don't make a
+ * draft stale either: the draft only used what it pinned.
+ */
+export async function changedSnapshotSources(workspacePath: string, snapshot: Pick<EvidenceSnapshot, "sourceFiles">): Promise<string[]> {
+  const workspace = resolve(workspacePath);
+  const empty = sha256("");
+  const changed: string[] = [];
+  for (const source of snapshot.sourceFiles) {
+    const content = await readFile(assertInsideWorkspace(workspace, join(workspace, source.path))).catch(() => null);
+    // The denylist and voice profile are read as empty when missing, so a still-missing one is unchanged.
+    if ((content ? sha256(content) : empty) !== source.sha256) changed.push(source.path);
+  }
+  return changed;
+}
+
 function parseTable(lineBlock: string): string[][] {
   const lines = lineBlock.split("\n").filter((line) => /^\s*\|.*\|\s*$/.test(line));
   if (lines.length < 3) return [];
