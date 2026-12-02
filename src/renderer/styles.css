@@ -135,6 +135,10 @@ html, body, #root { width: 100%; height: 100%; overflow: hidden}
 .challenge-mode span { color: var(--muted); text-transform: capitalize; font: var(--fs-12) var(--font-ui)}
 .challenge-notice { margin: 0 0 14px; padding: 10px 12px; border-left: 3px solid var(--leaf); color: var(--muted); background: var(--canvas); font: var(--fs-12)/1.55 var(--font-ui)}
 .challenge-notice strong { color: var(--ink)}
+.challenge-facts { display: grid; gap: 4px; margin: 0 0 14px}
+.challenge-facts div { display: grid; grid-template-columns: 110px 1fr; gap: 12px; font: var(--fs-13)/1.5 var(--font-ui)}
+.challenge-facts dt { color: var(--muted)}
+.challenge-facts dd { margin: 0; color: var(--ink)}
 .challenge-toolbar { position: sticky; top: -1px; z-index: 12; display: grid; gap: 9px; margin-bottom: 17px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: color-mix(in srgb, var(--raised) 97%, transparent); box-shadow: var(--shadow); backdrop-filter: blur(12px)}
 .challenge-filters { display: flex; flex-wrap: wrap; gap: 6px}
 .challenge-filters button, .challenge-stepper button, .challenge-reset { padding: 6px 8px; border: 1px solid var(--line); border-radius: 5px; color: var(--muted); background: transparent; cursor: pointer; font: var(--fs-12) var(--font-ui)}

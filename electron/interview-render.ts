@@ -1,13 +1,13 @@
 // Writes a round's Markdown from the JSON Agy writes (#113, ledger I22), run by `interview:check`:
 // `question_bank.json` → `question_bank.md`, `prep.json` → `prep.md`, and the job's `company_research.json` →
-// `company_research.md`. A Markdown file changed by hand since the app last wrote it is never replaced silently: the
+// `company_research.md`, and a round's `debrief_analysis.json` → `debrief_analysis.md` (#308). A Markdown file changed by hand since the app last wrote it is never replaced silently: the
 // new version waits in `interviews/.sensei/pending/<file>` until the user picks Replace or Keep mine on the round page.
 import { jobLock, withWriteLock } from "./write-lock";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, rename, rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import type { z } from "zod";
-import { PREP_JSON, RESEARCH_JSON, prepSchema, renderPrep, renderResearch, researchSchema, type Prep, type Research } from "../src/shared/interview-docs";
+import { DEBRIEF_JSON, PREP_JSON, RESEARCH_JSON, debriefAnalysisSchema, prepSchema, renderDebrief, renderPrep, renderResearch, researchSchema, type DebriefAnalysis, type Prep, type Research } from "../src/shared/interview-docs";
 import { QUESTION_BANK_JSON, questionBankProblems, questionBankSchema, renderQuestionBank, type QuestionBank } from "../src/shared/question-bank";
 import { assertInsideWorkspace } from "./layout";
 import { readJson, writeJsonAtomic, writeTextAtomic } from "./persistence";
@@ -24,12 +24,14 @@ export type RenderResult =
   | { kind: "pending"; markdown: string };
 
 /** The interview files the app writes from JSON. `key` is the Markdown path under `interviews/`. */
-export type RenderedDoc = "question_bank" | "prep" | "research";
+export type RenderedDoc = "question_bank" | "prep" | "research" | "debrief";
 const DOCS: Record<RenderedDoc, { json: (roundId: string) => string; key: (roundId: string) => string; schema: z.ZodTypeAny; render: (value: never, title: string) => string }> = {
   question_bank: { json: (round) => `${round}/${QUESTION_BANK_JSON}`, key: (round) => `${round}/question_bank.md`, schema: questionBankSchema, render: renderQuestionBank as (value: never, title: string) => string },
   prep: { json: (round) => `${round}/${PREP_JSON}`, key: (round) => `${round}/prep.md`, schema: prepSchema, render: renderPrep as (value: never, title: string) => string },
   research: { json: () => RESEARCH_JSON, key: () => "company_research.md", schema: researchSchema, render: renderResearch as (value: never, title: string) => string },
+  debrief: { json: (round) => `${round}/${DEBRIEF_JSON}`, key: (round) => `${round}/debrief_analysis.md`, schema: debriefAnalysisSchema, render: renderDebrief as (value: never, title: string) => string },
 };
+const ROUND_FILES = new Set(["question_bank.md", "prep.md", "debrief_analysis.md"]);
 
 function jobFolder(workspacePath: string, jobId: string): string {
   if (!SAFE_ID.test(jobId)) throw new Error("The job ID is invalid.");
@@ -77,7 +79,7 @@ export async function renderInterviewDoc(workspacePath: string, jobId: string, r
  * A file comes back only when its Markdown is still the one the app wrote from that JSON (or there is none) and no new
  * version waits; a file the user edited by hand returns null, so the page keeps showing their Markdown.
  */
-export async function interviewDocData(workspacePath: string, jobId: string, roundId: string): Promise<{ prep: Prep | null; research: Research | null; bank: QuestionBank | null }> {
+export async function interviewDocData(workspacePath: string, jobId: string, roundId: string): Promise<{ prep: Prep | null; research: Research | null; bank: QuestionBank | null; debrief: DebriefAnalysis | null }> {
   if (!SAFE_ID.test(roundId)) throw new Error("The round ID is invalid.");
   const job = jobFolder(workspacePath, jobId);
   const rendered = await readRendered(job);
@@ -91,8 +93,8 @@ export async function interviewDocData(workspacePath: string, jobId: string, rou
     if (current !== null && rendered[key] !== sha(current)) return null;
     try { const parsed = spec.schema.safeParse(JSON.parse(raw)); return parsed.success ? parsed.data : null; } catch { return null; }
   };
-  const [prep, research, bank] = await Promise.all([load("prep"), load("research"), load("question_bank")]);
-  return { prep: prep as Prep | null, research: research as Research | null, bank: bank as QuestionBank | null };
+  const [prep, research, bank, debrief] = await Promise.all([load("prep"), load("research"), load("question_bank"), load("debrief")]);
+  return { prep: prep as Prep | null, research: research as Research | null, bank: bank as QuestionBank | null, debrief: debrief as DebriefAnalysis | null };
 }
 
 /** The files with a new version waiting for the user's choice on this round (keys under `interviews/`). */
@@ -101,14 +103,14 @@ export async function pendingInterviewDocs(workspacePath: string, jobId: string,
   const job = jobFolder(workspacePath, jobId);
   const round = await readdir(join(job, PENDING_DIR, roundId)).catch(() => [] as string[]);
   const research = await readFile(join(job, PENDING_DIR, "company_research.md"), "utf8").then(() => ["company_research.md"], () => []);
-  return [...round.filter((name) => name === "question_bank.md" || name === "prep.md").sort().map((name) => `${roundId}/${name}`), ...research];
+  return [...round.filter((name) => ROUND_FILES.has(name)).sort().map((name) => `${roundId}/${name}`), ...research];
 }
 
 /** Replace: the new version becomes the file. Keep mine: the new version is dropped. */
 export async function resolvePendingInterviewDoc(workspacePath: string, jobId: string, key: string, choice: "replace" | "keep"): Promise<void> {
   return withWriteLock(jobLock(jobId), async () => {
     const [first, second, extra] = key.split("/");
-    const valid = extra === undefined && (second === undefined ? first === "company_research.md" : SAFE_ID.test(first ?? "") && (second === "question_bank.md" || second === "prep.md"));
+    const valid = extra === undefined && (second === undefined ? first === "company_research.md" : SAFE_ID.test(first ?? "") && ROUND_FILES.has(second));
     if (!valid) throw new Error("That file can't be resolved here.");
     const job = jobFolder(workspacePath, jobId);
     const pending = join(job, PENDING_DIR, key);

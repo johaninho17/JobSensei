@@ -1,7 +1,7 @@
 // A round's prep and the job's company research drawn from the JSON Agy writes (#307, ledger U140): Bento panels,
 // rows, and real tables, never a document sheet and never Markdown parsed by heading. The round page falls back to
 // the Markdown only when the user edited a file by hand (electron/interview-render.ts `interviewDocData`).
-import type { Prep, Research } from "../shared/interview-docs";
+import type { DebriefAnalysis, Prep, Research } from "../shared/interview-docs";
 
 type Fact = Research["roleDecoded"][number];
 
@@ -64,4 +64,27 @@ export function PrepPanels({ prep }: { prep: Prep }) {
       <dl className="ivd-terms">{prep.storyMap.map((row) => <div key={row.question}><dt>{row.question}</dt><dd>{row.story}</dd></div>)}</dl>
     </section>
   </>;
+}
+
+/** A round's debrief (#308): what was asked, what the prep missed, signals, and what changes next. Scores and stories
+ * live in each recording's review, shown below these panels. */
+export function DebriefPanels({ debrief }: { debrief: DebriefAnalysis }) {
+  const missed = debrief.questionsAsked.filter((asked) => !asked.inPrep).length;
+  return <div className="ivd">
+    {debrief.questionsAsked.length > 0 && <section className="overview-panel ivd-panel">
+      <h2>Questions asked{missed ? <small className="muted"> · {missed} not in prep</small> : null}</h2>
+      <ul className="eval-rows">{debrief.questionsAsked.map((asked, index) => <li key={index}>
+        <span className="eval-req">{asked.question}{asked.followUps.length > 0 && <span className="eval-note muted">{asked.followUps.join(" · ")}</span>}</span>
+        <span />
+        <span className={`eval-chip ${asked.inPrep ? "is-met" : "is-gap"}`}>{asked.inPrep ? "In prep" : "Missed"}</span>
+      </li>)}</ul>
+    </section>}
+    {debrief.interviewerSignals.length > 0 && <section className="overview-panel ivd-panel"><h2>What they signalled</h2><ul className="ivd-list">{debrief.interviewerSignals.map((signal) => <li key={signal}>{signal}</li>)}</ul></section>}
+    {(debrief.nextSteps || debrief.reportedRounds.length > 0) && <section className="overview-panel ivd-panel">
+      <h2>Next steps</h2>
+      {debrief.nextSteps && <p className="ivd-text">{debrief.nextSteps}</p>}
+      {debrief.reportedRounds.length > 0 && <ul className="ivd-list">{debrief.reportedRounds.map((round) => <li key={round.label}>{[round.label, round.interviewer, round.format].filter(Boolean).join(" · ")}</li>)}</ul>}
+    </section>}
+    {debrief.nextRoundChanges.length > 0 && <section className="overview-panel ivd-panel"><h2>For the next round</h2><ul className="ivd-list">{debrief.nextRoundChanges.map((change) => <li key={change}>{change}</li>)}</ul></section>}
+  </div>;
 }

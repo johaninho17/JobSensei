@@ -34,7 +34,7 @@ data/
 │           ├── research.md
 │           ├── prep.md
 │           ├── question_bank.md
-│           ├── debrief_analysis.md
+│           ├── debrief_analysis.json   (Agy; the app writes debrief_analysis.md from it)
 │           ├── mock_interview_<n>.md
 │           └── feedback_<n>.md
 ├── debrief/

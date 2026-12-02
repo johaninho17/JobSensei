@@ -17,6 +17,7 @@ import {
 } from "../src/shared/schemas";
 import { assertInsideWorkspace } from "./workspace";
 import { writeJsonAtomic } from "./persistence";
+import { debriefAnalysisSchema } from "../src/shared/interview-docs";
 
 type JsonRecord = Record<string, unknown>;
 type RawDashboardItem = Pick<InterviewDashboardItem, "title" | "text" | "sourcePath"> & { anchor?: string | null };
@@ -167,13 +168,14 @@ function practiceDashboardItems(raw: string, sourcePath: string): InterviewDashb
 async function buildDashboardBrief(workspacePath: string, round: InterviewRound, jobId?: string): Promise<InterviewDashboardBrief> {
   const paths = round.artifactPaths;
   const researchTarget = paths.research ?? (jobId ? `jobs/${jobId}/interviews/company_research.md` : null);
-  const [prep, questionBank, research, challengeBrief, practiceLabs, debriefAnalysis] = await Promise.all([
+  // The debrief comes from the JSON Agy wrote (#308); an older round's Markdown-only debrief adds no lessons.
+  const debriefJson = paths.debriefAnalysis?.replace(/\.md$/, ".json") ?? null;
+  const [prep, questionBank, research, practiceLabs, debriefText] = await Promise.all([
     readArtifact(workspacePath, paths.prep),
     readArtifact(workspacePath, paths.questionBank),
     readArtifact(workspacePath, researchTarget),
-    readArtifact(workspacePath, paths.challengeBrief),
     readArtifact(workspacePath, paths.practiceLabs),
-    readArtifact(workspacePath, paths.debriefAnalysis),
+    readArtifact(workspacePath, debriefJson),
   ]);
   const quickAnswers = sectionItems(prep, paths.prep ?? "", /tell me about yourself|career intro|introduction|why (?:this )?(?:company|role)|why .*|current role|current company|why leaving|career (?:arc|transition)/i, 10).map((item) => dashboardItem(item, "answer", "primary"));
   const priorityQuestions = questionItems(questionBank, paths.questionBank ?? "", 16).map((item) => dashboardItem(item, "question", "primary"));
@@ -192,22 +194,24 @@ async function buildDashboardBrief(workspacePath: string, round: InterviewRound,
     )
     .slice(0, 10)
     .map((item) => ({ ...item, category: "technical" as const }));
-  const challengeTopics = sectionItems(challengeBrief, paths.challengeBrief ?? "", /challenge|exercise|assessment|practice|scenario|implementation/i, 10).map((item) => dashboardItem(item, "challenge", "primary"));
   const practiceReferences = practiceDashboardItems(practiceLabs, paths.practiceLabs ?? "");
-  const debriefReferences = sectionItems(debriefAnalysis, paths.debriefAnalysis ?? "", /worked|strength|improv|missed|lesson|next|question/i, 10).map((item) => dashboardItem(item, "debrief_lesson", "secondary", "reported"));
+  const debrief = (() => { try { return debriefText ? debriefAnalysisSchema.safeParse(JSON.parse(debriefText)).data ?? null : null; } catch { return null; } })();
+  const debriefReferences = debrief ? [
+    ...debrief.questionsAsked.filter((asked) => !asked.inPrep).map((asked) => ({ title: "Asked, not in prep", text: asked.question })),
+    ...debrief.nextRoundChanges.map((change) => ({ title: "For the next round", text: change })),
+  ].slice(0, 10).map((item) => dashboardItem({ ...item, sourcePath: paths.debriefAnalysis ?? "" }, "debrief_lesson", "secondary", "reported")) : [];
   const references = uniqueDashboardItems([
     ...priorityQuestions,
     ...quickAnswers,
     ...companyFacts,
     ...technicalTopics,
-    ...challengeTopics,
     ...practiceReferences,
     ...questionsToAsk,
     ...cautions,
     ...debriefReferences,
   ], 60);
   const availableArtifactCount = Object.values(paths).filter(Boolean).length;
-  return { priorityQuestions, quickAnswers, companyFacts, questionsToAsk, cautions, technicalTopics: uniqueDashboardItems([...technicalTopics, ...challengeTopics], 16), references, availableArtifactCount, expectedArtifactCount: round.stage === "technical_challenge" ? 5 : 3 };
+  return { priorityQuestions, quickAnswers, companyFacts, questionsToAsk, cautions, technicalTopics: uniqueDashboardItems(technicalTopics, 16), references, availableArtifactCount, expectedArtifactCount: round.stage === "technical_challenge" ? 4 : 3 };
 }
 
 function normalizeStage(value: unknown): InterviewStage {

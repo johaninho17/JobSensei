@@ -91,7 +91,7 @@ describe("technical challenge practice", () => {
     expect(skill).toContain("Do not activate for a pasted JD");
     expect(skill).toContain("Do not activate for");
     expect(skill).toContain("technical interview");
-    expect(skill).toContain("Create only:");
+    expect(skill).toContain("Create only `practice_labs.json`");
     expect(interviewSkill).not.toContain("practice_labs.json");
     expect(applicationSkill).not.toContain("practice_labs.json");
   });

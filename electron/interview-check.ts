@@ -1,5 +1,6 @@
 import { readFile, stat } from "node:fs/promises";
-import { PREP_JSON, RESEARCH_JSON } from "../src/shared/interview-docs";
+import { DEBRIEF_JSON, PREP_JSON, RESEARCH_JSON, debriefAnalysisSchema } from "../src/shared/interview-docs";
+import { isRecordingPath } from "../src/shared/recordings";
 import { QUESTION_BANK_JSON } from "../src/shared/question-bank";
 import { renderInterviewDoc, type RenderResult } from "./interview-render";
 import { withIdentityOverrides } from "./job-overrides";
@@ -16,9 +17,10 @@ import {
   questionBankUsage,
   stageForRoundId,
   interviewEvidence,
+  normalizeInterviewStage,
 } from "./interview-context";
 import { writeJsonAtomic, readTextFile } from "./persistence";
-import { assertInsideWorkspace } from "./workspace";
+import { assertInsideWorkspace, workspaceFile } from "./workspace";
 
 export interface InterviewCheckIssue {
   code: string;
@@ -361,6 +363,71 @@ export async function checkInterviewRound(workspacePath: string, jobId: string, 
   return report;
 }
 
+/**
+ * Debrief mode (#308): checks `<round>/debrief_analysis.json`, writes `debrief_analysis.md` from it, and registers the
+ * round as debriefed with its recordings and the later rounds the interviewer named. Prep and questions aren't checked.
+ */
+export async function checkDebrief(workspacePath: string, jobId: string, roundId: string): Promise<InterviewCheckReport> {
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(jobId) || !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(roundId)) throw new Error("Interview identifiers are invalid.");
+  const workspace = resolve(workspacePath);
+  const stage = stageForRoundId(roundId);
+  if (!stage) throw new Error(`"${roundId}" is not a canonical round (01-recruiter-screen, 02-hiring-manager, 03-practical-evaluation, 04-final-panel).`);
+  const spec = INTERVIEW_STAGES[stage];
+  const interviewsRoot = `jobs/${jobId}/interviews`;
+  const issues: InterviewCheckIssue[] = [];
+  const add = (severity: InterviewCheckIssue["severity"], code: string, file: string, message: string) => issues.push({ code, severity, file, message });
+  const report = (): InterviewCheckReport => ({ status: issues.some((item) => item.severity === "error") ? "failed" : issues.length ? "passed_with_warnings" : "passed", jobId, roundId, questionCount: 0, gapQuestionCount: 0, issues, durationSeconds: null });
+
+  const result = await renderInterviewDoc(workspace, jobId, roundId, "debrief", spec.label);
+  if (result.kind === "none") { add("error", "DEBRIEF_MISSING", DEBRIEF_JSON, `${roundId}/${DEBRIEF_JSON} is missing.`); return report(); }
+  if (result.kind === "invalid") { add("error", "DEBRIEF_JSON_INVALID", DEBRIEF_JSON, `${DEBRIEF_JSON} doesn't match the debrief format: ${result.problems.join("; ")}.`); return report(); }
+  if (result.kind === "pending") add("warning", "DEBRIEF_EDITED", "debrief_analysis.md", "debrief_analysis.md was changed by hand, so the new version waits on the round page for the user to replace or keep.");
+  const debrief = debriefAnalysisSchema.parse(JSON.parse(await readText(workspace, `${interviewsRoot}/${roundId}/${DEBRIEF_JSON}`)));
+  const sources: string[] = [];
+  for (const source of debrief.sources) {
+    const real = isRecordingPath(source) && !source.split("/").includes("..") && await stat(assertInsideWorkspace(workspace, workspaceFile(workspace, source))).then(() => true, () => false);
+    if (real) sources.push(source);
+    else add("error", "DEBRIEF_SOURCE_MISSING", DEBRIEF_JSON, `${source} isn't a recording under debrief/.`);
+  }
+  if (issues.some((item) => item.severity === "error")) return report();
+
+  const interviewPath = `${interviewsRoot}/interview.json`;
+  const interviewText = await readText(workspace, interviewPath);
+  const interview = interviewText ? JSON.parse(interviewText) as Record<string, unknown> : {};
+  const rounds = Array.isArray(interview.rounds) ? interview.rounds as Array<Record<string, unknown>> : [];
+  const existing = rounds.find((round) => round.id === roundId);
+  const existingPaths = (existing?.artifactPaths ?? {}) as Record<string, string | null>;
+  const record = {
+    sequence: Number(roundId.slice(0, 2)),
+    stage,
+    label: spec.label,
+    interviewer: null,
+    format: null,
+    scheduledDate: null,
+    ...existing,
+    id: roundId,
+    status: "debriefed",
+    debriefSourcePaths: [...new Set([...(Array.isArray(existing?.debriefSourcePaths) ? existing.debriefSourcePaths as string[] : []), ...sources])],
+    artifactPaths: { research: null, prep: null, questionBank: null, challengeBrief: null, practiceLabs: null, ...existingPaths, debriefAnalysis: `${interviewsRoot}/${roundId}/debrief_analysis.md` },
+  };
+  const known = Array.isArray(interview.knownProcess) ? interview.knownProcess as Array<Record<string, unknown>> : [];
+  const labels = new Set(known.map((step) => String(step.label).toLowerCase()));
+  const reported = debrief.reportedRounds.filter((round) => !labels.has(round.label.toLowerCase())).map((round) => {
+    let reportedStage: string = "unknown";
+    try { reportedStage = normalizeInterviewStage(round.label); } catch { /* a label like "Meet the team" keeps "unknown" */ }
+    return { stage: reportedStage, label: round.label, interviewer: round.interviewer, format: round.format, sourceType: "reported_by_interviewer" };
+  });
+  await writeJsonAtomic(assertInsideWorkspace(workspace, join(workspace, interviewPath)), {
+    schemaVersion: 2,
+    jobId,
+    role: null,
+    ...interview,
+    knownProcess: [...known, ...reported],
+    rounds: [...rounds.filter((round) => round.id !== roundId), record].sort((a, b) => Number(a.sequence) - Number(b.sequence)),
+  });
+  return report();
+}
+
 function defaultWorkspace(): string {
   const configured = process.env.SENSEI_WORKSPACE;
   if (configured) return resolve(configured);
@@ -368,12 +435,12 @@ function defaultWorkspace(): string {
 }
 
 if (require.main === module) {
-  const [jobId, roundId] = process.argv.slice(2);
-  if (!jobId || !roundId) {
-    process.stderr.write("Usage: npm run interview:check -- <job-id> <round-id>\n");
+  const [jobId, roundId, mode] = process.argv.slice(2);
+  if (!jobId || !roundId || (mode !== undefined && mode !== "--debrief")) {
+    process.stderr.write("Usage: npm run interview:check -- <job-id> <round-id> [--debrief]\n");
     process.exitCode = 1;
   } else {
-    checkInterviewRound(defaultWorkspace(), jobId, roundId)
+    (mode === "--debrief" ? checkDebrief(defaultWorkspace(), jobId, roundId) : checkInterviewRound(defaultWorkspace(), jobId, roundId))
       .then((report) => process.stdout.write(`${JSON.stringify(report, null, 2)}\n`))
       .catch((error: unknown) => {
         process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
