@@ -8,7 +8,6 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 |---|---|---|---|
 | #120 | Questions for new users: Ask me 10, fewer as coverage fills | FEAT-007 | yes |
 | #162 | Reuse approved application answers across jobs | FEAT-003 | yes |
-| #299 | Interview reviews summary-first and compact; job check findings grouped and readable | FEAT-002, FEAT-005 |  |
 
 ## P2
 
@@ -16,6 +15,7 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 |---|---|---|---|
 | #291 | Job page scrolls sideways in a narrow window with the Agy panel open | FEAT-002 |  |
 | #293 | Job Search test 'keeps watched results when Agy fails' fails on main from 2026-12-01 | FEAT-004 |  |
+| #301 | Formatting sweep: no side scroll at narrow widths, app-sized document headings, tighter setup rows | FEAT-009 |  |
 
 ## Later (future)
 
