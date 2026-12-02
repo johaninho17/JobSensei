@@ -330,8 +330,8 @@ function MarkdownDocument({ preview, focusAnchor, exportHere, onExported, onDirt
         {mode === "edit" && <button className="editor-button" disabled={!dirty || state === "saving"} onClick={() => void save()}>{state === "saving" ? "Saving…" : "Save"}</button>}
         {mode === "edit" && <button className="editor-button" onClick={() => void reloadFromDisk()}>Reload</button>}
         {mode === "view" && canExport && exportHere && <MarkdownExportButton relativePath={preview.relativePath} onExported={onExported} />}
-        {/* On the job page the PDFs menu makes both PDFs; each document can still download its own (#236). */}
-        {mode === "view" && canExport && !exportHere && preview.relativePath.startsWith("jobs/") && preview.name !== "submission_checklist.md" && <DownloadPdfButton source={preview.relativePath} />}
+        {/* On the job page the PDFs menu makes both PDFs; each document can save its own, in the job (#236, #303). */}
+        {mode === "view" && canExport && !exportHere && preview.relativePath.startsWith("jobs/") && preview.name !== "submission_checklist.md" && <SavePdfButton source={preview.relativePath} />}
       </span>
     </div>
     {message && <p className={`editor-message ${state === "error" ? "is-error" : ""}`} role="status">{message}</p>}
@@ -485,23 +485,24 @@ export function PdfTextSizeSelect({ value, onChange, disabled }: { value: PdfTex
  * Downloads one document's PDF (#236): an out-of-date or missing PDF is made first, then a save dialog opens for that
  * one file. Returns where it was saved, or null when cancelled.
  */
-export async function downloadDocumentPdf(source: string, textSize: PdfTextSize = DEFAULT_PDF_TEXT_SIZE): Promise<string | null> {
+/**
+ * One document's PDF, saved in the job's own folder (`jobs/<id>/pdfs/`), never copied elsewhere (U136, #303): a missing
+ * or out-of-date PDF is made; a current one is left as it is. Returns the PDF's workspace path.
+ */
+export async function saveDocumentPdf(source: string, textSize: PdfTextSize = DEFAULT_PDF_TEXT_SIZE): Promise<string> {
   const jobId = source.split("/")[1] ?? "";
   const current = (await window.sensei.files.pdfFreshness(jobId).catch(() => [] as PdfFreshness[])).find((item) => item.source === source && item.state === "current" && item.pdf);
-  let pdf = current?.pdf ?? null;
-  if (!pdf) {
-    pdf = (await window.sensei.files.exportMarkdownPdf(source, textSize)).relativePath;
-    pdfsCreated(source);
-    documentsChanged();
-  }
-  const saved = await window.sensei.files.savePdfAs(pdf);
-  if (saved) toast(`Downloaded to ${saved.split(/[\\/]/).slice(-2).join("/")}.`);
-  return saved;
+  if (current?.pdf) { toast("This PDF is already up to date in the job's PDFs."); return current.pdf; }
+  const pdf = (await window.sensei.files.exportMarkdownPdf(source, textSize)).relativePath;
+  pdfsCreated(source);
+  documentsChanged();
+  toast(`PDF saved in the job: ${pdf.split("/").slice(-2).join("/")}.`);
+  return pdf;
 }
 
-function DownloadPdfButton({ source }: { source: string }) {
+function SavePdfButton({ source }: { source: string }) {
   const [working, setWorking] = useState(false);
-  return <button className="editor-button" disabled={working} title="Download this document's PDF to your Downloads folder (made or updated first if needed)" onClick={() => { setWorking(true); void downloadDocumentPdf(source).catch((caught: unknown) => toast(messageOf(caught, "Couldn't make the PDF."))).finally(() => setWorking(false)); }}>{working ? "Making PDF…" : "Download PDF"}</button>;
+  return <button className="editor-button" disabled={working} title="Make this document's PDF in the job's PDFs folder (updated if it's older than your last edit)" onClick={() => { setWorking(true); void saveDocumentPdf(source).catch((caught: unknown) => toast(messageOf(caught, "Couldn't make the PDF."))).finally(() => setWorking(false)); }}>{working ? "Making PDF…" : "Save PDF"}</button>;
 }
 
 function MarkdownExportButton({ relativePath, onExported }: { relativePath: string; onExported: () => void }) {

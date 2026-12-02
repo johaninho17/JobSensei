@@ -8,14 +8,13 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 |---|---|---|---|
 | #120 | Questions for new users: Ask me 10, fewer as coverage fills | FEAT-007 | yes |
 | #162 | Reuse approved application answers across jobs | FEAT-003 | yes |
+| #303 | Save PDF keeps the PDF in the job workspace, never Downloads | FEAT-002 |  |
 
 ## P2
 
 | # | Issue | Features | Blocked |
 |---|---|---|---|
-| #291 | Job page scrolls sideways in a narrow window with the Agy panel open | FEAT-002 |  |
 | #293 | Job Search test 'keeps watched results when Agy fails' fails on main from 2026-12-01 | FEAT-004 |  |
-| #301 | Formatting sweep: no side scroll at narrow widths, app-sized document headings, tighter setup rows | FEAT-009 |  |
 
 ## Later (future)
 
@@ -30,4 +29,4 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #124 | Phase 4.4: Global Connectors tab, per-job Activity & Emails timeline, Email Prep PDF action, and Undo toasts | FEAT-002, FEAT-014 | yes |
 | #133 | Multi-AI groundwork: agent brief, activity log, headless streaming, prompt caching, quota backoff | FEAT-006 |  |
 
-13 open, 8 of them for later.
+12 open, 8 of them for later.
