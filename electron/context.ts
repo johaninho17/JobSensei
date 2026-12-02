@@ -121,6 +121,19 @@ export async function readActiveContextManifest(workspacePath: string): Promise<
   return parsed.success ? parsed.data : null;
 }
 
+/**
+ * Rebuilds the manifest with the selection the user already has (U135, #295): starting Agy refreshes file versions
+ * but never swaps the user's chosen files for the defaults (that swap is what made a running draft read as stale).
+ * With no saved selection yet, it uses the defaults.
+ */
+export async function refreshActiveContextManifest(workspacePath: string, resumeConfig: Parameters<typeof buildContextManifest>[2] = {}): Promise<ContextManifest> {
+  const current = await readActiveContextManifest(workspacePath).catch(() => null);
+  const selection = current?.selectionMode === "explicit"
+    ? { careerPaths: current.selectedCareerPaths, structuredPaths: current.selectedStructuredPaths, broadPaths: current.selectedBroadPaths, jobPaths: current.selectedJobFiles, jobIds: current.selectedJobIds }
+    : {};
+  return buildContextManifest(workspacePath, selection, resumeConfig);
+}
+
 export function contextSources(): string[] {
   return [...CONTEXT_ROOTS];
 }
