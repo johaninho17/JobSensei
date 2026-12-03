@@ -1,11 +1,12 @@
 // Adds interview recordings, debrief notes, and practice-interview transcripts from inside the app (Interviews → Your
 // content), so nobody has to make folders by hand. The recording scan (electron/content-refresh.ts) then lists them as new.
-import { mkdir, stat } from "node:fs/promises";
-import { dirname } from "node:path";
+import { mkdir, readFile, rm, stat } from "node:fs/promises";
+import { basename, dirname, extname } from "node:path";
 import { copyFilesInto, type ImportResult } from "./context-import";
+import { documentText } from "./document-text";
 import { writeTextAtomic } from "./persistence";
 import { workspaceFile } from "./workspace";
-import { jobAtCompany, recordingFolder, recordingName, stageOf, type RecordingKind } from "../src/shared/recordings";
+import { RECORDING_TEXT, jobAtCompany, recordingFolder, recordingName, stageOf, type RecordingKind } from "../src/shared/recordings";
 import { readdir } from "node:fs/promises";
 
 /** Transcripts and notes: text, documents, and subtitle files. */
@@ -13,7 +14,30 @@ export const RECORDING_EXTENSIONS = [".md", ".txt", ".pdf", ".docx", ".rtf", ".j
 
 export async function importRecordings(workspacePath: string, sources: string[], kind: RecordingKind, jobId: string | null): Promise<ImportResult> {
   const prefix = await namePrefix(workspacePath, jobId);
-  return copyFilesInto(workspacePath, recordingFolder(kind, jobId), sources, RECORDING_EXTENSIONS, (name) => recordingName(name, kind, prefix, stageOf(name)));
+  const copied = await copyFilesInto(workspacePath, recordingFolder(kind, jobId), sources, RECORDING_EXTENSIONS, (name) => recordingName(name, kind, prefix, stageOf(name)));
+  return asText(workspacePath, copied);
+}
+
+/**
+ * A recording added as a document (PDF, Word, RTF, JSON, CSV) is saved as Markdown text (#338), read by the one document
+ * reader, so the list, the review, and Learn all read words, never a file's bytes. The user's original is not touched;
+ * only the copy is converted. A document with no text in it (a scanned PDF) is not kept, and says why.
+ */
+async function asText(workspacePath: string, copied: ImportResult): Promise<ImportResult> {
+  const result: ImportResult = { added: [], skipped: [...copied.skipped] };
+  for (const path of copied.added) {
+    if (RECORDING_TEXT.test(path)) { result.added.push(path); continue; }
+    const full = workspaceFile(workspacePath, path);
+    const text = (await documentText(path, await readFile(full)))?.replace(/\r\n/g, "\n").trim();
+    await rm(full, { force: true });
+    if (!text || text.split(/\s+/).length < 5) { result.skipped.push({ name: basename(path), reason: "no text in it to read (a scanned PDF needs a text version)" }); continue; }
+    const stem = path.slice(0, path.length - extname(path).length);
+    let target = `${stem}.md`;
+    for (let n = 2; await stat(workspaceFile(workspacePath, target)).catch(() => null); n += 1) target = `${stem}-${n}.md`;
+    await writeTextAtomic(workspaceFile(workspacePath, target), `${text}\n`);
+    result.added.push(target);
+  }
+  return result;
 }
 
 /** The start of a recording's name (#244): the company, or the job ID when the company has more than one job. */

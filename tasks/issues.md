@@ -11,6 +11,7 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #305 | Agy data in one shape: pages draw from JSON, unknown fields stay empty and editable | FEAT-003 |  |
 | #334 | Release 0.6.0 | FEAT-009 |  |
 | #336 | New career files are read into evidence rows the user approves | FEAT-003 |  |
+| #338 | PDF, Word, and RTF recordings are read as raw bytes | FEAT-005 |  |
 
 ## P2
 
@@ -31,4 +32,4 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #124 | Phase 4.4: Global Connectors tab, per-job Activity & Emails timeline, Email Prep PDF action, and Undo toasts | FEAT-002, FEAT-014 | yes |
 | #133 | Multi-AI groundwork: agent brief, activity log, headless streaming, prompt caching, quota backoff | FEAT-006 |  |
 
-14 open, 8 of them for later.
+15 open, 8 of them for later.

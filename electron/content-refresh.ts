@@ -2,7 +2,7 @@
 // never loses content without a better replacement (`.agents/workflows/jobsensei-interview-review.md` step 4 owns the
 // rule for Agy; this file owns the check).
 import { CAREER_LOCK, withWriteLock } from "./write-lock";
-import { isPracticeRecording, jobAtCompany, recordingKind, usageByRecording, waitingToImport, wordCount, type RecordingType, type UsedIn } from "../src/shared/recordings";
+import { RECORDING_TEXT, isPracticeRecording, jobAtCompany, recordingKind, usageByRecording, waitingToImport, wordCount, type RecordingType, type UsedIn } from "../src/shared/recordings";
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
@@ -18,7 +18,6 @@ export const UPDATE_BRIEF_FILE = ".sensei/content-update.md";
 export const CHANGES_FILE = ".sensei/content-changes.json";
 const BACKUP_ROOT = ".sensei/content-backups";
 const KEEP_BACKUPS = 10;
-const RECORDING = /\.(?:md|txt|vtt|srt)$/i;
 /** The condensed content interview prep reads. Role memory files are listed from its folder. */
 export const CONTENT_FILES = ["profile/story_bank.md", "profile/interview_voice.md", "context/structured/interview-stories.md"];
 export const MEMORY_DIR = "debrief/interview-memory";
@@ -66,7 +65,7 @@ async function walk(root: string, dir: string): Promise<string[]> {
     if (entry.name.startsWith(".")) continue;
     const path = `${dir}/${entry.name}`;
     if (entry.isDirectory()) { if (path !== MEMORY_DIR) out.push(...await walk(root, path)); }
-    else if (RECORDING.test(entry.name)) out.push(path);
+    else if (RECORDING_TEXT.test(entry.name)) out.push(path);
   }
   return out;
 }
