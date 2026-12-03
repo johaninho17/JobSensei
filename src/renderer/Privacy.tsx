@@ -11,7 +11,7 @@ export const privacyText = () => featureText(features(), privacyMarkdown);
 export const termsText = () => featureText(features(), termsMarkdown);
 
 export function PrivacyAndTerms() {
-  return <div className="privacy-page iv-markdown">
+  return <div className="privacy-page doc-article">
     <div dangerouslySetInnerHTML={{ __html: markdownHtml(privacyText(), [], { readable: true }) }} />
     <hr />
     <div dangerouslySetInnerHTML={{ __html: markdownHtml(termsText(), [], { readable: true }) }} />
