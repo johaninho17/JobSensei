@@ -3,6 +3,7 @@ import { FitRing } from "./BentoPrimitives";
 import { jobSettingsScore, settingsScoreLabel } from "../shared/agy-behavior";
 import { DEFAULT_PDF_TEXT_SIZE, INTERVIEW_ROUNDS, OUTCOME_RESULTS, TRACKER_STATUSES, type InterviewEvent, type InterviewRoundKind, type JobOutcome, type JobTrackerUpdate, type TrackerStatus, type ApplicationStatus, type ApplicationValidationReport, type FilePreview, type FileTreeNode, type InterviewOverview, type JobFolderSummary, type PdfTextSize, type QuestionsState, type FramingLine, type ApplicationQuestion, type QuestionAnswer } from "../shared/schemas";
 import { factExample, factLabel, isBlankFact } from "../shared/profile-answers";
+import { EditableLine, useFieldEdits } from "./EditableLine";
 import { overrideLabel } from "../shared/job-overrides";
 import { locationLine } from "../shared/posting-fields";
 import { PAY_SYMBOLS, normalPayText } from "../shared/pay";
@@ -176,7 +177,7 @@ export function JobWorkspaceDashboard({ onOpenJobs, job, status, applicationLoad
         {appView === "resume" && <WithPosting on={split} postingPath={postingPath}><FramingLines jobId={job.id} artifact="resume" onReverted={() => setDocVersion((value) => value + 1)} /><DocInline key={docVersion} path={resumeMarkdown?.relativePath ?? null} label="resume" /></WithPosting>}
         {appView === "letter" && (letterSkipped ? <p className="muted doc-skipped">No cover letter: {letterSkipped}</p> : <WithPosting on={split} postingPath={postingPath}><FramingLines jobId={job.id} artifact="cover-letter" onReverted={() => undefined} /><DocInline path={coverLetterMarkdown?.relativePath ?? null} label="cover letter" /></WithPosting>)}
         {FEATURES.applicationQuestions && appView === "questions" && <QuestionsPanel jobId={job.id} />}
-        {appView === "evaluation" && <WithPosting on={split} postingPath={postingPath}>{status?.evaluation ? <EvaluationPanel view={status.evaluation} /> : <DocInline path={evaluation?.relativePath ?? null} label="evaluation" />}</WithPosting>}
+        {appView === "evaluation" && <WithPosting on={split} postingPath={postingPath}>{status?.evaluation ? <EvaluationPanel jobId={job.id} view={status.evaluation} /> : <DocInline path={evaluation?.relativePath ?? null} label="evaluation" />}</WithPosting>}
         {appView === "posting" && <DocInline path={jobDescription?.relativePath ?? null} label="job posting" />}
         {appView === "checks" && <div className="dashboard-stack"><ApplicationHealth job={job} files={applicationFiles} status={status} loading={applicationLoading} onStatus={onStatus} /></div>}
       </div>
@@ -521,13 +522,15 @@ const gateLine = (gate: string) => gate.startsWith("manual review") ? "Has a blo
  * The fit evaluation drawn from data (#306): the score, Agy's three lines when it wrote them, and one row per
  * requirement and must-have. No document sheet (U140); evaluation.md is for export only.
  */
-function EvaluationPanel({ view }: { view: EvaluationView }) {
-  const lines = ([["Strength", view.topStrength], ["Main gap", view.mainGap], ["Recommendation", view.recommendation]] as const).filter(([, text]) => text);
+function EvaluationPanel({ jobId, view }: { jobId: string; view: EvaluationView }) {
+  // Agy leaves a line it can't support empty; the user fills or corrects it in place (#309).
+  const { edits, save } = useFieldEdits(jobId);
+  const lines = [["Strength", "topStrength", view.topStrength], ["Main gap", "mainGap", view.mainGap], ["Recommendation", "recommendation", view.recommendation]] as const;
   return <div className="eval">
     <section className="overview-panel eval-head">
       <p className="eval-score"><strong className="tabular">{view.score.toFixed(1)}</strong><span className="muted"> / 5</span></p>
       <p className="eval-meta">{view.confidence[0]!.toUpperCase()}{view.confidence.slice(1)} confidence · {gateLine(view.gateStatus)}{view.learnablePenalty > 0 ? ` · −${view.learnablePenalty.toFixed(2)} for things to learn` : ""}</p>
-      {lines.length > 0 && <dl className="eval-lines">{lines.map(([label, text]) => <div key={label}><dt>{label}</dt><dd>{text}</dd></div>)}</dl>}
+      <dl className="eval-lines">{lines.map(([label, key, text]) => <div key={key}><dt>{label}</dt><dd><EditableLine label={label} fieldKey={`evaluation.${key}`} agy={text} edits={edits} onSave={save} multiline /></dd></div>)}</dl>
     </section>
     <section className="overview-panel">
       <h2>Requirements</h2>

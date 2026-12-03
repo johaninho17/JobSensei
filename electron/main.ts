@@ -39,6 +39,7 @@ import { toLogical } from "../src/shared/workspace-layout";
 import { applyMigration, healStrayPaths, planMigration, undoMigration } from "./layout-migration";
 import { applyWorkspaceTidy, planWorkspaceTidy, undoWorkspaceTidy } from "./tidy-files";
 import { framingLinesFor, keepFramingLine, revertFramingLine } from "./framing-choices";
+import { readFieldEdits, saveFieldEdit } from "./field-edits";
 import { readJobOverrides, saveJobOverrides } from "./job-overrides";
 import type { JobOverridesInput } from "../src/shared/job-overrides";
 import { capWorkspaceNpmCache, initializeWorkspace, syncWorkspaceAgentFiles, type AgentSyncReport } from "./workspace-init";
@@ -494,6 +495,9 @@ ipcMain.handle("jobs:save-overrides", async (_event, jobId: unknown, input: unkn
   if (!job) throw new Error("The job could not be found.");
   return job;
 });
+// The user's text for lines Agy left empty (electron/field-edits.ts, #309).
+ipcMain.handle("jobs:field-edits", async (_event, jobId: unknown) => readFieldEdits(requireWorkspace(), String(jobId)));
+ipcMain.handle("jobs:save-field-edit", async (_event, jobId: unknown, key: unknown, text: unknown) => saveFieldEdit(requireWorkspace(), String(jobId), String(key), typeof text === "string" ? text : null));
 ipcMain.handle("jobs:validate-application", async (_event, jobId: string) => validateJobApplication(requireWorkspace(), jobId, false));
 // Keep or revert a line the framing setting flags (electron/framing-choices.ts, #97).
 ipcMain.handle("jobs:framing-lines", async (_event, jobId: string) => framingLinesFor(requireWorkspace(), String(jobId)));

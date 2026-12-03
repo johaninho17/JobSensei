@@ -4,6 +4,7 @@
 // `references/research.md` own what goes in each field; `electron/interview-check.ts` owns the quality checks, which
 // read the rendered Markdown like any other prep or research file.
 import { z } from "zod";
+import { FILLER } from "./field-edits";
 
 export const PREP_JSON = "prep.json";
 export const RESEARCH_JSON = "company_research.json";
@@ -11,10 +12,11 @@ export const DEBRIEF_JSON = "debrief_analysis.json";
 
 /** One line of text: newlines and runs of spaces become one space, so a field can't break the layout. */
 const line = z.string().transform((value) => value.replace(/\s+/g, " ").trim()).pipe(z.string().min(1));
-const optionalLine = z.string().transform((value) => value.replace(/\s+/g, " ").trim() || undefined).optional();
+const optionalLine = z.string().transform((value) => value.replace(/\s+/g, " ").trim() || undefined).optional()
+  .refine((value) => value === undefined || !FILLER.test(value), "Leave a line you can't support out, not filler.");
 /** A line Agy may not be able to support: null, never filler (#308, ledger U140). */
 const nullableLine = z.string().transform((value) => value.replace(/\s+/g, " ").trim()).nullable().default(null)
-  .refine((value) => value === null || (value.length > 0 && !/^(?:tbd|n\/?a|none|unknown|not available|-+)\.?$/i.test(value)), "Leave a line you can't support as null, not filler.");
+  .refine((value) => value === null || (value.length > 0 && !FILLER.test(value)), "Leave a line you can't support as null, not filler.");
 const cell = z.string().transform((value) => value.replace(/\s+/g, " ").replace(/\|/g, "/").trim());
 
 const table = z.object({

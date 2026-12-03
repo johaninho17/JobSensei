@@ -15,7 +15,6 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | # | Issue | Features | Blocked |
 |---|---|---|---|
 | #293 | Job Search test 'keeps watched results when Agy fails' fails on main from 2026-12-01 | FEAT-004 |  |
-| #308 | Remaining free-markdown Agy outputs become JSON (challenge brief, debrief analysis, audits) | FEAT-005 |  |
 | #309 | Empty Agy fields are edited in place, never filled with filler | FEAT-002 |  |
 
 ## Later (future)
@@ -31,4 +30,4 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #124 | Phase 4.4: Global Connectors tab, per-job Activity & Emails timeline, Email Prep PDF action, and Undo toasts | FEAT-002, FEAT-014 | yes |
 | #133 | Multi-AI groundwork: agent brief, activity log, headless streaming, prompt caching, quota backoff | FEAT-006 |  |
 
-14 open, 8 of them for later.
+13 open, 8 of them for later.

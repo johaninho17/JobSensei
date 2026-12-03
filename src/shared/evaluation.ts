@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FILLER } from "./field-edits";
 
 /**
  * The fit evaluation as data (#306, ledger U140). Owner of both shapes:
@@ -13,7 +14,7 @@ export const MUST_HAVE_STATUSES = ["met", "learnable", "blocker"] as const;
 
 /** A short line Agy may leave out: unknown stays null (rule: unknown is empty, never filler). */
 const optionalLine = z.string().trim().max(300).nullable().default(null)
-  .refine((value) => value === null || !/^(?:tbd|n\/?a|none|unknown|not available|-+)\.?$/i.test(value), "Leave a line you can't support as null, not filler.");
+  .refine((value) => value === null || !FILLER.test(value), "Leave a line you can't support as null, not filler.");
 
 export const agyEvaluationSchema = z.object({
   /** One row per item in the context's `requirements`, in order (`id` = "req:N"); six own rows when that list is empty. */
