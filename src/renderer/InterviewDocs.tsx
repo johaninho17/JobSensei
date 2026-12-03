@@ -2,6 +2,7 @@
 // rows, and real tables, never a document sheet and never Markdown parsed by heading. The round page falls back to
 // the Markdown only when the user edited a file by hand (electron/interview-render.ts `interviewDocData`).
 import type { DebriefAnalysis, Prep, Research } from "../shared/interview-docs";
+import type { QuestionBank } from "../shared/question-bank";
 import { EditableLine, useFieldEdits } from "./EditableLine";
 
 type Fact = Research["roleDecoded"][number];
@@ -90,4 +91,25 @@ export function DebriefPanels({ jobId, roundId, debrief }: { jobId: string; roun
     </section>
     {debrief.nextRoundChanges.length > 0 && <section className="overview-panel ivd-panel"><h2>For the next round</h2><ul className="ivd-list">{debrief.nextRoundChanges.map((change) => <li key={change}>{change}</li>)}</ul></section>}
   </div>;
+}
+
+/** The round's three key points and pre-call reminders, for places that show prep without the round page's strip. */
+export function PrepFocus({ prep }: { prep: Prep }) {
+  return <>
+    <section className="overview-panel ivd-panel"><h2>3 things to get across</h2><ol className="ivd-list">{prep.keyPoints.map((point) => <li key={point.text} title={point.ids.join(", ") || undefined}>{point.text}</li>)}</ol></section>
+    {prep.beforeYouStart.length > 0 && <section className="overview-panel ivd-panel"><h2>Before you start</h2><ul className="ivd-list">{prep.beforeYouStart.map((item) => <li key={item}>{item}</li>)}</ul></section>}
+  </>;
+}
+
+/** The round's questions as a short list (#320): each question with the point to land on, no scripted answers. */
+export function QuestionList({ bank }: { bank: QuestionBank }) {
+  return <>
+    <section className="overview-panel ivd-panel"><h2>Likely questions</h2>
+      <ol className="ivd-list">{bank.primary.map((card) => <li key={card.question}><span>{card.question}</span><small className="ivd-meta muted">Land on: {card.landOn}</small></li>)}</ol>
+    </section>
+    {bank.gaps.length > 0 && <section className="overview-panel ivd-panel"><h2>Gaps they may probe</h2>
+      <ol className="ivd-list">{bank.gaps.map((card) => <li key={card.question}><span>{card.question}</span><small className="ivd-meta muted">Land on: {card.landOn}</small></li>)}</ol>
+    </section>}
+    {bank.questionsToAsk.length > 0 && <section className="overview-panel ivd-panel"><h2>Questions to ask them</h2><ul className="ivd-list">{bank.questionsToAsk.map((question) => <li key={question}>{question}</li>)}</ul></section>}
+  </>;
 }

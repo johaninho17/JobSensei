@@ -5,7 +5,6 @@ import { type ContentReviewInfo, type RecordingInfo, type InterviewOverview, typ
 import { effectiveStatus } from "../shared/tracker";
 import { computeLearnings, STAGE_LABELS } from "../shared/learnings";
 import { type JobAction } from "./job-actions";
-import { markdownHtml } from "./markdown";
 import { SubTabPanel, SubTabs } from "./SubTabs";
 import { Section } from "./Section";
 import { TunePanel } from "./TunePanel";
@@ -138,6 +137,13 @@ function ScoreTrend() {
  * What the search so far says: how far applications got, whether fit predicted interviews, the questions asked most
  * (role memory), delivery fixes, and which stories the prep used most. Computed from the workspace; nothing is saved.
  */
+/** A role-memory section's list lines as a plain numbered list (#320): no Markdown block on the page. */
+function QuestionLines({ markdown, limit }: { markdown: string; limit: number }) {
+  const lines = markdown.split("\n").filter((line) => /^\s*(?:[-*]|\d+[.)])\s+/.test(line)).map((line) => line.replace(/^\s*(?:[-*]|\d+[.)])\s+/, "").replace(/[*_`]/g, "").trim()).filter(Boolean).slice(0, limit);
+  if (!lines.length) return <p className="muted">None recorded yet.</p>;
+  return <ol className="ivd-list">{lines.map((line) => <li key={line}>{line}</li>)}</ol>;
+}
+
 function LearningsView({ jobs, overviews, onOpenFile }: { jobs: JobFolderSummary[]; overviews: Record<string, InterviewOverview | null>; onOpenFile: (path: string) => void }) {
   const [texts, setTexts] = useState<{ memory: string; voice: string; banks: string[]; stories: Record<string, string> }>({ memory: "", voice: "", banks: [], stories: {} });
   const [memoryPath, setMemoryPath] = useState<string | null>(null);
@@ -190,8 +196,8 @@ function LearningsView({ jobs, overviews, onOpenFile }: { jobs: JobFolderSummary
     </Section>}
     <Section id="learn-6" title="Questions asked most" defaultOpen={false}>
       <div className="learn-columns">
-        <div><h4>Recruiter</h4><div className="iv-markdown" dangerouslySetInnerHTML={{ __html: markdownHtml(recruiterQuestions.split("\n").slice(0, 10).join("\n"), [], { readable: true }) }} /></div>
-        <div><h4>Hiring manager</h4><div className="iv-markdown" dangerouslySetInnerHTML={{ __html: markdownHtml(managerQuestions.split("\n").slice(0, 8).join("\n"), [], { readable: true }) }} /></div>
+        <div><h4>Recruiter</h4><QuestionLines markdown={recruiterQuestions} limit={10} /></div>
+        <div><h4>Hiring manager</h4><QuestionLines markdown={managerQuestions} limit={8} /></div>
       </div>
       {memoryPath && <button className="btn-link" onClick={() => onOpenFile(memoryPath)}>All patterns and interviewer feedback</button>}
     </Section>

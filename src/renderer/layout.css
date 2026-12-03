@@ -1410,6 +1410,10 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .mock-prep-tabs { display: flex; gap: var(--space-1); }
 .mock-prep-tabs button { padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--muted); font-size: var(--fs-13); cursor: pointer; }
 .mock-prep-tabs button[aria-selected="true"] { background: var(--brass-tint); color: var(--ink); font-weight: 600; }
+/* Prep panels inside the mock's prep card sit flat, divided by a rule, not as cards in a card (#320). */
+.mock-prep .ivd-panel.overview-panel { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.mock-prep .ivd-panel.overview-panel + .ivd-panel { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--line); border-radius: 0; }
+.mock-prep .ivd-panel h2 { font: 650 var(--fs-13) var(--font-ui); }
 .mock-delete { font-size: var(--fs-12); color: var(--muted); }
 /* Mock review v2 (#264): verdict and scores in colour, one card per answer, coloured edges for worked / improve / didn't say. */
 .mock-review summary { display: flex; align-items: center; gap: var(--space-2); }
@@ -1566,3 +1570,7 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .edit-line.is-editing { display: grid; gap: var(--space-2); width: 100%; }
 .edit-line-input { width: 100%; padding: var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-s); color: var(--ink); background: var(--raised); font: inherit; }
 .edit-line-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+/* Privacy and Terms inside Settings (#320): the help-article style at the size of the settings around it. */
+.privacy-page.doc-article { font-size: var(--fs-13); }
+.privacy-page.doc-article h1 { font-size: var(--fs-18); }
+.privacy-page.doc-article h2 { font-size: var(--fs-15); }
