@@ -3,12 +3,12 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "./app-shared";
 import type { AgyActivity } from "../shared/schemas";
+import { DocArticle } from "./DocArticle";
 import howAgy from "../../docs/app/how-agy-uses-it.md?raw";
 import { AGY_ACTION_GROUPS, buildAgyActions, type AgyAction, type AgyActionContext } from "../shared/agy-actions";
 import { AGY_EFFORTS, CONNECTED, DEFAULT_AGY_BEHAVIOR, type AgyModelChoice, FRAMING_FLOOR, FRAMING_LABELS, FRAMING_STOPS, type FramingStop, SETTINGS_BANDS, agyBehaviorSchema, bandFor, effectiveBehavior, settingScore, type AgyBehavior, type BehaviorSetting, CONTINUE_LIMIT } from "../shared/agy-behavior";
 import { AgyMemory } from "./AgyMemory";
 import { AgyConversations } from "./AgyConversations";
-import { markdownHtml } from "./markdown";
 import { Section } from "./Section";
 import { SubTabs, SubTabPanel } from "./SubTabs";
 import { PageHead } from "./BentoPrimitives";
@@ -149,7 +149,7 @@ export function AgyView({ context, saved, onSaveBehavior, busyLabel, onRun, onSh
       {tab === "behavior" && <BehaviorTab saved={saved} onSave={onSaveBehavior} />}
       {tab === "memory" && <AgyMemory />}
       {tab === "conversations" && <AgyConversations onOpened={onShowAgy} />}
-      {tab === "how" && <article className="docs-page iv-markdown" dangerouslySetInnerHTML={{ __html: markdownHtml(howAgy, [], { readable: true }) }} />}
+      {tab === "how" && <DocArticle text={howAgy} label="How it works sections" />}
     </SubTabPanel>
   </section>;
 }
