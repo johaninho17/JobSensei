@@ -8,7 +8,7 @@ import { basename, join } from "node:path";
 import { evidenceSnapshotSchema, stretchScoreSchema, type ArtifactFile, type FileTreeNode, type JobFolderSummary } from "../src/shared/schemas";
 import { previewFile } from "./files";
 import { assertInsideWorkspace } from "./workspace";
-import { fitSettingsOf, normalizeEvidenceClassifications, parseFitRequirements, parseMustHaves, scoreEvaluation } from "./fit-scoring";
+import { fitSettingsOf, normalizeEvidenceClassifications, parseFitRequirements, plainRequirement, parseMustHaves, scoreEvaluation } from "./fit-scoring";
 import { parseJobDescriptionMetadata } from "./job-description";
 import { readJobTracker } from "./tracker";
 import { readPostingRecord } from "./posting-record";
@@ -128,12 +128,22 @@ function sectionBullets(markdown: string, headingPattern: RegExp, limit = 4): st
 function evaluationInsights(markdown: string): Pick<JobFolderSummary, "ratingDecision" | "ratingConfidence" | "ratingHighlights" | "ratingGaps" | "mustHaves" | "requirementGaps"> {
   const decision = markdown.match(/(?:gate status|screening status|recommendation)\s*[:|]\s*\*{0,2}`?([^\n*`|]+)/i)?.[1]?.trim() ?? null;
   const confidence = markdown.match(/(?:fit confidence|confidence)\s*[:|]\s*\*{0,2}`?([^\n*`|]+)/i)?.[1]?.trim() ?? null;
-  const ratingHighlights = sectionBullets(markdown, /direct matches?|strengths?|transferable evidence/i);
-  const ratingGaps = sectionBullets(markdown, /gaps?|risks?|hard blockers?/i);
-  const mustHaves = parseMustHaves(markdown).map((row) => ({ requirement: row.requirement.replace(/^must:\d+\s*/i, ""), status: row.status }));
-  const requirementGaps = (parseFitRequirements(markdown) ?? [])
+  // The Fit card's lists come from the rated requirement rows (#329), never from the file's bullet lines, so they
+  // read as plain requirements without IDs. Files without a scoring table fall back to their bullets, cleaned.
+  const rows = parseFitRequirements(markdown) ?? [];
+  // A bullet line "Requirement: rating (evidence-id)." or "Requirement (must-have, learnable): note" → "Requirement".
+  const readable = (line: string) => plainRequirement(line
+    .replace(/\s*\(must-have,[^)]*\)[\s\S]*$/i, "")
+    .replace(/:\s*(?:direct|strong transferable|adjacent transferable|unclear|gap)\b[\s\S]*$/i, "")
+    .replace(/\s*\([^()]*:[^()]*:[^()]*\)\.?$/, "")
+    .replace(/[:.]$/, ""));
+  const strongRows = rows.filter((row) => row.classification === "direct" || row.classification === "strong_transferable").map((row) => plainRequirement(row.requirement));
+  const ratingHighlights = rows.length ? strongRows.slice(0, 4) : sectionBullets(markdown, /direct matches?|strengths?|transferable evidence/i).map(readable);
+  const ratingGaps = sectionBullets(markdown, /gaps?|risks?|hard blockers?/i).map(readable);
+  const mustHaves = parseMustHaves(markdown).map((row) => ({ requirement: plainRequirement(row.requirement), status: row.status }));
+  const requirementGaps = rows
     .filter((row) => row.classification === "gap" || row.classification === "unclear")
-    .map((row) => row.requirement.replace(/^req:\d+\s*/i, ""));
+    .map((row) => plainRequirement(row.requirement));
   return { ratingDecision: decision, ratingConfidence: confidence, ratingHighlights, ratingGaps, mustHaves, requirementGaps };
 }
 
