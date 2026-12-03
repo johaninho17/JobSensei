@@ -9,13 +9,14 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #120 | Questions for new users: Ask me 10, fewer as coverage fills | FEAT-007 | yes |
 | #162 | Reuse approved application answers across jobs | FEAT-003 | yes |
 | #305 | Agy data in one shape: pages draw from JSON, unknown fields stay empty and editable | FEAT-003 |  |
+| #334 | Release 0.6.0 | FEAT-009 |  |
 
 ## P2
 
 | # | Issue | Features | Blocked |
 |---|---|---|---|
-| #329 | Evaluation reads as plain text everywhere | FEAT-009 |  |
 | #330 | Demo job's saved Agy run predates requirement IDs | FEAT-012 |  |
+| #332 | Mock interview test splits paths on / and fails on Windows | FEAT-005 |  |
 
 ## Later (future)
 
@@ -30,4 +31,4 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #124 | Phase 4.4: Global Connectors tab, per-job Activity & Emails timeline, Email Prep PDF action, and Undo toasts | FEAT-002, FEAT-014 | yes |
 | #133 | Multi-AI groundwork: agent brief, activity log, headless streaming, prompt caching, quota backoff | FEAT-006 |  |
 
-13 open, 8 of them for later.
+14 open, 8 of them for later.
