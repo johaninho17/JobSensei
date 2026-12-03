@@ -204,7 +204,7 @@ export function InterviewView({ job, overview, loading, initialRoundId, standalo
         { id: "debrief", label: "Debrief" },
       ]}
       actions={<>
-        {roundFiles.length > 0 && <details className="iv-files-menu"><summary className="btn-quiet">Files</summary><ul>{roundFiles.map(([label, path]) => <li key={label}><button className="btn-link" onClick={() => onOpenFile(path)}>{label}</button></li>)}</ul></details>}
+        {roundFiles.length > 0 && <details className="iv-files-menu"><summary className="btn-quiet">Files</summary><div className="menu" role="menu">{roundFiles.map(([label, path]) => <button key={label} role="menuitem" className="menu-item" onClick={() => onOpenFile(path)}>{label}</button>)}</div></details>}
         {(view === "prep" || view === "research" || view === "questions") && <>{onInsertPrompt && <button className="btn-quiet" onClick={() => onInsertPrompt(`Refresh ${company} ${job.title ?? ""} ${round.label} interview prep with current research ${jobRef}`.replace(/\s+/g, " "), "Update research")}>Update research</button>}
         {!standalone && <button className="btn-quiet" onClick={() => void window.sensei.interviews.openWorkspaceWindow(job.id, round.id)}>Open in window</button>}
         <button className="btn-primary" disabled={!liveCards.length} onClick={() => setLiveIndex(0)} title="Shortcut: L">Start live mode</button></>}
