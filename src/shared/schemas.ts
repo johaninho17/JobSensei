@@ -1421,6 +1421,8 @@ export interface SenseiApi {
   };
   setup: {
     readiness(): Promise<Readiness>;
+    /** Fires when something readiness counts changed outside the workspace files (Agy finished signing in, #326). */
+    onChanged(callback: () => void): () => void;
   };
   /** Interview content refresh: recordings the app has seen, and the update Agy runs on only the new ones. */
   /** Tune (ledger U76): Agy suggests, the app applies what the user picks. Regular app only. */

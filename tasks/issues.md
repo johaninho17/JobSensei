@@ -15,7 +15,7 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | # | Issue | Features | Blocked |
 |---|---|---|---|
 | #293 | Job Search test 'keeps watched results when Agy fails' fails on main from 2026-12-01 | FEAT-004 |  |
-| #324 | Declutter: one-line empty states and the document details menu | FEAT-009 |  |
+| #326 | Profile setup count is stale until something else reloads it | FEAT-009 |  |
 
 ## Later (future)
 

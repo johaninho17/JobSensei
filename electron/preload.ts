@@ -13,6 +13,7 @@ const api: SenseiApi = {
   },
   setup: {
     readiness: () => ipcRenderer.invoke("setup:readiness"),
+    onChanged: (callback) => { const listener = () => callback(); ipcRenderer.on("setup:changed", listener); return () => ipcRenderer.removeListener("setup:changed", listener); },
   },
   tune: {
     status: () => ipcRenderer.invoke("tune:status"),
