@@ -6,8 +6,7 @@ import yourData from "../../docs/app/your-data.md?raw";
 import howAgy from "../../docs/app/how-agy-uses-it.md?raw";
 import agyCommands from "../../docs/app/agy-commands.md?raw";
 import troubleshooting from "../../docs/app/troubleshooting.md?raw";
-import { markdownHtml } from "./markdown";
-import { SubTabs, SubTabPanel } from "./SubTabs";
+import { DocArticle } from "./DocArticle";
 import { PageHead } from "./BentoPrimitives";
 
 const PAGES = [
@@ -28,11 +27,7 @@ export function DocsView() {
   const page = PAGES.find((candidate) => candidate.id === tab)!;
   return <section className="docs-home">
     <PageHead title="Docs" tip="How to get the best from JobSensei, and how Agy uses what you give it." />
-    <SubTabs<DocsPage> idPrefix="docs" label="Docs sections" value={tab}
-      onChange={(next) => { setTab(next); try { window.localStorage.setItem("sensei-docs-tab", next); } catch { /* storage unavailable */ } }}
-      tabs={PAGES.map(({ id, label }) => ({ id, label }))} />
-    <SubTabPanel idPrefix="docs" value={tab}>
-      <article className="docs-page iv-markdown" dangerouslySetInnerHTML={{ __html: markdownHtml(page.text, [], { readable: true }) }} />
-    </SubTabPanel>
+    <DocArticle<DocsPage> key={tab} text={page.text} label="Docs pages" pages={PAGES} current={tab}
+      onPage={(next) => { setTab(next); try { window.localStorage.setItem("sensei-docs-tab", next); } catch { /* storage unavailable */ } }} />
   </section>;
 }

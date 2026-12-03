@@ -15,7 +15,7 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | # | Issue | Features | Blocked |
 |---|---|---|---|
 | #293 | Job Search test 'keeps watched results when Agy fails' fails on main from 2026-12-01 | FEAT-004 |  |
-| #309 | Empty Agy fields are edited in place, never filled with filler | FEAT-002 |  |
+| #316 | Docs and Agy How it works on the canvas with a section nav, no sheet | FEAT-009 |  |
 
 ## Later (future)
 
