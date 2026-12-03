@@ -208,7 +208,7 @@ export function JobsHome({ jobs, onOrderChange, onOpenJob, onOpenJobView, onOpen
       {(["review", "favorites"] as JobsFilter[]).filter((value) => filterCounts[value] > 0 || filter === value).map((value) => <button key={value} className="filter-toggle" aria-pressed={filter === value} onClick={() => setFilter(filter === value ? "all" : value)}>{filterLabels[value]}<span>{filterCounts[value]}</span></button>)}
       <details className="jobs-more jobs-view-menu">
         <summary>View</summary>
-        <div className="jobs-more-menu">
+        <div className="jobs-more-menu menu menu-panel">
   <label className="jobs-sort"><span>Sort</span><select value={sort} onChange={(event) => setSort(event.target.value as typeof sort)} aria-label="Sort jobs"><option value="added">Recently added</option><option value="fit">Best fit</option><option value="settings">Agy settings (boldest first)</option><option value="company">Company A-Z</option><option value="role">Role A-Z</option></select></label>
   <label className="jobs-sort"><span>Group</span><select value={group} onChange={(event) => setGroup(event.target.value as Grouping)} aria-label="Group jobs"><option value="none">No groups</option><option value="company">Company</option><option value="role">Kind of role</option><option value="status">Status</option><option value="work">Work setup</option></select></label>
           {/* Cards or list lives in View with sort and group (#224). */}
@@ -218,7 +218,7 @@ export function JobsHome({ jobs, onOrderChange, onOpenJob, onOpenJobView, onOpen
       <JobFilters jobs={jobs.filter((job) => inTab(job, tab))} facets={facets} onChange={setFacets} />
       <details className="jobs-more">
         <summary aria-label="More job actions">⋯</summary>
-        <div className="jobs-more-menu">
+        <div className="jobs-more-menu menu">
           <button className="menu-item" title="Select several jobs to change their status at once (or Cmd/Ctrl-click a job)" onClick={(event) => { (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); if (selecting) exitSelect(); else setSelecting(true); }}>{selecting ? "Done selecting" : "Select jobs"}</button>
           <button className="menu-item" disabled={!visibleJobs.length} title="Export the jobs shown to a spreadsheet" onClick={() => void window.sensei.jobs.exportCsv(jobsToCsv(visibleJobs, CSV_COLUMNS)).then((path) => setExported(path ? `Saved ${visibleJobs.length} job${visibleJobs.length === 1 ? "" : "s"} to ${path.split(/[\\/]/).pop()}` : "")).catch(() => setExported("Export failed."))}>Export these jobs to CSV</button>
           <button className="menu-item" onClick={(event) => { (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); setHealthOpen(true); }}>Data health</button>
@@ -372,7 +372,7 @@ function JobMenu({ job, at, handlers, onClose }: { job: JobFolderSummary; at: { 
   // Keep the whole menu on screen: measure it, then shift it up if it would run past the bottom.
   const [menuHeight, setMenuHeight] = useState(460);
   useLayoutEffect(() => { if (ref.current) setMenuHeight(ref.current.offsetHeight); }, []);
-  return createPortal(<div ref={ref} role="menu" aria-label={`Actions for ${job.company ?? displayJobName(job.name)}`} className="tree-context-menu job-card-menu" style={{ left: Math.max(8, Math.min(at.x, window.innerWidth - 240)), top: Math.max(8, Math.min(at.y, window.innerHeight - menuHeight - 8)), maxHeight: window.innerHeight - 16, overflowY: "auto" }}
+  return createPortal(<div ref={ref} role="menu" aria-label={`Actions for ${job.company ?? displayJobName(job.name)}`} className="tree-context-menu job-card-menu menu" style={{ left: Math.max(8, Math.min(at.x, window.innerWidth - 240)), top: Math.max(8, Math.min(at.y, window.innerHeight - menuHeight - 8)), maxHeight: window.innerHeight - 16, overflowY: "auto" }}
     onClick={(event) => event.stopPropagation()}
     onKeyDown={(event) => {
       if (event.key === "Escape") { event.preventDefault(); onClose(); return; }
@@ -382,16 +382,16 @@ function JobMenu({ job, at, handlers, onClose }: { job: JobFolderSummary; at: { 
       const index = items.indexOf(document.activeElement as HTMLButtonElement);
       items[(index + (event.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
     }}>
-    <p className="job-menu-label" id={`job-menu-status-${job.id}`}>Status</p>
-    <div role="group" aria-labelledby={`job-menu-status-${job.id}`} className="job-menu-status">{TRACKER_STATUSES.map((status) => { const current = effectiveStatus(job) === status; return <button key={status} role="menuitemradio" aria-checked={current} className={current ? "is-current" : ""} onClick={() => run(() => { if (!current) handlers.onSetStatus(status); })}><span aria-hidden="true">{current ? "✓" : ""}</span>{TRACKER_LABELS[status]}</button>; })}</div>
+    <p className="menu-label" id={`job-menu-status-${job.id}`}>Status</p>
+    <div role="group" aria-labelledby={`job-menu-status-${job.id}`} className="job-menu-status">{TRACKER_STATUSES.map((status) => { const current = effectiveStatus(job) === status; return <button key={status} role="menuitemradio" aria-checked={current} className="menu-item" onClick={() => run(() => { if (!current) handlers.onSetStatus(status); })}><span aria-hidden="true">{current ? "✓" : ""}</span>{TRACKER_LABELS[status]}</button>; })}</div>
     <hr />
-    <button role="menuitem" onClick={() => run(handlers.onOpen)}>Open job</button>
-    <button role="menuitem" onClick={() => run(handlers.onOpenEvaluation)}>Open evaluation</button>
-    {handlers.onOpenInterview && <button role="menuitem" onClick={() => run(handlers.onOpenInterview!)}>Open interview prep</button>}
-    <button role="menuitem" onClick={() => run(() => void window.sensei.app.copyText(job.relativePath))}>Copy folder path</button>
-    <button role="menuitem" onClick={() => run(() => void window.sensei.files.reveal(job.relativePath))}>Show in file manager</button>
-    <button role="menuitem" onClick={() => run(() => handlers.onArchive(!job.tracker?.archivedAt))}>{job.tracker?.archivedAt ? "Unarchive" : "Archive"}</button>
-    <button role="menuitem" className="is-destructive" onClick={() => run(handlers.onMoveToTrash)}>Move job to Trash</button>
+    <button role="menuitem" className="menu-item" onClick={() => run(handlers.onOpen)}>Open job</button>
+    <button role="menuitem" className="menu-item" onClick={() => run(handlers.onOpenEvaluation)}>Open evaluation</button>
+    {handlers.onOpenInterview && <button role="menuitem" className="menu-item" onClick={() => run(handlers.onOpenInterview!)}>Open interview prep</button>}
+    <button role="menuitem" className="menu-item" onClick={() => run(() => void window.sensei.app.copyText(job.relativePath))}>Copy folder path</button>
+    <button role="menuitem" className="menu-item" onClick={() => run(() => void window.sensei.files.reveal(job.relativePath))}>Show in file manager</button>
+    <button role="menuitem" className="menu-item" onClick={() => run(() => handlers.onArchive(!job.tracker?.archivedAt))}>{job.tracker?.archivedAt ? "Unarchive" : "Archive"}</button>
+    <button role="menuitem" className="menu-item is-danger" onClick={() => run(handlers.onMoveToTrash)}>Move job to Trash</button>
   </div>, document.body);
 }
 

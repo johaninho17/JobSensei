@@ -24,7 +24,7 @@ export function JobFilters({ jobs, facets, onChange }: { jobs: JobFolderSummary[
   const active = facetsActive(facets);
   return <details className="jobs-filters">
     <summary className="filter-toggle" aria-label={`Filters${active ? `, ${active} on` : ""}`}>Filters{active > 0 && <span>{active}</span>}</summary>
-    <div className="jobs-filters-menu">
+    <div className="jobs-filters-menu menu menu-panel">
       <label className="jobs-filter-row"><span>Company</span>
         <select value={facets.company ?? ""} onChange={(event) => onChange({ ...facets, company: event.target.value || null })}>
           <option value="">Any company</option>

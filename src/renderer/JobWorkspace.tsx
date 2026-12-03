@@ -106,7 +106,7 @@ export function JobWorkspaceDashboard({ onOpenJobs, job, status, applicationLoad
             {/* The next step is a split button at the right of the title line: the page's one primary action (#221, #225). */}
             {next && trackerStatus !== "rejected" && trackerStatus !== "withdrawn" && <span className="next-split job-head-action" role="group" aria-label="Next step">
               <button className="btn-primary" title={`Sends this request to Agy for ${job.company ?? displayJobName(job.name)}, ${job.title ?? "this job"}.`} onClick={() => onInsertPrompt(next)}><span className="next-split-label">Next</span> {next.label}</button>
-              {more.length > 0 && <details className="jobs-more next-split-more"><summary aria-label="Other next steps">▾</summary><div className="jobs-more-menu">{more.slice(0, 6).map((action) => <button key={action.id} className="menu-item" onClick={() => onInsertPrompt(action)}>{action.label}</button>)}</div></details>}
+              {more.length > 0 && <details className="jobs-more next-split-more"><summary aria-label="Other next steps">▾</summary><div className="jobs-more-menu menu">{more.slice(0, 6).map((action) => <button key={action.id} className="menu-item" onClick={() => onInsertPrompt(action)}>{action.label}</button>)}</div></details>}
             </span>}
         </div>
         <div className="job-head-meta">
@@ -120,7 +120,7 @@ export function JobWorkspaceDashboard({ onOpenJobs, job, status, applicationLoad
           {/* Added date, corrected fields, and Edit details live in the header's menu (U82). */}
           <details className="jobs-more job-head-more">
             <summary aria-label="Job details">⋯</summary>
-            <div className="jobs-more-menu">
+            <div className="jobs-more-menu menu">
               <p className="menu-note">Added {formatJobDate(job.createdAt)}</p>
               {job.editedFields.length > 0 && <p className="menu-note job-edited" title="You corrected these; re-reading the posting never changes them.">Edited: {job.editedFields.map((field) => overrideLabel(field).toLowerCase()).join(", ")}</p>}
               {!editingDetails && <button className="menu-item" onClick={(event) => { (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); setEditingDetails(true); }}>Edit details</button>}
@@ -790,7 +790,7 @@ function JobPdfExportButton({ jobId, resumePath, coverLetterPath }: { jobId: str
     <summary className={stale.length ? "is-stale" : current ? "is-current" : undefined} title={title} aria-label={`PDFs: ${title}`}>
       {working ? "Creating…" : "PDFs"}{!working && current && <span className="pdf-state" aria-hidden="true">✓</span>}{!working && stale.length > 0 && <span className="pdf-state is-stale" aria-hidden="true">●</span>}
     </summary>
-    <div className="jobs-more-menu">
+    <div className="jobs-more-menu menu menu-panel">
       {pdfs.map((item) => { const isStale = item.state === "stale"; return <div key={item.pdf} className={`pdf-row ${isStale ? "is-stale" : ""}`}>
         <span className="pdf-pill-file" draggable title={isStale ? "Out of date: made before your last edit. Drag it onto a file field, or Update PDFs first." : "Drag onto an application's file field"} onDragStart={(event) => { event.preventDefault(); window.sensei.files.startPdfDrag(item.pdf); }}>{label(item.kind)}{isStale && <em>out of date</em>}</span>
         <button className="icon-button" title={`Show in ${folderApp}`} aria-label={`Show ${label(item.kind)} in ${folderApp}`} onClick={() => void window.sensei.files.revealPdf(item.pdf).catch((caught: unknown) => toast(messageOf(caught, "Couldn't show the PDF.")))}>↗</button>

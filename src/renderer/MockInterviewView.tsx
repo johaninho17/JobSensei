@@ -9,6 +9,7 @@ import { LiveCall, MicSource, RecordedSource } from "./mock/live-call";
 import { PageHead } from "./BentoPrimitives";
 import { askConfirm } from "./confirm";
 import { markdownHtml, sanitizeHtml } from "./markdown";
+import { PrepFocus, PrepPanels, QuestionList, ResearchPanels } from "./InterviewDocs";
 
 const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason)).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
 const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor((ms % 60_000) / 1000)).padStart(2, "0")}`;
@@ -252,18 +253,35 @@ export function ReviewView({ review, onToast, onPractice, onDecide, passTitle = 
   </details>;
 }
 
-/** The round's prep beside the mock (#263): prep notes, company research, and the question bank, closed by default. */
+/** The round's prep beside the mock (#263): prep, questions, and company research drawn from the round's JSON with the
+ * round page's panels (#320, ledger U140); a file the user edited by hand shows as its Markdown instead. */
 function MockPrepPanel({ jobId, roundId, onClose }: { jobId: string; roundId: string; onClose: () => void }) {
-  const [prep, setPrep] = useState<{ research: string | null; prep: string | null; questions: string | null } | null>(null);
+  type DocData = Awaited<ReturnType<typeof window.sensei.interviews.docData>>;
+  type Texts = { research: string | null; prep: string | null; questions: string | null };
+  const [docs, setDocs] = useState<{ data: DocData | null; texts: Texts } | null>(null);
   const [tab, setTab] = useState<"prep" | "research" | "questions">("prep");
-  useEffect(() => { setPrep(null); void window.sensei.mock.prep(jobId, roundId).then(setPrep).catch(() => setPrep({ research: null, prep: null, questions: null })); }, [jobId, roundId]);
-  const tabs = ([["prep", "Prep"], ["questions", "Questions"], ["research", "Research"]] as const).filter(([id]) => prep?.[id]);
-  const shown = prep?.[tab] ?? prep?.[tabs[0]?.[0] ?? "prep"] ?? null;
+  useEffect(() => {
+    setDocs(null);
+    void Promise.all([
+      window.sensei.interviews.docData(jobId, roundId).catch(() => null),
+      window.sensei.mock.prep(jobId, roundId).catch((): Texts => ({ research: null, prep: null, questions: null })),
+    ]).then(([data, texts]) => setDocs({ data, texts }));
+  }, [jobId, roundId]);
+  const data = docs?.data ?? null;
+  const texts = docs?.texts ?? { research: null, prep: null, questions: null };
+  const has = { prep: Boolean(data?.prep || texts.prep), questions: Boolean(data?.bank || texts.questions), research: Boolean(data?.research || texts.research) };
+  const tabs = ([["prep", "Prep"], ["questions", "Questions"], ["research", "Research"]] as const).filter(([id]) => has[id]);
+  const current = has[tab] ? tab : tabs[0]?.[0] ?? null;
+  const markdown = (text: string | null) => text ? <article className="iv-markdown" dangerouslySetInnerHTML={{ __html: sanitizeHtml(markdownHtml(text, [], { readable: true })) }} /> : null;
+  const body = current === "prep" ? (data?.prep ? <><PrepFocus prep={data.prep} /><PrepPanels prep={data.prep} /></> : markdown(texts.prep))
+    : current === "questions" ? (data?.bank ? <QuestionList bank={data.bank} /> : markdown(texts.questions))
+    : current === "research" ? (data?.research ? <ResearchPanels jobId={jobId} research={data.research} /> : markdown(texts.research))
+    : null;
   return <aside className="mock-prep" aria-label="Interview prep">
     <div className="mock-prep-head">
-      <div className="mock-prep-tabs" role="tablist">{tabs.map(([id, label]) => <button key={id} role="tab" aria-selected={tab === id || (!prep?.[tab] && tabs[0]?.[0] === id)} onClick={() => setTab(id)}>{label}</button>)}</div>
+      <div className="mock-prep-tabs" role="tablist">{tabs.map(([id, label]) => <button key={id} role="tab" aria-selected={current === id} onClick={() => setTab(id)}>{label}</button>)}</div>
       <button className="btn-link" onClick={onClose}>Close</button>
     </div>
-    {!prep ? <p className="muted">Loading…</p> : shown ? <article className="iv-markdown" dangerouslySetInnerHTML={{ __html: sanitizeHtml(markdownHtml(shown, [], { readable: true })) }} /> : <p className="muted">No prep for this round yet.</p>}
+    {!docs ? <p className="muted">Loading…</p> : body ?? <p className="muted">No prep for this round yet.</p>}
   </aside>;
 }

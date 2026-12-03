@@ -52,6 +52,7 @@ Light is the default theme. Dark is neutral graphite with green accents, not dar
 - Buttons: `btn-primary` (one per area), `btn-quiet`, `btn-link`. Labels say what happens ("Send to Agy", "Start live mode").
 - `segmented`: filters and view switches, with counts.
 - `tracker-pill` / `tracker-select` (Saved muted, Applied accent, Interviewing leaf, Offer solid accent, Rejected risk, Withdrawn dashed), `status-pill` for pipeline state, `fit-badge`: never color alone; the text carries the meaning.
+- Menus (#318): every dropdown, ⋯ menu, dropdown tab, and right-click menu is a `.menu` of `.menu-item` rows (34px, inset 12px, `is-danger` for destructive, `aria-current`/`aria-checked` bold), with `.menu-label`, `.menu-note`, `hr`, `.menu-group`, and `.menu-panel` for menus holding form controls (View, PDFs, Filters). The template block in `layout.css` is the only place menu spacing, borders, and backgrounds are set; context classes only position the menu (`tests/menu-template.test.ts`).
 - Interview card (`icard`): question in the UI font (15px, semibold), kind badge for non-questions, Say points as a short list, Proof in plain words (story and evidence IDs only in the tooltip), "Land on" with a leaf rule, "They may ask next" muted, "Careful" in risk color.
 
 ## Bento
