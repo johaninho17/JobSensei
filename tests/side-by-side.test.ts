@@ -47,8 +47,9 @@ describe("the posting pane and layout", () => {
   const workspace = source("src/renderer/JobWorkspace.tsx");
   const pane = workspace.slice(workspace.indexOf("export function PostingPane"), workspace.indexOf("/**", workspace.indexOf("export function PostingPane")));
 
-  it("renders the posting read only: no editor, no save", () => {
-    expect(pane).toMatch(/Read only/);
+  it("renders the posting read only: no editor, no save; the head links to the original (#322)", () => {
+    expect(pane).toMatch(/postingReading\(/);
+    expect(pane).toMatch(/View original posting/);
     expect(pane).not.toMatch(/DocumentView|textarea|Edit Markdown|files\.save|writeFile/);
   });
 
