@@ -45,6 +45,7 @@ export function InterviewView({ job, overview, loading, initialRoundId, standalo
   onInsertPrompt?: (text: string, label: string) => void;
 }) {
   const rounds = overview?.rounds ?? [];
+  const [mockOpen, setMockOpen] = useState(false);
   const [roundId, setRoundId] = useState(initialRoundId ?? overview?.currentRoundId ?? rounds[rounds.length - 1]?.id ?? "");
   const round = rounds.find((candidate) => candidate.id === roundId) ?? rounds.find((candidate) => candidate.id === overview?.currentRoundId) ?? rounds[rounds.length - 1] ?? null;
   const [files, setFiles] = useState<{ prep: string; bank: string; research: string; stories: Record<string, string> }>({ prep: "", bank: "", research: "", stories: {} });
@@ -160,11 +161,13 @@ export function InterviewView({ job, overview, loading, initialRoundId, standalo
   const company = job.company ?? job.name;
   if (!round) {
     return <section className="iv-empty-state">
-      {/* One line and the action (#223); what preparing writes is in Docs. */}
-      <p>No interview rounds yet.</p>
-      {onInsertPrompt && <button className="btn-primary" onClick={() => onInsertPrompt(`Prepare ${company} ${job.title ?? ""} recruiter interview ${jobRef}`.replace(/\s+/g, " "), "Prepare recruiter interview")}>Prepare recruiter round</button>}
+      {/* One line and its actions (#223, #324); the mock form opens on demand. What preparing writes is in Docs. */}
+      <div className="empty-line"><span>No interview rounds yet.</span>
+        {onInsertPrompt && <button className="btn-primary" onClick={() => onInsertPrompt(`Prepare ${company} ${job.title ?? ""} recruiter interview ${jobRef}`.replace(/\s+/g, " "), "Prepare recruiter interview")}>Prepare recruiter round</button>}
+        {FEATURES.mockInterview && <button className="btn-quiet" aria-expanded={mockOpen} onClick={() => setMockOpen(!mockOpen)}>{mockOpen ? "Hide mock" : "Practice a mock"}</button>}
+      </div>
       {/* A mock works before any prep (#268): the interviewer writes its own questions for the stage you pick. */}
-      {FEATURES.mockInterview && <MockInterviewView jobs={[job]} fixed={{ jobId: job.id }} onToast={toast} onOpenFile={onOpenFile} />}
+      {FEATURES.mockInterview && mockOpen && <MockInterviewView jobs={[job]} fixed={{ jobId: job.id }} onToast={toast} onOpenFile={onOpenFile} />}
       <JobDebriefs job={job} round={null} onOpenFile={onOpenFile} />
     </section>;
   }
