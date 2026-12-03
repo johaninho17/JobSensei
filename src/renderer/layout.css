@@ -1000,6 +1000,7 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 .doc-split-narrow { display: none; margin: var(--space-2) 0 0; font-size: var(--fs-12); }
 .posting-pane { position: sticky; top: 56px; max-height: calc(100vh - 160px); overflow-y: auto; margin-top: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); font-size: var(--fs-13); line-height: 1.55; }
 .posting-pane-head { display: flex; justify-content: space-between; gap: var(--space-2); padding-bottom: var(--space-2); border-bottom: 1px solid var(--line); font: 600 var(--fs-12) var(--font-ui); }
+.posting-pane-body h1, .posting-pane-body h2, .posting-pane-body h3 { font-family: var(--font-ui); font-weight: 650; }
 .posting-pane-body h1 { font-size: var(--fs-18); margin: var(--space-3) 0 var(--space-2); }
 .posting-pane-body h2, .posting-pane-body h3 { font-size: var(--fs-15); margin: var(--space-3) 0 var(--space-1); }
 .posting-pane-body ul { padding-left: var(--space-4); }
@@ -1574,3 +1575,10 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .privacy-page.doc-article { font-size: var(--fs-13); }
 .privacy-page.doc-article h1 { font-size: var(--fs-18); }
 .privacy-page.doc-article h2 { font-size: var(--fs-15); }
+/* The Posting tab on the canvas (format plan C1): the posting's own text, one link to the original, Edit. */
+.posting-view { max-width: 72ch; }
+.posting-view-head { display: flex; justify-content: flex-end; gap: var(--space-2); margin-bottom: var(--space-2); }
+.posting-view-head a.btn-quiet { display: inline-flex; align-items: center; text-decoration: none; }
+.posting-pane-head a { color: var(--accent); font-weight: 600; text-decoration: none; }
+.posting-pane-head a:hover, .posting-view-head a.btn-quiet:hover { text-decoration: underline; }
+.doc-article > h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }

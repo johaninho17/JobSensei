@@ -10,6 +10,7 @@ import { PAY_SYMBOLS, normalPayText } from "../shared/pay";
 import { TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, draftedLabel } from "../shared/tracker";
 import { type JobAction } from "./job-actions";
 import { markdownHtml } from "./markdown";
+import { postingReading } from "../shared/posting-reading";
 import { InterviewView } from "./InterviewView";
 import { SubTabPanel, SubTabs, TabMenu } from "./SubTabs";
 import { ReviewPanel } from "./Review";
@@ -178,7 +179,7 @@ export function JobWorkspaceDashboard({ onOpenJobs, job, status, applicationLoad
         {appView === "letter" && (letterSkipped ? <p className="muted doc-skipped">No cover letter: {letterSkipped}</p> : <WithPosting on={split} postingPath={postingPath}><FramingLines jobId={job.id} artifact="cover-letter" onReverted={() => undefined} /><DocInline path={coverLetterMarkdown?.relativePath ?? null} label="cover letter" /></WithPosting>)}
         {FEATURES.applicationQuestions && appView === "questions" && <QuestionsPanel jobId={job.id} />}
         {appView === "evaluation" && <WithPosting on={split} postingPath={postingPath}>{status?.evaluation ? <EvaluationPanel jobId={job.id} view={status.evaluation} /> : <DocInline path={evaluation?.relativePath ?? null} label="evaluation" />}</WithPosting>}
-        {appView === "posting" && <DocInline path={jobDescription?.relativePath ?? null} label="job posting" />}
+        {appView === "posting" && <PostingView path={jobDescription?.relativePath ?? null} />}
         {appView === "checks" && <div className="dashboard-stack"><ApplicationHealth job={job} files={applicationFiles} status={status} loading={applicationLoading} onStatus={onStatus} /></div>}
       </div>
     </>}
@@ -500,14 +501,45 @@ export function PostingPane({ path }: { path: string }) {
     void window.sensei.files.preview(path).then((next) => { if (!cancelled) setPreview(next); }).catch(() => { if (!cancelled) setFailed(true); });
     return () => { cancelled = true; };
   }, [path]);
-  const markdown = preview?.contentType !== "data-url" && preview?.content ? preview.content : null;
+  const reading = preview?.contentType !== "data-url" && preview?.content ? postingReading(preview.content) : null;
   return <aside className="posting-pane" aria-label="Job posting">
-    <div className="posting-pane-head"><span>Job posting</span><span className="muted">Read only</span></div>
+    <div className="posting-pane-head"><span>Job posting</span>{reading?.sourceUrl && <a href={reading.sourceUrl} target="_blank" rel="noreferrer">View original posting</a>}</div>
     {failed ? <p className="doc-inline-empty">The posting could not be read.</p>
       : !preview ? <p className="doc-inline-empty">Reading the posting…</p>
-        : markdown ? <div className="posting-pane-body" dangerouslySetInnerHTML={{ __html: markdownHtml(markdown) }} />
+        : reading ? <div className="posting-pane-body" dangerouslySetInnerHTML={{ __html: markdownHtml(reading.body) }} />
           : <p className="doc-inline-empty">This posting is a {preview.fileType.toUpperCase()} file. Open it from the Posting tab.</p>}
   </aside>;
+}
+
+/**
+ * The Posting tab (format plan C1): the posting's own text on the page canvas, without the title and header facts the
+ * job header already shows, and the source as one "View original posting" link. Edit opens the whole file.
+ */
+function PostingView({ path }: { path: string | null }) {
+  const [preview, setPreview] = useState<FilePreview | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [editing, setEditing] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    setPreview(null);
+    setFailed(false);
+    if (!path || editing) return;
+    void window.sensei.files.preview(path).then((next) => { if (!cancelled) setPreview(next); }).catch(() => { if (!cancelled) setFailed(true); });
+    return () => { cancelled = true; };
+  }, [path, editing]);
+  if (!path) return <p className="doc-inline-empty">No job posting yet.</p>;
+  if (editing) return <><div className="posting-view-head"><button className="btn-quiet" onClick={() => setEditing(false)}>Done</button></div><DocInline path={path} label="job posting" /></>;
+  if (failed) return <p className="doc-inline-empty">The job posting could not be read.</p>;
+  if (!preview) return <p className="doc-inline-empty">Reading the job posting…</p>;
+  if (preview.contentType === "data-url" || !preview.content) return <DocInline path={path} label="job posting" />;
+  const reading = postingReading(preview.content);
+  return <div className="posting-view">
+    <div className="posting-view-head">
+      {reading.sourceUrl && <a className="btn-quiet" href={reading.sourceUrl} target="_blank" rel="noreferrer">View original posting</a>}
+      <button className="btn-quiet" onClick={() => setEditing(true)}>Edit</button>
+    </div>
+    <article className="doc-article posting-article" dangerouslySetInnerHTML={{ __html: markdownHtml(reading.body) }} />
+  </div>;
 }
 
 /**
