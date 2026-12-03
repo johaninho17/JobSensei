@@ -243,7 +243,8 @@ describe("public job boards", () => {
   it("keeps watched results when Agy fails, and says so", async () => {
     const workspace = await mkdtemp(join(tmpdir(), "sensei-search-"));
     await saveSearchSettings(workspace, { ...settings, watched: [{ board: "ashby", slug: "northstar", name: "Northstar Labs" }] });
-    const { run } = await runSearch({ workspace, profile: null, fetcher, existingKeys: new Set(), runner: async () => { throw new Error("print_timeout"); } });
+    // A fixed clock: the fixture postings are dated 2026-11-01, so on a real date they would age past the limit (#293).
+    const { run } = await runSearch({ workspace, profile: null, fetcher, existingKeys: new Set(), now: () => new Date("2026-11-05T12:00:00Z"), runner: async () => { throw new Error("print_timeout"); } });
     expect(run).toMatchObject({ status: "done", added: 1, error: "Agy took too long to search. Try fewer companies per search or fewer titles." });
   });
 });
