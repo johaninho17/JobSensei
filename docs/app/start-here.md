@@ -11,7 +11,7 @@ JobSensei tailors applications from your own files: your base resume, your caree
 
 ## What makes it much better
 
-- **Work records** (Career context → Add files → Work records). One file per job or project with what you did, when, and how it turned out. These are the facts drafts are built from; everything else only adds background.
+- **Work records** (Career context → Add files). Add what you have in any form: notes, an old resume, a PDF or Word file. Agy reads each new file and suggests short facts from it on Profile → Your data; the ones you accept are what drafts are built from.
 - **When things happened.** Say which work belongs to your current role and which was earlier (a role change inside the same company counts). Drafts and interview answers then tell your current work as "now" and the rest in order.
 - **Other resumes and your LinkedIn export** (Career context → Resumes). They confirm dates and older roles.
 - **A writing voice** (Setup). A few lines on how you write; letters and answers then sound like you.

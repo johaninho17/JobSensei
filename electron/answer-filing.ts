@@ -91,6 +91,35 @@ const cell = (value: string) => value.replace(/\|/g, "/").replace(/\s+/g, " ").t
 
 export type RecordRow = { evidenceId: string; year: string; project: string; claim: string; scope: string; locator: string; publicUse: string };
 
+/** The evidence table every record file has (the snapshot reads these columns: electron/evidence-snapshot.ts `evidenceRows`). */
+export const RECORD_TABLE_HEADER = ["| Evidence ID | Year | Project | Explicit claim | Scope note | Source locator | Confidence | Public use |", "| --- | --- | --- | --- | --- | --- | --- | --- |"];
+
+/**
+ * Creates the record file a new career file's rows go into (U145), with the standard header and an empty table, unless
+ * it is already there. `source` is the career file the rows quote; it is never changed.
+ */
+export async function createRecordFile(workspace: string, file: string, source: string): Promise<void> {
+  return withWriteLock(CAREER_LOCK, async () => {
+    if (!/^context\/structured\/[A-Za-z0-9._-]+-records\.md$/.test(file)) throw new Error(`Not a new record file: ${file}`);
+    const path = workspaceFile(workspace, file);
+    if (await stat(path).catch(() => null)) return;
+    const name = source.split("/").pop()!;
+    await mkdir(dirname(path), { recursive: true });
+    await writeTextAtomic(path, [
+      `# Evidence: ${name}`,
+      "",
+      `- source_path: \`${source}\``,
+      "- source_role: candidate-file",
+      "- source_locator: Rows the candidate accepted from this file",
+      "",
+      "## Evidence Inventory",
+      "",
+      ...RECORD_TABLE_HEADER,
+      "",
+    ].join("\n"));
+  });
+}
+
 /**
  * Changes one record file's evidence table, after backing the file up: `update` rewrites the row with that ID in place,
  * `remove` deletes it, `add` puts a new row after the last one (with a new ID). Returns the row's ID, or null when an
