@@ -98,3 +98,15 @@ describe("fit evaluation as data (#306)", () => {
     expect(readFileSync("src/renderer/JobWorkspace.tsx", "utf8")).toContain("status?.evaluation ? <EvaluationPanel jobId={job.id} view={status.evaluation} />");
   });
 });
+
+// #343: the "leave it empty, never guess" rule made Agy rate lower on the same evidence (median 3.4 → 2.5 after Dec 2).
+// It covers text fields only; ratings follow the closest evidence row.
+describe("the empty-field rule never reaches ratings", () => {
+  it("scopes the rule to text and rates by the closest evidence row", () => {
+    const agents = readFileSync("AGENTS.md", "utf8");
+    expect(agents).toMatch(/a text field you can't support stays `null`/);
+    expect(agents).toMatch(/This is about text, not ratings/);
+    const pipeline = readFileSync(".agents/skills/jobsensei-application-pipeline/SKILL.md", "utf8");
+    expect(pipeline).toMatch(/Rate by the closest evidence row[^.]*`gap` only when no row touches the requirement/);
+  });
+});
