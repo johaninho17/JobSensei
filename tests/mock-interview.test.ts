@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildMockBrief, deleteMock, listMocks, mockPrep, mockRounds, saveMock } from "../electron/mock-interview";
 import { buildSystemInstruction, mockFileBase, mockRoleFor, renderMockMarkdown, type MockSession } from "../src/shared/mock-interview";
@@ -113,7 +113,7 @@ describe("mock interview, after the first live test (#263)", () => {
     const file = await saveMock(root, session());
     await writeFile(join(root, "debrief/mocks", file.replace(".json", "-review.json")), "{}");
     const trashed: string[] = [];
-    await deleteMock(root, file, async (path) => { trashed.push(path.split("/").pop()!); });
+    await deleteMock(root, file, async (path) => { trashed.push(basename(path)); });
     expect(trashed).toEqual([file, file.replace(".json", ".md"), file.replace(".json", "-review.json")]);
     await expect(deleteMock(root, "../profile/candidate.json", async () => undefined)).rejects.toThrow(/Not a mock/);
   });
