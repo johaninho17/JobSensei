@@ -110,6 +110,12 @@ export function isPracticeRecording(path: string): boolean {
   return /(^|\/)mock-interviews\//.test(normal) || /\b(mock|simulation|practice)\b/i.test((normal.split("/").pop() ?? "").replace(/_/g, " "));
 }
 
+/**
+ * The text formats a saved recording is in (#338). The recording list, the debrief review, and Learn read only these;
+ * a recording added as a PDF, Word, RTF, JSON, or CSV file is saved as Markdown text on import (electron/recording-import.ts).
+ */
+export const RECORDING_TEXT = /\.(?:md|txt|vtt|srt)$/i;
+
 /** A changed path (logical or tidy-layout disk path) is a recording, so the Interviews badge and list refresh. */
 export function isRecordingPath(path: string): boolean {
   return /^(?:debrief|interviews\/recordings)\//.test(path.replace(/\\/g, "/")) && !/^debrief\/interview-memory\//.test(path);

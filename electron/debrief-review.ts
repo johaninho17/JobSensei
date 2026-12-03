@@ -8,7 +8,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { debriefReviewReplySchema, debriefReviewSchema, settleDebriefReview, type DebriefReview } from "../src/shared/debrief-review";
 import { checkEvidence, declineKey, mockScore, previousFocus } from "../src/shared/mock-review";
-import { isRecordingPath, stageOf } from "../src/shared/recordings";
+import { RECORDING_TEXT, isRecordingPath, stageOf } from "../src/shared/recordings";
 import { queueAnswer, recordFiles } from "./answer-filing";
 import { matchJob } from "./content-refresh";
 import { interviewContextData, normalizeInterviewStage } from "./interview-context";
@@ -27,7 +27,7 @@ const dir = (workspace: string) => assertInsideWorkspace(workspace, workspaceFil
 const reviewName = (path: string) => `${path.replace(/^debrief\//, "").replace(/[\\/]/g, "__")}.json`;
 const sha = (data: Buffer | string) => createHash("sha256").update(data).digest("hex");
 function safePath(path: string): string {
-  if (!isRecordingPath(path) || path.split("/").includes("..") || !/\.(?:md|txt|vtt|srt)$/i.test(path)) throw new Error("Not a recording.");
+  if (!isRecordingPath(path) || path.split("/").includes("..") || !RECORDING_TEXT.test(path)) throw new Error("Not a recording.");
   return path;
 }
 
