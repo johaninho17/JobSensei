@@ -1248,8 +1248,8 @@ function TopbarMenu({ theme, onToggleTheme, onRescan, notificationsOn, onToggleN
   }
   return <div className="topbar-menu" ref={rootRef} onKeyDown={onKeyDown}>
     <button ref={triggerRef} className="topbar-menu-trigger" aria-haspopup="menu" aria-expanded={open} aria-label="Quick settings" title="Quick settings" onClick={() => setOpen((value) => !value)}><span aria-hidden="true">⚙</span></button>
-    {open && <div className="topbar-menu-list" role="menu" aria-label="Quick settings">
-      {items.map((item) => <button key={item.label} role="menuitem" onClick={() => { setOpen(false); item.run(); }}>{item.label}</button>)}
+    {open && <div className="topbar-menu-list menu" role="menu" aria-label="Quick settings">
+      {items.map((item) => <button key={item.label} role="menuitem" className="menu-item" onClick={() => { setOpen(false); item.run(); }}>{item.label}</button>)}
     </div>}
   </div>;
 }
@@ -1334,12 +1334,12 @@ function TreeNode({ node, selectedPath, baseResume, onSelect, depth = 0, selecte
   const copyPath = () => { void window.sensei.app.copyText(node.relativePath).catch(() => undefined); closeMenu(); };
   const revealPath = () => { void window.sensei.files.reveal(node.relativePath).catch(() => undefined); closeMenu(); };
   const toggleContext = () => { void onTogglePath(node.relativePath, !checked); closeMenu(); };
-  const menuView = menu && createPortal(<div className="tree-context-menu" style={{ left: menu.x, top: menu.y }} onClick={(event) => event.stopPropagation()}>
-    {node.kind === "directory" ? <button onClick={() => { setOpen((current) => !current); closeMenu(); }}>{open ? "Collapse folder" : "Expand folder"}</button> : <button onClick={() => { onSelect(node.relativePath); closeMenu(); }}>Open / Preview</button>}
-    <button onClick={copyPath}>Copy relative path</button>
-    <button onClick={revealPath}>Show in file manager</button>
-    {!isPolicy && <button onClick={toggleContext}>{checked ? "Remove from terminal context" : "Add to terminal context"}</button>}
-    {canDelete && <button className="is-destructive" onClick={() => { closeMenu(); onDelete(node.relativePath); }}>Move {node.kind === "directory" ? "folder" : "file"} to Trash</button>}
+  const menuView = menu && createPortal(<div className="tree-context-menu menu" role="menu" style={{ left: menu.x, top: menu.y }} onClick={(event) => event.stopPropagation()}>
+    {node.kind === "directory" ? <button role="menuitem" className="menu-item" onClick={() => { setOpen((current) => !current); closeMenu(); }}>{open ? "Collapse folder" : "Expand folder"}</button> : <button role="menuitem" className="menu-item" onClick={() => { onSelect(node.relativePath); closeMenu(); }}>Open / Preview</button>}
+    <button role="menuitem" className="menu-item" onClick={copyPath}>Copy relative path</button>
+    <button role="menuitem" className="menu-item" onClick={revealPath}>Show in file manager</button>
+    {!isPolicy && <button role="menuitem" className="menu-item" onClick={toggleContext}>{checked ? "Remove from terminal context" : "Add to terminal context"}</button>}
+    {canDelete && <><hr /><button role="menuitem" className="menu-item is-danger" onClick={() => { closeMenu(); onDelete(node.relativePath); }}>Move {node.kind === "directory" ? "folder" : "file"} to Trash</button></>}
   </div>, document.body);
   if (node.kind === "directory") return <div className="tree-group" onContextMenu={openMenu}><div className="tree-directory-row"><input ref={inputRef} className="context-check" type="checkbox" aria-label={`Include ${node.displayName ?? node.name} in terminal context`} checked={checked} onChange={(event) => onTogglePath(node.relativePath, event.target.checked)} /><button className="tree-directory" style={{ paddingLeft: `${12 + depth * 13}px` }} onClick={() => setOpen(!open)}><span className="tree-chevron">{open ? "▾" : "▸"}</span><span className="tree-directory-copy"><b>{node.displayName ?? node.name}</b>{node.subtitle && <em>{node.subtitle}</em>}</span>{node.rating !== undefined && <span className="tree-rating">{node.rating === null ? "—" : `${node.rating.toFixed(1)}/5`}</span>}<small>{node.children?.length ?? 0}</small></button></div>{open && node.children?.map((child) => <TreeNode key={child.relativePath} node={child} selectedPath={selectedPath} baseResume={baseResume} onSelect={onSelect} depth={depth + 1} selectedPaths={selectedPaths} onTogglePath={onTogglePath} onDelete={onDelete} revealPath={highlightedPath} />)}{menuView}</div>;
   return <div className="tree-file-row" onContextMenu={openMenu}><button className={`tree-file ${selectedPath === node.relativePath ? "is-selected" : ""}`} style={{ paddingLeft: `${26 + depth * 13}px` }} onClick={() => onSelect(node.relativePath)}><input ref={inputRef} className="context-check" type="checkbox" aria-label={isPolicy ? `${node.name} is always enforced` : `Include ${node.name} in terminal context`} checked={checked} disabled={isPolicy} onClick={(event) => event.stopPropagation()} onChange={(event) => onTogglePath(node.relativePath, event.target.checked)} /><span className="file-icon">{node.fileType === "pdf" ? "PDF" : node.fileType === "docx" ? "DOC" : node.fileType === "text" || node.fileType === "json" || node.fileType === "rtf" ? "TXT" : "FILE"}</span><span className="tree-name" title={node.name}>{node.name}</span>{isPolicy && <span className="base-mark" title="Always-enforced career claim policy">Policy</span>}{node.relativePath === baseResume && <span className="base-mark" title="Configured base resume">Base</span>}</button>{menuView}</div>;

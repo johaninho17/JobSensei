@@ -83,6 +83,6 @@ export function TabMenu<T extends MenuItem>({ id, label, itemIdPrefix, items, op
   }, [shown]);
   return <div className="tab-menu" ref={ref}>
     <button role="tab" id={id} aria-selected={open !== null} aria-haspopup="menu" aria-expanded={shown} className={open ? "is-active" : ""} onClick={() => setShown((value) => !value)}>{open ? open.label : label}<span className="tab-menu-caret" aria-hidden="true">▾</span></button>
-    {shown && <div className="tab-menu-list jobs-more-menu" role="menu" aria-label={label}>{items.map((item) => <button key={item.id} role="menuitem" id={`${itemIdPrefix}${item.id}`} className="menu-item" aria-current={open?.id === item.id ? "page" : undefined} onClick={() => { setShown(false); onPick(item); }}>{item.label}{item.count ? <span className="subtabs-count"> {item.count}</span> : null}</button>)}</div>}
+    {shown && <div className="tab-menu-list jobs-more-menu menu" role="menu" aria-label={label}>{items.map((item) => <button key={item.id} role="menuitem" id={`${itemIdPrefix}${item.id}`} className="menu-item" aria-current={open?.id === item.id ? "page" : undefined} onClick={() => { setShown(false); onPick(item); }}>{item.label}{item.count ? <span className="subtabs-count"> {item.count}</span> : null}</button>)}</div>}
   </div>;
 }

@@ -185,7 +185,7 @@ export function CandidateSwitcher({ state }: { state: CandidatesState }) {
   }, [state, active.id]);
   return <details className="candidate-switcher" ref={details} onToggle={() => { setMode("menu"); setError(null); }}>
     <summary aria-label={`Candidate: ${active.displayName}. Switch candidate`}><small>Candidate</small><strong>{active.displayName}</strong></summary>
-    <div className="jobs-more-menu candidate-menu" role="menu">
+    <div className="jobs-more-menu candidate-menu menu" role="menu">
       {mode === "menu" && <>
         {others.map((candidate) => {
           const position = listed.findIndex((entry) => entry.id === candidate.id) + 1;

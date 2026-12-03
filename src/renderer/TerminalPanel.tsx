@@ -482,7 +482,7 @@ export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, se
           {/* Clear and Restart are rare: one ⋯ menu, and Hide is an icon (U89). */}
           <details className="jobs-more terminal-more">
             <summary className="terminal-action" aria-label="More Agy panel actions" title="More">⋯</summary>
-            <div className="jobs-more-menu">
+            <div className="jobs-more-menu menu">
               <button className="menu-item" onClick={(event) => { (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); handleClear(); }} title="Clear conversation or console output">Clear</button>
               <button className="menu-item" onClick={(event) => { (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); void window.sensei.terminal.restart().then((res) => { if (res?.agyStarted !== undefined) setAgyActive(Boolean(res.agyStarted)); }); }} title="Restart session">Restart</button>
             </div>
@@ -674,10 +674,10 @@ function JobActionsMenu({ actions, onInsert }: { actions: JobAction[]; onInsert:
   const groups: JobAction["group"][] = ["Recommended", "Interview", "Application"];
   return <div className="job-actions" ref={rootRef}>
     <button className="terminal-action job-actions-toggle" disabled={!actions.length} aria-haspopup="menu" aria-expanded={open} title={actions.length ? undefined : "Open a job to see its actions"} onClick={() => setOpen((value) => !value)}>Job actions ▾</button>
-    {open && <div className="job-actions-menu" role="menu" aria-label={`Actions for ${actions[0]?.company ?? "this job"}`}>{actions[0] && <p className="job-actions-for">For {actions[0].company} <code>(job: {actions[0].jobId})</code></p>}{groups.map((group) => {
+    {open && <div className="job-actions-menu menu" role="menu" aria-label={`Actions for ${actions[0]?.company ?? "this job"}`}>{actions[0] && <p className="menu-note">For {actions[0].company} <code>(job: {actions[0].jobId})</code></p>}{groups.map((group) => {
       const grouped = actions.filter((action) => action.group === group);
       if (!grouped.length) return null;
-      return <section key={group}><span>{group}</span>{grouped.map((action) => <button key={action.id} role="menuitem" onClick={() => insert(action)}><strong>{action.label}</strong></button>)}</section>;
+      return <div key={group} className="menu-group" role="group" aria-label={group}><p className="menu-label">{group}</p>{grouped.map((action) => <button key={action.id} role="menuitem" className="menu-item" onClick={() => insert(action)}>{action.label}</button>)}</div>;
     })}</div>}
   </div>;
 }
