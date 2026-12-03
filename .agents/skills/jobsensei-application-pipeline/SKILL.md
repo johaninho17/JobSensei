@@ -65,7 +65,7 @@ Put the evaluation in the bundle's `evaluation` object as data, never as markdow
 ```
 
 - **category:** `core` (the central work), `technical` (skills, methods, systems), `scope` (ownership, seniority, stakeholders), `outcomes`, `domain` (industry or employer platform), or `learning`.
-- **classification**, judged against the candidate's evidence rows, never the title or the posting: `direct` (same action, method, scope, and ownership), `strong_transferable` (substantially the same work with a different tool or setting), `adjacent_transferable` (a real foundation, clearly less), `unclear`, `gap`. The app checks each rating against the cited row and the posting's wording.
+- **classification**, judged against the candidate's evidence rows, never the title or the posting: `direct` (same action, method, scope, and ownership), `strong_transferable` (substantially the same work with a different tool or setting), `adjacent_transferable` (a real foundation, clearly less), `unclear`, `gap`. Rate by the closest evidence row: when a row shows the same kind of work, rate how close it is and cite it; `gap` only when no row touches the requirement. The app checks each rating against the cited row and the posting's wording.
 - **evidenceId:** the row that shows it, or `null`. Never present foundation or coursework as production experience.
 - **blocker:** `true` only for a legal, credential, clearance, or location requirement the candidate cannot meet.
 - **The three lines:** when you can't support one from the evidence, set it to `null`. Never write filler ("TBD", "N/A"); the user fills an empty line in the app.

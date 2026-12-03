@@ -69,6 +69,6 @@ describe("pages use the shared edit control", () => {
 
 describe("Agy's rule", () => {
   it("AGENTS.md owns unknown-stays-null", () => {
-    expect(readFileSync(join(__dirname, "..", "AGENTS.md"), "utf8")).toMatch(/a field you can't support stays `null`.*never ask/);
+    expect(readFileSync(join(__dirname, "..", "AGENTS.md"), "utf8")).toMatch(/a text field you can't support stays `null`.*never ask/);
   });
 });

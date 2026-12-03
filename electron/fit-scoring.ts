@@ -205,13 +205,19 @@ export function parseMustHaves(markdown: string): MustHaveRequirement[] {
   }).filter((row) => row.requirement);
 }
 
+const sameRequirement = (value: string) => plainRequirement(value).toLowerCase().replace(/\s+/g, " ").replace(/[.;]+$/, "").trim();
+const SCORED_SHORT: FitClassification[] = ["adjacent_transferable", "unclear", "gap"];
+
 /**
  * Learnable must-haves (e.g. a language the candidate can pick up) lower the visible score by
  * 0.15 each, capped at 0.45, but the gate uses the score before that penalty. Only blockers
- * (legal, credential, clearance, location) can stop an application.
+ * (legal, credential, clearance, location) can stop an application. A must-have whose own row is
+ * already scored adjacent, unclear, or gap has paid for it in the weighted score, so it isn't
+ * charged twice (#343); the penalty is for shortfalls the score doesn't already show.
  */
-export function applyMustHaves(result: FitScoreResult, mustHaves: MustHaveRequirement[]): FitScoreResult {
-  const learnable = mustHaves.filter((row) => row.status === "learnable");
+export function applyMustHaves(result: FitScoreResult, mustHaves: MustHaveRequirement[], requirements: FitRequirement[] = []): FitScoreResult {
+  const scoredShort = new Set(requirements.filter((row) => SCORED_SHORT.includes(row.classification)).map((row) => sameRequirement(row.requirement)));
+  const learnable = mustHaves.filter((row) => row.status === "learnable" && !scoredShort.has(sameRequirement(row.requirement)));
   const blockers = mustHaves.filter((row) => row.status === "blocker");
   const learnablePenalty = Math.round(Math.min(LEARNABLE_MUST_HAVE_PENALTY_CAP, learnable.length * LEARNABLE_MUST_HAVE_PENALTY) * 100) / 100;
   const score = Math.max(0, Math.round((result.score - learnablePenalty) * 100) / 100);
@@ -233,7 +239,7 @@ const bulletLead = (value: string) => plainRequirement(value).replace(/[.;]+$/, 
 
 export function scoreEvaluation(markdown: string, settings: FitSettings = DEFAULT_FIT_SETTINGS): FitScoreResult | null {
   const requirements = parseFitRequirements(completeFallbackTable(markdown, settings.weights));
-  return requirements ? applyMustHaves(calculateFitScore(requirements, settings), parseMustHaves(markdown)) : null;
+  return requirements ? applyMustHaves(calculateFitScore(requirements, settings), parseMustHaves(markdown), requirements) : null;
 }
 
 /**
@@ -645,9 +651,12 @@ export function isProse(lines: string[]): boolean {
   return lines.length > 0 && about * 2 > lines.length;
 }
 
+/** An item that opens with a trait ("High sense of urgency and ownership, with…") is personality at any length (#343). */
+const TRAIT_LEAD = /^(?:an?\s+)?(?:(?:very\s+)?(?:high|strong|genuine|real|deep|natural|relentless)\s+)?(?:sense of (?:urgency|ownership)|bias (?:for|toward|towards) action|growth mindset|low ego|self-starter|intellectual curiosity|curiosity|passion|hunger|grit|work ethic)\b/i;
+
 /** Personality items are dropped only when short; a long technical item that mentions teamwork is kept. */
 function isSoftItem(item: string): boolean {
-  return SOFT_REQUIREMENT.test(item) && item.split(/\s+/).length <= 15;
+  return TRAIT_LEAD.test(item.trim()) || (SOFT_REQUIREMENT.test(item) && item.split(/\s+/).length <= 15);
 }
 
 /** Facts about the job (where, hours, pay), not something the candidate must have. */

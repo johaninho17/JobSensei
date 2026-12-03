@@ -388,6 +388,24 @@ describe("must-have requirements", () => {
     expect(five.score).toBe(3.55);
   });
 
+  it("doesn't charge a must-have twice when its own row is already scored short (#343)", () => {
+    // "Build self-service internal tools" is rated adjacent in the scoring table: it already costs weight there.
+    const scoredShort = scoreEvaluation(evaluation([
+      "| must:1 Build self-service internal tools. | learnable | context:a:b | |",
+      "| Kubernetes experience | learnable | | |",
+    ]))!;
+    expect(scoredShort.learnablePenalty).toBe(0.15);
+    expect(scoredShort.score).toBe(3.85);
+    // A must-have whose row reads strong but whose evidence didn't show it still costs 0.15.
+    const shownStrong = scoreEvaluation(evaluation(["| Own escalated issues end to end | learnable | context:a:b | cited evidence doesn't show this |"]))!;
+    expect(shownStrong.learnablePenalty).toBe(0.15);
+  });
+
+  it("keeps trait-led lines out of the must-haves at any length (#343)", () => {
+    const posting = "# Engineer\n## Requirements\n- 2+ years in a customer-facing engineering role.\n- High sense of urgency and ownership, with the ability to manage multiple concurrent deals and context-switch frequently.\n- Proficiency in Python";
+    expect(extractRequiredItems(posting)).toEqual(["2+ years in a customer-facing engineering role.", "Proficiency in Python"]);
+  });
+
   it("never turns a learnable gap into a NO; only a blocker needs manual review", () => {
     const learnableOnly = scoreEvaluation(evaluation(Array.from({ length: 5 }, (_, index) => `| Language ${index + 1} | learnable | | |`)))!;
     expect(gateStatusFor(learnableOnly)).toBe("accepted");
