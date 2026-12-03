@@ -7,7 +7,7 @@ import { z } from "zod";
  * edits, asks, or refuses each finding. Nothing changes without a pick.
  */
 
-export const FINDING_KINDS = ["thin", "stale", "conflict", "duplicate"] as const;
+export const FINDING_KINDS = ["thin", "stale", "conflict", "duplicate", "import"] as const;
 export const FIX_ACTIONS = ["update", "add", "remove", "ask"] as const;
 
 /** The row fields of a fix: the same shape answer filing writes (electron/answer-filing.ts `RecordRow`, minus locator). */
@@ -85,6 +85,8 @@ export type CheckInput = {
   /** Career record files Agy may change, with each row's ID and its full line. */
   records: Record<string, Map<string, string>>;
   refused: Set<string>;
+  /** Career files not read yet (U145): source path → the record file its rows go into. */
+  newFiles?: Record<string, string>;
 };
 
 /**
@@ -110,6 +112,11 @@ export function checkFindings(raw: unknown[], input: CheckInput): { kept: Findin
     if (badQuote) { drop(`quote not found in ${badQuote.file}`); continue; }
     const { action, row, question } = finding.fix;
     if (finding.kind === "thin" && action !== "ask") { drop("a thin finding can only ask the candidate"); continue; }
+    // A new file's rows are added to its own record file, quoting only that file (U145).
+    if (finding.kind === "import") {
+      if (action !== "add") { drop("an import finding can only add a row"); continue; }
+      if (finding.basis.some((basis) => input.newFiles?.[basis.file] !== finding.file)) { drop(`an import row must quote its new file and go in that file's record (${finding.file})`); continue; }
+    }
     if (action === "ask") {
       if (!question?.trim()) { drop("ask without a question"); continue; }
     } else {

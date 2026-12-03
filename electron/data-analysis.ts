@@ -3,13 +3,15 @@
 // (src/shared/data-analysis.ts, rules for Agy: .agents/workflows/jobsensei-data-analysis.md); `checkFindings` drops what
 // breaks a rule; the user decides each finding. Accept and Edit write through answer filing's `writeRecordRow` (after a
 // backup); Ask becomes a Profile question; Refuse is remembered. Nothing changes without a pick.
+import { createHash } from "node:crypto";
 import { readFile, readdir, stat } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, extname, join } from "node:path";
 import { z } from "zod";
 import type { CandidateProfile, JobFolderSummary } from "../src/shared/schemas";
 import { computeLearnings } from "../src/shared/learnings";
 import { checkFindings, findingSchema, replySchema, type AnalysisView, type FixRow, type StoredFinding, findingKey } from "../src/shared/data-analysis";
-import { writeRecordRow } from "./answer-filing";
+import { createRecordFile, writeRecordRow } from "./answer-filing";
+import { documentText, READABLE_EXTENSIONS } from "./document-text";
 import { loadCanonicalResumeBaseline } from "./canonical-resume";
 import { loadVocabulary } from "./job-search";
 import { readJson, writeJsonAtomic } from "./persistence";
@@ -23,6 +25,11 @@ export const ANALYSIS_DIR = ".sensei/analysis";
 const BRIEF = `${ANALYSIS_DIR}/brief.json`;
 const FINDINGS = `${ANALYSIS_DIR}/findings.json`;
 const REFUSED = `${ANALYSIS_DIR}/refused.json`;
+/** Career files already read into the brief once, by content hash: a changed file is read again (U145). */
+const READ = `${ANALYSIS_DIR}/read.json`;
+const NEW_FILE_FOLDERS = ["context/structured", "context/broad"];
+const MAX_NEW_FILES = 6;
+const MAX_NEW_FILE_CHARS = 12_000;
 
 type RecordRowView = { id: string; year: string; project: string; claim: string; scope: string; line: string };
 type RecordFile = { path: string; title: string; header: string; changed: string; rows: RecordRowView[]; text: string };
@@ -34,7 +41,53 @@ export type AnalysisBrief = {
   duplicates: Array<{ claim: string; rows: Array<{ file: string; rowId: string }> }>;
   files: Array<{ path: string; title: string; header: string; changed: string; rows: string[] }>;
   resume: { path: string; lines: string[] } | null;
+  /** Career files not read yet (no evidence table): their text, and the record file their rows go into (U145). */
+  newFiles: Array<{ path: string; recordFile: string; text: string }>;
 };
+
+type NewFile = AnalysisBrief["newFiles"][number] & { sha: string };
+const slug = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "file";
+/** Where a new file's rows go: `<name>-records.md` beside the other record files, never the file itself. */
+export const recordFileFor = (path: string) => `${RECORDS_DIR}/${slug(basename(path, extname(path)).replace(/-records$/i, ""))}-records.md`;
+
+async function readMarks(workspace: string): Promise<Record<string, string>> {
+  const value = await readJson<Record<string, unknown>>(workspaceFile(workspace, READ));
+  return Object.fromEntries(Object.entries(value ?? {}).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
+}
+
+/**
+ * Career files the brief hasn't read yet: anything in context/structured or context/broad the app can read that has no
+ * evidence table (plain notes, an old resume as a PDF or Word file), newest first. Employer context (`company/`) only
+ * describes companies, so it is left out. A file read before is skipped until its content changes.
+ */
+export async function readNewFiles(workspace: string): Promise<NewFile[]> {
+  const marks = await readMarks(workspace);
+  const found: Array<{ path: string; full: string; mtime: number }> = [];
+  const walk = async (relative: string, depth: number) => {
+    for (const entry of await readdir(workspaceFile(workspace, relative), { withFileTypes: true }).catch(() => [])) {
+      const path = `${relative}/${entry.name}`;
+      if (entry.isDirectory()) { if (depth < 2 && entry.name !== "company" && !entry.name.startsWith(".")) await walk(path, depth + 1); continue; }
+      if (!entry.isFile() || entry.name.startsWith(".") || /^readme\.md$/i.test(entry.name) || !READABLE_EXTENSIONS.includes(extname(entry.name).toLowerCase())) continue;
+      const full = workspaceFile(workspace, path);
+      found.push({ path, full, mtime: (await stat(full).catch(() => null))?.mtimeMs ?? 0 });
+    }
+  };
+  for (const folder of NEW_FILE_FOLDERS) await walk(folder, 0);
+  // A file a record file names as its source (`- source_path:`) has already been read into rows.
+  const sourced = new Set((await readRecordFiles(workspace)).flatMap((file) => [...file.text.matchAll(/^-\s*source_path:\s*`?([^`\n]+?)`?\s*$/gim)].map((match) => match[1]!.trim())));
+  const out: NewFile[] = [];
+  for (const file of found.sort((a, b) => b.mtime - a.mtime || a.path.localeCompare(b.path))) {
+    if (out.length >= MAX_NEW_FILES) break;
+    const content = await readFile(file.full).catch(() => null);
+    if (!content) continue;
+    const sha = createHash("sha256").update(content).digest("hex");
+    if (marks[file.path] === sha || sourced.has(file.path)) continue;
+    const text = (await documentText(file.path, content))?.trim();
+    if (!text || /^\|\s*Evidence ID\s*\|/im.test(text)) continue;
+    out.push({ path: file.path, recordFile: recordFileFor(file.path), text: text.slice(0, MAX_NEW_FILE_CHARS), sha });
+  }
+  return out;
+}
 
 const storedSchema = z.object({
   ranAt: z.string().nullable().default(null),
@@ -79,8 +132,9 @@ async function resumeLines(workspace: string, profile: CandidateProfile | null):
 }
 
 /** The facts the app finds itself, with no AI: what Agy judges and words fixes for. */
-export async function buildBrief(workspace: string, input: { jobs: JobFolderSummary[]; profile: CandidateProfile | null; now?: Date }): Promise<{ brief: AnalysisBrief; files: RecordFile[] }> {
+export async function buildBrief(workspace: string, input: { jobs: JobFolderSummary[]; profile: CandidateProfile | null; now?: Date }): Promise<{ brief: AnalysisBrief; files: RecordFile[]; newFiles: NewFile[] }> {
   const files = await readRecordFiles(workspace);
+  const newFiles = await readNewFiles(workspace);
   const vocab = await loadVocabulary(workspace, input.profile).catch(() => ({ text: "" }));
   const known = (term: string) => new RegExp(`(?:^|[^a-z0-9])${term.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:$|[^a-z0-9])`).test(vocab.text.toLowerCase());
   const demand = computeLearnings(input.jobs).gapTerms.map((gap) => ({ term: gap.term, postings: gap.noInterview + gap.interviewed, inEvidence: known(gap.term) })).filter((gap) => gap.postings >= 2);
@@ -102,8 +156,9 @@ export async function buildBrief(workspace: string, input: { jobs: JobFolderSumm
     duplicates,
     files: files.map((file) => ({ path: file.path, title: file.title, header: file.header, changed: file.changed, rows: file.rows.map((row) => [row.id, row.year, row.project, row.claim, row.scope].join(" | ")) })),
     resume: await resumeLines(workspace, input.profile),
+    newFiles: newFiles.map(({ path, recordFile, text }) => ({ path, recordFile, text })),
   };
-  return { brief, files };
+  return { brief, files, newFiles };
 }
 
 export function buildAnalysisPrompt(brief: AnalysisBrief): string {
@@ -133,7 +188,7 @@ export async function readAnalysis(workspace: string, running = false): Promise<
 /** One analysis: brief, one Agy call, the checks, then the open findings are replaced by the new ones. */
 export async function runAnalysis(workspace: string, runner: AgyRunner, input: { jobs: JobFolderSummary[]; profile: CandidateProfile | null; now?: Date }): Promise<AnalysisView> {
   const now = input.now ?? new Date();
-  const { brief, files } = await buildBrief(workspace, { ...input, now });
+  const { brief, files, newFiles } = await buildBrief(workspace, { ...input, now });
   await writeJsonAtomic(workspaceFile(workspace, BRIEF), brief);
   const previous = await readStored(workspace);
   try {
@@ -141,8 +196,9 @@ export async function runAnalysis(workspace: string, runner: AgyRunner, input: {
     const reply = replySchema.parse(JSON.parse(response));
     const texts: Record<string, string> = Object.fromEntries(files.map((file) => [file.path, file.text]));
     if (brief.resume) texts[brief.resume.path] = brief.resume.lines.join("\n");
-    const records = Object.fromEntries(files.map((file) => [file.path, new Map(file.rows.map((row) => [row.id.toLowerCase(), row.line]))]));
-    const { kept, dropped } = checkFindings(reply.findings, { texts, records, refused: await readRefused(workspace) });
+    const records: Record<string, Map<string, string>> = Object.fromEntries(files.map((file) => [file.path, new Map(file.rows.map((row) => [row.id.toLowerCase(), row.line]))]));
+    for (const file of newFiles) { texts[file.path] = file.text; records[file.recordFile] ??= new Map(); }
+    const { kept, dropped } = checkFindings(reply.findings, { texts, records, refused: await readRefused(workspace), newFiles: Object.fromEntries(newFiles.map((file) => [file.path, file.recordFile])) });
     const stored: Stored = {
       ranAt: now.toISOString(),
       // Decided findings stay as history; open ones are replaced by this run's.
@@ -152,6 +208,8 @@ export async function runAnalysis(workspace: string, runner: AgyRunner, input: {
       error: null,
     };
     await saveStored(workspace, stored);
+    // The new files were read; they come back only when their content changes.
+    if (newFiles.length) await writeJsonAtomic(workspaceFile(workspace, READ), { ...(await readMarks(workspace)), ...Object.fromEntries(newFiles.map((file) => [file.path, file.sha])) });
     return readAnalysis(workspace);
   } catch (error) {
     await saveStored(workspace, { ...previous, error: error instanceof Error ? error.message : String(error) });
@@ -183,8 +241,14 @@ export async function decideFinding(workspace: string, id: string, decision: Dec
   } else {
     const action = finding.fix.action as "update" | "add" | "remove";
     const row = { ...(finding.fix.row ?? { evidenceId: "", year: "", project: "", claim: "", scope: "", publicUse: "eligible" }), ...(decision === "edit" ? edited ?? {} : {}) };
-    const evidenceId = action === "add" ? row.evidenceId || `context:analysis:${finding.subject}` : (finding.rowId ?? row.evidenceId);
-    const written = await writeRecordRow(workspace, finding.file, action, { ...row, evidenceId, locator: `Data analysis, ${now.toISOString().slice(0, 10)}` }, now);
+    const source = finding.kind === "import" ? finding.basis[0]!.file : null;
+    // A new file's first accepted row creates its record file, with the standard table (U145).
+    if (source) await createRecordFile(workspace, finding.file, source);
+    const evidenceId = action === "add" ? row.evidenceId || `context:${source ? slug(basename(source, extname(source))) : "analysis"}:${slug(finding.subject)}` : (finding.rowId ?? row.evidenceId);
+    const locator = source ? `From ${basename(source)}` : `Data analysis, ${now.toISOString().slice(0, 10)}`;
+    // The candidate approved this row from their own file, so it is citable evidence whatever word Agy put in Public use.
+    const publicUse = source ? "eligible" : row.publicUse;
+    const written = await writeRecordRow(workspace, finding.file, action, { ...row, evidenceId, locator, publicUse }, now);
     if (!written) throw new Error("That row has changed since the check. Run the check again.");
     changed = finding.file;
     status = "accepted";

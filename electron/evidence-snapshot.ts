@@ -7,7 +7,7 @@ import { withIdentityOverrides } from "./job-overrides";
 import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { extname } from "node:path";
-import mammoth from "mammoth";
+import { documentText } from "./document-text";
 import {
   applicationContextSchema,
   applicationEvidenceRouteSchema,
@@ -623,29 +623,10 @@ export function compactStyleRules(markdown: string, profile?: CandidateProfile |
   ])].slice(0, 26);
 }
 
-async function resumeReferenceText(path: string, content: Buffer): Promise<string | undefined> {
-  const extension = extname(path).toLowerCase();
-  try {
-    if (extension === ".md" || extension === ".txt") return content.toString("utf8").slice(0, 30_000);
-    if (extension === ".docx") return (await mammoth.extractRawText({ buffer: content })).value.slice(0, 30_000);
-    if (extension === ".pdf") {
-      const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-      const pdf = await pdfjs.getDocument({ data: Uint8Array.from(content) }).promise;
-      const pages: string[] = [];
-      for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
-        const page = await pdf.getPage(pageNumber);
-        const pageContent = await page.getTextContent();
-        pages.push(pageContent.items.map((item) => ("str" in item ? item.str : "")).join(" "));
-      }
-      return pages.join("\n").slice(0, 30_000);
-    }
-  } catch {
-    return undefined;
-  }
-  return undefined;
-}
+// Secondary resumes and LinkedIn exports are read by the one document reader (U145).
+const resumeReferenceText = documentText;
 
-function evidenceRows(markdown: string, sourcePath: string, sourceFamily: string | null, candidateFilesEligible = false): EvidenceSnapshotRow[] {
+export function evidenceRows(markdown: string, sourcePath: string, sourceFamily: string | null, candidateFilesEligible = false): EvidenceSnapshotRow[] {
   const sourceRole = metadataValue(markdown, "source_role");
   const defaultConfidence = metadataValue(markdown, "confidence");
   const rows = new Map<string, EvidenceSnapshotRow>();

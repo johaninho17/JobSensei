@@ -1,5 +1,6 @@
 // Adds the user's files to career context from inside the app (Add files or drag-and-drop), so nobody has to find the
 // workspace folder in Finder or Explorer. Files are copied, never moved; the originals are left as they are.
+import { READABLE_EXTENSIONS } from "./document-text";
 import { workspaceFile } from "./workspace";
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, readFile, readdir, stat } from "node:fs/promises";
@@ -8,7 +9,7 @@ import { basename, extname, join, resolve, sep } from "node:path";
 export type ContextKind = "structured" | "broad";
 export const CONTEXT_FOLDERS: Record<ContextKind, string> = { structured: "context/structured", broad: "context/broad" };
 /** File types Agy and the app can read as career context. */
-export const CONTEXT_EXTENSIONS = [".md", ".txt", ".pdf", ".docx", ".rtf", ".json", ".csv"];
+export const CONTEXT_EXTENSIONS = READABLE_EXTENSIONS;
 const MAX_BYTES = 20 * 1024 * 1024;
 
 export type ImportResult = { added: string[]; skipped: Array<{ name: string; reason: string }> };

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { AnalysisView, FixRow, StoredFinding } from "../shared/data-analysis";
 
-const KIND_LABEL: Record<StoredFinding["kind"], string> = { thin: "Thin", stale: "Out of date", conflict: "Conflict", duplicate: "Duplicate" };
+const KIND_LABEL: Record<StoredFinding["kind"], string> = { thin: "Thin", stale: "Out of date", conflict: "Conflict", duplicate: "Duplicate", import: "New file" };
 const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason)).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
 
 export function DataAnalysis({ onToast }: { onToast: (message: string) => void }) {

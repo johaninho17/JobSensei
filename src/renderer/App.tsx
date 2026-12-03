@@ -854,7 +854,9 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       try { window.localStorage.setItem("sensei-known-context", JSON.stringify(seen)); } catch { /* storage unavailable */ }
       const copied = result.added.length - result.skipped.filter((item) => item.reason.startsWith("already added")).length;
       const skipped = result.skipped.filter((item) => !item.reason.startsWith("already added"));
-      showToast([copied ? `Added ${plural(copied, "file")}, checked for Agy` : "", skipped.length ? `Skipped ${skipped.map((item) => `${item.name} (${item.reason})`).join("; ")}` : ""].filter(Boolean).join(". ") || "Those files were already in context");
+      // New files are read into evidence rows to approve on Profile (U145); the check runs in the background.
+      if (copied && FEATURES.dataAnalysis) void window.sensei.analysis.run().catch(() => undefined);
+      showToast([copied ? `Added ${plural(copied, "file")}${FEATURES.dataAnalysis ? ". Rows to approve will appear on Profile" : ", checked for Agy"}` : "", skipped.length ? `Skipped ${skipped.map((item) => `${item.name} (${item.reason})`).join("; ")}` : ""].filter(Boolean).join(". ") || "Those files were already in context");
       void loadReadiness();
     } catch (caught) { setError(messageOf(caught, "Unable to add those files.")); }
   }
