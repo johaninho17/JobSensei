@@ -10,7 +10,7 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #162 | Reuse approved application answers across jobs | FEAT-003 | yes |
 | #305 | Agy data in one shape: pages draw from JSON, unknown fields stay empty and editable | FEAT-003 |  |
 | #334 | Release 0.6.0 | FEAT-009 |  |
-| #338 | PDF, Word, and RTF recordings are read as raw bytes | FEAT-005 |  |
+| #341 | Release 0.6.1 | FEAT-009 |  |
 
 ## P2
 
