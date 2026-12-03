@@ -100,9 +100,10 @@ describe("Quieter job page (U82, #166)", () => {
     expect(page).not.toContain("function shortLocation");
   });
 
-  it("documents show file details as a tip, not a line", async () => {
+  it("documents keep file details in their ⋯ menu, not a line or a lone ? (#324)", async () => {
     const docs = await readFile("src/renderer/Documents.tsx", "utf8");
-    expect(docs).toContain('<InfoTip label="File details">');
+    expect(docs).toContain('<details className="jobs-more doc-more"><summary aria-label="File details"');
+    expect(docs).not.toContain('<InfoTip label="File details">');
     expect(docs).not.toContain("Local artifact");
   });
 });

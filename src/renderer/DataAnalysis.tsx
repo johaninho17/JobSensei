@@ -17,12 +17,14 @@ export function DataAnalysis({ onToast }: { onToast: (message: string) => void }
     setProblem("");
     try { await window.sensei.analysis.run(); } catch (reason) { setProblem(errorText(reason)); }
   }
+  // Nothing to show: one line with the check, not a card (#324).
+  const checkButton = <button className="btn-quiet btn-small" disabled={view.running} onClick={() => void run()}>{view.running ? "Checking…" : view.ranAt ? "Check again" : "Check my data"}</button>;
+  if (!open.length && !view.error && !problem) return <p className="empty-line data-analysis-line"><span><strong>Your data</strong> · {view.running ? "Checking your career records…" : view.ranAt ? `Nothing to fix from the last check (${new Date(view.ranAt).toLocaleDateString([], { month: "short", day: "numeric" })}).` : "Not checked yet."}</span>{checkButton}</p>;
   return <section className="context-block data-analysis" aria-labelledby="data-analysis-title">
     <div className="da-head">
       <h2 id="data-analysis-title">Your data{open.length > 0 && <span className="da-count">{open.length}</span>}</h2>
-      <button className="btn-quiet btn-small" disabled={view.running} onClick={() => void run()}>{view.running ? "Checking…" : view.ranAt ? "Check again" : "Check my data"}</button>
+      {checkButton}
     </div>
-    {view.ranAt && !view.running && !open.length && <p className="muted">Nothing to fix from the last check ({new Date(view.ranAt).toLocaleDateString([], { month: "short", day: "numeric" })}).</p>}
     {view.error && !view.running && <p className="inline-error" role="alert">The last check failed: {view.error}</p>}
     {problem && <p className="inline-error" role="alert">{problem}</p>}
     {open.length > 0 && <ul className="da-list">{open.map((finding) => <FindingCard key={finding.key} finding={finding} onDone={(message) => { onToast(message); load(); }} />)}</ul>}

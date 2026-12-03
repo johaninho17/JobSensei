@@ -11,7 +11,6 @@ import { evaluationCategoryLabels, evaluationCredits, evaluationLabel, evaluatio
 import { parseQuestionBank, type QuestionEntry } from "./question-navigation";
 import { inferCodeLanguage, markdownHtml, sanitizeHtml } from "./markdown";
 import { formatBytes, messageOf, toast, useAnnounce } from "./app-shared";
-import { InfoTip } from "./BentoPrimitives";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
@@ -327,8 +326,6 @@ function MarkdownDocument({ preview, focusAnchor, exportHere, onExported, onDirt
 
   return <article ref={articleRef} className={`document markdown-document markdown-workspace ${isQuestionBank ? "question-bank-document" : ""}`}>
     <div className="document-meta">
-      {/* The file's path, size, and date are a tip, not a line above every document (U82). */}
-      <InfoTip label="File details"><p>{preview.relativePath}</p><p>{formatBytes(new Blob([draft]).size)} · {new Date(expectedModifiedAt).toLocaleDateString()}{editable ? "" : " · source file, read only"}</p></InfoTip>
       {/* Saved is a toast, not a label that stays (U89); unsaved changes and a locked source stay visible. */}
       {(dirty || !editable) && <span className={`edit-status ${dirty ? "is-dirty" : ""}`}>{dirty ? "Unsaved changes" : "Source locked"}</span>}
       <span className="markdown-actions">
@@ -338,6 +335,9 @@ function MarkdownDocument({ preview, focusAnchor, exportHere, onExported, onDirt
         {mode === "view" && canExport && exportHere && <MarkdownExportButton relativePath={preview.relativePath} onExported={onExported} />}
         {/* On the job page the PDFs menu makes both PDFs; each document can save its own, in the job (#236, #303). */}
         {mode === "view" && canExport && !exportHere && preview.relativePath.startsWith("jobs/") && preview.name !== "submission_checklist.md" && <SavePdfButton source={preview.relativePath} />}
+      
+        {/* The file's path, size, and date live in the document's ⋯ menu, not a lone ? (U82, #324). */}
+        <details className="jobs-more doc-more"><summary aria-label="File details" title="File details">⋯</summary><div className="jobs-more-menu menu"><p className="menu-note">{preview.relativePath}</p><p className="menu-note">{formatBytes(new Blob([draft]).size)} · {new Date(expectedModifiedAt).toLocaleDateString()}{editable ? "" : " · source file, read only"}</p></div></details>
       </span>
     </div>
     {message && <p className={`editor-message ${state === "error" ? "is-error" : ""}`} role="status">{message}</p>}
