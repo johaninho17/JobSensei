@@ -15,8 +15,8 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | # | Issue | Features | Blocked |
 |---|---|---|---|
 | #293 | Job Search test 'keeps watched results when Agy fails' fails on main from 2026-12-01 | FEAT-004 |  |
-| #318 | One menu template for every dropdown | FEAT-009 |  |
 | #320 | Small pages on the canvas: mock prep, question lists, privacy | FEAT-009 |  |
+| #322 | Posting view without the repeated header | FEAT-009 |  |
 
 ## Later (future)
 
