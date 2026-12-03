@@ -574,6 +574,8 @@ async function noteAgySignIn(status: ReturnType<TerminalSession["status"]>): Pro
   if (status.agy && status.screen === "ready" && agySignedIn !== true) {
     agySignedIn = true;
     await writeFile(join(app.getPath("userData"), "agy-signed-in.json"), `${JSON.stringify({ seenReadyAt: new Date().toISOString() })}\n`).catch(() => undefined);
+    // Agy's sign-in counts in setup readiness, so the Profile count is read again now (#326).
+    mainWindow?.webContents.send("setup:changed");
   }
 }
 async function agySignInState(): Promise<boolean | null> {
@@ -863,7 +865,7 @@ app.whenReady().then(async () => {
   });
   const scriptPolicy = process.env.VITE_DEV_SERVER_URL ? "'self' 'unsafe-inline'" : "'self'";
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => callback({ responseHeaders: { ...details.responseHeaders, "Content-Security-Policy": [`default-src 'self'; style-src 'self' 'unsafe-inline'; script-src ${scriptPolicy}; worker-src 'self' blob:; img-src 'self' data:; object-src 'self' data:; frame-src 'self' data:; connect-src 'self' ${DEV_URL} ${DEV_URL.replace("http", "ws")} wss://generativelanguage.googleapis.com`] } }));
-  terminal.onData((data) => mainWindow?.webContents.send("terminal:data", data));
+  terminal.onData((data) => { mainWindow?.webContents.send("terminal:data", data); if (agySignedIn !== true) void noteAgySignIn(terminal.status()); });
   terminal.onExit((code) => mainWindow?.webContents.send("terminal:exit", code));
   createWindow();
   app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });

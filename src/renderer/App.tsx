@@ -377,6 +377,8 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   // Setup readiness follows the workspace, profile, settings, and files; while a required step is missing it is
   // checked again every 15 seconds (for example, Agy finishing its sign-in in the panel).
   useEffect(() => { if (workspace.status === "ready") void loadReadiness(); }, [workspace, candidateProfile, resumeSettings, tree, settingsModalOpen]);
+  // Agy finishing its sign-in is announced by the main process (#326), so the count never waits for another reload.
+  useEffect(() => window.sensei.setup.onChanged(() => void loadReadiness()), []);
   useEffect(() => {
     if (workspace.status !== "ready" || readiness?.ready) return;
     const timer = window.setInterval(() => void loadReadiness(), 15_000);
