@@ -358,7 +358,8 @@ describe("fit scoring", () => {
     expect(normalized).not.toContain("Category Breakdown");
     expect(normalized).not.toContain("Everything is direct");
     expect(normalized).toContain("Recruiting and ATS integrations");
-    expect(normalized).toContain("gap (none)");
+    // #329: reading lines name the rating, never the evidence ID.
+    expect(normalized).toContain("gap (no evidence on file).");
   });
 });
 

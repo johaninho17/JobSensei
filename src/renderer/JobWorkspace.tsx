@@ -43,7 +43,7 @@ function TrackerPanel({ job, onUpdate }: { job: JobFolderSummary; onUpdate: (upd
   </section>;
 }
 
-export function JobWorkspaceDashboard({ onOpenJobs, job, status, applicationLoading, overview, interviewLoading, jobTree, jobActions, onStatus, onSelect, activeTab, activeRoundId, onNavigate, onInsertPrompt, onUpdateTracker, onJobChanged }: { onOpenJobs?: () => void; job: JobFolderSummary; status: ApplicationStatus | null; applicationLoading: boolean; overview: InterviewOverview | null; interviewLoading: boolean; jobTree: FileTreeNode[]; jobActions: JobAction[]; onStatus: (status: ApplicationStatus) => void; onSelect: (path: string, anchor?: string) => void; activeTab: JobWorkspaceTab; activeRoundId?: string; onNavigate: (jobId: string, tab: JobWorkspaceTab, roundId?: string) => void; onInsertPrompt: (action: Pick<JobAction, "prompt" | "label">) => void; onUpdateTracker: (update: JobTrackerUpdate) => Promise<void>; onJobChanged: (job: JobFolderSummary) => void }) {
+export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, status, applicationLoading, overview, interviewLoading, jobTree, jobActions, onStatus, onSelect, activeTab, activeRoundId, onNavigate, onInsertPrompt, onUpdateTracker, onJobChanged }: { evaluationRequest?: { jobId: string; at: number } | null; onOpenJobs?: () => void; job: JobFolderSummary; status: ApplicationStatus | null; applicationLoading: boolean; overview: InterviewOverview | null; interviewLoading: boolean; jobTree: FileTreeNode[]; jobActions: JobAction[]; onStatus: (status: ApplicationStatus) => void; onSelect: (path: string, anchor?: string) => void; activeTab: JobWorkspaceTab; activeRoundId?: string; onNavigate: (jobId: string, tab: JobWorkspaceTab, roundId?: string) => void; onInsertPrompt: (action: Pick<JobAction, "prompt" | "label">) => void; onUpdateTracker: (update: JobTrackerUpdate) => Promise<void>; onJobChanged: (job: JobFolderSummary) => void }) {
   const [editingDetails, setEditingDetails] = useState(false);
   const trackerStatus = effectiveStatus(job);
   const files = useMemo(() => {
@@ -71,6 +71,8 @@ export function JobWorkspaceDashboard({ onOpenJobs, job, status, applicationLoad
   const [docVersion, setDocVersion] = useState(0);
   const [appView, setAppView] = useState<ApplicationView>(firstAppView);
   useEffect(() => { setAppView(firstAppView); }, [job.id]);
+  // "Open evaluation" from the Jobs page opens the evaluation here, not its file (#329).
+  useEffect(() => { if (evaluationRequest?.jobId === job.id) setAppView("evaluation"); }, [evaluationRequest?.at, job.id]);
   function openChecks() { setAppView("checks"); onNavigate(job.id, "application"); }
   // The posting and the evaluation open inside the job page (Application tab), keeping the header and tabs (#21).
   function openAppView(view: ApplicationView) { setAppView(view); onNavigate(job.id, "application"); }
@@ -80,7 +82,7 @@ export function JobWorkspaceDashboard({ onOpenJobs, job, status, applicationLoad
   const canSplit = activeTab === "application" && sideBySideFits(appView) && postingPath !== null;
   const split = sideBySide && canSplit;
   // One tab row (U89, #184): the application's documents are tabs of the job page, not a second row under it. A tab
-  // shows only when there is something in it; Evaluation opens from Overview's Fit card.
+  // shows only when there is something in it. Evaluation is in the Application menu; the fit ring opens it too (#329).
   type JobTabItem = { id: string; label: string; count?: number | null; tab: JobWorkspaceTab; view?: ApplicationView };
   const tabItems: JobTabItem[] = [
     { id: "overview", label: "Overview", tab: "overview" },
@@ -88,6 +90,7 @@ export function JobWorkspaceDashboard({ onOpenJobs, job, status, applicationLoad
     ...(resumeMarkdown ? [{ id: "resume", label: "Resume", tab: "application" as const, view: "resume" as const }] : []),
     ...(coverLetterMarkdown || letterSkipped ? [{ id: "letter", label: "Cover letter", tab: "application" as const, view: "letter" as const }] : []),
     ...(FEATURES.applicationQuestions && job.hasApplicationMaterials ? [{ id: "questions", label: "Questions", tab: "application" as const, view: "questions" as const }] : []),
+    ...(evaluation ? [{ id: "evaluation", label: "Evaluation", tab: "application" as const, view: "evaluation" as const }] : []),
     ...(jobDescription ? [{ id: "posting", label: "Posting", tab: "application" as const, view: "posting" as const }] : []),
     ...(job.hasApplicationMaterials || allIssues.length ? [{ id: "checks", label: "Checks", count: allIssues.length || null, tab: "application" as const, view: "checks" as const }] : []),
     ...(FEATURES.interviews ? [{ id: "interview", label: "Interview", count: rounds.length || null, tab: "interview" as const }] : []),
@@ -111,7 +114,9 @@ export function JobWorkspaceDashboard({ onOpenJobs, job, status, applicationLoad
         </div>
         <div className="job-head-meta">
           <label className={`tracker-select is-${trackerStatus}`}><span className="sr-only">Application status</span><select value={trackerStatus} onChange={(event) => void onUpdateTracker({ status: event.target.value as TrackerStatus })}>{TRACKER_STATUSES.map((value) => <option key={value} value={value}>{value === "saved" && job.hasApplicationMaterials ? draftedLabel() : TRACKER_LABELS[value]}</option>)}</select></label>
-          {job.rating !== null && <span className="job-head-fit" title={`Fit ${job.rating.toFixed(1)} of 5`}><FitRing rating={job.rating} size={36} /></span>}
+          {job.rating !== null && (evaluation
+            ? <button className="job-head-fit" title={`Fit ${job.rating.toFixed(1)} of 5 · open the evaluation`} aria-label={`Fit ${job.rating.toFixed(1)} of 5, open the evaluation`} onClick={() => openAppView("evaluation")}><FitRing rating={job.rating} size={36} /></button>
+            : <span className="job-head-fit" title={`Fit ${job.rating.toFixed(1)} of 5`}><FitRing rating={job.rating} size={36} /></span>)}
           {locationLine(job.location, job.role?.workMode ?? null) && <span>{locationLine(job.location, job.role?.workMode ?? null)}</span>}
           {/* The last check's result is a count you can open, not a sentence (U89). */}
           {allIssues.length > 0 && <button className={`check-chip ${allIssues.some((issue) => issue.severity === "error") ? "is-error" : ""}`} title="From the last check of this application" onClick={openChecks}>{allIssues.length} to {allIssues.some((issue) => issue.severity === "error") ? "fix" : "check"}</button>}
@@ -156,7 +161,7 @@ export function JobWorkspaceDashboard({ onOpenJobs, job, status, applicationLoad
             <h2>Fit</h2>
             {job.rating === null ? <p className="muted">Not rated yet. Ask Agy to evaluate this job.</p> : <>
               {/* The score itself is the header's fit ring (U79); this card explains it. */}
-              <p className="fit-score">{job.ratingConfidence ? `${job.ratingConfidence[0]!.toUpperCase()}${job.ratingConfidence.slice(1)} confidence` : "Rated"}{evaluation && <> · <button className="btn-link" onClick={() => openAppView("evaluation")}>evaluation</button></>}</p>
+              <p className="fit-score">{job.ratingConfidence ? `${job.ratingConfidence[0]!.toUpperCase()}${job.ratingConfidence.slice(1)} confidence` : "Rated"}</p>
               {/* Agy's settings when these drafts were made: a detail of the fit, not a header fact (#221). */}
               {job.hasApplicationMaterials && (() => { const score = jobSettingsScore(job.settingsScore); return <span className={`settings-score fit-settings is-${score.band}`} title={`Agy's settings when these drafts were made: ${score.score} of 100 (${settingsScoreLabel(score).split(" ")[1]}). Higher means more lenient. See Agy → Behavior.`}>Settings <strong className="tabular">{score.score}</strong> {settingsScoreLabel(score).split(" ")[1]}</span>; })()}
               {job.stretch && <StretchSummary stretch={job.stretch} />}

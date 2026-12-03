@@ -152,6 +152,17 @@ function normalizedHeader(value: string): string {
   return value.toLowerCase().replace(/[^a-z]+/g, " ").trim();
 }
 
+/**
+ * A row's requirement as the scorer keys it. The evaluation file keeps IDs (`req:N`, `must:N`) in their own ID column
+ * so the requirement reads as plain text (#329); older files have the ID at the start of the requirement cell. Both
+ * come back as "ID text", which every reader strips for display.
+ */
+function keyedRequirement(row: string[], index: (name: string) => number): string {
+  const id = index("id") >= 0 ? (row[index("id")] ?? "").trim() : "";
+  const text = row[index("requirement")] ?? "";
+  return id && text ? `${id} ${text}` : text;
+}
+
 export function parseFitRequirements(markdown: string): FitRequirement[] | null {
   const section = /###\s+Requirement Scoring\s*\n([\s\S]*?)(?=\n#{1,3}\s+|$)/i.exec(markdown)?.[1];
   if (!section) return null;
@@ -163,7 +174,7 @@ export function parseFitRequirements(markdown: string): FitRequirement[] | null 
   const required = ["requirement", "category", "weight", "material", "classification", "evidence"];
   if (required.some((name) => index(name) < 0)) return null;
   return lines.slice(2).map(cells).map((row) => ({
-    requirement: row[index("requirement")] ?? "",
+    requirement: keyedRequirement(row, index),
     category: (row[index("category")] ?? "").toLowerCase().replaceAll(" ", "_") as FitCategory,
     weight: Number((row[index("weight")] ?? "").replace("%", "")),
     material: /^(?:yes|true)$/i.test(row[index("material")] ?? ""),
@@ -186,7 +197,7 @@ export function parseMustHaves(markdown: string): MustHaveRequirement[] {
     const raw = (row[index("status")] ?? "").toLowerCase();
     const status: MustHaveStatus = raw.includes("block") ? "blocker" : raw.includes("learn") ? "learnable" : raw.includes("met") ? "met" : "learnable";
     return {
-      requirement: row[index("requirement")] ?? "",
+      requirement: keyedRequirement(row, index),
       status,
       evidence: index("evidence") >= 0 ? row[index("evidence")] ?? "" : "",
       note: index("note") >= 0 ? row[index("note")] ?? "" : "",
@@ -213,6 +224,13 @@ export function gateStatusFor(result: FitScoreResult, gate: number = FIT_GATE): 
   return (result.gateScore ?? result.score) >= gate ? "accepted" : "accepted at screening; evidence-calibrated score below threshold";
 }
 
+/** A requirement as people read it: without its `req:N` / `must:N` key (#329). */
+export function plainRequirement(value: string): string {
+  return value.replace(/^(?:req|must):\d+\s*[-:·]?\s*/i, "").trim();
+}
+/** The same, as a bullet's bold lead-in ("Requirement:"), without a sentence's closing stop before the colon. */
+const bulletLead = (value: string) => plainRequirement(value).replace(/[.;]+$/, "");
+
 export function scoreEvaluation(markdown: string, settings: FitSettings = DEFAULT_FIT_SETTINGS): FitScoreResult | null {
   const requirements = parseFitRequirements(completeFallbackTable(markdown, settings.weights));
   return requirements ? applyMustHaves(calculateFitScore(requirements, settings), parseMustHaves(markdown)) : null;
@@ -231,8 +249,8 @@ export function evaluationView(markdown: string, settings: FitSettings, notes?: 
     confidence: result.confidence,
     gateStatus: gateStatusFor(result, settings.gate),
     learnablePenalty: result.learnablePenalty ?? 0,
-    requirements: result.requirements.map((row) => ({ requirement: row.requirement.replace(/^req:\d+\s*[-:·]?\s*/i, ""), category: row.category, weight: row.weight, classification: row.classification, hasEvidence: evidenced(row.evidence) })),
-    mustHaves: (result.mustHaves ?? []).map((row) => ({ requirement: row.requirement.replace(/^must:\d+\s*[-:·]?\s*/i, ""), status: row.status, note: row.note.trim() || null })),
+    requirements: result.requirements.map((row) => ({ requirement: plainRequirement(row.requirement), category: row.category, weight: row.weight, classification: row.classification, hasEvidence: evidenced(row.evidence) })),
+    mustHaves: (result.mustHaves ?? []).map((row) => ({ requirement: plainRequirement(row.requirement), status: row.status, note: row.note.trim() || null })),
     topStrength: notes?.topStrength ?? null,
     mainGap: notes?.mainGap ?? null,
     recommendation: notes?.recommendation ?? null,
@@ -805,10 +823,8 @@ export function verifyMustHaves(markdown: string, requiredItems: string[], snaps
     adjustments.push(`${requirement}: met -> learnable (cited evidence doesn't show it)`);
     return { ...row, status: "learnable", note: `${row.note ? `${row.note}; ` : ""}cited evidence doesn't show this` };
   };
-  const shorten = (value: string) => {
-    const sentence = value.split(/(?<=[.;])\s+/)[0]!.replace(/[.;]$/, "");
-    return sentence.length > 100 ? `${sentence.slice(0, 97).trimEnd()}...` : sentence;
-  };
+  // The posting's own wording, in full (#329: no cut at 100 characters).
+  const shorten = (value: string) => value.replace(/\s+/g, " ").trim().replace(/[.;]$/, "");
   const verified: MustHaveRequirement[] = requiredItems.length
     ? requiredItems.map((item, index) => {
       const row = matchRow(item, index);
@@ -830,7 +846,7 @@ export function verifyMustHaves(markdown: string, requiredItems: string[], snaps
     "### Must-Have Requirements",
     "| Requirement | Status | Evidence | Note |",
     "| --- | --- | --- | --- |",
-    ...verified.map((row) => `| ${[row.requirement, row.status, row.evidence, row.note].map((cell) => cell.replaceAll("|", "/")).join(" | ")} |`),
+    ...verified.map((row) => `| ${[row.requirement.replace(/^must:\d+\s*/i, ""), row.status, row.evidence, row.note].map((cell) => cell.replaceAll("|", "/")).join(" | ")} |`),
   ].join("\n");
   const section = /###\s+Must-Have Requirements\s*\n[\s\S]*?(?=\n#{1,3}\s+|\n- \*\*|$)/i;
   const updated = section.test(markdown)
@@ -931,7 +947,7 @@ function ratedRequirements(markdown: string): Map<number, RatedRequirement> {
   const at = (row: string[], name: string) => headers.indexOf(name) >= 0 ? row[headers.indexOf(name)] ?? "" : "";
   for (const line of lines.slice(2)) {
     const row = cells(line);
-    const id = Number(REQUIREMENT_ID.exec(at(row, "requirement"))?.[1]);
+    const id = Number(REQUIREMENT_ID.exec(at(row, "id") || at(row, "requirement"))?.[1]);
     if (!id || rated.has(id)) continue;
     rated.set(id, {
       category: at(row, "category").toLowerCase().replaceAll(" ", "_"),
@@ -957,9 +973,9 @@ function writeRequirementTable(markdown: string, requirements: JobRequirement[])
     const category = row && FIT_CATEGORIES.includes(row.category as FitCategory) ? row.category : requirement.kind === "required" ? "technical" : "core";
     const classification = row && FIT_CLASSIFICATIONS.includes(row.classification as FitClassification) ? row.classification : "gap";
     const blocker = requirement.kind === "required" && row?.blocker ? "yes" : "";
-    return `| ${requirement.id} ${tableText(requirement.text)} | ${category} | 0% | yes | ${classification} | ${tableText(row?.evidence ?? "")} | ${blocker} |`;
+    return `| ${requirement.id} | ${tableText(requirement.text)} | ${category} | 0% | yes | ${classification} | ${tableText(row?.evidence ?? "")} | ${blocker} |`;
   });
-  const table = ["| Requirement | Category | Weight | Material | Classification | Evidence | Blocker |", "| --- | --- | ---: | --- | --- | --- | --- |", ...rows].join("\n");
+  const table = ["| ID | Requirement | Category | Weight | Material | Classification | Evidence | Blocker |", "| --- | --- | --- | ---: | --- | --- | --- | --- |", ...rows].join("\n");
   const section = /###\s+Requirement Scoring\s*\n[\s\S]*?(?=\n#{1,3}\s+|$)/i;
   return section.test(markdown)
     ? markdown.replace(section, `### Requirement Scoring\n${table}\n`)
@@ -978,9 +994,9 @@ function writeMustHaveTable(markdown: string, requirements: JobRequirement[]): s
   const rows = required.map((requirement, index) => {
     const row = rated.get(Number(requirement.id.slice(4)));
     const status = row?.blocker ? "blocker" : row && (row.classification === "direct" || row.classification === "strong_transferable") ? "met" : "learnable";
-    return `| must:${index + 1} ${tableText(requirement.text)} | ${status} | ${tableText(row?.evidence ?? "")} | |`;
+    return `| must:${index + 1} | ${tableText(requirement.text)} | ${status} | ${tableText(row?.evidence ?? "")} | |`;
   });
-  const table = ["### Must-Have Requirements", "| Requirement | Status | Evidence | Note |", "| --- | --- | --- | --- |", ...rows].join("\n");
+  const table = ["### Must-Have Requirements", "| ID | Requirement | Status | Evidence | Note |", "| --- | --- | --- | --- | --- |", ...rows].join("\n");
   const section = /###\s+Must-Have Requirements\s*\n[\s\S]*?(?=\n#{1,3}\s+|$)/i;
   if (section.test(markdown)) return markdown.replace(section, `${table}\n`);
   return markdown.replace(/(###\s+Requirement Scoring\s*\n[\s\S]*?)(?=\n#{1,3}\s+|$)/i, `$1\n\n${table}\n`);
@@ -1046,8 +1062,9 @@ export function normalizeEvaluationScore(markdown: string, snapshot?: EvidenceSn
   for (const [heading, title, rows] of canonicalSections) {
     const isGaps = title.startsWith("## Important Gaps");
     const lines = [
-      ...rows.map((row) => `- **${row.requirement}:** ${row.classification.replaceAll("_", " ")} (${row.evidence || "no eligible evidence"}).`),
-      ...(isGaps ? mustHaveGaps.map((row) => `- **${row.requirement}** (must-have, ${row.status === "blocker" ? "hard blocker" : "learnable"})${row.note ? `: ${row.note}` : "."}`) : []),
+      // Reading text: the requirement in plain words and how it was rated; IDs stay in the tables (#329).
+      ...rows.map((row) => `- **${bulletLead(row.requirement)}:** ${row.classification.replaceAll("_", " ")}${row.evidence && !/^none\b/i.test(row.evidence) ? "" : " (no evidence on file)"}.`),
+      ...(isGaps ? mustHaveGaps.map((row) => `- **${bulletLead(row.requirement)}** (must-have, ${row.status === "blocker" ? "hard blocker" : "learnable"})${row.note ? `: ${row.note}` : "."}`) : []),
     ];
     const body = lines.length ? lines.join("\n") : "- None identified in the calibrated requirement table.";
     const section = `${title}\n${body}`;
@@ -1059,7 +1076,7 @@ export function normalizeEvaluationScore(markdown: string, snapshot?: EvidenceSn
   if (bounded.adjustments.length) {
     const findings = bounded.adjustments.slice(0, 5).map((adjustment) => {
       const classification = adjustment.from === adjustment.to ? adjustment.to.replaceAll("_", " ") : `${adjustment.from.replaceAll("_", " ")} -> ${adjustment.to.replaceAll("_", " ")}`;
-      return `- **${adjustment.requirement}:** ${classification}. ${adjustment.reason}`;
+      return `- **${bulletLead(adjustment.requirement)}:** ${classification}. ${adjustment.reason}`;
     }).join("\n");
     normalized += `\n\n<!-- jobsensei-score-calibration:start -->\n## Score Calibration\n${findings}\n<!-- jobsensei-score-calibration:end -->\n`;
   }

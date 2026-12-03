@@ -9,7 +9,7 @@ import { FIT_GATE } from "../src/shared/fit-credit";
 import { JOB_RECORD_SCHEMA_VERSION, jobRecordSchema, type HealthState, type JobRecord } from "../src/shared/job-record";
 import type { PostingRecord } from "../src/shared/posting";
 import { INTERVIEW_ROUNDS, type JobTracker, type TrackerStatus } from "../src/shared/schemas";
-import { parseFitRequirements, parseMustHaves } from "./fit-scoring";
+import { parseFitRequirements, parseMustHaves, plainRequirement } from "./fit-scoring";
 import { writeJsonAtomic } from "./persistence";
 
 export const JOB_RECORD_FILE = ".sensei/job_record.json";
@@ -38,12 +38,12 @@ export function buildJobRecord(input: JobRecordInput, now = new Date()): JobReco
   const rows = parseFitRequirements(input.evaluation) ?? [];
   const requirements = rows.map((row) => ({
     id: /^(req:\d+)\b/i.exec(row.requirement)?.[1]?.toLowerCase() ?? null,
-    text: row.requirement.replace(/^req:\d+\s*/i, ""),
+    text: plainRequirement(row.requirement),
     category: row.category,
     classification: row.classification,
     evidence: row.evidence,
   }));
-  const mustHaves = parseMustHaves(input.evaluation).map((row) => ({ requirement: row.requirement.replace(/^must:\d+\s*/i, ""), status: row.status }));
+  const mustHaves = parseMustHaves(input.evaluation).map((row) => ({ requirement: plainRequirement(row.requirement), status: row.status }));
   const gaps = requirements.filter((row) => row.classification === "gap" || row.classification === "unclear").map((row) => row.text);
   const byRequirement = requirements.some((row) => row.id);
   // The rated rows should be the posting's requirements as the app reads them today; if not, the rating is stale.
