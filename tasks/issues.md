@@ -9,13 +9,13 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #120 | Questions for new users: Ask me 10, fewer as coverage fills | FEAT-007 | yes |
 | #162 | Reuse approved application answers across jobs | FEAT-003 | yes |
 | #305 | Agy data in one shape: pages draw from JSON, unknown fields stay empty and editable | FEAT-003 |  |
+| #334 | Release 0.6.0 | FEAT-009 |  |
 
 ## P2
 
 | # | Issue | Features | Blocked |
 |---|---|---|---|
 | #330 | Demo job's saved Agy run predates requirement IDs | FEAT-012 |  |
-| #332 | Mock interview test splits paths on / and fails on Windows | FEAT-005 |  |
 
 ## Later (future)
 
