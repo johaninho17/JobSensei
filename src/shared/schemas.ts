@@ -953,7 +953,8 @@ const applicationContextV2Schema = z.object({
   /** Older contexts: the posting's required items, rated in a Must-Have table. */
   mustHaves: z.array(z.object({ id: z.string().min(1), requirement: z.string().min(1) })).optional(),
   /** The posting's required items and main responsibilities; the evaluation rates each one (req:N). */
-  requirements: z.array(z.object({ id: z.string().min(1), text: z.string().min(1), kind: z.enum(["required", "responsibility"]) })).optional(),
+  // evidenceIds: the requirement's closest evidence rows, from the capability map (#352).
+  requirements: z.array(z.object({ id: z.string().min(1), text: z.string().min(1), kind: z.enum(["required", "responsibility"]), evidenceIds: z.array(z.string().min(1)).optional() })).optional(),
   /** The fit score below which the app reports the job as under the gate. */
   fitGate: z.number().optional(),
   evidenceRows: z.array(compactEvidenceRowSchema),

@@ -27,7 +27,8 @@ import {
 } from "../src/shared/schemas";
 import { profileBaseResume } from "./resume-footprint";
 import { loadCanonicalResumeBaseline, summaryIsEditable } from "./canonical-resume";
-import { FIT_GATE, bestEvidenceForRequirement } from "./fit-scoring";
+import { FIT_GATE } from "./fit-scoring";
+import { closestEvidence, saveCapabilityMap } from "./capability-map";
 import { contextManifestHash } from "./context-manifest-hash";
 import { assertInsideWorkspace } from "./workspace";
 import { companyArgument, recordJobCompany } from "./job-company";
@@ -867,9 +868,9 @@ export async function createEvidenceSnapshot(workspacePath: string, jobId: strin
   // the closest real evidence even for a gap.
   // Base-resume rows stand in for a requirement only where they earn fit credit (noFitCredit owns the rule).
   const citableRows = normalizedRows.filter((row) => row.eligibility === "eligible" && !row.evidenceId.startsWith("job:") && !noFitCredit(row.evidenceId));
-  const mustHaveEvidenceIds = postingRecordFor(jobDescriptionText).requirements
-    .map((requirement) => bestEvidenceForRequirement(requirement.text, citableRows))
-    .filter((id): id is string => Boolean(id));
+  // The capability map (#352): saved when the rows change; each requirement's closest rows are always routed.
+  await saveCapabilityMap(workspace, citableRows);
+  const mustHaveEvidenceIds = [...new Set(postingRecordFor(jobDescriptionText).requirements.flatMap((requirement) => closestEvidence(requirement.text, citableRows)))];
   const applicationRouting = buildApplicationRouting(normalizedRows, jobDescriptionText, mustHaveEvidenceIds, canonicalEmployers);
   // Recruiter plan R7: whether this run writes a cover letter (src/shared/cover-letter-policy.ts owns the rule).
   const voicePath = candidateProfile?.sources.applicationVoicePath ?? APPLICATION_VOICE_PROFILE_PATH;
@@ -996,12 +997,14 @@ export async function createEvidenceSnapshot(workspacePath: string, jobId: strin
     for (const row of routedRows) {
       if (requiredEvidenceIds.has(row.evidenceId)) addLean(row);
     }
-    // The best row for each posting requirement always reaches the run, so it can be cited instead of a weaker one.
-    for (const requirement of postingRecordFor(jobDescriptionText).requirements) {
-      const id = bestEvidenceForRequirement(requirement.text, routedRows);
-      const row = id ? routedRows.find((candidate) => candidate.evidenceId === id) : undefined;
-      if (row) addLean(row);
-    }
+    // Each posting requirement reaches the run with its closest rows (#352), listed on the requirement, so Agy rates
+    // against them without searching. Base-resume rows earn no fit credit, so they are not offered here (noFitCredit).
+    const citableRouted = routedRows.filter((row) => row.eligibility === "eligible" && !noFitCredit(row.evidenceId));
+    const requirementsWithEvidence = postingRecordFor(jobDescriptionText).requirements.map((requirement) => {
+      const evidenceIds = closestEvidence(requirement.text, citableRouted);
+      for (const id of evidenceIds) addLean(routedRows.find((candidate) => candidate.evidenceId === id)!);
+      return { ...requirement, evidenceIds };
+    });
     for (const emp of snapshot.canonicalResume.employers) {
       const empRows = routedRows.filter((r) => r.employer && normalizedName(r.employer) === normalizedName(emp.name));
       empRows.slice(0, 2).forEach(addLean);
@@ -1053,7 +1056,7 @@ export async function createEvidenceSnapshot(workspacePath: string, jobId: strin
         editableSkillCategories,
       },
       footprint: snapshot.baseResumeFootprint,
-      requirements: postingRecordFor(jobDescriptionText).requirements,
+      requirements: requirementsWithEvidence,
       fitGate: snapshot.settingsScore?.behavior.fit.gate ?? FIT_GATE,
       evidenceRows: leanRows.map((row) => {
         const route = routeById.get(row.evidenceId);
