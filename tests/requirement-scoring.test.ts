@@ -43,8 +43,10 @@ describe("requirements come from the posting", () => {
   it("lists required items first, then responsibilities, with stable IDs", () => {
     const requirements = jobRequirements(JD);
     expect(requirements.map((item) => `${item.id} ${item.kind}`)).toEqual([
-      "req:1 required", "req:2 required", "req:3 required", "req:4 required", "req:5 responsibility", "req:6 responsibility",
+      "req:1 required", "req:2 required", "req:3 required", "req:4 responsibility", "req:5 responsibility",
     ]);
+    // Work authorization is checked against the profile, never scored (#347).
+    expect(requirements.map((item) => item.text)).not.toContain("Must be authorized to work in the United States");
     expect(requirements[1]!.text).toBe("Strong knowledge of Jira, including building dashboards");
   });
 });
@@ -60,17 +62,17 @@ describe("scoring the posting's own requirements", () => {
     "| --- | --- | --- | --- | --- |",
     "| req:1 analysis years | scope | direct | context:work:requirements | |",
     "| req:2 jira | technical | direct | context:work:teamwork | |",
-    "| req:4 work authorization | scope | gap | | yes |",
-    "| req:5 requirements | core | direct | context:work:requirements | |",
-    "| req:6 dashboards | core | strong_transferable | context:work:dashboards | |",
+    "| req:4 requirements | core | direct | context:work:requirements | |",
+    "| req:5 dashboards | core | strong_transferable | context:work:dashboards | |",
     "| Extra row Agy invented | domain | direct | context:work:sql | |",
     "",
   ].join("\n");
-  const normalized = normalizeEvaluationScore(agy, snapshot, requirements.filter((item) => item.kind === "required").map((item) => item.text), requirements);
+  const requiredItems = [...requirements.filter((item) => item.kind === "required").map((item) => item.text), "Must be authorized to work in the United States"];
+  const normalized = normalizeEvaluationScore(agy, snapshot, requiredItems, requirements, { areas: [], workAuthorization: "Requires visa sponsorship", postingLocation: null });
   const rows = parseFitRequirements(normalized)!;
 
   it("writes one row per requirement in the posting's words and drops invented rows", () => {
-    expect(rows.map((item) => item.requirement.slice(0, 5))).toEqual(["req:1", "req:2", "req:3", "req:4", "req:5", "req:6"]);
+    expect(rows.map((item) => item.requirement.slice(0, 5))).toEqual(["req:1", "req:2", "req:3", "req:4", "req:5"]);
     expect(rows[1]!.requirement).toContain("Strong knowledge of Jira");
     expect(normalized).not.toContain("Extra row Agy invented");
   });
@@ -83,7 +85,9 @@ describe("scoring the posting's own requirements", () => {
 
   it("derives the must-have table from the required rows", () => {
     const mustHaves = parseMustHaves(normalized);
+    // The authorization line is set from the profile: this candidate needs sponsorship, so it is a blocker.
     expect(mustHaves.map((item) => item.status)).toEqual(["met", "learnable", "learnable", "blocker"]);
+    expect(mustHaves[3]!.note).toBe("your profile says you need sponsorship");
     expect(mustHaves[1]!.requirement).toContain("Jira");
   });
 

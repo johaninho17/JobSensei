@@ -22,7 +22,7 @@ Agy gets only what a task needs, not everything you have. Each skill below is a 
 
 ## Fit rating
 
-Each requirement from the posting is rated against your records: met, close, learnable, or a gap. Must-haves you lack lower the score but never block you, unless they're legal or location blockers.
+Each requirement from the posting is rated against your records: met, close, learnable, or a gap. Must-haves you lack lower the score but never block you, unless they're legal blockers. Lines about where you work or your right to work are never scored: the app checks them against your profile and Job Search places, and marks one "outside your area" when it is.
 <!-- feature:applicationQuestions -->
 
 ## Written application questions

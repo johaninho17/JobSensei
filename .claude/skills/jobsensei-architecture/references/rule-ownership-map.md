@@ -76,6 +76,7 @@ Audit date: 2026-10-23, updated after Phase 4. ⚠ marks copies still known to c
 | Light rating instructions and candidate card | `buildRatingPrompt` / `profileCard` in `electron/job-search.ts` | None |
 | Job boards (which board a link is, slugs, single postings, names) | `src/shared/boards.ts` | Reading boards over the network: `electron/job-boards.ts`. No other detection copies (`posting-record`, `application-questions`, Job Search page use it) |
 | Where a job is vs the user's places and setups | `locationFits` / `placesFor` / `inUS` in `src/shared/job-search.ts` | None |
+| Posting lines about place, work setup, or work authorization (never scored; checked against the profile) | `isLogisticsLine` / `logisticsStatus` in `electron/fit-scoring.ts`, areas from `readCandidateAreas` (`electron/candidate-profile.ts`) | Pipeline skill `blocker` line points to it |
 | Scheduled search window (once a day after the set time, scheduled runs only) | `dailyRunDue` / `windowStart` in `src/shared/job-search.ts`; OS triggers in `electron/search-schedule.ts` (`ensureSchedule`) | Wording on the Schedule section |
 | Profile fields edited in Settings and Setup (story, pillars, private names, logistics) | `src/shared/profile-fields.ts` | Both screens read and save through it (`tests/profile-fields.test.ts`) |
 | Latest run status | `RunWatcher` in `electron/run-watcher.ts` (pushes `runs:changed`) | The app's queue, notifications, and status bar all use the pushed value |

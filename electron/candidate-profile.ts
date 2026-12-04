@@ -3,6 +3,7 @@ import { stat } from "node:fs/promises";
 import type { CandidateProfile, CandidateProfileCreate, InterviewLogistics, Settings } from "../src/shared/schemas";
 import { EMPTY_INTERVIEW_LOGISTICS, candidateProfileCreateSchema, candidateProfileSchema } from "../src/shared/schemas";
 import { readJson, writeJsonAtomic } from "./persistence";
+import { candidateAreas, defaultSearchPlaces } from "../src/shared/job-search";
 
 export const candidateProfileRelativePath = "profile/candidate.json";
 
@@ -188,4 +189,15 @@ export async function executableAvailable(name: string): Promise<boolean> {
     }
   }
   return false;
+}
+
+/**
+ * The candidate's areas for checking a posting's place lines (#347): Job Search places (or the profile's default ones)
+ * plus the profile's home and interview locations. One owner, used by the finalizer and the job list.
+ */
+export async function readCandidateAreas(workspacePath: string, profile?: CandidateProfile | null): Promise<string[]> {
+  const known = profile === undefined ? await readCandidateProfile(workspacePath).catch(() => null) : profile;
+  const saved = await readJson<{ locations?: unknown }>(join(workspacePath, ".sensei", "job-search", "settings.json")).catch(() => null);
+  const places = Array.isArray(saved?.locations) ? saved.locations.filter((place): place is string => typeof place === "string") : defaultSearchPlaces(known);
+  return candidateAreas(places, [known?.identity.location, known?.preferences.interview.location]);
 }

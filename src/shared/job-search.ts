@@ -1,4 +1,4 @@
-import { companyKey } from "./posting-fields";
+import { companyKey, US_STATES as STATE_CODES } from "./posting-fields";
 import { DEFAULT_AGY_BEHAVIOR, type AgyBehavior } from "./agy-behavior";
 import { z } from "zod";
 
@@ -303,7 +303,7 @@ export function lightRatingPicks(items: InboxItem[], settings: Pick<JobSearchSet
 
 /** Metro areas a user may type, with the places inside them. Matching is by plain text, so any place the user types still works. */
 export const METRO_AREAS: Record<string, string[]> = {
-  "bay area": ["san francisco", "south san francisco", "oakland", "berkeley", "emeryville", "san jose", "palo alto", "mountain view", "sunnyvale", "santa clara", "cupertino", "redwood city", "menlo park", "san mateo", "foster city", "burlingame", "san bruno", "fremont", "san leandro", "hayward", "pleasanton", "walnut creek", "milpitas", "los gatos", "campbell"],
+  "bay area": ["san francisco", "south san francisco", "oakland", "berkeley", "emeryville", "san jose", "palo alto", "mountain view", "sunnyvale", "santa clara", "cupertino", "redwood city", "menlo park", "san mateo", "foster city", "burlingame", "san bruno", "fremont", "san leandro", "hayward", "pleasanton", "walnut creek", "milpitas", "los gatos", "campbell", "union city", "newark", "alameda", "dublin", "san ramon", "livermore", "castro valley", "richmond", "concord", "daly city", "millbrae", "san carlos", "belmont", "los altos", "saratoga", "morgan hill"],
   "new york": ["new york", "nyc", "brooklyn", "manhattan", "queens", "jersey city", "hoboken"],
   "seattle": ["seattle", "bellevue", "redmond", "kirkland"],
   "boston": ["boston", "cambridge", "somerville", "waltham"],
@@ -459,4 +459,18 @@ export function shortDay(value: string | null | undefined, now = Date.now()): st
   if (days === 1) return "yesterday";
   const label = `${MONTHS[date.getMonth()]} ${date.getDate()}`;
   return date.getFullYear() === today.getFullYear() ? label : `${label}, ${date.getFullYear()}`;
+}
+
+/**
+ * The places a candidate counts as theirs (#347): Job Search places plus the profile's home and interview locations,
+ * each widened to its metro towns, plus the US state each one names ("Hayward, CA" adds "ca" and "california").
+ */
+export function candidateAreas(places: string[], profileLocations: Array<string | null | undefined>): string[] {
+  const all = [...places, ...profileLocations.filter((place): place is string => Boolean(place?.trim()))];
+  const states = all.flatMap((place) => {
+    const code = place.match(/,\s*([A-Z]{2})\b/)?.[1] ?? Object.entries(STATE_CODES).find(([name]) => new RegExp(`\\b${name}\\b`, "i").test(place))?.[1];
+    const name = code ? Object.entries(STATE_CODES).find(([, value]) => value === code)?.[0] : undefined;
+    return code && name ? [code.toLowerCase(), name.toLowerCase()] : [];
+  });
+  return [...new Set([...areasFor(all), ...states])];
 }

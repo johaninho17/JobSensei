@@ -450,3 +450,11 @@ describe("match card days (#345)", () => {
     expect(shortDay(null, now)).toBeNull();
   });
 });
+
+describe("candidate areas (#347)", () => {
+  it("adds metro towns and the state the profile names", async () => {
+    const { candidateAreas } = await import("../src/shared/job-search");
+    const areas = candidateAreas([], ["Alameda, CA, USA", "San Francisco Bay Area"]);
+    for (const place of ["alameda", "san francisco", "oakland", "ca", "california"]) expect(areas, place).toContain(place);
+  });
+});

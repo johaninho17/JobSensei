@@ -217,7 +217,7 @@ const SCORED_SHORT: FitClassification[] = ["adjacent_transferable", "unclear", "
  */
 export function applyMustHaves(result: FitScoreResult, mustHaves: MustHaveRequirement[], requirements: FitRequirement[] = []): FitScoreResult {
   const scoredShort = new Set(requirements.filter((row) => SCORED_SHORT.includes(row.classification)).map((row) => sameRequirement(row.requirement)));
-  const learnable = mustHaves.filter((row) => row.status === "learnable" && !scoredShort.has(sameRequirement(row.requirement)));
+  const learnable = mustHaves.filter((row) => row.status === "learnable" && !scoredShort.has(sameRequirement(row.requirement)) && !isLogisticsLine(row.requirement));
   const blockers = mustHaves.filter((row) => row.status === "blocker");
   const learnablePenalty = Math.round(Math.min(LEARNABLE_MUST_HAVE_PENALTY_CAP, learnable.length * LEARNABLE_MUST_HAVE_PENALTY) * 100) / 100;
   const score = Math.max(0, Math.round((result.score - learnablePenalty) * 100) / 100);
@@ -237,8 +237,21 @@ export function plainRequirement(value: string): string {
 /** The same, as a bullet's bold lead-in ("Requirement:"), without a sentence's closing stop before the colon. */
 const bulletLead = (value: string) => plainRequirement(value).replace(/[.;]+$/, "");
 
+/** Rows spread again over their categories' targets after some were left out, each keeping its share within its category. */
+function reweighted(rows: FitRequirement[], settings: FitSettings): FitRequirement[] {
+  const targets = categoryTargets(new Set(rows.map((row) => row.category)), settings.weights);
+  const totals = new Map<FitCategory, number>();
+  for (const row of rows) totals.set(row.category, (totals.get(row.category) ?? 0) + row.weight);
+  return rows.map((row) => ({ ...row, weight: targets[row.category] * row.weight / totals.get(row.category)! }));
+}
+
 export function scoreEvaluation(markdown: string, settings: FitSettings = DEFAULT_FIT_SETTINGS): FitScoreResult | null {
-  const requirements = parseFitRequirements(completeFallbackTable(markdown, settings.weights));
+  const parsed = parseFitRequirements(completeFallbackTable(markdown, settings.weights));
+  // A logistics row an older run scored is left out, so a job keeps no gap for living where the job is (#347).
+  const kept = parsed?.filter((row) => !isLogisticsLine(row.requirement)) ?? null;
+  // Only an evaluation that already scores is rescaled; one that doesn't keeps its saved score, as before.
+  const scoresAsIs = (() => { try { return Boolean(parsed && calculateFitScore(parsed, settings)); } catch { return false; } })();
+  const requirements = scoresAsIs && kept && kept.length < parsed!.length && kept.some((row) => row.category === "core") ? reweighted(kept, settings) : parsed;
   return requirements ? applyMustHaves(calculateFitScore(requirements, settings), parseMustHaves(markdown), requirements) : null;
 }
 
@@ -578,6 +591,47 @@ const SOFT_REQUIREMENT = /\b(?:communicat\w*|mindset|self-starter|ambiguity|team
 const LOGISTICS_REQUIREMENT = /\b(?:authori[sz]ed|authori[sz]ation|visa|sponsorship|citizen\w*|clearance|relocat\w*|located|location|on-?site|in-office|travel|driver'?s licen[cs]e|background check|shifts?|weekends?)\b/i;
 
 /**
+ * A line about where or how the job is worked, or about the right to work there (#347): "excited to work in-person in
+ * SF", "must reside in CA", "hybrid, 3 days a week in our NYC office", "authorized to work in the US". Career evidence
+ * can't show these, so they are never scored; the finalizer checks them against the profile. A line that also asks for
+ * a skill or experience ("experience running on-site deployments") is a real requirement and stays.
+ */
+const PLACE_LINE = /\b(?:in[- ]person|on-?site|in[- ]office|hybrid|resid(?:e|es|ent|ing|ency) (?:in|within|near)|relocat\w*|commut\w*|days? (?:a|per) week (?:in|at|from)|within commuting distance)\b/i;
+/** "based in Austin", "live near our SF office": a place word, then a named place. */
+const LIVE_IN_PLACE = /\b(?:based|located|live|living) (?:in|near|within|out of) (?:the |our )?(?:sf|nyc|bay area|[A-Z][\w.]+)/;
+const WORK_IN_PLACE = /\bwork(?:ing)? (?:in|from|out of) (?:sf|nyc|[A-Z][\w.]+)/;
+const AUTHORIZATION_LINE = /\b(?:authori[sz]ed to work|work authori[sz]ation|(?:visa )?sponsorship|eligib\w* to work|right to work|green card|permanent resident|u\.?s\.? citizen\w*)\b/i;
+const SKILL_ASK = /\b(?:experience|years?|proficien\w*|knowledge|familiar\w*|skills?|expertise|background in|degree|deploy\w*|implement\w*)\b/i;
+export function isLogisticsLine(value: string): boolean {
+  const text = plainRequirement(value);
+  if (text.split(/\s+/).length > 30 || SKILL_ASK.test(text)) return false;
+  return PLACE_LINE.test(text) || LIVE_IN_PLACE.test(text) || WORK_IN_PLACE.test(text) || AUTHORIZATION_LINE.test(text);
+}
+export const isAuthorizationLine = (value: string) => AUTHORIZATION_LINE.test(plainRequirement(value));
+
+/** What the finalizer knows about the candidate to check logistics lines (#347). */
+export type LogisticsContext = { areas: string[]; workAuthorization: string | null; postingLocation: string | null };
+
+/** "met" (in the candidate's area, or authorization the profile states), "outside" (names a place outside it), or null (can't tell). */
+export function logisticsStatus(line: string, context: LogisticsContext): "met" | "outside" | "blocker" | null {
+  const text = plainRequirement(line).toLowerCase().replace(/\bsf\b/g, "san francisco").replace(/\bnyc\b/g, "new york");
+  const inArea = (value: string) => context.areas.some((area) => new RegExp(`\\b${area.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(value));
+  if (isAuthorizationLine(line)) {
+    const stated = context.workAuthorization?.trim();
+    if (!stated) return null;
+    // A candidate who needs sponsorship can't meet a line that requires the right to work without it.
+    if (/\b(?:require|need)s?\s+(?:visa\s+)?sponsorship\b|\bsponsorship\s+(?:is\s+)?required\b|\bnot\s+(?:yet\s+)?authori[sz]ed\b/i.test(stated)) return "blocker";
+    return "met";
+  }
+  if (inArea(text)) return "met";
+  const namesPlace = /\b(?:in|from|out of|near|within)\s+(?:the\s+|our\s+)?[a-z][a-z.]+(?:\s+[a-z][a-z.]+)?(?:\s+(?:office|area|hq))?\b/.test(text)
+    && /\b(?:office|hq|headquarters|area|city|state|[a-z]+,\s*[a-z]{2})\b|\b(?:san francisco|new york|california|texas|washington|seattle|boston|austin|chicago|denver|london|toronto)\b/.test(text);
+  if (namesPlace) return "outside";
+  // No place in the line ("in-person 4 days a week"): the posting's own location decides.
+  return context.postingLocation ? (inArea(context.postingLocation) ? "met" : "outside") : null;
+}
+
+/**
  * The posting's required items: the bullets under its requirements heading, stopping at the
  * next heading (so "Nice to have" / "Preferred" never count). Empty when no such section exists.
  */
@@ -594,6 +648,8 @@ export function extractRequiredItems(jobDescription: string): string[] {
     if (inside && item) {
       // Plain lines before a bulleted list were an intro, not items.
       if (plain) { items.length = 0; plain = false; }
+      // A bullet that only finishes the one above ("…such as", then "this might have been as…") joins it (#347).
+      if (/^[a-z]/.test(item) && items.length && /(?:[,;(]|\b(?:and|or|as|such as|including|like|a|an|the|to|of|with))$/i.test(items.at(-1)!)) { items[items.length - 1] = `${items.at(-1)} ${item}`; continue; }
       if (!isSoftItem(item)) items.push(item);
       continue;
     }
@@ -601,6 +657,8 @@ export function extractRequiredItems(jobDescription: string): string[] {
     if (inside && (plain || !items.length) && !isSectionBreak(line)) {
       plain = true;
       const text = line.replace(/[*_]/g, "").trim();
+      // A lowercase line that goes on from an unfinished line above is the same item (#347).
+      if (/^[a-z]/.test(text) && items.length && !/[.!?:]$/.test(items.at(-1)!)) { items[items.length - 1] = `${items.at(-1)} ${text}`; continue; }
       if (!isSoftItem(text)) items.push(text);
       continue;
     }
@@ -803,7 +861,7 @@ export function bestEvidenceForRequirement(requirement: string, rows: Array<{ ev
  * - "met" needs a real evidence ID whose claim shares a concrete term with the requirement,
  *   otherwise it becomes learnable.
  */
-export function verifyMustHaves(markdown: string, requiredItems: string[], snapshot?: EvidenceSnapshot): { markdown: string; adjustments: string[] } {
+export function verifyMustHaves(markdown: string, requiredItems: string[], snapshot?: EvidenceSnapshot, logistics?: LogisticsContext): { markdown: string; adjustments: string[] } {
   const rows = parseMustHaves(markdown);
   if (!requiredItems.length && !rows.length) return { markdown, adjustments: [] };
   const adjustments: string[] = [];
@@ -824,6 +882,14 @@ export function verifyMustHaves(markdown: string, requiredItems: string[], snaps
     return undefined;
   };
   const verifyMet = (requirement: string, row: MustHaveRequirement): MustHaveRequirement => {
+    // Where and the right to work come from the profile, not from Agy's guess (#347).
+    if (logistics && isLogisticsLine(requirement)) {
+      const status = logisticsStatus(requirement, logistics);
+      if (status === "met") return { ...row, status: "met", evidence: "profile", note: isAuthorizationLine(requirement) ? "stated in your profile" : "in your area" };
+      if (status === "outside") return { ...row, status: row.status === "blocker" ? "blocker" : "learnable", evidence: "profile", note: "outside your area" };
+      if (status === "blocker") return { ...row, status: "blocker", evidence: "profile", note: "your profile says you need sponsorship" };
+      return row;
+    }
     if (row.status !== "met" || !snapshot || LOGISTICS_REQUIREMENT.test(requirement)) return row;
     const ids = evidenceIds(row.evidence).filter((id) => evidenceById.has(id));
     const wanted = meaningfulTokens(requirement);
@@ -839,7 +905,8 @@ export function verifyMustHaves(markdown: string, requiredItems: string[], snaps
       const row = matchRow(item, index);
       if (!row) {
         adjustments.push(`${shorten(item)}: not assessed -> learnable`);
-        return { requirement: shorten(item), status: "learnable" as const, evidence: "", note: "not assessed in the run" };
+        // A logistics line is never rated by Agy; the profile answers it (#347).
+        return verifyMet(item, { requirement: shorten(item), status: "learnable" as const, evidence: "", note: "not assessed in the run" });
       }
       return verifyMet(item, { ...row, requirement: shorten(item) });
     })
@@ -931,7 +998,8 @@ const MAX_RESPONSIBILITY_ROWS = 6;
  * neither section; the evaluation then falls back to six capability rows.
  */
 export function jobRequirements(jobDescription: string): JobRequirement[] {
-  const required = extractRequiredItems(jobDescription);
+  // Logistics lines stay in the must-have table (checked against the profile) but are never scored (#347).
+  const required = extractRequiredItems(jobDescription).filter((item) => !isLogisticsLine(item));
   const responsibilities = extractResponsibilityItems(jobDescription)
     .filter((item) => !required.some((requirement) => tokenCoverage(requirement, item) >= 0.6))
     .slice(0, MAX_RESPONSIBILITY_ROWS);
@@ -1011,13 +1079,13 @@ function writeMustHaveTable(markdown: string, requirements: JobRequirement[]): s
   return markdown.replace(/(###\s+Requirement Scoring\s*\n[\s\S]*?)(?=\n#{1,3}\s+|$)/i, `$1\n\n${table}\n`);
 }
 
-export function normalizeEvaluationScore(markdown: string, snapshot?: EvidenceSnapshot, requiredItems: string[] = [], requirements: JobRequirement[] = []): string {
+export function normalizeEvaluationScore(markdown: string, snapshot?: EvidenceSnapshot, requiredItems: string[] = [], requirements: JobRequirement[] = [], logistics?: LogisticsContext): string {
   const weights = fitSettingsOf(snapshot).weights;
   const rated = requirements.length ? writeRequirementTable(markdown, requirements) : completeFallbackTable(markdown, weights);
   const weighted = assignCategoryWeights(rated, weights);
   const bounded = snapshot ? normalizeEvidenceClassifications(weighted, snapshot) : { markdown: weighted, adjustments: [] };
   const withMustHaves = requirements.length ? writeMustHaveTable(bounded.markdown, requirements) : bounded.markdown;
-  const checked = verifyMustHaves(withMustHaves, requiredItems, snapshot).markdown;
+  const checked = verifyMustHaves(withMustHaves, requiredItems, snapshot, logistics).markdown;
   const result = scoreEvaluation(checked, fitSettingsOf(snapshot));
   if (!result) return checked;
   const scoreLine = `- **Weighted Fit Score:** ${result.score.toFixed(2)} / 5`;
