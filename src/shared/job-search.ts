@@ -440,3 +440,23 @@ export function defaultSearchPlaces(profile: { preferences: { interview: { locat
 export function areasFor(places: string[]): string[] {
   return [...new Set(places.flatMap(placesFor))];
 }
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * A day in the short style match cards use (#345): "today", "yesterday", "Dec 2", or "Dec 2, 2025" in another year.
+ * A bare YYYY-MM-DD (a posted date) is that calendar day where the user is, not midnight UTC. Null when unreadable.
+ */
+export function shortDay(value: string | null | undefined, now = Date.now()): string | null {
+  const text = (value ?? "").trim();
+  const bare = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const date = bare ? new Date(Number(bare[1]), Number(bare[2]) - 1, Number(bare[3])) : new Date(text);
+  if (!text || Number.isNaN(date.getTime())) return null;
+  const today = new Date(now);
+  const dayStart = (day: Date) => new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
+  const days = Math.round((dayStart(today) - dayStart(date)) / 86_400_000);
+  if (days === 0) return "today";
+  if (days === 1) return "yesterday";
+  const label = `${MONTHS[date.getMonth()]} ${date.getDate()}`;
+  return date.getFullYear() === today.getFullYear() ? label : `${label}, ${date.getFullYear()}`;
+}
