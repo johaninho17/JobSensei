@@ -9,13 +9,24 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #120 | Questions for new users: Ask me 10, fewer as coverage fills | FEAT-007 |  |
 | #162 | Reuse approved application answers across jobs | FEAT-003 |  |
 | #341 | Release 0.6.1 | FEAT-009 |  |
-| #347 | Location and work-authorization lines are checked against the profile, not scored | FEAT-003 |  |
+| #352 | Capability map: each requirement reaches the draft with its closest evidence rows | FEAT-003 |  |
 
 ## P2
 
 | # | Issue | Features | Blocked |
 |---|---|---|---|
 | #330 | Demo job's saved Agy run predates requirement IDs | FEAT-012 |  |
+| #349 | One drop zone: drop or paste anything and the app files it | FEAT-002 |  |
+| #351 | What changed: tailored resume compared with the base resume | FEAT-003 |  |
+| #354 | Job Search light rating reads the capability map | FEAT-004 |  |
+| #355 | Bullets from jobs that reached interviews are reused by capability | FEAT-003 |  |
+| #356 | Regular app accepts a PDF base resume | FEAT-002 |  |
+
+## P3
+
+| # | Issue | Features | Blocked |
+|---|---|---|---|
+| #350 | Paste a job link anywhere in the window | FEAT-004 |  |
 
 ## Later (future)
 
@@ -30,4 +41,4 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #124 | Phase 4.4: Global Connectors tab, per-job Activity & Emails timeline, Email Prep PDF action, and Undo toasts | FEAT-002, FEAT-014 | yes |
 | #133 | Multi-AI groundwork: agent brief, activity log, headless streaming, prompt caching, quota backoff | FEAT-006 |  |
 
-13 open, 8 of them for later.
+19 open, 8 of them for later.

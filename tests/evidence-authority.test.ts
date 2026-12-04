@@ -168,11 +168,27 @@ describe("context-authoritative evidence", () => {
     expect(compact.evidenceRows.length).toBeLessThanOrEqual(40);
     expect(compact.schemaVersion).toBe(2);
     expect(compact.evidenceRows.map((row: { evidenceId: string }) => row.evidenceId)).toEqual(snapshot.applicationRouting?.selectedEvidenceIds);
+    // The capability map is saved in the workspace (#352).
+    expect(JSON.parse(await readFile(join(workspace, ".sensei", "capability_map.json"), "utf8")).capabilities.length).toBeGreaterThan(0);
     expect(compact).not.toHaveProperty("canonicalResume");
     expect(compact).not.toHaveProperty("candidateProfile");
     expect(compact).not.toHaveProperty("routes");
     expect(compact).not.toHaveProperty("stylePolicy");
     expect(Buffer.byteLength(compactText)).toBeLessThan(65_000);
+  });
+
+  it("gives each posting requirement its closest rows, all in the run (#352)", async () => {
+    const workspace = await fixtureWorkspace();
+    await writeFile(join(workspace, "jobs", "sample-role", "original_jd.txt"), "# Engineer\n\n## Requirements\n- Experience building API integrations\n- Customer workflow experience");
+    await createEvidenceSnapshot(workspace, "sample-role");
+    const compact = JSON.parse(await readFile(join(workspace, "jobs", "sample-role", ".sensei", "application_context.json"), "utf8"));
+    const runIds = new Set(compact.evidenceRows.map((row: { evidenceId: string }) => row.evidenceId));
+    expect(compact.requirements.length).toBeGreaterThan(0);
+    for (const requirement of compact.requirements) {
+      expect(requirement.evidenceIds.length, requirement.text).toBeGreaterThan(0);
+      for (const id of requirement.evidenceIds) expect(runIds.has(id), id).toBe(true);
+    }
+    expect(compact.requirements[0].evidenceIds[0]).toBe("context:work:api");
   });
 
   it("materializes the single generated bundle into public drafts and derived verification state", async () => {

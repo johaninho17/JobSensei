@@ -107,6 +107,6 @@ describe("the empty-field rule never reaches ratings", () => {
     expect(agents).toMatch(/a text field you can't support stays `null`/);
     expect(agents).toMatch(/This is about text, not ratings/);
     const pipeline = readFileSync(".agents/skills/jobsensei-application-pipeline/SKILL.md", "utf8");
-    expect(pipeline).toMatch(/Rate by the closest evidence row[^.]*`gap` only when no row touches the requirement/);
+    expect(pipeline).toMatch(/Rate by the closest evidence row[^.]*`evidenceIds`[^.]*`gap` only when no row touches the requirement/);
   });
 });
