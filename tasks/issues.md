@@ -11,13 +11,13 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #305 | Agy data in one shape: pages draw from JSON, unknown fields stay empty and editable | FEAT-003 |  |
 | #334 | Release 0.6.0 | FEAT-009 |  |
 | #341 | Release 0.6.1 | FEAT-009 |  |
-| #343 | Draft ratings dropped about a point after Dec 2; must-haves penalized twice | FEAT-003 |  |
 
 ## P2
 
 | # | Issue | Features | Blocked |
 |---|---|---|---|
 | #330 | Demo job's saved Agy run predates requirement IDs | FEAT-012 |  |
+| #345 | Job Search matches show when they were found; one button style | FEAT-004 |  |
 
 ## Later (future)
 

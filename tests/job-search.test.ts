@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  DEFAULT_JOB_SEARCH_SETTINGS, autoDraftPicks, canonicalUrl, effectiveFit, jobKey, lightRatingPicks, locationFits, placesFor, rankInbox, skippedSite, titleExcluded,
+  DEFAULT_JOB_SEARCH_SETTINGS, autoDraftPicks, canonicalUrl, effectiveFit, jobKey, lightRatingPicks, locationFits, placesFor, rankInbox, shortDay, skippedSite, titleExcluded,
   type InboxItem, type JobSearchState,
 } from "../src/shared/job-search";
 import {
@@ -436,5 +436,17 @@ describe("posted date from the page (#116)", () => {
     const reply = JSON.stringify({ jobs: [{ url: "https://jobs.lever.co/northstar/dated", title: "Solutions Engineer", company: "Northstar Labs" }] });
     const { run } = await runSearch({ workspace, profile: null, fetcher, existingKeys: new Set(), now: () => new Date("2026-11-05T12:00:00Z"), runner: async () => ({ response: reply, conversationId: null }) });
     expect(run).toMatchObject({ added: 0, leftOut: { "too old": 1 } });
+  });
+});
+
+describe("match card days (#345)", () => {
+  const now = new Date(2026, 11, 4, 15, 0).getTime();
+  it("reads today, yesterday, a short date, and the year only when it differs", () => {
+    expect(shortDay(new Date(2026, 11, 4, 0, 5).toISOString(), now)).toBe("today");
+    expect(shortDay(new Date(2026, 11, 3, 23, 50).toISOString(), now)).toBe("yesterday");
+    expect(shortDay("2026-11-30", now)).toBe("Nov 30");
+    expect(shortDay("2025-12-02", now)).toBe("Dec 2, 2025");
+    expect(shortDay("soon", now)).toBeNull();
+    expect(shortDay(null, now)).toBeNull();
   });
 });

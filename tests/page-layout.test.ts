@@ -325,3 +325,16 @@ describe("Settings says it once (#243)", () => {
     expect(settings).not.toContain('className="settings-cancel-btn" onClick={onClose}>Close</button>');
   });
 });
+
+describe("Job Search match card (#345)", () => {
+  it("shows the found day on the right above one row of same-height buttons, Draft filled", async () => {
+    const search = await readFile("src/renderer/JobSearchView.tsx", "utf8");
+    const css = await readFile("src/renderer/layout.css", "utf8");
+    expect(search).toMatch(/<div className="find-side">\s*\{shortDay\(item\.foundAt\)[^\n]*find-found[^\n]*Found \{shortDay\(item\.foundAt\)\}/);
+    expect(search).toContain("`Posted ${shortDay(item.postedAt) ?? item.postedAt}`");
+    const actions = search.slice(search.indexOf('<div className="find-actions">'), search.indexOf("</div>\n      </div>}"));
+    expect(actions).toContain('<button className="btn-primary" disabled={busy} onClick={() => void queue([item.id])}>Draft</button>');
+    expect(actions).not.toMatch(/btn-link|btn-small/);
+    expect(css).toMatch(/\.find-actions \.btn-primary, \.find-actions \.btn-quiet \{[^}]*min-height: 32px/);
+  });
+});

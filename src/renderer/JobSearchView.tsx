@@ -6,7 +6,7 @@ import { focusLocation, locationLine, workModeOf } from "../shared/posting-field
 import { normalPayText } from "../shared/pay";
 import { useEffect, useMemo, useState } from "react";
 import {
-  DEFAULT_JOB_SEARCH_SETTINGS, SEARCH_BOARDS, SEARCH_LEVELS, SKIPPED_BOARDS, WORK_SETUPS, DEFAULT_RANKING, effectiveFit, rankInbox, searchProgressText, type RankingWeights,
+  DEFAULT_JOB_SEARCH_SETTINGS, SEARCH_BOARDS, SEARCH_LEVELS, SKIPPED_BOARDS, WORK_SETUPS, DEFAULT_RANKING, effectiveFit, rankInbox, searchProgressText, shortDay, type RankingWeights,
   type InboxItem, type JobSearchSettings, type JobSearchState, type ScheduleInfo, type SearchRun, type SearchStatus, type WatchedSuggestion, areasFor } from "../shared/job-search";
 import { SubTabs } from "./SubTabs";
 import { Section } from "./Section";
@@ -193,7 +193,7 @@ export function JobSearchView({ ranking = DEFAULT_RANKING, status, focusId, onQu
   function renderItem(item: InboxItem) {
     const isSelected = selected.has(item.id);
     // Every fact in one style (#210): place and setup on one line, pay through formatPay, no raw board text.
-    const facts = [locationLine(focusLocation(item.location, areasFor(settings?.locations ?? [])), workModeOf(item.workSetup) ?? workModeOf(item.location)), normalPayText(item.pay), capital(item.level), item.postedAt ? `Posted ${item.postedAt}` : null, boardName(item.board)].filter(Boolean);
+    const facts = [locationLine(focusLocation(item.location, areasFor(settings?.locations ?? [])), workModeOf(item.workSetup) ?? workModeOf(item.location)), normalPayText(item.pay), capital(item.level), item.postedAt ? `Posted ${shortDay(item.postedAt) ?? item.postedAt}` : null, boardName(item.board)].filter(Boolean);
     return <li key={item.id} id={foundRowId(item.id)} className={`find-row${isSelected ? " is-selected" : ""}${item.id === focusId ? " is-focused" : ""}`} onClick={selecting ? () => toggle(item.id) : undefined}>
       {selecting && <input type="checkbox" checked={isSelected} onChange={() => toggle(item.id)} onClick={(event) => event.stopPropagation()} aria-label={`Select ${item.company ?? ""} ${item.title ?? ""}`} />}
       <span className="find-fit" title={item.agyFit ? `Agy's light rating (quick fit ${item.fit.score.toFixed(1)}); the full rating runs when you draft` : "Quick fit: the app's own check of your files against the posting, not a full rating"}><FitRing rating={effectiveFit(item)} size={40} />{item.agyFit && <small className="fit-badge-source">Agy</small>}</span>
@@ -202,21 +202,25 @@ export function JobSearchView({ ranking = DEFAULT_RANKING, status, focusId, onQu
         {facts.length > 0 && <p className="find-facts">{facts.join(" · ")}</p>}
         {item.fit.blockers.length > 0 && <p className="find-tags">{item.fit.blockers.map((text) => <span key={text} className="find-tag is-blocker">{text}</span>)}</p>}
       </div>
-      {!selecting && <div className="find-actions">
-        {item.status === "new" && <>
-          <button className="btn-quiet btn-small" disabled={busy} onClick={() => void queue([item.id])}>Draft</button>
-          <button className="btn-quiet btn-small" disabled={busy} onClick={() => void save([item.id])}>Save</button>
-          <button className="btn-link" disabled={busy} onClick={() => void dismiss([item.id])}>Dismiss</button>
-        </>}
-        {item.status === "saved" && item.jobId && <>
-          <button className="btn-quiet btn-small" disabled={busy} onClick={() => void draftSaved(item.jobId!)}>Draft</button>
-          <button className="btn-link" onClick={() => onOpenJob(item.jobId!)}>Open in Jobs</button>
-        </>}
-        {item.status === "queued" && <span className="muted">{item.autoQueued ? "Sent for drafts automatically" : "Sent for drafts"}{item.queuedAt ? ` · ${new Date(item.queuedAt).toLocaleDateString()}` : ""}</span>}
-        {item.status === "dismissed" && <>
-          <button className="btn-quiet btn-small" disabled={busy} onClick={() => void window.sensei.jobSearch.setStatus([item.id], "new").then(setState)}>Restore</button>
-          <button className="btn-link" disabled={busy} onClick={() => void window.sensei.jobSearch.remove([item.id]).then(setState)}>Remove</button>
-        </>}
+      {/* Right side (#345): when the app found it, then one row of same-height buttons, the main action filled. */}
+      {!selecting && <div className="find-side">
+        {shortDay(item.foundAt) && <small className="find-found" title={new Date(item.foundAt).toLocaleString()}>Found {shortDay(item.foundAt)}</small>}
+        <div className="find-actions">
+          {item.status === "new" && <>
+            <button className="btn-primary" disabled={busy} onClick={() => void queue([item.id])}>Draft</button>
+            <button className="btn-quiet" disabled={busy} onClick={() => void save([item.id])}>Save</button>
+            <button className="btn-quiet is-plain" disabled={busy} onClick={() => void dismiss([item.id])}>Dismiss</button>
+          </>}
+          {item.status === "saved" && item.jobId && <>
+            <button className="btn-primary" disabled={busy} onClick={() => void draftSaved(item.jobId!)}>Draft</button>
+            <button className="btn-quiet" onClick={() => onOpenJob(item.jobId!)}>Open in Jobs</button>
+          </>}
+          {item.status === "queued" && <span className="muted">{item.autoQueued ? "Sent for drafts automatically" : "Sent for drafts"}{item.queuedAt ? ` ${shortDay(item.queuedAt) ?? ""}` : ""}</span>}
+          {item.status === "dismissed" && <>
+            <button className="btn-quiet" disabled={busy} onClick={() => void window.sensei.jobSearch.setStatus([item.id], "new").then(setState)}>Restore</button>
+            <button className="btn-quiet is-plain" disabled={busy} onClick={() => void window.sensei.jobSearch.remove([item.id]).then(setState)}>Remove</button>
+          </>}
+        </div>
       </div>}
     </li>;
   }
