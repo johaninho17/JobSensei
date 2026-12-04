@@ -1,4 +1,5 @@
 // Interview content refresh IPC. Loaded only when the edition has `features.contentRefresh` (src/shared/edition.ts).
+import { refreshInterviewBank } from "./interview-bank";
 import { RECORDING_EXTENSIONS, importRecordingText, importRecordings } from "./recording-import";
 import type { RecordingKind } from "../src/shared/recordings";
 import { dialog, ipcMain } from "electron";
@@ -30,6 +31,7 @@ export function registerContentIpc(ctx: FeatureContext): void {
     changed();
     try {
       await reviewDebrief(workspace, path, Object.keys(await ctx.jobNames()), headlessAgy({ agyPath, agyHome: await ctx.agyHomeFor(workspace), cwd: workspace, timeoutSeconds: 420, jsonSchema: DEBRIEF_REVIEW_JSON_SCHEMA }));
+      await refreshInterviewBank(workspace).catch((error) => console.error("Interview bank refresh failed:", error));
     } catch (error) {
       console.error("Debrief review failed:", error);
       const reason = error instanceof Error ? error.message : String(error);

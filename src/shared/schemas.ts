@@ -1493,6 +1493,8 @@ export interface SenseiApi {
     /** Moves a mock, its transcript, and its review to the Trash. */
     remove(file: string): Promise<void>;
     list(): Promise<Array<{ file: string; session: import("./mock-interview").MockSession }>>;
+    /** The interview bank (#357): questions seen in every interview, talking points, and stories; rebuilt on read. */
+    bank(): Promise<import("./interview-bank").InterviewBank>;
     /** Saves a finished (or stopped) mock to debrief/mocks; returns the JSON's file name. */
     save(session: import("./mock-interview").MockSession): Promise<string>;
     /** Each saved mock's review (by file), or whether it is still running or failed. */
