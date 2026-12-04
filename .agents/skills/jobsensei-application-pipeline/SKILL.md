@@ -20,7 +20,7 @@ For a JD pasted in the app ("Evaluate the job description I pasted (paste ID <id
 ## One-Pass Flow
 
 1. Get the JD: for a URL, run `sensei jd:fetch "<url>"`; for a JD pasted in the app, run `sensei jd:fetch --staged <paste-id>`. If the user pastes a JD straight into this terminal, ask them to paste it in the app's Add jobs box instead and stop (the app cleans it and asks for a missing company). Screen it once.
-2. Screen once: stop only for a blocker you can see in the posting (legal, credential, clearance, location) or a role far outside the candidate's field. The app scores the fit from your `evaluation` and reports it against `fitGate` in the context.
+2. Screen once: stop only for a blocker you can see in the posting (legal, credential, clearance) or a role far outside the candidate's field. The app scores the fit from your `evaluation` and reports it against `fitGate` in the context.
 3. Use the `suggestedJobId` from `jd:fetch`. Never run `ls` or create folders, `pdfs/`, or metadata files yourself.
 4. Run the snapshot exactly once, then read `jobs/<job-id>/.sensei/application_context.json` once in a single full read:
    `sensei context:snapshot <job-id> --from-fetched` (it creates the job folder and `original_jd.md` from the staged posting). If `jd:fetch` printed `"company": null`, add `--company "<employer>"` only when the JD names the hiring employer itself, and start the job ID with that name in kebab-case. A business unit, team, division, brand line, or recruiting agency is never the company; if the JD names no employer, ask the user for the company and stop.
@@ -67,7 +67,7 @@ Put the evaluation in the bundle's `evaluation` object as data, never as markdow
 - **category:** `core` (the central work), `technical` (skills, methods, systems), `scope` (ownership, seniority, stakeholders), `outcomes`, `domain` (industry or employer platform), or `learning`.
 - **classification**, judged against the candidate's evidence rows, never the title or the posting: `direct` (same action, method, scope, and ownership), `strong_transferable` (substantially the same work with a different tool or setting), `adjacent_transferable` (a real foundation, clearly less), `unclear`, `gap`. Rate by the closest evidence row: when a row shows the same kind of work, rate how close it is and cite it; `gap` only when no row touches the requirement. The app checks each rating against the cited row and the posting's wording.
 - **evidenceId:** the row that shows it, or `null`. Never present foundation or coursework as production experience.
-- **blocker:** `true` only for a legal, credential, clearance, or location requirement the candidate cannot meet.
+- **blocker:** `true` only for a legal, credential, or clearance requirement the candidate cannot meet. Location, work setup, and work authorization are checked by the app against the profile; leave them to it.
 - **The three lines:** when you can't support one from the evidence, set it to `null`. Never write filler ("TBD", "N/A"); the user fills an empty line in the app.
 
 If `requirements` is empty, write six entries of your own, one per category, with a short label as `id`, plus `mustHaves` for the posting's hard requirements: `{ "requirement": "...", "status": "met" | "learnable" | "blocker", "evidenceId": "..." | null, "note": "..." | null }`.

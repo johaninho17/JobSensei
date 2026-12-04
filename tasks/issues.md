@@ -6,18 +6,16 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 
 | # | Issue | Features | Blocked |
 |---|---|---|---|
-| #120 | Questions for new users: Ask me 10, fewer as coverage fills | FEAT-007 | yes |
-| #162 | Reuse approved application answers across jobs | FEAT-003 | yes |
-| #305 | Agy data in one shape: pages draw from JSON, unknown fields stay empty and editable | FEAT-003 |  |
-| #334 | Release 0.6.0 | FEAT-009 |  |
+| #120 | Questions for new users: Ask me 10, fewer as coverage fills | FEAT-007 |  |
+| #162 | Reuse approved application answers across jobs | FEAT-003 |  |
 | #341 | Release 0.6.1 | FEAT-009 |  |
+| #347 | Location and work-authorization lines are checked against the profile, not scored | FEAT-003 |  |
 
 ## P2
 
 | # | Issue | Features | Blocked |
 |---|---|---|---|
 | #330 | Demo job's saved Agy run predates requirement IDs | FEAT-012 |  |
-| #345 | Job Search matches show when they were found; one button style | FEAT-004 |  |
 
 ## Later (future)
 
@@ -32,4 +30,4 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #124 | Phase 4.4: Global Connectors tab, per-job Activity & Emails timeline, Email Prep PDF action, and Undo toasts | FEAT-002, FEAT-014 | yes |
 | #133 | Multi-AI groundwork: agent brief, activity log, headless streaming, prompt caching, quota backoff | FEAT-006 |  |
 
-15 open, 8 of them for later.
+13 open, 8 of them for later.

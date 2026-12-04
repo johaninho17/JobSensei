@@ -35,7 +35,7 @@ import { validateJobApplication } from "./application-validation";
 import { writeJsonAtomic, writeTextAtomic, readTextFile } from "./persistence";
 import { assertInsideWorkspace } from "./workspace";
 import { companyArgument, recordJobCompany } from "./job-company";
-import { readCandidateProfile } from "./candidate-profile";
+import { readCandidateAreas, readCandidateProfile } from "./candidate-profile";
 
 /**
  * How a failed finalize tells Agy what to do next (#109). A "Fix" error is something Agy can correct in its own draft
@@ -396,7 +396,9 @@ async function finalizeApplicationUnchecked(workspacePath: string, jobId: string
   const jobDescription = await readFile(join(jobPath, "original_jd.md"), "utf8")
     .catch(() => readFile(join(jobPath, "original_jd.txt"), "utf8"))
     .catch(() => "");
-  const normalizedEvaluation = normalizeEvaluationScore(evaluationMarkdown, snapshot, postingRecordFor(jobDescription).requiredItems, postingRecordFor(jobDescription).requirements);
+  const posting = postingRecordFor(jobDescription);
+  const logistics = { areas: await readCandidateAreas(workspace, candidateProfile), workAuthorization: candidateProfile?.preferences.interview.workAuthorization || null, postingLocation: posting.location };
+  const normalizedEvaluation = normalizeEvaluationScore(evaluationMarkdown, snapshot, posting.requiredItems, posting.requirements, logistics);
   // The rating gate decides whether application documents exist. Grounding and
   // content checks annotate the persisted drafts for review; they do not suppress them.
   await Promise.all([

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assignCategoryWeights, bestEvidenceForRequirement, calculateFitScore, extractRequiredItems, gateStatusFor, normalizeEvidenceClassifications, normalizeEvaluationScore, parseMustHaves, scoreEvaluation, verifyMustHaves, type FitRequirement } from "../electron/fit-scoring";
+import { assignCategoryWeights, bestEvidenceForRequirement, calculateFitScore, DEFAULT_FIT_SETTINGS, extractRequiredItems, isLogisticsLine, jobRequirements, logisticsStatus, gateStatusFor, normalizeEvidenceClassifications, normalizeEvaluationScore, parseMustHaves, scoreEvaluation, verifyMustHaves, type FitRequirement } from "../electron/fit-scoring";
 import type { EvidenceSnapshot } from "../src/shared/schemas";
 
 const sampleRequirements: FitRequirement[] = [
@@ -478,5 +478,49 @@ describe("must-have evidence reaches the run", () => {
       { evidenceId: "context:work:git", claim: "Debugged code review workflows in GitLab.", scope: "" },
       { evidenceId: "context:school:jvm", claim: "Used Java and Kotlin in college coursework.", scope: "" },
     ])).toBe("context:school:jvm");
+  });
+});
+
+describe("logistics lines are checked against the profile, not scored (#347)", () => {
+  const bayArea = { areas: ["oakland", "san francisco", "berkeley", "ca", "california"], workAuthorization: "Authorized to work in the US; no sponsorship needed", postingLocation: "San Francisco, CA" };
+
+  it("tells a place or authorization line from a real requirement", () => {
+    for (const line of ["Excited to work in-person in SF", "Must reside in CA", "Hybrid, 3 days a week in our NYC office", "Authorized to work in the United States", "Willingness to relocate to Austin", "Must live in the Bay Area"]) expect(isLogisticsLine(line), line).toBe(true);
+    for (const line of ["3+ years of experience running on-site customer deployments", "Proficiency in Python", "Strong SQL skills", "Willingness to travel up to 25%", "Comfortable building live in software and demoing to buyers"]) expect(isLogisticsLine(line), line).toBe(false);
+  });
+
+  it("is met in the candidate's area or by stated authorization, and outside it otherwise", () => {
+    expect(logisticsStatus("Excited to work in-person in SF", bayArea)).toBe("met");
+    expect(logisticsStatus("Must reside in CA", bayArea)).toBe("met");
+    expect(logisticsStatus("Work in-person 4 days a week", bayArea)).toBe("met");
+    expect(logisticsStatus("Authorized to work in the United States", bayArea)).toBe("met");
+    expect(logisticsStatus("Work from our New York office 5 days a week", bayArea)).toBe("outside");
+    expect(logisticsStatus("Authorized to work in the United States", { ...bayArea, workAuthorization: "Requires visa sponsorship" })).toBe("blocker");
+    expect(logisticsStatus("Authorized to work in the United States", { ...bayArea, workAuthorization: null })).toBeNull();
+  });
+
+  it("keeps logistics out of the scored rows and drops one an older run scored", () => {
+    const posting = "# Engineer\n## Requirements\n- Proficiency in Python\n- Excited to work in-person in SF";
+    expect(jobRequirements(posting).map((row) => row.text)).toEqual(["Proficiency in Python"]);
+    const table = (rows: string[]) => `# Evaluation\n\n### Requirement Scoring\n| Requirement | Category | Weight | Material | Classification | Evidence |\n| --- | --- | ---: | --- | --- | --- |\n${rows.join("\n")}\n`;
+    const python = "| Own customer integrations end to end | core | 40% | yes | strong_transferable | context:a:b |\n| Proficiency in Python | technical | 25% | yes | direct | context:a:b |";
+    const weighted = (rows: string[]) => assignCategoryWeights(table(rows), DEFAULT_FIT_SETTINGS.weights);
+    const withPlace = scoreEvaluation(weighted([python, "| Excited to work in-person in SF | core | 1% | yes | gap | |"]))!;
+    expect(withPlace.score).toBe(scoreEvaluation(weighted([python]))!.score);
+  });
+
+  it("sets the must-have from the profile and never charges a logistics line", () => {
+    const markdown = "# Evaluation\n\n### Must-Have Requirements\n| Requirement | Status | Evidence | Note |\n| --- | --- | --- | --- |\n| Excited to work in-person in SF | learnable | | |\n| Proficiency in Python | met | context:a:b | |\n";
+    const checked = verifyMustHaves(markdown, ["Excited to work in-person in SF", "Proficiency in Python"], undefined, bayArea).markdown;
+    expect(parseMustHaves(checked)[0]).toMatchObject({ status: "met", note: "in your area" });
+    const outside = verifyMustHaves(markdown, ["Excited to work in-person in SF"], undefined, { ...bayArea, areas: ["boston"], postingLocation: null }).markdown;
+    expect(parseMustHaves(outside)[0]).toMatchObject({ status: "learnable", note: "outside your area" });
+  });
+
+  it("joins a lowercase line that finishes the one above", () => {
+    const plain = "# Engineer\n## What you bring\n3+ years building software for customers in a role where\nthis might have been as a forward deployed engineer\nProficiency in Python";
+    expect(extractRequiredItems(plain)).toEqual(["3+ years building software for customers in a role where this might have been as a forward deployed engineer", "Proficiency in Python"]);
+    const bullets = "# Engineer\n## Requirements\n- Experience with data tools such as\n- dbt or Airflow\n- Proficiency in Python";
+    expect(extractRequiredItems(bullets)).toEqual(["Experience with data tools such as dbt or Airflow", "Proficiency in Python"]);
   });
 });

@@ -4,7 +4,7 @@ Produce a calibrated `Fit Score` and a separate `Apply Recommendation`. The Fit 
 
 The fields and classification meanings are defined in the pipeline skill's Evaluation section (one rating per posting requirement). The app owns the arithmetic: category weights (core 40, technical 25, scope 15, outcomes 10, domain 5, learning 5, rescaled when a posting has nothing for a category), credit per classification (`src/shared/fit-credit.ts`), the evidence check against the posting's wording, core caps, and the gate.
 
-A title, base-resume wording, generic role label, or the JD itself cannot make a requirement direct. Demonstrated learning supports ramp readiness and the Apply Recommendation but never erases a role-defining gap or turns transferable work into direct experience. Fold soft adjectives (rigorous, collaborative, excellent communicator) into observable work; keep logistics out unless they are genuine hard gates.
+A title, base-resume wording, generic role label, or the JD itself cannot make a requirement direct. Demonstrated learning supports ramp readiness and the Apply Recommendation but never erases a role-defining gap or turns transferable work into direct experience. Fold soft adjectives (rigorous, collaborative, excellent communicator) into observable work; keep logistics out: the app checks location, work setup, and authorization against the profile.
 
 Report category scores, weighted arithmetic, confidence, direct strengths, transferable strengths, gaps, contradictions, the Apply Recommendation, and two or three reasons the score is not higher. A score does not represent hiring probability.
 
@@ -18,4 +18,4 @@ Use these interpretation bands:
 
 Use `high` confidence only when at least 75% of weighted material requirements are direct, with no major gap or source conflict. Use `medium` for mixed direct/transferable evidence and `low` for unclear or primarily transferable core evidence.
 
-Hard blockers are reported separately. Only genuine non-negotiable constraints, such as required authorization, mandatory location, licensing, or an essential qualification that cannot reasonably be learned, can force `manual_review` or `screened_out` regardless of the weighted score. Missing preferred tools or exact domain experience must reduce fit or confidence and create a risk note, not automatically fail the job.
+Hard blockers are reported separately. Only genuine non-negotiable constraints, such as licensing, clearance, or an essential qualification that cannot reasonably be learned, can force `manual_review` or `screened_out` regardless of the weighted score. Missing preferred tools or exact domain experience must reduce fit or confidence and create a risk note, not automatically fail the job.
