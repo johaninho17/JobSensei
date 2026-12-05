@@ -23,7 +23,7 @@ function Points({ title, points, facts }: { title: string; points: TalkingPoint[
   </div>;
 }
 
-export function GeneralPrep({ onOpenFile, onPractice }: { onOpenFile: (path: string) => void; onPractice?: (question: string) => void }) {
+export function GeneralPrep({ onOpenFile, onPractice }: { onOpenFile: (path: string) => void; onPractice?: (question: string, round: BankQuestion["round"]) => void }) {
   const [bank, setBank] = useState<InterviewBank | null>(null);
   const [problem, setProblem] = useState("");
   useEffect(() => {
@@ -49,7 +49,7 @@ export function GeneralPrep({ onOpenFile, onPractice }: { onOpenFile: (path: str
           <span className="bank-question-side">
             <small>{questionFacts(question)}</small>
             {question.lastScore !== null && <span className={`mock-score ${scoreClass(question.lastScore)}`} title="Last reviewed answer">{question.lastScore.toFixed(1)}</span>}
-            {onPractice && <button className="btn-quiet btn-small" onClick={() => onPractice(question.question)}>Practice</button>}
+            {onPractice && <button className="btn-quiet btn-small" onClick={() => onPractice(question.question, question.round)}>Practice</button>}
           </span>
         </li>)}</ul>
       </Section>;

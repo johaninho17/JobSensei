@@ -66,6 +66,7 @@ const api: SenseiApi = {
     rounds: (jobId) => ipcRenderer.invoke("mock:rounds", jobId),
     list: () => ipcRenderer.invoke("mock:list"),
     bank: () => ipcRenderer.invoke("mock:bank"),
+    roles: () => ipcRenderer.invoke("mock:roles"),
     prep: (jobId, roundId) => ipcRenderer.invoke("mock:prep", jobId, roundId),
     remove: (file) => ipcRenderer.invoke("mock:delete", file),
     save: (session) => ipcRenderer.invoke("mock:save", session),

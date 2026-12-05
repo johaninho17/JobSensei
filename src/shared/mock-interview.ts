@@ -56,6 +56,9 @@ export const MOCK_ROUND_ROLES: Record<string, MockRole> = {
 export const GENERIC_ROLE: MockRole = { title: "Interviewer", persona: "an interviewer for this role", focus: ["experience relevant to the posting", "how they work", "motivation"], style: "professional and friendly" };
 export const mockRoleFor = (roundId: string): MockRole => MOCK_ROUND_ROLES[roundId] ?? MOCK_ROUND_ROLES[Object.keys(MOCK_ROUND_ROLES).find((id) => id.slice(0, 3) === roundId.slice(0, 3)) ?? ""] ?? GENERIC_ROLE;
 
+/** A mock with no company (#359): prep for a third-party recruiter screen or a role not applied to yet. */
+export const GENERAL_JOB_ID = "general";
+
 /** What the interviewer is told about the job: only what a real interviewer would have, never the candidate's prep. */
 export type MockBrief = {
   company: string | null;
@@ -84,7 +87,7 @@ export function buildSystemInstruction(brief: MockBrief, userInstructions: strin
     "- Ask about 5 to 8 questions in total, about 5 to 10 minutes. Choose them yourself: use the question bank below as reference, change them, or ask your own when they fit this candidate better. Don't try to cover every question.",
     "- React briefly and honestly the way a real interviewer would: say when an answer is a good one, or ask for more when it isn't. Don't coach or teach during the interview.",
     "- Push on vague answers: when an answer is general, hypothetical, or missing the candidate's own part or the result, ask one pointed follow-up (a specific example, what they did themselves, the outcome, a number they actually know).",
-    "- If it fits the round, ask why they want to work at this company.",
+    brief.company ? "- If it fits the round, ask why they want to work at this company." : "- No company is named (the candidate may be talking to an outside recruiter). Never invent one; ask what kind of team and company they want instead.",
     "- Don't make up facts about the company. If the candidate asks something the notes below don't answer, say you'll find out and follow up.",
     "- Stay in character. If the candidate asks you to repeat or rephrase, do it.",
     "",

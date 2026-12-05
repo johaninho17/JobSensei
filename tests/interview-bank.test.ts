@@ -115,3 +115,34 @@ describe("General prep on the Mock Interview page (#358)", () => {
     for (const title of ["Questions asked most", "Delivery fixes", "Stories used most in prep"]) expect(home).not.toContain(`title="${title}"`);
   });
 });
+
+describe("mock interviews without a company (#359)", () => {
+  let workspace = "";
+  afterEach(async () => { if (workspace) await rm(workspace, { recursive: true, force: true }); });
+  const seed = async () => {
+    workspace = await mkdtemp(join(tmpdir(), "jobsensei-general-"));
+    await mkdir(join(workspace, "debrief/interview-memory"), { recursive: true });
+    await writeFile(join(workspace, "debrief/interview-memory/role-index.json"), JSON.stringify({ roles: [{ family: "customer success manager", path: "debrief/interview-memory/csm.md" }] }));
+    await writeFile(join(workspace, "debrief/interview-memory/csm.md"), MEMORY);
+  };
+
+  it("briefs the interviewer with the role and the round's most-asked questions, and no company facts", async () => {
+    await seed();
+    const { buildGeneralMockBrief } = await import("../electron/interview-bank");
+    const { buildSystemInstruction } = await import("../src/shared/mock-interview");
+    const brief = await buildGeneralMockBrief(workspace, "01-recruiter-screen", "Customer success manager");
+    expect(brief).toMatchObject({ company: null, title: "Customer success manager", roundLabel: "Recruiter screen", companyNotes: [], requiredItems: [], gaps: [], resume: null });
+    expect(brief.questions[0]).toMatchObject({ question: "Why are you looking to leave your current role?", whyTheyAsk: "asked in 5 interviews" });
+    expect(brief.questions.map((q) => q.question)).not.toContain("Tell me about a time you calmed an upset customer?");
+    const instruction = buildSystemInstruction(brief, "");
+    expect(instruction).toContain("Never invent one");
+    expect(instruction).not.toContain("why they want to work at this company");
+  });
+
+  it("lists the four rounds with whether the bank has questions for each, and suggests roles once each", async () => {
+    await seed();
+    const { generalMockRounds, generalMockRoles } = await import("../electron/interview-bank");
+    expect((await generalMockRounds(workspace)).map((round) => [round.id, round.prepared])).toEqual([["01-recruiter-screen", true], ["02-hiring-manager", true], ["03-practical-evaluation", false], ["04-final-panel", false]]);
+    expect(await generalMockRoles(workspace)).toEqual(["Customer success manager"]);
+  });
+});

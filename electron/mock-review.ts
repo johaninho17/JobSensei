@@ -8,9 +8,9 @@ import { MOCKS_DIR, mockSessionSchema } from "../src/shared/mock-interview";
 import { checkEvidence, declineKey, MOCK_REVIEW_JSON_SCHEMA, mockReviewReplySchema, mockReviewSchema, mockScore, pacingFacts, previousFocus, type MockReview } from "../src/shared/mock-review";
 import { questionBankSchema, QUESTION_BANK_JSON } from "../src/shared/question-bank";
 import { queueAnswer, recordFiles } from "./answer-filing";
-import { interviewContextData, normalizeInterviewStage, stageForRoundId } from "./interview-context";
+import { interviewContextData, normalizeInterviewStage, parseStoryBank, stageForRoundId, STORY_BANK_PATH } from "./interview-context";
 import type { AgyRunner } from "./question-agent";
-import { readJson, writeJsonAtomic } from "./persistence";
+import { readJson, readTextFile, writeJsonAtomic } from "./persistence";
 import { assertInsideWorkspace, workspaceFile } from "./workspace";
 
 const WORKFLOW = ".agents/workflows/jobsensei-mock-review.md";
@@ -49,7 +49,8 @@ export async function reviewMock(workspace: string, mockFile: string, runner: Ag
   const bank = questionBankSchema.safeParse(await readJson<unknown>(workspaceFile(workspace, `jobs/${session.jobId}/interviews/${session.roundId}/${QUESTION_BANK_JSON}`)));
   const brief = {
     job: { company: session.company, title: session.title, round: session.roundLabel, mustHaves: context?.job.requiredItems ?? [], responsibilities: context?.job.responsibilities ?? [], gaps: context?.gaps.map((gap) => gap.requirement) ?? [] },
-    storyBank: (context?.storyBank.stories ?? []).map((story) => ({ id: story.id, title: story.title, themes: story.themes, cues: story.cues })),
+    // A mock with no company (#359) has no job context; the story bank still names the best story for each answer.
+    storyBank: (context?.storyBank.stories ?? parseStoryBank(await readTextFile(workspaceFile(workspace, STORY_BANK_PATH)).catch(() => ""))).map((story) => ({ id: story.id, title: story.title, themes: story.themes, cues: story.cues })),
     prepCards: bank.success ? bank.data.primary.map((card) => ({ question: card.question, say: card.say, landOn: card.landOn })) : [],
     pacing: pacingFacts(session),
     previousFocus: previousFocus(earlier),

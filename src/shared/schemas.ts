@@ -1486,7 +1486,8 @@ export interface SenseiApi {
   /** Mock interviews (#255): main mints a single-use Gemini Live token locked to the session config. */
   mock: {
     /** Builds the interviewer brief for the job and round in main and mints the session token. */
-    start(input: { jobId: string; roundId: string; instructions: string } | { systemInstruction: string }): Promise<import("./mock-interview").MockSessionStart>;
+    /** `jobId` "general" (#359) is a mock with no company: `role` names the role, and the bank supplies the questions. */
+    start(input: { jobId: string; roundId: string; instructions: string; role?: string } | { systemInstruction: string }): Promise<import("./mock-interview").MockSessionStart>;
     /** Every stage; `prepared` says whether a question bank will be sent. */
     rounds(jobId: string): Promise<Array<{ id: string; label: string; prepared: boolean }>>;
     prep(jobId: string, roundId: string): Promise<{ research: string | null; prep: string | null; questions: string | null }>;
@@ -1495,6 +1496,8 @@ export interface SenseiApi {
     list(): Promise<Array<{ file: string; session: import("./mock-interview").MockSession }>>;
     /** The interview bank (#357): questions seen in every interview, talking points, and stories; rebuilt on read. */
     bank(): Promise<import("./interview-bank").InterviewBank>;
+    /** Roles to suggest for a mock with no company: role-memory families, then the profile's preferred ones. */
+    roles(): Promise<string[]>;
     /** Saves a finished (or stopped) mock to debrief/mocks; returns the JSON's file name. */
     save(session: import("./mock-interview").MockSession): Promise<string>;
     /** Each saved mock's review (by file), or whether it is still running or failed. */

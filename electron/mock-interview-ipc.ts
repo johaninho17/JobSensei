@@ -5,10 +5,10 @@ import { app, ipcMain, shell, systemPreferences } from "electron";
 import { readFile, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import type { FeatureContext } from "./feature-context";
-import { MOCK_API_VERSION, MOCK_MODEL, buildSystemInstruction, mockLiveConfig, type MockSessionStart } from "../src/shared/mock-interview";
+import { GENERAL_JOB_ID, MOCK_API_VERSION, MOCK_MODEL, buildSystemInstruction, mockLiveConfig, type MockSessionStart } from "../src/shared/mock-interview";
 import { buildMockBrief, deleteMock, listMocks, mockPrep, mockRounds, saveMock } from "./mock-interview";
 import { decideEvidence, MOCK_REVIEW_JSON_SCHEMA, readReview, reviewMock, unreviewedMocks } from "./mock-review";
-import { refreshInterviewBank } from "./interview-bank";
+import { buildGeneralMockBrief, generalMockRoles, generalMockRounds, refreshInterviewBank } from "./interview-bank";
 import { headlessAgy } from "./question-agent";
 import { resolveAgyExecutable } from "./terminal";
 
@@ -48,7 +48,7 @@ export function geminiErrorMessage(error: unknown): string {
   return `Gemini: ${text.replace(/^Error:\s*/, "").slice(0, 300)}`;
 }
 
-type StartInput = { jobId?: unknown; roundId?: unknown; instructions?: unknown; systemInstruction?: unknown };
+type StartInput = { jobId?: unknown; roundId?: unknown; instructions?: unknown; systemInstruction?: unknown; role?: unknown };
 
 export function registerMockInterviewIpc(ctx: FeatureContext): void {
   const changed = () => ctx.mainWindow()?.webContents.send("mock:changed");
@@ -86,7 +86,9 @@ export function registerMockInterviewIpc(ctx: FeatureContext): void {
     if (!app.isPackaged && typeof input?.systemInstruction === "string") instruction = input.systemInstruction;
     else {
       if (typeof input?.jobId !== "string" || typeof input?.roundId !== "string") throw new Error("Pick a job and a round first.");
-      const brief = await buildMockBrief(ctx.requireWorkspace(), input.jobId, input.roundId);
+      const brief = input.jobId === GENERAL_JOB_ID
+        ? await buildGeneralMockBrief(ctx.requireWorkspace(), input.roundId, typeof input.role === "string" ? input.role : "")
+        : await buildMockBrief(ctx.requireWorkspace(), input.jobId, input.roundId);
       instruction = buildSystemInstruction(brief, typeof input.instructions === "string" ? input.instructions.slice(0, 2000) : "");
     }
     try {
@@ -95,7 +97,8 @@ export function registerMockInterviewIpc(ctx: FeatureContext): void {
       throw new Error(geminiErrorMessage(error));
     }
   });
-  ipcMain.handle("mock:rounds", async (_event, jobId: unknown) => mockRounds(ctx.requireWorkspace(), String(jobId)));
+  ipcMain.handle("mock:rounds", async (_event, jobId: unknown) => jobId === GENERAL_JOB_ID ? generalMockRounds(ctx.requireWorkspace()) : mockRounds(ctx.requireWorkspace(), String(jobId)));
+  ipcMain.handle("mock:roles", async () => generalMockRoles(ctx.requireWorkspace()));
   ipcMain.handle("mock:list", async () => listMocks(ctx.requireWorkspace()));
   // Rebuilt on read: cheap, and written only when something new came in (#357).
   ipcMain.handle("mock:bank", async () => refreshInterviewBank(ctx.requireWorkspace()));

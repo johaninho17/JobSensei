@@ -139,6 +139,6 @@ describe("the mock page's job list (#279)", () => {
   it("picks a job once the list arrives, not only when the page opens", async () => {
     const { readFileSync } = await import("node:fs");
     const view = readFileSync("src/renderer/MockInterviewView.tsx", "utf8");
-    expect(view).toContain('if (!jobs.some((candidate) => candidate.id === jobId)) setJobId(fixed?.jobId ?? jobs[0]?.id ?? "")');
+    expect(view).toContain('if (jobId === GENERAL_JOB_ID ? !pickedGeneral.current && jobs.length > 0 : !jobs.some((candidate) => candidate.id === jobId)) setJobId(fixed?.jobId ?? jobs[0]?.id ?? GENERAL_JOB_ID)');
   });
 });
