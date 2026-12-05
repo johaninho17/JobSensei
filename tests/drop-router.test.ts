@@ -8,7 +8,7 @@ const recruiter = { interviews: false };
 
 describe("drop router: files", () => {
   it("files interview transcripts and captions as recordings, mocks as practice", () => {
-    expect(routeFile("/Users/alex/Downloads/northstar-recruiter-transcript.txt", solo)).toEqual({ to: "recording", kind: "interview" });
+    expect(routeFile("/home/alex/Downloads/northstar-recruiter-transcript.txt", solo)).toEqual({ to: "recording", kind: "interview" });
     expect(routeFile("C:\\notes\\call.vtt", solo)).toEqual({ to: "recording", kind: "interview" });
     expect(routeFile("/tmp/mock_interview_2.md", solo)).toEqual({ to: "recording", kind: "practice" });
   });
