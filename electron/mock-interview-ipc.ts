@@ -8,6 +8,7 @@ import type { FeatureContext } from "./feature-context";
 import { MOCK_API_VERSION, MOCK_MODEL, buildSystemInstruction, mockLiveConfig, type MockSessionStart } from "../src/shared/mock-interview";
 import { buildMockBrief, deleteMock, listMocks, mockPrep, mockRounds, saveMock } from "./mock-interview";
 import { decideEvidence, MOCK_REVIEW_JSON_SCHEMA, readReview, reviewMock, unreviewedMocks } from "./mock-review";
+import { refreshInterviewBank } from "./interview-bank";
 import { headlessAgy } from "./question-agent";
 import { resolveAgyExecutable } from "./terminal";
 
@@ -65,6 +66,8 @@ export function registerMockInterviewIpc(ctx: FeatureContext): void {
       try {
         const workspace = ctx.requireWorkspace();
         await reviewMock(workspace, file, headlessAgy({ agyPath, agyHome: await ctx.agyHomeFor(workspace), cwd: workspace, timeoutSeconds: 300, jsonSchema: MOCK_REVIEW_JSON_SCHEMA }));
+        // The interview bank (#357) learns from every review.
+        await refreshInterviewBank(workspace).catch((error) => console.error("Interview bank refresh failed:", error));
       } catch (error) {
         console.error("Mock review failed:", error);
         // Say why (#284): a timeout, Agy's own error, or a reply the review couldn't read.
@@ -94,6 +97,8 @@ export function registerMockInterviewIpc(ctx: FeatureContext): void {
   });
   ipcMain.handle("mock:rounds", async (_event, jobId: unknown) => mockRounds(ctx.requireWorkspace(), String(jobId)));
   ipcMain.handle("mock:list", async () => listMocks(ctx.requireWorkspace()));
+  // Rebuilt on read: cheap, and written only when something new came in (#357).
+  ipcMain.handle("mock:bank", async () => refreshInterviewBank(ctx.requireWorkspace()));
   ipcMain.handle("mock:prep", async (_event, jobId: unknown, roundId: unknown) => mockPrep(ctx.requireWorkspace(), String(jobId), String(roundId)));
   ipcMain.handle("mock:delete", async (_event, file: unknown) => {
     await deleteMock(ctx.requireWorkspace(), String(file), (path) => shell.trashItem(path));
