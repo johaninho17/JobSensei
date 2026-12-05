@@ -37,7 +37,7 @@ import { readCandidateProfile } from "./candidate-profile";
 import { buildContextManifest, readActiveContextManifest } from "./context";
 import { deriveVoicePresets } from "../src/shared/voice-presets";
 import { readBulletBank } from "./bullet-bank";
-import { provenLinesFor } from "./proven-lines";
+import { provenForRequirement, provenLinesFor } from "./proven-lines";
 import { FETCHED_FORM_PATH, readFetchedJobDescription } from "./jd-fetch";
 import { APPLICATION_FORM_FILE } from "./posting-clean";
 import { BASE_ROW_PREFIX, FILE_ROW_PREFIX, baseEarnsFitCredit, baseResumeRows, candidateFileRows, noFitCredit } from "./candidate-evidence";
@@ -1000,10 +1000,14 @@ export async function createEvidenceSnapshot(workspacePath: string, jobId: strin
     // Each posting requirement reaches the run with its closest rows (#352), listed on the requirement, so Agy rates
     // against them without searching. Base-resume rows earn no fit credit, so they are not offered here (noFitCredit).
     const citableRouted = routedRows.filter((row) => row.eligibility === "eligible" && !noFitCredit(row.evidenceId));
+    // Lines from jobs that reached an interview (#355, electron/proven-lines.ts owns the rule), listed beside the
+    // requirements whose capabilities they share.
+    const provenLines = await provenLinesFor(workspace, new Set(snapshot.applicationRouting.selectedEvidenceIds), (id) => evidenceById.get(id)?.employer ?? null);
     const requirementsWithEvidence = postingRecordFor(jobDescriptionText).requirements.map((requirement) => {
       const evidenceIds = closestEvidence(requirement.text, citableRouted);
       for (const id of evidenceIds) addLean(routedRows.find((candidate) => candidate.evidenceId === id)!);
-      return { ...requirement, evidenceIds };
+      const proven = provenForRequirement(requirement.text, provenLines);
+      return { ...requirement, evidenceIds, ...(proven.length ? { provenLines: proven } : {}) };
     });
     for (const emp of snapshot.canonicalResume.employers) {
       const empRows = routedRows.filter((r) => r.employer && normalizedName(r.employer) === normalizedName(emp.name));
@@ -1077,7 +1081,7 @@ export async function createEvidenceSnapshot(workspacePath: string, jobId: strin
       denylistRules: snapshot.denylistRules,
       styleRules: compactStyleRules(stylePolicy, candidateProfile),
       resumePlan,
-      provenLines: await provenLinesFor(workspace, new Set(snapshot.applicationRouting.selectedEvidenceIds), (id) => evidenceById.get(id)?.employer ?? null),
+      provenLines: provenLines.map(({ text, evidenceIds, employer }) => ({ text, evidenceIds, employer })),
       ...(snapshot.coverLetterPlan?.write === false ? {} : { coverLetterBrief: buildCoverLetterBrief(jobDescriptionText, canonicalJob, candidateProfile) }),
       instructions: [
         "Use only evidenceRows for candidate facts; preserve employer, timeline, scope, eligibility, and classification ceilings.",
@@ -1087,7 +1091,7 @@ export async function createEvidenceSnapshot(workspacePath: string, jobId: strin
         framingInstruction(snapshot.settingsScore?.behavior.framing ?? "framed") + " The base resume is evidence too (owner of this rule): rows with `base:` IDs are its own lines, so a base line reworded for this job may cite its own `base:` row, and a candidate with only a base resume still gets a close tailoring. Whatever a line cites, it may not add an event, metric, tool, or ownership the cited rows do not state. " + (baseEarnsFitCredit() ? "`base:` rows also count when rating requirements." : "`base:` rows earn no fit credit; rate requirements from the other rows."),
         ...profileInstructionLines(candidateProfile, snapshot.coverLetterPlan?.write !== false, await recruiterInstructionsFor(workspace)),
         `Keep bullets about as long as the base resume's (about ${Math.round(snapshot.baseResumeFootprint?.averageExperienceBulletWords ?? 16)} words); no word counting.`,
-        "provenLines (owner of this rule) are lines from tailored resumes that got the candidate a real interview, each with its evidenceIds (all routed to this job). When you rewrite a bullet at the same employer from the same evidence, prefer that proven wording, adjusted lightly for this job; never move a line to another employer.",
+        "provenLines (owner of this rule) are lines from tailored resumes that got the candidate a real interview, each with its evidenceIds (all routed to this job); a requirement's provenLines are the ones that fit it. When you rewrite a bullet at the same employer from the same evidence, prefer that proven wording, adjusted lightly for this job, and cite its evidenceIds; never move a line to another employer.",
         snapshot.coverLetterPlan?.write === false
           ? `No cover letter for this job (owner of this rule): ${snapshot.coverLetterPlan.reason} Leave coverLetter out of the bundle; never write a generic letter.`
           : "Cover letter: follow coverLetterBrief exactly. It owns the structure, opening, word range, and banned phrases. Do not use any other cover-letter structure.",

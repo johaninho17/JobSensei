@@ -15,8 +15,8 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | # | Issue | Features | Blocked |
 |---|---|---|---|
 | #330 | Demo job's saved Agy run predates requirement IDs | FEAT-012 |  |
-| #354 | Job Search light rating reads the capability map | FEAT-004 |  |
 | #355 | Bullets from jobs that reached interviews are reused by capability | FEAT-003 |  |
+| #368 | Bullet bank seeds candidate-specific default themes | FEAT-003 |  |
 
 ## Later (future)
 
