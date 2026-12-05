@@ -1,4 +1,4 @@
-// A PDF base resume is read into the same structure as its Word/Markdown version (features.pdfResumes).
+// A PDF base resume is read into the same structure as its Word/Markdown version, in both editions (#356).
 // The PDFs are made here from the fictional fixtures (tests/fixtures/resumes), so nothing real is involved.
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -96,9 +96,9 @@ describe("PDF base resumes", { timeout: 30_000 }, () => {
   afterAll(async () => { await rm(folder, { recursive: true, force: true }); });
   afterEach(() => { process.env.JOBSENSEI_EDITION = edition ?? ""; if (!edition) delete process.env.JOBSENSEI_EDITION; });
 
-  for (const file of ["half-page-retail.md", "one-page-summary-sales.md", "two-page-nursing.md"]) {
-    it(`reads ${file} as a PDF with the same roles, dates, bullets, and sections (Recruiter Edition)`, async () => {
-      process.env.JOBSENSEI_EDITION = "recruiter";
+  for (const [file, edition] of [["half-page-retail.md", "solo"], ["one-page-summary-sales.md", "recruiter"], ["two-page-nursing.md", "solo"], ["experience-first-finance.md", "recruiter"]] as const) {
+    it(`reads ${file} as a PDF with the same roles, dates, bullets, and sections (${edition === "solo" ? "regular app" : "Recruiter Edition"})`, async () => {
+      if (edition === "recruiter") process.env.JOBSENSEI_EDITION = "recruiter"; else delete process.env.JOBSENSEI_EDITION;
       const markdown = await readFile(join(fixtures, file), "utf8");
       const pdf = file.replace(/\.md$/, ".pdf");
       await writeFile(join(folder, pdf), resumePdf(markdown));
@@ -111,17 +111,8 @@ describe("PDF base resumes", { timeout: 30_000 }, () => {
     });
   }
 
-  it("still needs a Word or Markdown copy in the regular app", async () => {
+  it("shows what was read from a PDF in the regular app's resume check", async () => {
     delete process.env.JOBSENSEI_EDITION;
-    const markdown = await readFile(join(fixtures, "half-page-retail.md"), "utf8");
-    const only = await mkdtemp(join(tmpdir(), "pdf-only-"));
-    await writeFile(join(only, "resume.pdf"), resumePdf(markdown));
-    await expect(loadCanonicalResumeBaseline(only, "resume.pdf")).rejects.toThrow(/PDF with no Word or Markdown/);
-    await rm(only, { recursive: true, force: true });
-  });
-
-  it("shows what was read from a PDF in the Recruiter Edition's resume check", async () => {
-    process.env.JOBSENSEI_EDITION = "recruiter";
     const markdown = await readFile(join(fixtures, "one-page-summary-sales.md"), "utf8");
     await writeFile(join(folder, "check.pdf"), resumePdf(markdown));
     const check = await checkBaseResume(folder, "check.pdf");

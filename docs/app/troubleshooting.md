@@ -44,7 +44,7 @@ Letters are off unless you turn them on (Settings, or Profile → Settings for o
 
 ## The base resume isn't accepted
 
-Use Word (.docx) or Markdown (.md). A PDF only works with a Word or Markdown copy of the same resume beside it.
+Use Word (.docx), Markdown (.md), or a PDF with selectable text. A scanned PDF has no text to read: export the resume as a PDF again from Word or Google Docs, or use the Word file. Setup lists what JobSensei read so you can check it.
 <!-- feature:interviews -->
 
 ## Interview prep tells old facts

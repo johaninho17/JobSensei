@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { computeReadiness, type ReadinessInput } from "../electron/setup-readiness";
-import { RESUME_PDF_ONLY } from "../src/shared/readiness";
+import { RESUME_FORMAT_HELP } from "../src/shared/readiness";
 import { candidateProfileSchema, type ContextManifest } from "../src/shared/schemas";
 
 const DEMO_RESUME = resolve("examples/demo-workspace/resumes/Alex_Morgan_Resume.md");
@@ -51,11 +51,11 @@ describe("setup readiness", () => {
     expect(readiness.blocker).toBeNull();
   });
 
-  it("a PDF-only resume is a problem with the Setup wording; a PDF with its Markdown version beside it works", async () => {
+  it("an unreadable PDF is a problem with the Setup wording; a PDF with its Markdown version beside it works", async () => {
     await workspace();
     await writeFile(join(dir, "resumes", "resume.pdf"), "%PDF-1.4 not a real pdf");
     const pdfOnly = await computeReadiness(input({ profile: profile({ sources: { baseResumePath: "resumes/resume.pdf" } }) }));
-    expect(item(pdfOnly, "resume")).toMatchObject({ state: "problem", detail: RESUME_PDF_ONLY });
+    expect(item(pdfOnly, "resume")).toMatchObject({ state: "problem", detail: expect.stringContaining(RESUME_FORMAT_HELP) });
     expect(pdfOnly.ready).toBe(false);
     await copyFile(DEMO_RESUME, join(dir, "resumes", "resume.md"));
     await writeFile(join(dir, "resumes", "resume.pdf"), "%PDF-1.4 changed");

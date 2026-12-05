@@ -93,7 +93,7 @@ export function Onboarding({ workspace, profile, readiness, onProfileCreated, on
       </>}
       {step === "resume" && <>
         <h2>Your base resume</h2>
-        <p>Choose your best resume as a Word (.docx) or Markdown (.md) file. Every tailored resume keeps its layout, order, and dates. A PDF works only when its Word or Markdown version is in the same folder.</p>
+        <p>Choose your best resume as a Word (.docx), Markdown (.md), or PDF file. Every tailored resume keeps its layout, order, and dates.</p>
         {resume && resume.state !== "missing" && <div className={`onboarding-result is-${resume.state}`} role="status">
           <strong>{resume.state === "done" ? "Here is what JobSensei read" : "This resume can't be used yet"}</strong>
           <p>{resume.detail}</p>
