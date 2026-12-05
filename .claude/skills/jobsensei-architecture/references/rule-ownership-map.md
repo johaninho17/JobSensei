@@ -83,7 +83,7 @@ Audit date: 2026-10-23, updated after Phase 4. ⚠ marks copies still known to c
 | Latest run status | `RunWatcher` in `electron/run-watcher.ts` (pushes `runs:changed`) | The app's queue, notifications, and status bar all use the pushed value |
 | What comes next in interviews | `nextInterviewStep` / `roundDone` in `src/shared/interview-progress.ts` | Job actions, stepper, and Interviews list call it (`tests/interview-progress.test.ts`) |
 | Pay in a posting | `payScore` / `parsePay` in `electron/posting-record.ts` | None; every screen reads `posting.json` |
-| Proven lines (wording from resumes that got interviews) | `provenLinesFor` (`electron/proven-lines.ts`) + snapshot instruction "provenLines (owner of this rule)" | None |
+| Proven lines (wording from resumes that got interviews) | `electron/proven-lines.ts` (banked once when a job reaches Interviewing, `.sensei/proven_lines.json`; listed on matching requirements, #355) + snapshot instruction "provenLines (owner of this rule)" | Resume-tailor skill points to the instruction |
 | Company research reuse | Interview pipeline SKILL step 4 (owner); `companyResearchFor` in `interview-context.ts` supplies the file | None |
 | Today questions, insights, closed postings, morning summary | `src/shared/today.ts`, `electron/today.ts` | None (`tests/today.test.ts`) |
 | Where workspace files sit on disk (folder layouts) | `src/shared/workspace-layout.ts` (names, Agy text rewrite); `electron/layout.ts` (`assertInsideWorkspace`, `workspaceFile`, `logicalPath`); `electron/layout-migration.ts` (preview, apply, undo, stray files) | None. Code and saved data keep logical paths (`tests/workspace-layout.test.ts`) |

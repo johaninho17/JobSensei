@@ -26,7 +26,7 @@ Requirements:
 - Follow the plan's allocation and profile preferences while preserving employer boundaries, timeline scope, and denylist limits.
 - Which work is current and which is earlier follows the timing rule in the career-evidence skill (owner): bullets for an earlier phase never describe current responsibilities.
 - Resume summary: follow the pipeline skill's summary rule (`resumeTemplate.summary.editable`).
-- Consult the candidate's Reusable Bullet Bank (`data/profile/bullet_bank.json`) when available. Where the candidate has pre-verified, high-impact bullets matching the role's themes, prioritize reusing or adapting those bullets to preserve proven wording, save compute, and maintain consistency across applications.
+- Proven wording: follow the `provenLines` instruction in `application_context.json` (owner); do not open other bullet files.
 - Do not add a duplicate or unsupported bullet merely to reach a target.
 - Rank evidence by JD relevance (40%), evidence strength (25%), verified recency (20%), and role representation (15%). Relevance and truthfulness come before recency.
 - For the current employer, prefer selected non-LinkedIn structured project evidence. LinkedIn corroborates chronology and older-role or education history; it must not replace richer project evidence because its wording overlaps the JD.

@@ -33,7 +33,38 @@ describe("learning from interviews", () => {
       { publicText: "Unchanged base bullet.", claimType: "baseline", evidenceIds: [] },
     ] } }));
     const lines = await provenLinesFor(root, new Set(["context:a:1", "context:a:2"]), () => "Northstar Labs");
-    expect(lines).toEqual([{ text: "Led onboarding for enterprise customers.", evidenceIds: ["context:a:1"], employer: "Northstar Labs", from: "won" }]);
+    expect(lines).toEqual([{ text: "Led onboarding for enterprise customers.", evidenceIds: ["context:a:1"], employer: "Northstar Labs", from: "won", capabilities: expect.any(Array) }]);
+  });
+
+  it("banks a job's lines once when it moves to Interviewing, and lists them on matching requirements (#355)", async () => {
+    const { bankProvenLines, provenForRequirement, PROVEN_LINES_FILE } = await import("../electron/proven-lines");
+    const { readFile } = await import("node:fs/promises");
+    const root = await workspace();
+    await mkdir(join(root, "jobs/screened/.sensei"), { recursive: true });
+    await writeFile(join(root, "jobs/screened/.sensei/application_evidence.json"), JSON.stringify({ resume: { claimMappings: [
+      { publicText: "Led onboarding for enterprise customers, from kickoff to go-live.", claimType: "candidate", evidenceIds: ["context:a:1"] },
+      { publicText: "Owned the quarterly revenue forecast.", claimType: "framed", evidenceIds: ["context:a:3"] },
+    ] } }));
+    // Still applied: nothing is banked.
+    await writeFile(join(root, "jobs/screened/.sensei/tracker.json"), JSON.stringify(tracker({ status: "applied" })));
+    expect(await bankProvenLines(root, "screened")).toBe(0);
+    await writeFile(join(root, "jobs/screened/.sensei/tracker.json"), JSON.stringify(tracker({ status: "interviewing" })));
+    expect(await bankProvenLines(root, "screened")).toBe(2);
+    expect(await bankProvenLines(root, "screened")).toBe(0);
+    const saved = JSON.parse(await readFile(join(root, PROVEN_LINES_FILE), "utf8"));
+    expect(saved.jobs).toEqual(["screened"]);
+    expect(saved.lines[0].capabilities).toContain("implementation-onboarding");
+
+    const lines = await provenLinesFor(root, new Set(["context:a:1", "context:a:3"]), () => "Northstar Labs");
+    expect(provenForRequirement("Experience onboarding enterprise customers", lines)).toEqual(["Led onboarding for enterprise customers, from kickoff to go-live."]);
+    expect(provenForRequirement("Own budgeting and forecasting", lines)).toEqual(["Owned the quarterly revenue forecast."]);
+    expect(provenForRequirement("Weekend availability", lines)).toEqual([]);
+  });
+
+  it("the draft's context keeps proven lines instead of dropping them", async () => {
+    const { applicationContextSchema } = await import("../src/shared/schemas");
+    const shape = (applicationContextSchema.options[1] as unknown as { shape: Record<string, unknown> }).shape;
+    expect(Object.keys(shape)).toContain("provenLines");
   });
 
   it("reuses recent company research from another job at the same company", async () => {

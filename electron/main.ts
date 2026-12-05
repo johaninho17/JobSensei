@@ -39,6 +39,7 @@ import { toLogical } from "../src/shared/workspace-layout";
 import { applyMigration, healStrayPaths, planMigration, undoMigration } from "./layout-migration";
 import { applyWorkspaceTidy, planWorkspaceTidy, undoWorkspaceTidy } from "./tidy-files";
 import { framingLinesFor, keepFramingLine, revertFramingLine } from "./framing-choices";
+import { bankProvenLines } from "./proven-lines";
 import { resumeChangesFor } from "./resume-changes";
 import { readFieldEdits, saveFieldEdit } from "./field-edits";
 import { readJobOverrides, saveJobOverrides } from "./job-overrides";
@@ -486,7 +487,13 @@ ipcMain.handle("runs:latest", async () => runWatcher.current());
 // The app-owned Agy home for background Agy runs (written answers, search, rating), one per workspace (a candidate's
 // folder in the Recruiter Edition shares it, with that candidate's Agy history swapped in).
 const agyHomes = createAgyHomeCache((workspace) => prepareAgyHome(app.getPath("userData"), workspace, [], { appRoot: terminalAppRoot(), runtimePath: process.execPath }, agyHomeName));
-ipcMain.handle("jobs:update-tracker", async (_event, jobId: unknown, update: unknown) => updateJobTracker(requireWorkspace(), String(jobId), update));
+ipcMain.handle("jobs:update-tracker", async (_event, jobId: unknown, update: unknown) => {
+  const workspace = requireWorkspace();
+  const tracker = await updateJobTracker(workspace, String(jobId), update);
+  // A job that reached an interview banks its resume lines for later drafts (#355; proven-lines.ts owns the rule).
+  if (tracker.status === "interviewing" || tracker.status === "offer") void bankProvenLines(workspace, String(jobId)).catch(() => undefined);
+  return tracker;
+});
 // The job page's Edit details (electron/job-overrides.ts, #114): returns the job as shown after the change.
 ipcMain.handle("jobs:get-overrides", async (_event, jobId: unknown) => readJobOverrides(workspaceFile(requireWorkspace(), `jobs/${String(jobId).replace(/[^a-z0-9-]/gi, "")}`)));
 ipcMain.handle("jobs:save-overrides", async (_event, jobId: unknown, input: unknown) => {
