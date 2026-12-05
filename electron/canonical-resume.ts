@@ -358,6 +358,16 @@ export function baseBulletInPlace(markdown: string, baseline: CanonicalResumeBas
   return null;
 }
 
+/** A resume's sections as bullet lists, read the way the baseline is (summary, skills, then each role); for What changed (#351). */
+export function resumeBulletSections(baseline: CanonicalResumeBaseline, markdown?: string): Array<{ name: string; lines: string[] }> {
+  const read = markdown === undefined ? baseline : parseCanonicalMarkdown(markdown, baseline.sourcePath, baseline.sourceSha256, baseline.structureSource, baseline.footprint, []);
+  return [
+    ...(read.originalSummaryLines?.length ? [{ name: "Summary", lines: read.originalSummaryLines }] : []),
+    { name: "Skills", lines: read.originalSkillsLines },
+    ...read.employers.map((employer) => ({ name: [employer.name, employer.title].filter(Boolean).join(", "), lines: employer.originalBullets })),
+  ];
+}
+
 export function canonicalResumeDrifts(markdown: string, baseline: CanonicalResumeBaseline): CanonicalDrift[] {
   let candidate: CanonicalResumeBaseline;
   try {
