@@ -663,6 +663,9 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 .learn-fixes { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-13); }
 .learn-fixes li { display: flex; justify-content: space-between; gap: var(--space-3); padding-bottom: 6px; border-bottom: 1px solid var(--line); }
 .learn-fixes small { color: var(--muted); white-space: nowrap; }
+/* General prep (#358): a question with its facts, last score, and Practice on the right. */
+.bank-questions li { align-items: center; }
+.bank-question-side { display: inline-flex; align-items: center; gap: var(--space-2); flex: none; }
 
 /* Overview on one screen: two columns (Role + Tracking | Fit + Interviews), compact sections, details folded. */
 .overview-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: var(--space-5); }
