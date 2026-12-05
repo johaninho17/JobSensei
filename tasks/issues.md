@@ -8,14 +8,13 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 |---|---|---|---|
 | #120 | Questions for new users: Ask me 10, fewer as coverage fills | FEAT-007 |  |
 | #162 | Reuse approved application answers across jobs | FEAT-003 |  |
-| #341 | Release 0.6.1 | FEAT-009 |  |
+| #341 | Release 0.7.0 | FEAT-009 |  |
 
 ## P2
 
 | # | Issue | Features | Blocked |
 |---|---|---|---|
 | #330 | Demo job's saved Agy run predates requirement IDs | FEAT-012 |  |
-| #355 | Bullets from jobs that reached interviews are reused by capability | FEAT-003 |  |
 | #368 | Bullet bank seeds candidate-specific default themes | FEAT-003 |  |
 
 ## Later (future)
@@ -31,4 +30,4 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #124 | Phase 4.4: Global Connectors tab, per-job Activity & Emails timeline, Email Prep PDF action, and Undo toasts | FEAT-002, FEAT-014 | yes |
 | #133 | Multi-AI groundwork: agent brief, activity log, headless streaming, prompt caching, quota backoff | FEAT-006 |  |
 
-14 open, 8 of them for later.
+13 open, 8 of them for later.
