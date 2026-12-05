@@ -9,7 +9,6 @@ import { SubTabPanel, SubTabs } from "./SubTabs";
 import { Section } from "./Section";
 import { TunePanel } from "./TunePanel";
 import { interviewIsPast, nextInterviewStep } from "../shared/interview-progress";
-import { storyTitles } from "./interview-cards";
 import { TrackerPill, displayJobName, messageOf, plural } from "./app-shared";
 import { PageHead } from "./BentoPrimitives";
 import { isArchived } from "../shared/tracker";
@@ -90,7 +89,7 @@ export function InterviewsHome({ jobs, allJobs, unreadRecordings, onRecordingsCh
       {view === "past" && renderRows(rows.filter((row) => closed(row.job)))}
       {view === "learned" && <div className="learned">
         <YourContent jobs={allJobs} onSendPrompt={onSendPrompt} onChanged={onRecordingsChanged} onOpenFile={onOpenFile} />
-        <LearningsView jobs={allJobs} overviews={overviews} onOpenFile={onOpenFile} />
+        <LearningsView jobs={allJobs} />
       </div>}
     </SubTabPanel>
   </section>;
@@ -138,35 +137,11 @@ function ScoreTrend() {
  * (role memory), delivery fixes, and which stories the prep used most. Computed from the workspace; nothing is saved.
  */
 /** A role-memory section's list lines as a plain numbered list (#320): no Markdown block on the page. */
-function QuestionLines({ markdown, limit }: { markdown: string; limit: number }) {
-  const lines = markdown.split("\n").filter((line) => /^\s*(?:[-*]|\d+[.)])\s+/.test(line)).map((line) => line.replace(/^\s*(?:[-*]|\d+[.)])\s+/, "").replace(/[*_`]/g, "").trim()).filter(Boolean).slice(0, limit);
-  if (!lines.length) return <p className="muted">None recorded yet.</p>;
-  return <ol className="ivd-list">{lines.map((line) => <li key={line}>{line}</li>)}</ol>;
-}
 
-function LearningsView({ jobs, overviews, onOpenFile }: { jobs: JobFolderSummary[]; overviews: Record<string, InterviewOverview | null>; onOpenFile: (path: string) => void }) {
-  const [texts, setTexts] = useState<{ memory: string; voice: string; banks: string[]; stories: Record<string, string> }>({ memory: "", voice: "", banks: [], stories: {} });
-  const [memoryPath, setMemoryPath] = useState<string | null>(null);
-  const bankPaths = useMemo(() => Object.values(overviews).flatMap((overview) => overview?.rounds.map((round) => round.artifactPaths.questionBank).filter((path): path is string => Boolean(path)) ?? []), [overviews]);
-  useEffect(() => {
-    let cancelled = false;
-    const read = (path: string) => window.sensei.files.preview(path).then((preview) => preview.content ?? "").catch(() => "");
-    // Role memory files are listed in the index (one per role family); their patterns are combined here.
-    const memoryPaths = read("debrief/interview-memory/role-index.json").then((raw) => { try { return ((JSON.parse(raw) as { roles?: Array<{ path?: string }> }).roles ?? []).map((role) => role.path).filter((path): path is string => Boolean(path)); } catch { return []; } });
-    void Promise.all([memoryPaths.then((paths) => Promise.all(paths.map(read))), read("profile/interview_voice.md"), Promise.all(bankPaths.map(read)), read("profile/story_bank.md")])
-      .then(([memories, voice, banks, stories]) => { if (!cancelled) setTexts({ memory: memories.join("\n\n"), voice, banks, stories: storyTitles(stories) }); });
-    void memoryPaths.then((paths) => { if (!cancelled) setMemoryPath(paths[0] ?? null); });
-    return () => { cancelled = true; };
-  }, [bankPaths.join("|")]);
+function LearningsView({ jobs }: { jobs: JobFolderSummary[] }) {
   const learn = useMemo(() => computeLearnings(jobs), [jobs]);
   const percent = (part: number, whole: number) => whole ? ` · ${Math.round((part / whole) * 100)}%` : "";
   const money = (value: number | null) => value === null ? "—" : `$${Math.round(value / 1000)}k`;
-  const storyCounts = new Map<string, number>();
-  for (const bank of texts.banks) for (const match of bank.matchAll(/\*\*(?:Proof|Real example|Closest real experience):?\*\*:?[^\n]*/gi)) for (const id of new Set(match[0].match(/\bS\d{1,2}\b/g) ?? [])) storyCounts.set(id, (storyCounts.get(id) ?? 0) + 1);
-  const section = (markdown: string, heading: RegExp) => { const lines = markdown.split("\n"); const start = lines.findIndex((line) => /^##\s/.test(line) && heading.test(line)); if (start < 0) return ""; const end = lines.findIndex((line, index) => index > start && /^##\s/.test(line)); return lines.slice(start + 1, end < 0 ? undefined : end).join("\n"); };
-  const fixes = section(texts.voice, /delivery fixes/i).split("\n").filter((line) => /^\s*-\s/.test(line)).map((line) => { const [fix, , , status] = line.replace(/^\s*-\s*/, "").split(/\s+—\s+/); return { fix: fix ?? line, status: (status ?? "").replace(/^Status\s*/i, "") }; });
-  const recruiterQuestions = section(texts.memory, /^##\s*recruiter/i);
-  const managerQuestions = section(texts.memory, /hiring manager/i);
   return <div className="learnings">
     <ScoreTrend />
     {learn.unrecorded > 0 && <p className="learn-note" role="status">{plural(learn.unrecorded, "job")} with interview prep {learn.unrecorded === 1 ? "has" : "have"} no recorded interviews yet, so {learn.unrecorded === 1 ? "it isn't" : "they aren't"} counted below. Record them in each job's "What happened?" (Jobs ⋯ → Data health lists them).</p>}
@@ -193,20 +168,6 @@ function LearningsView({ jobs, overviews, onOpenFile }: { jobs: JobFolderSummary
     </Section>}
     {learn.reasons.length > 0 && <Section id="learn-5" title="Why it ended, in your words" defaultOpen={false}>
       <ul className="learn-fixes">{learn.reasons.map((row) => <li key={row.jobId}><span>{row.company}: {row.reason}</span><small>{row.stage}</small></li>)}</ul>
-    </Section>}
-    <Section id="learn-6" title="Questions asked most" defaultOpen={false}>
-      <div className="learn-columns">
-        <div><h4>Recruiter</h4><QuestionLines markdown={recruiterQuestions} limit={10} /></div>
-        <div><h4>Hiring manager</h4><QuestionLines markdown={managerQuestions} limit={8} /></div>
-      </div>
-      {memoryPath && <button className="btn-link" onClick={() => onOpenFile(memoryPath)}>All patterns and interviewer feedback</button>}
-    </Section>
-    {fixes.length > 0 && <Section id="learn-7" title="Delivery fixes" defaultOpen={false}>
-      <ul className="learn-fixes">{fixes.map((item) => <li key={item.fix}><span>{item.fix}</span><small>{item.status || "no status"}</small></li>)}</ul>
-      <button className="btn-link" onClick={() => onOpenFile("profile/interview_voice.md")}>Open interview voice</button>
-    </Section>}
-    {storyCounts.size > 0 && <Section id="learn-8" title="Stories used most in prep" defaultOpen={false}>
-      <ul className="learn-fixes">{[...storyCounts.entries()].sort((a, b) => b[1] - a[1]).map(([id, count]) => <li key={id}><span>{id}{texts.stories[id] ? ` · ${texts.stories[id]}` : ""}</span><small>{count} card{count === 1 ? "" : "s"}</small></li>)}</ul>
     </Section>}
   </div>;
 }

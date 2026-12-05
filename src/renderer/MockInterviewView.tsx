@@ -10,6 +10,8 @@ import { PageHead } from "./BentoPrimitives";
 import { askConfirm } from "./confirm";
 import { markdownHtml, sanitizeHtml } from "./markdown";
 import { PrepFocus, PrepPanels, QuestionList, ResearchPanels } from "./InterviewDocs";
+import { GeneralPrep } from "./GeneralPrep";
+import { SubTabPanel, SubTabs } from "./SubTabs";
 
 const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason)).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
 const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor((ms % 60_000) / 1000)).padStart(2, "0")}`;
@@ -26,6 +28,8 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
   const [roundId, setRoundId] = useState("");
   const [instructions, setInstructions] = useState("");
   const [phase, setPhase] = useState<"setup" | "connecting" | "live" | "saving">("setup");
+  /** The page's tabs (#358): Practice (a mock) and General prep (the interview bank, for any interview). */
+  const [tab, setTab] = useState<"practice" | "general">("practice");
   const [turns, setTurns] = useState<MockTurn[]>([]);
   const [draft, setDraft] = useState("");
   /** The mic level (0–1), so you can see the app hears you; Gemini's words for you arrive only after you pause. */
@@ -138,6 +142,10 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
   const shownMocks = fixed ? mocks.filter((mock) => mock.session.jobId === fixed.jobId && (!fixed.roundId || mock.session.roundId === fixed.roundId)) : mocks;
   return <section className={`${fixed ? "mock-embedded" : "jobs-home"} mock-page${prepOpen ? " has-prep" : ""}`}>
     {!fixed && <PageHead title="Mock interview" />}
+    {!fixed && <SubTabs<"practice" | "general"> idPrefix="mockhome" label="Mock interview" value={tab} onChange={setTab} tabs={[{ id: "practice", label: "Practice" }, { id: "general", label: "General prep" }]} />}
+    {!fixed && tab === "general" && phase === "setup" ? <SubTabPanel idPrefix="mockhome" value="general">
+      <GeneralPrep onOpenFile={onOpenFile} onPractice={jobId && roundId ? (question) => { setTab("practice"); void start({ jobId, roundId, instructions: practiceInstructions(question) }); } : undefined} />
+    </SubTabPanel> : <>
     {prepOpen && jobId && roundId && <MockPrepPanel jobId={jobId} roundId={roundId} onClose={() => setPrepOpen(false)} />}
     {phase === "setup" || phase === "saving" ? <section className="context-block mock-setup" aria-label="Start a mock interview">
       {!jobs.length ? <p className="muted">Jobs you are interviewing for appear here.</p> : <>
@@ -188,6 +196,7 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
         {reviews[file]?.review && <MockReviewView file={file} review={reviews[file]!.review!} onToast={onToast} onPractice={phase === "setup" ? (question) => { setJobId(session.jobId); void start({ jobId: session.jobId, roundId: session.roundId, instructions: practiceInstructions(question) }); } : null} />}
       </li>)}</ul>
     </section>}
+    </>}
   </section>;
 }
 

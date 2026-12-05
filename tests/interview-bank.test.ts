@@ -101,3 +101,17 @@ describe("interview bank on disk", () => {
     expect(bank).toMatchObject({ questions: [], keepSaying: [], startMentioning: [], workOn: [], stories: [] });
   });
 });
+
+describe("General prep on the Mock Interview page (#358)", () => {
+  const source = (name: string) => require("node:fs").readFileSync(join(__dirname, "..", "src", "renderer", name), "utf8") as string;
+  it("is a tab beside Practice that draws the bank", () => {
+    const mock = source("MockInterviewView.tsx");
+    expect(mock).toMatch(/label: "Practice" }, { id: "general", label: "General prep" }/);
+    expect(mock).toContain("<GeneralPrep");
+    expect(source("GeneralPrep.tsx")).toContain("window.sensei.mock.bank()");
+  });
+  it("leaves What you've learned without the sections General prep owns", () => {
+    const home = source("InterviewsHome.tsx");
+    for (const title of ["Questions asked most", "Delivery fixes", "Stories used most in prep"]) expect(home).not.toContain(`title="${title}"`);
+  });
+});
