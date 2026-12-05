@@ -10,6 +10,7 @@ import {
   type InboxItem, type LeftOutItem, type JobSearchSettings, type JobSearchState, type QuickFit, type SearchProgress, type SearchRun, type WatchedSuggestion, defaultSearchPlaces } from "../src/shared/job-search";
 import { readActiveContextManifest } from "./context";
 import { loadCanonicalResumeBaseline } from "./canonical-resume";
+import { closestEvidence, readCapabilityMap, type CapabilityMap } from "./capability-map";
 import { fetchAndClean, postingFromBoard, stageCleanedPosting, suggestJobId } from "./jd-fetch";
 import { bestMatch, boardPostingHtml, fitsSearchTitles, listBoardJobs, titleSimilarity, type BoardJob } from "./job-boards";
 import { computeLearnings, furthestRecordedStage } from "../src/shared/learnings";
@@ -737,7 +738,19 @@ export async function profileCard(workspace: string, profile: CandidateProfile |
   return lines.join("\n") || "No profile details yet.";
 }
 
-export function buildRatingPrompt(card: string, jobs: Array<{ id: string; title: string | null; company: string | null; level: string | null; requirements: string[] }>): string {
+/**
+ * Each requirement's closest evidence rows, picked by the same function and from the same rows a draft uses
+ * (electron/capability-map.ts closestEvidence over the saved map's rows), so Job Search's rating and the draft's start
+ * from the same evidence (#354). Empty before the first draft has saved a map.
+ */
+export function lightRatingEvidence(requirements: string[], map: CapabilityMap | null): Array<Array<{ evidenceId: string; claim: string }>> {
+  const rows = map?.rows ?? [];
+  if (!rows.length) return requirements.map(() => []);
+  const byId = new Map(rows.map((row) => [row.evidenceId, row]));
+  return requirements.map((text) => closestEvidence(text, rows, 2).flatMap((id) => { const row = byId.get(id); return row ? [{ evidenceId: id, claim: row.claim }] : []; }));
+}
+
+export function buildRatingPrompt(card: string, jobs: Array<{ id: string; title: string | null; company: string | null; level: string | null; requirements: string[]; closest?: Array<Array<{ evidenceId: string; claim: string }>> }>): string {
   return [
     "Rate how well this candidate fits each job below, from 1 (poor) to 5 (excellent). Use only the candidate card and each job's requirements: do not search, read files, or run commands.",
     "Score the work itself: transferable experience counts, tools that can be learned quickly are a small gap, and missing core experience is a big one. Be honest, not generous.",
@@ -754,6 +767,11 @@ export function buildRatingPrompt(card: string, jobs: Array<{ id: string; title:
         `${job.title ?? "Untitled"} at ${job.company ?? "an unnamed company"}${job.level ? ` (${job.level})` : ""}`,
         ...(job.requirements.length ? job.requirements.map((text) => `- ${clip(plain(text), 180)}`) : ["- (the posting lists no requirements)"]),
       ].join("\n")),
+      // The candidate's own closest evidence for each requirement sits outside the fence: it is the candidate's, not the posting's.
+      ...(job.closest?.some((rows) => rows.length) ? [
+        "Your closest evidence for these requirements:",
+        ...job.requirements.flatMap((text, index) => (job.closest?.[index] ?? []).length ? [`- ${clip(plain(text), 60)} → ${job.closest![index]!.map((row) => `${row.evidenceId}: ${clip(plain(row.claim), 140)}`).join("; ")}`] : []),
+      ] : []),
       "",
     ]),
   ].join("\n");
@@ -785,10 +803,12 @@ export async function rateItems(deps: { workspace: string; profile: CandidatePro
   const state = await readSearchState(deps.workspace);
   const items = deps.ids.map((id) => state.items.find((item) => item.id === id)).filter((item): item is InboxItem => Boolean(item)).slice(0, 10);
   if (!items.length) return 0;
+  const map = await readCapabilityMap(deps.workspace);
   const jobs = await Promise.all(items.map(async (item) => {
     const record = buildPostingRecord(await postingFor(deps.workspace, item.id).catch(() => ""));
     const required = record.requirements.filter((row) => row.kind === "required");
-    return { id: item.id, title: item.title, company: item.company, level: item.level, requirements: (required.length ? required : record.requirements).slice(0, 12).map((row) => row.text) };
+    const requirements = (required.length ? required : record.requirements).slice(0, 12).map((row) => row.text);
+    return { id: item.id, title: item.title, company: item.company, level: item.level, requirements, closest: lightRatingEvidence(requirements, map) };
   }));
   const reply = await deps.rater(buildRatingPrompt(await profileCard(deps.workspace, deps.profile), jobs), { conversationId: null });
   const ratings = parseRatingReply(reply.response, items.map((item) => item.id));

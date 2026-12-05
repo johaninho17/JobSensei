@@ -24,7 +24,13 @@ export type CapabilityEntry = {
   lastYear: number | null;
   evidenceIds: string[];
 };
-export type CapabilityMap = { schemaVersion: 1; rowsHash: string; capabilities: CapabilityEntry[] };
+export type CapabilityMap = {
+  schemaVersion: 1;
+  rowsHash: string;
+  capabilities: CapabilityEntry[];
+  /** The rows the map was built from, so Job Search's light rating picks each requirement's closest rows from the same rows a draft does (#354). */
+  rows?: MapRow[];
+};
 
 const rowText = (row: MapRow) => `${row.project} ${row.claim} ${row.scope}`;
 const recencyRank = (row: MapRow) => row.recencyBand === "current" ? 3 : row.recencyBand === "recent" ? 2 : row.recencyBand === "foundation" ? 1 : 0;
@@ -49,7 +55,8 @@ export function buildCapabilityMap(rows: MapRow[]): CapabilityMap {
     const years = matched.map((row) => row.endYear).filter((year): year is number => typeof year === "number");
     return [{ id: capability.id, name: capability.name, level, lastYear: years.length ? Math.max(...years) : null, evidenceIds: best.map((row) => row.evidenceId) }];
   });
-  return { schemaVersion: 1, rowsHash: rowsHash(usable), capabilities };
+  const kept = usable.map(({ evidenceId, claim, scope, project, eligibility, recencyBand, employer, endYear }) => ({ evidenceId, claim, scope, project, eligibility, recencyBand, employer, endYear }));
+  return { schemaVersion: 1, rowsHash: rowsHash(usable), capabilities, rows: kept };
 }
 
 /**
@@ -77,6 +84,13 @@ export async function saveCapabilityMap(workspacePath: string, rows: MapRow[]): 
   const map = buildCapabilityMap(rows);
   const path = join(workspacePath, CAPABILITY_MAP_FILE);
   const saved = await readJson<CapabilityMap>(path).catch(() => null);
-  if (saved?.rowsHash !== map.rowsHash) await writeJsonAtomic(path, map);
+  // A map saved before it kept its rows is rewritten once.
+  if (saved?.rowsHash !== map.rowsHash || !saved.rows) await writeJsonAtomic(path, map);
   return map;
+}
+
+/** The saved map, or null before the first draft has built one. */
+export async function readCapabilityMap(workspacePath: string): Promise<CapabilityMap | null> {
+  const saved = await readJson<CapabilityMap>(join(workspacePath, CAPABILITY_MAP_FILE)).catch(() => null);
+  return saved && Array.isArray(saved.capabilities) ? saved : null;
 }

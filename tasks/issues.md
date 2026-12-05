@@ -15,7 +15,6 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | # | Issue | Features | Blocked |
 |---|---|---|---|
 | #330 | Demo job's saved Agy run predates requirement IDs | FEAT-012 |  |
-| #351 | What changed: tailored resume compared with the base resume | FEAT-003 |  |
 | #354 | Job Search light rating reads the capability map | FEAT-004 |  |
 | #355 | Bullets from jobs that reached interviews are reused by capability | FEAT-003 |  |
 
@@ -32,4 +31,4 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #124 | Phase 4.4: Global Connectors tab, per-job Activity & Emails timeline, Email Prep PDF action, and Undo toasts | FEAT-002, FEAT-014 | yes |
 | #133 | Multi-AI groundwork: agent brief, activity log, headless streaming, prompt caching, quota backoff | FEAT-006 |  |
 
-15 open, 8 of them for later.
+14 open, 8 of them for later.
