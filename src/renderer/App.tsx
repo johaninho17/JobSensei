@@ -28,6 +28,7 @@ import { AgyView } from "./AgyView";
 import { agyBehaviorSchema, clearBeforeJob, effectiveBehavior } from "../shared/agy-behavior";
 import type { AgyAction } from "../shared/agy-actions";
 import { findDuplicateJob } from "../shared/job-organize";
+import { isTypingTarget, routeFile, routePaste } from "../shared/drop-router";
 import { autoDraftPicks, searchProgressText, type SearchRun, type SearchStatus } from "../shared/job-search";
 import { IS_MAC, type JobWorkspaceTab, type PromptRequest, displayJobName, filePaths, findNode, messageOf, onFavoritesChanged, plural, storedFavoriteJobIds, workspaceLabel } from "./app-shared";
 import { RUN_KIND_LABEL, RUN_STATE_LABEL, TerminalPanel } from "./TerminalPanel";
@@ -73,6 +74,8 @@ export function App() {
 
 function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   const [workspace, setWorkspace] = useState(emptyWorkspace);
+  const workspaceStatusRef = useRef(workspace.status);
+  workspaceStatusRef.current = workspace.status;
   const [tree, setTree] = useState<FileTreeNode[]>([]);
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [preview, setPreview] = useState<FilePreview | null>(null);
@@ -349,12 +352,77 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
-  // A file dropped outside a drop area would make the window open that file in place of the app; ignore it.
+  // One drop zone (#349, #350): a file dropped, or text pasted outside a text field, on any page is filed by kind
+  // (src/shared/drop-router.ts decides; the queue, career import, and recording import file it). A page's own drop
+  // area, where the user picked a kind, handles its drop first.
+  const [dropping, setDropping] = useState(false);
+  const fileDropRef = useRef<(paths: string[]) => Promise<void>>(async () => undefined);
+  const filePasteRef = useRef<(text: string) => Promise<void>>(async () => undefined);
+  fileDropRef.current = async (paths) => {
+    const routes = paths.map((path) => ({ path, route: routeFile(path, { interviews: FEATURES.interviews }) }));
+    const career = { structured: [] as string[], broad: [] as string[] };
+    const recordings = { interview: [] as string[], practice: [] as string[] };
+    const unknown: string[] = [];
+    for (const { path, route } of routes) {
+      if (route.to === "career") career[route.kind].push(path);
+      else if (route.to === "recording") recordings[route.kind].push(path);
+      else unknown.push(path.split(/[\\/]/).pop() ?? path);
+    }
+    for (const kind of ["structured", "broad"] as const) if (career[kind].length) await addContextFiles(kind, career[kind]);
+    for (const kind of ["interview", "practice"] as const) if (recordings[kind].length) await addRecordingFiles(recordings[kind], kind);
+    if (unknown.length) showToast(`Not sure what ${unknown.length === 1 ? unknown[0] : `${unknown.length} files`} ${unknown.length === 1 ? "is" : "are"}. Add ${unknown.length === 1 ? "it" : "them"} from Profile or Interviews.`);
+  };
+  filePasteRef.current = async (text) => {
+    const route = routePaste(text, { interviews: FEATURES.interviews });
+    if (route.to === "unknown") return;
+    try {
+      if (route.to === "recording-text") {
+        const result = await window.sensei.content.importRecordingText(text, "interview", null);
+        const added = newlyAdded(result);
+        showToast("Added your notes to Interviews as a real interview", added.length ? () => void undoAdded(added) : undefined);
+        return;
+      }
+      const inputs = route.to === "job-links" ? route.urls.map((url) => ({ kind: "link" as const, url })) : [{ kind: "paste" as const, text: route.text }];
+      for (const input of inputs) {
+        const before = new Set(queueRef.current.items.map((item) => item.id));
+        const ahead = await queueJob(input, true);
+        const added = queueRef.current.items.find((item) => !before.has(item.id));
+        showToast(`Job added to the queue. ${ahead ? `${plural(ahead, "job")} ahead of it.` : "It's next."}`, added ? () => void removeQueued(added.id) : undefined);
+      }
+    } catch (caught) { showToast(messageOf(caught, "Couldn't add what you pasted.")); }
+  };
   useEffect(() => {
-    const ignore = (event: DragEvent) => { if (event.dataTransfer?.types.includes("Files")) event.preventDefault(); };
-    window.addEventListener("dragover", ignore);
-    window.addEventListener("drop", ignore);
-    return () => { window.removeEventListener("dragover", ignore); window.removeEventListener("drop", ignore); };
+    const hasFiles = (event: DragEvent) => Boolean(event.dataTransfer?.types.includes("Files"));
+    let depth = 0;
+    const enter = (event: DragEvent) => { if (hasFiles(event)) { depth += 1; setDropping(true); } };
+    const leave = (event: DragEvent) => { if (hasFiles(event)) { depth = Math.max(0, depth - 1); if (!depth) setDropping(false); } };
+    // A file dropped outside a drop area would make the window open that file in place of the app.
+    const over = (event: DragEvent) => { if (hasFiles(event)) event.preventDefault(); };
+    // Reset on the way down: a page drop area may stop the drop before it reaches the window.
+    const reset = () => { depth = 0; setDropping(false); };
+    const drop = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      const handled = event.defaultPrevented;
+      event.preventDefault();
+      if (handled || workspaceStatusRef.current !== "ready") return;
+      const paths = [...(event.dataTransfer?.files ?? [])].map((file) => window.sensei.files.pathForFile(file)).filter(Boolean);
+      if (paths.length) void fileDropRef.current(paths);
+    };
+    const paste = (event: ClipboardEvent) => {
+      if (event.defaultPrevented || isTypingTarget(event.target as HTMLElement | null) || workspaceStatusRef.current !== "ready") return;
+      const text = event.clipboardData?.getData("text/plain") ?? "";
+      if (!text.trim()) return;
+      event.preventDefault();
+      void filePasteRef.current(text);
+    };
+    window.addEventListener("dragenter", enter);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("dragover", over);
+    window.addEventListener("drop", reset, true);
+    window.addEventListener("dragend", reset);
+    window.addEventListener("drop", drop);
+    window.addEventListener("paste", paste);
+    return () => { window.removeEventListener("dragenter", enter); window.removeEventListener("dragleave", leave); window.removeEventListener("dragover", over); window.removeEventListener("drop", reset, true); window.removeEventListener("dragend", reset); window.removeEventListener("drop", drop); window.removeEventListener("paste", paste); };
   }, []);
   // New career files since the user last reviewed Career context (first run: everything counts as seen).
   const [knownContext, setKnownContext] = useState<string[] | null>(() => { try { const raw = window.localStorage.getItem("sensei-known-context"); return raw ? JSON.parse(raw) as string[] : null; } catch { return null; } });
@@ -856,9 +924,40 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       const skipped = result.skipped.filter((item) => !item.reason.startsWith("already added"));
       // New files are read into evidence rows to approve on Profile (U145); the check runs in the background.
       if (copied && FEATURES.dataAnalysis) void window.sensei.analysis.run().catch(() => undefined);
-      showToast([copied ? `Added ${plural(copied, "file")}${FEATURES.dataAnalysis ? ". Rows to approve will appear on Profile" : ", checked for Agy"}` : "", skipped.length ? `Skipped ${skipped.map((item) => `${item.name} (${item.reason})`).join("; ")}` : ""].filter(Boolean).join(". ") || "Those files were already in context");
+      const fresh = newlyAdded(result);
+      showToast([copied ? `Added ${plural(copied, "file")} to career files${FEATURES.dataAnalysis ? ". Rows to approve will appear on Profile" : ", checked for Agy"}` : "", skipped.length ? `Skipped ${skipped.map((item) => `${item.name} (${item.reason})`).join("; ")}` : ""].filter(Boolean).join(". ") || "Those files were already in context", fresh.length ? () => void undoAdded(fresh) : undefined);
       void loadReadiness();
     } catch (caught) { setError(messageOf(caught, "Unable to add those files.")); }
+  }
+
+  /** The copies an import made this time (a file already there is reported, not copied again). */
+  function newlyAdded(result: { added: string[]; skipped: Array<{ reason: string }> }): string[] {
+    const existing = new Set(result.skipped.map((item) => /^already added as (.+)$/.exec(item.reason)?.[1]).filter(Boolean));
+    return result.added.filter((path) => !existing.has(path.split("/").pop()));
+  }
+  /** Undo for a drop or paste: the copies go to the Trash; the user's originals were never moved. */
+  async function undoAdded(paths: string[]) {
+    try {
+      for (const path of paths) await window.sensei.files.deletePath(path);
+      setSelectedCareerPaths((current) => current.filter((path) => !paths.includes(path)));
+      await refresh();
+      showToast(paths.length === 1 ? "Removed it" : `Removed ${paths.length} files`);
+    } catch (caught) { setError(messageOf(caught, "Couldn't remove those files.")); }
+  }
+  async function removeQueued(id: string) {
+    const current = queueRef.current;
+    const item = current.items.find((candidate) => candidate.id === id);
+    if (!item || item.status !== "queued") { showToast("That job has already started."); return; }
+    await saveQueue({ ...current, items: current.items.filter((candidate) => candidate.id !== id) });
+    showToast("Removed it from the queue");
+  }
+  async function addRecordingFiles(paths: string[], kind: "interview" | "practice") {
+    try {
+      const result = await window.sensei.content.importRecordingPaths(paths, kind, null);
+      const fresh = newlyAdded(result);
+      const skipped = result.skipped.filter((item) => !item.reason.startsWith("already added"));
+      showToast([fresh.length ? `Added ${plural(fresh.length, kind === "practice" ? "practice interview" : "recording")} to Interviews` : "", ...skipped.map((item) => `${item.name}: ${item.reason}`)].filter(Boolean).join(". ") || "Those recordings were already added", fresh.length ? () => void undoAdded(fresh) : undefined);
+    } catch (caught) { showToast(messageOf(caught, "Couldn't add those recordings.")); }
   }
 
   async function removeSecondary(path: string) {
@@ -1162,6 +1261,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     </div>
     <div className={`panel-resizer is-right ${rightPanelOpen ? "" : "is-collapsed"}`} role="separator" aria-label="Resize terminal panel" aria-orientation="vertical" aria-valuemin={RIGHT_PANEL_MIN} aria-valuemax={panelMaximum("right")} aria-valuenow={rightPanelWidth} tabIndex={rightPanelOpen ? 0 : -1} onPointerDown={(event) => beginPanelResize("right", event)} onKeyDown={(event) => resizePanelWithKeyboard("right", event)} />
     <ConfirmHost />
+    {dropping && workspace.status === "ready" && <div className="drop-anywhere" aria-hidden="true"><span>Drop to add: job postings, career files, recordings</span></div>}
     <ToastRegion toasts={toasts} onDismiss={(id) => setToasts((current) => current.filter((toast) => toast.id !== id))} />
     {shortcutsOpen && <ShortcutsPanel onClose={() => setShortcutsOpen(false)} />}
     {companyAsk && <CompanyDialog title={companyAsk.title} onDone={(company) => { companyAsk.resolve(company); setCompanyAsk(null); }} />}

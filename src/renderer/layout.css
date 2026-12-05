@@ -754,6 +754,9 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 @media (max-width: 760px) { .setup-row { grid-template-columns: minmax(0, 1fr); } .setup-actions { justify-content: flex-start; } }
 
 .context-add { display: grid; gap: var(--space-2); margin: var(--space-3) 0; padding: var(--space-3); border: 1px dashed var(--line-strong); border-radius: var(--radius-m); background: var(--raised); }
+/* One drop zone (#349): the whole window takes a drop; page drop areas stay above it. */
+.drop-anywhere { position: fixed; inset: var(--space-2); z-index: 40; display: grid; place-items: center; border: 2px dashed var(--accent); border-radius: var(--radius-m); background: var(--hover); opacity: 0.92; pointer-events: none; }
+.drop-anywhere span { padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); background: var(--raised); font-size: var(--fs-13); color: var(--ink); }
 .context-add.is-over { border-color: var(--accent); background: var(--hover); }
 .context-add p { margin: 0; font-size: var(--fs-13); color: var(--muted); }
 .context-add .segmented { justify-self: start; }

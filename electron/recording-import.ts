@@ -67,5 +67,6 @@ export async function importRecordingText(workspacePath: string, text: string, k
   const path = workspaceFile(workspacePath, `${folder}/${name}`);
   await mkdir(dirname(path), { recursive: true });
   await writeTextAtomic(path, `# ${kind === "practice" ? "Practice interview" : "Interview"} notes, ${day}\n\n${body}\n`);
-  return { added: [name], skipped: [] };
+  // Workspace-relative, like a file import's, so Undo can remove it (#349).
+  return { added: [`${folder}/${name}`], skipped: [] };
 }

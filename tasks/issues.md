@@ -9,9 +9,6 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #120 | Questions for new users: Ask me 10, fewer as coverage fills | FEAT-007 |  |
 | #162 | Reuse approved application answers across jobs | FEAT-003 |  |
 | #341 | Release 0.6.1 | FEAT-009 |  |
-| #357 | Interview bank: questions and talking points built from every interview | FEAT-005 |  |
-| #358 | General prep tab beside Practice on the Mock Interview page | FEAT-005 |  |
-| #359 | Mock interviews without a company, by role and round | FEAT-005 |  |
 
 ## P2
 
@@ -43,4 +40,4 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #124 | Phase 4.4: Global Connectors tab, per-job Activity & Emails timeline, Email Prep PDF action, and Undo toasts | FEAT-002, FEAT-014 | yes |
 | #133 | Multi-AI groundwork: agent brief, activity log, headless streaming, prompt caching, quota backoff | FEAT-006 |  |
 
-21 open, 8 of them for later.
+18 open, 8 of them for later.
