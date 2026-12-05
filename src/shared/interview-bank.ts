@@ -10,6 +10,9 @@ export const BANK_ROUNDS = ["recruiter", "hiring-manager", "practical", "final",
 export type BankRound = (typeof BANK_ROUNDS)[number];
 export const BANK_ROUND_LABEL: Record<BankRound, string> = { recruiter: "Recruiter screen", "hiring-manager": "Hiring manager", practical: "Practical", final: "Final round", other: "Other" };
 
+/** The standard mock round each bank round is practiced in (#359); "other" questions practice as a recruiter screen. */
+export const BANK_ROUND_STAGE: Record<BankRound, string> = { recruiter: "01-recruiter-screen", "hiring-manager": "02-hiring-manager", practical: "03-practical-evaluation", final: "04-final-panel", other: "01-recruiter-screen" };
+
 /** Questions this alike (shared words over all words) are the same question asked twice. */
 const SAME_QUESTION = 0.5;
 const SAME_POINT = 0.55;
