@@ -33,7 +33,7 @@ describe("interview round page", () => {
   it("names a round's debrief notes for the round", async () => {
     const root = await mkdtemp(join(tmpdir(), "sensei-debrief-"));
     const result = await importRecordingText(root, "They asked about onboarding and a tough customer.", "interview", null, new Date("2026-11-28T12:00:00Z"), "02-hiring-manager");
-    expect(result.added).toEqual(["hiring-manager-notes-2026-11-28.md"]);
+    expect(result.added).toEqual(["debrief/hiring-manager-notes-2026-11-28.md"]);
     const files = await readdir(join(root, "debrief"));
     expect(await readFile(join(root, "debrief", files[0]!), "utf8")).toContain("tough customer");
   });
