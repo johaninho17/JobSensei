@@ -62,3 +62,38 @@ describe("capability map", () => {
     expect(JSON.parse(await readFile(path, "utf8")).rowsHash).not.toBe(first.rowsHash);
   });
 });
+
+describe("Job Search's light rating reads the capability map (#354)", () => {
+  it("picks each requirement's closest rows with the draft's function, from the saved map's rows", async () => {
+    const { lightRatingEvidence, buildRatingPrompt } = await import("../electron/job-search");
+    const { readCapabilityMap } = await import("../electron/capability-map");
+    const workspace = await mkdtemp(join(tmpdir(), "capability-map-"));
+    await saveCapabilityMap(workspace, engineer);
+    const map = await readCapabilityMap(workspace);
+    const requirements = ["Experience building evals for AI/LLM systems", "Run customer onboarding end to end"];
+    const picked = lightRatingEvidence(requirements, map);
+    // The same rows a draft routes for these requirements (evidence-snapshot.ts calls closestEvidence on the same rows).
+    expect(picked.map((rows) => rows.map((row) => row.evidenceId))).toEqual(requirements.map((text) => closestEvidence(text, engineer, 2)));
+    expect(picked[0]![0]!.evidenceId).toBe("context:a:eval-task");
+    const prompt = buildRatingPrompt("Roles: Support Engineer", [{ id: "find-abc1", title: "Solutions Engineer", company: "Northstar Labs", level: null, requirements, closest: picked }]);
+    expect(prompt).toContain("Your closest evidence for these requirements:");
+    expect(prompt).toContain("context:a:eval-task: Wrote a containerized evaluation task");
+    // The evidence sits after the posting's fence: it is the candidate's, not the posting's.
+    expect(prompt.indexOf("Your closest evidence")).toBeGreaterThan(prompt.lastIndexOf("</posting>"));
+  });
+
+  it("rates from the card alone before any draft has saved a map", async () => {
+    const { lightRatingEvidence } = await import("../electron/job-search");
+    expect(lightRatingEvidence(["Anything"], null)).toEqual([[]]);
+  });
+
+  it("rewrites a map saved before it kept its rows", async () => {
+    const workspace = await mkdtemp(join(tmpdir(), "capability-map-"));
+    const map = buildCapabilityMap(engineer);
+    const { writeFile, mkdir } = await import("node:fs/promises");
+    await mkdir(join(workspace, ".sensei"), { recursive: true });
+    await writeFile(join(workspace, CAPABILITY_MAP_FILE), JSON.stringify({ ...map, rows: undefined }));
+    await saveCapabilityMap(workspace, engineer);
+    expect(JSON.parse(await readFile(join(workspace, CAPABILITY_MAP_FILE), "utf8")).rows).toHaveLength(engineer.length);
+  });
+});
