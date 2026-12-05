@@ -35,15 +35,13 @@ export type Features = {
   mockInterview: boolean;
   /** Making the PDFs marks a drafted job applied; off where a recruiter sends and marks it. `src/shared/tracker.ts` owns the rule. */
   pdfsMarkApplied: boolean;
-  /** A PDF base resume is read directly (no Word or Markdown copy needed); its structure is shown for checking (pdf-resume.ts). */
-  pdfResumes: boolean;
   /** The Agy page: actions as buttons and how Agy works (`src/shared/agy-actions.ts`). Regular app first. */
   agyPage: boolean;
 };
 
 const FEATURES: Record<Edition, Features> = {
-  solo: { interviews: true, applicationQuestions: true, contentRefresh: true, tune: true, learnings: true, interviewProfile: true, newFilesNotice: true, jobSearch: true, candidates: false, candidateFilesEligible: false, coverLetterOptIn: false, profileQuestions: true, dataAnalysis: true, mockInterview: true, pdfsMarkApplied: true, pdfResumes: false, agyPage: true },
-  recruiter: { interviews: false, applicationQuestions: false, contentRefresh: false, tune: false, learnings: false, interviewProfile: false, newFilesNotice: false, jobSearch: false, candidates: true, candidateFilesEligible: true, coverLetterOptIn: true, profileQuestions: false, dataAnalysis: false, mockInterview: false, pdfsMarkApplied: false, pdfResumes: true, agyPage: false },
+  solo: { interviews: true, applicationQuestions: true, contentRefresh: true, tune: true, learnings: true, interviewProfile: true, newFilesNotice: true, jobSearch: true, candidates: false, candidateFilesEligible: false, coverLetterOptIn: false, profileQuestions: true, dataAnalysis: true, mockInterview: true, pdfsMarkApplied: true, agyPage: true },
+  recruiter: { interviews: false, applicationQuestions: false, contentRefresh: false, tune: false, learnings: false, interviewProfile: false, newFilesNotice: false, jobSearch: false, candidates: true, candidateFilesEligible: true, coverLetterOptIn: true, profileQuestions: false, dataAnalysis: false, mockInterview: false, pdfsMarkApplied: false, agyPage: false },
 };
 
 export type EditionInfo = {

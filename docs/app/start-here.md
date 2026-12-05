@@ -6,7 +6,7 @@ JobSensei tailors applications from your own files: your base resume, your caree
 ## The minimum
 
 1. **Your name and file prefix** (Setup). They go on every document.
-2. **A base resume** as Word (.docx) or Markdown (.md). Every tailored resume keeps its layout, sections, and length. A PDF alone can't be read; keep the Word or Markdown copy beside it.
+2. **A base resume** as Word (.docx), Markdown (.md), or PDF. Every tailored resume keeps its layout, sections, and length. A PDF needs selectable text (not a scan).
 3. **Agy signed in.** Open the Agy panel once and sign in. If Agy asks you to pick a colour scheme or agree to its terms, switch the panel to **Console** to see and answer it.
 
 ## What makes it much better

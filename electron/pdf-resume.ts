@@ -1,6 +1,6 @@
 // Reads a PDF base resume into the Markdown the canonical parser reads (resume-sections.ts, canonical-resume.ts).
 // One owner for turning PDF text into resume lines: bullets, wrapped lines, bold runs, column gaps, headings.
-// The Recruiter Edition reads PDFs this way (features.pdfResumes); the regular app can switch it on with the flag.
+// Both editions read a PDF base resume this way (#356).
 
 export type PdfSegment = { text: string; bold: boolean };
 export type PdfLine = { segments: PdfSegment[]; x: number; size: number; page: number };
