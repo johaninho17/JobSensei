@@ -15,6 +15,7 @@ import { InterviewView } from "./InterviewView";
 import { SubTabPanel, SubTabs, TabMenu } from "./SubTabs";
 import { ReviewPanel } from "./Review";
 import { sideBySideFits, useSideBySide } from "./side-by-side";
+import type { BulletChange, ResumeChanges } from "../shared/resume-changes";
 import { TagEditor } from "./JobOrganize";
 import { type JobWorkspaceTab, TrackerPill, displayJobName, fileNodes, findNode, formatJobDate, formatRelativeDate, messageOf, plural, toast } from "./app-shared";
 import { DocumentView, PdfTextSizeSelect, documentsChanged, pdfsCreated, saveDocumentPdf, usePdfFreshness } from "./Documents";
@@ -70,6 +71,14 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
   /** Bumped after a Revert so the resume rereads its file. */
   const [docVersion, setDocVersion] = useState(0);
   const [appView, setAppView] = useState<ApplicationView>(firstAppView);
+  // What changed (#351): the tailored resume against the base resume; read again after a Revert or when opened.
+  const [resumeChanges, setResumeChanges] = useState<ResumeChanges | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    if (!resumeMarkdown) { setResumeChanges(null); return; }
+    void window.sensei.jobs.resumeChanges(job.id).then((next) => { if (!cancelled) setResumeChanges(next); }).catch(() => { if (!cancelled) setResumeChanges(null); });
+    return () => { cancelled = true; };
+  }, [job.id, resumeMarkdown?.relativePath, docVersion, appView === "changes"]);
   useEffect(() => { setAppView(firstAppView); }, [job.id]);
   // "Open evaluation" from the Jobs page opens the evaluation here, not its file (#329).
   useEffect(() => { if (evaluationRequest?.jobId === job.id) setAppView("evaluation"); }, [evaluationRequest?.at, job.id]);
@@ -88,6 +97,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     { id: "overview", label: "Overview", tab: "overview" },
     ...(FEATURES.candidates && resumeMarkdown ? [{ id: "review", label: "Review", tab: "application" as const, view: "review" as const }] : []),
     ...(resumeMarkdown ? [{ id: "resume", label: "Resume", tab: "application" as const, view: "resume" as const }] : []),
+    ...(resumeMarkdown && resumeChanges ? [{ id: "changes", label: "What changed", count: resumeChanges.changed || null, tab: "application" as const, view: "changes" as const }] : []),
     ...(coverLetterMarkdown || letterSkipped ? [{ id: "letter", label: "Cover letter", tab: "application" as const, view: "letter" as const }] : []),
     ...(FEATURES.applicationQuestions && job.hasApplicationMaterials ? [{ id: "questions", label: "Questions", tab: "application" as const, view: "questions" as const }] : []),
     ...(evaluation ? [{ id: "evaluation", label: "Evaluation", tab: "application" as const, view: "evaluation" as const }] : []),
@@ -181,6 +191,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
       <div role="tabpanel" aria-label="Application document" className="app-doc-panel">
         {FEATURES.candidates && appView === "review" && <ReviewPanel job={job} onUpdateTracker={onUpdateTracker} onOpenResume={() => setAppView("resume")} />}
         {appView === "resume" && <WithPosting on={split} postingPath={postingPath}><FramingLines jobId={job.id} artifact="resume" onReverted={() => setDocVersion((value) => value + 1)} /><DocInline key={docVersion} path={resumeMarkdown?.relativePath ?? null} label="resume" /></WithPosting>}
+        {appView === "changes" && <ResumeChangesView changes={resumeChanges} />}
         {appView === "letter" && (letterSkipped ? <p className="muted doc-skipped">No cover letter: {letterSkipped}</p> : <WithPosting on={split} postingPath={postingPath}><FramingLines jobId={job.id} artifact="cover-letter" onReverted={() => undefined} /><DocInline path={coverLetterMarkdown?.relativePath ?? null} label="cover letter" /></WithPosting>)}
         {FEATURES.applicationQuestions && appView === "questions" && <QuestionsPanel jobId={job.id} />}
         {appView === "evaluation" && <WithPosting on={split} postingPath={postingPath}>{status?.evaluation ? <EvaluationPanel jobId={job.id} view={status.evaluation} /> : <DocInline path={evaluation?.relativePath ?? null} label="evaluation" />}</WithPosting>}
@@ -193,7 +204,32 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
   </section>;
 }
 
-type ApplicationView = "review" | "resume" | "letter" | "questions" | "evaluation" | "posting" | "checks";
+type ApplicationView = "review" | "resume" | "changes" | "letter" | "questions" | "evaluation" | "posting" | "checks";
+
+const CHANGE_LABEL = { reworded: "Reworded", added: "Added", removed: "Removed" } as const;
+
+/** What changed (#351): each changed bullet with its words marked; unchanged bullets fold into one line per section. */
+function ResumeChangesView({ changes }: { changes: ResumeChanges | null }) {
+  if (!changes) return <p className="doc-inline-empty">Nothing to compare: this draft has no copy of the base resume it started from.</p>;
+  if (!changes.changed) return <p className="doc-inline-empty">Every line matches your base resume.</p>;
+  const count = (state: BulletChange["state"]) => changes.sections.reduce((total, section) => total + section.changes.filter((change) => change.state === state).length, 0);
+  const summary = (["reworded", "added", "removed"] as const).map((state) => [count(state), CHANGE_LABEL[state].toLowerCase()] as const).filter(([value]) => value > 0).map(([value, label]) => `${value} ${label}`).join(" · ");
+  return <div className="resume-changes">
+    <p className="resume-changes-summary">{summary}</p>
+    {changes.sections.map((section, index) => {
+      const changed = section.changes.filter((change) => change.state !== "unchanged");
+      const same = section.changes.filter((change) => change.state === "unchanged");
+      return <section key={`${section.name}-${index}`} className="resume-changes-section">
+        <h4>{section.name}</h4>
+        {changed.length > 0 && <ul>{changed.map((change, at) => <li key={at} className={`resume-change is-${change.state}`}>
+          <span className="resume-change-tag">{CHANGE_LABEL[change.state as keyof typeof CHANGE_LABEL]}</span>
+          <span className="resume-change-text">{change.state === "reworded" ? change.words.map((part, partAt) => part.change === "same" ? <span key={partAt}>{part.text} </span> : part.change === "added" ? <ins key={partAt}>{part.text} </ins> : <del key={partAt}>{part.text} </del>) : change.text}</span>
+        </li>)}</ul>}
+        {same.length > 0 && <details className="resume-changes-same"><summary>{plural(same.length, "unchanged line")}</summary><ul>{same.map((change, at) => <li key={at}>{change.text}</li>)}</ul></details>}
+      </section>;
+    })}
+  </div>;
+}
 
 /** The answers file's sections ("### question" then the answer), so edits made in the file are what's shown and copied. */
 function answerSections(markdown: string): Map<string, string> {

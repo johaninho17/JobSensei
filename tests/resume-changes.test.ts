@@ -1,0 +1,65 @@
+// What changed (#351): the tailored resume against the base resume, bullet by bullet. Fictional candidate (Alex Morgan).
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { compareBullets, compareResume, wordDiff } from "../src/shared/resume-changes";
+import { loadCanonicalResumeBaseline } from "../electron/canonical-resume";
+import { resumeChangesFor } from "../electron/resume-changes";
+
+describe("resume changes", () => {
+  it("marks words a reworded bullet added and removed", () => {
+    expect(wordDiff("Led onboarding for 40 customers", "Led API onboarding for 40 enterprise customers")).toEqual([
+      { text: "Led", change: "same" }, { text: "API", change: "added" }, { text: "onboarding for 40", change: "same" }, { text: "enterprise", change: "added" }, { text: "customers", change: "same" },
+    ]);
+  });
+
+  it("pairs each tailored bullet with its base bullet: unchanged, reworded, added, removed", () => {
+    const base = ["Ran onboarding for new customers across three regions", "Wrote the support runbook used by the whole team", "Planned the quarterly offsite"];
+    const tailored = ["Wrote the support runbook used by the whole team", "Ran API onboarding for new enterprise customers across three regions", "Built a dashboard for ticket trends"];
+    const changes = compareBullets(base, tailored);
+    // A removed bullet shows where it stood in the base: after the bullet that took the base line before it.
+    expect(changes.map((change) => change.state)).toEqual(["unchanged", "reworded", "removed", "added"]);
+    expect(changes[1]).toMatchObject({ before: base[0], text: tailored[1] });
+    expect(changes[2]).toMatchObject({ text: "Planned the quarterly offsite" });
+  });
+
+  it("ignores bold and spacing, and counts every changed line", () => {
+    const result = compareResume(
+      [{ name: "Skills", lines: ["**Tools:** SQL, Python"] }, { name: "Northstar Labs", lines: ["Cut response time by **30%**", "Mentored two new hires"] }],
+      [{ name: "Skills", lines: ["Tools: SQL,  Python"] }, { name: "Northstar Labs", lines: ["Cut first response time by 30%", "Mentored two new hires"] }],
+    );
+    expect(result.sections[0]!.changes).toEqual([{ state: "unchanged", text: "Tools: SQL, Python" }]);
+    expect(result.sections[1]!.changes.map((change) => change.state)).toEqual(["reworded", "unchanged"]);
+    expect(result.changed).toBe(1);
+  });
+});
+
+describe("resume changes for a job", () => {
+  let workspace = "";
+  afterEach(async () => { if (workspace) await rm(workspace, { recursive: true, force: true }); });
+
+  it("compares the job's resume with the snapshot's base resume", async () => {
+    workspace = await mkdtemp(join(tmpdir(), "jobsensei-changes-"));
+    const base = await readFile(join(__dirname, "../examples/demo-workspace/resumes/Alex_Morgan_Resume.md"), "utf8");
+    await mkdir(join(workspace, "resumes"), { recursive: true });
+    await writeFile(join(workspace, "resumes/Alex_Morgan_Resume.md"), base);
+    const baseline = await loadCanonicalResumeBaseline(workspace, "resumes/Alex_Morgan_Resume.md");
+    const job = join(workspace, "jobs/northstar-labs-solutions-engineer");
+    await mkdir(join(job, ".sensei"), { recursive: true });
+    await writeFile(join(job, ".sensei/evidence_snapshot.json"), JSON.stringify({ canonicalResume: baseline }));
+    const first = baseline.employers[0]!.originalBullets[0]!;
+    await writeFile(join(job, "Alex_Morgan_Resume.md"), base.replace(first, `${first} for enterprise accounts`));
+
+    const changes = (await resumeChangesFor(workspace, "northstar-labs-solutions-engineer"))!;
+    expect(changes.changed).toBe(1);
+    const role = changes.sections.find((section) => section.changes.some((change) => change.state === "reworded"))!;
+    expect(role.changes.find((change) => change.state === "reworded")).toMatchObject({ words: expect.arrayContaining([{ text: "for enterprise accounts", change: "added" }]) });
+  });
+
+  it("has nothing to compare without a snapshot", async () => {
+    workspace = await mkdtemp(join(tmpdir(), "jobsensei-changes-"));
+    await mkdir(join(workspace, "jobs/plain-job"), { recursive: true });
+    expect(await resumeChangesFor(workspace, "plain-job")).toBeNull();
+  });
+});

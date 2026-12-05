@@ -179,6 +179,7 @@ const api: SenseiApi = {
     getApplicationStatus: (jobId) => ipcRenderer.invoke("jobs:get-application-status", jobId),
     validateApplication: (jobId) => ipcRenderer.invoke("jobs:validate-application", jobId),
     framingLines: (jobId) => ipcRenderer.invoke("jobs:framing-lines", jobId),
+    resumeChanges: (jobId) => ipcRenderer.invoke("jobs:resume-changes", jobId),
     framingChoice: (jobId, text, choice) => ipcRenderer.invoke("jobs:framing-choice", { jobId, text, choice }),
     updateTracker: (jobId, update) => ipcRenderer.invoke("jobs:update-tracker", jobId, update),
     getOverrides: (jobId) => ipcRenderer.invoke("jobs:get-overrides", jobId),

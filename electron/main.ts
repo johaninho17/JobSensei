@@ -39,6 +39,7 @@ import { toLogical } from "../src/shared/workspace-layout";
 import { applyMigration, healStrayPaths, planMigration, undoMigration } from "./layout-migration";
 import { applyWorkspaceTidy, planWorkspaceTidy, undoWorkspaceTidy } from "./tidy-files";
 import { framingLinesFor, keepFramingLine, revertFramingLine } from "./framing-choices";
+import { resumeChangesFor } from "./resume-changes";
 import { readFieldEdits, saveFieldEdit } from "./field-edits";
 import { readJobOverrides, saveJobOverrides } from "./job-overrides";
 import type { JobOverridesInput } from "../src/shared/job-overrides";
@@ -501,6 +502,7 @@ ipcMain.handle("jobs:save-field-edit", async (_event, jobId: unknown, key: unkno
 ipcMain.handle("jobs:validate-application", async (_event, jobId: string) => validateJobApplication(requireWorkspace(), jobId, false));
 // Keep or revert a line the framing setting flags (electron/framing-choices.ts, #97).
 ipcMain.handle("jobs:framing-lines", async (_event, jobId: string) => framingLinesFor(requireWorkspace(), String(jobId)));
+ipcMain.handle("jobs:resume-changes", async (_event, jobId: string) => resumeChangesFor(requireWorkspace(), String(jobId)));
 ipcMain.handle("jobs:framing-choice", async (_event, input: { jobId?: unknown; text?: unknown; choice?: unknown }) => {
   const workspace = requireWorkspace();
   const jobId = String(input?.jobId ?? "");

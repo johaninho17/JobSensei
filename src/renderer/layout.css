@@ -1600,3 +1600,18 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .empty-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: var(--space-3) 0; color: var(--muted); }
 .empty-line strong { color: var(--ink); }
 .doc-more summary { width: 30px; height: 30px; }
+
+/* What changed (#351): changed resume lines with their words marked; unchanged lines fold away. */
+.resume-changes { display: grid; gap: var(--space-3); }
+.resume-changes-summary { margin: 0; font-size: var(--fs-13); color: var(--muted); }
+.resume-changes-section h4 { margin: 0 0 var(--space-1); font-size: var(--fs-13); }
+.resume-changes-section ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-1); }
+.resume-change { display: grid; grid-template-columns: auto 1fr; gap: var(--space-2); align-items: baseline; font-size: var(--fs-13); }
+.resume-change-tag { font-size: var(--fs-12); color: var(--muted); }
+.resume-change.is-added .resume-change-tag { color: var(--leaf); }
+.resume-change.is-removed .resume-change-tag { color: var(--risk); }
+.resume-change.is-removed .resume-change-text { color: var(--risk); text-decoration: line-through; }
+.resume-change ins { text-decoration: none; background: var(--leaf-tint); border-radius: var(--radius-m); }
+.resume-change del { color: var(--risk); }
+.resume-changes-same { font-size: var(--fs-13); color: var(--muted); }
+.resume-changes-same ul { margin-top: var(--space-1); padding-left: var(--space-3); }
