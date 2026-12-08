@@ -202,6 +202,10 @@ const api: SenseiApi = {
     resolveDoc: (jobId, key, choice) => ipcRenderer.invoke("interviews:resolve-doc", { jobId, key, choice }),
     openWorkspaceWindow: (jobId, roundId) => ipcRenderer.invoke("interviews:open-workspace-window", { jobId, roundId }),
   },
+  answerBank: {
+    list: () => ipcRenderer.invoke("answer-bank:list"),
+    remove: (id) => ipcRenderer.invoke("answer-bank:remove", id),
+  },
   questions: {
     get: (jobId) => ipcRenderer.invoke("questions:get", jobId),
     auto: (jobId) => ipcRenderer.invoke("questions:auto", jobId),
@@ -210,6 +214,7 @@ const api: SenseiApi = {
     answerAnyway: (jobId, questionId) => ipcRenderer.invoke("questions:answer-anyway", jobId, questionId),
     setAnswer: (jobId, questionId, text) => ipcRenderer.invoke("questions:set-answer", jobId, questionId, text),
     saveFact: (jobId, key, value) => ipcRenderer.invoke("questions:save-fact", jobId, key, value),
+    keep: (jobId, questionId) => ipcRenderer.invoke("questions:keep", jobId, questionId),
     onUpdated: (callback) => { const listener = (_event: Electron.IpcRendererEvent, jobId: string, state: Parameters<Parameters<SenseiApi["questions"]["onUpdated"]>[0]>[1]) => callback(jobId, state); ipcRenderer.on("questions:updated", listener); return () => ipcRenderer.removeListener("questions:updated", listener); },
   },
   runs: {

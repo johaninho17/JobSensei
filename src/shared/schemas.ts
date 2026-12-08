@@ -1329,8 +1329,10 @@ export type QuestionDecision = "answer" | "skip" | "notes";
 export type QuestionKind = "experience" | "motivation" | "approach" | "other";
 export type QuestionAnswer = {
   id: string; text: string | null; notes: string[]; evidenceIds: string[]; storyIds: string[]; words: number; issues: string[]; decision?: QuestionDecision; kind?: QuestionKind; reason?: string | null;
-  /** Where a form-fact answer came from: the candidate profile, or the user typing or picking it for this job. Absent for Agy's answers. */
-  source?: "profile" | "you";
+  /** Where an answer came from: the candidate profile, the user typing or picking it for this job, or the answer bank. Absent for Agy's answers. */
+  source?: "profile" | "you" | "bank";
+  /** A bank answer (#162): the company it was first written for; null when that job named none. */
+  bankedFrom?: string | null;
   /** The profile fact this question asks for (src/shared/profile-answers.ts), so a blank one can be filled in place. */
   factKey?: import("./profile-answers").ProfileFactKey;
 };
@@ -1649,6 +1651,10 @@ export interface SenseiApi {
     onChanged(callback: (run: RunStatus | null) => void): () => void;
   };
   /** Scenario questions answered by a background Agy (electron/question-agent.ts). */
+  answerBank: {
+    list(): Promise<import("./answer-bank").AnswerBank>;
+    remove(id: string): Promise<import("./answer-bank").AnswerBank>;
+  };
   questions: {
     get(jobId: string): Promise<{ state: QuestionsState | null; running: boolean }>;
     auto(jobId: string): Promise<void>;
@@ -1660,6 +1666,8 @@ export interface SenseiApi {
     setAnswer(jobId: string, questionId: string, text: string): Promise<void>;
     /** Saves a blank profile fact from a question (issue #161); every job's form questions then use it. */
     saveFact(jobId: string, key: import("./profile-answers").ProfileFactKey, value: string): Promise<QuestionsState | null>;
+    /** Saves answers you used to the answer bank (#162): this question when copied, or every answer an edit changed. */
+    keep(jobId: string, questionId?: string): Promise<number>;
     onUpdated(callback: (jobId: string, state: QuestionsState) => void): () => void;
   };
   queue: {

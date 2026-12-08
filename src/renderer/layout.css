@@ -198,6 +198,10 @@
 .pq-list { display: grid; margin: 0; padding: 0; list-style: none; }
 .pq-item { padding: var(--space-3) 0; border-top: 1px solid var(--line); font-size: var(--fs-13); }
 .pq-item:first-child { border-top: 0; padding-top: 0; }
+.saved-answer { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+.saved-answer details { flex: 1; min-width: 0; }
+.saved-answer summary { cursor: pointer; }
+.saved-answer details p { margin: var(--space-2) 0 0; white-space: pre-wrap; }
 .pq-text { margin: 0 0 var(--space-2); font-weight: 600; }
 .pq-answer { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .pq-inline { display: flex; flex: 1 1 280px; gap: var(--space-2); min-width: 0; }

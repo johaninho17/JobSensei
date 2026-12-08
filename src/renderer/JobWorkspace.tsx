@@ -21,6 +21,7 @@ import { type JobWorkspaceTab, TrackerPill, displayJobName, fileNodes, findNode,
 import { DocumentView, PdfTextSizeSelect, documentsChanged, pdfsCreated, saveDocumentPdf, usePdfFreshness } from "./Documents";
 import { askConfirm } from "./confirm";
 import { CATEGORY_LABELS, CLASSIFICATION_LABELS, type EvaluationView } from "../shared/evaluation";
+import { answerSections } from "../shared/answer-bank";
 
 function TrackerPanel({ job, onUpdate }: { job: JobFolderSummary; onUpdate: (update: JobTrackerUpdate) => Promise<void> }) {
   const tracker = job.tracker;
@@ -231,17 +232,6 @@ function ResumeChangesView({ changes }: { changes: ResumeChanges | null }) {
   </div>;
 }
 
-/** The answers file's sections ("### question" then the answer), so edits made in the file are what's shown and copied. */
-function answerSections(markdown: string): Map<string, string> {
-  const sections = new Map<string, string>();
-  const parts = markdown.replace(/\r\n?/g, "\n").split(/^###\s+/m).slice(1);
-  for (const part of parts) {
-    const [label, ...body] = part.split("\n");
-    sections.set(label!.trim().toLowerCase(), body.join("\n").trim());
-  }
-  return sections;
-}
-
 /**
  * A form question answered from the profile (pay, authorization, a dropdown) or by you for this job. Blank profile facts
  * are typed once here and saved to the profile, so every job uses them (issue #161); a fact that fits none of the
@@ -341,8 +331,11 @@ function QuestionsPanel({ jobId }: { jobId: string }) {
       setProblem(messageOf(caught, "Those questions couldn't be sent."));
     }
   }
-  function copy(id: string, text: string) {
+  // Copying an answer is using it, so it is saved to the answer bank for later jobs (#162).
+  const [kept, setKept] = useState<string | null>(null);
+  function copy(id: string, text: string, keep: boolean) {
     void navigator.clipboard.writeText(text).then(() => { setCopied(id); window.setTimeout(() => setCopied((current) => current === id ? null : current), 1500); });
+    if (keep) void window.sensei.questions.keep(jobId, id).then((count) => { if (count) setKept(id); }).catch(() => undefined);
   }
   const elapsed = state?.startedAt ? Math.max(0, Math.round((now - Date.parse(state.startedAt)) / 1000)) : 0;
   const timer = `${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}`;
@@ -354,7 +347,7 @@ function QuestionsPanel({ jobId }: { jobId: string }) {
     : state.status === "failed" ? <>Couldn't answer: {state.message} <button className="btn-link" onClick={() => void window.sensei.questions.retry(jobId).then(() => setRunning(true))}>Retry</button></>
     : <>{state.message}</>;
   if (editing) return <div className="questions-panel">
-    <div className="questions-status"><button className="btn-link" onClick={() => { setEditing(false); readFile(); }}>Done editing</button></div>
+    <div className="questions-status"><button className="btn-link" onClick={() => { setEditing(false); void window.sensei.questions.keep(jobId).catch(() => 0).finally(readFile); }}>Done editing</button></div>
     <DocInline path={answersPath} label="answers" />
   </div>;
   return <div className="questions-panel">
@@ -378,6 +371,7 @@ function QuestionsPanel({ jobId }: { jobId: string }) {
           {needsYou ? <span className="fit-chip is-learnable">Needs you</span> : skipped && <span className="fit-chip">Skipped</span>}
           {answer?.source === "profile" && <span className="fit-chip is-met">From your profile</span>}
           {answer?.source === "you" && <span className="fit-chip">Your answer</span>}
+          {answer?.source === "bank" && <span className="fit-chip is-met">Saved answer</span>}
         </div>
         {question.writeYourself
           ? <div className="question-notes"><p>The employer asks you to write this one. Notes to draw from:</p><ul>{(answer?.notes ?? []).map((note) => <li key={note}>{note}</li>)}</ul></div>
@@ -388,8 +382,9 @@ function QuestionsPanel({ jobId }: { jobId: string }) {
           : <p className="doc-inline-empty">{running ? "Answering…" : "No answer yet."}</p>}
         {!skipped && <div className="question-meta">
           {text && <span className={`tabular ${question.wordLimit && words > question.wordLimit ? "is-over" : ""}`}>{words} words{limit ? ` · limit ${limit}` : ""}</span>}
+          {answer?.source === "bank" && <span>From {answer.bankedFrom ?? "an earlier job"} <button className="btn-link" disabled={running} onClick={() => void window.sensei.questions.answerAnyway(jobId, question.id).then(() => setRunning(true))}>Write a new one</button></span>}
           {ids.length > 0 && <span className="evid" title={ids.join(", ")}>Evidence ⓘ</span>}
-          {text && <button className="btn-quiet" onClick={() => copy(question.id, text)}>{copied === question.id ? "Copied" : "Copy"}</button>}
+          {text && <button className="btn-quiet" onClick={() => copy(question.id, text, !formFact && !question.writeYourself)}>{copied === question.id ? (kept === question.id ? "Copied and saved" : "Copied") : "Copy"}</button>}
         </div>}
         {(answer?.issues ?? []).map((issue) => <p key={issue} className="question-issue">⚠ {issue}</p>)}
       </li>;
