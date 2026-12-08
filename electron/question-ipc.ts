@@ -6,6 +6,7 @@ import { PROFILE_FACT_KEYS, type ProfileFactKey } from "../src/shared/profile-an
 import type { FeatureContext } from "./feature-context";
 import { QuestionAgent, headlessAgy } from "./question-agent";
 import { resolveAgyExecutable } from "./terminal";
+import { deleteSavedAnswer, readAnswerBank } from "./answer-bank";
 
 export function registerQuestionIpc(ctx: FeatureContext): void {
   // Written application questions: answered by a separate headless Agy in the background (never the terminal Agy).
@@ -44,6 +45,15 @@ export function registerQuestionIpc(ctx: FeatureContext): void {
     if (typeof value !== "string" || !value.trim() || value.length > 300) throw new Error("Type the answer in a line.");
     await saveProfileFact(ctx.requireWorkspace(), key as ProfileFactKey, value);
     return (await questionAgent.get(questionJobId(jobId)));
+  });
+  ipcMain.handle("questions:keep", async (_event, jobId: unknown, questionId: unknown) => {
+    if (questionId !== undefined && (typeof questionId !== "string" || !/^q:\d+$/.test(questionId))) throw new Error("Invalid question.");
+    return questionAgent.keep(questionJobId(jobId), questionId as string | undefined);
+  });
+  ipcMain.handle("answer-bank:list", async () => readAnswerBank(ctx.requireWorkspace()));
+  ipcMain.handle("answer-bank:remove", async (_event, id: unknown) => {
+    if (typeof id !== "string" || !/^answer-[a-z0-9-]{1,40}$/.test(id)) throw new Error("Invalid saved answer.");
+    return deleteSavedAnswer(ctx.requireWorkspace(), id);
   });
   ipcMain.handle("questions:retry", async (_event, jobId: unknown) => {
     const id = questionJobId(jobId);

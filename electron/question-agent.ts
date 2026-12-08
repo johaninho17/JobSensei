@@ -9,11 +9,14 @@ import { readCandidateProfile } from "./candidate-profile";
 import { agyModelArgs, effectiveBehavior } from "../src/shared/agy-behavior";
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import type { ApplicationQuestion, CandidateProfile, EvidenceSnapshot, QuestionAnswer, QuestionDecision, QuestionKind, QuestionsState } from "../src/shared/schemas";
 import { skipAnswer, withProfileAnswers, yourAnswer } from "../src/shared/profile-answers";
 import { WORDS_PER_SENTENCE, fetchApplicationForm, parsePastedQuestions, writtenQuestions, type FormField } from "./application-questions";
 import { APPLICATION_FORM_FILE, formQuestionLines } from "./posting-clean";
+import { answerSections, findSaved, isPlaceholder, isWhyUs, tooClose, type SavedAnswer } from "../src/shared/answer-bank";
+import { readAnswerBank, saveToAnswerBank } from "./answer-bank";
 
 export type { QuestionAnswer, QuestionsState };
 import { countWords, validateNamedTermSupport } from "./application-artifacts";
@@ -42,7 +45,7 @@ const ROW_RESULT = /\b(?:so (?:the|that|they|their|our)|result\w*|led to|reduc\w
 
 
 type EvidenceRow = { evidenceId: string; claim: string; scope?: string; employer?: string | null; timeline?: string; eligibility?: string };
-export type PromptInput = { company: string | null; title: string | null; questions: ApplicationQuestion[]; evidenceRows: EvidenceRow[]; styleRules: string[]; stories: Story[]; phrases: string[]; posting?: string; coverLetter?: string };
+export type PromptInput = { company: string | null; title: string | null; questions: ApplicationQuestion[]; evidenceRows: EvidenceRow[]; styleRules: string[]; stories: Story[]; phrases: string[]; posting?: string; coverLetter?: string; /** Why-us questions with a saved answer from another job (#162): question ID → that answer. */ earlier?: Record<string, string> };
 
 const ANSWER_SCHEMA = JSON.stringify({
   type: "object",
@@ -84,6 +87,7 @@ export function buildQuestionPrompt(input: PromptInput): string {
     `- ${question.id}: ${question.label}`,
     `  Length: ${lengthLine(question)}.`,
     ...(question.force ? ["  The candidate asked for this one: answer it (decision \"answer\")."] : []),
+    ...(input.earlier?.[question.id] ? [`  The candidate's earlier answer to this question, written for another company: "${input.earlier[question.id]!.replace(/\s+/g, " ")}" Keep its substance and the candidate's reasons; rewrite it for this company and this posting. Never paste it or reuse its sentences.`] : []),
     ...(question.writeYourself ? ["  The employer asks the candidate to write this one themselves: decision \"notes\", text null, and 3–4 short notes (facts and stories to use), never a drafted answer."] : []),
   ].join("\n"));
   const posting = input.posting ? postingBody(input.posting).trim().slice(0, POSTING_CHARS) : "";
@@ -161,7 +165,7 @@ export function sentences(text: string): string[] {
   return text.replace(/\b(?:e\.g|i\.e|etc|vs|Mr|Ms|Dr)\./gi, (abbreviation) => abbreviation.replace(".", "")).split(/(?<=[.!?])\s+(?=[A-Z"“(])/).map((sentence) => sentence.trim()).filter(Boolean);
 }
 
-type CheckContext = { evidenceIds: Set<string>; stories: Story[]; snapshot: EvidenceSnapshot | null; rows?: Map<string, string> };
+type CheckContext = { evidenceIds: Set<string>; stories: Story[]; snapshot: EvidenceSnapshot | null; rows?: Map<string, string>; earlier?: Record<string, string> };
 
 /** The checks every answer passes before it is shown; a failed check is a warning on that answer. */
 export function checkAnswers(questions: ApplicationQuestion[], answers: ReplyAnswer[], context: CheckContext): QuestionAnswer[] {
@@ -187,6 +191,8 @@ export function checkAnswers(questions: ApplicationQuestion[], answers: ReplyAns
       const meta = META.exec(text)?.[0];
       if (meta) issues.push(`Talks about your files ("${meta}") instead of you.`);
     }
+    const earlier = context.earlier?.[question.id];
+    if (text && earlier && tooClose(text, earlier)) issues.push("Repeats your saved answer from another job almost word for word; rewrite it for this company.");
     const banned = text ? BANNED_PHRASES.find((phrase) => text.toLowerCase().includes(phrase.toLowerCase())) : undefined;
     if (banned) issues.push(`Uses the phrase "${banned}".`);
     const storyIds = answer.storyIds.filter((id) => context.stories.some((story) => story.id === id));
@@ -272,6 +278,11 @@ export function headlessAgy(options: { agyPath: string; agyHome: string; cwd: st
 
 const read = (path: string) => readTextFile(path).catch(() => "");
 
+/** A question answered from the answer bank: the saved answer as it is, marked with where it came from. */
+function bankAnswer(id: string, saved: SavedAnswer): QuestionAnswer {
+  return { id, decision: "answer", kind: saved.kind, reason: null, text: saved.answer, notes: [], evidenceIds: saved.evidenceIds, storyIds: saved.storyIds, words: countWords(saved.answer), issues: [], source: "bank", bankedFrom: saved.company };
+}
+
 /** The letter's paragraphs from "Dear …" to the sign-off (no header or contact lines). */
 export function letterBody(letter: string): string {
   const start = letter.search(/^[ \t]*Dear\b/m);
@@ -330,6 +341,31 @@ export class QuestionAgent {
   }
 
   isRunning(jobId: string): boolean { return this.active.has(jobId); }
+
+  /**
+   * Saves answers the candidate used to the answer bank (#162): one question when it was copied, or, after the answers
+   * file was edited, every answer whose text the edit changed. Form-fact, write-yourself, and skipped questions never go in.
+   */
+  async keep(jobId: string, questionId?: string): Promise<number> {
+    const state = await this.stored(jobId);
+    if (!state) return 0;
+    const paths = this.paths(jobId);
+    const [file, contextRaw] = await Promise.all([read(paths.answers), read(join(paths.job, ".sensei", "application_context.json"))]);
+    const sections = answerSections(file);
+    let company: string | null = null;
+    try { company = (JSON.parse(contextRaw) as { job?: { company?: string | null } }).job?.company ?? null; } catch { /* no context yet */ }
+    const entries: SavedAnswer[] = state.questions.flatMap((question) => {
+      if ((questionId && question.id !== questionId) || question.logistics || question.writeYourself) return [];
+      const answer = state.answers.find((candidate) => candidate.id === question.id);
+      if (!answer || answer.decision !== "answer" || answer.source === "profile" || answer.source === "you") return [];
+      const body = sections.get(question.label.toLowerCase());
+      const text = (body && !isPlaceholder(body) ? body : answer.text ?? "").trim();
+      if (!text || (!questionId && text === (answer.text ?? "").trim())) return [];
+      return [{ id: `answer-${randomUUID().slice(0, 8)}`, question: question.label, answer: text, kind: answer.kind ?? "other", company, jobId, evidenceIds: answer.evidenceIds, storyIds: answer.storyIds, savedAt: new Date(this.now()).toISOString() }];
+    });
+    if (entries.length) await saveToAnswerBank(paths.workspace, entries);
+    return entries.length;
+  }
 
   private async save(jobId: string, state: QuestionsState): Promise<QuestionsState> {
     const paths = this.paths(jobId);
@@ -419,7 +455,7 @@ export class QuestionAgent {
   /** Answers the questions not yet answered (or `only` these labels) and saves the result. */
   private async answer(jobId: string, state: QuestionsState, only?: Set<string>): Promise<void> {
     const started = this.now();
-    const pending = state.questions.filter((question) => only ? only.has(question.label.toLowerCase()) : !state.answers.some((answer) => answer.id === question.id));
+    let pending = state.questions.filter((question) => only ? only.has(question.label.toLowerCase()) : !state.answers.some((answer) => answer.id === question.id));
     if (!pending.length) {
       await this.save(jobId, { ...state, status: "done", message: state.questions.length ? "Only form questions, answered from your profile; nothing for Agy to answer." : null, finishedAt: new Date(this.now()).toISOString(), durationSeconds: 0 });
       return;
@@ -437,16 +473,34 @@ export class QuestionAgent {
       ]);
       if (!contextRaw) throw new Error("This job has no application context yet; run the application first.");
       const context = JSON.parse(contextRaw) as { job?: { company?: string | null; title?: string | null }; evidenceRows?: EvidenceRow[]; styleRules?: string[] };
+      // The answer bank (#162): a general question answered before is answered from it; a why-us one goes to Agy with it.
+      const company = context.job?.company ?? null;
+      const bank = await readAnswerBank(paths.workspace);
+      const fromBank: QuestionAnswer[] = [];
+      const earlier: Record<string, string> = {};
+      for (const question of pending) {
+        if (question.force || question.writeYourself || question.logistics) continue;
+        const match = findSaved(bank, question.label, company);
+        if (!match) continue;
+        if (isWhyUs(question.label, company, match.saved)) earlier[question.id] = match.saved.answer;
+        else fromBank.push(bankAnswer(question.id, match.saved));
+      }
+      pending = pending.filter((question) => !fromBank.some((answer) => answer.id === question.id));
+      const others = state.answers.filter((answer) => !fromBank.some((banked) => banked.id === answer.id));
+      if (!pending.length) {
+        await this.save(jobId, { ...state, status: "done", answers: [...others, ...fromBank], message: "Answered from your saved answers.", finishedAt: new Date(this.now()).toISOString(), durationSeconds: 0 });
+        return;
+      }
       const snapshot = snapshotRaw ? JSON.parse(snapshotRaw) as EvidenceSnapshot : null;
       const stories = parseStoryBank(storyBank);
       const evidenceRows = context.evidenceRows ?? [];
-      const prompt = buildQuestionPrompt({ company: context.job?.company ?? null, title: context.job?.title ?? null, questions: pending, evidenceRows, styleRules: context.styleRules ?? [], stories, phrases: parseInterviewVoice(voice).phrases, posting, coverLetter: letterBody(letter) });
+      const prompt = buildQuestionPrompt({ company: context.job?.company ?? null, title: context.job?.title ?? null, questions: pending, evidenceRows, styleRules: context.styleRules ?? [], stories, phrases: parseInterviewVoice(voice).phrases, posting, coverLetter: letterBody(letter), earlier });
       const runner = await this.options.runner();
       const reply = await runner(prompt, { conversationId: state.conversationId });
       const evidenceIds = new Set([...evidenceRows.map((row) => row.evidenceId), ...(snapshot?.evidenceRows ?? []).map((row) => row.evidenceId)]);
       const rows = new Map([...(snapshot?.evidenceRows ?? []), ...evidenceRows].map((row) => [row.evidenceId, `${row.claim} ${row.scope ?? ""}`] as const));
-      const checked = checkAnswers(pending, parseAnswerReply(reply.response), { evidenceIds, stories, snapshot, rows });
-      const answers = [...state.answers.filter((answer) => !pending.some((question) => question.id === answer.id)), ...checked];
+      const checked = checkAnswers(pending, parseAnswerReply(reply.response), { evidenceIds, stories, snapshot, rows, earlier });
+      const answers = [...others.filter((answer) => !pending.some((question) => question.id === answer.id)), ...fromBank, ...checked];
       await this.save(jobId, { ...state, status: "done", answers, conversationId: reply.conversationId ?? state.conversationId, finishedAt: new Date(this.now()).toISOString(), durationSeconds: Math.round((this.now() - started) / 1000) });
     } catch (error) {
       await this.save(jobId, { ...state, status: "failed", message: error instanceof Error ? error.message : String(error), finishedAt: new Date(this.now()).toISOString(), durationSeconds: Math.round((this.now() - started) / 1000) });
