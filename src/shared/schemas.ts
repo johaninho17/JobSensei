@@ -1241,7 +1241,8 @@ export type ContextSelection = z.infer<typeof contextSelectionSchema>;
 
 export const bulletBankItemSchema = z.object({
   id: z.string(),
-  themeId: z.string(),
+  /** Older banks grouped bullets by theme; new bullets have none (#368). */
+  themeId: z.string().optional(),
   employerName: z.string(),
   text: z.string(),
   evidenceIds: z.array(z.string()).default([]),

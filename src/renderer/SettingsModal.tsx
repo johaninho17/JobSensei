@@ -64,7 +64,6 @@ export function SettingsModal({
 
   // Bullet Bank state
   const [bulletBank, setBulletBank] = useState<BulletBank | null>(null);
-  const [selectedThemeId, setSelectedThemeId] = useState<string>("solutions_partner_engineering");
   const [newBulletText, setNewBulletText] = useState("");
   const [newBulletEmployer, setNewBulletEmployer] = useState("");
   const [saving, setSaving] = useState(false);
@@ -121,12 +120,7 @@ export function SettingsModal({
     setSaveSuccess(false);
 
     // Load bullet bank
-    void window.sensei.bulletBank.get().then((bank) => {
-      setBulletBank(bank);
-      if (bank.themes[0]) {
-        setSelectedThemeId(bank.themes[0].id);
-      }
-    });
+    void window.sensei.bulletBank.get().then(setBulletBank);
   }, [open, profile]);
 
   if (!open) return null;
@@ -181,7 +175,6 @@ export function SettingsModal({
     if (!bulletBank || !newBulletText.trim() || !newBulletEmployer.trim()) return;
     const newItem: BulletBankItem = {
       id: `bullet-${Date.now()}`,
-      themeId: selectedThemeId,
       employerName: newBulletEmployer.trim(),
       text: newBulletText.trim(),
       evidenceIds: [],
@@ -210,7 +203,7 @@ export function SettingsModal({
     setBulletBank(saved);
   };
 
-  const activeBullets = bulletBank?.bullets.filter((b) => b.themeId === selectedThemeId) ?? [];
+  const activeBullets = bulletBank?.bullets ?? [];
 
   return (
     <div className="settings-overlay" onClick={onClose}>
@@ -590,26 +583,12 @@ export function SettingsModal({
           {!FEATURES.candidates && activeTab === "bullets" && (
             <div className="settings-section">
               <div className="settings-group">
-                <h3 className="settings-group-title" id="settings-role-themes-and-reusable-bullets">Role themes and reusable bullets <InfoTip label="About role themes and reusable bullets"><p>
-                  JobSensei groups target jobs into common themes. Verified bullets saved here are automatically reused across similar jobs to save compute and preserve consistent, proven wording.
+                <h3 className="settings-group-title" id="settings-reusable-bullets">Reusable bullets <InfoTip label="About reusable bullets"><p>
+                  Verified bullets saved here are reused when a job asks for the same work, so proven wording stays the same.
                 </p></InfoTip></h3>
-                
-
-                <div className="settings-theme-selector">
-                  {bulletBank?.themes.map((theme) => (
-                    <button
-                      key={theme.id}
-                      type="button"
-                      className={`theme-chip ${selectedThemeId === theme.id ? "is-active" : ""}`}
-                      onClick={() => setSelectedThemeId(theme.id)}
-                    >
-                      {theme.label}
-                    </button>
-                  ))}
-                </div>
 
                 <div className="add-bullet-card">
-                  <h4>Add Verified Bullet for {bulletBank?.themes.find((t) => t.id === selectedThemeId)?.label}</h4>
+                  <h4>Add a verified bullet</h4>
                   <div className="add-bullet-inputs">
                     <input
                       type="text"
@@ -618,19 +597,19 @@ export function SettingsModal({
                       onChange={(e) => setNewBulletEmployer(e.target.value)}
                     />
                     <textarea
-                      placeholder="Verified action bullet (e.g. Deconstructed complex customer requirements into production-ready architectures...)"
+                      placeholder="A bullet from your resume that you can back up"
                       rows={3}
                       value={newBulletText}
                       onChange={(e) => setNewBulletText(e.target.value)}
                     />
-                    <button type="button" className="primary-action-btn" onClick={() => void handleAddBullet()}>+ Add Bullet to Theme</button>
+                    <button type="button" className="primary-action-btn" onClick={() => void handleAddBullet()}>Add bullet</button>
                   </div>
                 </div>
 
                 <div className="bullet-bank-list">
-                  <h4>Saved Bullets in Theme ({activeBullets.length})</h4>
+                  <h4>Saved bullets ({activeBullets.length})</h4>
                   {activeBullets.length === 0 ? (
-                    <p className="empty-small">No bullets saved for this theme yet. Add one above or let JobSensei populate verified bullets during application runs.</p>
+                    <p className="empty-small">No saved bullets yet.</p>
                   ) : (
                     activeBullets.map((bullet) => (
                       <div key={bullet.id} className="bullet-bank-item">
