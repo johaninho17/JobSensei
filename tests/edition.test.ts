@@ -59,8 +59,8 @@ describe("Agy runtime per edition", () => {
 
   it("seeds a recruiter workspace without interview skills and removes older copies", async () => {
     const workspace = await temp("sensei-re-ws-");
-    await mkdir(join(workspace, ".agents", "skills", "jobsensei-interview-coach"), { recursive: true });
-    await writeFile(join(workspace, ".agents", "skills", "jobsensei-interview-coach", "SKILL.md"), "old copy");
+    await mkdir(join(workspace, ".agents", "skills", "jobsensei-interview-pipeline"), { recursive: true });
+    await writeFile(join(workspace, ".agents", "skills", "jobsensei-interview-pipeline", "SKILL.md"), "old copy");
     await syncWorkspaceAgentFiles(workspace, { sourceRoots: [repo], features: recruiter });
     const skills = await readdir(join(workspace, ".agents", "skills"));
     const workflows = await readdir(join(workspace, ".agents", "workflows"));

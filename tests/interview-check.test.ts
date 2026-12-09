@@ -378,7 +378,7 @@ describe("interview parsing and shared rules", () => {
     expect(await read("AGENTS.md")).not.toContain("Interview Rules & Quality Standards");
     // Agy's terminal starts inside the workspace (data/), so the interview flow names workspace-relative paths.
     expect(await read("AGENTS.md")).toMatch(/`data\/profile\/story_bank\.md` → `profile\/story_bank\.md`/);
-    for (const file of [".agents/skills/jobsensei-interview-pipeline/SKILL.md", ".agents/workflows/jobsensei-story-bank.md", ".agents/skills/jobsensei-interview-coach/SKILL.md"]) {
+    for (const file of [".agents/skills/jobsensei-interview-pipeline/SKILL.md", ".agents/workflows/jobsensei-story-bank.md"]) {
       expect(await read(file), file).not.toMatch(/`data\//);
     }
     expect(skill).toContain("`profile/story_bank.md`");
@@ -394,7 +394,7 @@ describe("story fit for tool and AI questions (#24)", () => {
     expect(fit).toMatch(/first Say point names the project and what it does/);
     expect(fit).toMatch(/never a generic problem/);
     // One owner: the rule lives only in the pipeline skill's story-fit paragraph.
-    for (const file of [".agents/skills/jobsensei-interview-coach/SKILL.md", ".agents/workflows/jobsensei-story-bank.md", "AGENTS.md"]) {
+    for (const file of [".agents/workflows/jobsensei-story-bank.md", "AGENTS.md"]) {
       expect(readFileSync(file, "utf8"), file).not.toMatch(/first Say point names the project/);
     }
   });

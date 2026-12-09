@@ -19,6 +19,11 @@ export const RETIRED_WORKSPACE_ENTRIES = [
   "skills/jobsensei-quality-gate",
   "skills/jobsensei-ui-ux",
   "rules/jobsensei-truth.md", // folded into AGENTS.md
+  // #379: Agy writes JSON only. Evaluations come from the pipeline bundle, the app creates job folders, and spoken
+  // mock interviews (Mock Interview page) replaced chat mocks saved as Markdown.
+  "skills/jobsensei-job-match",
+  "skills/jobsensei-job-intake",
+  "skills/jobsensei-interview-coach",
 ] as const;
 
 export interface AgentSyncReport {

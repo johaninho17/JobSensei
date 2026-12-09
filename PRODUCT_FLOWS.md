@@ -66,8 +66,6 @@ This structure keeps Agy fast without making it blind: evidence coverage remains
 | Skill | When to use it | Responsibility |
 | --- | --- | --- |
 | `jobsensei-application-pipeline` | New JD or URL | Sole application orchestrator and normal entry point |
-| `jobsensei-job-intake` | Existing approved job or metadata refresh | Normalizes an already accepted workspace |
-| `jobsensei-job-match` | Explicit reevaluation | Updates the single evaluation document |
 | `jobsensei-resume-tailor` | Explicit resume-only revision | Revises editable resume content from pinned evidence |
 | `jobsensei-application-writer` | Explicit letter or short-answer revision | Revises application prose without running the full pipeline |
 | `jobsensei-career-evidence` | Evidence maintenance or truth review | Structures, inspects, and audits factual career evidence |
@@ -91,7 +89,6 @@ The interview pipeline resolves one existing job, identifies the requested stage
 | Skill | Responsibility |
 | --- | --- |
 | `jobsensei-interview-pipeline` | Creates or advances round-specific preparation |
-| `jobsensei-interview-coach` | Runs text mocks, improves answers, and creates feedback or debrief analysis |
 | `jobsensei-technical-challenge` | Creates labs or scenarios only after an explicit challenge/test request |
 
 Challenge material is kept separate until explicitly requested.

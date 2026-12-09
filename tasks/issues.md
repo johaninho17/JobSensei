@@ -7,7 +7,7 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | # | Issue | Features | Blocked |
 |---|---|---|---|
 | #120 | Questions for new users: Ask me 10, fewer as coverage fills | FEAT-007 |  |
-| #377 | Finalizing a passed run again keeps its passing report | FEAT-003 |  |
+| #379 | Agy writes JSON only: one output contract for every run | FEAT-003 |  |
 
 ## P2
 

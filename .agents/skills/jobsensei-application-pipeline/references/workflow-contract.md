@@ -1,8 +1,8 @@
 # Lean Application Workflow Contract
 
-The default JD workflow creates three visible application documents plus the immutable original JD. All machine state is stored under the job's hidden `.sensei/` directory.
+Agy writes one file per run: `.sensei/application_bundle.json` (JSON in the pipeline skill's shape). The app writes every visible file from it, the same way for every candidate, so pages always draw the same layout. All machine state is stored under the job's hidden `.sensei/` directory.
 
-## Visible Files
+## Visible Files (written by the app)
 
 - `original_jd.md` (readable canonical derivative; legacy `original_jd.txt` remains an accepted fallback)
 - `evaluation.md`

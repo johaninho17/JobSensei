@@ -29,7 +29,7 @@ Use `$jobsensei-application-pipeline` as the sole orchestrator for a pasted JD o
 
 Do not inspect implementation code, validators, schemas, package metadata, or other skills during a routine application. Do not use subagents, scratch scripts, manual word-count commands, converter searches, or repair loops. A finalization warning means the drafts are ready for human review.
 
-Default application output is limited to `original_jd.md`, `evaluation.md`, the tailored resume, `cover_letter.md`, `pdfs/`, and hidden `.sensei/` state. Do not create README, checklist, match, change-plan, or separate audit files.
+Agy writes JSON only, in the shape its skill gives (for an application, one `application_bundle.json`). The app writes every visible file (`original_jd.md`, `evaluation.md`, the tailored resume, `cover_letter.md`, `pdfs/`) from that JSON, the same way for every candidate. Never write a Markdown, README, checklist, match, change-plan, or audit file.
 
 <!-- feature:interviews -->
 ## Interview flow
