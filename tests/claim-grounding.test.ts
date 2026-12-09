@@ -135,6 +135,21 @@ describe("framed wording may change, named facts may not", () => {
     expect(bySentence.join(" ")).not.toContain(kept);
   });
 
+  it("lets kept base-letter sentences stand for the prior stage of the career arc (#400)", () => {
+    const kept = "Before this I spent years in software roles in two countries.";
+    const current = "At Northstar Labs I connected Slack and Google Drive to internal reports through AI agents.";
+    const current2 = "I configured and tested REST API integrations in Python for customer workflows.";
+    const audit = {
+      ...header, artifactType: "cover-letter" as const, publicArtifact: "cover_letter.md",
+      claimMappings: [mapping(kept, [], "baseline"), mapping(current, ["context:work:agents"], "framed"), mapping(current2, ["context:work:api"], "framed")],
+      careerArc: [{ stage: "AI agent steps", timeline: "current", evidenceIds: ["context:work:agents"] }, { stage: "API work", timeline: "current", evidenceIds: ["context:work:api"] }],
+    };
+    const options = (baseLetter?: string[]) => ({ publicMarkdown: `Dear team,\n\n${kept} ${current} ${current2}\n\nSincerely,\nAlex`, publicArtifactName: "cover_letter.md", snapshot: snapshot(), leanEvidenceMap: true, baseLetter, claimFailures: [] as ClaimFailure[] });
+    const arcError = (baseLetter?: string[]) => { try { validateCoverLetterAuditJson(audit, options(baseLetter)); return ""; } catch (error) { return String(error); } };
+    expect(arcError([kept])).not.toMatch(/connect prior work/);
+    expect(arcError()).toMatch(/connect prior work/);
+  });
+
   it("still throws on the first failure when no collector is passed", () => {
     const { audit, markdown } = resume("**Engineering:** Kubernetes", [], ["context:work:api"]);
     expect(() => validateResumeAuditJson(audit, { publicMarkdown: markdown, publicArtifactName: audit.publicArtifact, snapshot: snapshot(), leanEvidenceMap: true }))

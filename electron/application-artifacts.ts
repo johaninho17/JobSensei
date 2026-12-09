@@ -223,6 +223,8 @@ export function validateCoverLetterAuditJson(input: unknown, options: MachineAud
     });
   }
   const timelines = new Set(audit.careerArc.map((stage) => stage.timeline));
+  // Kept base-letter sentences tell the candidate's earlier path in their own words, with no evidence ID (#400).
+  if (options.baseLetter?.length && audit.claimMappings.some((mapping) => mapping.claimType === "baseline")) timelines.add("prior");
   if (!timelines.has("prior") || (!timelines.has("transition") && !timelines.has("current"))) {
     throw new Error("The cover-letter JSON audit must connect prior work to a documented transition or current stage.");
   }
