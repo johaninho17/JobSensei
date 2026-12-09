@@ -6,7 +6,7 @@ import { deleteMemory, listMemory } from "./agy-memory";
 import { conversationExists, deleteConversations, listConversations } from "./agy-conversations";
 import { agyActivity } from "./agy-activity";
 import { effectiveBehavior } from "../src/shared/agy-behavior";
-import { modelFlag } from "../src/shared/agy-models";
+import { AGY_TASKS, PANEL_TASKS, modelFlag, type AgyTask } from "../src/shared/agy-models";
 import { agyUsageView, listAgyModels, pickModel } from "./agy-usage";
 import { handleLinks } from "./open-link";
 import { availableBrowsers, BROWSER_NAMES, browserOpener, readBrowserChoice, saveBrowserChoice } from "./browser-choice";
@@ -22,7 +22,7 @@ import type { FeatureContext } from "./feature-context";
 import { activeCandidatePath, ensureRecruiterRoot, readRoster } from "./candidates";
 import { watch, type FSWatcher } from "node:fs";
 import { updateJobTracker } from "./tracker";
-import { latestRun } from "./run-status";
+import { draftRunning, latestRun } from "./run-status";
 import { setPageRenderer, setStagedCompany, stagePastedJobDescription, stageLinkJobDescription, stageSavedJob } from "./jd-fetch";
 import { renderPage } from "./page-render";
 import { readJobQueue, saveJobQueue } from "./job-queue";
@@ -569,7 +569,7 @@ async function startAgyTerminal(requestedCwd?: string): Promise<{ cwd: string; a
   terminal.setContinueConversation(Boolean(agyHomeName) || behavior.continueAcrossJobs);
   // The panel starts on the panel task's model (#110); queued drafts and interview prep switch it when theirs differs.
   const agyPath = resolveAgyExecutable();
-  if (agyPath) terminal.setModelArgs(modelFlag((await pickModel("panel", { workspace, agyPath, agyHome })).model));
+  if (agyPath) { const pick = await pickModel("panel", { workspace, agyPath, agyHome }); terminal.setModelArgs(modelFlag(pick.model), pick.source); }
   // The terminal start rewrote the home's settings; background runs reuse it for this workspace.
   if (agyHome) agyHomes.set(workspace, agyHome);
   return terminal.start(cwd, workspace, manifest);
@@ -683,6 +683,20 @@ const memoryHome = async () => agyHomes.get(requireWorkspace()).catch(() => null
 ipcMain.handle("agy:models", async () => {
   const agyPath = resolveAgyExecutable();
   return agyPath ? listAgyModels(agyPath) : [];
+});
+// Before a queued draft, interview prep, or a chat message (#110): the panel moves to that task's model, restarting
+// Agy on it with the same conversation. Never while a draft runs or Agy is still writing.
+ipcMain.handle("terminal:use-task", async (_event, task: unknown) => {
+  if (typeof task !== "string" || !(AGY_TASKS as readonly string[]).includes(task) || !PANEL_TASKS.has(task as AgyTask)) throw new Error("Unknown panel task.");
+  const workspace = requireWorkspace();
+  const agyPath = resolveAgyExecutable();
+  if (!agyPath) return { switched: false, model: null, note: null };
+  const agyHome = await agyHomes.get(workspace).catch(() => null) ?? null;
+  const pick = await pickModel(task as AgyTask, { workspace, agyPath, agyHome });
+  const state = terminal.status();
+  const busy = await draftRunning(workspace).catch(() => false) || (state.lastOutputAt !== null && Date.now() - state.lastOutputAt < 3000);
+  if (busy && state.running && terminal.currentModel() !== pick.model) return { switched: false, model: terminal.currentModel(), note: "Agy is busy; it keeps its current model for now." };
+  return { switched: await terminal.switchModel(modelFlag(pick.model), pick.source), model: pick.model, note: pick.note };
 });
 // Agy page → Actions (#110): quota per pool, runs per task, and the model each task would run on now.
 ipcMain.handle("agy:usage", async (_event, fresh: unknown) => {

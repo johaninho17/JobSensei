@@ -38,13 +38,13 @@ export async function latestRun(workspacePath: string, now = Date.now()): Promis
     const timingAt = await mtime(join(state, "run_timing.json"));
     if (timingAt) candidates.push({ at: timingAt, load: async () => {
       const [timing, report, job] = await Promise.all([
-        json<{ startedAt?: string; finalizedAt?: string; durationSeconds?: number }>(join(state, "run_timing.json")),
+        json<{ startedAt?: string; finalizedAt?: string; durationSeconds?: number; model?: string | null }>(join(state, "run_timing.json")),
         json<{ status?: string; fitScore?: number | null; gateStatus?: string | null; issues?: Array<{ severity?: string; code?: string; message?: string }> }>(join(state, "validation_report.json")),
         json<{ company?: string; title?: string }>(join(state, "job.json")),
       ]);
       const running = !timing?.finalizedAt && Boolean(timing?.startedAt) && now - Date.parse(timing!.startedAt!) < RUNNING_WINDOW_MS;
       const issues = report?.issues ?? [];
-      return { kind: "application", jobId, roundId: null, label: [job?.company, job?.title].filter(Boolean).join(", ") || jobId, at: timing?.finalizedAt ?? timing?.startedAt ?? new Date(timingAt).toISOString(), durationSeconds: timing?.durationSeconds ?? null, state: running ? "running" : issueState(report?.status, issues), fitScore: report?.fitScore ?? null, gate: report?.gateStatus ?? null, issues: running ? [] : topIssues(issues) };
+      return { kind: "application", jobId, roundId: null, label: [job?.company, job?.title].filter(Boolean).join(", ") || jobId, at: timing?.finalizedAt ?? timing?.startedAt ?? new Date(timingAt).toISOString(), durationSeconds: timing?.durationSeconds ?? null, state: running ? "running" : issueState(report?.status, issues), fitScore: report?.fitScore ?? null, gate: report?.gateStatus ?? null, issues: running ? [] : topIssues(issues), model: timing?.model ?? null };
     } });
     const interviewState = join(jobsRoot, jobId, "interviews", ".sensei");
     for (const file of await readdir(interviewState).catch(() => [] as string[])) {
@@ -54,13 +54,13 @@ export async function latestRun(workspacePath: string, now = Date.now()): Promis
       candidates.push({ at, load: async () => {
         const roundId = match[2]!;
         const [check, timing, job] = await Promise.all([
-          json<{ status?: string; issues?: Array<{ severity?: string; code?: string; message?: string }>; durationSeconds?: number | null }>(join(interviewState, `check_${roundId}.json`)),
+          json<{ status?: string; issues?: Array<{ severity?: string; code?: string; message?: string }>; durationSeconds?: number | null; model?: string | null }>(join(interviewState, `check_${roundId}.json`)),
           json<{ startedAt?: string; checkedAt?: string }>(join(interviewState, `run_timing_${roundId}.json`)),
           json<{ company?: string; title?: string }>(join(state, "job.json")),
         ]);
         const running = match[1] === "run_timing" && !timing?.checkedAt && Boolean(timing?.startedAt) && now - Date.parse(timing!.startedAt!) < RUNNING_WINDOW_MS;
         const issues = check?.issues ?? [];
-        return { kind: "interview", jobId, roundId, label: [job?.company, job?.title].filter(Boolean).join(", ") || jobId, at: new Date(at).toISOString(), durationSeconds: check?.durationSeconds ?? null, state: running ? "running" : issueState(check?.status, issues), fitScore: null, gate: null, issues: running ? [] : topIssues(issues) };
+        return { kind: "interview", jobId, roundId, label: [job?.company, job?.title].filter(Boolean).join(", ") || jobId, at: new Date(at).toISOString(), durationSeconds: check?.durationSeconds ?? null, state: running ? "running" : issueState(check?.status, issues), fitScore: null, gate: null, issues: running ? [] : topIssues(issues), model: check?.model ?? null };
       } });
     }
   }

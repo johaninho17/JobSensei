@@ -32,6 +32,13 @@ export const TASK_DEFAULTS: Record<AgyTask, TaskDefault> = {
 /** Tasks that run in the Agy panel; the rest run in the background. */
 export const PANEL_TASKS: ReadonlySet<AgyTask> = new Set<AgyTask>(["panel", "application", "interviewPrep"]);
 
+/** The panel task a job action or Agy page action belongs to; anything else typed to Agy is the panel task. */
+export function taskForAction(actionId: string): AgyTask {
+  if (/(?:^|-)(?:interview|challenge|mock|debrief|round|story-bank)(?:-|$)/.test(actionId)) return "interviewPrep";
+  if (/^(?:evaluate-application|review-resume|review-cover-letter|draft-application)$/.test(actionId)) return "application";
+  return "panel";
+}
+
 /** A saved choice per task: a model ID, or null for the default above. */
 export const taskModelsSchema = z.object(Object.fromEntries(AGY_TASKS.map((task) => [task, z.string().regex(MODEL_ID).nullable().catch(null).default(null)])) as Record<AgyTask, z.ZodDefault<z.ZodCatch<z.ZodNullable<z.ZodString>>>>).prefault({});
 export type TaskModels = z.infer<typeof taskModelsSchema>;
@@ -105,4 +112,11 @@ export function modelFlag(model: string | null): string[] { return model && MODE
 /** A quota error in a run's output, so the pool can be marked spent and the run retried on the fallback. */
 export function isQuotaError(message: string): boolean {
   return /quota|rate.?limit|resource.?exhausted|limit (?:reached|exceeded)|too many requests|\b429\b|upgrade your subscription/i.test(message);
+}
+
+/** The model the panel's Agy runs on, from the environment the app gives it (`SENSEI_AGY_MODEL`), for run records. */
+export function runModelFromEnv(env: Record<string, string | undefined>): { model: string | null; source: ModelPick["source"] } {
+  const model = env.SENSEI_AGY_MODEL && MODEL_ID.test(env.SENSEI_AGY_MODEL) ? env.SENSEI_AGY_MODEL : null;
+  const source = env.SENSEI_AGY_MODEL_SOURCE;
+  return { model, source: source === "yours" || source === "default" || source === "fallback" ? source : "agy-default" };
 }

@@ -1,3 +1,5 @@
+import type { ModelPick } from "../src/shared/agy-models";
+import { recordUsage } from "./agy-usage";
 import { readFile, stat } from "node:fs/promises";
 import { recruiterDefaultsFor } from "./recruiter-defaults";
 import { postingRecordFor } from "./posting-record";
@@ -487,10 +489,14 @@ export async function finalizeApplication(workspacePath: string, jobId: string, 
 /** Completes `.sensei/run_timing.json` and returns the run's duration in seconds, if known. */
 export async function recordRunDuration(workspacePath: string, jobId: string, now = new Date()): Promise<number | null> {
   const path = join(resolve(workspacePath), "jobs", jobId, ".sensei", "run_timing.json");
-  const timing = await readFile(path, "utf8").then((value) => JSON.parse(value) as { startedAt?: string }).catch(() => null);
+  const timing = await readFile(path, "utf8").then((value) => JSON.parse(value) as { startedAt?: string; finalizedAt?: string; model?: string | null; modelSource?: ModelPick["source"] }).catch(() => null);
   if (!timing?.startedAt) return null;
   const durationSeconds = Math.max(0, Math.round((now.getTime() - new Date(timing.startedAt).getTime()) / 1000));
   await writeJsonAtomic(path, { ...timing, finalizedAt: now.toISOString(), durationSeconds });
+  // One usage row per draft (#110); a second finalize of the same run (the one allowed retry) isn't counted again.
+  if (!timing.finalizedAt) {
+    await recordUsage(resolve(workspacePath), { at: now.toISOString(), task: "application", model: timing.model ?? null, source: timing.modelSource ?? "agy-default", status: "ok", seconds: durationSeconds, inputTokens: null, outputTokens: null, thinkingTokens: null, totalTokens: null }).catch(() => undefined);
+  }
   return durationSeconds;
 }
 

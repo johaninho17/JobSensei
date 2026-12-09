@@ -1,3 +1,5 @@
+import { runModelFromEnv } from "../src/shared/agy-models";
+import { recordUsage } from "./agy-usage";
 import { denylistHits } from "../src/shared/denylist";
 import { readFile, stat } from "node:fs/promises";
 import { DEBRIEF_JSON, PREP_JSON, RESEARCH_JSON, debriefAnalysisSchema } from "../src/shared/interview-docs";
@@ -38,6 +40,8 @@ export interface InterviewCheckReport {
   gapQuestionCount: number;
   issues: InterviewCheckIssue[];
   durationSeconds: number | null;
+  /** The model the panel ran this round on (#110). */
+  model?: string | null;
 }
 
 const LOCAL_PATH = /(?:file:\/\/|\/Users\/[^\s)]+|\/home\/[^\s)]+|[A-Z]:\\[^\s)]+)/;
@@ -361,8 +365,11 @@ export async function checkInterviewRound(workspacePath: string, jobId: string, 
     gapQuestionCount: gapCards.length,
     issues,
     durationSeconds,
+    model: runModelFromEnv(process.env).model,
   };
   await writeJsonAtomic(assertInsideWorkspace(workspace, join(workspace, `${interviewsRoot}/.sensei/check_${roundId}.json`)), report);
+  const ran = runModelFromEnv(process.env);
+  await recordUsage(workspace, { at: new Date().toISOString(), task: "interviewPrep", model: ran.model, source: ran.source, status: report.status === "failed" ? "failed" : "ok", seconds: durationSeconds, inputTokens: null, outputTokens: null, thinkingTokens: null, totalTokens: null }).catch(() => undefined);
   return report;
 }
 

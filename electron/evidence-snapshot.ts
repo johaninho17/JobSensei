@@ -1,3 +1,4 @@
+import { runModelFromEnv } from "../src/shared/agy-models";
 import { readTextFile, writeCompressedJsonAtomic } from "./persistence";
 import { PRACTICE_NOT_EVIDENCE_LINE, fromPracticeInterview, practiceCountsAsEvidence } from "../src/shared/practice-evidence";
 import { recruiterDefaultsFor, recruiterInstructionsFor } from "./recruiter-defaults";
@@ -1231,7 +1232,9 @@ async function writeRunTiming(workspace: string, jobId: string, fetchedAt: strin
   const jobPath = join(workspace, "jobs", jobId);
   const jdStat = await stat(join(jobPath, "original_jd.md")).catch(() => null);
   const startedAt = fetchedAt ?? jdStat?.mtime.toISOString() ?? new Date().toISOString();
-  await writeTextAtomic(join(jobPath, ".sensei", "run_timing.json"), `${JSON.stringify({ startedAt, snapshotAt: new Date().toISOString() }, null, 2)}\n`);
+  // The model the panel ran this draft on (#110), from the environment the app gives Agy.
+  const { model, source } = runModelFromEnv(process.env);
+  await writeTextAtomic(join(jobPath, ".sensei", "run_timing.json"), `${JSON.stringify({ startedAt, snapshotAt: new Date().toISOString(), model, modelSource: source }, null, 2)}\n`);
 }
 
 if (require.main === module) {
