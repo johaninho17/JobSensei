@@ -9,6 +9,7 @@ import { interviewBankSchema, INTERVIEW_BANK_PATH } from "../src/shared/intervie
 import { readJson } from "./persistence";
 import { parseInterviewVoice, parseStoryBank } from "../src/shared/story-bank";
 import { assertInsideWorkspace, workspaceFile } from "./workspace";
+import { readBaseCoverLetter } from "./base-cover-letter";
 
 const READABLE = /\.(md|txt|json|pdf|docx)$/i;
 
@@ -56,6 +57,7 @@ export async function buildAgyInputs(workspace: string, profile: CandidateProfil
     otherResumes: { path: null, count: otherResumes.filter(Boolean).length },
     linkedin: { path: linkedin, count: Number(await exists(workspace, linkedin)) },
     careerContext: { path: roots.join(", "), count: contextCounts.reduce((sum, count) => sum + count, 0) },
+    baseCoverLetter: await readBaseCoverLetter(workspace, profile).then((letter) => ({ path: letter?.path ?? null, count: letter?.paragraphs.length ?? 0 })),
     voiceProfile: { path: voice, count: Number(Boolean(voiceText.trim())) },
     denylist: { path: denylist, count: denylistText.split("\n").filter((line) => /^\s*[-*]\s+\S/.test(line)).length },
     storyBank: { path: "profile/story_bank.md", count: parseStoryBank(storyText).length },

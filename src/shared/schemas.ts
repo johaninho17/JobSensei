@@ -192,6 +192,11 @@ export const candidateProfileSchema = z.object({
       focus: z.enum(COVER_LETTER_FOCUS).default("career-story"),
       /** Write cover letters at all; null = the edition's default (on in solo, off in the Recruiter Edition). */
       enabled: z.boolean().nullable().default(null),
+      /**
+       * The base letter every letter starts from (#383): a file in cover-letters/, "none", or null for a file named
+       * like a base cover letter when there is one (src/shared/base-cover-letter.ts).
+       */
+      baseLetter: z.string().nullable().default(null),
     }),
     voice: voiceSettingsSchema.default({
       tonePreset: "direct_outcomes",
@@ -867,6 +872,12 @@ export const applicationCoverLetterBriefSchema = z.object({
   focus: z.enum(COVER_LETTER_FOCUS).optional(),
   /** Paragraph-by-paragraph structure; the single owner of cover-letter structure. */
   structure: z.array(z.string().min(1)).optional(),
+  /** The candidate's base letter's body paragraphs, when they have one (#383); the letter starts from it. */
+  baseLetter: z.array(z.string().min(1)).optional(),
+  /** The candidate's story bank, for the career story (#383). */
+  stories: z.array(z.object({ id: z.string(), title: z.string(), cues: z.array(z.string()), evidenceIds: z.array(z.string()) })).optional(),
+  /** Phrases the candidate says in interviews (interview voice, interview bank). */
+  spokenPhrases: z.array(z.string().min(1)).optional(),
   introContract: z.array(z.string().min(1)).min(1).optional(),
   requiredElements: z.array(z.string().min(1)).min(1),
   prohibitedPatterns: z.array(z.string().min(1)).min(1),
@@ -1583,6 +1594,8 @@ export interface SenseiApi {
     updatePreferences(preferences: CandidateProfile["preferences"]): Promise<CandidateProfile>;
     /** Saves the writing-voice file (context/application_voice_profile.md); returns its path. */
     saveVoice(text: string): Promise<string>;
+    /** Letter files in cover-letters/, for the base cover letter setting (#383). */
+    letterFiles(): Promise<string[]>;
     updateDetails(details: { transitionSummary?: string; confidentialNames?: string[]; boundaries?: string[]; interviewLogistics?: Partial<InterviewLogistics>; practiceInterviewsAsEvidence?: boolean; identity?: { fullName?: string; artifactPrefix?: string; email?: string; phone?: string; location?: string } }): Promise<CandidateProfile>;
     /** What Agy will receive from the profile and voice profile on the next run. */
     preview(): Promise<{ styleRules: string[]; instructions: string[]; baseResumeHasSummary: boolean | null; interviewLogistics: string[]; storyBankPath: string | null; inputs: AgyInputs }>;

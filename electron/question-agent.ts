@@ -3,6 +3,7 @@
 // job's evidence rows, stories, voice, the cover letter, the truth rules), so Agy reads no files. Agy decides per
 // question whether to answer, skip, or give notes, and answers by question kind; the answers are checked here before
 // they are saved. Owner of the answer rules (application-questions.ts only drops form fields and plain logistics).
+import { interviewBankSchema, INTERVIEW_BANK_PATH } from "../src/shared/interview-bank";
 import { fencePosting, POSTING_DATA_RULE } from "../src/shared/prompt-fence";
 import { agyCompactEnv, recordHeadlessConversation } from "./agy-home";
 import { readCandidateProfile } from "./candidate-profile";
@@ -494,7 +495,7 @@ export class QuestionAgent {
       const snapshot = snapshotRaw ? JSON.parse(snapshotRaw) as EvidenceSnapshot : null;
       const stories = parseStoryBank(storyBank);
       const evidenceRows = context.evidenceRows ?? [];
-      const prompt = buildQuestionPrompt({ company: context.job?.company ?? null, title: context.job?.title ?? null, questions: pending, evidenceRows, styleRules: context.styleRules ?? [], stories, phrases: parseInterviewVoice(voice).phrases, posting, coverLetter: letterBody(letter), earlier });
+      const prompt = buildQuestionPrompt({ company: context.job?.company ?? null, title: context.job?.title ?? null, questions: pending, evidenceRows, styleRules: context.styleRules ?? [], stories, phrases: [...parseInterviewVoice(voice).phrases, ...await bankPhrases(paths.workspace)], posting, coverLetter: letterBody(letter), earlier });
       const runner = await this.options.runner();
       const reply = await runner(prompt, { conversationId: state.conversationId });
       const evidenceIds = new Set([...evidenceRows.map((row) => row.evidenceId), ...(snapshot?.evidenceRows ?? []).map((row) => row.evidenceId)]);
@@ -505,5 +506,15 @@ export class QuestionAgent {
     } catch (error) {
       await this.save(jobId, { ...state, status: "failed", message: error instanceof Error ? error.message : String(error), finishedAt: new Date(this.now()).toISOString(), durationSeconds: Math.round((this.now() - started) / 1000) });
     }
+  }
+}
+
+/** What the candidate's interview bank says to keep saying (#383): their strongest spoken lines, for answers too. */
+async function bankPhrases(workspace: string): Promise<string[]> {
+  const raw = await read(workspaceFile(workspace, INTERVIEW_BANK_PATH));
+  try {
+    return interviewBankSchema.safeParse(raw ? JSON.parse(raw) : null).data?.keepSaying.map((point) => point.text) ?? [];
+  } catch {
+    return [];
   }
 }
