@@ -2,11 +2,11 @@
 
 Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; change the issue on GitHub and regenerate.
 
-## P3
+## P1
 
 | # | Issue | Features | Blocked |
 |---|---|---|---|
-| #393 | agy-home tests time out under load: tests leave tens of thousands of temp folders | FEAT-003 |  |
+| #395 | Sentences copied from the base cover letter are flagged as base-resume text | FEAT-003 |  |
 
 ## Later (future)
 

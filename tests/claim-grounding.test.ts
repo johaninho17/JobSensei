@@ -114,6 +114,27 @@ describe("framed wording may change, named facts may not", () => {
     expect(failures.filter((failure) => /overlap|mention/.test(failure.message))).toEqual([]);
   });
 
+  it("accepts a sentence kept word for word from the base cover letter, and nothing else marked that way (#395)", () => {
+    const kept = "I like being the person who makes a tool make sense to the people using it.";
+    const altered = "I love being the person who makes every tool make sense to everyone.";
+    const audit = {
+      ...header, artifactType: "cover-letter" as const, publicArtifact: "cover_letter.md",
+      claimMappings: [mapping(kept, [], "baseline"), mapping(altered, [], "baseline")],
+      careerArc: [{ stage: "API work", timeline: "prior", evidenceIds: ["context:work:api"] }, { stage: "AI agent steps", timeline: "current", evidenceIds: ["context:work:agents"] }],
+    };
+    const claimFailures: ClaimFailure[] = [];
+    try {
+      validateCoverLetterAuditJson(audit, {
+        publicMarkdown: `Dear team,\n\n${kept} ${altered}\n\nSincerely,\nAlex`, publicArtifactName: "cover_letter.md", snapshot: snapshot(),
+        leanEvidenceMap: true, claimFailures, baseLetter: [`Hello. ${kept} Thank you.`],
+      });
+    } catch { /* document-level rules are not under test here */ }
+    const bySentence = claimFailures.map((failure) => failure.explanation.sentence ?? failure.message);
+    expect(claimFailures.some((failure) => /base-resume/.test(failure.message))).toBe(false);
+    expect(claimFailures.filter((failure) => /base-letter/.test(failure.message))).toHaveLength(1);
+    expect(bySentence.join(" ")).not.toContain(kept);
+  });
+
   it("still throws on the first failure when no collector is passed", () => {
     const { audit, markdown } = resume("**Engineering:** Kubernetes", [], ["context:work:api"]);
     expect(() => validateResumeAuditJson(audit, { publicMarkdown: markdown, publicArtifactName: audit.publicArtifact, snapshot: snapshot(), leanEvidenceMap: true }))
