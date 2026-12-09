@@ -2,11 +2,11 @@
 
 Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; change the issue on GitHub and regenerate.
 
-## P2
+## P3
 
 | # | Issue | Features | Blocked |
 |---|---|---|---|
-| #391 | Finalizing a job that doesn't exist creates an empty job folder | FEAT-003 |  |
+| #393 | agy-home tests time out under load: tests leave tens of thousands of temp folders | FEAT-003 |  |
 
 ## Later (future)
 

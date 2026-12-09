@@ -12,5 +12,7 @@ export default defineConfig({
   test: {
     include: ["tests/**/*.test.ts"],
     environment: "node",
+    // Each run's temp files go in one folder removed at the end (#393).
+    globalSetup: ["tests/setup/temp-folder.ts"],
   },
 });
