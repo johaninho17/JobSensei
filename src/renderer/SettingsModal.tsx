@@ -1,4 +1,5 @@
 import { logisticsUpdate, parseNames, readLogistics, readStoryFields, storyUpdate } from "../shared/profile-fields";
+import { agyInputLine, type AgyInputs } from "../shared/agy-inputs";
 import { IdentityForm, LogisticsForm, PrivateNamesField, StoryFieldsForm, VoiceFileField, type IdentityValues } from "./ProfileFields";
 import { BackupSetting } from "./BackupSetting";
 import { BrowserSetting } from "./BrowserSetting";
@@ -13,7 +14,7 @@ type SettingsTab = "voice" | "story" | "truth" | "interview" | "resume" | "bulle
 // Interview prep settings exist only where the edition has interviews (src/shared/edition.ts).
 const SETTINGS_TABS: SettingsTab[] = ["voice", "story", "truth", ...(FEATURES.interviews ? ["interview" as const] : []), "resume", "bullets", "identity", "preview"];
 
-type ProfilePreview = { styleRules: string[]; instructions: string[]; baseResumeHasSummary: boolean | null; interviewLogistics: string[]; storyBankPath: string | null };
+type ProfilePreview = { styleRules: string[]; instructions: string[]; baseResumeHasSummary: boolean | null; interviewLogistics: string[]; storyBankPath: string | null; inputs: AgyInputs };
 
 
 export function SettingsModal({
@@ -543,6 +544,8 @@ export function SettingsModal({
                 
                 {preview ? (
                   <>
+                    <strong>Your sources</strong>
+                    <ul className="settings-preview-list">{preview.inputs.sources.map((source) => <li key={source.key} className={source.status === "empty" ? "empty-small" : undefined}>{agyInputLine(source)}</li>)}</ul>
                     <strong>Voice & story</strong>
                     {preview.styleRules.length ? <ul className="settings-preview-list">{preview.styleRules.map((rule) => <li key={rule}>{rule}</li>)}</ul> : <p className="empty-small">Nothing yet. Fill in Voice and Career Story.</p>}
                     <strong>Rules for every application</strong>

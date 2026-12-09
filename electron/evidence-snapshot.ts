@@ -45,6 +45,7 @@ import { currentEdition } from "./edition";
 import { featuresFor } from "../src/shared/edition";
 import { effectiveBehavior, framingInstruction, settingScore } from "../src/shared/agy-behavior";
 import { countCareerFiles, coverLetterPlanFor } from "../src/shared/cover-letter-policy";
+import { buildAgyInputs } from "./agy-inputs";
 
 const MANIFEST_PATH = ".sensei/active-context.json";
 const DENYLIST_PATH = "context/denylist.md";
@@ -1083,8 +1084,10 @@ export async function createEvidenceSnapshot(workspacePath: string, jobId: strin
       resumePlan,
       provenLines: provenLines.map(({ text, evidenceIds, employer }) => ({ text, evidenceIds, employer })),
       ...(snapshot.coverLetterPlan?.write === false ? {} : { coverLetterBrief: buildCoverLetterBrief(jobDescriptionText, canonicalJob, candidateProfile) }),
+      inputs: await buildAgyInputs(workspace, candidateProfile),
       instructions: [
         "Use only evidenceRows for candidate facts; preserve employer, timeline, scope, eligibility, and classification ceilings.",
+        "inputs (owner of this rule) lists every source the candidate has, present with a count or empty. An empty source has nothing in it: never fill it in, guess what it would say, or mention it.",
         bulletPlanLine(resumePlan),
         "Skills and length follow the base resume (owner of this rule): keep every skills item from the base resume: lead with what this job needs, add supported items, and remove an item only when nothing supports it. Skills the posting does not ask for still show the candidate's range, so they stay. The resume keeps the base resume's page count.",
         "Unchanged baseline bullets are the candidate's own approved claims: copy them word for word with the evidenceIds listed in baselineBullets (often none). Never attach an unrelated evidence ID to make a bullet look supported.",
