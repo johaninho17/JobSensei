@@ -30,7 +30,8 @@ describe("a chosen default model per task (#110)", () => {
     expect(chooseModel("ratings", { ratings: "gemini-4-carbon-low" })).toMatchObject({ model: "gemini-4-carbon-low", source: "yours" });
     const available = new Set([TASK_DEFAULTS.application.fallback]);
     expect(chooseModel("application", {}, { available })).toMatchObject({ model: TASK_DEFAULTS.application.fallback, source: "fallback", note: expect.stringMatching(/isn't on this account/) });
-    expect(chooseModel("application", {}, { spent: new Set(["gemini"]) })).toMatchObject({ model: TASK_DEFAULTS.application.fallback, source: "fallback", note: expect.stringMatching(/Gemini quota is low/) });
+    const appPool = poolOf(TASK_DEFAULTS.application.model)!;
+    expect(chooseModel("application", {}, { spent: new Set([appPool]) })).toMatchObject({ model: TASK_DEFAULTS.application.fallback, source: "fallback", note: expect.stringMatching(appPool === "gemini" ? /Gemini quota is low/ : /Claude and GPT quota is low/) });
     expect(chooseModel("application", {}, { spent: new Set(["gemini", "claude-gpt"]) })).toMatchObject({ model: null, source: "agy-default" });
     expect(chooseModel("answers", {}, { available: null })).toMatchObject({ model: TASK_DEFAULTS.answers.model });
   });

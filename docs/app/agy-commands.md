@@ -5,9 +5,9 @@ Type these in the Agy panel (Chat or Console). `/help` always shows the full cur
 | Command | What it does |
 |---|---|
 | `/help` | Shows the available commands and keyboard shortcuts |
-| `/model` | Picks the model Agy uses (`/model <name>` for one prompt on another model) |
-| `/effort` | Sets how hard Agy thinks: lower is faster and uses less quota, higher is more careful |
-| `/usage` | Shows how much of your quota is left |
+| `/model` | Picks a model for this conversation only. The app sets each task's model itself: change it in Agy → Actions → Models |
+| `/effort` | Sets how hard Agy thinks in this conversation; each task's model already carries its level |
+| `/usage` | Shows how much of your quota is left (also in Agy → Actions → Usage) |
 | `/config` | Opens Agy's settings, including its colour scheme |
 | `/resume` | Opens an earlier conversation<!-- feature:candidates --> (only the open candidate's)<!-- /feature --> |
 | `/clear` | Starts a fresh conversation (useful between jobs) |
@@ -21,6 +21,6 @@ Type these in the Agy panel (Chat or Console). `/help` always shows the full cur
 
 ## Tips
 
-- **Quota running low:** lower `/effort`, or wait for it to reset (`/usage` shows when).
+- **Quota running low:** the app moves each task to its fallback model in the other quota pool. Agy → Actions → Usage shows what's left and when it resets.
 - **A slow or confused run:** `/clear`, then send the job again from the job's ⋯ menu.
 - **JobSensei's instructions:** the app keeps Agy's skills up to date each time Agy starts; you don't need to install anything.

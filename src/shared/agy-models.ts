@@ -14,13 +14,13 @@ export const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$/;
 export type TaskDefault = { label: string; what: string; model: string; fallback: string; why: string };
 
 /**
- * Chosen per task, by what the task needs (2026-12-09, small tests recorded in the ledger, U165). Model IDs carry
+ * Chosen per task, by what the task needs, and checked with small tests on the demo workspace (2026-12-09, ledger U165). Model IDs carry
  * their reasoning level. Each fallback sits in the other quota pool, so a spent pool never stops a task.
  */
 export const TASK_DEFAULTS: Record<AgyTask, TaskDefault> = {
   panel: { label: "Agy panel", what: "What you type to Agy", model: "gemini-4-carbon-medium", fallback: "claude-sonnet-5-5-medium", why: "A balanced everyday model for open questions." },
-  application: { label: "Applications", what: "Queued drafts: evaluation, resume, cover letter", model: "gemini-4-neon-medium", fallback: "claude-sonnet-5-5-medium", why: "Runs once per job and the result is sent, so writing quality and following the rules come before seconds." },
-  interviewPrep: { label: "Interview prep", what: "Prep rounds and the story bank", model: "gemini-4-neon-high", fallback: "claude-opus-5-5-medium", why: "Runs rarely; long, careful output with no overlap between rounds is the point." },
+  application: { label: "Applications", what: "Queued drafts: evaluation, resume, cover letter", model: "claude-sonnet-5-5-medium", fallback: "gemini-4-neon-medium", why: "Tested on the demo job: the plainest, warmest letter, the fewest checker warnings, a calibrated fit, and the fastest draft (62 s against 89 s for Opus and 116 s for Neon)." },
+  interviewPrep: { label: "Interview prep", what: "Prep rounds and the story bank", model: "claude-opus-5-5-medium", fallback: "gemini-4-neon-high", why: "Runs rarely and must stay strong but never invented; in the application test Claude stayed closest to the evidence while Neon reached past it." },
   answers: { label: "Written answers", what: "Application questions", model: "claude-sonnet-5-5-medium", fallback: "gemini-4-carbon-medium", why: "Short plain paragraphs in your voice; good writing that is still fast." },
   reviews: { label: "Reviews", what: "Debrief and mock interview reviews", model: "gemini-4-carbon-medium", fallback: "claude-sonnet-5-5-medium", why: "Judgment on a transcript needs reasoning, not polished prose." },
   analysis: { label: "Data analysis", what: "Gaps and fixes in your career files", model: "gemini-4-carbon-medium", fallback: "claude-sonnet-5-5-medium", why: "Careful reading across files, then short findings." },
