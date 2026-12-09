@@ -22,6 +22,26 @@ async function workspace() {
   return root;
 }
 
+describe("the candidate's bullet bank reaches drafts and interview prep (#404)", () => {
+  it("offers saved bullets first, only when all their evidence is routed, and never twice", async () => {
+    const root = await workspace();
+    await mkdir(join(root, "profile"), { recursive: true });
+    const bullet = (id: string, text: string, evidenceIds: string[]) => ({ id, employerName: "Northstar Labs", text, evidenceIds, metrics: [], tags: [], updatedAt: "2026-11-01" });
+    await writeFile(join(root, "profile/bullet_bank.json"), JSON.stringify({ schemaVersion: 1, themes: [], updatedAt: "2026-11-01", bullets: [
+      bullet("b1", "Guided enterprise customers through onboarding.", ["context:a:1"]),
+      bullet("b2", "Ran a partner program.", ["context:z:9"]),
+      bullet("b3", "A bullet with no evidence.", []),
+    ] }));
+    const lines = await provenLinesFor(root, new Set(["context:a:1"]), () => null);
+    expect(lines).toEqual([{ text: "Guided enterprise customers through onboarding.", evidenceIds: ["context:a:1"], employer: "Northstar Labs", from: "bullet-bank", capabilities: expect.any(Array) }]);
+  });
+
+  it("tells the interview run to reuse proven lines (context behaviour: interview-check.test.ts)", async () => {
+    const { readFileSync } = await import("node:fs");
+    expect(readFileSync(".agents/skills/jobsensei-interview-pipeline/SKILL.md", "utf8")).toMatch(/`provenLines` in the context file/);
+  });
+});
+
 describe("learning from interviews", () => {
   it("offers lines from resumes that got interviews only when all their evidence is routed to the new job", async () => {
     const root = await workspace();

@@ -1,3 +1,4 @@
+import { provenLinesFor } from "./proven-lines";
 import { mkdir, readFile, readdir, stat } from "node:fs/promises";
 import { postingRecordFor } from "./posting-record";
 import { withIdentityOverrides } from "./job-overrides";
@@ -238,6 +239,9 @@ export async function interviewContextData(workspacePath: string, jobId: string,
     },
     gaps,
     evidenceRows,
+    /** The candidate's tested wording (#404): their bullet bank and lines from resumes that got interviews, all routed here. */
+    provenLines: (await provenLinesFor(workspace, selected, (id) => allRows.find((row) => row.evidenceId === id)?.employer ?? null))
+      .map(({ text, evidenceIds, employer }) => ({ text, evidenceIds, employer })),
     storyBank: { path: toDisk(STORY_BANK_PATH, layoutVersion(workspace)), exists: stories.length > 0, stories },
     voice: { path: toDisk(INTERVIEW_VOICE_PATH, layoutVersion(workspace)), ...voice },
     /** Career direction, story, working style, and values from Settings: the substance behind motivation questions. */

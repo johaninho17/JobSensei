@@ -36,6 +36,7 @@ Paths below are relative to the workspace, where your terminal starts.
 - Gaps are strengths in progress, never apologies: name the gap plainly → the closest real experience → a concrete ramp plan.
 - When no story matches a question exactly, answer with the closest real experience as if it were made for the question: say what it was and how it carries over, without hedging. Adjacent experience is fine; invented experience is not.
 - When things happened follows the timing rule in the career-evidence skill (owner): current-phase work is "now", everything earlier is past.
+- `provenLines` in the context file are the candidate's tested wording (their saved bullets and lines that got interviews): when a **Proof** or cue uses the same evidence, reuse that wording, shortened to cues.
 - The candidate's never-say rules are `rules.denylist` in the context file: keep every blocked phrase out of answers, cues, and proofs, and follow each rule's handling instead. `interview:check` fails a round that breaks one.
 - Logistics (location, authorization, compensation, notice, work arrangement) come only from `logistics` in the context file, word for word. A `null` value is written as `⚠ Fill in Settings → Interview Prep` — never guessed, never defaulted.
 

@@ -6,7 +6,6 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 
 | # | Issue | Features | Blocked |
 |---|---|---|---|
-| #403 | Never-say rules apply to application answers and interview prep | FEAT-003 |  |
 | #404 | Reusable bullets and proven lines reach resume wording and interview prep | FEAT-003 |  |
 
 ## P2
@@ -27,4 +26,4 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #124 | Phase 4.4: Global Connectors tab, per-job Activity & Emails timeline, Email Prep PDF action, and Undo toasts | FEAT-002, FEAT-014 | yes |
 | #133 | Multi-AI groundwork: agent brief, activity log, headless streaming, prompt caching, quota backoff | FEAT-006 |  |
 
-10 open, 7 of them for later.
+9 open, 7 of them for later.
