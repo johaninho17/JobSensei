@@ -3,6 +3,7 @@
 // job's evidence rows, stories, voice, the cover letter, the truth rules), so Agy reads no files. Agy decides per
 // question whether to answer, skip, or give notes, and answers by question kind; the answers are checked here before
 // they are saved. Owner of the answer rules (application-questions.ts only drops form fields and plain logistics).
+import { readStoryFields } from "../src/shared/profile-fields";
 import { interviewBankSchema, INTERVIEW_BANK_PATH } from "../src/shared/interview-bank";
 import { fencePosting, POSTING_DATA_RULE } from "../src/shared/prompt-fence";
 import { agyCompactEnv, recordHeadlessConversation } from "./agy-home";
@@ -46,7 +47,7 @@ const ROW_RESULT = /\b(?:so (?:the|that|they|their|our)|result\w*|led to|reduc\w
 
 
 type EvidenceRow = { evidenceId: string; claim: string; scope?: string; employer?: string | null; timeline?: string; eligibility?: string };
-export type PromptInput = { company: string | null; title: string | null; questions: ApplicationQuestion[]; evidenceRows: EvidenceRow[]; styleRules: string[]; stories: Story[]; phrases: string[]; posting?: string; coverLetter?: string; /** Why-us questions with a saved answer from another job (#162): question ID → that answer. */ earlier?: Record<string, string> };
+export type PromptInput = { company: string | null; title: string | null; questions: ApplicationQuestion[]; evidenceRows: EvidenceRow[]; styleRules: string[]; stories: Story[]; phrases: string[]; /** What the candidate does outside work (#385); empty means personal questions get notes. */ interests?: string; posting?: string; coverLetter?: string; /** Why-us questions with a saved answer from another job (#162): question ID → that answer. */ earlier?: Record<string, string> };
 
 const ANSWER_SCHEMA = JSON.stringify({
   type: "object",
@@ -60,7 +61,7 @@ const ANSWER_SCHEMA = JSON.stringify({
         properties: {
           id: { type: "string" },
           decision: { type: "string", enum: ["answer", "skip", "notes"] },
-          kind: { type: "string", enum: ["experience", "motivation", "approach", "other"] },
+          kind: { type: "string", enum: ["experience", "motivation", "approach", "personal", "other"] },
           reason: { type: ["string", "null"] },
           text: { type: ["string", "null"] },
           notes: { type: "array", items: { type: "string" } },
@@ -105,6 +106,7 @@ export function buildQuestionPrompt(input: PromptInput): string {
     "- experience (a time you…, your experience with…, an outcome you delivered): one real example. One sentence of situation, then what the candidate did, then the result only if the evidence states one. Pick the row or story that matches the question's topic; if the closest real work is a step away, say plainly what it was, without apologising.",
     "- motivation (why us, what about our mission or approach, why this role): name one or two specific things from the posting below (its mission, who it serves, the work itself) and connect them to the candidate's real reasons from their career story and values, with one short line of real work that shows it. No full story. Never explain the company's business back to them.",
     "- approach (how would you…, your process for…): the steps the candidate would take, in plain words, plus one line of real work that shows they have done something like it.",
+    `- personal (about the candidate as a person: what they do outside work, hobbies, something not on their resume, a fun fact): ${input.interests?.trim() ? "answer only from \"Outside work\" below, warmly and briefly, in the candidate's voice. Never answer with work, and cite no evidence." : "the candidate hasn't said what they do outside work, so decision \"notes\", text null, and notes that ask them what to say. Never answer with work."}`,
     "- other: answer plainly and briefly from the evidence.",
     "",
     "## 3. Length and style",
@@ -122,6 +124,7 @@ export function buildQuestionPrompt(input: PromptInput): string {
     "- List the evidence IDs and story IDs each answer uses.",
     ...(input.styleRules.length ? ["", "## The candidate: career story, values, and voice", ...input.styleRules.map((rule) => `- ${rule}`)] : []),
     ...(input.phrases.length ? ["", "## Phrases the candidate uses", ...input.phrases.map((phrase) => `- ${phrase}`)] : []),
+    ...(input.interests?.trim() ? ["", "## Outside work (the candidate's own words)", input.interests.trim()] : []),
     "",
     "## Evidence rows",
     ...rows,
@@ -136,7 +139,7 @@ export function buildQuestionPrompt(input: PromptInput): string {
 
 type ReplyAnswer = Omit<QuestionAnswer, "words" | "issues">;
 const DECISIONS: QuestionDecision[] = ["answer", "skip", "notes"];
-const KINDS: QuestionKind[] = ["experience", "motivation", "approach", "other"];
+const KINDS: QuestionKind[] = ["experience", "motivation", "approach", "personal", "other"];
 
 /** Agy's JSON reply (fenced or not) → answers. */
 export function parseAnswerReply(response: string): ReplyAnswer[] {
@@ -166,13 +169,18 @@ export function sentences(text: string): string[] {
   return text.replace(/\b(?:e\.g|i\.e|etc|vs|Mr|Ms|Dr)\./gi, (abbreviation) => abbreviation.replace(".", "")).split(/(?<=[.!?])\s+(?=[A-Z"“(])/).map((sentence) => sentence.trim()).filter(Boolean);
 }
 
-type CheckContext = { evidenceIds: Set<string>; stories: Story[]; snapshot: EvidenceSnapshot | null; rows?: Map<string, string>; earlier?: Record<string, string> };
+type CheckContext = { evidenceIds: Set<string>; stories: Story[]; snapshot: EvidenceSnapshot | null; rows?: Map<string, string>; earlier?: Record<string, string>; interests?: string };
+
+/** What a personal question gets when the candidate hasn't said what they do outside work (#385). */
+export const PERSONAL_NOTES = ["Add a line or two about what you do outside work in Settings → Career story → Outside work, then answer again.", "A hobby, something you're learning, or what you do on a weekend is enough."];
 
 /** The checks every answer passes before it is shown; a failed check is a warning on that answer. */
 export function checkAnswers(questions: ApplicationQuestion[], answers: ReplyAnswer[], context: CheckContext): QuestionAnswer[] {
   return questions.map((question) => {
     const answer = answers.find((candidate) => candidate.id === question.id) ?? { id: question.id, decision: undefined, kind: undefined, reason: null, text: null, notes: [], evidenceIds: [], storyIds: [] };
-    const decision: QuestionDecision = question.writeYourself ? "notes" : answer.decision ?? (answer.text ? "answer" : "skip");
+    // A personal question with nothing about the candidate outside work gets notes, never work padded in (#385).
+    const personalUnknown = answer.kind === "personal" && !context.interests?.trim() && !question.writeYourself;
+    const decision: QuestionDecision = question.writeYourself || personalUnknown ? "notes" : answer.decision ?? (answer.text ? "answer" : "skip");
     const issues: string[] = [];
     const text = decision === "answer" ? answer.text : null;
     if (question.writeYourself && answer.text) issues.push("This question asks you to write it yourself, so the draft was removed; use the notes.");
@@ -199,7 +207,8 @@ export function checkAnswers(questions: ApplicationQuestion[], answers: ReplyAns
     const storyIds = answer.storyIds.filter((id) => context.stories.some((story) => story.id === id));
     const unknown = [...answer.evidenceIds.filter((id) => !context.evidenceIds.has(id)), ...answer.storyIds.filter((id) => !storyIds.includes(id))];
     if (unknown.length) issues.push(`Cites ${unknown.join(", ")}, which isn't in your evidence or story bank.`);
-    if (text && answer.kind !== "motivation" && !answer.evidenceIds.length && !storyIds.length) issues.push("Cites no evidence; check every fact.");
+    if (text && answer.kind !== "motivation" && answer.kind !== "personal" && !answer.evidenceIds.length && !storyIds.length) issues.push("Cites no evidence; check every fact.");
+    if (text && answer.kind === "personal" && (answer.evidenceIds.length || storyIds.length)) issues.push("Talks about work; this question asks about you outside work.");
     const ids = [...answer.evidenceIds.filter((id) => context.evidenceIds.has(id)), ...context.stories.filter((story) => storyIds.includes(story.id)).flatMap((story) => story.evidenceIds)];
     // Experience answers only: a motivation or approach answer names goals, not results.
     if (text && context.rows && ids.length && (answer.kind === "experience" || answer.kind === "other")) {
@@ -210,7 +219,8 @@ export function checkAnswers(questions: ApplicationQuestion[], answers: ReplyAns
     if (text && context.snapshot) {
       try { validateNamedTermSupport(text, ids, context.snapshot, "framed"); } catch (error) { issues.push(error instanceof Error ? error.message : String(error)); }
     }
-    return { id: question.id, decision, kind: answer.kind ?? "other", reason: decision === "answer" ? null : answer.reason ?? null, text, notes: answer.notes, evidenceIds: answer.evidenceIds, storyIds, words, issues };
+    const notes = personalUnknown ? PERSONAL_NOTES : answer.notes;
+    return { id: question.id, decision, kind: answer.kind ?? "other", reason: decision === "answer" ? null : answer.reason ?? null, text, notes, evidenceIds: personalUnknown ? [] : answer.evidenceIds, storyIds: personalUnknown ? [] : storyIds, words, issues };
   });
 }
 
@@ -495,12 +505,13 @@ export class QuestionAgent {
       const snapshot = snapshotRaw ? JSON.parse(snapshotRaw) as EvidenceSnapshot : null;
       const stories = parseStoryBank(storyBank);
       const evidenceRows = context.evidenceRows ?? [];
-      const prompt = buildQuestionPrompt({ company: context.job?.company ?? null, title: context.job?.title ?? null, questions: pending, evidenceRows, styleRules: context.styleRules ?? [], stories, phrases: [...parseInterviewVoice(voice).phrases, ...await bankPhrases(paths.workspace)], posting, coverLetter: letterBody(letter), earlier });
+      const interests = readStoryFields(await this.profile()).interests;
+      const prompt = buildQuestionPrompt({ interests, company: context.job?.company ?? null, title: context.job?.title ?? null, questions: pending, evidenceRows, styleRules: context.styleRules ?? [], stories, phrases: [...parseInterviewVoice(voice).phrases, ...await bankPhrases(paths.workspace)], posting, coverLetter: letterBody(letter), earlier });
       const runner = await this.options.runner();
       const reply = await runner(prompt, { conversationId: state.conversationId });
       const evidenceIds = new Set([...evidenceRows.map((row) => row.evidenceId), ...(snapshot?.evidenceRows ?? []).map((row) => row.evidenceId)]);
       const rows = new Map([...(snapshot?.evidenceRows ?? []), ...evidenceRows].map((row) => [row.evidenceId, `${row.claim} ${row.scope ?? ""}`] as const));
-      const checked = checkAnswers(pending, parseAnswerReply(reply.response), { evidenceIds, stories, snapshot, rows, earlier });
+      const checked = checkAnswers(pending, parseAnswerReply(reply.response), { evidenceIds, stories, snapshot, rows, earlier, interests });
       const answers = [...others.filter((answer) => !pending.some((question) => question.id === answer.id)), ...fromBank, ...checked];
       await this.save(jobId, { ...state, status: "done", answers, conversationId: reply.conversationId ?? state.conversationId, finishedAt: new Date(this.now()).toISOString(), durationSeconds: Math.round((this.now() - started) / 1000) });
     } catch (error) {

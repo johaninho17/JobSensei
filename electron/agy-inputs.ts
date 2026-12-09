@@ -60,6 +60,7 @@ export async function buildAgyInputs(workspace: string, profile: CandidateProfil
     baseCoverLetter: await readBaseCoverLetter(workspace, profile).then((letter) => ({ path: letter?.path ?? null, count: letter?.paragraphs.length ?? 0 })),
     voiceProfile: { path: voice, count: Number(Boolean(voiceText.trim())) },
     denylist: { path: denylist, count: denylistText.split("\n").filter((line) => /^\s*[-*]\s+\S/.test(line)).length },
+    outsideWork: { path: null, count: Number(Boolean(profile?.preferences.coverLetter.narrativePillars?.interests?.trim())) },
     storyBank: { path: "profile/story_bank.md", count: parseStoryBank(storyText).length },
     interviewVoice: { path: "profile/interview_voice.md", count: interviewVoice.phrases.length + interviewVoice.deliveryFixes.length + interviewVoice.structure.length },
     interviewBank: { path: "profile/interview_bank.json", count: bank?.questions.length ?? 0 },

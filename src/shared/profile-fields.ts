@@ -6,7 +6,7 @@ import { EMPTY_INTERVIEW_LOGISTICS } from "./schemas";
  * screens can't drift apart. Story pillars have one owner, `preferences.coverLetter.narrativePillars` (W13); the old
  * `career.narrativePillars` is only read as a fallback when the owner's field is empty.
  */
-export type StoryFields = { transitionSummary: string; turningPoints: string; workingStyle: string; personalValues: string };
+export type StoryFields = { transitionSummary: string; turningPoints: string; workingStyle: string; personalValues: string; interests: string };
 
 export function readStoryFields(profile: CandidateProfile | null): StoryFields {
   const owner = profile?.preferences.coverLetter?.narrativePillars;
@@ -16,6 +16,7 @@ export function readStoryFields(profile: CandidateProfile | null): StoryFields {
     turningPoints: owner?.turningPoints || old?.turningPoints || "",
     workingStyle: owner?.workingStyle || old?.workingStyle || "",
     personalValues: owner?.personalValues || old?.personalValues || "",
+    interests: owner?.interests || "",
   };
 }
 
@@ -23,7 +24,7 @@ export function readStoryFields(profile: CandidateProfile | null): StoryFields {
 export function storyUpdate(fields: StoryFields): { transitionSummary: string; narrativePillars: Omit<StoryFields, "transitionSummary"> } {
   return {
     transitionSummary: fields.transitionSummary.trim(),
-    narrativePillars: { turningPoints: fields.turningPoints.trim(), workingStyle: fields.workingStyle.trim(), personalValues: fields.personalValues.trim() },
+    narrativePillars: { turningPoints: fields.turningPoints.trim(), workingStyle: fields.workingStyle.trim(), personalValues: fields.personalValues.trim(), interests: fields.interests.trim() },
   };
 }
 

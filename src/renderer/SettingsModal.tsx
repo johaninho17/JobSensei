@@ -55,6 +55,7 @@ export function SettingsModal({
   const [letterFiles, setLetterFiles] = useState<string[]>([]);
   const [workingStyle, setWorkingStyle] = useState("");
   const [personalValues, setPersonalValues] = useState("");
+  const [interests, setInterests] = useState("");
   const [transitionSummary, setTransitionSummary] = useState("");
   const [confidentialNamesText, setConfidentialNamesText] = useState("");
   const [boundariesText, setBoundariesText] = useState("");
@@ -114,6 +115,7 @@ export function SettingsModal({
       void window.sensei.profile.letterFiles().then(setLetterFiles).catch(() => setLetterFiles([]));
       setWorkingStyle(story.workingStyle);
       setPersonalValues(story.personalValues);
+      setInterests(story.interests);
       setTransitionSummary(story.transitionSummary);
       setConfidentialNamesText((profile.truth?.confidentialNames ?? []).join(", "));
       setBoundariesText((profile.truth?.boundaries ?? []).join("\n"));
@@ -157,7 +159,7 @@ export function SettingsModal({
           focus: letterFocus,
           length: { min: Math.min(letterMin, letterMax - 20), max: Math.max(letterMax, letterMin + 20) },
           baseLetter: baseLetter || null,
-          narrativePillars: storyUpdate({ transitionSummary, turningPoints, workingStyle, personalValues }).narrativePillars,
+          narrativePillars: storyUpdate({ transitionSummary, turningPoints, workingStyle, personalValues, interests }).narrativePillars,
         },
       });
       if (voiceFile !== null && voiceFile.trim() && voiceFile !== voiceLoaded.current) { await window.sensei.profile.saveVoice(voiceFile); voiceLoaded.current = voiceFile; }
@@ -492,7 +494,7 @@ export function SettingsModal({
 
               <div className="settings-group">
                 <h3 className="settings-group-title" id="settings-career-story">Career story</h3>
-                <StoryFieldsForm values={{ transitionSummary, turningPoints, workingStyle, personalValues }} onChange={(next) => { setTransitionSummary(next.transitionSummary); setTurningPoints(next.turningPoints); setWorkingStyle(next.workingStyle); setPersonalValues(next.personalValues); }} />
+                <StoryFieldsForm values={{ transitionSummary, turningPoints, workingStyle, personalValues, interests }} onChange={(next) => { setTransitionSummary(next.transitionSummary); setTurningPoints(next.turningPoints); setWorkingStyle(next.workingStyle); setPersonalValues(next.personalValues); setInterests(next.interests); }} />
               </div>
             </div>
           )}

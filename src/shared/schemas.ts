@@ -74,6 +74,8 @@ export const candidateNarrativePillarsSchema = z.object({
   turningPoints: z.string().default(""),
   workingStyle: z.string().default(""),
   personalValues: z.string().default(""),
+  /** What the candidate does outside work, in their words (#385): answers "about you" questions; empty means ask. */
+  interests: z.string().default(""),
 });
 export type CandidateNarrativePillars = z.infer<typeof candidateNarrativePillarsSchema>;
 
@@ -168,6 +170,7 @@ export const candidateProfileSchema = z.object({
       turningPoints: "",
       workingStyle: "",
       personalValues: "",
+      interests: "",
     }),
   }),
   preferences: z.object({
@@ -185,6 +188,7 @@ export const candidateProfileSchema = z.object({
         turningPoints: "",
         workingStyle: "",
         personalValues: "",
+        interests: "",
       }),
       /** Target length in words; the hard limit is max + 50. Each candidate sets their own (default 200–280). */
       length: coverLetterLengthSchema.default(DEFAULT_COVER_LETTER_LENGTH),
@@ -1354,7 +1358,7 @@ export type ApplicationQuestion = {
 /** What Agy decided for a question: answer it, skip it (with a reason), or give notes only (write-yourself). */
 export type QuestionDecision = "answer" | "skip" | "notes";
 /** How a question is answered: a real example, why this company, how the candidate would go about it, or other. */
-export type QuestionKind = "experience" | "motivation" | "approach" | "other";
+export type QuestionKind = "experience" | "motivation" | "approach" | "personal" | "other";
 export type QuestionAnswer = {
   id: string; text: string | null; notes: string[]; evidenceIds: string[]; storyIds: string[]; words: number; issues: string[]; decision?: QuestionDecision; kind?: QuestionKind; reason?: string | null;
   /** Where an answer came from: the candidate profile, the user typing or picking it for this job, or the answer bank. Absent for Agy's answers. */

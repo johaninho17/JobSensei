@@ -11,6 +11,7 @@ export const STORY_FIELDS: Array<{ key: keyof StoryFields; label: string; hint: 
   { key: "turningPoints", label: "Why you made your key moves", hint: "What made you change roles or step outside your comfort zone?" },
   { key: "workingStyle", label: "How you work when things go wrong", hint: "How you handle a stuck customer, a failing project, or friction." },
   { key: "personalValues", label: "Who you are beyond the job", hint: "What you care about, as a person." },
+  { key: "interests", label: "Outside work", hint: "Hobbies and interests, for questions about you as a person." },
 ];
 
 export function StoryFieldsForm({ values, onChange }: { values: StoryFields; onChange: Change<StoryFields> }) {
