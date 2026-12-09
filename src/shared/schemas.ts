@@ -1131,6 +1131,20 @@ export const applicationBundleSchema = z.object({
   warnings: z.array(z.string()).default([]),
 }).strict();
 export type ApplicationBundle = z.infer<typeof applicationBundleSchema>;
+/**
+ * What Agy writes (#375): the run, snapshot, and baseline IDs are optional because the app fills them in from
+ * application_run.json. Agy copying 64-character hashes by hand lost finished drafts to one wrong character.
+ */
+export const agyBundleSchema = applicationBundleSchema.extend({
+  applicationRunId: z.string().optional(),
+  evidenceSnapshotId: z.string().optional(),
+  canonicalBaselineId: z.string().optional(),
+});
+export type AgyBundle = z.infer<typeof agyBundleSchema>;
+/** The bundle with the app's own IDs: whatever Agy wrote for them is replaced by the pinned run's. */
+export function stampBundle(bundle: AgyBundle, run: { runId: string; snapshotId: string; canonicalBaselineId?: string | null }, baselineId: string | null): ApplicationBundle {
+  return { ...bundle, applicationRunId: run.runId, evidenceSnapshotId: run.snapshotId, canonicalBaselineId: run.canonicalBaselineId ?? baselineId ?? "" };
+}
 export type EvidenceLinkedText = z.infer<typeof evidenceLinkedTextSchema>;
 /** A bundle after baseline references and omitted employers have been filled in. */
 export type ExpandedApplicationBundle = Omit<ApplicationBundle, "resume"> & {

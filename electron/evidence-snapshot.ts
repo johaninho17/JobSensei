@@ -1197,9 +1197,8 @@ if (require.main === module) {
         // Keep stdout short: the Agy CLI truncates command output beyond ~4 KB, which forced
         // extra partial reads. The model reads the context file once instead.
         process.stdout.write(`${JSON.stringify({
-          runId: run.runId,
-          snapshotId: snapshot.snapshotId,
-          canonicalBaselineId: snapshot.canonicalResume?.baselineId ?? null,
+          // No run, snapshot, or baseline IDs here (#375): the finalizer fills them in, so Agy never copies hashes.
+          jobId: run.jobId,
           routedEvidenceCount: snapshot.applicationRouting?.selectedEvidenceIds.length ?? 0,
           next: `Read jobs/${jobId}/.sensei/application_context.json once (the whole file), write jobs/${jobId}/.sensei/application_bundle.json once, then run: sensei application:finalize ${jobId}`,
         }, null, 2)}\n`);

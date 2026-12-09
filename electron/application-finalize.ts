@@ -4,7 +4,9 @@ import { postingRecordFor } from "./posting-record";
 import { basename, join, resolve } from "node:path";
 import {
   applicationContextSchema,
-  applicationBundleSchema,
+  agyBundleSchema,
+  stampBundle,
+  type AgyBundle,
   applicationDraftSchema,
   applicationEvidenceSchema,
   applicationRunSchema,
@@ -68,9 +70,9 @@ async function readJson<T>(path: string, artifact: string, schema: { parse(value
   }
 }
 
-async function readOptionalBundle(path: string): Promise<ApplicationBundle | null> {
+async function readOptionalBundle(path: string): Promise<AgyBundle | null> {
   try {
-    return applicationBundleSchema.parse(JSON.parse(await readFile(path, "utf8")));
+    return agyBundleSchema.parse(JSON.parse(await readFile(path, "utf8")));
   } catch (error: unknown) {
     if ((error as NodeJS.ErrnoException)?.code === "ENOENT") return null;
     throw new ApplicationInputError(BUNDLE, error);
@@ -319,7 +321,7 @@ async function finalizeApplicationUnchecked(workspacePath: string, jobId: string
   const workspace = resolve(workspacePath);
   const jobPath = assertInsideWorkspace(workspace, join(workspace, "jobs", jobId));
   const statePath = assertInsideWorkspace(jobPath, join(jobPath, ".sensei"));
-  const [run, snapshot, applicationContext, bundle] = await Promise.all([
+  const [run, snapshot, applicationContext, agyBundle] = await Promise.all([
     readJson(join(statePath, "application_run.json"), ".sensei/application_run.json", applicationRunSchema),
     readJson(join(statePath, "evidence_snapshot.json"), ".sensei/evidence_snapshot.json", evidenceSnapshotSchema),
     readFile(join(statePath, "application_context.json"), "utf8")
@@ -327,6 +329,8 @@ async function finalizeApplicationUnchecked(workspacePath: string, jobId: string
       .catch(() => null),
     readOptionalBundle(join(statePath, "application_bundle.json")),
   ]);
+  // The app's own IDs go on the bundle (#375); Agy never copies hashes.
+  const bundle = agyBundle ? stampBundle(agyBundle, run, snapshot.canonicalResume?.baselineId ?? null) : null;
   const candidateProfile = await readCandidateProfile(workspace);
   if (!snapshot.canonicalResume) {
     throw new Error(snapshot.canonicalResumeWarnings.join(" ") || "The current snapshot has no canonical resume baseline.");
