@@ -6,7 +6,7 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 
 | # | Issue | Features | Blocked |
 |---|---|---|---|
-| #397 | A paragraph kept from the base cover letter is flagged as too dense | FEAT-003 |  |
+| #400 | With a base cover letter, the career-arc check misses the prior work the base letter tells | FEAT-003 |  |
 
 ## Later (future)
 
