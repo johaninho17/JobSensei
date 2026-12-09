@@ -225,15 +225,25 @@ function materializeBundle(
     const mapping = claim(item);
     return mapping.claimType === "candidate" ? { ...mapping, claimType: "framed" as const } : mapping;
   });
-  const arcClaims = coverClaims.filter((mapping) => mapping.claimType === "framed" && mapping.evidenceIds.length);
-  const careerArc = arcClaims.filter((mapping, index, all) =>
-    index === 0 || mapping.evidenceIds.some((id) => !all.slice(0, index).some((prior) => prior.evidenceIds.includes(id))))
+  // Each stage keeps only the IDs no earlier stage used: the validator wants distinct evidence per stage.
+  const usedArcIds = new Set<string>();
+  const careerArc = coverClaims
+    .filter((mapping) => mapping.claimType === "framed" && mapping.evidenceIds.length)
+    .flatMap((mapping) => {
+      const fresh = mapping.evidenceIds.filter((id) => !usedArcIds.has(id));
+      fresh.forEach((id) => usedArcIds.add(id));
+      return fresh.length ? [{ mapping, fresh }] : [];
+    })
     .slice(0, 3)
-    .map((mapping) => ({
-      stage: rows.get(mapping.evidenceIds[0])?.claim ?? mapping.publicText,
+    .map(({ mapping, fresh }) => ({
+      stage: rows.get(fresh[0])?.claim ?? mapping.publicText,
       timeline: mapping.timeline === "current" || mapping.timeline === "transition" ? mapping.timeline : "prior" as const,
-      evidenceIds: mapping.evidenceIds,
+      evidenceIds: fresh,
     }));
+  // The arc comes from the letter Agy wrote, so a short arc is a draft Agy can fix, not a reason to stop the run.
+  if (letter && careerArc.length < 2) {
+    throw new Error(`${FIX_DRAFT} the cover letter's factual sentences cite ${careerArc.length ? "only one set of evidence" : "no evidence"}, so no career arc can be drawn. Give at least two letter sentences their own evidence IDs, each citing a different routed row (one for earlier work, one for current work), and keep every other sentence as it is.`);
+  }
   const resumeName = publicResumeName(artifactPrefix, company);
   return {
     evaluationMarkdown: bundleEvaluationMarkdown(bundle),
