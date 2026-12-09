@@ -111,8 +111,25 @@ export class TerminalSession {
    */
   setContinueConversation(on: boolean): void { this.continueConversation = on; }
   /** The panel's model and effort (Agy → Behavior); used the next time Agy starts. */
-  setModelArgs(args: string[]): void { this.modelArgs = args; }
+  setModelArgs(args: string[], source: string | null = null): void { this.modelArgs = args; this.modelSource = source; }
   private modelArgs: string[] = [];
+  private modelSource: string | null = null;
+  /** The model the running Agy was started with (null = Agy's default). */
+  currentModel(): string | null { return this.modelArgs[0] === "--model" ? this.modelArgs[1] ?? null : null; }
+  /**
+   * Puts the panel on another task's model (#110). A running Agy is restarted on it and continues the same
+   * conversation; a stopped one just starts on it next time. Returns whether Agy was restarted.
+   */
+  async switchModel(args: string[], source: string | null): Promise<boolean> {
+    if (JSON.stringify(args) === JSON.stringify(this.modelArgs)) return false;
+    this.setModelArgs(args, source);
+    if (!this.process || !this.runningAgy) return false;
+    await this.stopAndWait();
+    this.continueOnce = true;
+    this.start(this.cwd, this.workspacePath, this.manifest);
+    return true;
+  }
+  private continueOnce = false;
   private continueConversation = false;
 
   /** For the next start only: resume this conversation (Agy page → Conversations), or start a new one (`null`). */
@@ -137,7 +154,9 @@ export class TerminalSession {
     const executable = agyPath ?? shell;
     const chosen = this.nextConversation;
     this.nextConversation = undefined;
-    const args = agyPath ? agyArgs(windows, chosen === undefined ? this.continueConversation : false, chosen ?? null, this.modelArgs) : (windows ? [] : ["-l"]);
+    const resume = chosen === undefined ? this.continueConversation || this.continueOnce : false;
+    this.continueOnce = false;
+    const args = agyPath ? agyArgs(windows, resume, chosen ?? null, this.modelArgs) : (windows ? [] : ["-l"]);
     this.process = ptyModule.spawn(executable, args, { name: "xterm-256color", cols: 100, rows: 28, cwd: this.cwd, env: this.environment(Boolean(agyPath)) });
     this.startedAt = Date.now();
     this.runningAgy = Boolean(agyPath);
@@ -218,6 +237,9 @@ export class TerminalSession {
       PATH: pathWithLauncher,
       TERM: "xterm-256color",
       SENSEI_WORKSPACE: this.workspacePath,
+      // The model this Agy runs on, so the pipeline records it with each run (#110).
+      SENSEI_AGY_MODEL: agy ? this.currentModel() ?? "" : "",
+      SENSEI_AGY_MODEL_SOURCE: agy ? this.modelSource ?? "" : "",
       // Where the app's npm scripts live, so Agy can run them from the workspace without searching.
       JOBSENSEI_APP_ROOT: appRoot(),
       SENSEI_SELECTED_JOBS: this.manifest?.selectedJobIds.join(",") ?? "",

@@ -7,6 +7,8 @@ import { FitAddon } from "@xterm/addon-fit";
 import { type RunStatus } from "../shared/schemas";
 import { type JobAction } from "./job-actions";
 import "@xterm/xterm/css/xterm.css";
+import { waitForAgyReady } from "./agy-ready";
+import { modelName, taskForAction } from "../shared/agy-models";
 import { type PromptRequest, type QueueJob, formatRelativeDate, messageOf } from "./app-shared";
 
 function stripAnsi(raw: string): string {
@@ -57,10 +59,12 @@ function RunStatusBar({ run, onOpen }: { run: RunStatus | null; onOpen: (run: Ru
   if (running) return <section className="run-status is-running" aria-label="Latest run" aria-live="polite"><div className="run-status-line">{line}</div></section>;
   return <details className={`run-status is-${run.state}`} aria-label="Latest run" open={run.state === "failed"}>
     <summary className="run-status-line">{line}</summary>
-    <p className="run-status-meta">{[RUN_STATE_LABEL[run.state], duration, run.fitScore !== null ? `fit ${run.fitScore.toFixed(1)}` : null, run.gate, when].filter(Boolean).join(", ")}{run.jobId && run.kind !== "fetch" && <> · <button className="btn-link" onClick={() => onOpen(run)}>Open</button></>}</p>
+    <p className="run-status-meta">{[RUN_STATE_LABEL[run.state], duration, run.model ? modelName(run.model) : null, run.fitScore !== null ? `fit ${run.fitScore.toFixed(1)}` : null, run.gate, when].filter(Boolean).join(", ")}{run.jobId && run.kind !== "fetch" && <> · <button className="btn-link" onClick={() => onOpen(run)}>Open</button></>}</p>
     {toCheck > 0 && <ul className="run-issues">{run.issues.map((issue, index) => <li key={`${issue.code}-${index}`} className={`is-${issue.severity}`}>{issue.message}</li>)}</ul>}
   </details>;
 }
+
+type AgyPanelTask = NonNullable<PromptRequest["task"]>;
 
 export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, selectedCareerPaths, theme, visible, onClose, jobActions, promptRequest, onPromptHandled, onInsertPrompt, onOpenRun, onQueueJob, busyLabel }: { latestRun: RunStatus | null; onOpenRun: (run: RunStatus) => void; onQueueJob: QueueJob; busyLabel: string | null; cwd: string; /** The open workspace (or candidate) folder: one chat history each. */ historyKey: string; selectedJobFiles: string[]; selectedCareerPaths: string[]; theme: "dark" | "light"; visible: boolean; onClose: () => void; jobActions: JobAction[]; promptRequest: PromptRequest | null; onPromptHandled: (id: number) => void; onInsertPrompt: (action: JobAction) => void }) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -222,14 +226,25 @@ export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, se
     }
   };
 
-  /** Sends a message to Agy, after asking first if a queued job is running (a new message would interrupt it). */
-  const sendToAgy = (text: string, label?: string, attachedPaste?: PastedBlock) => {
-    if (busyLabel && !window.confirm(`Agy is working on ${busyLabel}. Send this now? It interrupts that run. Choose Cancel to keep your message and send it when the run is done.`)) {
-      setChatInput(text);
-      if (attachedPaste) setPastedAttachment(attachedPaste);
+  /**
+   * Sends a message to Agy, after asking first if a queued job is running (a new message would interrupt it). When
+   * Agy is free, the panel first moves to the task's model (#110); a restart waits until Agy is ready again.
+   */
+  const sendToAgy = (text: string, label?: string, attachedPaste?: PastedBlock, task: AgyPanelTask = "panel") => {
+    if (busyLabel) {
+      if (!window.confirm(`Agy is working on ${busyLabel}. Send this now? It interrupts that run. Choose Cancel to keep your message and send it when the run is done.`)) {
+        setChatInput(text);
+        if (attachedPaste) setPastedAttachment(attachedPaste);
+        return;
+      }
+      executeCommand(text, label, attachedPaste);
       return;
     }
-    executeCommand(text, label, attachedPaste);
+    void (async () => {
+      const use = await window.sensei.terminal.useTask?.(task).catch(() => null);
+      if (use?.switched) await waitForAgyReady();
+      executeCommand(text, label, attachedPaste);
+    })();
   };
 
   /**
@@ -427,7 +442,7 @@ export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, se
     if (!visible || !terminalReady || !promptRequest || handledPromptId.current === promptRequest.id) return;
     handledPromptId.current = promptRequest.id;
     if (viewMode === "chat") {
-      sendToAgy(promptRequest.text, promptRequest.label);
+      sendToAgy(promptRequest.text, promptRequest.label, undefined, promptRequest.task ?? "panel");
       onPromptHandled(promptRequest.id);
     } else {
       void window.sensei.terminal.insertPrompt(promptRequest.text)
@@ -602,7 +617,7 @@ export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, se
                       key={action.id}
                       type="button"
                       className="chat-action-pill"
-                      onClick={() => sendToAgy(action.prompt, action.label)}
+                      onClick={() => sendToAgy(action.prompt, action.label, undefined, taskForAction(action.id) as AgyPanelTask)}
                       title={action.prompt}
                     >
                       Next: {action.label}

@@ -1335,6 +1335,8 @@ export type RunStatus = {
   fitScore: number | null;
   gate: string | null;
   issues: Array<{ severity: "error" | "warning"; code: string; message: string }>;
+  /** The model the run was written on, when the app recorded it (#110). */
+  model?: string | null;
 };
 
 /** A written question from an application form or a paste (electron/application-questions.ts). */
@@ -1743,6 +1745,8 @@ export interface SenseiApi {
     models(): Promise<Array<{ id: string; name: string }>>;
     /** Quota left per pool, runs per task over 7 days, and the model each task runs on now (#110). */
     usage(fresh?: boolean): Promise<AgyUsageView>;
+    /** Moves the panel to a panel task's model before a run (restarting Agy with the same conversation when it differs). */
+    useTask(task: "panel" | "application" | "interviewPrep"): Promise<{ switched: boolean; model: string | null; note: string | null }>;
     /** Stops Agy, deletes the chosen memory items (or all), starts Agy again; returns the list after. */
     deleteMemory(ids: string[] | "all"): Promise<Array<{ id: string; bytes: number; updatedAt: string }>>;
     /** Agy page → Conversations: this workspace's past conversations, newest first. */

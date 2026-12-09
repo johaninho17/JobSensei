@@ -4,7 +4,8 @@ import { TRACKER_LABELS, readyToSend, statusLabel } from "../shared/tracker";
 import { FIT_GATE } from "../shared/fit-credit";
 
 export const IS_MAC = /mac/i.test(navigator.platform);
-export type PromptRequest = { id: number; text: string; label: string };
+/** A request for the Agy panel; `task` picks the model it runs on (#110; defaults to the panel task). */
+export type PromptRequest = { id: number; text: string; label: string; task?: "panel" | "application" | "interviewPrep" };
 export type JobWorkspaceTab = "overview" | "application" | "interview" | "files";
 
 export const JOB_FAVORITES_KEY = "sensei-job-favorites";

@@ -6,6 +6,7 @@ import { activeInterviews } from "../shared/interview-progress";
 import { createPortal } from "react-dom";
 import { TRACKER_STATUSES, type JobQueue, type JobTrackerUpdate, type RunStatus, type ApplicationStatus, type CandidateProfile, type ContextManifest, type FilePreview, type FileTreeNode, type InterviewOverview, type JobFolderSummary, type SearchResult, type Settings, type WorkspaceSummary } from "../shared/schemas";
 import { advanceQueue, agyReadiness, newQueueItem, promptForItem } from "../shared/job-queue";
+import { taskForAction } from "../shared/agy-models";
 import { jobsToCsv } from "../shared/jobs-csv";
 import { TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, isArchived, liveApplicationCount, readyToSend } from "../shared/tracker";
 import { type Readiness, type ReadinessItem } from "../shared/readiness";
@@ -249,6 +250,12 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       const before = queueRef.current;
       const ready = terminalState ? agyReadiness(terminalState, Date.now()) : false;
       setAgyReady(ready);
+      // Before the next queued job, the panel moves to the Applications model (#110). A restart means Agy is not
+      // ready yet, so the job goes on a later tick, once Agy is idle on the new model.
+      if (ready && before.items.some((item) => item.status === "queued") && !before.items.some((item) => item.status === "running")) {
+        const use = await window.sensei.terminal.useTask?.("application").catch(() => null);
+        if (cancelled || use?.switched) return;
+      }
       const { queue, send } = advanceQueue(before, latest, Date.now(), ready);
       for (const item of queue.items) {
         const was = before.items.find((candidate) => candidate.id === item.id)?.status;
@@ -698,14 +705,14 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     if (action.id === DRAFT_ACTION_ID && action.jobId) { void draftSavedJob(action.jobId); return; }
     promptRequestId.current += 1;
     setRightPanelOpen(true);
-    setPromptRequest({ id: promptRequestId.current, text: action.prompt, label: action.label });
+    setPromptRequest({ id: promptRequestId.current, text: action.prompt, label: action.label, task: taskForAction(action.id ?? "") as NonNullable<PromptRequest["task"]> });
   }
 
   /** Runs a button from the Agy page through the path that already does that work (`src/shared/agy-actions.ts`). */
   function runAgyAction(action: AgyAction) {
     const run = action.run;
     if (run.kind === "job-action") { const found = agyJobActions.find((candidate) => candidate.id === run.actionId); if (found) insertJobPrompt(found); return; }
-    if (run.kind === "prompt") { insertJobPrompt({ prompt: run.text, label: action.label }); return; }
+    if (run.kind === "prompt") { insertJobPrompt({ prompt: run.text, label: action.label, id: action.id }); return; }
     if (run.call === "new-conversation") {
       // Cleared in place (#110): the panel stays as it is and the queue counts the next job as the first.
       void window.sensei.terminal.write("/clear\r").then(() => { jobsInConversation.current = 0; showToast("Started a new conversation. Your files are not touched."); }, (caught) => setError(messageOf(caught, "Couldn't start a new conversation.")));
