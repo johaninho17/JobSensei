@@ -2,11 +2,23 @@
 
 Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; change the issue on GitHub and regenerate.
 
+## P1
+
+| # | Issue | Features | Blocked |
+|---|---|---|---|
+| #403 | Never-say rules apply to application answers and interview prep | FEAT-003 |  |
+| #404 | Reusable bullets and proven lines reach resume wording and interview prep | FEAT-003 |  |
+
+## P2
+
+| # | Issue | Features | Blocked |
+|---|---|---|---|
+| #405 | Interview prep and answers get the voice profile, saved answers, and base letter | FEAT-003 |  |
+
 ## Later (future)
 
 | # | Issue | Features | Blocked |
 |---|---|---|---|
-| #105 | Phase 0.2: Mirror .agents/skills and AGENTS.md to .claude/skills and CLAUDE.md | FEAT-006, FEAT-008 |  |
 | #108 | Phase 1.1: AI Provider Adapter (agy, claude, codex) and on-demand CLI Setup/Settings installer | FEAT-006, FEAT-008 | yes |
 | #110 | Phase 1.3: Rename Agy to AI across UI, add per-task Model/Effort routing, and CLI metadata settings panel | FEAT-006, FEAT-012 | yes |
 | #115 | Phase 2.3: Safe atomic renameJobFolder() for job slugs, interview.json, tracker.json, resumes, and PDFs | FEAT-001, FEAT-002 | yes |
@@ -15,4 +27,4 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #124 | Phase 4.4: Global Connectors tab, per-job Activity & Emails timeline, Email Prep PDF action, and Undo toasts | FEAT-002, FEAT-014 | yes |
 | #133 | Multi-AI groundwork: agent brief, activity log, headless streaming, prompt caching, quota backoff | FEAT-006 |  |
 
-8 open, 8 of them for later.
+10 open, 7 of them for later.

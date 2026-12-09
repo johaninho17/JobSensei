@@ -251,6 +251,8 @@ export async function interviewContextData(workspacePath: string, jobId: string,
     rules: {
       questionLimits: { min: spec.min, max: spec.max },
       bannedPhrases: BANNED_PHRASES,
+      /** The candidate's never-say rules (#403): what to keep out of every answer and cue, and what to do instead. */
+      denylist: snapshot?.denylistRules ?? [],
       confidentialNamesAllowedInPrep: true,
       outputFiles: [`${interviewsRoot}/${spec.roundId}/prep.json`, `${interviewsRoot}/${spec.roundId}/question_bank.json`, `${interviewsRoot}/company_research.json`],
     },

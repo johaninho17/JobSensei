@@ -1,3 +1,4 @@
+import { denylistHits } from "../src/shared/denylist";
 import { basename } from "node:path";
 import { resumeSections } from "./resume-sections";
 import {
@@ -672,11 +673,8 @@ function validateOwnership(publicText: string, evidenceIds: string[], snapshot: 
 }
 
 function enforceDenylist(publicMarkdown: string, snapshot: EvidenceSnapshot): void {
-  const normalized = normalizeResumeText(publicMarkdown);
-  for (const rule of snapshot.denylistRules) {
-    const blocked = normalizeResumeText(rule.blockedClaim);
-    if (blocked.length >= 12 && normalized.includes(blocked)) throw new Error(`The public artifact violates ${rule.ruleId}: ${rule.safeHandling}`);
-  }
+  const [rule] = denylistHits(publicMarkdown, snapshot.denylistRules);
+  if (rule) throw new Error(`The public artifact violates ${rule.ruleId}: ${rule.safeHandling}`);
 }
 
 function lexicalSimilarity(left: string, right: string): number {

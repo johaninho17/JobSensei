@@ -131,6 +131,7 @@ async function workspace(options: { compensation?: string; notice?: string } = {
       { evidenceId: "context:work:sql", claim: "Wrote SQL reports for the support team.", scope: "", eligibility: "eligible", employer: "Northstar Labs", year: "2023" },
     ],
     applicationRouting: { selectedEvidenceIds: ["context:work:imports"] },
+    denylistRules: [{ ruleId: "D1", blockedClaim: "owned the whole import platform", safeHandling: "Say you supported imports." }],
   }));
   await write("debrief/interview-memory/role-index.json", JSON.stringify({ roles: [{ family: "support analyst", aliases: ["support engineer"], path: "debrief/interview-memory/support.md" }] }));
   await write("debrief/interview-memory/support.md", "## Recruiter\n- Why are you leaving? (asked in 3 of 4)\n");
@@ -201,6 +202,16 @@ describe("interview:check", () => {
     ]));
     const codes = (await checkInterviewRound(root, JOB, "01-recruiter-screen")).issues.map((item) => item.code);
     expect(codes).toEqual(expect.arrayContaining(["UNKNOWN_EVIDENCE_ID", "UNKNOWN_STORY_ID", "CARD_NO_EVIDENCE", "QUESTION_COUNT"]));
+  });
+
+  it("passes the never-say rules to the run and fails a round that breaks one (#403)", async () => {
+    const { root, write } = await workspace();
+    const { context } = await buildInterviewContext(root, JOB, "recruiter");
+    expect(context.rules.denylist.map((rule) => rule.ruleId)).toEqual(["D1"]);
+    await write(`jobs/${JOB}/interviews/01-recruiter-screen/prep.md`, "## 3 things to get across\n- I owned the whole import platform\n");
+    await write(`jobs/${JOB}/interviews/01-recruiter-screen/question_bank.md`, bank(passingCards(5)));
+    const issues = (await checkInterviewRound(root, JOB, "01-recruiter-screen")).issues;
+    expect(issues.find((item) => item.code === "DENYLIST")).toMatchObject({ severity: "error", file: "prep.md" });
   });
 
   it("flags a process list on an experience question and a prep without a story map", async () => {
