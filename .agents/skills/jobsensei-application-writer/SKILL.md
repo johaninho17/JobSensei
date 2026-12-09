@@ -9,7 +9,7 @@ Load candidate profile identity, transition, and voice preferences from `applica
 
 Use this skill only for an explicit writing request on an existing canonical job. New JD runs are owned by `$jobsensei-application-pipeline`.
 
-For a cover letter, read `.sensei/application_run.json`, `.sensei/application_context.json`, `original_jd.md` (fall back to `original_jd.txt` for legacy workspaces), `evaluation.md`, and the current letter when revising it. Facts must come from the bounded evidence rows in the pinned application context, never the tailored resume, old letters, sibling jobs, the full snapshot, or conversation memory.
+For a cover letter, read `.sensei/application_run.json`, `.sensei/application_context.json`, and the current letter when revising it. Do not read the posting or `evaluation.md`: the letter is about the candidate, and the brief carries everything it needs. Facts must come from the bounded evidence rows in the pinned application context, never the tailored resume, old letters, sibling jobs, the full snapshot, or conversation memory.
 
 Revise only the cover-letter section of `.sensei/application_bundle.json`, keeping exact routed evidence IDs beside every factual sentence. Finalization derives the legacy draft and evidence map.
 

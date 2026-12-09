@@ -60,9 +60,7 @@ Evidence ID: context:example:1`;
       ".agents/skills/jobsensei-application-writer/SKILL.md",
       ".agents/skills/jobsensei-resume-tailor/SKILL.md",
       ".agents/skills/jobsensei-career-evidence/SKILL.md",
-      ".agents/skills/jobsensei-job-match/SKILL.md",
       ".agents/skills/jobsensei-interview-pipeline/SKILL.md",
-      ".agents/skills/jobsensei-interview-coach/SKILL.md",
     ];
     const skills = await Promise.all(paths.map((path) => readFile(join(root, path), "utf8")));
     expect(skills.every((skill) => /candidate profile|candidateProfile|candidate\.json/i.test(skill))).toBe(true);

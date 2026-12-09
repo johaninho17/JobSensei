@@ -9,7 +9,7 @@ Use the candidate profile fields exposed in `application_context.json.candidate`
 
 Use this skill only when the user explicitly asks to revise a resume for an existing canonical job. New JD runs are owned entirely by `$jobsensei-application-pipeline`.
 
-Read `.sensei/application_run.json`, `.sensei/application_context.json`, `original_jd.md` (fall back to `original_jd.txt` for legacy workspaces), `evaluation.md`, and the current public resume. Do not read sibling jobs, previous tailored resumes, fallback references, or raw context outside the pinned application context.
+Read `.sensei/application_run.json`, `.sensei/application_context.json` (its `requirements` are the posting's), and the current public resume. Do not read sibling jobs, previous tailored resumes, fallback references, or raw context outside the pinned application context.
 
 Revise only the resume section of `.sensei/application_bundle.json`, keeping exact routed evidence IDs beside every edited skills line and bullet. Finalization derives the legacy draft and evidence map.
 

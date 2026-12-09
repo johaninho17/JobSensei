@@ -5,7 +5,7 @@ export const EDITIONS = ["solo", "recruiter"] as const;
 export type Edition = (typeof EDITIONS)[number];
 
 export type Features = {
-  /** Interview prep: rounds, coach, technical challenge, live window, "What happened?", recorded interviews. */
+  /** Interview prep: rounds, technical challenge, live window, "What happened?", recorded interviews. */
   interviews: boolean;
   /** Application questions answered by the background Agy. */
   applicationQuestions: boolean;
@@ -80,7 +80,6 @@ export function parseEdition(value: unknown): Edition {
  */
 export const FEATURE_AGENT_ENTRIES: Record<string, keyof Features> = {
   "skills/jobsensei-interview-pipeline": "interviews",
-  "skills/jobsensei-interview-coach": "interviews",
   "skills/jobsensei-technical-challenge": "interviews",
   "workflows/jobsensei-challenge.md": "interviews",
   "workflows/jobsensei-interview-review.md": "contentRefresh",

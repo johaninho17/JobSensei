@@ -68,7 +68,7 @@ Never infer a named platform from a generic workflow or treat JD terminology as 
 
 ## Outputs
 
-For a reusable evidence map, write a human-readable `career_evidence.md` only when the user requests a saved artifact. For job work, place job-specific evidence in `data/jobs/<job-id>/` and reference source IDs rather than copying unsupported claims. Include an audit section listing gaps, contradictions, and claims intentionally excluded.
+Never write a separate evidence file. Job work cites evidence IDs in the job's JSON bundle; career records change only through the app (Questions for you, Your data), which owns their format.
 
 Read [grounding-rules.md](references/grounding-rules.md) when evaluating ambiguous claims or reviewing generated application material.
 

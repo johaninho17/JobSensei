@@ -30,7 +30,7 @@ JobSensei is an Electron desktop app. Agy, an external CLI agent, does all AI ge
 Consequence: **model behavior is set by two sources, the skill text and the generated `application_context.json`.** The second is code (`buildCoverLetterBrief`, `compactStyleRules`, the `instructions` array). A skill fix that contradicts the brief will lose.
 
 ## Interview pipeline
-Agy skills `jobsensei-interview-pipeline` (+ `references/stage-0N-*.md`), `jobsensei-interview-coach` and `jobsensei-technical-challenge` write under `jobs/<id>/interviews/`. `electron/interviews.ts` reads `interview.json` and the `dashboardBrief` for the UI.
+Agy skills `jobsensei-interview-pipeline` (+ `references/stage-0N-*.md`), and `jobsensei-technical-challenge` write under `jobs/<id>/interviews/`. `electron/interviews.ts` reads `interview.json` and the `dashboardBrief` for the UI.
 
 ## Rule ownership
 See [references/rule-ownership-map.md](references/rule-ownership-map.md) before changing any product behavior. Every behavior should have exactly one owner. The map records where duplicates exist today.

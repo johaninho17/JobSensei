@@ -5,7 +5,7 @@ description: Advance an existing JobSensei job into stage-aware interview prepar
 
 # JobSensei Interview Pipeline
 
-This is the sole owner of interview preparation rules: the One-Pass flow, framing, the knowability test, the question card, and gap questions. `AGENTS.md`, the coach, and the challenge skill point here. Each round's question archetypes and `prep.md` sections live in `references/stage-0N-*.md`. Mock practice belongs to `$jobsensei-interview-coach`; practice labs to `$jobsensei-technical-challenge`.
+This is the sole owner of interview preparation rules: the One-Pass flow, framing, the knowability test, the question card, and gap questions. `AGENTS.md` and the challenge skill point here. Each round's question archetypes and `prep.md` sections live in `references/stage-0N-*.md`. Mock practice is the app's Mock Interview page (spoken, reviewed as JSON); practice labs belong to `$jobsensei-technical-challenge`.
 
 Do not activate because a pasted JD contains the word `interview`. Never run from screening, matching, resume, cover-letter, or `$jobsensei-application-pipeline` work.
 
