@@ -6,12 +6,6 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 
 | # | Issue | Features | Blocked |
 |---|---|---|---|
-| #108 | Phase 1.1: AI Provider Adapter (agy, claude, codex) and on-demand CLI Setup/Settings installer | FEAT-006, FEAT-008 | yes |
 | #110 | Phase 1.3: Rename Agy to AI across UI, add per-task Model/Effort routing, and CLI metadata settings panel | FEAT-006, FEAT-012 | yes |
-| #115 | Phase 2.3: Safe atomic renameJobFolder() for job slugs, interview.json, tracker.json, resumes, and PDFs | FEAT-001, FEAT-002 | yes |
-| #122 | Phase 4.2: Connectors infrastructure (Gmail CLI/MCP bridge, Calendar .ics feed, Transcript folder watcher) | FEAT-014 | yes |
-| #123 | Phase 4.3: Deterministic 3-tier anti-mix Matcher for automatic email, status, and calendar attribution | FEAT-001, FEAT-014 | yes |
-| #124 | Phase 4.4: Global Connectors tab, per-job Activity & Emails timeline, Email Prep PDF action, and Undo toasts | FEAT-002, FEAT-014 | yes |
-| #133 | Multi-AI groundwork: agent brief, activity log, headless streaming, prompt caching, quota backoff | FEAT-006 |  |
 
-7 open, 7 of them for later.
+1 open, 1 of them for later.
