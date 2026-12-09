@@ -7,13 +7,13 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | # | Issue | Features | Blocked |
 |---|---|---|---|
 | #120 | Questions for new users: Ask me 10, fewer as coverage fills | FEAT-007 |  |
-| #385 | About-you questions answer from Outside work, or ask; never padded with work | FEAT-003 |  |
 
 ## P2
 
 | # | Issue | Features | Blocked |
 |---|---|---|---|
 | #330 | Demo job's saved Agy run predates requirement IDs | FEAT-012 |  |
+| #387 | Privacy scan fails on a city in the Bay Area alias list | FEAT-004 |  |
 
 ## Later (future)
 

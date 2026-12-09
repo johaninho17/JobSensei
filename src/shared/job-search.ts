@@ -303,7 +303,7 @@ export function lightRatingPicks(items: InboxItem[], settings: Pick<JobSearchSet
 
 /** Metro areas a user may type, with the places inside them. Matching is by plain text, so any place the user types still works. */
 export const METRO_AREAS: Record<string, string[]> = {
-  "bay area": ["san francisco", "south san francisco", "oakland", "berkeley", "emeryville", "san jose", "palo alto", "mountain view", "sunnyvale", "santa clara", "cupertino", "redwood city", "menlo park", "san mateo", "foster city", "burlingame", "san bruno", "fremont", "san leandro", "hayward", "pleasanton", "walnut creek", "milpitas", "los gatos", "campbell", "union city", "newark", "alameda", "dublin", "san ramon", "livermore", "castro valley", "richmond", "concord", "daly city", "millbrae", "san carlos", "belmont", "los altos", "saratoga", "morgan hill"],
+  "bay area": ["san francisco", "south san francisco", "oakland", "berkeley", "emeryville", "san jose", "palo alto", "mountain view", "sunnyvale", "santa clara", "cupertino", "redwood city", "menlo park", "san mateo", "foster city", "burlingame", "san bruno", "fremont", "san leandro", "hayward", "pleasanton", "walnut creek", "milpitas", "los gatos", "campbell", "newark", "alameda", "dublin", "san ramon", "livermore", "castro valley", "richmond", "concord", "daly city", "millbrae", "san carlos", "belmont", "los altos", "saratoga", "morgan hill"],
   "new york": ["new york", "nyc", "brooklyn", "manhattan", "queens", "jersey city", "hoboken"],
   "seattle": ["seattle", "bellevue", "redmond", "kirkland"],
   "boston": ["boston", "cambridge", "somerville", "waltham"],
