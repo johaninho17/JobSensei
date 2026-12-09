@@ -463,6 +463,15 @@ function sentenceCount(paragraph: string): number {
   return paragraph.split(/(?<=[.!?])\s+/).filter((sentence) => sentence.trim().split(/\s+/).length >= 3).length;
 }
 
+const sentenceKey = (sentence: string) => sentence.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+/** True when every sentence of the paragraph comes word for word from the base cover letter (#397). */
+export function keptFromBaseLetter(paragraph: string, baseLetter: string[] = []): boolean {
+  const base = new Set(baseLetter.flatMap((text) => text.split(/(?<=[.!?])\s+/)).map(sentenceKey).filter(Boolean));
+  const sentences = paragraph.split(/(?<=[.!?])\s+/).map(sentenceKey).filter(Boolean);
+  return base.size > 0 && sentences.length > 0 && sentences.every((sentence) => base.has(sentence));
+}
+
 /**
  * Runs of 6+ consecutive words the letter shares with the job description, ignoring the
  * company and role names. These read as parroting the posting back to the employer.
@@ -740,7 +749,8 @@ function validateVisibleArtifacts(loaded: LoadedApplication, issues: ValidationI
     // The career story paragraph may run to 4 sentences; an examples-led letter keeps 3.
     const storyLed = brief?.focus !== "examples";
     const sentenceLimit = storyLed ? MAX_COVER_LETTER_SENTENCES_PER_PARAGRAPH + 1 : MAX_COVER_LETTER_SENTENCES_PER_PARAGRAPH;
-    const denseIndex = bodyParagraphs.findIndex((paragraph) => sentenceCount(paragraph) > sentenceLimit);
+    // The candidate's own paragraphs, kept from their base letter, are never asked to shrink (#397).
+    const denseIndex = bodyParagraphs.findIndex((paragraph) => sentenceCount(paragraph) > sentenceLimit && !keptFromBaseLetter(paragraph, brief?.baseLetter));
     if (denseIndex >= 0) {
       issues.push(issue(
         "COVER_LETTER_DENSE_PARAGRAPH",
