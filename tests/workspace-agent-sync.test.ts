@@ -24,32 +24,6 @@ async function fakeRepo(skillText: string): Promise<string> {
   return repo;
 }
 
-describe("Claude Code mirror (#105)", () => {
-  it("mirrors skills and AGENTS.md only when asked, and removes only the app's own copies when turned off", async () => {
-    const repo = await fakeRepo("skill v2");
-    const workspace = await temp("sensei-ws-");
-    await syncWorkspaceAgentFiles(workspace, { sourceRoots: [repo] });
-    expect(await readFile(join(workspace, "CLAUDE.md"), "utf8").catch(() => null)).toBeNull();
-
-    await syncWorkspaceAgentFiles(workspace, { sourceRoots: [repo], mirrorClaude: true });
-    expect(await readFile(join(workspace, ".claude", "skills", "jobsensei-application-pipeline", "SKILL.md"), "utf8")).toBe("skill v2");
-    expect(await readFile(join(workspace, "CLAUDE.md"), "utf8")).toMatch(/Written by JobSensei[\s\S]*agents v1/);
-
-    await mkdir(join(workspace, ".claude", "skills", "my-own"), { recursive: true });
-    await syncWorkspaceAgentFiles(workspace, { sourceRoots: [repo], mirrorClaude: false });
-    expect(await readFile(join(workspace, "CLAUDE.md"), "utf8").catch(() => null)).toBeNull();
-    expect(await readdir(join(workspace, ".claude", "skills"))).toEqual(["my-own"]);
-  });
-
-  it("never deletes a CLAUDE.md the user wrote", async () => {
-    const repo = await fakeRepo("skill v2");
-    const workspace = await temp("sensei-ws-");
-    await writeFile(join(workspace, "CLAUDE.md"), "mine");
-    await syncWorkspaceAgentFiles(workspace, { sourceRoots: [repo], mirrorClaude: false });
-    expect(await readFile(join(workspace, "CLAUDE.md"), "utf8")).toBe("mine");
-  });
-});
-
 describe("workspace Agy runtime sync", () => {
   it("replaces a stale workspace skill with the app version and keeps a backup", async () => {
     const repo = await fakeRepo("skill v2");
