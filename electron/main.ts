@@ -43,6 +43,7 @@ import { bankProvenLines } from "./proven-lines";
 import { resumeChangesFor } from "./resume-changes";
 import { readFieldEdits, saveFieldEdit } from "./field-edits";
 import { readJobOverrides, saveJobOverrides } from "./job-overrides";
+import { renameJobFolder } from "./job-rename";
 import type { JobOverridesInput } from "../src/shared/job-overrides";
 import { capWorkspaceNpmCache, initializeWorkspace, syncWorkspaceAgentFiles, type AgentSyncReport } from "./workspace-init";
 import { TerminalSession, appRoot as terminalAppRoot, resolveAgyExecutable } from "./terminal";
@@ -505,6 +506,15 @@ ipcMain.handle("jobs:save-overrides", async (_event, jobId: unknown, input: unkn
   await saveJobOverrides(workspace, String(jobId), (input ?? {}) as JobOverridesInput);
   const job = (await listJobFolders(workspace)).find((candidate) => candidate.id === String(jobId));
   if (!job) throw new Error("The job could not be found.");
+  return job;
+});
+// Rename folder to match (electron/job-rename.ts, #115): moves the job to the ID its details point to.
+ipcMain.handle("jobs:rename-folder", async (_event, jobId: unknown) => {
+  const workspace = requireWorkspace();
+  const result = await renameJobFolder(workspace, String(jobId));
+  const id = result?.newId ?? String(jobId);
+  const job = (await listJobFolders(workspace)).find((candidate) => candidate.id === id);
+  if (!job) throw new Error("The job could not be found after renaming.");
   return job;
 });
 // The user's text for lines Agy left empty (electron/field-edits.ts, #309).

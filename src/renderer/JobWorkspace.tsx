@@ -45,8 +45,9 @@ function TrackerPanel({ job, onUpdate }: { job: JobFolderSummary; onUpdate: (upd
   </section>;
 }
 
-export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, status, applicationLoading, overview, interviewLoading, jobTree, jobActions, onStatus, onSelect, activeTab, activeRoundId, onNavigate, onInsertPrompt, onUpdateTracker, onJobChanged }: { evaluationRequest?: { jobId: string; at: number } | null; onOpenJobs?: () => void; job: JobFolderSummary; status: ApplicationStatus | null; applicationLoading: boolean; overview: InterviewOverview | null; interviewLoading: boolean; jobTree: FileTreeNode[]; jobActions: JobAction[]; onStatus: (status: ApplicationStatus) => void; onSelect: (path: string, anchor?: string) => void; activeTab: JobWorkspaceTab; activeRoundId?: string; onNavigate: (jobId: string, tab: JobWorkspaceTab, roundId?: string) => void; onInsertPrompt: (action: Pick<JobAction, "prompt" | "label">) => void; onUpdateTracker: (update: JobTrackerUpdate) => Promise<void>; onJobChanged: (job: JobFolderSummary) => void }) {
+export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, status, applicationLoading, overview, interviewLoading, jobTree, jobActions, onStatus, onSelect, activeTab, activeRoundId, onNavigate, onInsertPrompt, onUpdateTracker, onJobChanged, onJobRenamed }: { evaluationRequest?: { jobId: string; at: number } | null; onOpenJobs?: () => void; job: JobFolderSummary; status: ApplicationStatus | null; applicationLoading: boolean; overview: InterviewOverview | null; interviewLoading: boolean; jobTree: FileTreeNode[]; jobActions: JobAction[]; onStatus: (status: ApplicationStatus) => void; onSelect: (path: string, anchor?: string) => void; activeTab: JobWorkspaceTab; activeRoundId?: string; onNavigate: (jobId: string, tab: JobWorkspaceTab, roundId?: string) => void; onInsertPrompt: (action: Pick<JobAction, "prompt" | "label">) => void; onUpdateTracker: (update: JobTrackerUpdate) => Promise<void>; onJobChanged: (job: JobFolderSummary) => void; onJobRenamed?: (oldId: string, job: JobFolderSummary) => void }) {
   const [editingDetails, setEditingDetails] = useState(false);
+  const [renameError, setRenameError] = useState<string | null>(null);
   const trackerStatus = effectiveStatus(job);
   const files = useMemo(() => {
     const root = findNode(jobTree, `jobs/${job.id}`);
@@ -140,12 +141,18 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
               <p className="menu-note">Added {formatJobDate(job.createdAt)}</p>
               {job.editedFields.length > 0 && <p className="menu-note job-edited" title="You corrected these; re-reading the posting never changes them.">Edited: {job.editedFields.map((field) => overrideLabel(field).toLowerCase()).join(", ")}</p>}
               {!editingDetails && <button className="menu-item" onClick={(event) => { (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); setEditingDetails(true); }}>Edit details</button>}
+              {/* After a corrected company or title, the folder and resume file can follow it (#115). */}
+              {onJobRenamed && job.editedFields.some((field) => field === "company" || field === "title") && <button className="menu-item" onClick={(event) => {
+                (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open");
+                void window.sensei.jobs.renameFolder(job.id).then((next) => onJobRenamed(job.id, next), (error: unknown) => setRenameError(error instanceof Error ? error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") : String(error)));
+              }}>Rename folder to match</button>}
               <button className="menu-item" onClick={(event) => { (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); void onUpdateTracker({ archivedAt: job.tracker?.archivedAt ? null : new Date().toISOString().slice(0, 10) }); }}>{job.tracker?.archivedAt ? "Unarchive" : "Archive"}</button>
             </div>
           </details>
         </div>
       </div>
     </header>
+    {renameError && <p className="inline-error" role="alert">{renameError}</p>}
     {editingDetails && <EditJobDetails job={job} onClose={() => setEditingDetails(false)} onSaved={(next) => { onJobChanged(next); setEditingDetails(false); }} />}
     <div className="workspace-tabs-row">
       {/* Four tabs (#222): the application's documents sit in one dropdown tab that names the open document. */}
