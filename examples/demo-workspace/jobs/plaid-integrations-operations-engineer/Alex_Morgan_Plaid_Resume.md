@@ -4,24 +4,24 @@ Portland, OR, USA
 
 **SKILLS & Languages**
 
-**Architecture & Systems Integration:** High-Throughput RESTful APIs, Webhooks, Event-Driven Architecture, Microservices, Multi-Service Connectors, ETL Pipelines, Data Modeling.
-**Code & Databases:** TypeScript/JavaScript (Node.js), Go, Python, SQL, PostgreSQL, Redis, DynamoDB, Git/GitHub Actions.
-**Cloud & Observability:** Amazon Web Services (AWS), Docker, Kubernetes, Linux/Unix Environments, Datadog Telemetry, Postman, CI/CD.
+**Distributed Systems & Architecture:** RESTful APIs, Microservices, Event-Driven Architecture, OAuth2, OpenAPI, gRPC, Message Queues (Kafka, RabbitMQ), Distributed Caching, Domain-Driven Design (DDD).
+**Backend Engineering & Databases:** TypeScript/JavaScript (Node.js), Go, SQL, PostgreSQL, Python, Redis, DynamoDB, MongoDB, Git.
+**Cloud & Infrastructure:** Datadog, Amazon Web Services (AWS), Docker, Postman, CI/CD (GitHub Actions), Kubernetes, Terraform, Linux/Unix Environments.
 **Languages:** English (Native speaker), Spanish (Professional working proficiency).
 
 **PROFESSIONAL EXPERIENCE**
 
 **Meridian Cloud Systems*** (Enterprise Integration Platform) — Lead Solutions & Integrations Engineer*	*Mar 2021 - Present *| *Portland, OR, USA*
-- Architected and scaled TypeScript and Go integration adapters connecting Meridian's core platform to 25+ external partner REST APIs, processing over 45M monthly transactions.
-- Diagnosed complex API authentication, schema drift, and cross-service data execution failures across distributed container environments, sustaining 99.99% partner uptime.
-- Automated endpoint health verification using Python test suites, Postman collections, and synthetic probes to preemptively detect upstream partner regressions.
-- Designed a high-volume payload validation and webhook retry pipeline using Redis, Node.js, and exponential backoff, preventing event drop-offs during partner outages.
-- Spearheaded the technical triage workflow for partner escalations, authoring architectural integration guides that reduced enterprise onboarding cycles by 35%.
+- Architected and scaled TypeScript and Go integration adapters across 25+ external partner REST APIs, processing over 45M monthly transactions.
+- Diagnosed API authentication, schema drift, and execution failures with partner engineering leaders, sustaining 99.99% uptime and leading escalation triage.
+- Ran PostgreSQL diagnostic queries during partner incidents to quantify customer impact, prioritize patches, and maintain a 15-minute on-call response SLA.
+- Built a Node.js and Redis webhook retry pipeline and Python synthetic probes in Datadog to prevent event drop-offs and detect regressions.
+- Mentored a distributed squad of 6 backend engineers, conducting weekly architecture RFC reviews and establishing automated code linting and testing standards.
 
 **Kinetics Data Platform*** — Senior Backend & Integration Engineer*	*May 2018 - Feb 2021 *| *Seattle, WA, USA*
-- Developed modular backend ingestion microservices in Node.js and TypeScript handling streaming data feeds across diverse third-party APIs.
+- Engineered modular backend ingestion microservices in Node.js and TypeScript, handling streaming event feeds across distributed analytical clusters.
 - Optimized PostgreSQL data pipelines and composite indexing strategies, reducing p95 query latency by 45% across analytical reporting endpoints.
-- Implemented robust HMAC SHA-256 signature verification and distributed token bucket rate-limiting middleware to protect partner webhook receivers.
+- Implemented token bucket rate-limiting middleware and role-based access control (RBAC) in Go, safeguarding core services from denial-of-service traffic spikes.
 - Established automated integration testing frameworks and contract validation pipelines using Docker, driving test coverage above 90%.
 
 **Cascade Software Labs*** — Software Engineer*	*Jun 2015 - Apr 2018 *| *San Francisco, CA, USA*

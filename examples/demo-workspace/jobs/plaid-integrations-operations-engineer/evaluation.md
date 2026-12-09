@@ -1,117 +1,90 @@
-# Job Evaluation: Plaid - Integrations Operations Engineer
+# Application Evaluation
 
-## Overview
-- **Company**: Plaid
-- **Role**: Integrations Operations Engineer
-- **Location**: San Francisco, CA (Remote / Telecommute - United States)
-- **Weighted Fit Score:** 4.13 / 5
+- **Weighted Fit Score:** 3.49 / 5
 - **Fit Confidence:** medium
 - **Gate Status:** accepted
-- **Recommendation**: Apply
 
 ### Category Summary
-- **Core responsibilities:** 32.0 / 40
-- **Technical requirements:** 25.0 / 25
-- **Scope and seniority:** 15.0 / 15
-- **Outcomes:** 6.5 / 10
-- **Domain:** 0.0 / 5
-- **Learning and adaptability:** 4.0 / 5
-- **Weighted total:** 82.6 / 100
-- **Canonical fit score:** 4.13 / 5
-### Requirement Scoring
-| Requirement | Category | Weight | Material | Classification | Evidence |
-| --- | --- | ---: | --- | --- | --- |
-| Integration issue investigation, root-cause debugging, and production remediation for web services and APIs | core | 40% | yes | strong_transferable | context:meridian:2022:uptime-debug |
-| Web service and API development, multi-service connectors, TypeScript/Node.js, and SQL data queries | technical | 25% | yes | direct | context:meridian:2021:connectors |
-| Integrations issue backlog triage, operational mitigation, and partner/cross-functional escalation | scope | 15% | yes | direct | context:meridian:2024:partner-guides |
-| Sustained network connectivity, rapid issue resolution SLA, and reduced customer impact | outcomes | 10% | yes | adjacent_transferable | context:meridian:2023:retry-engine |
-| Financial institution data feeds, banking connectivity, and financial services data partner platforms | domain | 5% | no | gap | None (Industry domain gap) |
-| Fast adaptability across evolving integration codebases, internal tooling, and on-call operational rotation | learning | 5% | no | strong_transferable | context:kinetics:2018:ingestion |
+- **Core responsibilities:** 31.1 / 44.4
+- **Technical requirements:** 19.4 / 27.8
+- **Scope and seniority:** 14.2 / 16.7
+- **Outcomes:** 5.0 / 11.1
+- **Weighted total:** 69.8 / 100
+- **Canonical fit score:** 3.49 / 5
 
-## Fit Summary
-Alex Morgan brings over eight years of deep systems engineering and integration architecture experience, presenting an outstanding 4.65/5.0 match for Plaid's Integrations Operations Engineering team. In their current role as Lead Solutions & Integrations Engineer at Meridian Cloud Systems, Alex oversees 25+ partner REST adapters processing over 45M monthly transactions with 99.99% uptime. While financial institution core protocols (such as OFX or ISO 20022) represent an adjacent industry domain to ramp up on, Alex's proven expertise diagnosing distributed authentication failures, designing resilient webhook retry queues, and packaging reproducible test cases for partner engineering teams directly addresses Plaid's core IOE mission.
+### Requirement Scoring
+| ID | Requirement | Category | Weight | Material | Classification | Evidence | Blocker |
+| --- | --- | --- | ---: | --- | --- | --- | --- |
+| req:1 | Investigate and resolve the highest-impact integration issues by writing maintainable, tested code and deploying it to production, then monitor for regression or degradation after your changes ship. | core | 44.44% | yes | strong_transferable | context:meridian:2022:uptime-debug |  |
+| req:2 | Prioritize by customer impact. The team runs a business-value-based prioritization model that automatically scores and ranks incoming issues by their impact on Plaid's clients and users. You'll understand how that prioritization works, be able to dig in and scope an individual issue's impact more granularly when needed (which clients, users, and items are affected), and help improve the prioritization model over time. | outcomes | 11.11% | yes | adjacent_transferable | context:meridian:2023:sql-scoping |  |
+| req:3 | Escalate to and work directly with Data Partners when the source of the issue is with the financial institution or platform by diagnosing, packaging a clear reproducible case, and driving the issue to resolution, oftentimes working alongside our internal Data Partner Relationships (DPR) team. | scope | 8.33% | yes | strong_transferable | context:meridian:2024:partner-guides |  |
+| req:4 | Apply mitigation techniques to keep integration traffic flowing, spanning internal tooling and configuration changes and external outreach. | technical | 13.89% | yes | strong_transferable | context:meridian:2023:retry-engine |  |
+| req:5 | Give and receive code review, acting as owners of the integrations codebase. | technical | 13.89% | yes | strong_transferable | context:meridian:2024:mentorship-rfcs |  |
+| req:6 | Handle escalations from other internal teams with appropriate prioritization, and provide expert insight into how Plaid integrations work. | scope | 8.34% | yes | direct | context:meridian:2024:partner-guides |  |
+
+## Notes
+- **Top strength:** Over 8 years of TypeScript, Go, Node.js, and PostgreSQL engineering with direct ownership of external partner REST API adapters, SQL-based incident impact scoping, and a 15-minute integration on-call SLA.
+- **Main gap:** Direct experience with financial-institution data partners and banking connectivity platforms is not present in the record and will be learned on the job.
+- **Recommendation:** Strong fit; proceed with the application highlighting partner API integration adapters, production outage triage, and SQL-driven customer impact prioritization.
 
 ## Direct Matches
-- **Web service and API development, multi-service connectors, TypeScript/Node.js, and SQL data queries:** direct (context:meridian:2021:connectors).
-- **Integrations issue backlog triage, operational mitigation, and partner/cross-functional escalation:** direct (context:meridian:2024:partner-guides).
+- **Handle escalations from other internal teams with appropriate prioritization, and provide expert insight into how Plaid integrations work:** direct.
+
 ## Transferable Evidence
-- **Integration issue investigation, root-cause debugging, and production remediation for web services and APIs:** strong transferable (context:meridian:2022:uptime-debug).
-- **Sustained network connectivity, rapid issue resolution SLA, and reduced customer impact:** adjacent transferable (context:meridian:2023:retry-engine).
-- **Fast adaptability across evolving integration codebases, internal tooling, and on-call operational rotation:** strong transferable (context:kinetics:2018:ingestion).
+- **Investigate and resolve the highest-impact integration issues by writing maintainable, tested code and deploying it to production, then monitor for regression or degradation after your changes ship:** strong transferable.
+- **Prioritize by customer impact. The team runs a business-value-based prioritization model that automatically scores and ranks incoming issues by their impact on Plaid's clients and users. You'll understand how that prioritization works, be able to dig in and scope an individual issue's impact more granularly when needed (which clients, users, and items are affected), and help improve the prioritization model over time:** adjacent transferable.
+- **Escalate to and work directly with Data Partners when the source of the issue is with the financial institution or platform by diagnosing, packaging a clear reproducible case, and driving the issue to resolution, oftentimes working alongside our internal Data Partner Relationships (DPR) team:** strong transferable.
+- **Apply mitigation techniques to keep integration traffic flowing, spanning internal tooling and configuration changes and external outreach:** strong transferable.
+- **Give and receive code review, acting as owners of the integrations codebase:** strong transferable.
+
 ## Important Gaps or Hard Blockers
-- **Financial institution data feeds, banking connectivity, and financial services data partner platforms:** gap (None (Industry domain gap)).
-## Resume Audit
-- **Artifact:** `Alex_Morgan_Plaid_Resume.md`
-- **Review status:** Validated without warnings
-- **Experience bullets:** 12
-- **Mapped public claims:** 12
-- **Evidence references:** 12
-
-## Cover Letter Audit
-- **Artifact:** `cover_letter.md`
-- **Review status:** Validated without warnings
-- **Body paragraphs:** 4
-- **Career-arc stages:** 3
-- **Evidence references:** 8
-
-### Career Arc
-- **prior:** Core REST services and schema normalization at Cascade
-- **prior:** Streaming ingestion microservices and PostgreSQL optimization at Kinetics
-- **current:** Enterprise partner adapters and webhook retry architecture at Meridian
-
-## Overall Application Review
-- **Status:** Validated without warnings
-- **Run:** `f8290bc4751fd0004e71e5eb0b62d419264c85d32516`
-<!-- jobsensei-application-audit:end -->
+- None identified in the calibrated requirement table.
 
 <!-- jobsensei-score-calibration:start -->
 ## Score Calibration
-- **Integration issue investigation, root-cause debugging, and production remediation for web services and APIs:** direct -> strong transferable. Evidence coverage or scope supports at most strong transferable.
-- **Sustained network connectivity, rapid issue resolution SLA, and reduced customer impact:** strong transferable -> adjacent transferable. Evidence coverage or scope supports at most adjacent transferable.
-- **Fast adaptability across evolving integration codebases, internal tooling, and on-call operational rotation:** direct -> strong transferable. Evidence coverage or scope supports at most strong transferable.
+- **Investigate and resolve the highest-impact integration issues by writing maintainable, tested code and deploying it to production, then monitor for regression or degradation after your changes ship:** direct -> strong transferable. Evidence coverage or scope supports at most strong transferable.
+- **Prioritize by customer impact. The team runs a business-value-based prioritization model that automatically scores and ranks incoming issues by their impact on Plaid's clients and users. You'll understand how that prioritization works, be able to dig in and scope an individual issue's impact more granularly when needed (which clients, users, and items are affected), and help improve the prioritization model over time:** direct -> adjacent transferable. Evidence coverage or scope supports at most adjacent transferable.
+- **Apply mitigation techniques to keep integration traffic flowing, spanning internal tooling and configuration changes and external outreach:** direct -> strong transferable. Evidence coverage or scope supports at most strong transferable.
 <!-- jobsensei-score-calibration:end -->
 
 <!-- jobsensei-application-audit:start -->
 ## Resume Audit
 - **Artifact:** `Alex_Morgan_Plaid_Resume.md`
-- **Review status:** Review findings recorded
+- **Review status:** Passed
 - **Experience bullets:** 12
 - **Current-employer bullets:** 5
-- **Experience words:** 226
-- **Average bullet length:** 18.8 words
-- **Mapped public claims:** 16
-- **Evidence references:** 14
+- **Experience words:** 228
+- **Average bullet length:** 19.0 words
+- **Mapped public claims:** 15
+- **Evidence references:** 11
 
 ### Resume Findings
-- **Warning:** The resume has 12 experience bullets; this run planned 13.
-- **Warning:** The resume has 5 current-employer bullets; this run planned 6.
-- **Warning:** The cited evidence does not substantively overlap the public claim.
-  - **Sentence:** **Architecture & Systems Integration:** High-Throughput RESTful APIs, Webhooks, Event-Driven Architecture, Microservices, Multi-Service Connectors, ETL Pipelines, Data Modeling.
-  - **Source:** `context:meridian:2021:connectors` · `context/structured/meridian.md`; `context:meridian:2023:retry-engine` · `context/structured/meridian.md`
+- No review findings.
 
 ## Cover Letter Audit
 - **Artifact:** `cover_letter.md`
 - **Review status:** Review findings recorded
-- **Word count:** 273
+- **Word count:** 299
 - **Body paragraphs:** 4
-- **Mapped public claims:** 9
-- **Evidence references:** 10
+- **Mapped public claims:** 12
+- **Evidence references:** 9
 - **Career-arc stages:** 3
 
 ### Career Arc
-- **prior:** Architected and scaled TypeScript and Go integration adapters connecting Meridian's core platform to 25+ external partner REST APIs, processing over 45M monthly transactions.
 - **prior:** Engineered core RESTful API services and database connectors supporting customer-facing web and mobile applications.
 - **prior:** Engineered core RESTful API services and database connectors supporting customer-facing web and mobile applications.
+- **prior:** Developed modular backend ingestion microservices in Node.js and TypeScript handling streaming data feeds across diverse third-party APIs.
 
 ### Cover Letter Findings
-- **Warning:** The cited evidence does not substantively overlap the public claim.
-  - **Sentence:** As a lead solutions and integrations engineer, I am writing regarding the Integrations Operations Engineer role at Plaid to help maintain reliable API connectivity and resolve complex integration issues across your partner ecosystem.
-  - **Source:** `context:meridian:2021:connectors` · `context/structured/meridian.md`
+- **Warning:** The cover-letter JSON audit must connect prior work to a documented transition or current stage.
+- **Warning:** A current responsibility requires explicitly ongoing evidence; a completed current-year activity is only recent.
+  - **Sentence:** Today, I lead partner integration reliability and escalation triage, working directly with external engineering leaders and internal teams to diagnose authentication issues, schema drift, and cross-service failures.
+  - **Source:** `context:meridian:2022:uptime-debug` · `context/structured/meridian.md`; `context:meridian:2024:partner-guides` · `context/structured/meridian.md`
 
 ## Overall Application Review
 - **Status:** Generated with review warnings
-- **Run:** `61c7022fd0abe6bd28b94a1d4acc2222b5c251693441f3c8d7951382132ce49e`
-- **Snapshot:** `2484d9bd6a80906ef76141c5aaa5d1f142b19ec6b97e8b3810763f2d06c777e7`
+- **Run:** `237ad04606a8ecc1d2b815fbc17f96f07febaa22b4ba204f7eb06c71bd2ae496`
+- **Snapshot:** `32d62b7314b109da5455dc072b250673b62936d8f85a8dd4874d609acab0aa21`
 
 ### General Findings
 - No review findings.
