@@ -9,7 +9,7 @@ import { listJobFolders } from "./job-folders";
 import { headlessAgy } from "./question-agent";
 import { draftRunning } from "./run-status";
 import { resolveAgyExecutable } from "./terminal";
-import { answerQuestion, refreshQuestions, removeQuestion } from "./profile-questions";
+import { answerQuestion, askMoreQuestions, refreshQuestions, removeQuestion } from "./profile-questions";
 
 /** A minute after the last answer (so several answers go in one Agy call). */
 const FILING_DELAY_MS = 60_000;
@@ -64,5 +64,9 @@ export function registerProfileQuestionsIpc(ctx: FeatureContext): void {
     if (result.queued) fileSoon();
     return result;
   });
-  ipcMain.handle("profile-questions:remove", async (_event, id: unknown) => removeQuestion(ctx.requireWorkspace(), String(id)));
+  ipcMain.handle("profile-questions:remove", async (_event, id: unknown, reason: unknown) => removeQuestion(ctx.requireWorkspace(), String(id), typeof reason === "string" ? reason : null));
+  ipcMain.handle("profile-questions:ask-more", async () => {
+    const workspace = ctx.requireWorkspace();
+    return askMoreQuestions(workspace, await readCandidateProfile(workspace).catch(() => null));
+  });
 }

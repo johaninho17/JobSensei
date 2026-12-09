@@ -1510,7 +1510,10 @@ export interface SenseiApi {
   profileQuestions: {
     get(): Promise<QuestionsView>;
     answer(id: string, answer: string): Promise<{ queued: boolean }>;
-    remove(id: string): Promise<void>;
+    /** Removes a question; a starter question can carry why it was skipped (#120). */
+    remove(id: string, reason?: string): Promise<void>;
+    /** Adds the next batch of starter questions; returns how many (#120). */
+    askMore(): Promise<number>;
     onChanged(callback: () => void): () => void;
   };
   /** Data analysis on the Profile page (#200, electron/data-analysis.ts). */
