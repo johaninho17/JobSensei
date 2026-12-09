@@ -1,3 +1,4 @@
+import { denylistHits } from "../src/shared/denylist";
 import { readFile, stat } from "node:fs/promises";
 import { DEBRIEF_JSON, PREP_JSON, RESEARCH_JSON, debriefAnalysisSchema } from "../src/shared/interview-docs";
 import { isRecordingPath } from "../src/shared/recordings";
@@ -266,6 +267,8 @@ export async function checkInterviewRound(workspacePath: string, jobId: string, 
     if (quoted && file !== "company_research.md") add("warning", "SCRIPTED_ANSWER", file, `Quoted script: “${quoted[1]!.slice(0, 60)}…”. Use short cues instead.`);
     const banned = BANNED_PHRASES.find((phrase) => text.toLowerCase().includes(phrase.toLowerCase()));
     if (banned && file !== "company_research.md") add("warning", "BANNED_PHRASE", file, `Uses the banned phrase “${banned}”.`);
+    // The candidate's never-say rules (#403): an error, like the resume and letter.
+    if (file !== "company_research.md") for (const rule of denylistHits(text, snapshot?.denylistRules)) add("error", "DENYLIST", file, `Breaks never-say rule ${rule.ruleId}: ${rule.safeHandling}`);
   }
 
   // Research must be sourced.
