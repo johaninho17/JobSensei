@@ -26,4 +26,9 @@ describe("never-say rules everywhere (#403)", () => {
   it("tells the interview run to follow the rules (behaviour is tested in interview-check.test.ts)", () => {
     expect(readFileSync(".agents/skills/jobsensei-interview-pipeline/SKILL.md", "utf8")).toMatch(/rules\.denylist/);
   });
+  it("gives motivation answers the candidate's base cover letter (#405)", () => {
+    const question = { id: "q1", label: "Why this role?", wordLimit: null, sentenceLimit: null } as never;
+    const prompt = buildQuestionPrompt({ company: "Acme", title: "Solutions Engineer", questions: [question], evidenceRows: [], styleRules: [], stories: [], phrases: [], baseLetter: ["I moved from code to customers because I like seeing people succeed."] });
+    expect(prompt).toMatch(/## The candidate's own base cover letter[\s\S]*I moved from code to customers/);
+  });
 });

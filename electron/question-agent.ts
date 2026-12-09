@@ -1,3 +1,4 @@
+import { readBaseCoverLetter } from "./base-cover-letter";
 import { denylistHits, denylistPromptLines, type DenylistRule } from "../src/shared/denylist";
 // Answers a job's written application questions with a separate, headless Agy (`agy -p`), in the background: the
 // terminal Agy and the job queue never see it. The app builds one self-contained prompt (questions, the posting, this
@@ -48,7 +49,7 @@ const ROW_RESULT = /\b(?:so (?:the|that|they|their|our)|result\w*|led to|reduc\w
 
 
 type EvidenceRow = { evidenceId: string; claim: string; scope?: string; employer?: string | null; timeline?: string; eligibility?: string };
-export type PromptInput = { company: string | null; title: string | null; questions: ApplicationQuestion[]; evidenceRows: EvidenceRow[]; styleRules: string[]; stories: Story[]; phrases: string[]; /** What the candidate does outside work (#385); empty means personal questions get notes. */ interests?: string; /** The candidate's never-say rules (#403). */ denylist?: DenylistRule[]; posting?: string; coverLetter?: string; /** Why-us questions with a saved answer from another job (#162): question ID → that answer. */ earlier?: Record<string, string> };
+export type PromptInput = { company: string | null; title: string | null; questions: ApplicationQuestion[]; evidenceRows: EvidenceRow[]; styleRules: string[]; stories: Story[]; phrases: string[]; /** What the candidate does outside work (#385); empty means personal questions get notes. */ interests?: string; /** The candidate's never-say rules (#403). */ denylist?: DenylistRule[]; posting?: string; coverLetter?: string; /** The candidate's base cover letter (#405): their own reasons and voice, for motivation questions. */ baseLetter?: string[]; /** Why-us questions with a saved answer from another job (#162): question ID → that answer. */ earlier?: Record<string, string> };
 
 const ANSWER_SCHEMA = JSON.stringify({
   type: "object",
@@ -131,6 +132,7 @@ export function buildQuestionPrompt(input: PromptInput): string {
     "## Evidence rows",
     ...rows,
     ...(stories.length ? ["", "## Stories", ...stories] : []),
+    ...(input.baseLetter?.length ? ["", "## The candidate's own base cover letter (their reasons for this kind of work, in their voice: use these reasons for motivation questions; don't paste whole sentences)", ...input.baseLetter] : []),
     ...(input.coverLetter?.trim() ? ["", "## The cover letter already written for this job (stay consistent with it; don't reuse its sentences)", input.coverLetter.trim()] : []),
     ...(posting ? ["", "## The posting (for motivation questions; don't repeat it back)", POSTING_DATA_RULE, fencePosting(posting)] : []),
     "",
@@ -511,8 +513,10 @@ export class QuestionAgent {
       const snapshot = snapshotRaw ? JSON.parse(snapshotRaw) as EvidenceSnapshot : null;
       const stories = parseStoryBank(storyBank);
       const evidenceRows = context.evidenceRows ?? [];
-      const interests = readStoryFields(await this.profile()).interests;
-      const prompt = buildQuestionPrompt({ interests, company: context.job?.company ?? null, title: context.job?.title ?? null, questions: pending, evidenceRows, styleRules: context.styleRules ?? [], denylist: snapshot?.denylistRules ?? [], stories, phrases: [...parseInterviewVoice(voice).phrases, ...await bankPhrases(paths.workspace)], posting, coverLetter: letterBody(letter), earlier });
+      const profile = await this.profile();
+      const interests = readStoryFields(profile).interests;
+      const baseLetter = (await readBaseCoverLetter(paths.workspace, profile).catch(() => null))?.paragraphs ?? [];
+      const prompt = buildQuestionPrompt({ interests, company: context.job?.company ?? null, title: context.job?.title ?? null, questions: pending, evidenceRows, styleRules: context.styleRules ?? [], denylist: snapshot?.denylistRules ?? [], stories, phrases: [...parseInterviewVoice(voice).phrases, ...await bankPhrases(paths.workspace)], posting, coverLetter: letterBody(letter), baseLetter, earlier });
       const runner = await this.options.runner();
       const reply = await runner(prompt, { conversationId: state.conversationId });
       const evidenceIds = new Set([...evidenceRows.map((row) => row.evidenceId), ...(snapshot?.evidenceRows ?? []).map((row) => row.evidenceId)]);

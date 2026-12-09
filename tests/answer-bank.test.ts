@@ -92,6 +92,18 @@ describe("answer bank in the question agent", () => {
     expect(prompts[2]).toContain("difficult customer");
   });
 
+  it("sends the candidate's base cover letter with the questions (#405)", async () => {
+    const root = await mkdtemp(join(tmpdir(), "sensei-answer-bank-"));
+    await job(root, "northstar-support", "Northstar Labs");
+    await mkdir(join(root, "cover-letters"), { recursive: true });
+    await writeFile(join(root, "cover-letters", "base_cover_letter.md"), "Dear team,\n\nI moved from code to customers because I like seeing the people I work with succeed every week.\n\nSincerely,\nAlex Morgan\n");
+    const prompts: string[] = [];
+    const runner: AgyRunner = async (prompt) => { prompts.push(prompt); return { conversationId: null, response: JSON.stringify({ answers: [{ id: "q:1", decision: "answer", kind: "motivation", text: WHY, notes: [], evidenceIds: [], storyIds: [] }] }) }; };
+    const agent = new QuestionAgent({ workspace: () => root, runner: async () => runner, profile: async () => null });
+    await agent.ask("northstar-support", "Why do you want to work at Northstar Labs?");
+    expect(prompts[0]).toMatch(/base cover letter[\s\S]*I moved from code to customers/);
+  });
+
   it("after the answers file is edited, saves only the answers the edit changed", async () => {
     const root = await mkdtemp(join(tmpdir(), "sensei-answer-bank-"));
     await job(root, "northstar-support", "Northstar Labs");
