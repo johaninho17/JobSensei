@@ -14,7 +14,7 @@ Open the Agy panel and follow the sign-in in Console. If it keeps asking, close 
 
 ## Quota used up
 
-Agy stops until your quota resets. `/usage` shows when. Jobs stay in the queue and continue afterwards.
+Each task has a fallback model in the other quota pool (Gemini, or Claude and GPT), and the app moves to it when a pool runs low. When both are spent, Agy stops until a pool resets; Agy → Actions → Usage shows when. Jobs stay in the queue and continue afterwards.
 
 ## A draft says something that isn't true, or misses something real
 
