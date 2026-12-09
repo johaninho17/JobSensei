@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AGY_TASKS, MODEL_ID, PANEL_TASKS, taskModelsSchema, type TaskModels } from "./agy-models";
 import { FIT_CLASSIFICATION_CREDIT, FIT_GATE } from "./fit-credit";
 
 /**
@@ -39,19 +40,6 @@ export function framingInstruction(stop: FramingStop): string {
   }
 }
 
-export const AGY_EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
-/** A model and effort for one kind of Agy run; null = Agy's own default. Names are checked before they reach a command line. */
-const agyModelChoiceSchema = z.object({
-  model: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$/).nullable().default(null),
-  effort: z.enum(AGY_EFFORTS).nullable().default(null),
-}).prefault({});
-export type AgyModelChoice = z.infer<typeof agyModelChoiceSchema>;
-
-/** Agy's start flags for a model choice (`agy --model`, `--effort`). */
-export function agyModelArgs(choice: AgyModelChoice | null | undefined): string[] {
-  return [...(choice?.model ? ["--model", choice.model] : []), ...(choice?.effort ? ["--effort", choice.effort] : [])];
-}
-
 export const agyBehaviorSchema = z.object({
   /** How far a tailored line may reach past its evidence (#36). */
   framing: z.enum(FRAMING_STOPS).default("framed"),
@@ -84,9 +72,8 @@ export const agyBehaviorSchema = z.object({
     pay: z.number().min(0).max(1).default(0),
     likeInterviewed: z.number().min(0).max(1).default(0.25),
   }).prefault({}),
-  /** Model and effort for the Agy panel (applications, interview prep) and for background runs (job search,
-   * ratings, written answers, filing Today's answers) (#38). Not part of the settings score. */
-  models: z.object({ panel: agyModelChoiceSchema, background: agyModelChoiceSchema }).prefault({}),
+  /** The model each task runs on; null = the default chosen for it in `agy-models.ts` (#110). Not part of the settings score. */
+  taskModels: taskModelsSchema,
   /**
    * Queued jobs share one Agy conversation (#373, corrects #112): on by default, so the conversation continues and is
    * cleared every `CONTINUE_LIMIT` jobs; off, each job after the first starts clean. Not part of the settings score.
@@ -120,9 +107,18 @@ export function effectiveBehavior(saved?: unknown): AgyBehavior {
     },
     linesReworked: CONNECTED.has("lines-reworked") ? chosen.linesReworked : DEFAULT_AGY_BEHAVIOR.linesReworked,
     search: chosen.search,
-    models: chosen.models,
+    taskModels: { ...legacyTaskModels(saved), ...Object.fromEntries(Object.entries(chosen.taskModels).filter(([, model]) => model !== null)) } as TaskModels,
     continueAcrossJobs: chosen.continueAcrossJobs,
   };
+}
+
+/** Profiles saved before #110 held one panel and one background model; each becomes the pick for its tasks. */
+function legacyTaskModels(saved: unknown): TaskModels {
+  const models = (saved as { models?: { panel?: { model?: unknown }; background?: { model?: unknown } } } | null)?.models;
+  const valid = (value: unknown) => (typeof value === "string" && MODEL_ID.test(value) ? value : null);
+  const panel = valid(models?.panel?.model);
+  const background = valid(models?.background?.model);
+  return Object.fromEntries(AGY_TASKS.map((task) => [task, PANEL_TASKS.has(task) ? panel : background])) as TaskModels;
 }
 
 const clamp = (value: number) => Math.min(10, Math.max(0, Math.round(value * 10) / 10));

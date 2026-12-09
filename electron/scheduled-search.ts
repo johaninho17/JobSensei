@@ -55,8 +55,8 @@ export async function runScheduledSearch(deps: {
       existingKeys,
       jobCompanies: companies,
       learned: searchLearning(allJobs),
-      runner: agyPath && agyHome ? headlessAgy({ agyPath, agyHome, cwd: workspace, timeoutSeconds: SEARCH_TIMEOUT_SECONDS, jsonSchema: SEARCH_SCHEMA }) : null,
-      rater: agyPath && agyHome ? headlessAgy({ agyPath, agyHome, cwd: workspace, timeoutSeconds: 240, jsonSchema: RATING_SCHEMA }) : null,
+      runner: agyPath && agyHome ? headlessAgy({ task: "search", agyPath, agyHome, cwd: workspace, timeoutSeconds: SEARCH_TIMEOUT_SECONDS, jsonSchema: SEARCH_SCHEMA }) : null,
+      rater: agyPath && agyHome ? headlessAgy({ task: "ratings", agyPath, agyHome, cwd: workspace, timeoutSeconds: 240, jsonSchema: RATING_SCHEMA }) : null,
       onUpdate: deps.onUpdate,
     });
     // Strong matches are marked for drafts; the app queues them (within the daily cap).
@@ -69,7 +69,7 @@ export async function runScheduledSearch(deps: {
     const filingAgy = pendingAnswers ? resolveAgyExecutable() : null;
     if (filingAgy) {
       const home = agyHome ?? await deps.agyHome().catch(() => null);
-      if (home) await fileAnswers(workspace, headlessAgy({ agyPath: filingAgy, agyHome: home, cwd: workspace, timeoutSeconds: 180, jsonSchema: FILING_SCHEMA }))
+      if (home) await fileAnswers(workspace, headlessAgy({ task: "filing", agyPath: filingAgy, agyHome: home, cwd: workspace, timeoutSeconds: 180, jsonSchema: FILING_SCHEMA }))
         .then((result) => log(`answers filed: ${result.filed.length}, skipped: ${result.skipped.length}`)).catch((error) => log(`answer filing error: ${error instanceof Error ? error.message : String(error)}`));
     }
     if (agyHome) await pruneHeadlessConversations(agyHome).catch(() => undefined);

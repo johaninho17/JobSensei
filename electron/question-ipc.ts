@@ -18,7 +18,7 @@ export function registerQuestionIpc(ctx: FeatureContext): void {
       const workspace = ctx.requireWorkspace();
       // The same app-owned Agy home (and sign-in) as the terminal; prepared here when the terminal hasn't started yet.
       const agyHome = await ctx.agyHomeFor(workspace);
-      return headlessAgy({ agyPath, agyHome, cwd: workspace });
+      return headlessAgy({ task: "answers", agyPath, agyHome, cwd: workspace });
     },
     onUpdate: (jobId, state) => ctx.mainWindow()?.webContents.send("questions:updated", jobId, state),
   });

@@ -256,6 +256,7 @@ const api: SenseiApi = {
     stop: () => ipcRenderer.invoke("terminal:stop"),
     memory: () => ipcRenderer.invoke("agy:memory"),
     models: () => ipcRenderer.invoke("agy:models"),
+    usage: (fresh) => ipcRenderer.invoke("agy:usage", fresh === true),
     deleteMemory: (ids) => ipcRenderer.invoke("agy:delete-memory", ids),
     conversations: () => ipcRenderer.invoke("agy:conversations"),
     openConversation: (id) => ipcRenderer.invoke("agy:open-conversation", id),

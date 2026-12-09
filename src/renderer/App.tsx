@@ -705,7 +705,13 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   function runAgyAction(action: AgyAction) {
     const run = action.run;
     if (run.kind === "job-action") { const found = agyJobActions.find((candidate) => candidate.id === run.actionId); if (found) insertJobPrompt(found); return; }
-    if (run.kind === "prompt" || run.kind === "command") { insertJobPrompt({ prompt: run.text, label: action.label }); return; }
+    if (run.kind === "prompt") { insertJobPrompt({ prompt: run.text, label: action.label }); return; }
+    if (run.call === "new-conversation") {
+      // Cleared in place (#110): the panel stays as it is and the queue counts the next job as the first.
+      void window.sensei.terminal.write("/clear\r").then(() => { jobsInConversation.current = 0; showToast("Started a new conversation. Your files are not touched."); }, (caught) => setError(messageOf(caught, "Couldn't start a new conversation.")));
+      return;
+    }
+    if (run.call === "open-conversations") return;
     if (run.call === "open-recordings") { try { window.sessionStorage.setItem("sensei-interviews-view", "content"); } catch { /* opens on Active */ } showPage("interviews-home"); return; }
     if (run.call === "open-job-search") { showPage("search-home"); return; }
     setError(null);
@@ -1229,7 +1235,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
           }} context={{
             features: { interviews: FEATURES.interviews, contentRefresh: FEATURES.contentRefresh, jobSearch: FEATURES.jobSearch },
             job: agyJob ? { name: [agyJob.company ?? displayJobName(agyJob.name), agyJob.title].filter(Boolean).join(", "), actions: agyJobActions } : null,
-            newRecordings: unreadRecordings, searchRunning: searchStatus.running,
+            newRecordings: unreadRecordings, searchRunning: searchStatus.running, agyBusy: Boolean(busyJobLabel),
           }} />
           : FEATURES.candidates && (currentLocation.kind === "setup-home" || currentLocation.kind === "context-home") ? <ProfilePage key={currentLocation.kind}
             name={candidateProfile?.identity.fullName ?? candidates?.candidates.find((candidate) => candidate.id === candidates.activeId)?.displayName ?? "Candidate"}

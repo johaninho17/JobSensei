@@ -131,7 +131,7 @@ describe("background question answers", () => {
     const fake = join(dir, "agy");
     await writeFile(fake, `#!/bin/sh\necho "{\\"status\\":\\"SUCCESS\\",\\"conversation_id\\":\\"c-9\\",\\"response\\":\\"{\\\\\\"answers\\\\\\":[]}\\",\\"home\\":\\"$HOME\\"}"\n`);
     await chmod(fake, 0o755);
-    const reply = await headlessAgy({ agyPath: fake, agyHome: join(dir, "home"), cwd: dir })("prompt", { conversationId: null });
+    const reply = await headlessAgy({ task: "answers", agyPath: fake, agyHome: join(dir, "home"), cwd: dir })("prompt", { conversationId: null });
     expect(reply).toEqual({ response: "{\"answers\":[]}", conversationId: "c-9" });
   });
 });

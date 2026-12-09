@@ -119,11 +119,11 @@ describe("headless Agy", () => {
   it.skipIf(process.platform === "win32")("ends a run on the wall clock even when timers were paused (sleep)", async () => {
     const folder = await mkdtemp(join(tmpdir(), "sensei-agy-"));
     const fake = join(folder, "agy");
-    await writeFile(fake, "#!/bin/sh\nsleep 30\n");
+    await writeFile(fake, "#!/bin/sh\ncase \"$1\" in models|usage) exit 0;; esac\nsleep 30\n");
     await chmod(fake, 0o755);
     let time = 0;
     // The clock jumps an hour on the first check: the computer slept through Agy's limit.
-    const runner = headlessAgy({ agyPath: fake, agyHome: folder, cwd: folder, timeoutSeconds: 60, clock: () => (time += 3_600_000), checkMs: 50 });
+    const runner = headlessAgy({ task: "search", agyPath: fake, agyHome: folder, cwd: folder, timeoutSeconds: 60, clock: () => (time += 3_600_000), checkMs: 50 });
     const started = Date.now();
     await expect(runner("prompt", { conversationId: null })).rejects.toThrow(/print_timeout/);
     expect(Date.now() - started).toBeLessThan(5_000);

@@ -10,7 +10,8 @@ import { interviewBankSchema, INTERVIEW_BANK_PATH } from "../src/shared/intervie
 import { fencePosting, POSTING_DATA_RULE } from "../src/shared/prompt-fence";
 import { agyCompactEnv, recordHeadlessConversation } from "./agy-home";
 import { readCandidateProfile } from "./candidate-profile";
-import { agyModelArgs, effectiveBehavior } from "../src/shared/agy-behavior";
+import { isQuotaError, modelFlag, type AgyTask, type ModelPick } from "../src/shared/agy-models";
+import { markSpent, pickModel, recordUsage, type UsageRow } from "./agy-usage";
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
@@ -250,14 +251,38 @@ export type AgyRunner = (prompt: string, options: { conversationId: string | nul
 /** How often the wall-clock deadline is checked. Timers pause while the computer sleeps; the clock doesn't. */
 const DEADLINE_CHECK_MS = 15_000;
 
-export function headlessAgy(options: { agyPath: string; agyHome: string; cwd: string; timeoutSeconds?: number; jsonSchema?: string; clock?: () => number; checkMs?: number }): AgyRunner {
+export function headlessAgy(options: { agyPath: string; agyHome: string; cwd: string; task: AgyTask; timeoutSeconds?: number; jsonSchema?: string; clock?: () => number; checkMs?: number }): AgyRunner {
   const clock = options.clock ?? Date.now;
   return async (prompt, context) => {
-    // Background runs use the model and effort chosen in Agy → Behavior (#38); the workspace's profile is read per run.
-    const modelArgs = agyModelArgs(effectiveBehavior((await readCandidateProfile(options.cwd).catch(() => null))?.preferences.agy).models.background);
-    return runHeadless(prompt, context, modelArgs);
+    // Each task runs its own model (#110): the user's pick or the chosen default, moved to the fallback when the
+    // model isn't on the account or its quota pool is low. A run that reports a spent pool is retried once there.
+    const context_ = { workspace: options.cwd, agyPath: options.agyPath, agyHome: options.agyHome };
+    let pick = await pickModel(options.task, context_);
+    for (let attempt = 0; ; attempt += 1) {
+      const started = clock();
+      try {
+        const result = await runHeadless(prompt, context, modelFlag(pick.model));
+        await recordUsage(options.cwd, usageRow(pick, "ok", result.usage, result.seconds ?? (clock() - started) / 1000)).catch(() => undefined);
+        return { response: result.response, conversationId: result.conversationId };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        const quota = isQuotaError(message);
+        await recordUsage(options.cwd, usageRow(pick, quota ? "quota" : "failed", null, (clock() - started) / 1000)).catch(() => undefined);
+        if (!quota || attempt > 0 || !pick.model) throw error;
+        markSpent(options.agyHome, pick.model);
+        const next = await pickModel(options.task, context_);
+        if (next.model === pick.model) throw error;
+        pick = next;
+      }
+    }
   };
-  function runHeadless(prompt: string, { conversationId }: { conversationId: string | null }, modelArgs: string[]): Promise<{ response: string; conversationId: string | null }> {
+  function usageRow(pick: ModelPick, status: UsageRow["status"], usage: HeadlessUsage | null, seconds: number): UsageRow {
+    return {
+      at: new Date(clock()).toISOString(), task: options.task, model: pick.model, source: pick.source, status, seconds: Math.round(seconds * 10) / 10,
+      inputTokens: usage?.input_tokens ?? null, outputTokens: usage?.output_tokens ?? null, thinkingTokens: usage?.thinking_tokens ?? null, totalTokens: usage?.total_tokens ?? null,
+    };
+  }
+  function runHeadless(prompt: string, { conversationId }: { conversationId: string | null }, modelArgs: string[]): Promise<{ response: string; conversationId: string | null; usage: HeadlessUsage | null; seconds: number | null }> {
   return new Promise((resolve, reject) => {
     const args = ["--sandbox", "-p", prompt, ...modelArgs, "--output-format", "json", "--json-schema", options.jsonSchema ?? ANSWER_SCHEMA, "--print-timeout", `${options.timeoutSeconds ?? 240}s`, ...(conversationId ? ["--conversation", conversationId] : [])];
     const child = spawn(options.agyPath, args, { cwd: options.cwd, env: { ...process.env, ...agyCompactEnv(), HOME: options.agyHome, ...(process.platform === "win32" ? { USERPROFILE: options.agyHome } : {}) }, stdio: ["ignore", "pipe", "pipe"] });
@@ -281,19 +306,22 @@ export function headlessAgy(options: { agyPath: string; agyHome: string; cwd: st
     child.on("close", (code) => {
       clearInterval(watch);
       if (timedOut) return;
-      try {
-        const result = JSON.parse(stdout) as { status?: string; response?: string; conversation_id?: string; error?: string };
-        if (result.status && result.status !== "SUCCESS") throw new Error(result.error ?? `Agy finished with ${result.status}.`);
-        // Conversations the app starts are recorded so old ones can be cleaned up (never the terminal's own).
-        if (result.conversation_id) void recordHeadlessConversation(options.agyHome, result.conversation_id).catch(() => undefined);
-        resolve({ response: result.response ?? "", conversationId: result.conversation_id ?? null });
-      } catch {
+      let result: { status?: string; response?: string; conversation_id?: string; error?: string; usage?: HeadlessUsage; duration_seconds?: number };
+      try { result = JSON.parse(stdout); } catch {
         reject(new Error((stderr.trim().split("\n").pop() || `Agy exited with code ${code}.`).slice(0, 300)));
+        return;
       }
+      if (result.status && result.status !== "SUCCESS") { reject(new Error(result.error ?? `Agy finished with ${result.status}.`)); return; }
+      // Conversations the app starts are recorded so old ones can be cleaned up (never the terminal's own).
+      if (result.conversation_id) void recordHeadlessConversation(options.agyHome, result.conversation_id).catch(() => undefined);
+      resolve({ response: result.response ?? "", conversationId: result.conversation_id ?? null, usage: result.usage ?? null, seconds: typeof result.duration_seconds === "number" ? result.duration_seconds : null });
     });
   });
 }
 }
+
+/** Token counts in Agy's JSON reply. */
+type HeadlessUsage = { input_tokens?: number; output_tokens?: number; thinking_tokens?: number; cache_read_tokens?: number; total_tokens?: number };
 
 const read = (path: string) => readTextFile(path).catch(() => "");
 
