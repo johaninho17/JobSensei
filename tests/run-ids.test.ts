@@ -17,7 +17,7 @@ async function workspace(): Promise<string> {
   await Promise.all([
     writeFile(join(root, "resumes", "base.md"), `# **ALEX MORGAN**\nalex@example.com\n\n## **SKILLS**\n**Engineering:** TypeScript\n\n## **PROFESSIONAL EXPERIENCE**\n### **Northstar Labs**\n*Solutions Engineer* | *2024 - Present*\n${bullets.map((bullet) => `- ${bullet}`).join("\n")}\n\n## **EDUCATION**\n### **Example University**\nBachelor of Science\n`),
     writeFile(join(root, "context", "denylist.md"), "# Career Claim Denylist\n"),
-    writeFile(join(root, "context", "structured", "work.md"), `# Work\n\n- source_role: direct project notes\n- confidence: high\n\n| Evidence ID | Year | Project | Explicit claim | Scope note | Source locator | Confidence | Public use |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| context:work:api | 2025 | Northstar Labs | Configured and tested API integrations for customer workflows. | Configuration and testing scope. | Notes | high | eligible |\n`),
+    writeFile(join(root, "context", "structured", "work.md"), `# Work\n\n- source_role: direct project notes\n- confidence: high\n\n| Evidence ID | Year | Project | Explicit claim | Scope note | Source locator | Confidence | Public use |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| context:work:api | 2025 | Northstar Labs | Configured and tested API integrations for customer workflows. | Configuration and testing scope. | Notes | high | eligible |\n| context:work:docs | 2025 | Northstar Labs | Wrote setup guides for customer integrations. | Documentation scope. | Notes | high | eligible |\n`),
     writeFile(join(root, "profile", "candidate.json"), JSON.stringify({ schemaVersion: 1, identity: { fullName: "Alex Morgan", artifactPrefix: "Alex_Morgan" }, sources: { baseResumePath: "resumes/base.md" }, career: {}, preferences: { resume: {}, coverLetter: {} }, truth: {}, updatedAt: "2026-11-10T00:00:00.000Z" })),
     writeFile(join(root, "jobs", "sample-role", "job.json"), JSON.stringify({ company: "Sample", title: "Engineer" })),
     writeFile(join(root, "jobs", "sample-role", "original_jd.txt"), "Sample needs API integration and customer workflow experience."),
@@ -26,12 +26,13 @@ async function workspace(): Promise<string> {
   return root;
 }
 
-const agy = { requirements: [{ id: "req:1", category: "core", classification: "direct", evidenceId: null, blocker: false }], topStrength: null, mainGap: null, recommendation: null };
+const agy = { requirements: [{ id: "req:1", category: "core", classification: "direct", evidenceId: null, blocker: false }, { id: "req:2", category: "technical", classification: "gap", evidenceId: null, blocker: false }], topStrength: null, mainGap: null, recommendation: null };
 
 async function writeBundle(root: string, ids: Record<string, string>): Promise<void> {
   await writeFile(join(root, "jobs", "sample-role", ".sensei", "application_bundle.json"), JSON.stringify({
     schemaVersion: 1, ...ids, evaluation: agy,
     resume: { skillsLines: [{ text: "**Engineering:** TypeScript", evidenceIds: [] }], employers: [{ name: "Northstar Labs", bullets: Array.from({ length: 10 }, (_, index) => ({ text: `Configured and tested API integration workflow ${index + 1}.`, evidenceIds: ["context:work:api"] })) }] },
+    coverLetter: { date: "November 10, 2026", recipientLines: ["Hiring Manager", "Sample"], salutation: "Dear Hiring Manager,", bodyParagraphs: [{ sentences: [{ text: "I configured and tested API integrations for customer workflows.", evidenceIds: ["context:work:api"] }, { text: "I wrote the setup guides customers used for those integrations.", evidenceIds: ["context:work:docs"] }] }, { sentences: [{ text: "Thank you for your consideration.", evidenceIds: [] }] }], closing: "Sincerely," },
     excludedClaims: [], warnings: [],
   }));
 }
@@ -50,7 +51,19 @@ describe("the app stamps the run IDs (#375)", () => {
       await writeBundle(root, ids);
       const report = await finalizeApplication(root, "sample-role", false);
       expect(report.issues.map((issue) => issue.message).join(" ")).not.toContain("pinned");
+      expect(report.status).not.toBe("not_ready");
     }
+  });
+
+  it("finalizing a passed run again keeps its result (#377)", async () => {
+    const root = await workspace();
+    await createEvidenceSnapshot(root, "sample-role");
+    await writeBundle(root, {});
+    const first = await finalizeApplication(root, "sample-role", true);
+    expect(first.status).toBe("passed");
+    const second = await finalizeApplication(root, "sample-role", true);
+    expect(second.issues.map((issue) => issue.code)).not.toContain("VALIDATION_BUDGET_EXHAUSTED");
+    expect(second.status).toBe(first.status);
   });
 
   it("Agy is never asked to copy the IDs", () => {
