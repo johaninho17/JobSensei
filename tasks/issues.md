@@ -7,7 +7,7 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | # | Issue | Features | Blocked |
 |---|---|---|---|
 | #120 | Questions for new users: Ask me 10, fewer as coverage fills | FEAT-007 |  |
-| #373 | Queued jobs continue one Agy conversation by default | FEAT-006 |  |
+| #375 | The app fills in the run IDs on Agy's bundle | FEAT-003 |  |
 
 ## P2
 

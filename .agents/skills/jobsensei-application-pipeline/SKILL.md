@@ -74,14 +74,11 @@ If `requirements` is empty, write six entries of your own, one per category, wit
 
 ## Single Bundle Contract
 
-Write `jobs/<job-id>/.sensei/application_bundle.json` only. Put exact evidence IDs beside each generated claim so the finalizer can derive the legacy draft and evidence map without another model pass.
+Write `jobs/<job-id>/.sensei/application_bundle.json` only. Put exact evidence IDs beside each generated claim so the finalizer can derive the legacy draft and evidence map without another model pass. Leave out run, snapshot, and baseline IDs: the app fills them in.
 
 ```json
 {
   "schemaVersion": 1,
-  "applicationRunId": "<application_run.runId>",
-  "evidenceSnapshotId": "<application_context.snapshotId>",
-  "canonicalBaselineId": "<application_context.resumeTemplate.baselineId>",
   "evaluation": { "requirements": [ ... ], "topStrength": null, "mainGap": null, "recommendation": null },
   "resume": {
     "skillsLines": [
