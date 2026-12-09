@@ -46,6 +46,9 @@ import { featuresFor } from "../src/shared/edition";
 import { effectiveBehavior, framingInstruction, settingScore } from "../src/shared/agy-behavior";
 import { countCareerFiles, coverLetterPlanFor } from "../src/shared/cover-letter-policy";
 import { buildAgyInputs } from "./agy-inputs";
+import { readBaseCoverLetter } from "./base-cover-letter";
+import { parseInterviewVoice, parseStoryBank } from "../src/shared/story-bank";
+import { interviewBankSchema, INTERVIEW_BANK_PATH } from "../src/shared/interview-bank";
 
 const MANIFEST_PATH = ".sensei/active-context.json";
 const DENYLIST_PATH = "context/denylist.md";
@@ -487,10 +490,18 @@ export const BANNED_PHRASES: readonly string[] = [
   "In today's fast-paced",
 ];
 
+/** What the candidate already wrote or said, for the letter (#383): their base letter and interview banks. */
+export interface CoverLetterSources {
+  baseLetter?: string[];
+  stories?: { id: string; title: string; cues: string[]; evidenceIds: string[] }[];
+  spokenPhrases?: string[];
+}
+
 export function buildCoverLetterBrief(
   jobDescription: string,
   canonicalJob?: { title?: string | null; company?: string | null } | null,
   profile?: CandidateProfile | null,
+  sources: CoverLetterSources = {},
 ): ApplicationContext["coverLetterBrief"] {
   const metadata = parseJobDescriptionMetadata(jobDescription);
   const company = metadata.company ?? canonicalJob?.company ?? null;
@@ -518,9 +529,20 @@ export function buildCoverLetterBrief(
     : [
       opening,
       "Paragraph 2 (career story, 3-4 sentences): the heart of the letter. Where the candidate started, the move they made and why (use their own career story and turning points), and where they are heading. A person's path, told plainly; not a list of jobs.",
-      "Paragraph 3 (how they work now, 2-3 sentences): their current role in broad terms (what they are responsible for and who they work with) and how they operate when things get hard (their working style), with one concrete detail woven in: a kind of customer, a tool, or a result the evidence states. Never a narrated scene: no paragraph that tells a story such as 'When a partner was unsure…' or 'At <employer>, I ran discovery with…'.",
+      "Paragraph 3 (how they work now, 2-3 sentences): their current role in broad terms (what they are responsible for and who they work with) and how they operate when things get hard (their working style), with one concrete detail woven in: a kind of customer or problem, or a result the evidence states (never a tool or technology). Never a narrated scene: no paragraph that tells a story such as 'When a partner was unsure…' or 'At <employer>, I ran discovery with…'.",
       close,
     ];
+  const stories = (sources.stories ?? []).slice(0, 8);
+  const spokenPhrases = [...new Set(sources.spokenPhrases ?? [])].slice(0, 12);
+  const baseLetter = sources.baseLetter?.length ? sources.baseLetter : null;
+  // A base letter is the template (#383): the letter keeps its paragraphs and wording and changes surgically.
+  const letterStructure = baseLetter
+    ? [
+      `Start from baseLetter, the candidate's own letter (${baseLetter.length} body paragraphs): keep its paragraphs, their order, their length, and its wording. Copy unchanged sentences word for word with no evidenceIds.`,
+      `Change the opening so it names ${roleLabel} at ${companyLabel}, and change two or three other sentences (no more) so the part of the candidate's story that fits this role comes forward. Each changed sentence cites its evidenceIds, from at least two different rows in all.`,
+      "Never add a paragraph, a list of skills, or anything about the company's business.",
+    ]
+    : structure;
   return {
     targetWordMin: length.min,
     targetWordMax: length.max,
@@ -528,19 +550,24 @@ export function buildCoverLetterBrief(
     company,
     role,
     focus,
-    structure,
+    structure: letterStructure,
+    ...(baseLetter ? { baseLetter } : {}),
+    ...(stories.length ? { stories } : {}),
+    ...(spokenPhrases.length ? { spokenPhrases } : {}),
     introContract: [
       focus === "examples"
         ? "The letter is about the candidate: their career direction, why they made their key moves, and how they operate. The job description only decides which real examples to pick."
         : "The letter is about the candidate as a person: their career story, why they made their key moves, and how they work. The job description only decides which parts of that story to bring forward.",
       `Never explain ${companyLabel}'s business, market, industry, or the role's responsibilities back to the reader.`,
       "Write in the candidate's voice from styleRules: warm, plain-spoken, confident without hype.",
+      ...(stories.length ? ["stories are the candidate's own interview stories (their story bank): tell the career story and how they work through these, citing each story's evidenceIds, before reaching for other evidence rows."] : []),
+      ...(spokenPhrases.length ? ["spokenPhrases are words the candidate actually says in interviews; use one or two where they fit naturally, never all of them."] : []),
     ],
     requiredElements: [
       "First-person throughout; most sentences start from I/my or the candidate's work.",
       "Concrete details come from evidenceRows and the candidate's own story lines; framing may be confident but every claim must be defensible in an interview.",
       "Never name clients or partners; describe them by industry instead (e.g. 'a global professional-services firm', 'a biotech research company'). Naming the industry is fine.",
-      "No mini-resume tool inventories and no lists of matching requirements.",
+      "Name no tools, products, programming languages, or platforms, and list no matching requirements: the resume carries those. The letter tells who the candidate is.",
       "Use common spoken words; avoid AI filler (delve, leverage, tapestry, realm, pivotal, rule-of-three corporate lists).",
     ],
     prohibitedPatterns: [
@@ -548,6 +575,28 @@ export function buildCoverLetterBrief(
       ...(company ? [`As ${company}`, `${company}'s mission`, `${company}’s mission`] : []),
       ...confidentialNames,
     ],
+  };
+}
+
+/**
+ * What the candidate already wrote or said, for the letter (#383): their base cover letter, their story bank (each
+ * story keeps only evidence IDs the snapshot has, so the letter can cite them), and the phrases they use in interviews.
+ */
+async function coverLetterSources(workspace: string, profile: CandidateProfile | null, snapshot: EvidenceSnapshot): Promise<CoverLetterSources> {
+  const read = (path: string) => readFile(assertInsideWorkspace(workspace, join(workspace, path)), "utf8").catch(() => "");
+  const [base, storyText, voiceText, bankRaw] = await Promise.all([
+    readBaseCoverLetter(workspace, profile), read("profile/story_bank.md"), read("profile/interview_voice.md"),
+    read(INTERVIEW_BANK_PATH).then((text) => (text ? JSON.parse(text) : null)).catch(() => null),
+  ]);
+  const known = new Set(snapshot.evidenceRows.map((row) => row.evidenceId));
+  const stories = parseStoryBank(storyText)
+    .map((story) => ({ id: story.id, title: story.title, cues: story.cues, evidenceIds: story.evidenceIds.filter((id) => known.has(id)) }))
+    .filter((story) => story.evidenceIds.length);
+  const bank = interviewBankSchema.safeParse(bankRaw).data;
+  return {
+    baseLetter: base?.paragraphs,
+    stories,
+    spokenPhrases: [...parseInterviewVoice(voiceText).phrases, ...(bank?.keepSaying.map((point) => point.text) ?? [])],
   };
 }
 
@@ -1083,7 +1132,7 @@ export async function createEvidenceSnapshot(workspacePath: string, jobId: strin
       styleRules: compactStyleRules(stylePolicy, candidateProfile),
       resumePlan,
       provenLines: provenLines.map(({ text, evidenceIds, employer }) => ({ text, evidenceIds, employer })),
-      ...(snapshot.coverLetterPlan?.write === false ? {} : { coverLetterBrief: buildCoverLetterBrief(jobDescriptionText, canonicalJob, candidateProfile) }),
+      ...(snapshot.coverLetterPlan?.write === false ? {} : { coverLetterBrief: buildCoverLetterBrief(jobDescriptionText, canonicalJob, candidateProfile, await coverLetterSources(workspace, candidateProfile, snapshot)) }),
       inputs: await buildAgyInputs(workspace, candidateProfile),
       instructions: [
         "Use only evidenceRows for candidate facts; preserve employer, timeline, scope, eligibility, and classification ceilings.",

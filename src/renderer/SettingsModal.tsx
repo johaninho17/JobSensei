@@ -50,6 +50,9 @@ export function SettingsModal({
   const [letterFocus, setLetterFocus] = useState<"career-story" | "examples">("career-story");
   const [letterMin, setLetterMin] = useState(200);
   const [letterMax, setLetterMax] = useState(280);
+  // The base cover letter (#383): a file in cover-letters/, "none", or "" for a file named like a base letter.
+  const [baseLetter, setBaseLetter] = useState("");
+  const [letterFiles, setLetterFiles] = useState<string[]>([]);
   const [workingStyle, setWorkingStyle] = useState("");
   const [personalValues, setPersonalValues] = useState("");
   const [transitionSummary, setTransitionSummary] = useState("");
@@ -107,6 +110,8 @@ export function SettingsModal({
       setLetterFocus(profile.preferences.coverLetter?.focus ?? "career-story");
       setLetterMin(profile.preferences.coverLetter?.length?.min ?? 200);
       setLetterMax(profile.preferences.coverLetter?.length?.max ?? 280);
+      setBaseLetter(profile.preferences.coverLetter?.baseLetter ?? "");
+      void window.sensei.profile.letterFiles().then(setLetterFiles).catch(() => setLetterFiles([]));
       setWorkingStyle(story.workingStyle);
       setPersonalValues(story.personalValues);
       setTransitionSummary(story.transitionSummary);
@@ -151,6 +156,7 @@ export function SettingsModal({
           ...profile.preferences.coverLetter,
           focus: letterFocus,
           length: { min: Math.min(letterMin, letterMax - 20), max: Math.max(letterMax, letterMin + 20) },
+          baseLetter: baseLetter || null,
           narrativePillars: storyUpdate({ transitionSummary, turningPoints, workingStyle, personalValues }).narrativePillars,
         },
       });
@@ -475,6 +481,13 @@ export function SettingsModal({
                   <label>Shortest (words)<input type="number" min={80} max={800} step={10} value={letterMin} onChange={(e) => setLetterMin(Number(e.target.value) || 200)} /></label>
                   <label>Longest (words)<input type="number" min={100} max={900} step={10} value={letterMax} onChange={(e) => setLetterMax(Number(e.target.value) || 280)} /></label>
                 </div>
+                <label className="settings-inline-fields">Base cover letter
+                  <select value={baseLetter} onChange={(e) => setBaseLetter(e.target.value)}>
+                    <option value="">A file named like a base cover letter</option>
+                    <option value="none">None</option>
+                    {letterFiles.map((path) => <option key={path} value={path}>{path.split("/").pop()}</option>)}
+                  </select>
+                </label>
               </div>
 
               <div className="settings-group">

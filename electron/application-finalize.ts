@@ -163,6 +163,7 @@ function materializeBundle(
   artifactPrefix: string,
   company: string | null | undefined,
   summaryEditable = false,
+  baseLetter: string[] = [],
 ): { draft: ApplicationDraft; evidence: ApplicationEvidence; evaluationMarkdown: string } {
   // A tailored summary is used only when the base resume has one and the user turned summary tailoring on.
   const summary = summaryEditable ? bundle.resume.summary : undefined;
@@ -213,7 +214,12 @@ function materializeBundle(
   }
   const coverItems = letter ? letter.bodyParagraphs.flatMap((paragraph) => paragraph.sentences) : [];
   // Letter sentences retell real work in the candidate voice: framed, never a new fact (ledger T4).
+  // Sentences copied from the candidate's base letter (#383) are their own approved wording, like base-resume bullets.
+  const baseSentences = new Set(baseLetter.flatMap((paragraph) => paragraph.split(/(?<=[.!?])\s+/)).map(normalizeText));
   const coverClaims = coverItems.map((item) => {
+    if (!item.evidenceIds.length && baseSentences.has(normalizeText(item.text))) {
+      return { publicText: item.text, claimType: "baseline" as const, evidenceIds: [] as string[], sourcePaths: [] as string[], timeline: null as ReturnType<typeof timeline>, ownership: "baseline" };
+    }
     const mapping = claim(item);
     return mapping.claimType === "candidate" ? { ...mapping, claimType: "framed" as const } : mapping;
   });
@@ -352,7 +358,7 @@ async function finalizeApplicationUnchecked(workspacePath: string, jobId: string
   const expandedBundle = bundle ? pruneBundleSkills(expandBundleBaselines(bundle, snapshot.canonicalResume, applicationContext), snapshot) : null;
   const summaryEditable = summaryIsEditable(snapshot.canonicalResume, candidateProfile, (await recruiterDefaultsFor(workspace))?.tailorSummary ?? false);
   const generated = expandedBundle
-    ? materializeBundle(expandedBundle, snapshot, candidateProfile?.identity.artifactPrefix ?? "Candidate", jobCompany, summaryEditable)
+    ? materializeBundle(expandedBundle, snapshot, candidateProfile?.identity.artifactPrefix ?? "Candidate", jobCompany, summaryEditable, applicationContext?.coverLetterBrief?.baseLetter)
     : null;
   const [draft, evidence] = generated
     ? [generated.draft, generated.evidence]

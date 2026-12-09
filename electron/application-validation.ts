@@ -720,6 +720,17 @@ function validateVisibleArtifacts(loaded: LoadedApplication, issues: ValidationI
         "warning",
       ));
     }
+    const tools = lettersTools(loaded.coverMarkdown, loaded.snapshot?.canonicalResume?.originalSkillsLines ?? []);
+    if (tools.length >= 2) {
+      issues.push(issue(
+        "COVER_LETTER_TECHNICAL",
+        "cover_letter.md",
+        "bodyParagraphs",
+        `The letter names tools from the resume's skills (${tools.slice(0, 4).join(", ")}).`,
+        "The resume carries the tools. Tell who the candidate is: their path, why they moved, and how they work.",
+        "warning",
+      ));
+    }
     const firstParagraph = coverLetterBodyParagraphs(loaded.coverMarkdown)[0] ?? "";
     const brief = loaded.applicationContext?.coverLetterBrief;
     const namesCandidate = /\b(?:I|my)\b/i.test(firstParagraph);
@@ -1057,4 +1068,17 @@ async function readOptionalText(path: string): Promise<string | null> {
 
 async function readOptionalJson<T>(path: string, schema: { parse(value: unknown): T }): Promise<T | null> {
   return readTextFile(path).then((value) => schema.parse(JSON.parse(value))).catch(() => null);
+}
+
+/**
+ * Tools, languages, and platforms from the candidate's own skills lines that the letter names (#383). Read from the
+ * base resume, so it works for any field: a nurse's "Epic" and an engineer's "Python" are both tools here.
+ */
+export function lettersTools(letter: string, skillsLines: string[]): string[] {
+  const body = coverLetterBodyParagraphs(letter).join(" ");
+  const items = skillsLines.flatMap((line) => line.replace(/[*_`]/g, "").split(":").slice(1).join(":").split(/[,;|•]/))
+    .map((item) => item.replace(/\(.*?\)/g, "").trim())
+    .filter((item) => item.length >= 2 && item.split(/\s+/).length <= 3);
+  const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return [...new Set(items.filter((item) => new RegExp(`(?<![\\w-])${escape(item)}(?![\\w-])`, /^[A-Z0-9]{2,}$/.test(item) ? "" : "i").test(body)))];
 }

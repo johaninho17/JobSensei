@@ -145,6 +145,7 @@ const api: SenseiApi = {
     saveVoice: (text) => ipcRenderer.invoke("profile:save-voice", text),
     updateDetails: (details) => ipcRenderer.invoke("profile:update-details", details),
     preview: () => ipcRenderer.invoke("profile:preview"),
+    letterFiles: () => ipcRenderer.invoke("profile:letter-files"),
   },
   bulletBank: {
     get: () => ipcRenderer.invoke("bullet-bank:get"),

@@ -14,7 +14,7 @@ describe("Agy's sources (#381)", () => {
     const inputs = await buildAgyInputs(root, null);
     expect(inputs.sources.map((source) => source.key)).toEqual([...AGY_INPUT_KEYS]);
     expect(inputs.sources.every((source) => source.status === "empty" && source.count === 0)).toBe(true);
-    expect(agyInputLine(inputs.sources[6])).toBe("Story bank: empty");
+    expect(agyInputLine(inputs.sources.find((source) => source.key === "storyBank")!)).toBe("Story bank: empty");
   });
 
   it("counts what is there, with the same keys and order", async () => {

@@ -7,7 +7,7 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | # | Issue | Features | Blocked |
 |---|---|---|---|
 | #120 | Questions for new users: Ask me 10, fewer as coverage fills | FEAT-007 |  |
-| #381 | Agy's sources in one list: present with a count, or empty | FEAT-003 |  |
+| #383 | Letters start from the candidate: base cover letter, story bank, interview voice; no tools | FEAT-003 |  |
 
 ## P2
 

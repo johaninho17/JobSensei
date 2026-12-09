@@ -1,0 +1,77 @@
+// Letters start from what the candidate already wrote and said (#383): their base letter, their story bank, and the
+// phrases they use in interviews; letters stay about the person, never the tools. Fictional candidate (Alex Morgan).
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { readBaseCoverLetter } from "../electron/base-cover-letter";
+import { createEvidenceSnapshot, buildCoverLetterBrief } from "../electron/evidence-snapshot";
+import { lettersTools } from "../electron/application-validation";
+import { baseLetterParagraphs, pickBaseLetter } from "../src/shared/base-cover-letter";
+import { workspace } from "./fixtures/sample-workspace";
+
+const LETTER = `December 1, 2026
+
+Dear Hiring Manager,
+
+I started out writing code for small teams and found that the part I loved most was the conversation with the people using it.
+
+Over five years I moved from building features to helping customers get them working, and I have stayed close to both sides since then.
+
+Thank you for your time; I would welcome a conversation.
+
+Sincerely,
+Alex Morgan`;
+
+describe("the base cover letter (#383)", () => {
+  it("reads only the body paragraphs", () => {
+    const paragraphs = baseLetterParagraphs(LETTER);
+    expect(paragraphs).toHaveLength(2);
+    expect(paragraphs[0]).toMatch(/^I started out writing code/);
+  });
+
+  it("uses the candidate's pick, else a file named like a base letter, text first", () => {
+    const files = ["cover-letters/Alex_Base_Cover_Letter.pdf", "cover-letters/base_cover_letter.md", "cover-letters/old.txt"];
+    expect(pickBaseLetter(null, files)).toBe("cover-letters/base_cover_letter.md");
+    expect(pickBaseLetter("cover-letters/old.txt", files)).toBe("cover-letters/old.txt");
+    expect(pickBaseLetter(null, ["cover-letters/old.txt"])).toBeNull();
+  });
+
+  it("makes the base letter the template, and a candidate without one keeps the default structure", () => {
+    const withBase = buildCoverLetterBrief("Build integrations.", { title: "Solutions Engineer", company: "Acme" }, null, { baseLetter: baseLetterParagraphs(LETTER) })!;
+    expect(withBase.baseLetter).toHaveLength(2);
+    expect(withBase.structure!.join(" ")).toMatch(/Start from baseLetter.*keep its paragraphs/);
+    const without = buildCoverLetterBrief("Build integrations.", { title: "Solutions Engineer", company: "Acme" }, null)!;
+    expect(without.baseLetter).toBeUndefined();
+    expect(without.structure!.join(" ")).toMatch(/career story/);
+  });
+
+  it("asks for no tools and the person, never a tool as the concrete detail", () => {
+    const brief = buildCoverLetterBrief("Build integrations.", { title: "Solutions Engineer", company: "Acme" }, null)!;
+    expect(brief.structure!.join(" ")).not.toMatch(/a kind of customer, a tool/);
+    expect(brief.requiredElements.join(" ")).toMatch(/Name no tools, products, programming languages, or platforms/);
+  });
+
+  it("flags a letter that names tools from the resume's skills", () => {
+    const skills = ["**Engineering:** TypeScript, Python, REST APIs", "**Tools:** Postman, Jira"];
+    expect(lettersTools("Dear Hiring Manager,\n\nI used TypeScript and Postman every day to debug customer issues for many teams.\n\nSincerely,\nAlex", skills)).toEqual(["TypeScript", "Postman"]);
+    expect(lettersTools("Dear Hiring Manager,\n\nI moved from building features to helping customers get them working well.\n\nSincerely,\nAlex", skills)).toEqual([]);
+  });
+});
+
+describe("letters read the candidate's story bank and interview voice (#383)", () => {
+  it("every snapshot's brief carries the base letter, stories with known evidence, and spoken phrases", async () => {
+    const root = await workspace();
+    await mkdir(join(root, "cover-letters"), { recursive: true });
+    await writeFile(join(root, "cover-letters", "base_cover_letter.md"), LETTER);
+    await writeFile(join(root, "profile", "story_bank.md"), "# Story bank\n\n## S1 · The integration that kept failing\n- Themes: ownership\n- Evidence: context:work:api, context:gone:row\n- Cues: found the cause · told the customer plainly\n\n## S2 · No evidence here\n- Evidence: context:missing:row\n- Cues: nothing\n");
+    await writeFile(join(root, "profile", "interview_voice.md"), "# Interview voice\n\n## Phrases I use\n- \"meet people where they are\"\n");
+    expect((await readBaseCoverLetter(root, null))?.path).toBe("cover-letters/base_cover_letter.md");
+    await createEvidenceSnapshot(root, "sample-role");
+    const context = JSON.parse(await readFile(join(root, "jobs", "sample-role", ".sensei", "application_context.json"), "utf8"));
+    const brief = context.coverLetterBrief;
+    expect(brief.baseLetter).toHaveLength(2);
+    expect(brief.stories).toEqual([{ id: "S1", title: "The integration that kept failing", cues: ["found the cause", "told the customer plainly"], evidenceIds: ["context:work:api"] }]);
+    expect(brief.spokenPhrases).toEqual(["\"meet people where they are\""]);
+    expect(context.inputs.sources.find((source: { key: string }) => source.key === "baseCoverLetter")).toMatchObject({ status: "present", count: 2 });
+  });
+});

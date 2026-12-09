@@ -56,6 +56,7 @@ import { createCandidateProfile, readCandidateProfile, updateCandidateProfileDet
 import { compactStyleRules, profileInstructionLines } from "./evidence-snapshot";
 import { loadCanonicalResumeBaseline } from "./canonical-resume";
 import { buildAgyInputs } from "./agy-inputs";
+import { listLetterFiles } from "./base-cover-letter";
 import { readBulletBank, saveBulletBank } from "./bullet-bank";
 
 // Tests and the new-user check run the app with a throwaway settings folder, so real settings are never touched.
@@ -254,6 +255,7 @@ ipcMain.handle("profile:update-details", async (_event, details) => updateCandid
   practiceInterviewsAsEvidence: typeof details?.practiceInterviewsAsEvidence === "boolean" ? details.practiceInterviewsAsEvidence : undefined,
   identity: details?.identity && typeof details.identity === "object" ? Object.fromEntries(["fullName", "artifactPrefix", "email", "phone", "location"].filter((key) => typeof details.identity[key] === "string").map((key) => [key, details.identity[key] as string])) : undefined,
 }));
+ipcMain.handle("profile:letter-files", async () => listLetterFiles(requireWorkspace()));
 ipcMain.handle("profile:preview", async () => {
   const workspace = requireWorkspace();
   const profile = await readCandidateProfile(workspace);
