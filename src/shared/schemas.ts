@@ -1,3 +1,4 @@
+import { agyInputsSchema, type AgyInputs } from "./agy-inputs";
 import type { TuneArea, TuneSuggestion } from "./tune-schemas";
 import { z } from "zod";
 import { agyEvaluationSchema, evaluationViewSchema } from "./evaluation";
@@ -969,6 +970,8 @@ const applicationContextV2Schema = z.object({
   styleRules: z.array(z.string().min(1)),
   resumePlan: applicationResumePlanSchema.optional(),
   coverLetterBrief: applicationCoverLetterBriefSchema.optional(),
+  /** Every source Agy can read, present with a count or empty, in one shape for every candidate (#381). */
+  inputs: agyInputsSchema.optional(),
   instructions: z.array(z.string().min(1)).min(1),
 });
 
@@ -1582,7 +1585,7 @@ export interface SenseiApi {
     saveVoice(text: string): Promise<string>;
     updateDetails(details: { transitionSummary?: string; confidentialNames?: string[]; boundaries?: string[]; interviewLogistics?: Partial<InterviewLogistics>; practiceInterviewsAsEvidence?: boolean; identity?: { fullName?: string; artifactPrefix?: string; email?: string; phone?: string; location?: string } }): Promise<CandidateProfile>;
     /** What Agy will receive from the profile and voice profile on the next run. */
-    preview(): Promise<{ styleRules: string[]; instructions: string[]; baseResumeHasSummary: boolean | null; interviewLogistics: string[]; storyBankPath: string | null }>;
+    preview(): Promise<{ styleRules: string[]; instructions: string[]; baseResumeHasSummary: boolean | null; interviewLogistics: string[]; storyBankPath: string | null; inputs: AgyInputs }>;
   };
   bulletBank: {
     get(): Promise<BulletBank>;

@@ -55,6 +55,7 @@ import { CONTEXT_EXTENSIONS, importContextFiles, type ContextKind } from "./cont
 import { createCandidateProfile, readCandidateProfile, updateCandidateProfileDetails, updateCandidateProfilePreferences, updateCandidateProfileSources } from "./candidate-profile";
 import { compactStyleRules, profileInstructionLines } from "./evidence-snapshot";
 import { loadCanonicalResumeBaseline } from "./canonical-resume";
+import { buildAgyInputs } from "./agy-inputs";
 import { readBulletBank, saveBulletBank } from "./bullet-bank";
 
 // Tests and the new-user check run the app with a throwaway settings folder, so real settings are never touched.
@@ -267,6 +268,7 @@ ipcMain.handle("profile:preview", async () => {
     interviewLogistics: Object.entries(profile?.preferences.interview ?? {})
       .map(([key, value]) => `${key}: ${value || "⚠ not set (prep will ask you to fill it in)"}`),
     storyBankPath: await readFile(assertInsideWorkspace(workspace, join(workspace, "profile", "story_bank.md")), "utf8").then(() => "profile/story_bank.md", () => null),
+    inputs: await buildAgyInputs(workspace, profile),
   };
 });
 ipcMain.handle("bullet-bank:get", async () => readBulletBank(requireWorkspace()));
