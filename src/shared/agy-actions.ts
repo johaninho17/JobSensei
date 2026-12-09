@@ -11,10 +11,8 @@ export type AgyActionRun =
   | { kind: "job-action"; actionId: string }
   /** A request typed to Agy in its panel. */
   | { kind: "prompt"; text: string }
-  /** An Agy command (opens Agy's own screen in the Console). */
-  | { kind: "command"; text: string }
-  /** A step the app runs itself or a page it opens. */
-  | { kind: "app"; call: "search-run" | "search-watched" | "open-recordings" | "open-job-search" };
+  /** A step the app runs itself or a page it opens. Nothing here opens the Console (#110). */
+  | { kind: "app"; call: "search-run" | "search-watched" | "open-recordings" | "open-job-search" | "new-conversation" | "open-conversations" };
 
 export type AgyAction = { id: string; group: AgyActionGroup; label: string; what: string; where: AgyActionWhere; run: AgyActionRun; unavailable?: string };
 
@@ -25,6 +23,8 @@ export type AgyActionContext = {
   /** Recordings and practice interviews not yet read into the story bank, voice, and role memory. */
   newRecordings: number;
   searchRunning: boolean;
+  /** Agy is drafting or running something, so the conversation is not cleared under it. */
+  agyBusy?: boolean;
 };
 
 const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
@@ -60,13 +60,10 @@ export function buildAgyActions(context: AgyActionContext): AgyAction[] {
     actions.push({ id: "search-open", group: "Job search", label: "Open matches", what: "Shows the matches found so far.", where: "In the app", run: { kind: "app", call: "open-job-search" } });
   }
 
-  const command = (id: string, label: string, text: string, what: string): AgyAction => ({ id, group: "Agy", label, what, where: "Agy panel", run: { kind: "command", text } });
+  // Models, effort, and quota are set and shown in place on this page (Models and Usage), never through the Console.
   actions.push(
-    command("model", "Choose the model", "/model", "Opens Agy's model picker in the Console."),
-    command("effort", "Set how hard Agy thinks", "/effort", "Lower is faster and uses less quota; higher is more careful."),
-    command("usage", "Show quota left", "/usage", "Shows how much of your Agy quota is left."),
-    command("resume", "Open an earlier conversation", "/resume", "Opens Agy's list of past conversations."),
-    command("clear", "Start a new conversation", "/clear", "Agy forgets this conversation and starts fresh. Your files are not touched."),
+    { id: "open-conversations", group: "Agy", label: "Open an earlier conversation", what: "Shows your past conversations; pick one to continue it.", where: "In the app", run: { kind: "app", call: "open-conversations" } },
+    { id: "new-conversation", group: "Agy", label: "Start a new conversation", what: "Agy forgets this conversation and starts fresh. Your files are not touched.", where: "In the app", run: { kind: "app", call: "new-conversation" }, unavailable: context.agyBusy ? "Agy is working" : undefined },
   );
   return actions;
 }

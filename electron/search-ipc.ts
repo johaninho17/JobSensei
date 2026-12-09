@@ -99,8 +99,8 @@ export function registerSearchIpc(ctx: FeatureContext): void {
           learned: searchLearning(allJobs),
           workspace,
           profile: await readCandidateProfile(workspace).catch(() => null),
-          runner: agyPath && agyHome ? headlessAgy({ agyPath, agyHome, cwd: workspace, timeoutSeconds: SEARCH_TIMEOUT_SECONDS, jsonSchema: SEARCH_SCHEMA }) : null,
-          rater: agyPath && agyHome ? headlessAgy({ agyPath, agyHome, cwd: workspace, timeoutSeconds: 240, jsonSchema: RATING_SCHEMA }) : null,
+          runner: agyPath && agyHome ? headlessAgy({ task: "search", agyPath, agyHome, cwd: workspace, timeoutSeconds: SEARCH_TIMEOUT_SECONDS, jsonSchema: SEARCH_SCHEMA }) : null,
+          rater: agyPath && agyHome ? headlessAgy({ task: "ratings", agyPath, agyHome, cwd: workspace, timeoutSeconds: 240, jsonSchema: RATING_SCHEMA }) : null,
           existingKeys,
           onUpdate: (state) => ctx.mainWindow()?.webContents.send("search:updated", state),
           onProgress: (progress) => setSearchStatus({ ...searchStatus, progress }),
@@ -129,7 +129,7 @@ export function registerSearchIpc(ctx: FeatureContext): void {
       let message = "";
       try {
         const agyHome = await home(workspace);
-        const rated = await rateItems({ workspace, profile: await readCandidateProfile(workspace).catch(() => null), rater: headlessAgy({ agyPath, agyHome, cwd: workspace, timeoutSeconds: 240, jsonSchema: RATING_SCHEMA }), ids: chosen, onUpdate: (state) => ctx.mainWindow()?.webContents.send("search:updated", state) });
+        const rated = await rateItems({ workspace, profile: await readCandidateProfile(workspace).catch(() => null), rater: headlessAgy({ task: "ratings", agyPath, agyHome, cwd: workspace, timeoutSeconds: 240, jsonSchema: RATING_SCHEMA }), ids: chosen, onUpdate: (state) => ctx.mainWindow()?.webContents.send("search:updated", state) });
         message = `Agy rated ${rated} of ${chosen.length} match${chosen.length === 1 ? "" : "es"}.`;
       } catch (error) {
         message = `Agy couldn't rate them: ${error instanceof Error ? error.message.slice(0, 160) : String(error)}`;

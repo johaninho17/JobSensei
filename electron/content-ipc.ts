@@ -30,7 +30,7 @@ export function registerContentIpc(ctx: FeatureContext): void {
     reviewing = path;
     changed();
     try {
-      await reviewDebrief(workspace, path, Object.keys(await ctx.jobNames()), headlessAgy({ agyPath, agyHome: await ctx.agyHomeFor(workspace), cwd: workspace, timeoutSeconds: 420, jsonSchema: DEBRIEF_REVIEW_JSON_SCHEMA }));
+      await reviewDebrief(workspace, path, Object.keys(await ctx.jobNames()), headlessAgy({ task: "reviews", agyPath, agyHome: await ctx.agyHomeFor(workspace), cwd: workspace, timeoutSeconds: 420, jsonSchema: DEBRIEF_REVIEW_JSON_SCHEMA }));
       await refreshInterviewBank(workspace).catch((error) => console.error("Interview bank refresh failed:", error));
     } catch (error) {
       console.error("Debrief review failed:", error);

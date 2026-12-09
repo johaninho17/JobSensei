@@ -39,7 +39,7 @@ export function registerProfileQuestionsIpc(ctx: FeatureContext): void {
       await migrateOldAnswersFile(workspace);
       if (!(await readAnswerInbox(workspace)).some((answer) => answer.status === "pending")) return;
       const agyHome = await ctx.agyHomeFor(workspace);
-      const result = await fileAnswers(workspace, headlessAgy({ agyPath, agyHome, cwd: workspace, timeoutSeconds: 180, jsonSchema: FILING_SCHEMA }));
+      const result = await fileAnswers(workspace, headlessAgy({ task: "filing", agyPath, agyHome, cwd: workspace, timeoutSeconds: 180, jsonSchema: FILING_SCHEMA }));
       if (result.filed.length || result.skipped.length) {
         ctx.mainWindow()?.webContents.send("profile-questions:changed");
         // Filed rows are new career evidence; the app re-reads the workspace and Agy gets them on its next run.

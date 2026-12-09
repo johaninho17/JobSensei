@@ -1741,6 +1741,8 @@ export interface SenseiApi {
     memory(): Promise<Array<{ id: string; bytes: number; updatedAt: string }>>;
     /** The models Agy offers (`agy models`), for Agy → Behavior; empty when Agy isn't installed or the list fails. */
     models(): Promise<Array<{ id: string; name: string }>>;
+    /** Quota left per pool, runs per task over 7 days, and the model each task runs on now (#110). */
+    usage(fresh?: boolean): Promise<AgyUsageView>;
     /** Stops Agy, deletes the chosen memory items (or all), starts Agy again; returns the list after. */
     deleteMemory(ids: string[] | "all"): Promise<Array<{ id: string; bytes: number; updatedAt: string }>>;
     /** Agy page → Conversations: this workspace's past conversations, newest first. */
@@ -1760,3 +1762,11 @@ export type LayoutMove = { from: string; to: string; kind: "move" | "archive"; r
 /** What tidying the workspace folders would do (version 2 = already tidy). */
 /** `stray`: items at the top of the workspace the app doesn't expect, with where each belongs (src/shared/workspace-layout.ts). */
 export type LayoutPlan = { version: 1 | 2; moves: LayoutMove[]; conflicts: string[]; notes: string[]; canUndo: boolean; stray: StrayItem[] };
+
+/** What the Agy page shows about models and usage (#110; built in electron/agy-usage.ts). */
+export type AgyUsageView = {
+  limits: import("./agy-models").QuotaLimit[];
+  tasks: Array<{ task: import("./agy-models").AgyTask; runs: number; failed: number; fallbacks: number; totalTokens: number; seconds: number; lastModel: string | null; lastAt: string | null }>;
+  picks: Record<import("./agy-models").AgyTask, import("./agy-models").ModelPick>;
+  readAt: string;
+};

@@ -65,7 +65,7 @@ export function registerMockInterviewIpc(ctx: FeatureContext): void {
     void (async () => {
       try {
         const workspace = ctx.requireWorkspace();
-        await reviewMock(workspace, file, headlessAgy({ agyPath, agyHome: await ctx.agyHomeFor(workspace), cwd: workspace, timeoutSeconds: 300, jsonSchema: MOCK_REVIEW_JSON_SCHEMA }));
+        await reviewMock(workspace, file, headlessAgy({ task: "reviews", agyPath, agyHome: await ctx.agyHomeFor(workspace), cwd: workspace, timeoutSeconds: 300, jsonSchema: MOCK_REVIEW_JSON_SCHEMA }));
         // The interview bank (#357) learns from every review.
         await refreshInterviewBank(workspace).catch((error) => console.error("Interview bank refresh failed:", error));
       } catch (error) {

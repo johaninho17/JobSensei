@@ -26,7 +26,7 @@ export function registerDataAnalysisIpc(ctx: FeatureContext): void {
     void (async () => {
       try {
         const agyHome = await ctx.agyHomeFor(workspace);
-        await runAnalysis(workspace, headlessAgy({ agyPath, agyHome, cwd: workspace, timeoutSeconds: 300, jsonSchema: FINDINGS_JSON_SCHEMA }), {
+        await runAnalysis(workspace, headlessAgy({ task: "analysis", agyPath, agyHome, cwd: workspace, timeoutSeconds: 300, jsonSchema: FINDINGS_JSON_SCHEMA }), {
           jobs: await listJobFolders(workspace), profile: await readCandidateProfile(workspace).catch(() => null),
         });
       } catch (error) {

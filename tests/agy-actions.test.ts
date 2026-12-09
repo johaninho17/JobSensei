@@ -21,7 +21,10 @@ describe("Agy page actions", () => {
     for (const action of actions) { expect(action.what.length).toBeGreaterThan(10); expect(["Agy panel", "Background", "In the app"]).toContain(action.where); }
     expect(actions.find((action) => action.id === "recordings")!.label).toBe("Read 3 recordings not read yet");
     expect(actions.find((action) => action.id === "search-watched")).toMatchObject({ where: "Background", run: { kind: "app", call: "search-watched" } });
-    expect(actions.filter((action) => action.group === "Agy").map((action) => action.run)).toEqual(["/model", "/effort", "/usage", "/resume", "/clear"].map((text) => ({ kind: "command", text })));
+    // No action opens the Console: models and quota are set in place, conversations open in the app (#110).
+    expect(actions.filter((action) => action.group === "Agy").map((action) => action.run)).toEqual([{ kind: "app", call: "open-conversations" }, { kind: "app", call: "new-conversation" }]);
+    expect(actions.some((action) => (action.run as { kind: string }).kind === "command")).toBe(false);
+    expect(buildAgyActions(context({ agyBusy: true })).find((action) => action.id === "new-conversation")!.unavailable).toBe("Agy is working");
     expect(new Set(actions.map((action) => action.id)).size).toBe(actions.length);
   });
 

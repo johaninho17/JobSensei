@@ -5,7 +5,9 @@ import { execFile } from "node:child_process";
 import { deleteMemory, listMemory } from "./agy-memory";
 import { conversationExists, deleteConversations, listConversations } from "./agy-conversations";
 import { agyActivity } from "./agy-activity";
-import { agyModelArgs, effectiveBehavior } from "../src/shared/agy-behavior";
+import { effectiveBehavior } from "../src/shared/agy-behavior";
+import { modelFlag } from "../src/shared/agy-models";
+import { agyUsageView, listAgyModels, pickModel } from "./agy-usage";
 import { handleLinks } from "./open-link";
 import { availableBrowsers, BROWSER_NAMES, browserOpener, readBrowserChoice, saveBrowserChoice } from "./browser-choice";
 import { pdfFreshness } from "./pdf-freshness";
@@ -565,8 +567,9 @@ async function startAgyTerminal(requestedCwd?: string): Promise<{ cwd: string; a
   // (U136, #297). Off, each start is a fresh conversation, as before.
   const behavior = effectiveBehavior((await readCandidateProfile(workspace).catch(() => null))?.preferences.agy);
   terminal.setContinueConversation(Boolean(agyHomeName) || behavior.continueAcrossJobs);
-  // The panel's model and effort, from Agy → Behavior (#38).
-  terminal.setModelArgs(agyModelArgs(behavior.models.panel));
+  // The panel starts on the panel task's model (#110); queued drafts and interview prep switch it when theirs differs.
+  const agyPath = resolveAgyExecutable();
+  if (agyPath) terminal.setModelArgs(modelFlag((await pickModel("panel", { workspace, agyPath, agyHome })).model));
   // The terminal start rewrote the home's settings; background runs reuse it for this workspace.
   if (agyHome) agyHomes.set(workspace, agyHome);
   return terminal.start(cwd, workspace, manifest);
@@ -676,20 +679,17 @@ ipcMain.handle("profile:save-voice", async (_event, text: unknown) => {
 ipcMain.handle("terminal:restart", async () => terminal.restart());
 // Agy page → Memory (#41): Agy is stopped before anything is deleted, then started again.
 const memoryHome = async () => agyHomes.get(requireWorkspace()).catch(() => null);
-// Agy → Behavior (#38): the models Agy offers, read once per app run from `agy models`.
-let agyModelList: Promise<Array<{ id: string; name: string }>> | null = null;
+// The models Agy offers (#38, #110), read once per app run from `agy models`.
 ipcMain.handle("agy:models", async () => {
   const agyPath = resolveAgyExecutable();
-  if (!agyPath) return [];
-  agyModelList ??= new Promise((resolve) => {
-    execFile(agyPath, ["models"], { timeout: 30_000 }, (error, stdout) => {
-      const list = (error ? "" : stdout).split("\n").map((line) => line.split("\t")).filter((parts) => parts.length >= 2 && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$/.test(parts[0]!.trim()))
-        .map(([id, name]) => ({ id: id!.trim(), name: (name ?? id!).trim() }));
-      if (!list.length) agyModelList = null;
-      resolve(list);
-    });
-  });
-  return agyModelList;
+  return agyPath ? listAgyModels(agyPath) : [];
+});
+// Agy page → Actions (#110): quota per pool, runs per task, and the model each task would run on now.
+ipcMain.handle("agy:usage", async (_event, fresh: unknown) => {
+  const workspace = requireWorkspace();
+  const agyPath = resolveAgyExecutable();
+  const agyHome = await agyHomes.get(workspace).catch(() => null) ?? null;
+  return agyUsageView(workspace, agyPath, agyHome, fresh === true);
 });
 ipcMain.handle("agy:memory", async () => { const home = await memoryHome(); return home ? listMemory(home) : []; });
 ipcMain.handle("agy:delete-memory", async (_event, ids: unknown) => {
