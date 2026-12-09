@@ -1,6 +1,8 @@
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { capabilitiesIn } from "../src/shared/capabilities";
+import { bulletBankSchema } from "../src/shared/schemas";
+import { bulletBankRelativePath } from "./bullet-bank";
 import { readJson, writeJsonAtomic } from "./persistence";
 
 /**
@@ -64,14 +66,27 @@ export async function bankProvenLines(workspace: string, jobId?: string, now = n
   return added;
 }
 
-/** The banked lines a new draft may use: every evidence ID behind a line is routed to the job. */
+/** Where a line from the candidate's own bullet bank (Settings → Bullets) comes from (#404). */
+export const BULLET_BANK_SOURCE = "bullet-bank";
+
+/**
+ * The lines a new draft (or interview prep) may reuse: the candidate's own bullet bank first (#404), then lines banked
+ * from jobs that reached an interview. Every evidence ID behind a line is routed to the job, so grounding still holds;
+ * a bank bullet with no evidence IDs is never offered.
+ */
 export async function provenLinesFor(workspace: string, routedIds: Set<string>, employerOf: (evidenceId: string) => string | null, limit = 12): Promise<ProvenLine[]> {
   await bankProvenLines(workspace).catch(() => 0);
-  const bank = await readBank(workspace);
-  return bank.lines
-    .filter((line) => line.evidenceIds.every((id) => routedIds.has(id)))
-    .slice(0, limit)
+  const [bank, bullets] = await Promise.all([readBank(workspace), readJson<unknown>(join(workspace, bulletBankRelativePath)).then((saved) => bulletBankSchema.safeParse(saved).data?.bullets ?? [], () => [])]);
+  const seen = new Set<string>();
+  const fresh = (text: string) => { const key = norm(text); if (!key || seen.has(key)) return false; seen.add(key); return true; };
+  const routed = (ids: string[]) => ids.length > 0 && ids.every((id) => routedIds.has(id));
+  const own = bullets
+    .filter((bullet) => routed(bullet.evidenceIds) && fresh(bullet.text))
+    .map((bullet) => ({ text: bullet.text, evidenceIds: bullet.evidenceIds, employer: bullet.employerName || employerOf(bullet.evidenceIds[0]!), from: BULLET_BANK_SOURCE, capabilities: capabilitiesIn(bullet.text) }));
+  const earned = bank.lines
+    .filter((line) => routed(line.evidenceIds) && fresh(line.text))
     .map((line) => ({ text: line.text, evidenceIds: line.evidenceIds, employer: employerOf(line.evidenceIds[0]!), from: line.from, capabilities: line.capabilities }));
+  return [...own, ...earned].slice(0, limit);
 }
 
 /** The proven lines that share the most capabilities with a requirement (#355); none when it names no capability. */

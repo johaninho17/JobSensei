@@ -204,6 +204,16 @@ describe("interview:check", () => {
     expect(codes).toEqual(expect.arrayContaining(["UNKNOWN_EVIDENCE_ID", "UNKNOWN_STORY_ID", "CARD_NO_EVIDENCE", "QUESTION_COUNT"]));
   });
 
+  it("gives the run the candidate's saved bullets for routed evidence (#404)", async () => {
+    const { root, write } = await workspace();
+    await write("profile/bullet_bank.json", JSON.stringify({ schemaVersion: 1, themes: [], updatedAt: "2026-11-01", bullets: [
+      { id: "b1", employerName: "Northstar Labs", text: "Got stalled customer imports running again.", evidenceIds: ["context:work:imports"], metrics: [], tags: [], updatedAt: "2026-11-01" },
+      { id: "b2", employerName: "Northstar Labs", text: "Wrote SQL reports.", evidenceIds: ["context:work:sql"], metrics: [], tags: [], updatedAt: "2026-11-01" },
+    ] }));
+    const { context } = await buildInterviewContext(root, JOB, "recruiter");
+    expect(context.provenLines.map((line) => line.text)).toEqual(["Got stalled customer imports running again."]);
+  });
+
   it("passes the never-say rules to the run and fails a round that breaks one (#403)", async () => {
     const { root, write } = await workspace();
     const { context } = await buildInterviewContext(root, JOB, "recruiter");
