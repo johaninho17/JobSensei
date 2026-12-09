@@ -2,11 +2,11 @@
 
 Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; change the issue on GitHub and regenerate.
 
-## P1
+## P2
 
 | # | Issue | Features | Blocked |
 |---|---|---|---|
-| #395 | Sentences copied from the base cover letter are flagged as base-resume text | FEAT-003 |  |
+| #397 | A paragraph kept from the base cover letter is flagged as too dense | FEAT-003 |  |
 
 ## Later (future)
 

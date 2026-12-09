@@ -75,3 +75,13 @@ describe("letters read the candidate's story bank and interview voice (#383)", (
     expect(context.inputs.sources.find((source: { key: string }) => source.key === "baseCoverLetter")).toMatchObject({ status: "present", count: 2 });
   });
 });
+
+describe("kept base-letter paragraphs (#397)", () => {
+  it("counts a paragraph as kept only when every sentence comes from the base letter", async () => {
+    const { keptFromBaseLetter } = await import("../electron/application-validation");
+    const base = ["How I work is simple. I dig in. I ask when I do not know. I sort by impact. I keep notes."];
+    expect(keptFromBaseLetter("How I work is simple. I dig in. I ask when I do not know. I sort by impact. I keep notes.", base)).toBe(true);
+    expect(keptFromBaseLetter("How I work is simple. I dig in. I ask often. I sort by impact. I keep notes.", base)).toBe(false);
+    expect(keptFromBaseLetter("How I work is simple.", [])).toBe(false);
+  });
+});
