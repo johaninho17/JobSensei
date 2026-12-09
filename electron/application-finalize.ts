@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { recruiterDefaultsFor } from "./recruiter-defaults";
 import { postingRecordFor } from "./posting-record";
 import { basename, join, resolve } from "node:path";
@@ -475,7 +475,10 @@ export async function finalizeApplication(workspacePath: string, jobId: string, 
           lastValidationStatus: "not_ready",
         });
       }
-      await writeJsonAtomic(join(statePath, "validation_report.json"), report);
+      // Only into a job that exists (#391): writing here would otherwise create a phantom jobs/<id>/ folder.
+      if (await stat(join(workspace, "jobs", jobId)).then((info) => info.isDirectory(), () => false)) {
+        await writeJsonAtomic(join(statePath, "validation_report.json"), report);
+      }
     }
     return report;
   }

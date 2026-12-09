@@ -1,6 +1,6 @@
 // The app fills in the run, snapshot, and baseline IDs on Agy's bundle (#375): Agy never copies 64-character hashes,
 // so one wrong character can no longer throw away a finished draft. Fictional candidate (Alex Morgan).
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -49,6 +49,13 @@ describe("the app stamps the run IDs (#375)", () => {
     const second = await finalizeApplication(root, "sample-role", true);
     expect(second.issues.map((issue) => issue.code)).not.toContain("VALIDATION_BUDGET_EXHAUSTED");
     expect(second.status).toBe(first.status);
+  });
+
+  it("finalizing a job that doesn't exist creates no folder (#391)", async () => {
+    const root = await workspace();
+    const report = await finalizeApplication(root, "no-such-job", true);
+    expect(report.status).toBe("not_ready");
+    expect(existsSync(join(root, "jobs", "no-such-job"))).toBe(false);
   });
 
   it("Agy is never asked to copy the IDs", () => {
