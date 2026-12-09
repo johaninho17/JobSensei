@@ -8,7 +8,7 @@ import { effectiveStatus } from "./tracker";
  * the profile's interview logistics (electron/questions.ts).
  */
 
-export const QUESTION_KINDS = ["skill", "outcome", "search-title", "logistics"] as const;
+export const QUESTION_KINDS = ["skill", "outcome", "search-title", "logistics", "starter"] as const;
 
 export const questionSchema = z.object({
   /** Stable key, so an answered or removed question never comes back and an open one is never duplicated. */
@@ -25,6 +25,8 @@ export const questionSchema = z.object({
   status: z.enum(["open", "answered", "removed"]).default("open"),
   answer: z.string().nullable().default(null),
   answeredAt: z.string().nullable().default(null),
+  /** Why the user skipped it (starter questions, #120). */
+  skipReason: z.string().nullable().default(null),
 });
 export type CareerQuestion = z.infer<typeof questionSchema>;
 export const questionsSchema = z.object({ questions: z.array(questionSchema).default([]) });
@@ -33,6 +35,8 @@ export type QuestionsView = {
   questions: CareerQuestion[];
   /** Recent answers and where Agy filed them (newest first; pending ones wait for the background run). */
   answers: Array<{ id: string; subject: string; status: "pending" | "filed" | "skipped"; filedTo: string | null; note: string | null; answeredAt: string }>;
+  /** Starter questions "Ask me more" would add now (0 hides it): fewer as the user's sources fill (#120). */
+  askMore: number;
 };
 
 const label = (job: Pick<JobFolderSummary, "company" | "title" | "name">) => [job.company ?? job.name, job.title].filter(Boolean).join(", ");
@@ -46,8 +50,8 @@ export function candidateQuestions(input: {
   blankLogistics: string[];
   hasUpcomingInterview: boolean;
   now: Date;
-}): Array<Omit<CareerQuestion, "askedAt" | "status" | "answer" | "answeredAt">> {
-  const out: Array<Omit<CareerQuestion, "askedAt" | "status" | "answer" | "answeredAt">> = [];
+}): Array<Omit<CareerQuestion, "askedAt" | "status" | "answer" | "answeredAt" | "skipReason">> {
+  const out: Array<Omit<CareerQuestion, "askedAt" | "status" | "answer" | "answeredAt" | "skipReason">> = [];
   // 1. A tool that keeps showing up as a gap, with nothing in the user's files: maybe they've used it.
   for (const gap of input.gapTerms.filter((term) => term.noInterview + term.interviewed >= 3 && !input.knownTerms(term.term)).slice(0, 2)) {
     out.push({ id: `skill:${gap.term.toLowerCase()}`, kind: "skill", subject: gap.term, options: [],
@@ -86,5 +90,5 @@ export function candidateQuestions(input: {
 /** Keeps open questions across days, adds new ones once, and never brings back answered or removed ones. */
 export function mergeQuestions(stored: CareerQuestion[], fresh: ReturnType<typeof candidateQuestions>, now: Date): CareerQuestion[] {
   const known = new Set(stored.map((question) => question.id));
-  return [...stored, ...fresh.filter((question) => !known.has(question.id)).map((question) => ({ ...question, askedAt: now.toISOString(), status: "open" as const, answer: null, answeredAt: null }))];
+  return [...stored, ...fresh.filter((question) => !known.has(question.id)).map((question) => ({ ...question, askedAt: now.toISOString(), status: "open" as const, answer: null, answeredAt: null, skipReason: null }))];
 }

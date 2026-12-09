@@ -52,7 +52,8 @@ const api: SenseiApi = {
   profileQuestions: {
     get: () => ipcRenderer.invoke("profile-questions:get"),
     answer: (id, answer) => ipcRenderer.invoke("profile-questions:answer", id, answer),
-    remove: (id) => ipcRenderer.invoke("profile-questions:remove", id),
+    remove: (id, reason) => ipcRenderer.invoke("profile-questions:remove", id, reason),
+    askMore: () => ipcRenderer.invoke("profile-questions:ask-more"),
     onChanged: (callback) => { const listener = () => callback(); ipcRenderer.on("profile-questions:changed", listener); return () => ipcRenderer.removeListener("profile-questions:changed", listener); },
   },
   analysis: {

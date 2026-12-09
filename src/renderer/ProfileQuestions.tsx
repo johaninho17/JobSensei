@@ -8,9 +8,15 @@ export function ProfileQuestions({ onToast }: { onToast: (message: string) => vo
   const load = () => void window.sensei.profileQuestions.get().then(setView).catch(() => setView(null));
   useEffect(() => { load(); return window.sensei.profileQuestions.onChanged(load); }, []);
   const pending = view?.answers.filter((answer) => answer.status === "pending").length ?? 0;
-  if (!view || (!view.questions.length && !pending)) return null;
+  if (!view || (!view.questions.length && !pending && !view.askMore)) return null;
+  async function askMore() {
+    const added = await window.sensei.profileQuestions.askMore();
+    onToast(added ? `${added} new ${added === 1 ? "question" : "questions"}.` : "Nothing more to ask right now.");
+    load();
+  }
   return <section className="context-block profile-questions" aria-labelledby="profile-questions-title">
     <h2 id="profile-questions-title">Questions for you</h2>
+    {view.askMore > 0 && <button className="btn-quiet btn-small pq-more" onClick={() => void askMore()}>Ask me {view.askMore} more</button>}
     {view.questions.length > 0 && <ul className="pq-list">{view.questions.map((question) => <QuestionRow key={question.id} question={question} onDone={(message) => { onToast(message); load(); }} />)}</ul>}
     {pending > 0 && <p className="muted pq-pending">{pending === 1 ? "1 answer is" : `${pending} answers are`} waiting for Agy to add to your career records.</p>}
   </section>;
@@ -30,11 +36,13 @@ function QuestionRow({ question, onDone }: { question: CareerQuestion; onDone: (
       setProblem(reason instanceof Error ? reason.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : String(reason));
     } finally { setBusy(false); }
   }
-  async function remove() {
-    await window.sensei.profileQuestions.remove(question.id);
-    onDone("Question removed.");
+  const [skipping, setSkipping] = useState(false);
+  async function remove(reason?: string) {
+    await window.sensei.profileQuestions.remove(question.id, reason);
+    onDone(reason ? "Skipped." : "Question removed.");
   }
-  const typed = question.kind === "skill" || question.kind === "search-title" || question.kind === "logistics";
+  const starter = question.kind === "starter";
+  const typed = question.kind === "skill" || question.kind === "search-title" || question.kind === "logistics" || starter;
   return <li className="pq-item">
     <p className="pq-text" title={question.why}>{question.text}</p>
     <div className="pq-answer">
@@ -43,7 +51,9 @@ function QuestionRow({ question, onDone }: { question: CareerQuestion; onDone: (
         <input value={text} onChange={(event) => setText(event.target.value)} placeholder={question.kind === "skill" ? "Where and how you used it" : question.kind === "search-title" ? "A title to use instead" : "Your answer, in your words"} aria-label="Your answer" />
         <button className="btn-quiet btn-small" type="submit" disabled={busy || !text.trim()}>Save</button>
       </form>}
-      <button className="btn-link pq-remove" disabled={busy} onClick={() => void remove()}>Remove</button>
+      {starter && skipping
+        ? ["Doesn't apply to me", "I'd rather not say"].map((reason) => <button key={reason} className="btn-link pq-remove" disabled={busy} onClick={() => void remove(reason)}>{reason}</button>)
+        : <button className="btn-link pq-remove" disabled={busy} onClick={() => (starter ? setSkipping(true) : void remove())}>{starter ? "Skip" : "Remove"}</button>}
     </div>
     {problem && <p className="inline-error" role="alert">{problem}</p>}
   </li>;

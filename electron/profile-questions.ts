@@ -11,6 +11,9 @@ import { fitsSearchTitles } from "./job-boards";
 import { loadVocabulary, readSearchSettings, readSearchState } from "./job-search";
 import { readJson, writeJsonAtomic } from "./persistence";
 import { updateJobTracker } from "./tracker";
+import { buildAgyInputs } from "./agy-inputs";
+import { readStoryFields } from "../src/shared/profile-fields";
+import { STARTER_CATEGORY_LABEL, STARTER_QUESTIONS, pickStarterQuestions, starterCount, starterCoverage } from "../src/shared/starter-questions";
 
 /**
  * Questions for you (shown on the Profile page) and their answers. Questions are computed from the user's own files;
@@ -66,14 +69,39 @@ export async function refreshQuestions(workspace: string, input: { jobs: JobFold
       hasUpcomingInterview: dates.some((date) => date >= day(now)) || input.jobs.some((job) => effectiveStatus(job) === "interviewing" && furthestRecordedStage(job) !== null),
       now,
     });
-    const merged = mergeQuestions(questions, fresh, now);
+    // The first batch of starter questions comes on its own the first time (#120); later batches come from "Ask me more".
+    const firstBatch = questions.some((question) => question.kind === "starter") ? [] : await starterBatch(workspace, input.profile, questions);
+    const merged = mergeQuestions(questions, [...fresh, ...firstBatch], now);
     if (merged.length !== questions.length) await saveQuestions(workspace, merged);
     questions = merged;
   }
   const answers = (await readAnswerInbox(workspace).catch(() => [])).filter((answer) => answer.status === "pending" || Date.parse(answer.filedAt ?? answer.answeredAt) > now.getTime() - 7 * 86_400_000)
     .sort((a, b) => b.answeredAt.localeCompare(a.answeredAt)).slice(0, 6)
     .map(({ id, subject, status, filedTo, note, answeredAt }) => ({ id, subject, status, filedTo, note, answeredAt }));
-  return { questions: questions.filter((question) => question.status === "open"), answers };
+  const openStarter = questions.some((question) => question.kind === "starter" && question.status === "open");
+  const askMore = input.profile?.preferences.voice.interactiveQuestions === "never" || openStarter ? 0 : (await starterBatch(workspace, input.profile, questions)).length;
+  return { questions: questions.filter((question) => question.status === "open"), answers, askMore };
+}
+
+/** The starter questions to ask now: as many as the user's coverage calls for, never one asked before (#120). */
+async function starterBatch(workspace: string, profile: CandidateProfile | null, questions: CareerQuestion[]): Promise<Array<Omit<CareerQuestion, "askedAt" | "status" | "answer" | "answeredAt" | "skipReason">>> {
+  const inputs = await buildAgyInputs(workspace, profile);
+  const story = readStoryFields(profile);
+  const filled = [story.transitionSummary, story.turningPoints, story.workingStyle, story.personalValues].filter((value) => value.trim()).length;
+  const count = starterCount(starterCoverage(inputs, filled));
+  const storiesFull = (inputs.sources.find((source) => source.key === "storyBank")?.count ?? 0) >= 6;
+  return pickStarterQuestions(new Set(questions.map((question) => question.id)), count, storiesFull).map((question) => ({
+    id: question.id, kind: "starter" as const, text: question.text, subject: STARTER_CATEGORY_LABEL[question.category], options: [],
+    why: "Getting to know you: your answer is added to your career records, so drafts and interview prep start fuller.",
+  }));
+}
+
+/** "Ask me more": adds the next batch of starter questions (#120); returns how many were added. */
+export async function askMoreQuestions(workspace: string, profile: CandidateProfile | null, now = new Date()): Promise<number> {
+  const questions = await readQuestions(workspace);
+  const batch = await starterBatch(workspace, profile, questions);
+  if (batch.length) await saveQuestions(workspace, mergeQuestions(questions, batch, now));
+  return batch.length;
 }
 
 /** Answers a question: the answer goes to its owner (career record, tracker, search settings, profile). */
@@ -83,7 +111,7 @@ export async function answerQuestion(workspace: string, id: string, answer: stri
   if (!question) throw new Error("That question was already answered or removed.");
   const text = answer.trim();
   if (!text) throw new Error("Write an answer, or remove the question.");
-  if (question.kind === "skill") {
+  if (question.kind === "skill" || question.kind === "starter") {
     // Filed into the matching career record by Agy in the background (electron/answer-filing.ts), never read raw by drafts.
     await queueAnswer(workspace, { subject: question.subject, question: question.text, answer: text }, now);
   } else if (question.kind === "outcome") {
@@ -101,16 +129,16 @@ export async function answerQuestion(workspace: string, id: string, answer: stri
     await updateCandidateProfileDetails(workspace, { interviewLogistics: { [question.subject]: text } });
   }
   await saveQuestions(workspace, questions.map((candidate) => candidate.id === id ? { ...candidate, status: "answered" as const, answer: text, answeredAt: now.toISOString() } : candidate));
-  return { queued: question.kind === "skill" };
+  return { queued: question.kind === "skill" || question.kind === "starter" };
 }
 
-export async function removeQuestion(workspace: string, id: string): Promise<void> {
+export async function removeQuestion(workspace: string, id: string, reason: string | null = null): Promise<void> {
   const questions = await readQuestions(workspace);
-  await saveQuestions(workspace, questions.map((candidate) => candidate.id === id ? { ...candidate, status: "removed" as const } : candidate));
+  await saveQuestions(workspace, questions.map((candidate) => candidate.id === id ? { ...candidate, status: "removed" as const, skipReason: reason?.trim() || null } : candidate));
 }
 
 /** Adds one question from elsewhere in the app (data analysis, #200), unless a question with that ID was ever asked. */
-export async function addQuestion(workspace: string, question: Omit<CareerQuestion, "askedAt" | "status" | "answer" | "answeredAt">, now = new Date()): Promise<void> {
+export async function addQuestion(workspace: string, question: Omit<CareerQuestion, "askedAt" | "status" | "answer" | "answeredAt" | "skipReason">, now = new Date()): Promise<void> {
   const questions = await readQuestions(workspace);
   const merged = mergeQuestions(questions, [question], now);
   if (merged.length !== questions.length) await saveQuestions(workspace, merged);
