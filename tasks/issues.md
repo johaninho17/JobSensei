@@ -7,7 +7,7 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | # | Issue | Features | Blocked |
 |---|---|---|---|
 | #120 | Questions for new users: Ask me 10, fewer as coverage fills | FEAT-007 |  |
-| #383 | Letters start from the candidate: base cover letter, story bank, interview voice; no tools | FEAT-003 |  |
+| #385 | About-you questions answer from Outside work, or ask; never padded with work | FEAT-003 |  |
 
 ## P2
 

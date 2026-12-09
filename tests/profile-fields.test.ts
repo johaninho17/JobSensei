@@ -9,12 +9,12 @@ const profile = {
 
 describe("profile fields shared by Settings and Setup", () => {
   it("reads the pillars' owner first and the old field only when the owner's is empty", () => {
-    expect(readStoryFields(profile)).toEqual({ transitionSummary: "From backend code to customer work.", turningPoints: "Old turning point", workingStyle: "Calm under pressure", personalValues: "Honesty" });
-    expect(readStoryFields(null)).toEqual({ transitionSummary: "", turningPoints: "", workingStyle: "", personalValues: "" });
+    expect(readStoryFields(profile)).toEqual({ transitionSummary: "From backend code to customer work.", turningPoints: "Old turning point", workingStyle: "Calm under pressure", personalValues: "Honesty", interests: "" });
+    expect(readStoryFields(null)).toEqual({ transitionSummary: "", turningPoints: "", workingStyle: "", personalValues: "", interests: "" });
   });
 
   it("saves trimmed values to the right owners", () => {
-    expect(storyUpdate({ transitionSummary: " a ", turningPoints: " b ", workingStyle: "c ", personalValues: "" })).toEqual({ transitionSummary: "a", narrativePillars: { turningPoints: "b", workingStyle: "c", personalValues: "" } });
+    expect(storyUpdate({ transitionSummary: " a ", turningPoints: " b ", workingStyle: "c ", personalValues: "", interests: " d " })).toEqual({ transitionSummary: "a", narrativePillars: { turningPoints: "b", workingStyle: "c", personalValues: "", interests: "d" } });
     expect(logisticsUpdate(readLogistics(profile))).toEqual({ location: "Denver", workAuthorization: "", compensation: "$120k", noticePeriod: "", workArrangement: "" });
   });
 

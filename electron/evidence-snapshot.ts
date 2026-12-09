@@ -611,6 +611,7 @@ export function narrativeStoryLines(profile?: CandidateProfile | null): string[]
     ...(pick("turningPoints") ? [`My career story: ${pick("turningPoints")}`] : []),
     ...(pick("workingStyle") ? [`How I work: ${pick("workingStyle")}`] : []),
     ...(pick("personalValues") ? [`What I value: ${pick("personalValues")}`] : []),
+    ...(pillars?.interests?.trim() ? [`Outside work (a letter may touch it in one clause at most): ${pillars.interests.trim()}`] : []),
   ];
 }
 
