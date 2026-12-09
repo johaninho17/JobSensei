@@ -52,7 +52,7 @@ import { interviewBankSchema, INTERVIEW_BANK_PATH } from "../src/shared/intervie
 
 const MANIFEST_PATH = ".sensei/active-context.json";
 const DENYLIST_PATH = "context/denylist.md";
-const APPLICATION_VOICE_PROFILE_PATH = "context/application_voice_profile.md";
+export const APPLICATION_VOICE_PROFILE_PATH = "context/application_voice_profile.md";
 
 function normalizeResumeText(value: string): string {
   return value.replaceAll("\\-", "-").replace(/[*_`#|]/g, "").replace(/\s+/g, " ").trim().toLowerCase();

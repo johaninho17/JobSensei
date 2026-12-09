@@ -4,7 +4,8 @@ import { postingRecordFor } from "./posting-record";
 import { withIdentityOverrides } from "./job-overrides";
 import { basename, join, resolve } from "node:path";
 import { candidateProfileSchema, type CandidateProfile, type EvidenceSnapshot, type InterviewLogistics } from "../src/shared/schemas";
-import { BANNED_PHRASES, createEvidenceSnapshot, narrativeStoryLines } from "./evidence-snapshot";
+import { APPLICATION_VOICE_PROFILE_PATH, BANNED_PHRASES, compactStyleRules, createEvidenceSnapshot, narrativeStoryLines } from "./evidence-snapshot";
+import { readAnswerBank } from "./answer-bank";
 import { readActiveContextManifest } from "./context";
 import { bestEvidenceForRequirement, parseMustHaves } from "./fit-scoring";
 import { writeJsonAtomic, readTextFile } from "./persistence";
@@ -74,6 +75,16 @@ export function logisticsLines(logistics: InterviewLogistics | undefined): Recor
     noticePeriod: value(logistics?.noticePeriod),
     workArrangement: value(logistics?.workArrangement),
   };
+}
+
+/** Saved application answers for interview prep (#405): newest first; a why-us answer only when it was for this company. */
+export async function savedAnswersFor(workspace: string, company: string | null, limit = 12): Promise<Array<{ question: string; answer: string; kind: string }>> {
+  const bank = await readAnswerBank(workspace).catch(() => null);
+  const same = (other: string | null) => Boolean(company && other && other.toLowerCase() === company.toLowerCase());
+  return (bank?.answers ?? [])
+    .filter((saved) => saved.answer.trim() && (saved.kind !== "motivation" || same(saved.company)))
+    .slice(0, limit)
+    .map(({ question, answer, kind }) => ({ question, answer, kind }));
 }
 
 async function readText(workspace: string, relativePath: string): Promise<string> {
@@ -244,6 +255,10 @@ export async function interviewContextData(workspacePath: string, jobId: string,
       .map(({ text, evidenceIds, employer }) => ({ text, evidenceIds, employer })),
     storyBank: { path: toDisk(STORY_BANK_PATH, layoutVersion(workspace)), exists: stories.length > 0, stories },
     voice: { path: toDisk(INTERVIEW_VOICE_PATH, layoutVersion(workspace)), ...voice },
+    /** The candidate's written voice (#405): the same compact rules the resume, letter, and answers follow. */
+    styleRules: compactStyleRules(await readTextFile(workspaceFile(workspace, APPLICATION_VOICE_PROFILE_PATH)).catch(() => ""), profile),
+    /** Answers the candidate already approved on applications (#405): their own wording for questions interviews repeat. */
+    savedAnswers: await savedAnswersFor(workspace, job.company ?? null),
     /** Career direction, story, working style, and values from Settings: the substance behind motivation questions. */
     careerStory: narrativeStoryLines(profile),
     logistics: logisticsLines(profile?.preferences.interview),

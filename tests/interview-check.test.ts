@@ -214,6 +214,20 @@ describe("interview:check", () => {
     expect(context.provenLines.map((line) => line.text)).toEqual(["Got stalled customer imports running again."]);
   });
 
+  it("gives the run the candidate's written voice and their saved answers, why-us only for this company (#405)", async () => {
+    const { root, write } = await workspace();
+    await write("context/application_voice_profile.md", "# Application voice profile\n- Plain words, short sentences, warm and direct.\n");
+    const saved = (id: string, question: string, kind: string, company: string | null) => ({ id, question, answer: `Answer to ${question}`, kind, company, jobId: "old", evidenceIds: [], storyIds: [], savedAt: "2026-11-01" });
+    await write("profile/answer_bank.json", JSON.stringify({ schemaVersion: 1, answers: [
+      saved("a1", "Tell us about a hard customer.", "experience", "Other Co"),
+      saved("a2", "Why Other Co?", "motivation", "Other Co"),
+      saved("a3", "Why Northstar Labs?", "motivation", "Northstar Labs"),
+    ] }));
+    const { context } = await buildInterviewContext(root, JOB, "recruiter");
+    expect(context.styleRules.join(" ")).toMatch(/Plain words, short sentences/);
+    expect(context.savedAnswers.map((answer) => answer.question)).toEqual(["Tell us about a hard customer.", "Why Northstar Labs?"]);
+  });
+
   it("passes the never-say rules to the run and fails a round that breaks one (#403)", async () => {
     const { root, write } = await workspace();
     const { context } = await buildInterviewContext(root, JOB, "recruiter");
