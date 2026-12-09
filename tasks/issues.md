@@ -6,7 +6,7 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 
 | # | Issue | Features | Blocked |
 |---|---|---|---|
-| #330 | Demo job's saved Agy run predates requirement IDs | FEAT-003 |  |
+| #391 | Finalizing a job that doesn't exist creates an empty job folder | FEAT-003 |  |
 
 ## Later (future)
 
