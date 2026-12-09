@@ -60,7 +60,7 @@ export function workspaceMap(version: LayoutVersion): WorkspaceMapRow[] {
 
 /** Everything the app expects at the top of a workspace in this layout. Hidden and system files are never listed. */
 export function knownRootEntries(version: LayoutVersion): Set<string> {
-  return new Set(["AGENTS.md", ".agents", ".sensei", "archive", ...workspaceMap(version).map((row) => row.folder.split("/")[0])]);
+  return new Set(["AGENTS.md", "CLAUDE.md", ".agents", ".claude", ".sensei", "archive", ...workspaceMap(version).map((row) => row.folder.split("/")[0])]);
 }
 
 export type RootEntry = { name: string; kind: "file" | "dir" };
