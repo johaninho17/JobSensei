@@ -283,6 +283,11 @@ async function inspectExportedResumePdf(loaded: LoadedApplication, issues: Valid
 
 export async function validateJobApplication(workspacePath: string, jobId: string, persistRunState = false): Promise<ApplicationValidationReport> {
   const loaded = await loadApplication(workspacePath, jobId);
+  // A run whose check already passed is checked again without being charged (#377): finalizing it twice must not
+  // replace its passing report with "budget exhausted". Only runs that did not pass stop at the budget.
+  if (persistRunState && loaded.run?.lastValidationStatus === "passed" && loaded.run.validationAttempts >= loaded.run.maxValidationAttempts) {
+    return validateJobApplication(workspacePath, jobId, false);
+  }
   if (persistRunState && loaded.run && loaded.run.validationAttempts >= loaded.run.maxValidationAttempts) {
     return applicationValidationReportSchema.parse({
       status: "failed",

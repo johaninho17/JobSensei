@@ -7,7 +7,7 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | # | Issue | Features | Blocked |
 |---|---|---|---|
 | #120 | Questions for new users: Ask me 10, fewer as coverage fills | FEAT-007 |  |
-| #375 | The app fills in the run IDs on Agy's bundle | FEAT-003 |  |
+| #377 | Finalizing a passed run again keeps its passing report | FEAT-003 |  |
 
 ## P2
 
