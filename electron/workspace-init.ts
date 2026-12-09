@@ -149,7 +149,7 @@ async function digest(path: string): Promise<string | null> {
  * Agy runs from the workspace, so a stale copy silently undoes every skill fix.
  * Differing workspace files are backed up before replacement; nothing is lost.
  */
-export async function syncWorkspaceAgentFiles(workspacePath: string, options: { sourceRoots?: string[]; now?: Date; features?: Features } = {}): Promise<AgentSyncReport> {
+export async function syncWorkspaceAgentFiles(workspacePath: string, options: { sourceRoots?: string[]; now?: Date; features?: Features; mirrorClaude?: boolean } = {}): Promise<AgentSyncReport> {
   const features = options.features ?? featuresFor(currentEdition());
   const report: AgentSyncReport = { sourceRoot: null, updated: [], added: [], removed: [], backupPath: null };
   const original = await resolveAgentSource(options.sourceRoots);
@@ -160,7 +160,7 @@ export async function syncWorkspaceAgentFiles(workspacePath: string, options: { 
   const rendered = version === 1 ? null : await renderAgentSource(original, version);
   const source = rendered?.source ?? original;
   try {
-    return await syncFrom(source, workspacePath, report, options.now ?? new Date(), features);
+    return await syncFrom(source, workspacePath, report, options.now ?? new Date(), features, options.mirrorClaude ?? false);
   } finally {
     if (rendered) await rm(rendered.root, { recursive: true, force: true });
   }
@@ -183,7 +183,10 @@ async function renderAgentSource(source: AgentSource, version: LayoutVersion): P
   return { root, source: { root: source.root, dirs, agentsMd } };
 }
 
-async function syncFrom(source: AgentSource, workspacePath: string, report: AgentSyncReport, now: Date, features: Features): Promise<AgentSyncReport> {
+/** First line of the CLAUDE.md the app writes, so it is recognised (and removed) as the app's own copy (#105). */
+export const CLAUDE_MIRROR_MARKER = "<!-- Written by JobSensei from AGENTS.md. Edits here are replaced; change the app's AGENTS.md instead. -->";
+
+async function syncFrom(source: AgentSource, workspacePath: string, report: AgentSyncReport, now: Date, features: Features, mirrorClaude: boolean): Promise<AgentSyncReport> {
   const agentsRoot = join(workspacePath, ".agents");
   const stamp = now.toISOString().replace(/[:.]/g, "-");
   const backupRoot = join(agentsRoot, ".backups", stamp);
@@ -244,8 +247,56 @@ async function syncFrom(source: AgentSource, workspacePath: string, report: Agen
     }
   }
 
+  await mirrorForClaude(source, workspacePath, report, features, mirrorClaude, replace, backup, leftOut);
   await pruneAgentBackups(agentsRoot);
   return report;
+}
+
+/**
+ * Claude Code reads CLAUDE.md and .claude/skills/, not AGENTS.md and .agents/skills/ (#105). When the user's AI is
+ * Claude Code, the workspace gets identical copies of the app's skills and rules; otherwise the app's copies are removed
+ * (only skills the app ships, and a CLAUDE.md carrying the app's marker), so nothing stale is left behind.
+ */
+async function mirrorForClaude(
+  source: AgentSource, workspacePath: string, report: AgentSyncReport, features: Features, on: boolean,
+  replace: (sourcePath: string, target: string, label: string) => Promise<void>,
+  backup: (target: string, label: string) => Promise<void>,
+  leftOut: string[],
+): Promise<void> {
+  const skillsSource = source.dirs.skills;
+  const claudeSkills = join(workspacePath, ".claude", "skills");
+  const shipped = skillsSource && await exists(skillsSource)
+    ? (await readdir(skillsSource, { withFileTypes: true })).map((entry) => entry.name).filter((name) => name !== ".DS_Store")
+    : [];
+  const retiredSkills = [...RETIRED_WORKSPACE_ENTRIES, ...leftOut].filter((entry) => entry.startsWith("skills/")).map((entry) => entry.slice("skills/".length));
+  const removeSkill = async (name: string) => {
+    const target = join(claudeSkills, name);
+    if (!await exists(target)) return;
+    await backup(target, `.claude/skills/${name}`);
+    await rm(target, { recursive: true, force: true });
+    report.removed.push(`.claude/skills/${name}`);
+  };
+  for (const name of retiredSkills) await removeSkill(name);
+  const claudeMd = join(workspacePath, "CLAUDE.md");
+  const currentMd = await readFile(claudeMd, "utf8").catch(() => null);
+  if (!on) {
+    for (const name of shipped) await removeSkill(name);
+    if (currentMd?.startsWith(CLAUDE_MIRROR_MARKER)) { await rm(claudeMd, { force: true }); report.removed.push("CLAUDE.md"); }
+    return;
+  }
+  for (const name of shipped) {
+    if (!includedAgentEntry(features, `skills/${name}`)) continue;
+    await replace(join(skillsSource!, name), join(claudeSkills, name), `.claude/skills/${name}`);
+  }
+  if (source.agentsMd) {
+    const text = `${CLAUDE_MIRROR_MARKER}\n\n${agentsMdFor(features, await readFile(source.agentsMd, "utf8"))}`;
+    if (currentMd !== text) {
+      // A CLAUDE.md the user wrote is kept in the backup before the app's copy replaces it.
+      if (currentMd !== null) { await backup(claudeMd, "CLAUDE.md"); report.updated.push("CLAUDE.md"); }
+      else report.added.push("CLAUDE.md");
+      await writeFile(claudeMd, text, "utf8");
+    }
+  }
 }
 
 export const KEPT_AGENT_BACKUPS = 5;
