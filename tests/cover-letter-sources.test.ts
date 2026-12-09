@@ -77,11 +77,15 @@ describe("letters read the candidate's story bank and interview voice (#383)", (
 });
 
 describe("kept base-letter paragraphs (#397)", () => {
-  it("counts a paragraph as kept only when every sentence comes from the base letter", async () => {
+  it("counts a paragraph as kept when most sentences come from the base letter and it is no longer than the base paragraphs", async () => {
     const { keptFromBaseLetter } = await import("../electron/application-validation");
     const base = ["How I work is simple. I dig in. I ask when I do not know. I sort by impact. I keep notes."];
     expect(keptFromBaseLetter("How I work is simple. I dig in. I ask when I do not know. I sort by impact. I keep notes.", base)).toBe(true);
-    expect(keptFromBaseLetter("How I work is simple. I dig in. I ask often. I sort by impact. I keep notes.", base)).toBe(false);
+    // One sentence reworded: still the candidate's paragraph.
+    expect(keptFromBaseLetter("How I work is simple. I dig in. I ask often. I sort by impact. I keep notes.", base)).toBe(true);
+    // Mostly new, or longer than anything the candidate wrote: not theirs.
+    expect(keptFromBaseLetter("How I work is simple. I dig in. I ask often. I test. I write docs.", base)).toBe(false);
+    expect(keptFromBaseLetter("How I work is simple. I dig in. I ask when I do not know. I sort by impact. I keep notes. I also test.", base)).toBe(false);
     expect(keptFromBaseLetter("How I work is simple.", [])).toBe(false);
   });
 });
