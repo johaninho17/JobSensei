@@ -1655,6 +1655,8 @@ export interface SenseiApi {
     getOverrides(jobId: string): Promise<JobOverrides>;
     /** Saves Edit details; returns the job as shown after the change. A blank field goes back to the posting's value. */
     saveOverrides(jobId: string, input: JobOverridesInput): Promise<JobFolderSummary>;
+    /** Renames the job's folder and files to match its details (#115); returns the job under its new ID. */
+    renameFolder(jobId: string): Promise<JobFolderSummary>;
     fieldEdits(jobId: string): Promise<import("./field-edits").FieldEdits>;
     saveFieldEdit(jobId: string, key: string, text: string | null): Promise<import("./field-edits").FieldEdits>;
     /** Saves a pasted JD where `jd:fetch` stages links; Agy then gets one short prompt. */

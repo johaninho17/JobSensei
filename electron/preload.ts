@@ -186,6 +186,7 @@ const api: SenseiApi = {
     updateTracker: (jobId, update) => ipcRenderer.invoke("jobs:update-tracker", jobId, update),
     getOverrides: (jobId) => ipcRenderer.invoke("jobs:get-overrides", jobId),
     saveOverrides: (jobId, input) => ipcRenderer.invoke("jobs:save-overrides", jobId, input),
+    renameFolder: (jobId) => ipcRenderer.invoke("jobs:rename-folder", jobId),
     fieldEdits: (jobId) => ipcRenderer.invoke("jobs:field-edits", jobId),
     saveFieldEdit: (jobId, key, text) => ipcRenderer.invoke("jobs:save-field-edit", jobId, key, text),
     stagePastedJd: (text, id) => ipcRenderer.invoke("jobs:stage-pasted-jd", text, id),
