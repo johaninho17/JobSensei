@@ -2,11 +2,16 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { clearBeforeJob, CONTINUE_LIMIT, DEFAULT_AGY_BEHAVIOR, settingScore, effectiveBehavior } from "../src/shared/agy-behavior";
 
-// #112 (decided 2026-11-26): each queued job starts in a clean Agy conversation unless the user turns continuing on.
+// #373 (corrects #112): queued jobs continue one Agy conversation unless the user turns continuing off.
 describe("one conversation per job", () => {
-  it("is off by default and doesn't change the settings score", () => {
-    expect(DEFAULT_AGY_BEHAVIOR.continueAcrossJobs).toBe(false);
-    expect(settingScore(effectiveBehavior({ continueAcrossJobs: true })).score).toBe(settingScore(DEFAULT_AGY_BEHAVIOR).score);
+  it("is on by default and doesn't change the settings score", () => {
+    expect(DEFAULT_AGY_BEHAVIOR.continueAcrossJobs).toBe(true);
+    expect(settingScore(effectiveBehavior({ continueAcrossJobs: false })).score).toBe(settingScore(DEFAULT_AGY_BEHAVIOR).score);
+  });
+
+  it("a profile that never chose continues across queued jobs", () => {
+    expect(effectiveBehavior(undefined).continueAcrossJobs).toBe(true);
+    expect(clearBeforeJob(effectiveBehavior({}), 1)).toBe(false);
   });
 
   it("clears before every job after the first when off, and every few jobs when on", () => {

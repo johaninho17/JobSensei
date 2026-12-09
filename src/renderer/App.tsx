@@ -271,7 +271,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       if (JSON.stringify(queue) !== JSON.stringify(queueRef.current)) await saveQueue(queue);
       // A queued draft never opens the Agy panel (#247): it runs in the background; the job list shows its progress.
       if (send) {
-        // A clean conversation for each job unless the user turned continuing on (#112); the Recruiter Edition keeps
+        // Jobs continue one conversation, cleared every CONTINUE_LIMIT jobs, unless the user turned continuing off (#373); the Recruiter Edition keeps
         // each candidate's conversation (its own --continue).
         if (!FEATURES.candidates && clearBeforeJob(effectiveBehavior(profileRef.current?.preferences.agy), jobsInConversation.current)) {
           await window.sensei.terminal.write("/clear\r");

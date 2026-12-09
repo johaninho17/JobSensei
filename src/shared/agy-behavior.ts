@@ -88,10 +88,10 @@ export const agyBehaviorSchema = z.object({
    * ratings, written answers, filing Today's answers) (#38). Not part of the settings score. */
   models: z.object({ panel: agyModelChoiceSchema, background: agyModelChoiceSchema }).prefault({}),
   /**
-   * Queued jobs share one Agy conversation (#112, decided 2026-11-26): off by default, so each job starts clean; on, the
-   * conversation continues but is still cleared every `CONTINUE_LIMIT` jobs. Not part of the settings score.
+   * Queued jobs share one Agy conversation (#373, corrects #112): on by default, so the conversation continues and is
+   * cleared every `CONTINUE_LIMIT` jobs; off, each job after the first starts clean. Not part of the settings score.
    */
-  continueAcrossJobs: z.boolean().default(false),
+  continueAcrossJobs: z.boolean().default(true),
 });
 /** With continuing on, the conversation is still cleared after this many jobs so it never grows without end. */
 export const CONTINUE_LIMIT = 5;
