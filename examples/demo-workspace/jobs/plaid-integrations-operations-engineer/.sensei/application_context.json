@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
   "jobId": "plaid-integrations-operations-engineer",
-  "snapshotId": "2484d9bd6a80906ef76141c5aaa5d1f142b19ec6b97e8b3810763f2d06c777e7",
-  "manifestHash": "60d3c4367d06fd72dfb6ca8769f79873300ad4771df57c8870ebee64658f3ef2",
-  "generatedAt": "2026-10-02T22:20:07.600Z",
+  "snapshotId": "32d62b7314b109da5455dc072b250673b62936d8f85a8dd4874d609acab0aa21",
+  "manifestHash": "fae9a1f398b53cf32e350912d0938bce9a8c4728cff1fb09976cd40abc2ccd98",
+  "generatedAt": "2026-12-09T02:17:26.646Z",
   "baseResumePath": "resumes/Alex_Morgan_Resume.md",
   "job": {
     "company": "Plaid",
@@ -19,19 +19,10 @@
       "integrations operations engineering",
       "forward deployed engineering",
       "principal / staff integration architect"
-    ],
-    "storyGuidance": [
-      "Early career: Core RESTful API development and schema normalization at Cascade Software Labs.",
-      "Mid career: High-volume streaming ingestion microservices and PostgreSQL query optimization at Kinetics Data Platform.",
-      "Current leadership: Multi-partner integration adapters, Redis webhook retry pipelines, and operational triage at Meridian Cloud Systems."
-    ],
-    "voiceGuidance": [
-      "Authoritative, practical, and technically grounded.",
-      "Reflect 8+ years of production experience without corporate buzzwords."
     ]
   },
   "resumeTemplate": {
-    "baselineId": "0b45eca94143e82d45d4694b60190cf48c639557450411f4c1e41bebdae7da46",
+    "baselineId": "e79019e41d26ac5a60531d1c58c32c49367bdd3a5a83408b7838e2b1a7b41a5a",
     "originalSkillsLines": [
       "**Distributed Systems & Architecture:** Microservices, Event-Driven Architecture, RESTful APIs, gRPC, Message Queues (Kafka, RabbitMQ), Distributed Caching, Domain-Driven Design (DDD).",
       "**Backend Engineering & Databases:** TypeScript/JavaScript (Node.js), Go, Python, SQL, PostgreSQL, Redis, DynamoDB, MongoDB, Git.",
@@ -42,31 +33,67 @@
       {
         "name": "Meridian Cloud Systems",
         "originalBulletCount": 5,
-        "originalBullets": [
-          "Architected and scaled distributed backend microservices in TypeScript and Go across core platform domains, processing over 60M monthly application requests.",
-          "Implemented a centralized Redis caching layer and connection pooling strategy, reducing core PostgreSQL database read latency by 42% during peak traffic bursts.",
-          "Engineered asynchronous task worker pipelines in Node.js for batch transaction processing, eliminating CPU starvation on primary API clusters.",
-          "Mentored a distributed squad of 6 backend engineers, conducting weekly architecture RFC reviews and establishing automated code linting and testing standards.",
-          "Automated containerized deployments using AWS EKS and GitHub Actions, reducing service release cycle times from two weeks to daily deployments."
+        "baselineBullets": [
+          {
+            "text": "Architected and scaled distributed backend microservices in TypeScript and Go across core platform domains, processing over 60M monthly application requests.",
+            "evidenceIds": []
+          },
+          {
+            "text": "Implemented a centralized Redis caching layer and connection pooling strategy, reducing core PostgreSQL database read latency by 42% during peak traffic bursts.",
+            "evidenceIds": []
+          },
+          {
+            "text": "Engineered asynchronous task worker pipelines in Node.js for batch transaction processing, eliminating CPU starvation on primary API clusters.",
+            "evidenceIds": []
+          },
+          {
+            "text": "Mentored a distributed squad of 6 backend engineers, conducting weekly architecture RFC reviews and establishing automated code linting and testing standards.",
+            "evidenceIds": []
+          },
+          {
+            "text": "Automated containerized deployments using AWS EKS and GitHub Actions, reducing service release cycle times from two weeks to daily deployments.",
+            "evidenceIds": []
+          }
         ]
       },
       {
         "name": "Kinetics Data Platform",
         "originalBulletCount": 4,
-        "originalBullets": [
-          "Engineered modular backend ingestion microservices in Node.js and TypeScript, handling streaming event feeds across distributed analytical clusters.",
-          "Optimized PostgreSQL data pipelines and composite indexing strategies, reducing p95 query latency by 45% across analytical reporting endpoints.",
-          "Implemented token bucket rate-limiting middleware and role-based access control (RBAC) in Go, safeguarding core services from denial-of-service traffic spikes.",
-          "Established automated integration testing frameworks and contract validation pipelines using Docker, driving test coverage above 90%."
+        "baselineBullets": [
+          {
+            "text": "Engineered modular backend ingestion microservices in Node.js and TypeScript, handling streaming event feeds across distributed analytical clusters.",
+            "evidenceIds": []
+          },
+          {
+            "text": "Optimized PostgreSQL data pipelines and composite indexing strategies, reducing p95 query latency by 45% across analytical reporting endpoints.",
+            "evidenceIds": []
+          },
+          {
+            "text": "Implemented token bucket rate-limiting middleware and role-based access control (RBAC) in Go, safeguarding core services from denial-of-service traffic spikes.",
+            "evidenceIds": []
+          },
+          {
+            "text": "Established automated integration testing frameworks and contract validation pipelines using Docker, driving test coverage above 90%.",
+            "evidenceIds": []
+          }
         ]
       },
       {
         "name": "Cascade Software Labs",
         "originalBulletCount": 3,
-        "originalBullets": [
-          "Engineered core RESTful API services and database connectors supporting customer-facing web and mobile applications.",
-          "Built automated data synchronization workers that ingested partner payloads, transforming unstructured records into normalized SQL schemas.",
-          "Collaborated with QA and infrastructure engineers to build automated CI/CD deployment pipelines utilizing Docker and Jenkins across multi-region environments."
+        "baselineBullets": [
+          {
+            "text": "Engineered core RESTful API services and database connectors supporting customer-facing web and mobile applications.",
+            "evidenceIds": []
+          },
+          {
+            "text": "Built automated data synchronization workers that ingested partner payloads, transforming unstructured records into normalized SQL schemas.",
+            "evidenceIds": []
+          },
+          {
+            "text": "Collaborated with QA and infrastructure engineers to build automated CI/CD deployment pipelines utilizing Docker and Jenkins across multi-region environments.",
+            "evidenceIds": []
+          }
         ]
       }
     ],
@@ -83,356 +110,104 @@
     "wordCount": 350,
     "experienceBulletCount": 12,
     "currentEmployerBulletCount": 5,
-    "targetWordMin": 350,
-    "targetWordMax": 386,
+    "targetWordMin": 315,
+    "targetWordMax": 403,
     "experienceWordCount": 220,
     "averageExperienceBulletWords": 18.333333333333332,
-    "targetExperienceWordMin": 209,
-    "targetExperienceWordMax": 231,
+    "targetExperienceWordMin": 187,
+    "targetExperienceWordMax": 253,
     "warnings": []
   },
-  "evidenceRows": [
+  "requirements": [
     {
-      "evidenceId": "context:meridian:2022:uptime-debug",
-      "claim": "Diagnosed complex API authentication, schema drift, and cross-service data execution failures across distributed container environments, sustaining 99.99% partner uptime.",
-      "scope": "Led technical triage sessions with partner engineering leaders.",
-      "employer": "Meridian Cloud Systems",
-      "project": "Distributed Debugging",
-      "sourcePath": "context/structured/meridian.md",
-      "sourceFamily": "meridian",
-      "timeline": "recent",
-      "eligibility": "eligible",
-      "maximumClassification": "direct",
-      "sourceAuthority": "primary"
+      "id": "req:1",
+      "text": "Investigate and resolve the highest-impact integration issues by writing maintainable, tested code and deploying it to production, then monitor for regression or degradation after your changes ship.",
+      "kind": "responsibility",
+      "evidenceIds": [
+        "context:meridian:2021:connectors",
+        "context:meridian:2022:uptime-debug",
+        "context:meridian:2024:oncall-sla"
+      ]
     },
     {
-      "evidenceId": "context:meridian:2024:oncall-sla",
-      "claim": "Participated in bi-weekly integration on-call rotations, maintaining a 15-minute response SLA for Tier-1 enterprise partner incidents.",
-      "scope": "Rotated primary on-call for partner API connectivity and webhook pipeline health.",
-      "employer": "Meridian Cloud Systems",
-      "project": "Operations & Reliability",
-      "sourcePath": "context/structured/meridian.md",
-      "sourceFamily": "meridian",
-      "timeline": "recent",
-      "eligibility": "eligible",
-      "maximumClassification": "direct",
-      "sourceAuthority": "primary"
+      "id": "req:2",
+      "text": "Prioritize by customer impact. The team runs a business-value-based prioritization model that automatically scores and ranks incoming issues by their impact on Plaid's clients and users. You'll understand how that prioritization works, be able to dig in and scope an individual issue's impact more granularly when needed (which clients, users, and items are affected), and help improve the prioritization model over time.",
+      "kind": "responsibility",
+      "evidenceIds": [
+        "context:meridian:2023:sql-scoping",
+        "context:kinetics:2020:client-sdks",
+        "context:meridian:2024:mentorship-rfcs"
+      ]
     },
     {
-      "evidenceId": "context:cascade:2017:defect-repro",
-      "claim": "Diagnosed edge-case database deadlock issues in multi-threaded ingestion workers using query logs and reproducible test harnesses.",
-      "scope": "Isolated transaction isolation conflicts in MySQL InnoDB.",
-      "employer": "Meridian Cloud Systems",
-      "project": "Concurrency Debugging",
-      "sourcePath": "context/structured/cascade.md",
-      "sourceFamily": "cascade",
-      "timeline": "prior",
-      "eligibility": "eligible",
-      "maximumClassification": "direct",
-      "sourceAuthority": "primary"
+      "id": "req:3",
+      "text": "Escalate to and work directly with Data Partners when the source of the issue is with the financial institution or platform by diagnosing, packaging a clear reproducible case, and driving the issue to resolution, oftentimes working alongside our internal Data Partner Relationships (DPR) team.",
+      "kind": "responsibility",
+      "evidenceIds": [
+        "context:meridian:2023:sql-scoping",
+        "context:cascade:2015:rest-services",
+        "context:kinetics:2019:oauth-gateway"
+      ]
     },
     {
-      "evidenceId": "context:scalewave:2015:metric-dashboards",
-      "claim": "Configured server monitoring dashboards and alert thresholds to track endpoint response latencies and HTTP error rates across development clusters.",
-      "scope": "Supported senior systems engineer on monitoring setup.",
-      "employer": "Meridian Cloud Systems",
-      "project": "Observability",
-      "sourcePath": "context/structured/scalewave.md",
-      "sourceFamily": "scalewave",
-      "timeline": "prior",
-      "eligibility": "eligible",
-      "maximumClassification": "direct",
-      "sourceAuthority": "primary"
+      "id": "req:4",
+      "text": "Apply mitigation techniques to keep integration traffic flowing, spanning internal tooling and configuration changes and external outreach.",
+      "kind": "responsibility",
+      "evidenceIds": [
+        "context:scalewave:2014:api-testing",
+        "context:meridian:2021:connectors",
+        "context:meridian:2022:uptime-debug"
+      ]
     },
     {
-      "evidenceId": "context:meridian:2023:synthetic-probes",
-      "claim": "Automated endpoint health verification using Python test suites, Postman collections, and synthetic probes to preemptively detect upstream partner regressions.",
-      "scope": "Designed synthetic probe infrastructure in AWS/Datadog.",
-      "employer": "Meridian Cloud Systems",
-      "project": "Endpoint Monitoring",
-      "sourcePath": "context/structured/meridian.md",
-      "sourceFamily": "meridian",
-      "timeline": "prior",
-      "eligibility": "eligible",
-      "maximumClassification": "direct",
-      "sourceAuthority": "primary"
+      "id": "req:5",
+      "text": "Give and receive code review, acting as owners of the integrations codebase.",
+      "kind": "responsibility",
+      "evidenceIds": [
+        "context:meridian:2021:connectors",
+        "context:meridian:2022:uptime-debug",
+        "context:meridian:2024:oncall-sla"
+      ]
     },
     {
-      "evidenceId": "context:kinetics:2018:ingestion",
-      "claim": "Developed modular backend ingestion microservices in Node.js and TypeScript handling streaming data feeds across diverse third-party APIs.",
-      "scope": "Senior engineer on ingestion squad; owned event routing services.",
-      "employer": "Meridian Cloud Systems",
-      "project": "Streaming Ingestion",
-      "sourcePath": "context/structured/kinetics.md",
-      "sourceFamily": "kinetics",
-      "timeline": "prior",
-      "eligibility": "eligible",
-      "maximumClassification": "direct",
-      "sourceAuthority": "primary"
-    },
-    {
-      "evidenceId": "context:meridian:2021:connectors",
-      "claim": "Architected and scaled TypeScript and Go integration adapters connecting Meridian's core platform to 25+ external partner REST APIs, processing over 45M monthly transactions.",
-      "scope": "Lead solutions engineer; designed adapter interface, schema validators, and data pipelines.",
-      "employer": "Meridian Cloud Systems",
-      "project": "Partner Gateway",
-      "sourcePath": "context/structured/meridian.md",
-      "sourceFamily": "meridian",
-      "timeline": "recent",
-      "eligibility": "eligible",
-      "maximumClassification": "direct",
-      "sourceAuthority": "primary"
-    },
-    {
-      "evidenceId": "context:meridian:2023:sql-scoping",
-      "claim": "Executed ad-hoc PostgreSQL diagnostic queries during partner degradation events to quantify customer transaction impact and prioritize patch rollouts.",
-      "scope": "Performed incident triage querying affected accounts, tenants, and payload error codes.",
-      "employer": "Meridian Cloud Systems",
-      "project": "Production Diagnostics",
-      "sourcePath": "context/structured/meridian.md",
-      "sourceFamily": "meridian",
-      "timeline": "recent",
-      "eligibility": "eligible",
-      "maximumClassification": "direct",
-      "sourceAuthority": "primary"
-    },
-    {
-      "evidenceId": "context:meridian:2024:partner-guides",
-      "claim": "Spearheaded the technical triage workflow for partner escalations, authoring architectural integration guides that reduced enterprise onboarding cycles by 35%.",
-      "scope": "Technical author and partner architectural liaison.",
-      "employer": "Meridian Cloud Systems",
-      "project": "Partner Enablement",
-      "sourcePath": "context/structured/meridian.md",
-      "sourceFamily": "meridian",
-      "timeline": "recent",
-      "eligibility": "eligible",
-      "maximumClassification": "direct",
-      "sourceAuthority": "primary"
-    },
-    {
-      "evidenceId": "context:meridian:2021:microservices-core",
-      "claim": "Architected and scaled distributed backend microservices in TypeScript and Go across core platform domains, processing over 60M monthly application requests.",
-      "scope": "Technical lead on backend platform architecture and domain decomposition.",
-      "employer": "Meridian Cloud Systems",
-      "project": "Core Microservices",
-      "sourcePath": "context/structured/meridian.md",
-      "sourceFamily": "meridian",
-      "timeline": "recent",
-      "eligibility": "eligible",
-      "maximumClassification": "direct",
-      "sourceAuthority": "primary"
-    },
-    {
-      "evidenceId": "context:cascade:2015:rest-services",
-      "claim": "Engineered core RESTful API services and database connectors supporting customer-facing web and mobile applications.",
-      "scope": "Early career software engineer; individual contributor.",
-      "employer": "Meridian Cloud Systems",
-      "project": "Core REST Services",
-      "sourcePath": "context/structured/cascade.md",
-      "sourceFamily": "cascade",
-      "timeline": "prior",
-      "eligibility": "eligible",
-      "maximumClassification": "direct",
-      "sourceAuthority": "primary"
-    },
-    {
-      "evidenceId": "context:meridian:2024:mentorship-rfcs",
-      "claim": "Mentored a distributed squad of 6 backend engineers, conducting weekly architecture RFC reviews and establishing automated code linting and testing standards.",
-      "scope": "Squad engineering lead and technical mentor.",
-      "employer": "Meridian Cloud Systems",
-      "project": "Team Leadership",
-      "sourcePath": "context/structured/meridian.md",
-      "sourceFamily": "meridian",
-      "timeline": "recent",
-      "eligibility": "eligible",
-      "maximumClassification": "direct",
-      "sourceAuthority": "primary"
-    },
-    {
-      "evidenceId": "context:kinetics:2019:oauth-gateway",
-      "claim": "Built OAuth2 token rotation and client credential validation middleware for external partner developer integrations.",
-      "scope": "Designed token validation caching layer in Redis.",
-      "employer": "Meridian Cloud Systems",
-      "project": "API Security",
-      "sourcePath": "context/structured/kinetics.md",
-      "sourceFamily": "kinetics",
-      "timeline": "prior",
-      "eligibility": "eligible",
-      "maximumClassification": "direct",
-      "sourceAuthority": "primary"
-    },
-    {
-      "evidenceId": "context:kinetics:2019:postgres-perf",
-      "claim": "Optimized PostgreSQL data pipelines and composite indexing strategies, reducing p95 query latency by 45% across analytical reporting endpoints.",
-      "scope": "Primary contributor; analyzed EXPLAIN ANALYZE traces and added partial indexes.",
-      "employer": "Meridian Cloud Systems",
-      "project": "Database Optimization",
-      "sourcePath": "context/structured/kinetics.md",
-      "sourceFamily": "kinetics",
-      "timeline": "prior",
-      "eligibility": "eligible",
-      "maximumClassification": "direct",
-      "sourceAuthority": "primary"
-    },
-    {
-      "evidenceId": "context:kinetics:2020:client-sdks",
-      "claim": "Generated typed TypeScript client SDKs from OpenAPI specifications to streamline external developer consumption and eliminate contract mismatches.",
-      "scope": "Built automated SDK build and publish pipeline.",
-      "employer": "Meridian Cloud Systems",
-      "project": "Developer Tooling",
-      "sourcePath": "context/structured/kinetics.md",
-      "sourceFamily": "kinetics",
-      "timeline": "prior",
-      "eligibility": "eligible",
-      "maximumClassification": "direct",
-      "sourceAuthority": "primary"
-    },
-    {
-      "evidenceId": "context:scalewave:2014:api-testing",
-      "claim": "Built automated integration test scripts in Python to validate internal REST API endpoints during undergraduate engineering internship.",
-      "scope": "Engineering intern; created automated regression scripts.",
-      "employer": "Meridian Cloud Systems",
-      "project": "Test Automation",
-      "sourcePath": "context/structured/scalewave.md",
-      "sourceFamily": "scalewave",
-      "timeline": "prior",
-      "eligibility": "eligible",
-      "maximumClassification": "direct",
-      "sourceAuthority": "primary"
-    },
-    {
-      "evidenceId": "context:cascade:2016:data-sync",
-      "claim": "Built automated data synchronization workers that ingested partner payloads, transforming unstructured records into normalized SQL schemas.",
-      "scope": "Contributor on backend data ingestion workers.",
-      "employer": "Meridian Cloud Systems",
-      "project": "Schema Normalization",
-      "sourcePath": "context/structured/cascade.md",
-      "sourceFamily": "cascade",
-      "timeline": "prior",
-      "eligibility": "eligible",
-      "maximumClassification": "direct",
-      "sourceAuthority": "primary"
-    },
-    {
-      "evidenceId": "context:kinetics:2020:contract-tests",
-      "claim": "Established automated integration testing frameworks and contract validation pipelines using Docker, driving test coverage above 90%.",
-      "scope": "Technical lead on integration test harness.",
-      "employer": "Meridian Cloud Systems",
-      "project": "Test Infrastructure",
-      "sourcePath": "context/structured/kinetics.md",
-      "sourceFamily": "kinetics",
-      "timeline": "prior",
-      "eligibility": "eligible",
-      "maximumClassification": "direct",
-      "sourceAuthority": "primary"
-    },
-    {
-      "evidenceId": "context:meridian:2023:retry-engine",
-      "claim": "Designed a high-volume payload validation and webhook retry pipeline using Redis, Node.js, and exponential backoff, preventing event drop-offs during partner outages.",
-      "scope": "Lead implementer of delayed retry workers with DLQ.",
-      "employer": "Meridian Cloud Systems",
-      "project": "Webhook Delivery",
-      "sourcePath": "context/structured/meridian.md",
-      "sourceFamily": "meridian",
-      "timeline": "prior",
-      "eligibility": "eligible",
-      "maximumClassification": "direct",
-      "sourceAuthority": "primary"
-    },
-    {
-      "evidenceId": "context:cascade:2016:sql-schemas",
-      "claim": "Designed relational database migration scripts and composite indexing schemes in MySQL and PostgreSQL for transaction recording.",
-      "scope": "Authored migration scripts and index review documentation.",
-      "employer": "Meridian Cloud Systems",
-      "project": "Database Architecture",
-      "sourcePath": "context/structured/cascade.md",
-      "sourceFamily": "cascade",
-      "timeline": "prior",
-      "eligibility": "eligible",
-      "maximumClassification": "direct",
-      "sourceAuthority": "primary"
-    },
-    {
-      "evidenceId": "context:cascade:2017:docker-cicd",
-      "claim": "Collaborated with QA and infrastructure engineers to build automated CI/CD deployment pipelines utilizing Docker and Jenkins across multi-region environments.",
-      "scope": "Authored Jenkinsfile scripts and Docker Compose environments.",
-      "employer": "Meridian Cloud Systems",
-      "project": "CI/CD Automation",
-      "sourcePath": "context/structured/cascade.md",
-      "sourceFamily": "cascade",
-      "timeline": "prior",
-      "eligibility": "eligible",
-      "maximumClassification": "direct",
-      "sourceAuthority": "primary"
-    },
-    {
-      "evidenceId": "context:kinetics:2018:stream-pipeline",
-      "claim": "Engineered real-time event streaming pipeline processing over 10M daily events with Apache Kafka and Node.js consumer groups.",
-      "scope": "Implemented partition rebalancing and dead-letter topics.",
-      "employer": "Meridian Cloud Systems",
-      "project": "Event Streaming",
-      "sourcePath": "context/structured/kinetics.md",
-      "sourceFamily": "kinetics",
-      "timeline": "prior",
-      "eligibility": "eligible",
-      "maximumClassification": "direct",
-      "sourceAuthority": "primary"
-    },
-    {
-      "evidenceId": "context:kinetics:2020:hmac-ratelimit",
-      "claim": "Implemented robust HMAC SHA-256 signature verification and distributed token bucket rate-limiting middleware to protect partner webhook receivers.",
-      "scope": "Authored and deployed core security middleware library.",
-      "employer": "Meridian Cloud Systems",
-      "project": "Security & Rate Limiting",
-      "sourcePath": "context/structured/kinetics.md",
-      "sourceFamily": "kinetics",
-      "timeline": "prior",
-      "eligibility": "eligible",
-      "maximumClassification": "direct",
-      "sourceAuthority": "primary"
-    },
-    {
-      "evidenceId": "context:meridian:2022:async-workers",
-      "claim": "Engineered asynchronous task worker pipelines in Node.js for batch transaction processing, eliminating CPU starvation on primary API clusters.",
-      "scope": "Designed background worker pool with fair-share scheduling.",
-      "employer": "Meridian Cloud Systems",
-      "project": "Batch Processing",
-      "sourcePath": "context/structured/meridian.md",
-      "sourceFamily": "meridian",
-      "timeline": "prior",
-      "eligibility": "eligible",
-      "maximumClassification": "direct",
-      "sourceAuthority": "primary"
-    },
-    {
-      "evidenceId": "context:meridian:2022:redis-caching",
-      "claim": "Implemented a centralized Redis caching layer and connection pooling strategy, reducing core PostgreSQL database read latency by 42% during peak traffic bursts.",
-      "scope": "Primary designer of cache invalidation and query interception middleware.",
-      "employer": "Meridian Cloud Systems",
-      "project": "Database Optimization",
-      "sourcePath": "context/structured/meridian.md",
-      "sourceFamily": "meridian",
-      "timeline": "prior",
-      "eligibility": "eligible",
-      "maximumClassification": "direct",
-      "sourceAuthority": "primary"
-    },
-    {
-      "evidenceId": "context:meridian:2023:eks-cicd",
-      "claim": "Automated containerized deployments using AWS EKS and GitHub Actions, reducing service release cycle times from two weeks to daily deployments.",
-      "scope": "Implemented Helm charts, canary rollouts, and health check gates.",
-      "employer": "Meridian Cloud Systems",
-      "project": "Infrastructure & DevOps",
-      "sourcePath": "context/structured/meridian.md",
-      "sourceFamily": "meridian",
-      "timeline": "prior",
-      "eligibility": "eligible",
-      "maximumClassification": "direct",
-      "sourceAuthority": "primary"
+      "id": "req:6",
+      "text": "Handle escalations from other internal teams with appropriate prioritization, and provide expert insight into how Plaid integrations work.",
+      "kind": "responsibility",
+      "evidenceIds": [
+        "context:meridian:2024:partner-guides",
+        "context:meridian:2022:uptime-debug",
+        "context:meridian:2023:sql-scoping"
+      ]
     }
+  ],
+  "provenLines": [],
+  "fitGate": 3.2,
+  "evidenceRows": [
+    {"evidenceId":"context:meridian:2021:connectors","claim":"Architected and scaled TypeScript and Go integration adapters connecting Meridian's core platform to 25+ external partner REST APIs, processing over 45M monthly transactions.","scope":"Lead solutions engineer; designed adapter interface, schema validators, and data pipelines.","employer":"Meridian Cloud Systems","project":"Partner Gateway","timeline":"recent","eligibility":"eligible","maximumClassification":"direct","sourceAuthority":"primary"},
+    {"evidenceId":"context:meridian:2022:uptime-debug","claim":"Diagnosed complex API authentication, schema drift, and cross-service data execution failures across distributed container environments, sustaining 99.99% partner uptime.","scope":"Led technical triage sessions with partner engineering leaders.","employer":"Meridian Cloud Systems","project":"Distributed Debugging","timeline":"recent","eligibility":"eligible","maximumClassification":"direct","sourceAuthority":"primary"},
+    {"evidenceId":"context:meridian:2024:oncall-sla","claim":"Participated in bi-weekly integration on-call rotations, maintaining a 15-minute response SLA for Tier-1 enterprise partner incidents.","scope":"Rotated primary on-call for partner API connectivity and webhook pipeline health.","employer":"Meridian Cloud Systems","project":"Operations & Reliability","timeline":"recent","eligibility":"eligible","maximumClassification":"direct","sourceAuthority":"primary"},
+    {"evidenceId":"context:meridian:2023:sql-scoping","claim":"Executed ad-hoc PostgreSQL diagnostic queries during partner degradation events to quantify customer transaction impact and prioritize patch rollouts.","scope":"Performed incident triage querying affected accounts, tenants, and payload error codes.","employer":"Meridian Cloud Systems","project":"Production Diagnostics","timeline":"recent","eligibility":"eligible","maximumClassification":"direct","sourceAuthority":"primary"},
+    {"evidenceId":"context:kinetics:2020:client-sdks","claim":"Generated typed TypeScript client SDKs from OpenAPI specifications to streamline external developer consumption and eliminate contract mismatches.","scope":"Built automated SDK build and publish pipeline.","employer":"Kinetics Data Platform","project":"Developer Tooling","timeline":"prior","eligibility":"eligible","maximumClassification":"direct","sourceAuthority":"primary"},
+    {"evidenceId":"context:meridian:2024:mentorship-rfcs","claim":"Mentored a distributed squad of 6 backend engineers, conducting weekly architecture RFC reviews and establishing automated code linting and testing standards.","scope":"Squad engineering lead and technical mentor.","employer":"Meridian Cloud Systems","project":"Team Leadership","timeline":"recent","eligibility":"eligible","maximumClassification":"direct","sourceAuthority":"primary"},
+    {"evidenceId":"context:cascade:2015:rest-services","claim":"Engineered core RESTful API services and database connectors supporting customer-facing web and mobile applications.","scope":"Early career software engineer; individual contributor.","employer":"Cascade Software Labs","project":"Core REST Services","timeline":"prior","eligibility":"eligible","maximumClassification":"direct","sourceAuthority":"primary"},
+    {"evidenceId":"context:kinetics:2019:oauth-gateway","claim":"Built OAuth2 token rotation and client credential validation middleware for external partner developer integrations.","scope":"Designed token validation caching layer in Redis.","employer":"Kinetics Data Platform","project":"API Security","timeline":"prior","eligibility":"eligible","maximumClassification":"direct","sourceAuthority":"primary"},
+    {"evidenceId":"context:scalewave:2014:api-testing","claim":"Built automated integration test scripts in Python to validate internal REST API endpoints during undergraduate engineering internship.","scope":"Engineering intern; created automated regression scripts.","employer":null,"project":"Test Automation","timeline":"prior","eligibility":"eligible","maximumClassification":"direct","sourceAuthority":"primary"},
+    {"evidenceId":"context:meridian:2024:partner-guides","claim":"Spearheaded the technical triage workflow for partner escalations, authoring architectural integration guides that reduced enterprise onboarding cycles by 35%.","scope":"Technical author and partner architectural liaison.","employer":"Meridian Cloud Systems","project":"Partner Enablement","timeline":"recent","eligibility":"eligible","maximumClassification":"direct","sourceAuthority":"primary"},
+    {"evidenceId":"context:cascade:2017:defect-repro","claim":"Diagnosed edge-case database deadlock issues in multi-threaded ingestion workers using query logs and reproducible test harnesses.","scope":"Isolated transaction isolation conflicts in MySQL InnoDB.","employer":"Cascade Software Labs","project":"Concurrency Debugging","timeline":"prior","eligibility":"eligible","maximumClassification":"direct","sourceAuthority":"primary"},
+    {"evidenceId":"context:kinetics:2018:ingestion","claim":"Developed modular backend ingestion microservices in Node.js and TypeScript handling streaming data feeds across diverse third-party APIs.","scope":"Senior engineer on ingestion squad; owned event routing services.","employer":"Kinetics Data Platform","project":"Streaming Ingestion","timeline":"prior","eligibility":"eligible","maximumClassification":"direct","sourceAuthority":"primary"},
+    {"evidenceId":"context:kinetics:2019:postgres-perf","claim":"Optimized PostgreSQL data pipelines and composite indexing strategies, reducing p95 query latency by 45% across analytical reporting endpoints.","scope":"Primary contributor; analyzed EXPLAIN ANALYZE traces and added partial indexes.","employer":"Kinetics Data Platform","project":"Database Optimization","timeline":"prior","eligibility":"eligible","maximumClassification":"direct","sourceAuthority":"primary"},
+    {"evidenceId":"context:cascade:2016:data-sync","claim":"Built automated data synchronization workers that ingested partner payloads, transforming unstructured records into normalized SQL schemas.","scope":"Contributor on backend data ingestion workers.","employer":"Cascade Software Labs","project":"Schema Normalization","timeline":"prior","eligibility":"eligible","maximumClassification":"direct","sourceAuthority":"primary"},
+    {"evidenceId":"context:scalewave:2015:metric-dashboards","claim":"Configured server monitoring dashboards and alert thresholds to track endpoint response latencies and HTTP error rates across development clusters.","scope":"Supported senior systems engineer on monitoring setup.","employer":null,"project":"Observability","timeline":"prior","eligibility":"eligible","maximumClassification":"direct","sourceAuthority":"primary"},
+    {"evidenceId":"context:meridian:2023:synthetic-probes","claim":"Automated endpoint health verification using Python test suites, Postman collections, and synthetic probes to preemptively detect upstream partner regressions.","scope":"Designed synthetic probe infrastructure in AWS/Datadog.","employer":"Meridian Cloud Systems","project":"Endpoint Monitoring","timeline":"prior","eligibility":"eligible","maximumClassification":"direct","sourceAuthority":"primary"},
+    {"evidenceId":"context:meridian:2021:microservices-core","claim":"Architected and scaled distributed backend microservices in TypeScript and Go across core platform domains, processing over 60M monthly application requests.","scope":"Technical lead on backend platform architecture and domain decomposition.","employer":"Meridian Cloud Systems","project":"Core Microservices","timeline":"recent","eligibility":"eligible","maximumClassification":"direct","sourceAuthority":"primary"},
+    {"evidenceId":"context:kinetics:2020:contract-tests","claim":"Established automated integration testing frameworks and contract validation pipelines using Docker, driving test coverage above 90%.","scope":"Technical lead on integration test harness.","employer":"Kinetics Data Platform","project":"Test Infrastructure","timeline":"prior","eligibility":"eligible","maximumClassification":"direct","sourceAuthority":"primary"},
+    {"evidenceId":"context:meridian:2023:retry-engine","claim":"Designed a high-volume payload validation and webhook retry pipeline using Redis, Node.js, and exponential backoff, preventing event drop-offs during partner outages.","scope":"Lead implementer of delayed retry workers with DLQ.","employer":"Meridian Cloud Systems","project":"Webhook Delivery","timeline":"prior","eligibility":"eligible","maximumClassification":"direct","sourceAuthority":"primary"},
+    {"evidenceId":"context:cascade:2016:sql-schemas","claim":"Designed relational database migration scripts and composite indexing schemes in MySQL and PostgreSQL for transaction recording.","scope":"Authored migration scripts and index review documentation.","employer":"Cascade Software Labs","project":"Database Architecture","timeline":"prior","eligibility":"eligible","maximumClassification":"direct","sourceAuthority":"primary"}
   ],
   "denylistRules": [],
   "styleRules": [
+    "My career direction: Over 8 years of engineering experience advancing from core REST services and database architecture into leading enterprise partner integrations, API gateway reliability, and operational troubleshooting.",
+    "Narrative Framing: Prioritize candidate journey, deliberate transitions, and problem-solving ownership over technical tool inventories.",
     "Authoritative, practical, and technically grounded.",
     "Reflect 8+ years of production experience without corporate buzzwords.",
     "Early career: Core RESTful API development and schema normalization at Cascade Software Labs.",
@@ -446,12 +221,6 @@
     "**Chronological Integrity:** Clearly preserve the natural career progression from backend microservices into customer-facing integrations engineering."
   ],
   "resumePlan": {
-    "targetTotalBullets": 13,
-    "targetTailoredBulletMin": 4,
-    "targetTailoredBulletMax": 5,
-    "targetCareerAnchorBullets": 8,
-    "targetExperienceWordMin": 209,
-    "targetExperienceWordMax": 231,
     "customerFacingRole": false,
     "targetCurrentEmployerCustomerBullets": 0,
     "customerFacingEvidenceIds": [
@@ -464,44 +233,63 @@
     "employerTargets": [
       {
         "employer": "Meridian Cloud Systems",
-        "targetBullets": 6,
-        "routedEvidenceCount": 26
+        "baseBullets": 5,
+        "maxBullets": 6,
+        "rewriteUpTo": 4
       },
       {
         "employer": "Kinetics Data Platform",
-        "targetBullets": 4,
-        "routedEvidenceCount": 0
+        "baseBullets": 4,
+        "maxBullets": 5,
+        "rewriteUpTo": 0
       },
       {
         "employer": "Cascade Software Labs",
-        "targetBullets": 3,
-        "routedEvidenceCount": 0
+        "baseBullets": 3,
+        "maxBullets": 3,
+        "rewriteUpTo": 0
       }
     ]
   },
   "coverLetterBrief": {
-    "targetWordMin": 190,
-    "targetWordMax": 230,
-    "hardWordMax": 300,
-    "roleProblems": [
-      "Maintain the integrations issue backlog through triage and periodic auditing, and continually improve the team's processes and tooling."
-    ],
+    "targetWordMin": 200,
+    "targetWordMax": 280,
+    "hardWordMax": 330,
     "company": "Plaid",
     "role": "Integrations Operations Engineer",
+    "focus": "career-story",
+    "structure": [
+      "Paragraph 1 (opening, 2-3 sentences): state plainly that you are applying for Integrations Operations Engineer at Plaid, say who you are professionally, and give one genuine reason this role fits your own direction. Every sentence is about the candidate; at most one short clause about the company.",
+      "Paragraph 2 (career story, 3-4 sentences): the heart of the letter. Where the candidate started, the move they made and why (use their own career story and turning points), and where they are heading. A person's path, told plainly; not a list of jobs.",
+      "Paragraph 3 (how they work now, 2-3 sentences): their current role in broad terms (what they are responsible for and who they work with) and how they operate when things get hard (their working style), with one concrete detail woven in: a kind of customer or problem, or a result the evidence states (never a tool or technology). Never a narrated scene: no paragraph that tells a story such as 'When a partner was unsure…' or 'At <employer>, I ran discovery with…'.",
+      "Close (1-2 sentences): thank the reader and invite a conversation. No separate 'why I fit' paragraph and no list of strengths."
+    ],
     "introContract": [
-      "Candidate-first narrative: Alex Morgan's story exists independently of the JD. Do not derive the candidate's interests, focus, identity, or reasons for applying from the job description.",
-      "Begin with Alex Morgan: who the candidate is and how the career developed, using candidateProfile and selected evidence.",
-      "Do not announce that he is applying and do not begin by describing the employer. Never use templated openings such as 'Throughout my work, I have focused/concentrated on [job requirements]' or declare the role a 'natural continuation' or 'natural next step'."
+      "The letter is about the candidate as a person: their career story, why they made their key moves, and how they work. The job description only decides which parts of that story to bring forward.",
+      "Never explain Plaid's business, market, industry, or the role's responsibilities back to the reader.",
+      "Write in the candidate's voice from styleRules: warm, plain-spoken, confident without hype."
     ],
     "requiredElements": [
-      "Candidate-first narrative: Alex Morgan's career story exists independently of the JD. The JD selects which truthful career episode is relevant, but never creates interests, passions, focus, or identity.",
-      "Candidate-originated motivation must come from the candidate profile, application voice profile, or user goals—never inferred from JD terminology or invented under non-factual classification.",
-      "Keep at least three quarters of the body on the candidate's documented career path, personal choices, and evidence rather than a skills inventory.",
-      "Fit should be demonstrated through concrete evidence, not declared through lists of matching requirements or prose inventories of tools.",
-      "Use education or earlier work only when it adds meaning to this particular career path; do not include the same education paragraph by default or list coursework.",
-      "Use one or two concrete evidence-backed examples with accurate tense and ownership: use one ongoing Meridian Cloud Systems example when available, and when useful, one earlier career or education bridge."
+      "First-person throughout; most sentences start from I/my or the candidate's work.",
+      "Concrete details come from evidenceRows and the candidate's own story lines; framing may be confident but every claim must be defensible in an interview.",
+      "Never name clients or partners; describe them by industry instead (e.g. 'a global professional-services firm', 'a biotech research company'). Naming the industry is fine.",
+      "Name no tools, products, programming languages, or platforms, and list no matching requirements: the resume carries those. The letter tells who the candidate is.",
+      "Use common spoken words; avoid AI filler (delve, leverage, tapestry, realm, pivotal, rule-of-three corporate lists)."
     ],
     "prohibitedPatterns": [
+      "I am excited to apply",
+      "I thrive",
+      "the intersection of",
+      "at the intersection",
+      "the exact intersection",
+      "I would welcome the opportunity to discuss how my",
+      "I am thrilled to apply",
+      "I am interested in applying",
+      "I am writing to express my strong interest",
+      "aligns perfectly",
+      "I am drawn to the mission",
+      "I am passionate about your mission",
+      "democratizing access",
       "Throughout my work, I have focused",
       "Throughout my work, I have concentrated",
       "Throughout my work as an engineer, I have focused",
@@ -513,29 +301,146 @@
       "making this role a natural continuation",
       "a natural continuation",
       "a natural next step",
-      "That background allows me to",
-      "That development background allows me to",
-      "That engineering background allows me to",
       "I look forward to bringing",
       "My background aligns",
-      "My background connects",
-      "This progression",
-      "This combination",
-      "I welcome the opportunity to discuss how my background",
-      "This foundation enables me",
-      "Opening with a generic description of the company",
+      "That background allows me to",
       "Engineering teams need",
-      "I am excited to bring this combination"
+      "I am excited to bring this combination",
+      "demands engineers who",
+      "operational rigor",
+      "high-ownership environment",
+      "measurable results",
+      "In today's fast-paced",
+      "As Plaid",
+      "Plaid's mission",
+      "Plaid’s mission"
+    ]
+  },
+  "inputs": {
+    "schemaVersion": 1,
+    "sources": [
+      {
+        "key": "baseResume",
+        "label": "Base resume",
+        "path": "resumes/Alex_Morgan_Resume.md",
+        "status": "present",
+        "count": 1,
+        "unit": "file"
+      },
+      {
+        "key": "otherResumes",
+        "label": "Other resumes",
+        "path": null,
+        "status": "empty",
+        "count": 0,
+        "unit": "files"
+      },
+      {
+        "key": "linkedin",
+        "label": "LinkedIn profile",
+        "path": null,
+        "status": "empty",
+        "count": 0,
+        "unit": "file"
+      },
+      {
+        "key": "careerContext",
+        "label": "Career files",
+        "path": "context/structured, context/broad",
+        "status": "present",
+        "count": 9,
+        "unit": "files"
+      },
+      {
+        "key": "baseCoverLetter",
+        "label": "Base cover letter",
+        "path": null,
+        "status": "empty",
+        "count": 0,
+        "unit": "paragraphs"
+      },
+      {
+        "key": "voiceProfile",
+        "label": "Voice profile",
+        "path": "context/application_voice_profile.md",
+        "status": "present",
+        "count": 1,
+        "unit": "file"
+      },
+      {
+        "key": "denylist",
+        "label": "Never say",
+        "path": "context/denylist.md",
+        "status": "present",
+        "count": 4,
+        "unit": "rules"
+      },
+      {
+        "key": "outsideWork",
+        "label": "Outside work",
+        "path": null,
+        "status": "empty",
+        "count": 0,
+        "unit": "notes"
+      },
+      {
+        "key": "storyBank",
+        "label": "Story bank",
+        "path": "profile/story_bank.md",
+        "status": "empty",
+        "count": 0,
+        "unit": "stories"
+      },
+      {
+        "key": "interviewVoice",
+        "label": "Interview voice",
+        "path": "profile/interview_voice.md",
+        "status": "empty",
+        "count": 0,
+        "unit": "notes"
+      },
+      {
+        "key": "interviewBank",
+        "label": "Interview bank",
+        "path": "profile/interview_bank.json",
+        "status": "empty",
+        "count": 0,
+        "unit": "questions"
+      },
+      {
+        "key": "answerBank",
+        "label": "Saved answers",
+        "path": "profile/answer_bank.json",
+        "status": "empty",
+        "count": 0,
+        "unit": "answers"
+      },
+      {
+        "key": "bulletBank",
+        "label": "Reusable bullets",
+        "path": "profile/bullet_bank.json",
+        "status": "empty",
+        "count": 0,
+        "unit": "bullets"
+      }
     ]
   },
   "instructions": [
     "Use only evidenceRows for candidate facts; preserve employer, timeline, scope, eligibility, and classification ceilings.",
-    "Use the JD to prioritize supported work, never to rewrite candidate history. Follow resumePlan and resumeTemplate exactly.",
-    "Substantively reframe 4-5 experience bullets for the target role using eligible evidence; do not copy baseline bullets verbatim (prevents RESUME_TAILORING_TOO_SIMILAR), and keep total experience words strictly within targetExperienceWordMin and targetExperienceWordMax.",
-    "In the cover letter opening paragraph, introduce the candidate ('I' / 'my') and explicitly include both the target company and role names (prevents COVER_LETTER_INTRO_IMPERSONAL).",
+    "inputs (owner of this rule) lists every source the candidate has, present with a count or empty. An empty source has nothing in it: never fill it in, guess what it would say, or mention it.",
+    "Bullets (owner of this rule): Meridian Cloud Systems has 5 base bullets: rewrite 3–4 of them for this job (as text) and keep the rest as {\"baseline\": N}; you may add 1 new supported bullet (6 at most, not required). Kinetics Data Platform, Cascade Software Labs: leave out of the bundle; the app keeps them exactly as in the base resume. A role never ends with fewer bullets than its base; replace a weaker bullet instead of dropping it.",
+    "Skills and length follow the base resume (owner of this rule): keep every skills item from the base resume: lead with what this job needs, add supported items, and remove an item only when nothing supports it. Skills the posting does not ask for still show the candidate's range, so they stay. The resume keeps the base resume's page count.",
+    "Unchanged baseline bullets are the candidate's own approved claims: copy them word for word with the evidenceIds listed in baselineBullets (often none). Never attach an unrelated evidence ID to make a bullet look supported.",
+    "Framing (the candidate's setting: framed at its strongest): frame rewritten bullets with the same confidence as the base resume: describe the kind of work clearly and strongly, but every rewritten claim must trace to evidenceRows. At every setting, never invent an employer, job title, degree, credential, date, number, or result: those stay exactly as the cited rows state. The base resume is evidence too (owner of this rule): rows with `base:` IDs are its own lines, so a base line reworded for this job may cite its own `base:` row, and a candidate with only a base resume still gets a close tailoring. Whatever a line cites, it may not add an event, metric, tool, or ownership the cited rows do not state. `base:` rows earn no fit credit; rate requirements from the other rows.",
+    "Cover letters: 200–280 words, led by the career story (where I started, why I moved, how I work now); coverLetterBrief has the full structure.",
+    "The candidate's own truth boundaries (never cross them): Never invent employers, credentials, metrics, ownership, or production scope. Do not describe supported implementation work as sole corporate ownership. Do not claim banking/financial regulatory licenses (Series 7, FINRA) or certified compliance accreditations (SOC2 auditor, PCI-DSS QSA).",
+    "Never name clients or partners in the resume or cover letter; describe them by industry instead (naming the industry is fine).",
+    "Avoid AI filler (delve, leverage, utilize, empower, enhance, showcase, facilitate, unlock, propel, pivotal, robust, tapestry, realm, synergy, beacon, intersection) unless styleRules list a phrase as the candidate's own.",
+    "Keep bullets about as long as the base resume's (about 18 words); no word counting.",
+    "provenLines (owner of this rule) are lines from tailored resumes that got the candidate a real interview, each with its evidenceIds (all routed to this job); a requirement's provenLines are the ones that fit it. When you rewrite a bullet at the same employer from the same evidence, prefer that proven wording, adjusted lightly for this job, and cite its evidenceIds; never move a line to another employer.",
+    "Cover letter: follow coverLetterBrief exactly. It owns the structure, opening, word range, and banned phrases. Do not use any other cover-letter structure.",
     "Only cite eligible evidence rows for standalone claims; do not cite a single corroboration-required row alone.",
     "Use direct, natural wording; denylistRules always win. Apply styleRules to wording only, never as evidence.",
-    "Retain one supported customer-facing career anchor when relevant without displacing stronger technical evidence.",
-    "Write one application_bundle.json with evidence IDs beside each generated claim, then finalize once."
+    "Write one application_bundle.json with evidence IDs beside each generated claim, then finalize (one retry only when finalize says \"Fix the draft\"; the pipeline skill owns this)."
   ]
 }

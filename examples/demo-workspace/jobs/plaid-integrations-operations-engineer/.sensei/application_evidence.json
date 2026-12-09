@@ -1,18 +1,36 @@
 {
   "schemaVersion": 1,
-  "applicationRunId": "61c7022fd0abe6bd28b94a1d4acc2222b5c251693441f3c8d7951382132ce49e",
-  "evidenceSnapshotId": "2484d9bd6a80906ef76141c5aaa5d1f142b19ec6b97e8b3810763f2d06c777e7",
-  "manifestHash": "60d3c4367d06fd72dfb6ca8769f79873300ad4771df57c8870ebee64658f3ef2",
+  "applicationRunId": "237ad04606a8ecc1d2b815fbc17f96f07febaa22b4ba204f7eb06c71bd2ae496",
+  "evidenceSnapshotId": "32d62b7314b109da5455dc072b250673b62936d8f85a8dd4874d609acab0aa21",
+  "manifestHash": "fae9a1f398b53cf32e350912d0938bce9a8c4728cff1fb09976cd40abc2ccd98",
   "baseResumePath": "resumes/Alex_Morgan_Resume.md",
   "resume": {
     "publicArtifact": "Alex_Morgan_Plaid_Resume.md",
     "claimMappings": [
       {
-        "publicText": "**Architecture & Systems Integration:** High-Throughput RESTful APIs, Webhooks, Event-Driven Architecture, Microservices, Multi-Service Connectors, ETL Pipelines, Data Modeling.",
+        "publicText": "**Distributed Systems & Architecture:** RESTful APIs, Microservices, Event-Driven Architecture, OAuth2, OpenAPI, gRPC, Message Queues (Kafka, RabbitMQ), Distributed Caching, Domain-Driven Design (DDD).",
         "claimType": "candidate",
         "evidenceIds": [
           "context:meridian:2021:connectors",
-          "context:meridian:2023:retry-engine"
+          "context:meridian:2021:microservices-core",
+          "context:kinetics:2019:oauth-gateway",
+          "context:kinetics:2020:client-sdks"
+        ],
+        "sourcePaths": [
+          "context/structured/meridian.md",
+          "context/structured/kinetics.md"
+        ],
+        "timeline": "prior",
+        "ownership": "supported"
+      },
+      {
+        "publicText": "**Backend Engineering & Databases:** TypeScript/JavaScript (Node.js), Go, SQL, PostgreSQL, Python, Redis, DynamoDB, MongoDB, Git.",
+        "claimType": "candidate",
+        "evidenceIds": [
+          "context:meridian:2021:connectors",
+          "context:meridian:2023:sql-scoping",
+          "context:meridian:2023:retry-engine",
+          "context:meridian:2023:synthetic-probes"
         ],
         "sourcePaths": [
           "context/structured/meridian.md"
@@ -21,27 +39,12 @@
         "ownership": "supported"
       },
       {
-        "publicText": "**Code & Databases:** TypeScript/JavaScript (Node.js), Go, Python, SQL, PostgreSQL, Redis, DynamoDB, Git/GitHub Actions.",
-        "claimType": "candidate",
-        "evidenceIds": [
-          "context:meridian:2021:connectors",
-          "context:kinetics:2019:postgres-perf",
-          "context:meridian:2022:redis-caching"
-        ],
-        "sourcePaths": [
-          "context/structured/meridian.md",
-          "context/structured/kinetics.md"
-        ],
-        "timeline": "prior",
-        "ownership": "supported"
-      },
-      {
-        "publicText": "**Cloud & Observability:** Amazon Web Services (AWS), Docker, Kubernetes, Linux/Unix Environments, Datadog Telemetry, Postman, CI/CD.",
+        "publicText": "**Cloud & Infrastructure:** Datadog, Amazon Web Services (AWS), Docker, Postman, CI/CD (GitHub Actions), Kubernetes, Terraform, Linux/Unix Environments.",
         "claimType": "candidate",
         "evidenceIds": [
           "context:meridian:2023:synthetic-probes",
-          "context:meridian:2023:eks-cicd",
-          "context:kinetics:2020:contract-tests"
+          "context:kinetics:2020:contract-tests",
+          "context:meridian:2022:uptime-debug"
         ],
         "sourcePaths": [
           "context/structured/meridian.md",
@@ -51,15 +54,7 @@
         "ownership": "supported"
       },
       {
-        "publicText": "**Languages:** English (Native speaker), Spanish (Professional working proficiency).",
-        "claimType": "non-factual",
-        "evidenceIds": [],
-        "sourcePaths": [],
-        "timeline": null,
-        "ownership": ""
-      },
-      {
-        "publicText": "Architected and scaled TypeScript and Go integration adapters connecting Meridian's core platform to 25+ external partner REST APIs, processing over 45M monthly transactions.",
+        "publicText": "Architected and scaled TypeScript and Go integration adapters across 25+ external partner REST APIs, processing over 45M monthly transactions.",
         "claimType": "candidate",
         "evidenceIds": [
           "context:meridian:2021:connectors"
@@ -71,45 +66,10 @@
         "ownership": "supported"
       },
       {
-        "publicText": "Diagnosed complex API authentication, schema drift, and cross-service data execution failures across distributed container environments, sustaining 99.99% partner uptime.",
+        "publicText": "Diagnosed API authentication, schema drift, and execution failures with partner engineering leaders, sustaining 99.99% uptime and leading escalation triage.",
         "claimType": "candidate",
         "evidenceIds": [
-          "context:meridian:2022:uptime-debug"
-        ],
-        "sourcePaths": [
-          "context/structured/meridian.md"
-        ],
-        "timeline": "employer-specific",
-        "ownership": "supported"
-      },
-      {
-        "publicText": "Automated endpoint health verification using Python test suites, Postman collections, and synthetic probes to preemptively detect upstream partner regressions.",
-        "claimType": "candidate",
-        "evidenceIds": [
-          "context:meridian:2023:synthetic-probes"
-        ],
-        "sourcePaths": [
-          "context/structured/meridian.md"
-        ],
-        "timeline": "employer-specific",
-        "ownership": "supported"
-      },
-      {
-        "publicText": "Designed a high-volume payload validation and webhook retry pipeline using Redis, Node.js, and exponential backoff, preventing event drop-offs during partner outages.",
-        "claimType": "candidate",
-        "evidenceIds": [
-          "context:meridian:2023:retry-engine"
-        ],
-        "sourcePaths": [
-          "context/structured/meridian.md"
-        ],
-        "timeline": "employer-specific",
-        "ownership": "supported"
-      },
-      {
-        "publicText": "Spearheaded the technical triage workflow for partner escalations, authoring architectural integration guides that reduced enterprise onboarding cycles by 35%.",
-        "claimType": "candidate",
-        "evidenceIds": [
+          "context:meridian:2022:uptime-debug",
           "context:meridian:2024:partner-guides"
         ],
         "sourcePaths": [
@@ -119,88 +79,110 @@
         "ownership": "supported"
       },
       {
-        "publicText": "Developed modular backend ingestion microservices in Node.js and TypeScript handling streaming data feeds across diverse third-party APIs.",
+        "publicText": "Ran PostgreSQL diagnostic queries during partner incidents to quantify customer impact, prioritize patches, and maintain a 15-minute on-call response SLA.",
         "claimType": "candidate",
         "evidenceIds": [
-          "context:kinetics:2018:ingestion"
+          "context:meridian:2023:sql-scoping",
+          "context:meridian:2024:oncall-sla"
         ],
         "sourcePaths": [
-          "context/structured/kinetics.md"
+          "context/structured/meridian.md"
         ],
         "timeline": "employer-specific",
         "ownership": "supported"
+      },
+      {
+        "publicText": "Built a Node.js and Redis webhook retry pipeline and Python synthetic probes in Datadog to prevent event drop-offs and detect regressions.",
+        "claimType": "candidate",
+        "evidenceIds": [
+          "context:meridian:2023:retry-engine",
+          "context:meridian:2023:synthetic-probes"
+        ],
+        "sourcePaths": [
+          "context/structured/meridian.md"
+        ],
+        "timeline": "employer-specific",
+        "ownership": "supported"
+      },
+      {
+        "publicText": "Mentored a distributed squad of 6 backend engineers, conducting weekly architecture RFC reviews and establishing automated code linting and testing standards.",
+        "claimType": "baseline",
+        "evidenceIds": [],
+        "sourcePaths": [
+          "resumes/Alex_Morgan_Resume.md"
+        ],
+        "timeline": null,
+        "ownership": "baseline"
+      },
+      {
+        "publicText": "Engineered modular backend ingestion microservices in Node.js and TypeScript, handling streaming event feeds across distributed analytical clusters.",
+        "claimType": "baseline",
+        "evidenceIds": [],
+        "sourcePaths": [
+          "resumes/Alex_Morgan_Resume.md"
+        ],
+        "timeline": null,
+        "ownership": "baseline"
       },
       {
         "publicText": "Optimized PostgreSQL data pipelines and composite indexing strategies, reducing p95 query latency by 45% across analytical reporting endpoints.",
-        "claimType": "candidate",
-        "evidenceIds": [
-          "context:kinetics:2019:postgres-perf"
-        ],
+        "claimType": "baseline",
+        "evidenceIds": [],
         "sourcePaths": [
-          "context/structured/kinetics.md"
+          "resumes/Alex_Morgan_Resume.md"
         ],
-        "timeline": "employer-specific",
-        "ownership": "supported"
+        "timeline": null,
+        "ownership": "baseline"
       },
       {
-        "publicText": "Implemented robust HMAC SHA-256 signature verification and distributed token bucket rate-limiting middleware to protect partner webhook receivers.",
-        "claimType": "candidate",
-        "evidenceIds": [
-          "context:kinetics:2020:hmac-ratelimit"
-        ],
+        "publicText": "Implemented token bucket rate-limiting middleware and role-based access control (RBAC) in Go, safeguarding core services from denial-of-service traffic spikes.",
+        "claimType": "baseline",
+        "evidenceIds": [],
         "sourcePaths": [
-          "context/structured/kinetics.md"
+          "resumes/Alex_Morgan_Resume.md"
         ],
-        "timeline": "employer-specific",
-        "ownership": "supported"
+        "timeline": null,
+        "ownership": "baseline"
       },
       {
         "publicText": "Established automated integration testing frameworks and contract validation pipelines using Docker, driving test coverage above 90%.",
-        "claimType": "candidate",
-        "evidenceIds": [
-          "context:kinetics:2020:contract-tests"
-        ],
+        "claimType": "baseline",
+        "evidenceIds": [],
         "sourcePaths": [
-          "context/structured/kinetics.md"
+          "resumes/Alex_Morgan_Resume.md"
         ],
-        "timeline": "employer-specific",
-        "ownership": "supported"
+        "timeline": null,
+        "ownership": "baseline"
       },
       {
         "publicText": "Engineered core RESTful API services and database connectors supporting customer-facing web and mobile applications.",
-        "claimType": "candidate",
-        "evidenceIds": [
-          "context:cascade:2015:rest-services"
-        ],
+        "claimType": "baseline",
+        "evidenceIds": [],
         "sourcePaths": [
-          "context/structured/cascade.md"
+          "resumes/Alex_Morgan_Resume.md"
         ],
-        "timeline": "employer-specific",
-        "ownership": "supported"
+        "timeline": null,
+        "ownership": "baseline"
       },
       {
         "publicText": "Built automated data synchronization workers that ingested partner payloads, transforming unstructured records into normalized SQL schemas.",
-        "claimType": "candidate",
-        "evidenceIds": [
-          "context:cascade:2016:data-sync"
-        ],
+        "claimType": "baseline",
+        "evidenceIds": [],
         "sourcePaths": [
-          "context/structured/cascade.md"
+          "resumes/Alex_Morgan_Resume.md"
         ],
-        "timeline": "employer-specific",
-        "ownership": "supported"
+        "timeline": null,
+        "ownership": "baseline"
       },
       {
         "publicText": "Collaborated with QA and infrastructure engineers to build automated CI/CD deployment pipelines utilizing Docker and Jenkins across multi-region environments.",
-        "claimType": "candidate",
-        "evidenceIds": [
-          "context:cascade:2017:docker-cicd"
-        ],
+        "claimType": "baseline",
+        "evidenceIds": [],
         "sourcePaths": [
-          "context/structured/cascade.md"
+          "resumes/Alex_Morgan_Resume.md"
         ],
-        "timeline": "employer-specific",
-        "ownership": "supported"
+        "timeline": null,
+        "ownership": "baseline"
       }
     ]
   },
@@ -208,23 +190,20 @@
     "publicArtifact": "cover_letter.md",
     "claimMappings": [
       {
-        "publicText": "As a lead solutions and integrations engineer, I am writing regarding the Integrations Operations Engineer role at Plaid to help maintain reliable API connectivity and resolve complex integration issues across your partner ecosystem.",
-        "claimType": "candidate",
-        "evidenceIds": [
-          "context:meridian:2021:connectors"
-        ],
-        "sourcePaths": [
-          "context/structured/meridian.md"
-        ],
-        "timeline": "prior",
-        "ownership": "supported"
+        "publicText": "I am applying for the Integrations Operations Engineer role at Plaid.",
+        "claimType": "non-factual",
+        "evidenceIds": [],
+        "sourcePaths": [],
+        "timeline": null,
+        "ownership": ""
       },
       {
-        "publicText": "Over the past eight years, my career has evolved from building core REST services and data pipelines into leading high-throughput partner integrations, webhook reliability, and operational troubleshooting.",
-        "claimType": "candidate",
+        "publicText": "I have spent more than eight years moving from core backend engineering into external partner integrations and operational troubleshooting.",
+        "claimType": "framed",
         "evidenceIds": [
           "context:cascade:2015:rest-services",
-          "context:meridian:2021:connectors"
+          "context:meridian:2021:connectors",
+          "context:meridian:2022:uptime-debug"
         ],
         "sourcePaths": [
           "context/structured/cascade.md",
@@ -234,8 +213,16 @@
         "ownership": "supported"
       },
       {
-        "publicText": "At Cascade Software Labs, I engineered core RESTful services and automated synchronization workers, learning early how fragile integrations become when external payloads drift from documented schemas.",
-        "claimType": "candidate",
+        "publicText": "I want my next role to sit directly in hands-on integration operations, where shipping production fixes and working alongside external partners matter equally.",
+        "claimType": "non-factual",
+        "evidenceIds": [],
+        "sourcePaths": [],
+        "timeline": null,
+        "ownership": ""
+      },
+      {
+        "publicText": "I started my career at Cascade Software Labs building core backend services and automated data workers that turned raw partner payloads into structured internal records.",
+        "claimType": "framed",
         "evidenceIds": [
           "context:cascade:2015:rest-services",
           "context:cascade:2016:data-sync"
@@ -247,12 +234,11 @@
         "ownership": "supported"
       },
       {
-        "publicText": "At Kinetics Data Platform, I developed streaming backend ingestion microservices in Node.js and TypeScript, optimized PostgreSQL pipelines to reduce p95 latency by 45%, and implemented HMAC SHA-256 signature verification to safeguard partner endpoints against burst traffic and replay attacks.",
-        "claimType": "candidate",
+        "publicText": "At Kinetics Data Platform, I moved into high-volume streaming ingestion across third-party feeds and query performance tuning, where I saw how quickly an upstream change can ripple into customer-facing issues.",
+        "claimType": "framed",
         "evidenceIds": [
           "context:kinetics:2018:ingestion",
-          "context:kinetics:2019:postgres-perf",
-          "context:kinetics:2020:hmac-ratelimit"
+          "context:kinetics:2019:postgres-perf"
         ],
         "sourcePaths": [
           "context/structured/kinetics.md"
@@ -261,8 +247,8 @@
         "ownership": "supported"
       },
       {
-        "publicText": "At Meridian Cloud Systems, I lead solutions and integration engineering across 25+ external partner REST APIs processing over 45M monthly transactions.",
-        "claimType": "candidate",
+        "publicText": "That experience pushed me toward integration ownership at Meridian Cloud Systems, where I stepped into leading external partner connectivity across more than twenty-five partner connections.",
+        "claimType": "framed",
         "evidenceIds": [
           "context:meridian:2021:connectors"
         ],
@@ -273,23 +259,18 @@
         "ownership": "supported"
       },
       {
-        "publicText": "When integration endpoints experience anomalies, I lead cross-organizational triage using Python synthetic test probes and structured tracing to isolate root causes.",
-        "claimType": "candidate",
-        "evidenceIds": [
-          "context:meridian:2022:uptime-debug",
-          "context:meridian:2023:synthetic-probes"
-        ],
-        "sourcePaths": [
-          "context/structured/meridian.md"
-        ],
-        "timeline": "prior",
-        "ownership": "supported"
+        "publicText": "Over time, I realized the work I care about most is closing the gap between deep debugging and practical partner collaboration so critical traffic keeps moving.",
+        "claimType": "non-factual",
+        "evidenceIds": [],
+        "sourcePaths": [],
+        "timeline": null,
+        "ownership": ""
       },
       {
-        "publicText": "To guarantee resilience against partner downtime, I architected a Redis-backed webhook retry engine that achieved 99.99% event delivery success while authoring developer resources that cut enterprise onboarding time by 35%.",
-        "claimType": "candidate",
+        "publicText": "Today, I lead partner integration reliability and escalation triage, working directly with external engineering leaders and internal teams to diagnose authentication issues, schema drift, and cross-service failures.",
+        "claimType": "framed",
         "evidenceIds": [
-          "context:meridian:2023:retry-engine",
+          "context:meridian:2022:uptime-debug",
           "context:meridian:2024:partner-guides"
         ],
         "sourcePaths": [
@@ -299,10 +280,12 @@
         "ownership": "supported"
       },
       {
-        "publicText": "Sustaining mission-critical financial integrations demands engineers with deep production seasoning who can rapidly diagnose issues across code, databases, and network boundaries while communicating with clarity.",
-        "claimType": "candidate",
+        "publicText": "During production incidents, I quantify which accounts and transactions are affected before prioritizing fixes, which has helped sustain 99.99% partner uptime and a 15-minute on-call response SLA.",
+        "claimType": "framed",
         "evidenceIds": [
-          "context:meridian:2022:uptime-debug"
+          "context:meridian:2023:sql-scoping",
+          "context:meridian:2022:uptime-debug",
+          "context:meridian:2024:oncall-sla"
         ],
         "sourcePaths": [
           "context/structured/meridian.md"
@@ -311,32 +294,42 @@
         "ownership": "supported"
       },
       {
-        "publicText": "I welcome the opportunity to bring my integration engineering background and operational focus to Plaid's Integrations Operations Engineering team.",
-        "claimType": "candidate",
+        "publicText": "I pair that incident response with clearer triage workflows and integration documentation, which has cut enterprise onboarding cycles by 35%.",
+        "claimType": "framed",
         "evidenceIds": [
-          "context:meridian:2021:connectors"
+          "context:meridian:2024:partner-guides"
         ],
         "sourcePaths": [
           "context/structured/meridian.md"
         ],
         "timeline": "prior",
         "ownership": "supported"
+      },
+      {
+        "publicText": "Thank you for your time and consideration.",
+        "claimType": "non-factual",
+        "evidenceIds": [],
+        "sourcePaths": [],
+        "timeline": null,
+        "ownership": ""
+      },
+      {
+        "publicText": "I would be glad to speak with your team about how I work and learn more about the Integrations Operations Engineering group at Plaid.",
+        "claimType": "non-factual",
+        "evidenceIds": [],
+        "sourcePaths": [],
+        "timeline": null,
+        "ownership": ""
       }
     ],
     "careerArc": [
-      {
-        "stage": "Architected and scaled TypeScript and Go integration adapters connecting Meridian's core platform to 25+ external partner REST APIs, processing over 45M monthly transactions.",
-        "timeline": "prior",
-        "evidenceIds": [
-          "context:meridian:2021:connectors"
-        ]
-      },
       {
         "stage": "Engineered core RESTful API services and database connectors supporting customer-facing web and mobile applications.",
         "timeline": "prior",
         "evidenceIds": [
           "context:cascade:2015:rest-services",
-          "context:meridian:2021:connectors"
+          "context:meridian:2021:connectors",
+          "context:meridian:2022:uptime-debug"
         ]
       },
       {
@@ -345,6 +338,14 @@
         "evidenceIds": [
           "context:cascade:2015:rest-services",
           "context:cascade:2016:data-sync"
+        ]
+      },
+      {
+        "stage": "Developed modular backend ingestion microservices in Node.js and TypeScript handling streaming data feeds across diverse third-party APIs.",
+        "timeline": "prior",
+        "evidenceIds": [
+          "context:kinetics:2018:ingestion",
+          "context:kinetics:2019:postgres-perf"
         ]
       }
     ]
