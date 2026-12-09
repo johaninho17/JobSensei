@@ -465,11 +465,18 @@ function sentenceCount(paragraph: string): number {
 
 const sentenceKey = (sentence: string) => sentence.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
-/** True when every sentence of the paragraph comes word for word from the base cover letter (#397). */
+/**
+ * True when the paragraph is the candidate's own (#397): most of its sentences come word for word from the base
+ * cover letter and it is no longer than the base letter's longest paragraph. Rewording one sentence of a kept
+ * paragraph (U158) does not make it denser than the candidate wrote it.
+ */
 export function keptFromBaseLetter(paragraph: string, baseLetter: string[] = []): boolean {
-  const base = new Set(baseLetter.flatMap((text) => text.split(/(?<=[.!?])\s+/)).map(sentenceKey).filter(Boolean));
-  const sentences = paragraph.split(/(?<=[.!?])\s+/).map(sentenceKey).filter(Boolean);
-  return base.size > 0 && sentences.length > 0 && sentences.every((sentence) => base.has(sentence));
+  const split = (text: string) => text.split(/(?<=[.!?])\s+/).map(sentenceKey).filter(Boolean);
+  const base = new Set(baseLetter.flatMap(split));
+  const sentences = split(paragraph);
+  if (!base.size || !sentences.length) return false;
+  const kept = sentences.filter((sentence) => base.has(sentence)).length;
+  return kept * 2 > sentences.length && sentences.length <= Math.max(...baseLetter.map((text) => split(text).length));
 }
 
 /**
