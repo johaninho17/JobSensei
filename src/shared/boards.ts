@@ -67,21 +67,47 @@ export function singlePosting(url: string): boolean {
   return parsed.pathname.length > 1;
 }
 
-/** Every board or site a job link can come from, by host. */
-const BOARDS: Array<{ id: string; name: string; host: RegExp }> = [
+/**
+ * Every board or site a job link can come from, by host. `site` marks job sites that list other companies' jobs
+ * (aggregators): their name is never the company (#415). `names` are other spellings seen in page titles.
+ */
+const BOARDS: Array<{ id: string; name: string; host: RegExp; site?: true; names?: string[] }> = [
   { id: "greenhouse", name: "Greenhouse", host: /greenhouse\.io$/ },
   { id: "lever", name: "Lever", host: /lever\.co$/ },
   { id: "ashby", name: "Ashby", host: /ashbyhq\.com$/ },
   { id: "workday", name: "Workday", host: /myworkdayjobs\.com$|workday\.com$/ },
-  { id: "linkedin", name: "LinkedIn", host: /linkedin\.com$/ },
+  { id: "linkedin", name: "LinkedIn", host: /linkedin\.com$/, site: true },
   { id: "smartrecruiters", name: "SmartRecruiters", host: /smartrecruiters\.com$/ },
   { id: "oracle", name: "Oracle", host: /oraclecloud\.com$|oracle\.com$/ },
   { id: "workable", name: "Workable", host: /workable\.com$/ },
-  { id: "yc", name: "Y Combinator", host: /ycombinator\.com$/ },
-  { id: "builtin", name: "Built In", host: /builtin\.com$/ },
-  { id: "wellfound", name: "Wellfound", host: /wellfound\.com$/ },
-  { id: "otta", name: "Welcome to the Jungle", host: /welcometothejungle\.com$|otta\.com$/ },
+  { id: "yc", name: "Y Combinator", host: /ycombinator\.com$/, site: true, names: ["Work at a Startup", "YC"] },
+  { id: "builtin", name: "Built In", host: /builtin\.com$|builtin[a-z]+\.com$/, site: true, names: ["BuiltIn"] },
+  { id: "wellfound", name: "Wellfound", host: /wellfound\.com$|angel\.co$/, site: true, names: ["AngelList", "AngelList Talent"] },
+  { id: "otta", name: "Welcome to the Jungle", host: /welcometothejungle\.com$|otta\.com$/, site: true, names: ["Otta"] },
+  { id: "indeed", name: "Indeed", host: /indeed\.com$/, site: true },
+  { id: "glassdoor", name: "Glassdoor", host: /glassdoor\.[a-z.]+$/, site: true },
+  { id: "ziprecruiter", name: "ZipRecruiter", host: /ziprecruiter\.com$/, site: true },
+  { id: "dice", name: "Dice", host: /dice\.com$/, site: true },
+  { id: "simplify", name: "Simplify", host: /simplify\.jobs$/, site: true, names: ["Simplify Jobs"] },
+  { id: "jobright", name: "Jobright", host: /jobright\.ai$/, site: true, names: ["Jobright.ai"] },
+  { id: "remoteok", name: "Remote OK", host: /remoteok\.com$|remoteok\.io$/, site: true, names: ["RemoteOK"] },
+  { id: "weworkremotely", name: "We Work Remotely", host: /weworkremotely\.com$/, site: true },
+  { id: "monster", name: "Monster", host: /monster\.com$/, site: true },
+  { id: "handshake", name: "Handshake", host: /joinhandshake\.com$/, site: true },
 ];
+
+const siteKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
+const SITE_NAMES = new Set(BOARDS.filter((board) => board.site).flatMap((board) => [board.name, ...(board.names ?? [])]).map(siteKey));
+
+/** Whether a name is a job site that lists other companies' jobs ("Built In", "builtin", "LinkedIn"), never an employer. */
+export const isJobSiteName = (name: string | null | undefined): boolean => Boolean(name) && SITE_NAMES.has(siteKey(name!.replace(/\s+(?:jobs?|careers)$/i, "")));
+
+/** The job site a link is on (its display name), or null for employers' and applicant systems' pages. */
+export function jobSiteOf(url: string | null): string | null {
+  const parsed = url ? parse(url) : null;
+  const host = parsed?.hostname.toLowerCase().replace(/^www\./, "") ?? "";
+  return BOARDS.find((board) => board.site && board.host.test(host))?.name ?? null;
+}
 
 /** The board a link comes from (its ID), or the site's host for anything else; null for no link. */
 export function boardOf(url: string | null): string | null {

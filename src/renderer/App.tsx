@@ -41,6 +41,7 @@ import { DocInline, JobWorkspaceDashboard } from "./JobWorkspace";
 import { InterviewsHome } from "./InterviewsHome";
 import { MockInterviewView } from "./MockInterviewView";
 import { readSideBySide, setSideBySide } from "./side-by-side";
+import { UNNAMED_CLIENT } from "../shared/posting-company";
 
 const emptyWorkspace: WorkspaceSummary = { path: "", repositoryRoot: "", status: "unconfigured", contextFileCount: 0, jobCount: 0, hasIndex: false, hasCandidateProfile: false, hasBaseResume: false, agyAvailable: false, warnings: [] };
 const emptySettings: Settings = { schemaVersion: 1, workspacePath: null, baseResumePath: null, secondaryResumePaths: [], linkedinProfilePath: null, updatedAt: "" };
@@ -144,11 +145,11 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     try { const saved = await window.sensei.queue.save(next); queueRef.current = saved; setJobQueue(saved); }
     catch (caught) { setError(messageOf(caught, "Unable to save the job queue.")); }
   }
-  const [companyAsk, setCompanyAsk] = useState<{ title: string | null; resolve: (company: string | null) => void } | null>(null);
-  /** Asks which company a pasted posting is for; null when the user skips. */
-  const askCompany = (title: string | null) => {
+  const [companyAsk, setCompanyAsk] = useState<{ title: string | null; via: string | null; resolve: (company: string | null) => void } | null>(null);
+  /** Asks which company a posting is for (a recruiting agency's posting names it `via`); null when the user skips. */
+  const askCompany = (title: string | null, via: string | null = null) => {
     if (shortcutAdding.current) notify("JobSensei has a question", "Which company is this job at? Open JobSensei to finish adding it.");
-    return new Promise<string | null>((resolve) => setCompanyAsk({ title, resolve }));
+    return new Promise<string | null>((resolve) => setCompanyAsk({ title, via, resolve }));
   };
   const runningItem = jobQueue.items.find((item) => item.status === "running");
   const busyJobLabel = runningItem ? runningItem.label ?? runningItem.url ?? "a queued job" : null;
@@ -205,7 +206,12 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       // A Job Search match: its posting is already saved and cleaned, so it is copied to the queue without a fetch.
       item.label = await window.sensei.jobSearch.stage(input.id, item.id, input.auto === true);
     } else if (input.kind === "link") {
-      const meta = await window.sensei.jobs.stageLink(input.url, item.id);
+      let meta = await window.sensei.jobs.stageLink(input.url, item.id);
+      // A link whose page names no employer (a job site, or a recruiting agency's posting): ask, as for a paste (#415).
+      if (!meta.company) {
+        const company = await askCompany(meta.title, meta.via ?? null);
+        if (company) meta = await window.sensei.jobs.setStagedCompany(item.id, company);
+      }
       if (!(await confirmNotDuplicate({ url: input.url, company: meta.company, title: meta.title }))) throw new Error("Not added: you already have this job.");
       item.url = input.url;
       item.label = [meta.company, meta.title].filter(Boolean).join(", ") || input.url;
@@ -215,7 +221,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       const firstLine = input.text.split("\n").map((line) => line.replace(/^#+\s*/, "").trim()).find(Boolean)?.slice(0, 80) ?? null;
       // A paste that never names the employer: ask, so the job is never named after a team or business unit.
       if (!meta.company) {
-        const company = await askCompany(meta.title ?? firstLine);
+        const company = await askCompany(meta.title ?? firstLine, meta.via ?? null);
         if (company) meta = await window.sensei.jobs.setStagedCompany(item.id, company);
       }
       if (!(await confirmNotDuplicate({ company: meta.company, title: meta.title ?? firstLine }))) throw new Error("Not added: you already have this job.");
@@ -1278,7 +1284,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     {dropping && workspace.status === "ready" && <div className="drop-anywhere" aria-hidden="true"><span>Drop to add: job postings, career files, recordings</span></div>}
     <ToastRegion toasts={toasts} onDismiss={(id) => setToasts((current) => current.filter((toast) => toast.id !== id))} />
     {shortcutsOpen && <ShortcutsPanel onClose={() => setShortcutsOpen(false)} />}
-    {companyAsk && <CompanyDialog title={companyAsk.title} onDone={(company) => { companyAsk.resolve(company); setCompanyAsk(null); }} />}
+    {companyAsk && <CompanyDialog title={companyAsk.title} via={companyAsk.via} onDone={(company) => { companyAsk.resolve(company); setCompanyAsk(null); }} />}
     <TerminalPanel latestRun={latestRun} onQueueJob={queueJob} busyLabel={busyJobLabel} cwd={workspace.repositoryRoot || workspace.path} historyKey={workspace.path} selectedJobFiles={selectedJobFiles} selectedCareerPaths={selectedCareerPaths} theme={theme} visible={rightPanelOpen && !needsSetup} onClose={() => setRightPanelOpen(false)} jobActions={jobActions} promptRequest={promptRequest} onPromptHandled={(id) => setPromptRequest((request) => request?.id === id ? null : request)} onInsertPrompt={insertJobPrompt} onOpenRun={(run) => { if (run.jobId && jobs.some((job) => job.id === run.jobId)) openJobView(run.jobId, run.kind === "interview" ? "interview" : "application", run.roundId ?? undefined); }} />
   </main>;
 }
@@ -1375,15 +1381,17 @@ function TopbarMenu({ theme, onToggleTheme, onRescan, notificationsOn, onToggleN
 }
 
 /** Asks which company a pasted posting is for, when the paste never names it. */
-function CompanyDialog({ title, onDone }: { title: string | null; onDone: (company: string | null) => void }) {
+function CompanyDialog({ title, via, onDone }: { title: string | null; via: string | null; onDone: (company: string | null) => void }) {
   const [value, setValue] = useState("");
   return <div className="search-overlay" role="presentation" onKeyDown={(event) => { if (event.key === "Escape") onDone(null); }}>
     <form className="company-dialog" role="dialog" aria-modal="true" aria-labelledby="company-dialog-title" onSubmit={(event) => { event.preventDefault(); onDone(value.trim() || null); }}>
       <h2 id="company-dialog-title">Which company is this?</h2>
-      <p>The pasted posting{title ? <> for <strong>{title}</strong></> : null} doesn't name the employer. A team or business unit isn't the company.</p>
+      <p>The posting{title ? <> for <strong>{title}</strong></> : null} doesn't name the employer.{via ? <> {via} is a recruiting agency hiring for a client, so it isn't the company.</> : " A team, business unit, or job site isn't the company."}</p>
       <input autoFocus value={value} placeholder="Company name" aria-label="Company name" onChange={(event) => setValue(event.target.value)} />
       <div className="company-dialog-actions">
         <button type="button" className="btn-quiet" onClick={() => onDone(null)}>Skip</button>
+        {/* Agy drafts without naming the agency or guessing the employer (#415). */}
+        <button type="button" className="btn-quiet" onClick={() => onDone(UNNAMED_CLIENT)}>Don't know: unnamed client</button>
         <button className="btn-primary" disabled={!value.trim()}>Add job</button>
       </div>
     </form>

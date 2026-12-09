@@ -6,7 +6,8 @@ import { formatPay, leverPay } from "../src/shared/pay";
 import { basename, join, resolve } from "node:path";
 import { writeJsonAtomic, writeTextAtomic } from "./persistence";
 import { parseJobDescriptionMetadata } from "./job-description";
-import { cleanPosting, postingUrl, splitPageTitle } from "./posting-clean";
+import { cleanPosting, postingUrl, splitPageTitle, titleJobSite } from "./posting-clean";
+import { agencyName, companyForJobId, isJobSiteName, jobSiteOf, withCompanyLine } from "../src/shared/posting-company";
 import { appFetch } from "./app-fetch";
 
 /** Fetched postings are staged here until the job is accepted and a job folder exists. */
@@ -23,6 +24,8 @@ export interface FetchedJobDescription {
   company: string | null;
   location: string | null;
   suggestedJobId: string | null;
+  /** The recruiting agency that posted the job for an employer it doesn't name (#415); never the company. */
+  via?: string | null;
   markdown: string;
 }
 
@@ -202,17 +205,20 @@ export function extractJobDescription(html: string, url: string): Omit<FetchedJo
   const rawPageTitle = decodeEntities(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim() ?? "") || null;
   let pageTitle = rawPageTitle ? splitPageTitle(rawPageTitle) : null;
   // "Role - Company" / "Role | Company Careers": the last part is the company when the page text names it too.
-  if (pageTitle && !pageTitle.company) {
+  // A job site's title was already split (or names no company): its parts are never guessed from (#415).
+  if (pageTitle && !pageTitle.company && !titleJobSite(rawPageTitle!)) {
     const parts = pageTitle.title.split(/\s+(?:\||–|—|-|@| at )\s+/);
     const last = normalCompany(parts.at(-1));
     const text = htmlToText(html).toLowerCase();
-    if (parts.length > 1 && last && last.split(/\s+/).length <= 4 && text.split(last.toLowerCase()).length > 1) {
+    if (parts.length > 1 && last && !isJobSiteName(last) && last.split(/\s+/).length <= 4 && text.split(last.toLowerCase()).length > 1) {
       pageTitle = { title: parts.slice(0, -1).join(" - "), company: last };
     }
   }
   const title = (posting?.title ? decodeEntities(posting.title).trim() : "") || pageTitle?.title || null;
   const organization = typeof posting?.hiringOrganization === "string" ? posting.hiringOrganization : posting?.hiringOrganization?.name;
-  const company = (organization ? decodeEntities(organization).trim() : "") || pageTitle?.company || null;
+  const named = organization ? decodeEntities(organization).trim() : "";
+  // A job site that lists itself as the hiring organization (#415) is not the employer.
+  const company = (named && !isJobSiteName(named) ? named : "") || pageTitle?.company || null;
   const location = locationText(posting?.jobLocation);
   const pay = pagePay(posting, html);
   const posted = pagePosted(posting, html);
@@ -261,7 +267,18 @@ export function postingFromBoard(input: { url: string; title: string; company: s
 /** A fetched page through the shared cleanup: the form is split off, invisible characters and buttons removed. */
 function cleanExtracted(extracted: Extracted): { extracted: Extracted; form: string | null } {
   const { markdown, form } = cleanPosting(extracted.markdown, { title: extracted.title, company: extracted.company, location: extracted.location, source: extracted.url });
-  return { extracted: { ...extracted, markdown: postingTemplate(markdown, { url: extracted.url }) }, form };
+  return { extracted: settleCompany({ ...extracted, markdown: postingTemplate(markdown, { url: extracted.url }) }), form };
+}
+
+/**
+ * The company, decided once for the saved file and its details (#415): never a job site, unknown for a recruiting
+ * agency's posting (the agency kept as `via`), and the file's one Company line and the job ID written from it.
+ */
+export function settleCompany<T extends { company: string | null; title: string | null; markdown: string; url?: string; via?: string | null }>(posting: T): T & { suggestedJobId: string | null; via: string | null } {
+  let company = posting.company && !isJobSiteName(posting.company) && posting.company !== jobSiteOf(posting.url ?? null) ? posting.company : null;
+  const via = posting.via ?? agencyName(posting.markdown, company);
+  if (via && company === via) company = null;
+  return { ...posting, company, via, markdown: withCompanyLine(posting.markdown, company), suggestedJobId: suggestJobId(companyForJobId(company, via), posting.title) };
 }
 
 /**
@@ -655,7 +672,7 @@ export async function stagePastedJobDescription(workspacePath: string, input: un
   if (text.length < MIN_PASTED_POSTING_CHARS) throw new Error("That paste is too short to be a job description.");
   if (text.length > MAX_PASTED_CHARS) throw new Error("That paste is too long for a job description.");
   const metadata = parseJobDescriptionMetadata(text);
-  const meta = {
+  const meta: Omit<FetchedJobDescription, "markdown"> = {
     url: metadata.url ?? "pasted",
     fetchedAt: now.toISOString(),
     title: metadata.title,
@@ -665,7 +682,9 @@ export async function stagePastedJobDescription(workspacePath: string, input: un
   };
   const cleaned = cleanPosting(text, { title: meta.title, company: meta.company, location: meta.location, source: meta.url });
   const { form } = cleaned;
-  const markdown = postingTemplate(cleaned.markdown, { url: meta.url });
+  const settled = settleCompany({ ...meta, markdown: postingTemplate(cleaned.markdown, { url: meta.url }) });
+  const { markdown } = settled;
+  Object.assign(meta, { company: settled.company, via: settled.via, suggestedJobId: settled.suggestedJobId });
   if (markdown.replace(/^[\s\S]*?\*\*Source:\*\*[^\n]*\n/, "").trim().length < MIN_PASTED_POSTING_CHARS / 2) throw new Error("That paste looks like an application form, not a job description. Paste the job description too.");
   const paths = stagedPaths(workspacePath, id);
   await mkdir(join(paths.markdown, ".."), { recursive: true });
@@ -681,9 +700,8 @@ export async function setStagedCompany(workspacePath: string, id: string, compan
   if (!name) throw new Error("Enter the company name.");
   const paths = stagedPaths(workspacePath, id);
   const [markdown, meta] = await Promise.all([readFile(paths.markdown, "utf8"), readFile(paths.meta, "utf8").then((raw) => JSON.parse(raw) as Omit<FetchedJobDescription, "markdown">)]);
-  const line = `**Company:** ${name}  `;
-  const updated = /^\*\*Company:\*\*.*$/m.test(markdown) ? markdown.replace(/^\*\*Company:\*\*.*$/m, line) : markdown.replace(/^(#\s[^\n]*\n\n?)/, `$1${line}\n`);
-  const next = { ...meta, company: name, suggestedJobId: suggestJobId(name, meta.title) };
+  const updated = withCompanyLine(markdown, name);
+  const next = { ...meta, company: name, suggestedJobId: suggestJobId(companyForJobId(name, meta.via), meta.title) };
   await writeTextAtomic(paths.markdown, updated);
   await writeJsonAtomic(paths.meta, next);
   return next;
@@ -781,7 +799,7 @@ export async function pruneStagedJobDescriptions(workspacePath: string, keepIds:
 }
 
 function printStaged(markdown: string, meta: Partial<FetchedJobDescription>): void {
-  process.stdout.write(`${markdown}\n---\n${JSON.stringify({ company: meta.company ?? null, title: meta.title ?? null, location: meta.location ?? null, suggestedJobId: meta.suggestedJobId ?? null, stagedAt: FETCHED_JD_PATH }, null, 2)}\n`);
+  process.stdout.write(`${markdown}\n---\n${JSON.stringify({ company: meta.company ?? null, ...(meta.via ? { via: meta.via } : {}), title: meta.title ?? null, location: meta.location ?? null, suggestedJobId: meta.suggestedJobId ?? null, stagedAt: FETCHED_JD_PATH }, null, 2)}\n`);
 }
 
 export async function readFetchedJobDescription(workspacePath: string): Promise<{ markdown: string; fetchedAt: string | null } | null> {

@@ -30,6 +30,10 @@ Drafts only use the candidate's files and your notes. Add a line to their notes 
 <!-- feature:!candidates -->
 Some sites block reading. Paste the posting text into Add jobs instead of the link.
 <!-- /feature -->
+
+## The app asks which company a job is at
+
+The posting doesn't name the employer: a job site's page, or a recruiting agency hiring "on behalf of our client". Type the company if you know it. If you don't, choose **Don't know: unnamed client**: the letter then speaks to the role and the kind of company the posting describes, and never names the agency or guesses the employer.
 <!-- feature:candidates -->
 Some sites block reading. Paste the posting text on Postings (or in the candidate's Jobs) instead of the link.
 

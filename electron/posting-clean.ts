@@ -2,6 +2,7 @@
 // question answerer, and the posting page all read the same text: the application form is split off (its questions
 // are kept apart for the Questions tab), invisible characters and button text are removed, and a plain paste gets a
 // header (title, company, location, source) and real headings.
+import { isJobSiteName } from "../src/shared/boards";
 
 /** A job's application form text, split off its posting (`jobs/<id>/.sensei/application_form.md`). */
 export const APPLICATION_FORM_FILE = ".sensei/application_form.md";
@@ -53,6 +54,7 @@ export function formatPlainPosting(text: string): string {
   return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
+
 export type CleanPosting = { markdown: string; form: string | null };
 
 /**
@@ -91,14 +93,29 @@ export function postingUrl(url: string): string {
   return parsed.toString();
 }
 
+/** A page title's trailing job site (" | Built In", " - LinkedIn Jobs"): the site's name, or null. */
+export function titleJobSite(title: string): string | null {
+  const site = title.trim().match(/\s+(?:\||–|—|-|·)\s+([^|–—·]+?)\s*$/)?.[1];
+  return site && isJobSiteName(site) ? site : null;
+}
+
 /**
- * Board page titles that wrap the role ("Job Application for Data Analyst at Northstar", "Northstar - Data Analyst")
- * → the role and company.
+ * Board page titles that wrap the role → the role and company: "Job Application for Data Analyst at Northstar", and
+ * job sites' titles ("Role - Company | Built In", "Company hiring Role in Place | LinkedIn", "Role at Company |
+ * Wellfound"), whose site name is never the company (#415).
  */
 export function splitPageTitle(title: string): { title: string; company: string | null } {
-  const application = /^job application for (.+?) at (.+)$/i.exec(title.trim());
+  let text = title.trim();
+  const site = titleJobSite(text);
+  if (site) text = text.slice(0, text.lastIndexOf(site)).replace(/\s+(?:\||–|—|-|·)\s*$/, "").trim();
+  const application = /^job application for (.+?) at (.+)$/i.exec(text);
   if (application) return { title: application[1]!.trim(), company: application[2]!.trim() };
-  return { title: title.trim(), company: null };
+  if (!site) return { title: text, company: null };
+  const hiring = /^(.+?) hiring (.+?)(?: in .+)?$/i.exec(text);
+  const split = hiring ? [hiring[2]!, hiring[1]!] : text.split(/\s+(?:\||–|—|-|@|at)\s+/i);
+  const company = split.length > 1 ? split.at(-1)!.replace(/\s+(?:jobs?|careers)$/i, "").trim() : null;
+  if (!company || isJobSiteName(company)) return { title: text, company: null };
+  return { title: split.slice(0, -1).join(" - ").trim(), company };
 }
 
 /** Questions written in a form's text (lines asking something), with required-field markers removed. */

@@ -355,7 +355,7 @@ async function finalizeApplicationUnchecked(workspacePath: string, jobId: string
     ? await recordJobCompany(workspace, jobId, options.company)
     : applicationContext?.schemaVersion === 2 ? applicationContext.job.company : null;
   if (bundle && !jobCompany) {
-    throw new Error(`${FIX_DRAFT} the job has no company name, so the resume can't be named. Run: sensei application:finalize ${jobId} --company "<employer name from the JD>"`);
+    throw new Error(`${FIX_DRAFT} the job has no company name, so the resume can't be named. Run: sensei application:finalize ${jobId} --company "<employer name from the JD, or Unnamed client when it names none>"`);
   }
   const expandedBundle = bundle ? pruneBundleSkills(expandBundleBaselines(bundle, snapshot.canonicalResume, applicationContext), snapshot) : null;
   const summaryEditable = summaryIsEditable(snapshot.canonicalResume, candidateProfile, (await recruiterDefaultsFor(workspace))?.tailorSummary ?? false);
