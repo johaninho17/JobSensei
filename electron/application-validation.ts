@@ -884,6 +884,7 @@ function validateEvidenceMap(loaded: LoadedApplication, issues: ValidationIssue[
       snapshot: loaded.snapshot!,
       applicationRunId: loaded.run!.runId,
       claimFailures,
+      baseLetter: loaded.applicationContext?.coverLetterBrief?.baseLetter,
     },
   ));
   const snapshot = loaded.snapshot;

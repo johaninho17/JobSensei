@@ -55,6 +55,8 @@ export interface MachineAuditValidationOptions {
   leanEvidenceMap?: boolean;
   /** When set, line-level claim failures are collected here instead of stopping at the first one. */
   claimFailures?: ClaimFailure[];
+  /** The candidate's base cover letter (#383, #395): its sentences, copied unchanged, are their own approved wording. */
+  baseLetter?: string[];
 }
 
 export interface ClaimFailure {
@@ -280,7 +282,7 @@ function validateClaimMapping(mapping: ResumeAuditJson["claimMappings"][number],
     throw new Error("A JSON claim mapping does not match text in the public artifact.");
   }
   if (mapping.claimType === "baseline") {
-    validateBaselineClaim(mapping, artifactType, options.snapshot);
+    validateBaselineClaim(mapping, artifactType, options.snapshot, options.baseLetter);
     return;
   }
   const isSkillsLine = /^languages\s*:/i.test(stripMarkdown(mapping.publicText).replace(/\s+:/, ":"))
@@ -414,7 +416,14 @@ function validateResumeEmployerAttribution(audit: ResumeAuditJson, options: Mach
  * context evidence ID (none may be invented for it); it must match the base resume
  * exactly and may only appear in the resume.
  */
-function validateBaselineClaim(mapping: { publicText: string; evidenceIds: string[]; sourcePaths: string[] }, artifactType: string, snapshot: EvidenceSnapshot): void {
+function validateBaselineClaim(mapping: { publicText: string; evidenceIds: string[]; sourcePaths: string[] }, artifactType: string, snapshot: EvidenceSnapshot, baseLetter: string[] = []): void {
+  if (artifactType === "cover-letter") {
+    // A sentence copied unchanged from the candidate's base cover letter (#395).
+    if (mapping.evidenceIds.length) throw new Error("Unchanged base-letter text must not cite context evidence IDs.");
+    const letterSentences = baseLetter.flatMap(splitSentences).map(normalizeResumeText);
+    if (!letterSentences.includes(normalizeResumeText(mapping.publicText))) throw new Error("A sentence marked as unchanged base-letter text does not match the base cover letter.");
+    return;
+  }
   if (artifactType !== "resume") throw new Error("Unchanged base-resume text can only appear in the resume.");
   if (mapping.evidenceIds.length) throw new Error("Unchanged base-resume text must not cite context evidence IDs.");
   const baselineLines = [
