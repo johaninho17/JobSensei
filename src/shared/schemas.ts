@@ -1665,13 +1665,13 @@ export interface SenseiApi {
     /** Saves CSV text to a file the user picks; returns its path, or null when cancelled. */
     exportCsv(csv: string): Promise<string | null>;
     /** Saves a pasted JD under its queue item ID (`paste-…`). */
-    stagePastedJd(text: string, id: string): Promise<{ company: string | null; title: string | null; suggestedJobId: string | null }>;
+    stagePastedJd(text: string, id: string): Promise<{ company: string | null; title: string | null; suggestedJobId: string | null; via?: string | null }>;
     /** Fetches a posting in the app and saves it under a paste ID; throws a plain message when the page can't be read. */
-    stageLink(url: string, id: string): Promise<{ company: string | null; title: string | null; suggestedJobId: string | null }>;
+    stageLink(url: string, id: string): Promise<{ company: string | null; title: string | null; suggestedJobId: string | null; via?: string | null }>;
     /** Stages a saved job's own posting for the queue, so its drafts land in that job's folder. */
     stageSaved(jobId: string, id: string): Promise<{ company: string | null; title: string | null; suggestedJobId: string | null }>;
     /** The company the user named for a saved paste that names none. */
-    setStagedCompany(id: string, company: string): Promise<{ company: string | null; title: string | null; suggestedJobId: string | null }>;
+    setStagedCompany(id: string, company: string): Promise<{ company: string | null; title: string | null; suggestedJobId: string | null; via?: string | null }>;
   };
   interviews: {
     getOverview(jobId: string): Promise<InterviewOverview | null>;

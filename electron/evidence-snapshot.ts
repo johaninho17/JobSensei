@@ -1,4 +1,5 @@
 import { runModelFromEnv } from "../src/shared/agy-models";
+import { agencyName, isUnnamedClient, UNNAMED_CLIENT } from "../src/shared/posting-company";
 import { readTextFile, writeCompressedJsonAtomic } from "./persistence";
 import { PRACTICE_NOT_EVIDENCE_LINE, fromPracticeInterview, practiceCountsAsEvidence } from "../src/shared/practice-evidence";
 import { recruiterDefaultsFor, recruiterInstructionsFor } from "./recruiter-defaults";
@@ -510,8 +511,12 @@ export function buildCoverLetterBrief(
     .map((line) => line.match(/^#\s+(.+?)\s*$/)?.[1]?.trim())
     .find((title): title is string => Boolean(title) && !/original job description/i.test(title!)) ?? null;
   const role = metadata.title ?? canonicalJob?.title ?? headingTitle;
-  const companyLabel = company ?? "the company";
+  // An agency posting whose employer the user doesn't know (#415): the letter names neither the agency nor a guess.
+  const unnamed = isUnnamedClient(company);
+  const agency = unnamed ? agencyName(jobDescription, null) : null;
+  const companyLabel = unnamed ? "the company" : company ?? "the company";
   const roleLabel = role ?? "the role";
+  const atCompany = unnamed ? "" : ` at ${companyLabel}`;
   const confidentialNames = profile?.truth.confidentialNames ?? [];
   // This brief is the single owner of cover-letter structure. Skills point here; do not
   // restate structure elsewhere. The JD is deliberately NOT summarized into the brief:
@@ -519,7 +524,7 @@ export function buildCoverLetterBrief(
   // The candidate sets the length and what carries the letter (Settings → Cover letter); defaults 200–280, career story.
   const length = profile?.preferences?.coverLetter?.length ?? DEFAULT_COVER_LETTER_LENGTH;
   const focus = profile?.preferences?.coverLetter?.focus ?? "career-story";
-  const opening = `Paragraph 1 (opening, 2-3 sentences): state plainly that you are applying for ${roleLabel} at ${companyLabel}, say who you are professionally, and give one genuine reason this role fits your own direction. Every sentence is about the candidate; at most one short clause about the company.`;
+  const opening = `Paragraph 1 (opening, 2-3 sentences): state plainly that you are applying for ${roleLabel}${atCompany}, say who you are professionally, and give one genuine reason this role fits your own direction. Every sentence is about the candidate; at most one short clause about the company.`;
   const close = "Close (1-2 sentences): thank the reader and invite a conversation. No separate 'why I fit' paragraph and no list of strengths.";
   const structure = focus === "examples"
     ? [
@@ -540,7 +545,7 @@ export function buildCoverLetterBrief(
   const letterStructure = baseLetter
     ? [
       `Start from baseLetter, the candidate's own letter (${baseLetter.length} body paragraphs): keep its paragraphs, their order, their length, and its wording. Copy unchanged sentences word for word with no evidenceIds.`,
-      `Change the opening so it names ${roleLabel} at ${companyLabel}, and change two or three other sentences (no more) so the part of the candidate's story that fits this role comes forward. Each changed sentence cites its evidenceIds, from at least two different rows in all.`,
+      `Change the opening so it names ${roleLabel}${atCompany}, and change two or three other sentences (no more) so the part of the candidate's story that fits this role comes forward. Each changed sentence cites its evidenceIds, from at least two different rows in all.`,
       "Never add a paragraph, a list of skills, or anything about the company's business.",
     ]
     : structure;
@@ -570,10 +575,12 @@ export function buildCoverLetterBrief(
       "Never name clients or partners; describe them by industry instead (e.g. 'a global professional-services firm', 'a biotech research company'). Naming the industry is fine.",
       "Name no tools, products, programming languages, or platforms, and list no matching requirements: the resume carries those. The letter tells who the candidate is.",
       "Use common spoken words; avoid AI filler (delve, leverage, tapestry, realm, pivotal, rule-of-three corporate lists).",
+      ...(unnamed ? ["A recruiting agency posted this job and the employer is not named: never name the agency or guess the employer, and write no company name at all. Speak to the role and the kind of company the posting describes."] : []),
     ],
     prohibitedPatterns: [
       ...BANNED_PHRASES,
-      ...(company ? [`As ${company}`, `${company}'s mission`, `${company}’s mission`] : []),
+      ...(company && !unnamed ? [`As ${company}`, `${company}'s mission`, `${company}’s mission`] : []),
+      ...(unnamed ? [UNNAMED_CLIENT, ...(agency ? [agency] : [])] : []),
       ...confidentialNames,
     ],
   };

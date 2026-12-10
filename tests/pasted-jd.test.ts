@@ -84,7 +84,13 @@ describe("pipeline skill rules for fetching", () => {
   });
 
   it("names the employer at snapshot time when the JD has no company line", () => {
-    expect(skill).toMatch(/If `jd:fetch` printed `"company": null`, add `--company/);
+    expect(skill).toMatch(/If it printed `"company": null`, add `--company "<employer>"`/);
+  });
+
+  it("uses the company the app saved and never stops to ask for one (#415)", () => {
+    expect(skill).toMatch(/use the `company` and `suggestedJobId` that `jd:fetch` printed, and never stop to ask/);
+    expect(skill).toMatch(/"company": "Unnamed client"/);
+    expect(skill).not.toMatch(/ask the user for the company and stop/);
   });
 });
 
