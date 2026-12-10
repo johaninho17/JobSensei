@@ -1,6 +1,7 @@
 import { companyKey, US_STATES as STATE_CODES } from "./posting-fields";
 import { DEFAULT_AGY_BEHAVIOR, type AgyBehavior } from "./agy-behavior";
 import { z } from "zod";
+import { BOARD_IDS } from "./boards";
 
 /**
  * Job Search: the user's search settings, the boards Agy may search or must skip, and the inbox of found
@@ -19,6 +20,10 @@ export const SEARCH_BOARDS: BoardInfo[] = [
   { id: "greenhouse", name: "Greenhouse", domain: "greenhouse.io", direct: true },
   { id: "lever", name: "Lever", domain: "lever.co", direct: true },
   { id: "ashby", name: "Ashby", domain: "ashbyhq.com", direct: true },
+  { id: "bamboohr", name: "BambooHR", domain: "bamboohr.com", direct: true },
+  { id: "breezy", name: "Breezy", domain: "breezy.hr", direct: true },
+  { id: "personio", name: "Personio", domain: "jobs.personio.de", direct: true },
+  { id: "rippling", name: "Rippling", domain: "ats.rippling.com", direct: true },
   { id: "workable", name: "Workable", domain: "workable.com" },
   { id: "smartrecruiters", name: "SmartRecruiters", domain: "smartrecruiters.com" },
   { id: "yc", name: "Y Combinator (Work at a Startup)", domain: "ycombinator.com" },
@@ -59,9 +64,9 @@ export const jobSearchSettingsSchema = z.object({
   extraSites: z.array(z.string().min(1)).default([]),
   /** Extra boards or domains never to use. */
   skipSites: z.array(z.string().min(1)).default([]),
-  /** Companies whose public boards (Ashby, Greenhouse, Lever) are checked on every run, free and without Agy. */
+  /** Companies whose public boards (Ashby, Greenhouse, Lever, BambooHR, Breezy, Personio, Rippling) are checked on every run, free and without Agy. */
   watched: z.array(z.object({
-    board: z.enum(["ashby", "greenhouse", "lever"]),
+    board: z.enum(BOARD_IDS),
     slug: z.string().min(1),
     name: z.string().default(""),
     /** How it was added: by the user, from the user's jobs, or found by a search. */
@@ -200,7 +205,7 @@ export type SearchRun = z.infer<typeof searchRunSchema>;
 export type SearchProgress = { phase: "watched" | "agy" | "checking" | "rating"; checked: number; total: number };
 export type SearchStatus = { running: boolean; source: "search" | "watched" | "rating" | null; progress: SearchProgress | null; startedAt: string | null; scheduled?: boolean };
 export type ScheduleInfo = { supported: boolean; installed: boolean; label: string; detail: string; platform: string };
-export type WatchedSuggestion = { board: "ashby" | "greenhouse" | "lever"; slug: string; name: string; jobs: number; interviewed: boolean };
+export type WatchedSuggestion = { board: typeof BOARD_IDS[number]; slug: string; name: string; jobs: number; interviewed: boolean };
 
 /** The start of the current daily window: the most recent occurrence of the set time (today's, or yesterday's if it hasn't come yet). */
 export function windowStart(after: string, now = new Date()): Date {

@@ -4,8 +4,9 @@
  * (Reading a board's jobs over the network lives in electron/job-boards.ts.)
  */
 
-/** Boards whose public job lists the app reads directly, free. */
-export type BoardId = "ashby" | "greenhouse" | "lever";
+/** Boards whose public job lists the app reads directly, free (#416 added BambooHR, Breezy, Personio, Rippling). */
+export const BOARD_IDS = ["ashby", "greenhouse", "lever", "bamboohr", "breezy", "personio", "rippling"] as const;
+export type BoardId = typeof BOARD_IDS[number];
 export type BoardRef = { board: BoardId; slug: string };
 
 const SLUG = /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/;
@@ -14,6 +15,13 @@ const parse = (url: string): URL | null => { try { return new URL(url.trim().inc
 const LEVER_HOST = /^jobs\.(?:eu\.)?lever\.co$/;
 /** Ashby boards live on jobs.ashbyhq.com; links copied from search results often use app.ashbyhq.com (same slug and ID). */
 const ASHBY_HOST = /^(?:jobs|app)\.ashbyhq\.com$/;
+/** Applicant systems that put the company in the host (`<slug>.bamboohr.com`, `<slug>.breezy.hr`, `<slug>.jobs.personio.de`). */
+const HOST_SLUG: Array<{ board: BoardId; host: RegExp }> = [
+  { board: "bamboohr", host: /^([a-z0-9][a-z0-9-]*)\.bamboohr\.com$/ },
+  { board: "breezy", host: /^([a-z0-9][a-z0-9-]*)\.breezy\.hr$/ },
+  { board: "personio", host: /^([a-z0-9][a-z0-9-]*)\.jobs\.personio\.(?:de|com)$/ },
+];
+const RIPPLING_HOST = /^ats\.rippling\.com$/;
 
 /** The readable board and company slug in a posting or jobs-page link, or null for other sites. */
 export function boardRef(url: string): BoardRef | null {
@@ -23,6 +31,11 @@ export function boardRef(url: string): BoardRef | null {
   const [first] = parsed.pathname.split("/").filter(Boolean);
   if (ASHBY_HOST.test(host) && first && SLUG.test(first)) return { board: "ashby", slug: first };
   if (LEVER_HOST.test(host) && first && SLUG.test(first)) return { board: "lever", slug: first };
+  if (RIPPLING_HOST.test(host) && first && first !== "api" && SLUG.test(first)) return { board: "rippling", slug: first };
+  for (const entry of HOST_SLUG) {
+    const slug = entry.host.exec(host)?.[1];
+    if (slug && !["www", "app", "api"].includes(slug)) return { board: entry.board, slug };
+  }
   if (/(?:^|\.)greenhouse\.io$/.test(host)) {
     const slug = host.startsWith("boards-api.") && first === "v1" ? parsed.pathname.split("/")[3] : first === "embed" ? parsed.searchParams.get("for") : first;
     if (slug && SLUG.test(slug)) return { board: "greenhouse", slug };
@@ -33,7 +46,7 @@ export function boardRef(url: string): BoardRef | null {
 export const boardKey = (ref: BoardRef) => `${ref.board}:${ref.slug.toLowerCase()}`;
 
 /** One posting on a readable board: its slug and ID (and the Lever origin, which differs for EU boards). */
-export function postingRef(url: string): { board: BoardId; slug: string; id: string; origin: string } | null {
+export function postingRef(url: string): { board: "ashby" | "greenhouse" | "lever"; slug: string; id: string; origin: string } | null {
   const parsed = parse(url);
   if (!parsed) return null;
   const host = parsed.hostname.toLowerCase();
@@ -51,7 +64,15 @@ export function postingRef(url: string): { board: BoardId; slug: string; id: str
 
 /** The public jobs page of a company on a readable board. */
 export function boardUrl(ref: BoardRef): string {
-  return ref.board === "ashby" ? `https://jobs.ashbyhq.com/${ref.slug}` : ref.board === "lever" ? `https://jobs.lever.co/${ref.slug}` : `https://job-boards.greenhouse.io/${ref.slug}`;
+  switch (ref.board) {
+    case "ashby": return `https://jobs.ashbyhq.com/${ref.slug}`;
+    case "lever": return `https://jobs.lever.co/${ref.slug}`;
+    case "bamboohr": return `https://${ref.slug}.bamboohr.com/careers`;
+    case "breezy": return `https://${ref.slug}.breezy.hr`;
+    case "personio": return `https://${ref.slug}.jobs.personio.de`;
+    case "rippling": return `https://ats.rippling.com/${ref.slug}/jobs`;
+    default: return `https://job-boards.greenhouse.io/${ref.slug}`;
+  }
 }
 
 /** False for a known board's list or company page (not one posting); unknown sites get the benefit of the doubt. */
@@ -63,6 +84,10 @@ export function singlePosting(url: string): boolean {
   if (LEVER_HOST.test(host) || ASHBY_HOST.test(host)) return parts.length >= 2 && !["apply", "application"].includes(parts[1]!);
   if (/greenhouse\.io$/.test(host)) return (parts.includes("jobs") && /^\d+$/.test(parts[parts.indexOf("jobs") + 1] ?? "")) || parsed.searchParams.has("gh_jid");
   if (/workable\.com$/.test(host)) return parts.includes("j") || parts.includes("view");
+  if (/\.bamboohr\.com$/.test(host)) return parts[0] === "careers" && /^\d+$/.test(parts[1] ?? "");
+  if (/\.breezy\.hr$/.test(host)) return parts[0] === "p" && parts.length >= 2;
+  if (/\.jobs\.personio\.(?:de|com)$/.test(host)) return parts[0] === "job" && /^\d+$/.test(parts[1] ?? "");
+  if (RIPPLING_HOST.test(host)) return parts[1] === "jobs" && parts.length >= 3;
   if (/smartrecruiters\.com$/.test(host)) return parts.length >= 2;
   return parsed.pathname.length > 1;
 }
@@ -80,6 +105,10 @@ const BOARDS: Array<{ id: string; name: string; host: RegExp; site?: true; names
   { id: "smartrecruiters", name: "SmartRecruiters", host: /smartrecruiters\.com$/ },
   { id: "oracle", name: "Oracle", host: /oraclecloud\.com$|oracle\.com$/ },
   { id: "workable", name: "Workable", host: /workable\.com$/ },
+  { id: "bamboohr", name: "BambooHR", host: /bamboohr\.com$/ },
+  { id: "breezy", name: "Breezy", host: /breezy\.hr$/ },
+  { id: "personio", name: "Personio", host: /personio\.(?:de|com)$/ },
+  { id: "rippling", name: "Rippling", host: /rippling\.com$/ },
   { id: "yc", name: "Y Combinator", host: /ycombinator\.com$/, site: true, names: ["Work at a Startup", "YC"] },
   { id: "builtin", name: "Built In", host: /builtin\.com$|builtin[a-z]+\.com$/, site: true, names: ["BuiltIn"] },
   { id: "wellfound", name: "Wellfound", host: /wellfound\.com$|angel\.co$/, site: true, names: ["AngelList", "AngelList Talent"] },
