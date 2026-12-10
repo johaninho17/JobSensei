@@ -39,11 +39,11 @@ const quotas = new Map<string, { at: number; limits: QuotaLimit[] }>();
 const reported = new Map<string, Partial<Record<QuotaPool, string>>>();
 
 /** The quota left in each pool, cached for a few minutes; `fresh` reads it again (the Agy page's Refresh). */
-export async function readQuota(agyPath: string, home: string | null, options: { fresh?: boolean; now?: number; run?: Runner } = {}): Promise<QuotaLimit[]> {
+export async function readQuota(agyPath: string, home: string | null, options: { fresh?: boolean; maxAgeMs?: number; now?: number; run?: Runner } = {}): Promise<QuotaLimit[]> {
   const key = home ?? "";
   const now = options.now ?? Date.now();
   const cached = quotas.get(key);
-  if (cached && !options.fresh && now - cached.at < QUOTA_TTL_MS) return cached.limits;
+  if (cached && !options.fresh && now - cached.at < (options.maxAgeMs ?? QUOTA_TTL_MS)) return cached.limits;
   const limits = parseAgyUsage(await (options.run ?? runAgy)(agyPath, ["usage"], home));
   if (limits.length) quotas.set(key, { at: now, limits });
   return limits.length ? limits : cached?.limits ?? [];
@@ -67,10 +67,10 @@ export function reportedSpent(home: string | null): Partial<Record<QuotaPool, st
 export function resetUsageState(): void { modelLists.clear(); quotas.clear(); reported.clear(); }
 
 /** The model a task runs on now: the user's pick or the default, moved to the fallback when it can't run. */
-export async function pickModel(task: AgyTask, context: { workspace: string; agyPath: string; agyHome: string | null; run?: Runner; now?: number }): Promise<ModelPick> {
+export async function pickModel(task: AgyTask, context: { workspace: string; agyPath: string; agyHome: string | null; run?: Runner; now?: number; quotaMaxAgeMs?: number }): Promise<ModelPick> {
   const behavior = effectiveBehavior((await readCandidateProfile(context.workspace).catch(() => null))?.preferences.agy);
   const models = await listAgyModels(context.agyPath, context.agyHome, context.run).catch(() => []);
-  const limits = await readQuota(context.agyPath, context.agyHome, { run: context.run, now: context.now }).catch(() => []);
+  const limits = await readQuota(context.agyPath, context.agyHome, { run: context.run, now: context.now, maxAgeMs: context.quotaMaxAgeMs }).catch(() => []);
   return chooseModel(task, behavior.taskModels, {
     available: models.length ? new Set(models.map((model) => model.id)) : null,
     spent: spentPools(limits, reportedSpent(context.agyHome), context.now),

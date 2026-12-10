@@ -34,6 +34,8 @@ export function newQueueItem(input: { kind: "link"; url: string } | { kind: "pas
     sentAt: null,
     finishedAt: null,
     jobId: null,
+    quotaRetried: false,
+    reason: null,
   };
 }
 
@@ -59,6 +61,24 @@ export function advanceQueue(queue: JobQueue, latest: RunStatus | null, now: num
   const next = agyReady && !busy && !blocked ? items.find((item) => item.status === "queued" && (queue.autoRun || item.manual)) ?? null : null;
   if (next) Object.assign(next, { status: "running", sentAt: new Date(now).toISOString() });
   return { queue: { ...queue, items }, send: next };
+}
+
+/** Whether Agy reported a used-up quota after the running item was sent (#430). */
+export function quotaHitOnRunning(queue: JobQueue, quotaAt: number | null | undefined): JobQueueItem | null {
+  const running = queue.items.find((item) => item.status === "running");
+  return running?.sentAt && quotaAt && quotaAt >= Date.parse(running.sentAt) ? running : null;
+}
+
+/**
+ * Agy's quota ran out on the running item (#430): send it again once when the panel moved to a fallback model,
+ * otherwise it needs attention with the reason. Never left "running" with Agy idle.
+ */
+export function afterQuotaHit(queue: JobQueue, onFallback: boolean, now: number): JobQueue {
+  return { ...queue, items: queue.items.map((item) => {
+    if (item.status !== "running") return item;
+    if (onFallback && !item.quotaRetried) return { ...item, status: "queued" as const, sentAt: null, quotaRetried: true };
+    return { ...item, status: "needs_attention" as const, finishedAt: new Date(now).toISOString(), reason: onFallback ? "Agy's quota ran out again on the fallback model." : "Agy's quota ran out and no other model has quota left." };
+  }) };
 }
 
 /** Screens where Agy cannot take a prompt: sign-in, folder trust, or a used-up quota. */

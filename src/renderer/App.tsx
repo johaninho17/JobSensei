@@ -6,7 +6,7 @@ import { isRecordingPath, newSinceSeen, splitWaiting } from "../shared/recording
 import { activeInterviews } from "../shared/interview-progress";
 import { createPortal } from "react-dom";
 import { TRACKER_STATUSES, type JobQueue, type JobTrackerUpdate, type RunStatus, type ApplicationStatus, type CandidateProfile, type ContextManifest, type FilePreview, type FileTreeNode, type InterviewOverview, type JobFolderSummary, type SearchResult, type Settings, type WorkspaceSummary } from "../shared/schemas";
-import { advanceQueue, agyReadiness, newQueueItem, promptForItem } from "../shared/job-queue";
+import { advanceQueue, afterQuotaHit, agyReadiness, newQueueItem, promptForItem, quotaHitOnRunning } from "../shared/job-queue";
 import { taskForAction } from "../shared/agy-models";
 import { jobsToCsv } from "../shared/jobs-csv";
 import { TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, isArchived, liveApplicationCount, readyToSend } from "../shared/tracker";
@@ -257,6 +257,17 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       const before = queueRef.current;
       const ready = terminalState ? agyReadiness(terminalState, Date.now()) : false;
       setAgyReady(ready);
+      // Agy's quota ran out on the running job (#430): rest that pool, move to the fallback, and send the job once more
+      // there; with no fallback left it needs attention with the reason, never "running" with Agy idle.
+      if (quotaHitOnRunning(before, terminalState?.quotaAt)) {
+        const hit = await window.sensei.terminal.quotaHit?.("application").catch(() => null);
+        if (cancelled) return;
+        const next = afterQuotaHit(before, Boolean(hit?.switched), Date.now());
+        const item = next.items.find((candidate) => candidate.id === before.items.find((running) => running.status === "running")?.id);
+        notify(item?.status === "queued" ? "Agy's quota ran out; trying again" : "A queued job needs attention", item?.status === "queued" ? `${item.label ?? item.url ?? "Queued job"} on ${hit?.model ?? "the fallback model"}` : item?.reason ?? "");
+        await saveQueue(next);
+        return;
+      }
       // Before the next queued job, the panel moves to the Applications model (#110). A restart means Agy is not
       // ready yet, so the job goes on a later tick, once Agy is idle on the new model.
       if (ready && before.items.some((item) => item.status === "queued") && !before.items.some((item) => item.status === "running")) {

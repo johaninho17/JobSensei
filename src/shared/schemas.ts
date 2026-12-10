@@ -1324,6 +1324,10 @@ export const jobQueueItemSchema = z.object({
   sentAt: z.string().nullable().default(null),
   finishedAt: z.string().nullable().default(null),
   jobId: z.string().nullable().default(null),
+  /** Agy ran out of quota on this item once and it was sent again on the fallback model (#430). */
+  quotaRetried: z.boolean().default(false),
+  /** Why the item needs attention, when the app knows (e.g. Agy's quota ran out). */
+  reason: z.string().max(200).nullable().default(null),
 }).refine((item) => item.kind === "paste" || item.url !== null, "A link item needs its link.");
 export type JobQueueItem = z.infer<typeof jobQueueItemSchema>;
 export const jobQueueSchema = z.object({ autoRun: z.boolean().default(true), items: z.array(jobQueueItemSchema).max(50).default([]) });
@@ -1745,7 +1749,7 @@ export interface SenseiApi {
     insertPrompt(text: string): Promise<void>;
     resize(input: { cols: number; rows: number }): Promise<void>;
     restart(): Promise<{ cwd: string; agyStarted?: boolean }>;
-    status(): Promise<{ running: boolean; agy: boolean; startedAt: number | null; lastOutputAt: number | null; screen: "ready" | "blocked" | "unknown"; recentOutput: string }>;
+    status(): Promise<{ running: boolean; agy: boolean; startedAt: number | null; lastOutputAt: number | null; screen: "ready" | "blocked" | "unknown"; recentOutput: string; quotaAt: number | null }>;
     stop(): Promise<void>;
     /** Agy page → Memory: Agy's memory items in this workspace's Agy home, newest first. */
     memory(): Promise<Array<{ id: string; bytes: number; updatedAt: string }>>;
@@ -1756,6 +1760,8 @@ export interface SenseiApi {
     /** Moves the panel to a panel task's model before a run (restarting Agy with the same conversation when it differs). */
     useTask(task: "panel" | "application" | "interviewPrep"): Promise<{ switched: boolean; model: string | null; note: string | null }>;
     /** Stops Agy, deletes the chosen memory items (or all), starts Agy again; returns the list after. */
+    /** Agy said its quota ran out (#430): rest that pool, move the panel to the task's fallback; `switched` = it now runs on another model. */
+    quotaHit(task: "application" | "interviewPrep"): Promise<{ switched: boolean; model: string | null; note: string | null }>;
     deleteMemory(ids: string[] | "all"): Promise<Array<{ id: string; bytes: number; updatedAt: string }>>;
     /** Agy page → Conversations: this workspace's past conversations, newest first. */
     conversations(): Promise<AgyConversationSummary[]>;
