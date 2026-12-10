@@ -1,4 +1,5 @@
 import { readFile, readdir, stat } from "node:fs/promises";
+import { STORY_LED_STYLES } from "../src/shared/letter-styles";
 import { postingRecordFor } from "./posting-record";
 import { basename, join, resolve } from "node:path";
 import {
@@ -737,7 +738,8 @@ function validateVisibleArtifacts(loaded: LoadedApplication, issues: ValidationI
       ));
     }
     const tools = lettersTools(loaded.coverMarkdown, loaded.snapshot?.canonicalResume?.originalSkillsLines ?? []);
-    if (tools.length >= 2) {
+    // The Technical style may name up to two tools the evidence names (#423).
+    if (tools.length >= (loaded.applicationContext?.coverLetterBrief?.focus === "technical" ? 3 : 2)) {
       issues.push(issue(
         "COVER_LETTER_TECHNICAL",
         "cover_letter.md",
@@ -754,10 +756,12 @@ function validateVisibleArtifacts(loaded: LoadedApplication, issues: ValidationI
     const namesRole = !brief?.role || firstParagraph.toLowerCase().includes(brief.role.toLowerCase());
     const bodyParagraphs = coverLetterBodyParagraphs(loaded.coverMarkdown);
     // The career story paragraph may run to 4 sentences; an examples-led letter keeps 3.
-    const storyLed = brief?.focus !== "examples";
+    const storyLed = STORY_LED_STYLES.has(brief?.focus ?? "career-story");
     const sentenceLimit = storyLed ? MAX_COVER_LETTER_SENTENCES_PER_PARAGRAPH + 1 : MAX_COVER_LETTER_SENTENCES_PER_PARAGRAPH;
-    // The candidate's own paragraphs, kept from their base letter, are never asked to shrink (#397).
-    const denseIndex = bodyParagraphs.findIndex((paragraph) => sentenceCount(paragraph) > sentenceLimit && !keptFromBaseLetter(paragraph, brief?.baseLetter));
+    // The candidate's own paragraphs, kept from their base letter, are never asked to shrink (#397); nor is a tailored
+    // paragraph no longer than the base letter's longest (#423).
+    const baseLongest = Math.max(0, ...(brief?.baseLetter ?? []).map(sentenceCount));
+    const denseIndex = bodyParagraphs.findIndex((paragraph) => sentenceCount(paragraph) > Math.max(sentenceLimit, baseLongest) && !keptFromBaseLetter(paragraph, brief?.baseLetter));
     if (denseIndex >= 0) {
       issues.push(issue(
         "COVER_LETTER_DENSE_PARAGRAPH",

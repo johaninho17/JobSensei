@@ -1,4 +1,5 @@
 import { agyInputsSchema, type AgyInputs } from "./agy-inputs";
+import { LETTER_STYLES, letterStyleSetupsSchema } from "./letter-styles";
 import type { TuneArea, TuneSuggestion } from "./tune-schemas";
 import { z } from "zod";
 import { agyEvaluationSchema, evaluationViewSchema } from "./evaluation";
@@ -62,7 +63,8 @@ export const voiceSettingsSchema = z.object({
 });
 export type VoiceSettings = z.infer<typeof voiceSettingsSchema>;
 
-export const COVER_LETTER_FOCUS = ["career-story", "examples"] as const;
+/** The letter styles (#423); `src/shared/letter-styles.ts` owns what each writes by. */
+export const COVER_LETTER_FOCUS = LETTER_STYLES;
 export type CoverLetterFocus = (typeof COVER_LETTER_FOCUS)[number];
 export const DEFAULT_COVER_LETTER_LENGTH = { min: 200, max: 280 };
 /** Extra words allowed past the target before the letter is refused. */
@@ -192,8 +194,10 @@ export const candidateProfileSchema = z.object({
       }),
       /** Target length in words; the hard limit is max + 50. Each candidate sets their own (default 200–280). */
       length: coverLetterLengthSchema.default(DEFAULT_COVER_LETTER_LENGTH),
-      /** What carries the letter: the career story (default) or one or two worked examples. */
+      /** The letter style (#423): what carries the letter. Career story is the default. */
       focus: z.enum(COVER_LETTER_FOCUS).default("career-story"),
+      /** Styles whose rules the user edited; the rest write by their defaults (Reset removes an entry). */
+      styleSetups: letterStyleSetupsSchema.default({}),
       /** Write cover letters at all; null = the edition's default (on in solo, off in the Recruiter Edition). */
       enabled: z.boolean().nullable().default(null),
       /**
@@ -872,7 +876,7 @@ export const applicationCoverLetterBriefSchema = z.object({
   roleProblems: z.array(z.string().min(1)).max(6).optional(),
   company: z.string().nullable().optional(),
   role: z.string().nullable().optional(),
-  /** What carries the letter (the candidate's setting); the checks read it. Older contexts have none. */
+  /** The letter style (the candidate's setting); the checks read it. Older contexts have none. */
   focus: z.enum(COVER_LETTER_FOCUS).optional(),
   /** Paragraph-by-paragraph structure; the single owner of cover-letter structure. */
   structure: z.array(z.string().min(1)).optional(),
