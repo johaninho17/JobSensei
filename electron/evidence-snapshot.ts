@@ -48,7 +48,7 @@ import { BASE_ROW_PREFIX, FILE_ROW_PREFIX, baseEarnsFitCredit, baseResumeRows, c
 import { currentEdition } from "./edition";
 import { featuresFor } from "../src/shared/edition";
 import { effectiveBehavior, framingInstruction, settingScore } from "../src/shared/agy-behavior";
-import { countCareerFiles, coverLetterPlanFor } from "../src/shared/cover-letter-policy";
+import { coverLetterPlanFor } from "../src/shared/cover-letter-policy";
 import { buildAgyInputs } from "./agy-inputs";
 import { readBaseCoverLetter } from "./base-cover-letter";
 import { parseInterviewVoice, parseStoryBank } from "../src/shared/story-bank";
@@ -955,17 +955,8 @@ export async function createEvidenceSnapshot(workspacePath: string, jobId: strin
   await saveCapabilityMap(workspace, citableRows);
   const mustHaveEvidenceIds = [...new Set(postingRecordFor(jobDescriptionText).requirements.flatMap((requirement) => closestEvidence(requirement.text, citableRows)))];
   const applicationRouting = buildApplicationRouting(normalizedRows, jobDescriptionText, mustHaveEvidenceIds, canonicalEmployers);
-  // Recruiter plan R7: whether this run writes a cover letter (src/shared/cover-letter-policy.ts owns the rule).
-  const voicePath = candidateProfile?.sources.applicationVoicePath ?? APPLICATION_VOICE_PROFILE_PATH;
-  const hasVoice = Boolean((await readFile(assertInsideWorkspace(workspace, join(workspace, voicePath)), "utf8").catch(() => "")).trim());
-  // The recruiter's defaults apply where the candidate hasn't chosen (Recruiter Edition; null in the regular app).
-  const recruiterDefaults = await recruiterDefaultsFor(workspace);
-  const coverLetterPlan = coverLetterPlanFor(candidateProfile, {
-    recruiterDefault: recruiterDefaults?.coverLetters ?? null,
-    hasVoice,
-    careerFiles: countCareerFiles(manifest.selectedCareerPaths ?? [], manifest.secondaryResumePaths.length, Boolean(manifest.linkedinProfilePath)),
-    optIn: featuresFor(currentEdition()).coverLetterOptIn,
-  });
+  // Whether this run writes a cover letter (src/shared/cover-letter-policy.ts owns the rule; none in the Recruiter Edition).
+  const coverLetterPlan = coverLetterPlanFor(candidateProfile, { lettersInEdition: featuresFor(currentEdition()).coverLetters });
   const snapshotCore = {
     schemaVersion: 1 as const,
     jobId,
@@ -1135,7 +1126,7 @@ export async function createEvidenceSnapshot(workspacePath: string, jobId: strin
         ...(snapshot.canonicalResume.summaryHeadingLine ? {
           summary: {
             original: (snapshot.canonicalResume.originalSummaryLines ?? []).join("\n"),
-            editable: summaryIsEditable(snapshot.canonicalResume, candidateProfile, recruiterDefaults?.tailorSummary ?? false),
+            editable: summaryIsEditable(snapshot.canonicalResume, candidateProfile, (await recruiterDefaultsFor(workspace))?.tailorSummary ?? false),
           },
         } : {}),
         originalSkillsLines: snapshot.canonicalResume.originalSkillsLines,

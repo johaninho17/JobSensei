@@ -1,5 +1,7 @@
 import type { ApplicationEvidence, ApplicationValidationReport } from "../src/shared/schemas";
 import { resumeArtifactStats, validateApplicationArtifact } from "./application-artifacts";
+import { featuresFor } from "../src/shared/edition";
+import { currentEdition } from "./edition";
 
 const AUDIT_START = "<!-- jobsensei-application-audit:start -->";
 const AUDIT_END = "<!-- jobsensei-application-audit:end -->";
@@ -90,7 +92,7 @@ export function mergeEvaluationAudit(evaluationMarkdown: string, input: Evaluati
       "### Cover Letter Findings",
       ...issueLines(coverIssues),
       "",
-    ] : [
+    ] : !featuresFor(currentEdition()).coverLetters ? [] : [
       "## Cover Letter Audit",
       `- **Not written:** ${input.report.coverLetterSkipped ?? "No cover letter for this run."}`,
       "",

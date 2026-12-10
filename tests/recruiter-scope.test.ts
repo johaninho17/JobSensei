@@ -54,22 +54,22 @@ describe("adding a candidate is the whole setup", () => {
     await expect(applyIntake(folder, store, { resumePath: join(outside, "resume.pages") })).rejects.toThrow("Word (.docx), Markdown (.md), or PDF");
   });
 
-  it("lists only the recruiter's items: resume, files and notes, targets, cover letters, private names (no name, story, voice)", async () => {
+  it("lists only the recruiter's items: resume, files and notes, targets, facts, private names (no name, story, voice, letters)", async () => {
     const { folder, outside, store } = await candidateFolder();
     await applyIntake(folder, store, { resumePath: join(outside, "Alex Morgan resume.md") });
     const readiness = await computeReadiness({ workspacePath: folder, profile: await readCandidateProfile(folder), settings: await store.get(), manifest: null, contextFileCount: 0, agy: { installed: true, signedIn: true }, features: featuresFor("recruiter") });
-    expect(readiness.items.map((item) => item.id)).toEqual(["resume", "agy", "context", "targets", "facts", "private-names", "cover-letter"]);
+    expect(readiness.items.map((item) => item.id)).toEqual(["resume", "agy", "context", "targets", "facts", "private-names"]);
     expect(readiness.ready).toBe(true);
     expect(readiness.items.find((item) => item.id === "resume")?.title).toBe("Base resume");
   });
 
-  it("asks for the career story and voice only once cover letters are turned on", async () => {
+  it("never asks for the career story, voice, or letters, even with an old letters-on setting (#444)", async () => {
     const { folder, outside, store } = await candidateFolder();
     await applyIntake(folder, store, { resumePath: join(outside, "Alex Morgan resume.md") });
     const profile = (await readCandidateProfile(folder))!;
     profile.preferences.coverLetter.enabled = true;
     const readiness = await computeReadiness({ workspacePath: folder, profile, settings: await store.get(), manifest: null, contextFileCount: 0, agy: { installed: true, signedIn: true }, features: featuresFor("recruiter") });
-    expect(readiness.items.filter((item) => item.id === "story" || item.id === "voice").map((item) => item.title)).toEqual(["Career story (for cover letters)", "Writing voice (for cover letters)"]);
+    expect(readiness.items.filter((item) => ["story", "voice", "cover-letter"].includes(item.id))).toEqual([]);
   });
 });
 

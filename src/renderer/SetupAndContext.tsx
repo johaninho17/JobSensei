@@ -137,7 +137,7 @@ export function Onboarding({ workspace, profile, readiness, onProfileCreated, on
 }
 
 /** Setup items that are filled in right in the row instead of in Settings. */
-const INLINE_SETUP: ReadonlySet<ReadinessItem["action"]> = new Set(["story", "logistics", "private-names", "voice", "targets", "cover-letter", "facts"]);
+const INLINE_SETUP: ReadonlySet<ReadinessItem["action"]> = new Set(["story", "logistics", "private-names", "voice", "targets", "facts"]);
 const VOICE_TEMPLATE = [
   "# Application voice profile",
   "- Plain words and short sentences; no buzzwords.",
@@ -172,7 +172,6 @@ function SetupEditor({ action, profile, onSaved, onClose }: { action: ReadinessI
   const [modes, setModes] = useState<string[]>(() => profile?.preferences.targets.workModes ?? []);
   const [sponsorship, setSponsorship] = useState(() => profile?.preferences.targets.needsSponsorship ?? false);
   const [approval, setApproval] = useState(() => profile?.preferences.targets.approval ?? false);
-  const [lettersOn, setLettersOn] = useState(() => profile?.preferences.coverLetter.enabled ?? !FEATURES.coverLetterOptIn);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState("");
   const voicePath = profile?.sources.applicationVoicePath ?? "context/application_voice_profile.md";
@@ -204,8 +203,6 @@ function SetupEditor({ action, profile, onSaved, onClose }: { action: ReadinessI
           workAuthorization: values.workAuthorization, compensation: values.compensation, noticePeriod: values.noticePeriod, workArrangement: values.workArrangement,
           extra: values.extra!.split("\n").map((line) => { const at = line.indexOf(":"); return at > 0 ? { label: line.slice(0, at).trim(), value: line.slice(at + 1).trim() } : null; }).filter((fact): fact is { label: string; value: string } => Boolean(fact?.label && fact.value)),
         });
-      } else if (action === "cover-letter" && profile) {
-        next = await window.sensei.profile.updatePreferences({ ...profile.preferences, coverLetter: { ...profile.preferences.coverLetter, enabled: lettersOn } });
       } else if (action === "targets" && profile) {
         const lines = (value: string) => [...new Set(value.split(/\n|,/).map((line) => line.trim()).filter(Boolean))].slice(0, 12);
         const floor = Number(values.salaryFloor!.replace(/[^0-9.]/g, ""));
@@ -235,10 +232,6 @@ function SetupEditor({ action, profile, onSaved, onClose }: { action: ReadinessI
       {field("noticePeriod", "Start date or notice", "Two weeks' notice")}
       {field("workArrangement", "Work setup", "Hybrid or remote")}
       <label className="setup-field"><span>Other answers (one per line, "Question: answer")</span><textarea rows={3} value={values.extra} onChange={set("extra")} placeholder={"Willing to relocate: No\nHow did you hear about us: Recruiter"} /></label>
-    </>}
-    {action === "cover-letter" && <>
-      <p className="muted">When on, each application also gets a cover letter about {profile?.identity.fullName ?? "the candidate"}: their career story, how they work, in their voice. A letter is written only when there is enough real material: the career story (direction plus two of the three questions), a writing voice, and at least two checked career files besides the base resume. Otherwise the job page says what's missing.</p>
-      <label className="setup-check"><input type="checkbox" checked={lettersOn} onChange={(event) => setLettersOn(event.target.checked)} /> Write cover letters</label>
     </>}
     {action === "targets" && <>
       <p className="muted">Used by "Who is this for?" to suggest this candidate for a posting, with the reasons shown. Leave anything empty that doesn't matter; empty fields never count against a posting.</p>
