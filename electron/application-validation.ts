@@ -1,4 +1,5 @@
 import { readFile, readdir, stat } from "node:fs/promises";
+import { singleInstanceBullets } from "./single-instance";
 import { STORY_LED_STYLES } from "../src/shared/letter-styles";
 import { postingRecordFor } from "./posting-record";
 import { basename, join, resolve } from "node:path";
@@ -642,6 +643,18 @@ function validateVisibleArtifacts(loaded: LoadedApplication, issues: ValidationI
           "warning",
         ));
       }
+    }
+    // A rewritten bullet states regular work, not one client, partner, or person (#446; the skill owns the rule).
+    const baselineBullets = (loaded.snapshot?.canonicalResume?.employers ?? []).flatMap((employer) => employer.originalBullets);
+    for (const { bullet, found } of singleInstanceBullets(loaded.resumeMarkdown, baselineBullets).slice(0, 4)) {
+      issues.push(issue(
+        "RESUME_SINGLE_INSTANCE",
+        loaded.resumeName,
+        "experience",
+        `The bullet "${bullet.length > 90 ? `${bullet.slice(0, 90)}…` : bullet}" is about one instance ("${found}").`,
+        "Rewrite it as the work the candidate does regularly: make the client, partner, or person general (clients, partners, sales leadership), keep the method and result, and drop what identifies the one instance. Keep its evidenceIds.",
+        "error",
+      ));
     }
     const stats = resumeArtifactStats(loaded.resumeMarkdown);
     const footprint = loaded.snapshot?.baseResumeFootprint;
