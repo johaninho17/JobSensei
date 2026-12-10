@@ -70,7 +70,8 @@ describe("letters read the candidate's story bank and interview voice (#383)", (
     const context = JSON.parse(await readFile(join(root, "jobs", "sample-role", ".sensei", "application_context.json"), "utf8"));
     const brief = context.coverLetterBrief;
     expect(brief.baseLetter).toHaveLength(2);
-    expect(brief.stories).toEqual([{ id: "S1", title: "The integration that kept failing", cues: ["found the cause", "told the customer plainly"], evidenceIds: ["context:work:api"] }]);
+    // With a base letter, the one story picked for the job (#429), keeping only evidence the snapshot has.
+    expect(brief.storyForThisJob).toEqual({ id: "S1", title: "The integration that kept failing", cues: ["found the cause", "told the customer plainly"], evidenceIds: ["context:work:api"] });
     expect(brief.spokenPhrases).toEqual(["\"meet people where they are\""]);
     expect(context.inputs.sources.find((source: { key: string }) => source.key === "baseCoverLetter")).toMatchObject({ status: "present", count: 2 });
   });

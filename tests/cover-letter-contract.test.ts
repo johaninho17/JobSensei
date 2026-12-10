@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { DEFAULT_LETTER_STYLE_SETUPS, LETTER_STYLES, letterStyleSetupsSchema } from "../src/shared/letter-styles";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { buildCoverLetterBrief } from "../electron/evidence-snapshot";
+import { buildCoverLetterBrief, storyForJob } from "../electron/evidence-snapshot";
 
 const root = process.cwd();
 
@@ -84,17 +84,26 @@ describe("cover letter brief and guidance contract", () => {
     expect(letterStyleSetupsSchema.safeParse({ examples: { opening: "x", body: ["a", "b", "c", "d"], close: "y" } }).success).toBe(false);
   });
 
-  it("tailors a base letter to each job instead of changing two or three sentences (#423)", () => {
-    const brief = buildCoverLetterBrief("Build integrations.", { title: "Solutions Engineer", company: "Acme" }, { preferences: { coverLetter: { focus: "career-story" } }, truth: { confidentialNames: [] } } as never, {
+  // #429: with a base letter the app picks one story for the job; no rule forces other paragraphs to change.
+  it("hands a base letter the one story whose evidence the job reaches, and forces no other change", () => {
+    const stories = [
+      { id: "S1", title: "A rollout that slipped", cues: ["caught a slipping go-live early"], evidenceIds: ["context:a:rollout"] },
+      { id: "S2", title: "A dashboard nobody read", cues: ["rebuilt the Looker dashboards with the account team"], evidenceIds: ["context:a:dashboards"] },
+    ];
+    const brief = buildCoverLetterBrief("Build dashboards and reporting for leadership.", { title: "Data Analyst", company: "Acme" }, { preferences: { coverLetter: { focus: "career-story" } }, truth: { confidentialNames: [] } } as never, {
       baseLetter: ["I started in research labs.", "Now I help customers adopt software."],
-      stories: [{ id: "S1", title: "A rollout that slipped", cues: ["caught it early"], evidenceIds: ["context:a:b"] }],
+      stories,
+      jobEvidenceIds: ["context:a:dashboards", "context:a:other"],
     });
     const text = brief.structure!.join(" ");
+    expect(brief.storyForThisJob?.id).toBe("S2");
+    expect(brief.stories).toBeUndefined();
     expect(text).toMatch(/keep its paragraphs, their order, about their length, and its voice/);
-    expect(text).toMatch(/in each other paragraph bring forward the part of the candidate's story that fits this role/);
-    expect(text).toMatch(/Tell one story from stories, chosen for this job/);
+    expect(text).toMatch(/tell storyForThisJob/);
     expect(text).toMatch(/follows the Career story style/);
-    expect(text).not.toMatch(/two or three other sentences|\(no more\)/);
+    expect(text).not.toMatch(/in each other paragraph|two or three other sentences|\(no more\)/);
+    // With no shared rows, the story whose words name the posting's kind of work is picked.
+    expect(storyForJob(stories, [], "Own dashboards and reporting.")?.id).toBe("S2");
   });
 
   it("keeps every banned opener and the candidate's confidential client names in the prohibited list", () => {

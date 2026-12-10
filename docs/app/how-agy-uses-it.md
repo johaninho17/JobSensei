@@ -22,7 +22,7 @@ Agy gets only what a task needs, not everything you have. Each skill below is a 
 
 ## Cover letter
 
-You pick a style in Settings → Cover letter: Career story (the default), What I'm looking for, Examples, or Technical. Each style's rules are shown there; change them or reset them to the default. With a base letter, every letter keeps its format and voice and is tailored to the job: the parts of your story that fit come forward, and one of your stories chosen for the job is told.
+You pick a style in Settings → Cover letter: Career story (the default), What I'm looking for, Examples, or Technical. Each style's rules are shown there; change them or reset them to the default. With a base letter, every letter keeps your letter's paragraphs, format, and voice. It names the job in the opening, and the app picks the one of your stories whose work is closest to the job; Agy tells it in the paragraph about your work. Nothing else has to change.
 
 ## Fit rating
 

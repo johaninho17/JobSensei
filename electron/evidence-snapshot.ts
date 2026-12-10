@@ -32,6 +32,7 @@ import { profileBaseResume } from "./resume-footprint";
 import { loadCanonicalResumeBaseline, summaryIsEditable } from "./canonical-resume";
 import { FIT_GATE } from "./fit-scoring";
 import { closestEvidence, saveCapabilityMap } from "./capability-map";
+import { capabilitiesIn } from "../src/shared/capabilities";
 import { contextManifestHash } from "./context-manifest-hash";
 import { assertInsideWorkspace } from "./workspace";
 import { companyArgument, recordJobCompany } from "./job-company";
@@ -498,6 +499,23 @@ export interface CoverLetterSources {
   baseLetter?: string[];
   stories?: { id: string; title: string; cues: string[]; evidenceIds: string[] }[];
   spokenPhrases?: string[];
+  /** The evidence rows the app routed to the posting's requirements, closest first, so the letter's story is picked for this job (#429). */
+  jobEvidenceIds?: string[];
+}
+
+type LetterStory = NonNullable<CoverLetterSources["stories"]>[number];
+/**
+ * The story that fits this job (#429): the one whose evidence the posting's requirements reach most, earlier (closer)
+ * rows counting more; with no shared rows, the one whose words name the most of the posting's capabilities.
+ */
+export function storyForJob(stories: LetterStory[], jobEvidenceIds: string[], jobDescription: string): LetterStory | null {
+  if (!stories.length) return null;
+  const rank = new Map<string, number>();
+  jobEvidenceIds.forEach((id, index) => rank.set(id, (rank.get(id) ?? 0) + 1 / (1 + index / 10)));
+  const wanted = new Set(capabilitiesIn(jobDescription));
+  const byRows = (story: LetterStory) => story.evidenceIds.reduce((sum, id) => sum + (rank.get(id) ?? 0), 0);
+  const byWords = (story: LetterStory) => capabilitiesIn(`${story.title} ${story.cues.join(" ")}`).filter((id) => wanted.has(id)).length;
+  return [...stories].sort((a, b) => byRows(b) - byRows(a) || byWords(b) - byWords(a))[0]!;
 }
 
 export function buildCoverLetterBrief(
@@ -529,7 +547,11 @@ export function buildCoverLetterBrief(
   const setup = letterStyleSetup(focus, profile?.preferences?.coverLetter?.styleSetups);
   const opening = `${setup.opening} Here: ${roleLabel}${atCompany}.`;
   const structure = [opening, ...setup.body, setup.close];
-  const stories = (sources.stories ?? []).slice(0, 8);
+  const baseLetterGiven = Boolean(sources.baseLetter?.length);
+  // With a base letter, the app picks the one story for this job (#429) instead of handing over the whole bank:
+  // eight unranked stories next to a letter that already fits left nothing to bring forward.
+  const jobStory = baseLetterGiven ? storyForJob(sources.stories ?? [], sources.jobEvidenceIds ?? [], jobDescription) : null;
+  const stories = baseLetterGiven ? [] : (sources.stories ?? []).slice(0, 8);
   // The same phrase from the voice file and the interview bank ("…" quoted or not) is listed once.
   const phraseKey = (phrase: string) => phrase.replace(/["“”'‘’]/g, "").trim().toLowerCase();
   const spokenPhrases = (sources.spokenPhrases ?? []).filter((phrase, index, all) => all.findIndex((other) => phraseKey(other) === phraseKey(phrase)) === index).slice(0, 12);
@@ -537,8 +559,8 @@ export function buildCoverLetterBrief(
   // A base letter is the template (#383): it keeps its format and voice, and is tailored to each job (#423).
   const letterStructure = baseLetter
     ? [
-      `Start from baseLetter, the candidate's own letter (${baseLetter.length} body paragraphs): keep its paragraphs, their order, about their length, and its voice. Copy sentences that already fit this job word for word, with no evidenceIds.`,
-      `Tailor it to this job: rewrite the opening so it names ${roleLabel}${atCompany}, and in each other paragraph bring forward the part of the candidate's story that fits this role, rewriting or replacing sentences as needed.${stories.length ? " Tell one story from stories, chosen for this job, in the paragraph about how the candidate works, citing its evidenceIds." : ""} Each changed sentence cites its evidenceIds, from at least two different rows in all.`,
+      `Start from baseLetter, the candidate's own letter (${baseLetter.length} body paragraphs): keep its paragraphs, their order, about their length, and its voice. Sentences you keep stay word for word, with no evidenceIds.`,
+      `Rewrite the opening so it names ${roleLabel}${atCompany}.${jobStory ? " In the paragraph about the candidate's work, tell storyForThisJob (the app picked it for this job from the candidate's story bank) in one or two sentences, in place of that paragraph's general description of the work, citing its evidenceIds." : ""} Any sentence you change cites its evidenceIds.`,
       `What comes forward follows the ${LETTER_STYLE_LABELS[focus]} style: ${setup.body.join(" ")}`,
       "Never add a paragraph, a list of skills, or anything about the company's business.",
     ]
@@ -553,6 +575,7 @@ export function buildCoverLetterBrief(
     structure: letterStructure,
     ...(baseLetter ? { baseLetter } : {}),
     ...(stories.length ? { stories } : {}),
+    ...(jobStory ? { storyForThisJob: jobStory } : {}),
     ...(spokenPhrases.length ? { spokenPhrases } : {}),
     introContract: [
       focus === "examples"
@@ -1142,7 +1165,7 @@ export async function createEvidenceSnapshot(workspacePath: string, jobId: strin
       styleRules: compactStyleRules(stylePolicy, candidateProfile),
       resumePlan,
       provenLines: provenLines.map(({ text, evidenceIds, employer }) => ({ text, evidenceIds, employer })),
-      ...(snapshot.coverLetterPlan?.write === false ? {} : { coverLetterBrief: buildCoverLetterBrief(jobDescriptionText, canonicalJob, candidateProfile, await coverLetterSources(workspace, candidateProfile, snapshot)) }),
+      ...(snapshot.coverLetterPlan?.write === false ? {} : { coverLetterBrief: buildCoverLetterBrief(jobDescriptionText, canonicalJob, candidateProfile, { ...await coverLetterSources(workspace, candidateProfile, snapshot), jobEvidenceIds: requirementsWithEvidence.flatMap((requirement) => requirement.evidenceIds) }) }),
       inputs: await buildAgyInputs(workspace, candidateProfile),
       instructions: [
         "Use only evidenceRows for candidate facts; preserve employer, timeline, scope, eligibility, and classification ceilings.",
