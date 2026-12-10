@@ -41,7 +41,7 @@ export async function readRecruiterSettings(root: string): Promise<RecruiterSett
 /** Saves the recruiter's name, agency, and defaults for every candidate (plan Q2); the open candidate stays open. */
 export async function saveRecruiterSettings(root: string, input: unknown): Promise<RecruiterSettings> {
   const current = await readRecruiterSettings(root);
-  const patch = recruiterSettingsSchema.pick({ recruiterName: true, agency: true, defaults: true, agyInstructions: true }).partial().parse(input);
+  const patch = recruiterSettingsSchema.pick({ recruiterName: true, agency: true, defaults: true, agyInstructions: true, agy: true }).partial().parse(input);
   const next = recruiterSettingsSchema.parse({ ...current, ...patch, recruiterName: patch.recruiterName === undefined ? current.recruiterName : patch.recruiterName || null, agency: patch.agency === undefined ? current.agency : patch.agency || null, updatedAt: now() });
   await writeJsonAtomic(join(root, RECRUITER_SETTINGS_PATH), next);
   const roster = await readRoster(root);
@@ -51,7 +51,7 @@ export async function saveRecruiterSettings(root: string, input: unknown): Promi
 
 /** Writes the recruiter's defaults and instructions into a candidate's folder (see RECRUITER_COPY_PATH). */
 export async function writeRecruiterCopy(folder: string, settings: RecruiterSettings): Promise<void> {
-  await writeJsonAtomic(join(folder, ...RECRUITER_COPY_PATH.split("/")), { defaults: settings.defaults, agyInstructions: settings.agyInstructions, updatedAt: settings.updatedAt });
+  await writeJsonAtomic(join(folder, ...RECRUITER_COPY_PATH.split("/")), { defaults: settings.defaults, agyInstructions: settings.agyInstructions, agy: settings.agy, updatedAt: settings.updatedAt });
 }
 
 async function saveRoster(root: string, roster: Roster): Promise<Roster> {
@@ -80,6 +80,8 @@ export async function addCandidate(root: string, displayName: string, options: {
   if (options.seed === false) await mkdir(folder, { recursive: true });
   else await initializeWorkspace(folder, featuresFor("recruiter"));
   await saveRoster(root, { ...roster, candidates: [...roster.candidates, entry] });
+  // A new candidate starts with the recruiter's settings (defaults, instructions, how Agy drafts) before first opened.
+  await writeRecruiterCopy(folder, await readRecruiterSettings(root));
   return entry;
 }
 

@@ -1428,7 +1428,7 @@ export interface SenseiApi {
     showAll(): Promise<void>;
     /** The recruiter's name, agency, and defaults for every candidate. */
     recruiterSettings(): Promise<import("./candidates").RecruiterSettings>;
-    saveRecruiterSettings(input: { recruiterName?: string | null; agency?: string | null; defaults?: import("./candidates").RecruiterDefaults; agyInstructions?: string[] }): Promise<import("./candidates").RecruiterSettings>;
+    saveRecruiterSettings(input: { recruiterName?: string | null; agency?: string | null; defaults?: import("./candidates").RecruiterDefaults; agyInstructions?: string[]; agy?: import("./agy-behavior").AgyBehavior | null }): Promise<import("./candidates").RecruiterSettings>;
     rename(id: string, name: string): Promise<import("./candidates").CandidateEntry>;
     setStatus(id: string, status: import("./candidates").CandidateStatus): Promise<import("./candidates").CandidateEntry>;
     /** The open candidate's recruiter notes (recruiter plan R4). */
