@@ -1,8 +1,6 @@
 // Computes setup readiness (src/shared/readiness.ts): the single owner of what JobSensei needs before it runs and
 // what improves its drafts. Read by Get Started, the Setup page, the job queue, and the evidence snapshot.
-import { recruiterDefaultsFor } from "./recruiter-defaults";
 import { workspaceFile } from "./workspace";
-import { countCareerFiles, coverLetterPlanFor } from "../src/shared/cover-letter-policy";
 import { readdir, stat } from "node:fs/promises";
 import { dirname, extname, join, resolve, sep } from "node:path";
 import { readinessSchema, RESUME_FORMAT_HELP, type Readiness, type ReadinessItem } from "../src/shared/readiness";
@@ -149,8 +147,8 @@ export async function computeReadiness(input: ReadinessInput): Promise<Readiness
   add({
     id: "private-names", level: "recommended", state: names.length ? "done" : "missing", action: "private-names", path: null,
     title: "Names to keep private",
-    detail: names.length ? `${names.length} name${names.length === 1 ? "" : "s"} kept out of resumes and letters.` : "None listed yet. Add client, partner, or project names that must not appear in public documents.",
-    improves: "Keeps confidential clients out of resumes and cover letters.",
+    detail: names.length ? `${names.length} name${names.length === 1 ? "" : "s"} kept out of ${features.coverLetters ? "resumes and letters" : "resumes"}.` : "None listed yet. Add client, partner, or project names that must not appear in public documents.",
+    improves: features.coverLetters ? "Keeps confidential clients out of resumes and cover letters." : "Keeps confidential clients out of resumes.",
   });
 
   const voicePath = profile?.sources.applicationVoicePath ?? "context/application_voice_profile.md";
@@ -170,19 +168,6 @@ export async function computeReadiness(input: ReadinessInput): Promise<Readiness
     improves: "Cross-checks your dates, titles, and wording.",
   });
 
-  // Recruiter plan R7: cover letters are off until turned on, and need enough real material (one owner: the policy).
-  if (features.coverLetterOptIn) {
-    const secondary = (profile?.sources.secondaryResumePaths ?? settings?.secondaryResumePaths ?? []).length;
-    const linkedin = Boolean(profile?.sources.linkedinProfilePath ?? settings?.linkedinProfilePath);
-    const plan = coverLetterPlanFor(profile, { recruiterDefault: (await recruiterDefaultsFor(input.workspacePath))?.coverLetters ?? null, hasVoice, careerFiles: countCareerFiles(manifest?.selectedCareerPaths ?? [], secondary, linkedin), optIn: true });
-    add({
-      id: "cover-letter", level: "recommended", state: plan.write || plan.off ? "done" : "problem", action: "cover-letter", path: null,
-      title: "Cover letters",
-      detail: plan.off ? "Off: applications get a tailored resume only." : plan.write ? "On: each application also gets a cover letter." : plan.reason ?? "",
-      improves: "Letters are written only with enough real material about the person; never a thin, generic letter.",
-    });
-  }
-
   if (features.interviewProfile) {
     const hasStoryBank = await exists(workspaceFile(root, "profile/story_bank.md"));
     add({
@@ -194,17 +179,14 @@ export async function computeReadiness(input: ReadinessInput): Promise<Readiness
   }
 
   // Recruiter Edition (plan R8): candidates are records the recruiter fills in, not users describing themselves.
-  // The name comes from adding the candidate, Agy is signed in once for the app, and the career story and voice are
-  // asked for only by the Cover letters row when letters are turned on.
+  // The name comes from adding the candidate and Agy is signed in once for the app. The career story and voice
+  // feed only cover letters, which this edition doesn't write (#444).
   if (features.candidates) {
-    const lettersOn = profile?.preferences.coverLetter.enabled === true;
-    const leftOut = new Set(["profile", "other-resumes", ...(lettersOn ? [] : ["story", "voice"])]);
+    const leftOut = new Set(["profile", "other-resumes", "story", "voice"]);
     for (let index = items.length - 1; index >= 0; index -= 1) if (leftOut.has(items[index]!.id)) items.splice(index, 1);
     const reword = (id: string, change: Partial<ReadinessItem>) => { const item = items.find((entry) => entry.id === id); if (item) Object.assign(item, change); };
     reword("resume", { title: "Base resume", improves: "Every tailored resume keeps this resume's layout, section order, dates, and length." });
     reword("agy", { title: "Agy signed in (once for all candidates)", improves: "Agy writes the tailored drafts." });
-    reword("story", { title: "Career story (for cover letters)", improves: "Cover letters about the candidate's path, in their words." });
-    reword("voice", { title: "Writing voice (for cover letters)", improves: "Letters sound like the candidate." });
     const context = items.find((entry) => entry.id === "context");
     if (context) Object.assign(context, {
       title: "Candidate files and notes",
