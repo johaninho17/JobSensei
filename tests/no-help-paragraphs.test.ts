@@ -4,11 +4,11 @@ import { describe, expect, it } from "vitest";
 
 const GONE: Array<[string, string]> = [
   ["AgyMemory.tsx", "Agy keeps a few notes from past conversations"],
-  ["AgyView.tsx", "One number for how lenient"],
-  ["AgyView.tsx", "How much each kind of requirement counts"],
-  ["AgyView.tsx", "Each slider is worth up to"],
+  ["AgyBehaviorSettings.tsx", "One number for how lenient"],
+  ["AgyBehaviorSettings.tsx", "How much each kind of requirement counts"],
+  ["AgyBehaviorSettings.tsx", "Each slider is worth up to"],
   ["AgyView.tsx", "Which model Agy uses and how hard"],
-  ["AgyView.tsx", "become adjustable here once they are connected"],
+  ["AgyBehaviorSettings.tsx", "become adjustable here once they are connected"],
   ["SetupAndContext.tsx", "What employer forms ask for."],
   ["JobSearchView.tsx", "Checked on every run through their public job boards"],
   ["InterviewsHome.tsx", "Real interviews only, as recorded"],

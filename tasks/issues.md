@@ -25,7 +25,6 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 
 | # | Issue | Features | Blocked |
 |---|---|---|---|
-| #444 | Recruiter Edition writes resumes only, no cover letters | FEAT-010 |  |
 | #532 | Adding files is hard to find: dropping is invisible and choosing a file is not offered everywhere | FEAT-002 |  |
 | #533 | A document standing alone sits at the left of a wide page after the Agy panel closes | FEAT-009 |  |
 | #534 | Save PDF, Edit and the file menu sit inside the document sheet | FEAT-002 |  |
@@ -33,4 +32,4 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #541 | Titles use a serif and buttons come in several one-off styles, so pages look unfinished | FEAT-009 |  |
 | #544 | Job rows wrap into tall cells: company and role sit in separate narrow columns | FEAT-001 |  |
 
-16 open, 0 of them for later.
+15 open, 0 of them for later.
