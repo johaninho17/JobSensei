@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { ContentNotice } from "./ContentNotice";
 import { ConfirmHost, askConfirm, confirmDiscard } from "./confirm";
 import { goTarget, neighborJob, statusKeyAction } from "../shared/shortcuts";
 import { isRecordingPath, newSinceSeen, splitWaiting } from "../shared/recordings";
@@ -1265,7 +1266,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
             startView={currentLocation.kind === "setup-home" ? "setup" : null}
             onOpen={(path) => void selectFile(path)}
             notes={recruiterNotesBlock}
-            notice={<>{FEATURES.profileQuestions && <ProfileQuestions onToast={showToast} />}{FEATURES.dataAnalysis && <DataAnalysis onToast={showToast} />}{FEATURES.applicationQuestions && <SavedAnswers onToast={showToast} />}{FEATURES.newFilesNotice && newContextFiles.length > 0 && <section className="context-block new-files" aria-labelledby="new-files-title">
+            notice={<>{FEATURES.contentRefresh && <ContentNotice onOpenRecordings={() => { try { window.sessionStorage.setItem("sensei-interviews-view", "learned"); } catch { /* the page opens on its first tab */ } showPage("interviews-home"); }} />}{FEATURES.profileQuestions && <ProfileQuestions onToast={showToast} />}{FEATURES.dataAnalysis && <DataAnalysis onToast={showToast} />}{FEATURES.applicationQuestions && <SavedAnswers onToast={showToast} />}{FEATURES.newFilesNotice && newContextFiles.length > 0 && <section className="context-block new-files" aria-labelledby="new-files-title">
               <h2 id="new-files-title">New since you last looked</h2>
               <ul>{newContextFiles.map((path) => <li key={path}><button className="btn-link" onClick={() => void selectFile(path)}>{path.replace(/^context\//, "")}</button>{selectedCareerPaths.includes(path) ? <span className="doc-state is-ready">Used by Agy</span> : <span className="doc-state">Not used yet</span>}</li>)}</ul>
               <button className="btn-quiet" onClick={markContextReviewed}>Mark as reviewed</button>

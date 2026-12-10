@@ -88,6 +88,7 @@ These run without the Agy panel open, and keep going when you switch pages. The 
 <!-- /feature -->
 <!-- feature:contentRefresh -->
 | Interview content update | Only when you press Update from new recordings | Yes |
+| Content not read yet | Profile and Interviews say how many recordings, career files, and review findings wait, with a button that opens the place that reads them; nothing is read on its own | — |
 <!-- /feature -->
 <!-- feature:interviews -->
 | Interview prep | Only when you ask for a round | Yes |

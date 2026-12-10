@@ -31,6 +31,7 @@ const api: SenseiApi = {
     undoUpdate: () => ipcRenderer.invoke("content:undo-update"),
     skip: (paths) => ipcRenderer.invoke("content:skip", paths),
     markSeen: () => ipcRenderer.invoke("content:mark-seen"),
+    waiting: () => ipcRenderer.invoke("content:waiting"),
     debriefReviews: () => ipcRenderer.invoke("content:debrief-reviews"),
     reviewDebrief: (path) => ipcRenderer.invoke("content:review-debrief", path),
     decideDebriefEvidence: (path, id, accept) => ipcRenderer.invoke("content:decide-debrief-evidence", path, id, accept),

@@ -1615,6 +1615,7 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 /* An empty state is one line and its action (#324): no box, no big centered heading. */
 .empty-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: var(--space-3) 0; color: var(--muted); }
 .empty-line strong { color: var(--ink); }
+.content-notice-actions { display: flex; gap: var(--space-2); }
 .doc-more summary { width: 30px; height: 30px; }
 
 /* What changed (#351): changed resume lines with their words marked; unchanged lines fold away. */

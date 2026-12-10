@@ -1485,6 +1485,8 @@ export interface SenseiApi {
     recordings(): Promise<{ recordings: RecordingInfo[]; pending: { startedAt: string; recordings: Array<{ path: string }> } | null; /** When the list was last opened (U134). */ seenAt: string | null }>;
     /** The recordings list was opened: the badge stops counting what is there now (U134). */
     markSeen(): Promise<void>;
+    /** Recordings, career files, and review findings waiting to be read or accepted (#424). */
+    waiting(): Promise<import("./content-waiting").ContentWaiting>;
     /** Real-debrief reviews (U134, #288), keyed by recording path. */
     debriefReviews(): Promise<Record<string, { review: import("./debrief-review").DebriefReview | null; state: "done" | "queued" | "reviewing" | "failed" | "none"; message: string | null }>>;
     reviewDebrief(path: string): Promise<void>;

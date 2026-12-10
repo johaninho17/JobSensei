@@ -21,7 +21,7 @@ const dir = (workspace: string) => assertInsideWorkspace(workspace, workspaceFil
 const reviewName = (mockFile: string) => mockFile.replace(/\.json$/, "-review.json");
 const safeName = (file: string) => { if (!/^mock-[a-z0-9-]+\.json$/.test(file)) throw new Error("Not a mock file."); return file; };
 
-async function readReviews(workspace: string): Promise<MockReview[]> {
+export async function readReviews(workspace: string): Promise<MockReview[]> {
   const out: MockReview[] = [];
   for (const name of (await readdir(dir(workspace)).catch(() => [] as string[])).filter((entry) => entry.endsWith("-review.json"))) {
     const parsed = mockReviewSchema.safeParse(await readJson<unknown>(join(dir(workspace), name)));
