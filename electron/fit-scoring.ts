@@ -1,4 +1,5 @@
 import { noFitCredit } from "./candidate-evidence";
+import { checkYearsOfWork } from "./years-of-work";
 import { splitApplicationForm, stripInvisible } from "./posting-clean";
 import { DEFAULT_AGY_BEHAVIOR, type AgyBehavior } from "../src/shared/agy-behavior";
 import { FIT_CLASSIFICATION_CREDIT, FIT_GATE } from "../src/shared/fit-credit";
@@ -398,7 +399,19 @@ type ClassificationCeiling = {
   evidenceChanged: boolean;
 };
 
+/**
+ * The highest rating the evidence allows, then capped again when the requirement asks for years and the candidate's
+ * dated records show fewer years of matching work (#435).
+ */
 function classificationCeiling(row: FitRequirement, snapshot: EvidenceSnapshot): ClassificationCeiling {
+  const ceiling = evidenceCeiling(row, snapshot);
+  const years = checkYearsOfWork(row.requirement, snapshot, fitSettingsOf(snapshot).strictness);
+  if (!years?.ceiling) return ceiling;
+  const capped = lowerClassification(ceiling.classification, years.ceiling);
+  return capped === ceiling.classification ? ceiling : { ...ceiling, classification: capped, reason: `${years.note}.` };
+}
+
+function evidenceCeiling(row: FitRequirement, snapshot: EvidenceSnapshot): ClassificationCeiling {
   const originalIds = evidenceIds(row.evidence);
   const resolved = originalIds.map((id) => resolveEvidenceId(id, row.requirement, snapshot));
   const ids = resolved.filter((id): id is string => Boolean(id));
@@ -1074,14 +1087,16 @@ function writeRequirementTable(markdown: string, requirements: JobRequirement[])
  * model flagged it, met when rated direct or strong transferable, otherwise learnable. `verifyMustHaves`
  * then checks every "met" against its evidence, as before.
  */
-function writeMustHaveTable(markdown: string, requirements: JobRequirement[]): string {
+function writeMustHaveTable(markdown: string, requirements: JobRequirement[], snapshot?: EvidenceSnapshot): string {
   const required = requirements.filter((requirement) => requirement.kind === "required");
   if (!required.length) return markdown;
   const rated = ratedRequirements(markdown);
   const rows = required.map((requirement, index) => {
     const row = rated.get(Number(requirement.id.slice(4)));
     const status = row?.blocker ? "blocker" : row && (row.classification === "direct" || row.classification === "strong_transferable") ? "met" : "learnable";
-    return `| must:${index + 1} | ${tableText(requirement.text)} | ${status} | ${tableText(row?.evidence ?? "")} | |`;
+    // A years ask shows its count, so the user can check it (#435).
+    const years = snapshot ? checkYearsOfWork(requirement.text, snapshot, fitSettingsOf(snapshot).strictness) : null;
+    return `| must:${index + 1} | ${tableText(requirement.text)} | ${status} | ${tableText(row?.evidence ?? "")} | ${years ? tableText(years.note) : ""} |`;
   });
   const table = ["### Must-Have Requirements", "| ID | Requirement | Status | Evidence | Note |", "| --- | --- | --- | --- | --- |", ...rows].join("\n");
   const section = /###\s+Must-Have Requirements\s*\n[\s\S]*?(?=\n#{1,3}\s+|$)/i;
@@ -1094,7 +1109,7 @@ export function normalizeEvaluationScore(markdown: string, snapshot?: EvidenceSn
   const rated = requirements.length ? writeRequirementTable(markdown, requirements) : completeFallbackTable(markdown, weights);
   const weighted = assignCategoryWeights(rated, weights);
   const bounded = snapshot ? normalizeEvidenceClassifications(weighted, snapshot) : { markdown: weighted, adjustments: [] };
-  const withMustHaves = requirements.length ? writeMustHaveTable(bounded.markdown, requirements) : bounded.markdown;
+  const withMustHaves = requirements.length ? writeMustHaveTable(bounded.markdown, requirements, snapshot) : bounded.markdown;
   const checked = verifyMustHaves(withMustHaves, requiredItems, snapshot, logistics).markdown;
   const result = scoreEvaluation(checked, fitSettingsOf(snapshot));
   if (!result) return checked;

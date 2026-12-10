@@ -26,7 +26,7 @@ You pick a style in Settings → Cover letter: Career story (the default), What 
 
 ## Fit rating
 
-Each requirement from the posting is rated against your records: met, close, learnable, or a gap. Must-haves you lack lower the score but never block you, unless they're legal blockers. Lines about where, when, or how the job is worked (location, office days, travel, on-call) and your right to work are never scored and stay out of the must-have list; only a right-to-work line you can't meet shows, as a blocker. How much close and partial matches count is your choice on Agy → Behavior: Generous, Balanced (the default), Strict, or your own numbers.
+Each requirement from the posting is rated against your records: met, close, learnable, or a gap. Must-haves you lack lower the score but never block you, unless they're legal blockers. Lines about where, when, or how the job is worked (location, office days, travel, on-call) and your right to work are never scored and stay out of the must-have list; only a right-to-work line you can't meet shows, as a blocker. A requirement that asks for years ("5+ years in sales engineering") is checked by the app against the dated months of your records whose work matches it, counting the work 65% and the title you held 35%; falling short lowers that rating, and the must-have list shows the count. How much close and partial matches count is your choice on Agy → Behavior: Generous, Balanced (the default), Strict, or your own numbers.
 <!-- feature:applicationQuestions -->
 
 ## Written application questions
