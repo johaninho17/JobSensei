@@ -20,6 +20,10 @@ Agy gets only what a task needs, not everything you have. Each skill below is a 
 - The truth rules sit above your instructions: wording may be stronger, but nothing the files don't state is added.
 <!-- /feature -->
 
+## Cover letter
+
+You pick a style in Settings → Cover letter: Career story (the default), What I'm looking for, Examples, or Technical. Each style's rules are shown there; change them or reset them to the default. With a base letter, every letter keeps its format and voice and is tailored to the job: the parts of your story that fit come forward, and one of your stories chosen for the job is told.
+
 ## Fit rating
 
 Each requirement from the posting is rated against your records: met, close, learnable, or a gap. Must-haves you lack lower the score but never block you, unless they're legal blockers. Lines about where, when, or how the job is worked (location, office days, travel, on-call) and your right to work are never scored and stay out of the must-have list; only a right-to-work line you can't meet shows, as a blocker. How much close and partial matches count is your choice on Agy → Behavior: Generous, Balanced (the default), Strict, or your own numbers.

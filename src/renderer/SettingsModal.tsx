@@ -1,4 +1,5 @@
 import { logisticsUpdate, parseNames, readLogistics, readStoryFields, storyUpdate } from "../shared/profile-fields";
+import { DEFAULT_LETTER_STYLE_SETUPS, LETTER_STYLES, LETTER_STYLE_LABELS, letterStyleSetupSchema, type LetterStyle, type LetterStyleSetup, type LetterStyleSetups } from "../shared/letter-styles";
 import { agyInputLine, type AgyInputs } from "../shared/agy-inputs";
 import { IdentityForm, LogisticsForm, PrivateNamesField, StoryFieldsForm, VoiceFileField, type IdentityValues } from "./ProfileFields";
 import { BackupSetting } from "./BackupSetting";
@@ -46,8 +47,10 @@ export function SettingsModal({
 
   // Narrative Pillars (Human Career Story)
   const [turningPoints, setTurningPoints] = useState("");
-  // Cover letter length and focus: each candidate's own (defaults 200–280, career story first).
-  const [letterFocus, setLetterFocus] = useState<"career-story" | "examples">("career-story");
+  // Cover letter length and style: each candidate's own (defaults 200–280, Career story).
+  const [letterFocus, setLetterFocus] = useState<LetterStyle>("career-story");
+  // Edited style rules (#423): only styles that differ from their defaults are saved.
+  const [styleSetups, setStyleSetups] = useState<LetterStyleSetups>({});
   const [letterMin, setLetterMin] = useState(200);
   const [letterMax, setLetterMax] = useState(280);
   // The base cover letter (#383): a file in cover-letters/, "none", or "" for a file named like a base letter.
@@ -109,6 +112,7 @@ export function SettingsModal({
       const story = readStoryFields(profile);
       setTurningPoints(story.turningPoints);
       setLetterFocus(profile.preferences.coverLetter?.focus ?? "career-story");
+      setStyleSetups(profile.preferences.coverLetter?.styleSetups ?? {});
       setLetterMin(profile.preferences.coverLetter?.length?.min ?? 200);
       setLetterMax(profile.preferences.coverLetter?.length?.max ?? 280);
       setBaseLetter(profile.preferences.coverLetter?.baseLetter ?? "");
@@ -157,6 +161,7 @@ export function SettingsModal({
         coverLetter: {
           ...profile.preferences.coverLetter,
           focus: letterFocus,
+          styleSetups: savedStyleSetups(styleSetups),
           length: { min: Math.min(letterMin, letterMax - 20), max: Math.max(letterMax, letterMin + 20) },
           baseLetter: baseLetter || null,
           narrativePillars: storyUpdate({ transitionSummary, turningPoints, workingStyle, personalValues, interests }).narrativePillars,
@@ -472,13 +477,13 @@ export function SettingsModal({
 
               <div className="settings-group">
                 <h3 className="settings-group-title" id="settings-cover-letter-shape">Cover letter <InfoTip label="About cover letter"><p>
-                  What carries your letters, and how long they are. Career story first tells where you started, why you moved, and how you work now; examples first tells one or two real situations. The longest letter allowed is your maximum plus 50 words.
+                  The style decides what carries your letters; the rules below are what Agy writes by, and you can change them. With a base letter, each letter keeps its format and voice and is tailored to the job. The longest letter allowed is your maximum plus 50 words.
                 </p></InfoTip></h3>
                 
                 <div className="segmented" role="group" aria-labelledby="settings-cover-letter-shape">
-                  <button type="button" aria-pressed={letterFocus === "career-story"} onClick={() => setLetterFocus("career-story")}>Career story first</button>
-                  <button type="button" aria-pressed={letterFocus === "examples"} onClick={() => setLetterFocus("examples")}>Examples first</button>
+                  {LETTER_STYLES.map((style) => <button key={style} type="button" aria-pressed={letterFocus === style} onClick={() => setLetterFocus(style)}>{LETTER_STYLE_LABELS[style]}</button>)}
                 </div>
+                <LetterStyleRules style={letterFocus} setups={styleSetups} onChange={setStyleSetups} />
                 <div className="settings-inline-fields">
                   <label>Shortest (words)<input type="number" min={80} max={800} step={10} value={letterMin} onChange={(e) => setLetterMin(Number(e.target.value) || 200)} /></label>
                   <label>Longest (words)<input type="number" min={100} max={900} step={10} value={letterMax} onChange={(e) => setLetterMax(Number(e.target.value) || 280)} /></label>
@@ -687,4 +692,26 @@ export function SettingsModal({
       </div>
     </div>
   );
+}
+
+/** Saves only the styles whose rules differ from their defaults, so a later change to a default reaches the user. */
+function savedStyleSetups(setups: LetterStyleSetups): LetterStyleSetups {
+  return Object.fromEntries(LETTER_STYLES.flatMap((style) => {
+    const parsed = letterStyleSetupSchema.safeParse(setups[style]);
+    return parsed.success && JSON.stringify(parsed.data) !== JSON.stringify(DEFAULT_LETTER_STYLE_SETUPS[style]) ? [[style, parsed.data]] : [];
+  }));
+}
+
+/** The active style's rules, editable: opening, one line per body paragraph, close; Reset returns to the default. */
+function LetterStyleRules({ style, setups, onChange }: { style: LetterStyle; setups: LetterStyleSetups; onChange: (next: LetterStyleSetups) => void }) {
+  const setup = setups[style] ?? DEFAULT_LETTER_STYLE_SETUPS[style];
+  const edited = JSON.stringify(setup) !== JSON.stringify(DEFAULT_LETTER_STYLE_SETUPS[style]);
+  const set = (next: Partial<LetterStyleSetup>) => onChange({ ...setups, [style]: { ...setup, ...next } });
+  const body = setup.body.join("\n");
+  return <div className="settings-style-rules">
+    <label>Opening<textarea className="settings-textarea" rows={3} value={setup.opening} onChange={(event) => set({ opening: event.target.value })} /></label>
+    <label>Body (one paragraph per line, up to three)<textarea className="settings-textarea" rows={5} value={body} onChange={(event) => set({ body: event.target.value.split("\n").slice(0, 3) })} onBlur={() => set({ body: setup.body.map((line) => line.trim()).filter(Boolean).slice(0, 3) })} /></label>
+    <label>Close<textarea className="settings-textarea" rows={2} value={setup.close} onChange={(event) => set({ close: event.target.value })} /></label>
+    {edited ? <button type="button" className="secondary-btn" onClick={() => { const next = { ...setups }; delete next[style]; onChange(next); }}>Reset to default</button> : null}
+  </div>;
 }

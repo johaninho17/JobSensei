@@ -1,4 +1,5 @@
 import { runModelFromEnv } from "../src/shared/agy-models";
+import { LETTER_STYLE_LABELS, letterStyleSetup } from "../src/shared/letter-styles";
 import { agencyName, isUnnamedClient, UNNAMED_CLIENT } from "../src/shared/posting-company";
 import { readTextFile, writeCompressedJsonAtomic } from "./persistence";
 import { PRACTICE_NOT_EVIDENCE_LINE, fromPracticeInterview, practiceCountsAsEvidence } from "../src/shared/practice-evidence";
@@ -524,28 +525,19 @@ export function buildCoverLetterBrief(
   // The candidate sets the length and what carries the letter (Settings → Cover letter); defaults 200–280, career story.
   const length = profile?.preferences?.coverLetter?.length ?? DEFAULT_COVER_LETTER_LENGTH;
   const focus = profile?.preferences?.coverLetter?.focus ?? "career-story";
-  const opening = `Paragraph 1 (opening, 2-3 sentences): state plainly that you are applying for ${roleLabel}${atCompany}, say who you are professionally, and give one genuine reason this role fits your own direction. Every sentence is about the candidate; at most one short clause about the company.`;
-  const close = "Close (1-2 sentences): thank the reader and invite a conversation. No separate 'why I fit' paragraph and no list of strengths.";
-  const structure = focus === "examples"
-    ? [
-      opening,
-      "Body (1-2 paragraphs, at most 3 sentences each): one or two concrete, evidence-backed examples told properly, not a list of several. Show how the candidate works: owning problems, handling friction, learning fast. Add detail the resume does not give; never restate resume bullets or claim an outcome the evidence doesn't show.",
-      close,
-    ]
-    : [
-      opening,
-      "Paragraph 2 (career story, 3-4 sentences): the heart of the letter. Where the candidate started, the move they made and why (use their own career story and turning points), and where they are heading. A person's path, told plainly; not a list of jobs.",
-      "Paragraph 3 (how they work now, 2-3 sentences): their current role in broad terms (what they are responsible for and who they work with) and how they operate when things get hard (their working style), with one concrete detail woven in: a kind of customer or problem, or a result the evidence states (never a tool or technology). Never a narrated scene: no paragraph that tells a story such as 'When a partner was unsure…' or 'At <employer>, I ran discovery with…'.",
-      close,
-    ];
+  // The style's rules (the user's edit, or the default) are the letter's structure (#423).
+  const setup = letterStyleSetup(focus, profile?.preferences?.coverLetter?.styleSetups);
+  const opening = `${setup.opening} Here: ${roleLabel}${atCompany}.`;
+  const structure = [opening, ...setup.body, setup.close];
   const stories = (sources.stories ?? []).slice(0, 8);
   const spokenPhrases = [...new Set(sources.spokenPhrases ?? [])].slice(0, 12);
   const baseLetter = sources.baseLetter?.length ? sources.baseLetter : null;
-  // A base letter is the template (#383): the letter keeps its paragraphs and wording and changes surgically.
+  // A base letter is the template (#383): it keeps its format and voice, and is tailored to each job (#423).
   const letterStructure = baseLetter
     ? [
-      `Start from baseLetter, the candidate's own letter (${baseLetter.length} body paragraphs): keep its paragraphs, their order, their length, and its wording. Copy unchanged sentences word for word with no evidenceIds.`,
-      `Change the opening so it names ${roleLabel}${atCompany}, and change two or three other sentences (no more) so the part of the candidate's story that fits this role comes forward. Each changed sentence cites its evidenceIds, from at least two different rows in all.`,
+      `Start from baseLetter, the candidate's own letter (${baseLetter.length} body paragraphs): keep its paragraphs, their order, about their length, and its voice. Copy sentences that already fit this job word for word, with no evidenceIds.`,
+      `Tailor it to this job: rewrite the opening so it names ${roleLabel}${atCompany}, and in each other paragraph bring forward the part of the candidate's story that fits this role, rewriting or replacing sentences as needed.${stories.length ? " Tell one story from stories, chosen for this job, in the paragraph about how the candidate works, citing its evidenceIds." : ""} Each changed sentence cites its evidenceIds, from at least two different rows in all.`,
+      `What comes forward follows the ${LETTER_STYLE_LABELS[focus]} style: ${setup.body.join(" ")}`,
       "Never add a paragraph, a list of skills, or anything about the company's business.",
     ]
     : structure;
@@ -563,7 +555,11 @@ export function buildCoverLetterBrief(
     introContract: [
       focus === "examples"
         ? "The letter is about the candidate: their career direction, why they made their key moves, and how they operate. The job description only decides which real examples to pick."
-        : "The letter is about the candidate as a person: their career story, why they made their key moves, and how they work. The job description only decides which parts of that story to bring forward.",
+        : focus === "technical"
+          ? "The letter is about the candidate as a problem solver: how they work through technical problems and with the people around them. The job description only decides which real problem to tell."
+          : focus === "looking-for"
+            ? "The letter is about the candidate: what they want in their next role and why, and the experience that shows they already do this kind of work. The job description only decides which parts to bring forward."
+            : "The letter is about the candidate as a person: their career story, why they made their key moves, and how they work. The job description only decides which parts of that story to bring forward.",
       `Never explain ${companyLabel}'s business, market, industry, or the role's responsibilities back to the reader.`,
       "Write in the candidate's voice from styleRules: warm, plain-spoken, confident without hype.",
       ...(stories.length ? ["stories are the candidate's own interview stories (their story bank): tell the career story and how they work through these, citing each story's evidenceIds, before reaching for other evidence rows."] : []),
@@ -573,7 +569,9 @@ export function buildCoverLetterBrief(
       "First-person throughout; most sentences start from I/my or the candidate's work.",
       "Concrete details come from evidenceRows and the candidate's own story lines; framing may be confident but every claim must be defensible in an interview.",
       "Never name clients or partners; describe them by industry instead (e.g. 'a global professional-services firm', 'a biotech research company'). Naming the industry is fine.",
-      "Name no tools, products, programming languages, or platforms, and list no matching requirements: the resume carries those. The letter tells who the candidate is.",
+      focus === "technical"
+        ? "Name at most two tools, and only where the evidence names them; list no matching requirements: the resume carries those."
+        : "Name no tools, products, programming languages, or platforms, and list no matching requirements: the resume carries those. The letter tells who the candidate is.",
       "Use common spoken words; avoid AI filler (delve, leverage, tapestry, realm, pivotal, rule-of-three corporate lists).",
       ...(unnamed ? ["A recruiting agency posted this job and the employer is not named: never name the agency or guess the employer, and write no company name at all. Speak to the role and the kind of company the posting describes."] : []),
     ],
@@ -631,7 +629,7 @@ export function profileInstructionLines(profile?: CandidateProfile | null, write
   const relaxed = profile?.preferences.voice.antiSlopStrictness === "standard";
   const letter = profile?.preferences?.coverLetter;
   return [
-    ...(writeLetter && letter?.length ? [`Cover letters: ${letter.length.min}–${letter.length.max} words, ${letter.focus === "examples" ? "led by one or two real examples" : "led by the career story (where I started, why I moved, how I work now)"}; coverLetterBrief has the full structure.`] : []),
+    ...(writeLetter && letter?.length ? [`Cover letters: ${letter.length.min}–${letter.length.max} words, ${LETTER_STYLE_LABELS[letter.focus ?? "career-story"]} style; coverLetterBrief has the full structure.`] : []),
     ...(boundaries.length ? [`The candidate's own truth boundaries (never cross them): ${boundaries.join(" ")}`] : []),
     ...(practiceCountsAsEvidence(profile) ? [] : [PRACTICE_NOT_EVIDENCE_LINE]),
     confidentialNames.length

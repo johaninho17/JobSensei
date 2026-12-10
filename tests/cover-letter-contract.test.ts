@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { DEFAULT_LETTER_STYLE_SETUPS, LETTER_STYLES, letterStyleSetupsSchema } from "../src/shared/letter-styles";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildCoverLetterBrief } from "../electron/evidence-snapshot";
@@ -45,7 +46,8 @@ describe("cover letter brief and guidance contract", () => {
     const brief = buildCoverLetterBrief("Build integrations.", { title: "Solutions Engineer", company: "Acme" });
     expect(brief.focus).toBe("career-story");
     expect(brief.structure).toHaveLength(4);
-    expect(brief.structure?.[0]).toMatch(/applying for Solutions Engineer at Acme/);
+    expect(brief.structure?.[0]).toMatch(/applying for the role at the company/);
+    expect(brief.structure?.[0]).toMatch(/Here: Solutions Engineer at Acme\./);
     expect(brief.structure?.[1]).toMatch(/career story/i);
     expect(brief.structure?.[2]).toMatch(/how they work now/i);
     expect(brief.structure?.[2]).toMatch(/never a narrated scene/i);
@@ -63,6 +65,36 @@ describe("cover letter brief and guidance contract", () => {
     expect(brief.structure).toHaveLength(3);
     expect(brief.structure?.[1]).toMatch(/one or two concrete, evidence-backed examples/i);
     expect([brief.targetWordMin, brief.targetWordMax, brief.hardWordMax]).toEqual([150, 220, 270]);
+  });
+
+  it("writes by each style's default rules, or the user's edit (#423)", () => {
+    const withStyle = (coverLetter: object) => buildCoverLetterBrief("Build integrations.", { title: "Solutions Engineer", company: "Acme" }, { preferences: { coverLetter }, truth: { confidentialNames: [] } } as never);
+    for (const style of LETTER_STYLES) {
+      const brief = withStyle({ focus: style });
+      expect(brief.focus).toBe(style);
+      expect(brief.structure).toEqual([expect.stringContaining(DEFAULT_LETTER_STYLE_SETUPS[style].opening), ...DEFAULT_LETTER_STYLE_SETUPS[style].body, DEFAULT_LETTER_STYLE_SETUPS[style].close]);
+    }
+    const edited = withStyle({ focus: "looking-for", styleSetups: { "looking-for": { opening: "Say hello and name the role.", body: ["Say what I want next."], close: "Thank them." } } });
+    expect(edited.structure).toEqual(["Say hello and name the role. Here: Solutions Engineer at Acme.", "Say what I want next.", "Thank them."]);
+    // Only the Technical style may name tools.
+    expect(withStyle({ focus: "technical" }).requiredElements.join(" ")).toMatch(/at most two tools/);
+    expect(withStyle({ focus: "career-story" }).requiredElements.join(" ")).toMatch(/Name no tools/);
+    // A broken saved setup falls back to the default; the profile schema rejects it on save.
+    expect(withStyle({ focus: "examples", styleSetups: { examples: { opening: "", body: [], close: "" } } }).structure?.[1]).toBe(DEFAULT_LETTER_STYLE_SETUPS.examples.body[0]);
+    expect(letterStyleSetupsSchema.safeParse({ examples: { opening: "x", body: ["a", "b", "c", "d"], close: "y" } }).success).toBe(false);
+  });
+
+  it("tailors a base letter to each job instead of changing two or three sentences (#423)", () => {
+    const brief = buildCoverLetterBrief("Build integrations.", { title: "Solutions Engineer", company: "Acme" }, { preferences: { coverLetter: { focus: "career-story" } }, truth: { confidentialNames: [] } } as never, {
+      baseLetter: ["I started in research labs.", "Now I help customers adopt software."],
+      stories: [{ id: "S1", title: "A rollout that slipped", cues: ["caught it early"], evidenceIds: ["context:a:b"] }],
+    });
+    const text = brief.structure!.join(" ");
+    expect(text).toMatch(/keep its paragraphs, their order, about their length, and its voice/);
+    expect(text).toMatch(/in each other paragraph bring forward the part of the candidate's story that fits this role/);
+    expect(text).toMatch(/Tell one story from stories, chosen for this job/);
+    expect(text).toMatch(/follows the Career story style/);
+    expect(text).not.toMatch(/two or three other sentences|\(no more\)/);
   });
 
   it("keeps every banned opener and the candidate's confidential client names in the prohibited list", () => {
