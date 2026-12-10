@@ -67,7 +67,6 @@ const valueOf = (choice: Choice): boolean | null => choice === "on" ? true : cho
  */
 export function CandidateSettingsTab({ profile, onSaved }: { profile: CandidateProfile | null; onSaved: (profile: CandidateProfile) => void }) {
   const [defaults, setDefaults] = useState<RecruiterDefaults | null>(null);
-  const [letters, setLetters] = useState<Choice>(choiceOf(profile?.preferences.coverLetter.enabled));
   const [summary, setSummary] = useState<Choice>(choiceOf(profile?.preferences.resume.includeSummary));
   const [instructions, setInstructions] = useState((profile?.preferences.agyInstructions ?? []).join("\n"));
   const [preview, setPreview] = useState<{ styleRules: string[]; instructions: string[]; baseResumeHasSummary: boolean | null } | null>(null);
@@ -86,7 +85,7 @@ export function CandidateSettingsTab({ profile, onSaved }: { profile: CandidateP
     if (problem) { setError(problem); return; }
     setState("saving"); setError(null);
     try {
-      const next = await window.sensei.profile.updatePreferences({ ...profile.preferences, coverLetter: { ...profile.preferences.coverLetter, enabled: valueOf(letters) }, resume: { ...profile.preferences.resume, includeSummary: valueOf(summary) }, agyInstructions: lines });
+      const next = await window.sensei.profile.updatePreferences({ ...profile.preferences, resume: { ...profile.preferences.resume, includeSummary: valueOf(summary) }, agyInstructions: lines });
       onSaved(next);
       setPreview(await window.sensei.profile.preview().catch(() => null));
       setState("saved");
@@ -96,9 +95,6 @@ export function CandidateSettingsTab({ profile, onSaved }: { profile: CandidateP
   return <section className="context-block candidate-settings">
     <h2>For {profile.identity.fullName || "this candidate"}</h2>
     <p className="muted">Anything left on "Your default" follows Settings → Defaults for every candidate.</p>
-    <label><span>Cover letters</span><select value={letters} onChange={(event) => { setLetters(event.target.value as Choice); setState("ready"); }}>
-      <option value="default">Your default{onOff(defaults?.coverLetters)}</option><option value="on">On</option><option value="off">Off</option>
-    </select></label>
     <label><span>Tailor the resume summary {preview?.baseResumeHasSummary === false && <small>(their base resume has no summary, so this has no effect)</small>}</span><select value={summary} onChange={(event) => { setSummary(event.target.value as Choice); setState("ready"); }}>
       <option value="default">Your default{onOff(defaults?.tailorSummary)}</option><option value="on">On</option><option value="off">Off</option>
     </select></label>

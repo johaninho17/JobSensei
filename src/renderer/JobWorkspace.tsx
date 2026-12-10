@@ -100,7 +100,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     ...(FEATURES.candidates && resumeMarkdown ? [{ id: "review", label: "Review", tab: "application" as const, view: "review" as const }] : []),
     ...(resumeMarkdown ? [{ id: "resume", label: "Resume", tab: "application" as const, view: "resume" as const }] : []),
     ...(resumeMarkdown && resumeChanges ? [{ id: "changes", label: "What changed", count: resumeChanges.changed || null, tab: "application" as const, view: "changes" as const }] : []),
-    ...(coverLetterMarkdown || letterSkipped ? [{ id: "letter", label: "Cover letter", tab: "application" as const, view: "letter" as const }] : []),
+    ...(FEATURES.coverLetters && (coverLetterMarkdown || letterSkipped) ? [{ id: "letter", label: "Cover letter", tab: "application" as const, view: "letter" as const }] : []),
     ...(FEATURES.applicationQuestions && job.hasApplicationMaterials ? [{ id: "questions", label: "Questions", tab: "application" as const, view: "questions" as const }] : []),
     ...(evaluation ? [{ id: "evaluation", label: "Evaluation", tab: "application" as const, view: "evaluation" as const }] : []),
     ...(jobDescription ? [{ id: "posting", label: "Posting", tab: "application" as const, view: "posting" as const }] : []),
@@ -941,7 +941,7 @@ function ApplicationHealth({ job, files, status, loading, onStatus }: { job: Job
   const hasEvaluation = files.some((file) => file.name.toLowerCase() === "evaluation.md");
   const hasResume = files.some((file) => /resume\.md$/i.test(file.name));
   const hasCoverLetter = files.some((file) => file.name.toLowerCase() === "cover_letter.md");
-  const recommendedAction = !hasEvaluation ? "Review the saved job description" : !hasResume || !hasCoverLetter ? "Finish application drafts" : status.state === "validated" ? "Review and export submission PDFs" : "Review the generated application and warnings";
+  const recommendedAction = !hasEvaluation ? "Review the saved job description" : !hasResume || (FEATURES.coverLetters && !hasCoverLetter) ? "Finish application drafts" : status.state === "validated" ? "Review and export submission PDFs" : "Review the generated application and warnings";
   const validationLabel = validating
     ? "Validating…"
     : lastReport === null
@@ -969,7 +969,7 @@ function ApplicationHealth({ job, files, status, loading, onStatus }: { job: Job
     <ul className="app-check-docs" aria-label="Application documents">
       <li className={hasEvaluation ? "is-ready" : ""}><span aria-hidden="true">{hasEvaluation ? "✓" : "○"}</span>Evaluation</li>
       <li className={hasResume ? "is-ready" : ""}><span aria-hidden="true">{hasResume ? "✓" : "○"}</span>Resume</li>
-      <li className={hasCoverLetter ? "is-ready" : ""}><span aria-hidden="true">{hasCoverLetter ? "✓" : "○"}</span>Cover letter</li>
+      {FEATURES.coverLetters && <li className={hasCoverLetter ? "is-ready" : ""}><span aria-hidden="true">{hasCoverLetter ? "✓" : "○"}</span>Cover letter</li>}
     </ul>
     <p className="app-check-next"><strong>Next:</strong> {recommendedAction}.</p>
     {issues.length > 0 && <CheckIssues issues={issues} />}

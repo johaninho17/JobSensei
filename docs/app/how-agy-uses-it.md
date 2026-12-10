@@ -14,7 +14,7 @@ Agy gets only what a task needs, not everything you have. Each skill below is a 
 <!-- /feature -->
 <!-- feature:candidates -->
 **Agy reads:** the posting, the lines from the open candidate's files and your notes that match it, their base resume's layout, and your instructions for Agy (Settings) with the candidate's own (Profile → Settings), which win over yours. Only that candidate's folder; never another candidate's.
-**It writes:** a tailored resume, a cover letter only when letters are on and the candidate has enough for one, and a fit rating against the posting's own requirements.
+**It writes:** a tailored resume and a fit rating against the posting's own requirements.
 **What helps most:** notes with where and when ("at Northstar Labs since 2022…"); a base resume in the shape you want to send.
 - At the current job, three or four bullets are reworded for the posting and the rest kept; earlier jobs stay as written.
 - The truth rules sit above your instructions: wording may be stronger, but nothing the files don't state is added.

@@ -41,9 +41,6 @@ Some sites block reading. Paste the posting text on Postings (or in the candidat
 
 Postings marks why: no base resume yet, the company is on their skip list or is their current employer, they already have this job, or the posting is outside their brief (roles, places, pay floor, sponsorship). You can still tick them.
 
-## A cover letter wasn't written
-
-Letters are off unless you turn them on (Settings, or Profile → Settings for one candidate), and they also need a career story, a writing voice, and two or more files besides the resume. The candidate's Overview says what's missing.
 <!-- /feature -->
 
 ## The base resume isn't accepted

@@ -25,8 +25,8 @@ export type Features = {
   candidates: boolean;
   /** Every checked candidate file is eligible evidence on its own, including files without evidence tables (recruiter plan R4). */
   candidateFilesEligible: boolean;
-  /** Cover letters are off until turned on per candidate, and need enough material (recruiter plan R7). */
-  coverLetterOptIn: boolean;
+  /** Cover letters. The Recruiter Edition writes resumes only: recruiters send the resume and their own note (#444). */
+  coverLetters: boolean;
   /** Questions for you on the Profile page, from real gaps; skill answers are filed into the career records by Agy. */
   profileQuestions: boolean;
   /** Data analysis on the Profile page (#200): findings about the career records the user accepts, edits, asks, or refuses. */
@@ -40,8 +40,8 @@ export type Features = {
 };
 
 const FEATURES: Record<Edition, Features> = {
-  solo: { interviews: true, applicationQuestions: true, contentRefresh: true, tune: true, learnings: true, interviewProfile: true, newFilesNotice: true, jobSearch: true, candidates: false, candidateFilesEligible: false, coverLetterOptIn: false, profileQuestions: true, dataAnalysis: true, mockInterview: true, pdfsMarkApplied: true, agyPage: true },
-  recruiter: { interviews: false, applicationQuestions: false, contentRefresh: false, tune: false, learnings: false, interviewProfile: false, newFilesNotice: false, jobSearch: false, candidates: true, candidateFilesEligible: true, coverLetterOptIn: true, profileQuestions: false, dataAnalysis: false, mockInterview: false, pdfsMarkApplied: false, agyPage: false },
+  solo: { interviews: true, applicationQuestions: true, contentRefresh: true, tune: true, learnings: true, interviewProfile: true, newFilesNotice: true, jobSearch: true, candidates: false, candidateFilesEligible: false, coverLetters: true, profileQuestions: true, dataAnalysis: true, mockInterview: true, pdfsMarkApplied: true, agyPage: true },
+  recruiter: { interviews: false, applicationQuestions: false, contentRefresh: false, tune: false, learnings: false, interviewProfile: false, newFilesNotice: false, jobSearch: false, candidates: true, candidateFilesEligible: true, coverLetters: false, profileQuestions: false, dataAnalysis: false, mockInterview: false, pdfsMarkApplied: false, agyPage: false },
 };
 
 export type EditionInfo = {
