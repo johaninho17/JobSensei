@@ -884,6 +884,8 @@ export const applicationCoverLetterBriefSchema = z.object({
   baseLetter: z.array(z.string().min(1)).optional(),
   /** The candidate's story bank, for the career story (#383). */
   stories: z.array(z.object({ id: z.string(), title: z.string(), cues: z.array(z.string()), evidenceIds: z.array(z.string()) })).optional(),
+  /** With a base letter, the one story the app picked for this job (#429). */
+  storyForThisJob: z.object({ id: z.string(), title: z.string(), cues: z.array(z.string()), evidenceIds: z.array(z.string()) }).optional(),
   /** Phrases the candidate says in interviews (interview voice, interview bank). */
   spokenPhrases: z.array(z.string().min(1)).optional(),
   introContract: z.array(z.string().min(1)).min(1).optional(),
