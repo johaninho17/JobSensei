@@ -7,7 +7,7 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | # | Issue | Features | Blocked |
 |---|---|---|---|
 | #417 | Finalize stops the run when a cover letter cites too little evidence for a career arc | FEAT-003 |  |
-| #435 | Years asked are counted against matching work | FEAT-003 |  |
+| #437 | Release 0.8.0 | FEAT-009 |  |
 
 ## P2
 
