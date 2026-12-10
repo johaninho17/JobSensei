@@ -6,7 +6,7 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 
 | # | Issue | Features | Blocked |
 |---|---|---|---|
-| #448 | Model switch fails after the first queued job: quota handler registered inside use-task | FEAT-012 |  |
+| #450 | Release 0.8.1 | FEAT-009 |  |
 
 ## P1
 
