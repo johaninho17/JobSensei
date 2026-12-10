@@ -1,4 +1,5 @@
 // Interview content refresh IPC. Loaded only when the edition has `features.contentRefresh` (src/shared/edition.ts).
+import { contentWaiting } from "./content-waiting";
 import { refreshInterviewBank } from "./interview-bank";
 import { RECORDING_EXTENSIONS, importRecordingText, importRecordings } from "./recording-import";
 import type { RecordingKind } from "../src/shared/recordings";
@@ -72,6 +73,8 @@ export function registerContentIpc(ctx: FeatureContext): void {
     return result;
   });
   ipcMain.handle("content:mark-seen", async () => markRecordingsSeen(ctx.requireWorkspace()));
+  // What waits to be read or accepted, counted once for every page (#424).
+  ipcMain.handle("content:waiting", async () => contentWaiting(ctx.requireWorkspace(), Object.keys(await ctx.jobNames())));
   // Recordings added from Interviews → Your content: a file dialog, or paths of dropped files (electron/recording-import.ts).
   const kindOf = (kind: unknown): RecordingKind => kind === "practice" ? "practice" : "interview";
   const jobOf = (jobId: unknown): string | null => typeof jobId === "string" && /^[a-z0-9][a-z0-9-]*$/.test(jobId) ? jobId : null;

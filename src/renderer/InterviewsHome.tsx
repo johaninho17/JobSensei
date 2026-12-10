@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { ContentNotice } from "./ContentNotice";
 import { isRecordingPath, splitWaiting, usedInText, type RecordingKind } from "../shared/recordings";
 import { DebriefReviewBlock, useDebriefReviews } from "./DebriefReview";
 import { type ContentReviewInfo, type RecordingInfo, type InterviewOverview, type JobFolderSummary } from "../shared/schemas";
@@ -77,6 +78,7 @@ export function InterviewsHome({ jobs, allJobs, unreadRecordings, onRecordingsCh
   </>;
   return <section className="jobs-home">
     <PageHead title="Interviews" status={rows.filter((row) => !closed(row.job)).length ? `${rows.filter((row) => !closed(row.job)).length} in progress` : null} tip="One card per interview process: its next round, your mock scores, and the next thing to do." />
+    <ContentNotice onOpenRecordings={view === "learned" ? undefined : () => setView("learned")} />
     <SubTabs<"active" | "past" | "learned">
       idPrefix="ivhome"
       label="Interviews"

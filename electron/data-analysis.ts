@@ -60,7 +60,7 @@ async function readMarks(workspace: string): Promise<Record<string, string>> {
  * evidence table (plain notes, an old resume as a PDF or Word file), newest first. Employer context (`company/`) only
  * describes companies, so it is left out. A file read before is skipped until its content changes.
  */
-export async function readNewFiles(workspace: string): Promise<NewFile[]> {
+export async function readNewFiles(workspace: string, limit = MAX_NEW_FILES): Promise<NewFile[]> {
   const marks = await readMarks(workspace);
   const found: Array<{ path: string; full: string; mtime: number }> = [];
   const walk = async (relative: string, depth: number) => {
@@ -77,7 +77,7 @@ export async function readNewFiles(workspace: string): Promise<NewFile[]> {
   const sourced = new Set((await readRecordFiles(workspace)).flatMap((file) => [...file.text.matchAll(/^-\s*source_path:\s*`?([^`\n]+?)`?\s*$/gim)].map((match) => match[1]!.trim())));
   const out: NewFile[] = [];
   for (const file of found.sort((a, b) => b.mtime - a.mtime || a.path.localeCompare(b.path))) {
-    if (out.length >= MAX_NEW_FILES) break;
+    if (out.length >= limit) break;
     const content = await readFile(file.full).catch(() => null);
     if (!content) continue;
     const sha = createHash("sha256").update(content).digest("hex");

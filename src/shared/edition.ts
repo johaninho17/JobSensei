@@ -109,6 +109,7 @@ export const FEATURE_MODULES: Record<string, keyof Features> = {
   "application-questions": "applicationQuestions",
   "content-ipc": "contentRefresh",
   "content-refresh": "contentRefresh",
+  "content-waiting": "contentRefresh",
   "tune-ipc": "tune",
   "tune-runner": "tune",
   "tune-apply": "tune",

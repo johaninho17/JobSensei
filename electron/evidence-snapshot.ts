@@ -530,7 +530,9 @@ export function buildCoverLetterBrief(
   const opening = `${setup.opening} Here: ${roleLabel}${atCompany}.`;
   const structure = [opening, ...setup.body, setup.close];
   const stories = (sources.stories ?? []).slice(0, 8);
-  const spokenPhrases = [...new Set(sources.spokenPhrases ?? [])].slice(0, 12);
+  // The same phrase from the voice file and the interview bank ("…" quoted or not) is listed once.
+  const phraseKey = (phrase: string) => phrase.replace(/["“”'‘’]/g, "").trim().toLowerCase();
+  const spokenPhrases = (sources.spokenPhrases ?? []).filter((phrase, index, all) => all.findIndex((other) => phraseKey(other) === phraseKey(phrase)) === index).slice(0, 12);
   const baseLetter = sources.baseLetter?.length ? sources.baseLetter : null;
   // A base letter is the template (#383): it keeps its format and voice, and is tailored to each job (#423).
   const letterStructure = baseLetter
@@ -592,7 +594,8 @@ async function coverLetterSources(workspace: string, profile: CandidateProfile |
   const read = (path: string) => readFile(assertInsideWorkspace(workspace, join(workspace, path)), "utf8").catch(() => "");
   const [base, storyText, voiceText, bankRaw] = await Promise.all([
     readBaseCoverLetter(workspace, profile), read("profile/story_bank.md"), read("profile/interview_voice.md"),
-    read(INTERVIEW_BANK_PATH).then((text) => (text ? JSON.parse(text) : null)).catch(() => null),
+    // A missing bank is built here, so drafts see it without the Mock page being opened first (#424).
+    read(INTERVIEW_BANK_PATH).then(async (text) => (text ? JSON.parse(text) : await import("./interview-bank.js").then((module) => module.refreshInterviewBank(workspace)).catch(() => null))).catch(() => null),
   ]);
   const known = new Set(snapshot.evidenceRows.map((row) => row.evidenceId));
   const stories = parseStoryBank(storyText)
