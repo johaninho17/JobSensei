@@ -646,8 +646,11 @@ function meaningfulTokens(value: string): Set<string> {
   return new Set(normalizeResumeText(value).split(/[^a-z0-9+#.]+/).filter((token) => token.length >= 4 && !stop.has(token)));
 }
 
-function validateMappedMetrics(publicText: string, evidenceIds: string[], snapshot: EvidenceSnapshot): void {
-  const metrics = publicText.match(/\b\d+(?:\.\d+)?(?:%|x|k|m|b|\+)?\b/gi) ?? [];
+export function validateMappedMetrics(publicText: string, evidenceIds: string[], snapshot: EvidenceSnapshot): void {
+  // A plain year (19xx or 20xx, no unit) is a date, not a metric (#431): "Since January 2026" claims no number.
+  const metrics = [...publicText.matchAll(/\b\d+(?:\.\d+)?(?:%|x|k|m|b|\+)?\b/gi)]
+    .filter((match) => !(/^(?:19|20)\d{2}$/.test(match[0]) && !/^[%xkmb+]/i.test(publicText.slice(match.index! + match[0].length))))
+    .map((match) => match[0]);
   if (metrics.length === 0) return;
   const evidenceText = evidenceIds
     .map((id) => snapshot.evidenceRows.find((row) => row.evidenceId === id)?.claim ?? "")
