@@ -32,7 +32,7 @@ JobSensei Recruiter Edition tailors resumes for your candidates from their own f
 - **The brief** (Profile → Overview → Brief): target roles, places, work setup, pay floor, companies to skip, a weekly goal, and whether they approve each job first. Postings use it to suggest who a job fits.
 - **Application facts** (Profile → Overview): email, phone, work authorization, pay expectation, start date. Shown on each job with Copy buttons while you fill the form; never sent to Agy.
 - **Your defaults and instructions** (Settings): cover letters on or off, resume summary, PDF size, and instructions for Agy for every candidate. A candidate's own choices and instructions go in Profile → Settings.
-- **Cover letters** are off unless you turn them on. A letter is written only when the candidate also has a career story, a writing voice, and two or more files besides the resume.
+- **Cover letters** are off unless you turn them on. A letter is written only when the candidate also has a career story, a writing voice, and two or more files besides the resume. Each candidate's letter style (Career story, What I'm looking for, Examples, Technical) is chosen in Profile → Settings.
 <!-- /feature -->
 <!-- feature:interviews -->
 - **A story bank** (Career context → Story bank). Six to eight real stories, each opening with what happened and ending with how it turned out. Interview prep picks from these.

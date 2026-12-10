@@ -1,6 +1,7 @@
 // Recruiter Edition (plan Q1): one place for everything about the open candidate. Overview (what's ready and what
 // helps), their base resume as written, the files Agy may use, other resumes, and the recruiter's notes. Replaces the
 // separate Candidate and Career context pages of the regular app. Only rendered when FEATURES.candidates is on.
+import { LETTER_STYLES, LETTER_STYLE_LABELS, type LetterStyle } from "../shared/letter-styles";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "./app-shared";
 import type { RecruiterDefaults } from "../shared/candidates";
@@ -69,6 +70,8 @@ export function CandidateSettingsTab({ profile, onSaved }: { profile: CandidateP
   const [defaults, setDefaults] = useState<RecruiterDefaults | null>(null);
   const [letters, setLetters] = useState<Choice>(choiceOf(profile?.preferences.coverLetter.enabled));
   const [summary, setSummary] = useState<Choice>(choiceOf(profile?.preferences.resume.includeSummary));
+  // The candidate's letter style (#441): the four styles of #423 with their default rules; rules are edited in the regular app only.
+  const [letterStyle, setLetterStyle] = useState<LetterStyle>(profile?.preferences.coverLetter.focus ?? "career-story");
   const [instructions, setInstructions] = useState((profile?.preferences.agyInstructions ?? []).join("\n"));
   const [preview, setPreview] = useState<{ styleRules: string[]; instructions: string[]; baseResumeHasSummary: boolean | null } | null>(null);
   const [state, setState] = useState<"ready" | "saving" | "saved">("ready");
@@ -86,7 +89,7 @@ export function CandidateSettingsTab({ profile, onSaved }: { profile: CandidateP
     if (problem) { setError(problem); return; }
     setState("saving"); setError(null);
     try {
-      const next = await window.sensei.profile.updatePreferences({ ...profile.preferences, coverLetter: { ...profile.preferences.coverLetter, enabled: valueOf(letters) }, resume: { ...profile.preferences.resume, includeSummary: valueOf(summary) }, agyInstructions: lines });
+      const next = await window.sensei.profile.updatePreferences({ ...profile.preferences, coverLetter: { ...profile.preferences.coverLetter, enabled: valueOf(letters), focus: letterStyle }, resume: { ...profile.preferences.resume, includeSummary: valueOf(summary) }, agyInstructions: lines });
       onSaved(next);
       setPreview(await window.sensei.profile.preview().catch(() => null));
       setState("saved");
@@ -98,6 +101,9 @@ export function CandidateSettingsTab({ profile, onSaved }: { profile: CandidateP
     <p className="muted">Anything left on "Your default" follows Settings → Defaults for every candidate.</p>
     <label><span>Cover letters</span><select value={letters} onChange={(event) => { setLetters(event.target.value as Choice); setState("ready"); }}>
       <option value="default">Your default{onOff(defaults?.coverLetters)}</option><option value="on">On</option><option value="off">Off</option>
+    </select></label>
+    <label><span>Letter style</span><select value={letterStyle} onChange={(event) => { setLetterStyle(event.target.value as LetterStyle); setState("ready"); }}>
+      {LETTER_STYLES.map((style) => <option key={style} value={style}>{LETTER_STYLE_LABELS[style]}</option>)}
     </select></label>
     <label><span>Tailor the resume summary {preview?.baseResumeHasSummary === false && <small>(their base resume has no summary, so this has no effect)</small>}</span><select value={summary} onChange={(event) => { setSummary(event.target.value as Choice); setState("ready"); }}>
       <option value="default">Your default{onOff(defaults?.tailorSummary)}</option><option value="on">On</option><option value="off">Off</option>
