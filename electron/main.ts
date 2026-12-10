@@ -696,7 +696,11 @@ ipcMain.handle("terminal:use-task", async (_event, task: unknown) => {
   const agyHome = await agyHomes.get(workspace).catch(() => null) ?? null;
   // A draft can use up a pool, so the quota is read again when the last reading is over a minute old (#430).
   const pick = await pickModel(task as AgyTask, { workspace, agyPath, agyHome, quotaMaxAgeMs: QUOTA_BEFORE_RUN_MS });
-
+  const state = terminal.status();
+  const busy = await draftRunning(workspace).catch(() => false) || (state.lastOutputAt !== null && Date.now() - state.lastOutputAt < 3000);
+  if (busy && state.running && terminal.currentModel() !== pick.model) return { switched: false, model: terminal.currentModel(), note: "Agy is busy; it keeps its current model for now." };
+  return { switched: await terminal.switchModel(modelFlag(pick.model), pick.source), model: pick.model, note: pick.note };
+});
 // Agy said its quota ran out (#430): rest the pool of the model it ran on, end the stopped draft's run, and move the
 // panel to the task's model now (the fallback when one has quota). Agy is idle after the notice, so no busy check.
 ipcMain.handle("terminal:quota-hit", async (_event, task: unknown) => {
@@ -712,11 +716,6 @@ ipcMain.handle("terminal:quota-hit", async (_event, task: unknown) => {
   const onOther = pick.model !== null && pick.model !== spentModel;
   if (onOther) await terminal.switchModel(modelFlag(pick.model), pick.source);
   return { switched: onOther, model: pick.model, note: pick.note };
-});
-  const state = terminal.status();
-  const busy = await draftRunning(workspace).catch(() => false) || (state.lastOutputAt !== null && Date.now() - state.lastOutputAt < 3000);
-  if (busy && state.running && terminal.currentModel() !== pick.model) return { switched: false, model: terminal.currentModel(), note: "Agy is busy; it keeps its current model for now." };
-  return { switched: await terminal.switchModel(modelFlag(pick.model), pick.source), model: pick.model, note: pick.note };
 });
 // Agy page → Actions (#110): quota per pool, runs per task, and the model each task would run on now.
 ipcMain.handle("agy:usage", async (_event, fresh: unknown) => {
