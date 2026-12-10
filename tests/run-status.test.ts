@@ -2,7 +2,8 @@ import { mkdtemp, mkdir, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { latestRun } from "../electron/run-status";
+import { readFile } from "node:fs/promises";
+import { latestRun, stopRunningDraft } from "../electron/run-status";
 
 async function write(root: string, path: string, value: unknown, seconds: number) {
   const full = join(root, path);
@@ -28,5 +29,16 @@ describe("run status", () => {
 
   it("returns null for an empty workspace", async () => {
     expect(await latestRun(await mkdtemp(join(tmpdir(), "sensei-runs-")))).toBeNull();
+  });
+
+  it("a draft stopped by a quota notice no longer counts as running (#430)", async () => {
+    const root = await mkdtemp(join(tmpdir(), "sensei-runs-"));
+    await write(root, "jobs/northstar-analyst/.sensei/run_timing.json", { startedAt: "2026-10-25T12:55:00Z", model: "claude-sonnet-5-5-medium" }, 10);
+    const now = Date.UTC(2026, 9, 25, 13);
+    expect(await latestRun(root, now)).toMatchObject({ state: "running" });
+    expect(await stopRunningDraft(root, now)).toBe("northstar-analyst");
+    expect((await latestRun(root, now))?.state).toBe("failed");
+    expect(JSON.parse(await readFile(join(root, "jobs/northstar-analyst/.sensei/run_timing.json"), "utf8"))).toMatchObject({ model: "claude-sonnet-5-5-medium", stoppedAt: expect.any(String) });
+    expect(await stopRunningDraft(root, now)).toBeNull();
   });
 });

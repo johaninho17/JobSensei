@@ -3,10 +3,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { readJobQueue, saveJobQueue } from "../electron/job-queue";
-import { advanceQueue, agyReadiness, classifyAgyScreen, newQueueItem, promptForItem } from "../src/shared/job-queue";
+import { advanceQueue, afterQuotaHit, agyReadiness, classifyAgyScreen, newQueueItem, promptForItem, quotaHitOnRunning } from "../src/shared/job-queue";
+import { isAgyQuotaNotice } from "../src/shared/agy-models";
 import type { JobQueue, RunStatus } from "../src/shared/schemas";
 
-const item = (id: string, status: JobQueue["items"][number]["status"] = "queued", sentAt: string | null = null) => ({ id, kind: "link" as const, url: `https://jobs.example.com/${id}`, label: null, note: null, manual: false, addedAt: "2026-10-25T10:00:00Z", status, sentAt, finishedAt: null, jobId: null });
+const item = (id: string, status: JobQueue["items"][number]["status"] = "queued", sentAt: string | null = null) => ({ id, kind: "link" as const, url: `https://jobs.example.com/${id}`, label: null, note: null, manual: false, addedAt: "2026-10-25T10:00:00Z", status, sentAt, finishedAt: null, jobId: null, quotaRetried: false, reason: null });
 const run = (at: string, state: RunStatus["state"]): RunStatus => ({ kind: "application", jobId: "northstar-analyst", roundId: null, label: "Northstar Labs", at, durationSeconds: 60, state, fitScore: 4, gate: null, issues: [] });
 
 describe("job queue", () => {
@@ -138,5 +139,31 @@ describe("when a chat run ends", () => {
     expect(chatRunState({ ...base, lastOutputAt: started + 20_000 }, started, started + 26_000)).toBe("done");
     expect(chatRunState({ ...base, running: false }, started, started + 26_000)).toBe("stopped");
     expect(chatRunState({ ...base, agy: false }, started, started + 26_000)).toBe("unknown");
+  });
+});
+
+describe("quota on a queued run (#430)", () => {
+  const sent = "2026-10-25T12:00:00Z";
+  const queue: JobQueue = { autoRun: true, items: [item("job-aaaa", "running", sent), item("job-bbbb")] };
+
+  it("reads Agy's quota notice, not a posting that mentions a sales quota", () => {
+    expect(isAgyQuotaNotice("Third-party quota reached. Please switch to Gemini models or upgrade your plan. Resets in 156h29m")).toBe(true);
+    expect(isAgyQuotaNotice("Account Executives who consistently exceed quota; quota reached in 3 of 4 quarters.")).toBe(false);
+  });
+
+  it("only counts a notice after the running job was sent", () => {
+    expect(quotaHitOnRunning(queue, Date.parse(sent) - 1000)).toBeNull();
+    expect(quotaHitOnRunning(queue, Date.parse(sent) + 1000)?.id).toBe("job-aaaa");
+    expect(quotaHitOnRunning(queue, null)).toBeNull();
+  });
+
+  it("sends the job again once on the fallback, then needs attention with the reason", () => {
+    const now = Date.parse(sent) + 60_000;
+    const retried = afterQuotaHit(queue, true, now);
+    expect(retried.items[0]).toMatchObject({ status: "queued", sentAt: null, quotaRetried: true });
+    expect(retried.items[1]!.status).toBe("queued");
+    const again = afterQuotaHit({ ...retried, items: retried.items.map((entry, index) => index === 0 ? { ...entry, status: "running" as const, sentAt: sent } : entry) }, true, now);
+    expect(again.items[0]).toMatchObject({ status: "needs_attention", reason: expect.stringContaining("again") });
+    expect(afterQuotaHit(queue, false, now).items[0]).toMatchObject({ status: "needs_attention", reason: expect.stringContaining("no other model") });
   });
 });

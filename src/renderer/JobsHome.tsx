@@ -321,10 +321,10 @@ function JobQueueBox({ open, queue, jobs, agyReady, onOpenAgy, onSave, onQueueJo
       const job = item.jobId ? jobs.find((candidate) => candidate.id === item.jobId) : null;
       return <li key={item.id} className={`queue-item is-${item.status}`}>
         <span className="queue-state">{QUEUE_LABEL[item.status]}</span>
-        <span className="queue-url">{job ? `${job.company ?? displayJobName(job.name)}, ${job.title ?? "role"}` : item.label ?? item.url ?? "Pasted job description"}</span>
+        <span className="queue-url">{job ? `${job.company ?? displayJobName(job.name)}, ${job.title ?? "role"}` : item.label ?? item.url ?? "Pasted job description"}{item.status === "needs_attention" && item.reason ? <span className="muted"> · {item.reason}</span> : null}</span>
         <span className="queue-actions">
           {item.status === "done" && job && <button className="btn-link" onClick={() => onOpenJob(job.id)}>Open job</button>}
-          {item.status === "needs_attention" && <button className="btn-link" onClick={() => update(item.id, { status: "queued", sentAt: null, finishedAt: null })}>Try again</button>}
+          {item.status === "needs_attention" && <button className="btn-link" onClick={() => update(item.id, { status: "queued", sentAt: null, finishedAt: null, reason: null, quotaRetried: false })}>Try again</button>}
           {item.status !== "running" && <button className="btn-link" onClick={() => onSave({ ...queue, items: queue.items.filter((candidate) => candidate.id !== item.id) })}>Remove</button>}
           {item.status === "running" && <button className="btn-link" onClick={() => update(item.id, { status: "needs_attention", finishedAt: new Date().toISOString() })}>Stop waiting</button>}
         </span>

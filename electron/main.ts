@@ -7,7 +7,7 @@ import { conversationExists, deleteConversations, listConversations } from "./ag
 import { agyActivity } from "./agy-activity";
 import { effectiveBehavior } from "../src/shared/agy-behavior";
 import { AGY_TASKS, PANEL_TASKS, modelFlag, type AgyTask } from "../src/shared/agy-models";
-import { agyUsageView, listAgyModels, pickModel } from "./agy-usage";
+import { agyUsageView, listAgyModels, markSpent, pickModel } from "./agy-usage";
 import { handleLinks } from "./open-link";
 import { availableBrowsers, BROWSER_NAMES, browserOpener, readBrowserChoice, saveBrowserChoice } from "./browser-choice";
 import { pdfFreshness } from "./pdf-freshness";
@@ -22,7 +22,7 @@ import type { FeatureContext } from "./feature-context";
 import { activeCandidatePath, ensureRecruiterRoot, readRoster } from "./candidates";
 import { watch, type FSWatcher } from "node:fs";
 import { updateJobTracker } from "./tracker";
-import { draftRunning, latestRun } from "./run-status";
+import { draftRunning, latestRun, stopRunningDraft } from "./run-status";
 import { setPageRenderer, setStagedCompany, stagePastedJobDescription, stageLinkJobDescription, stageSavedJob } from "./jd-fetch";
 import { renderPage } from "./page-render";
 import { readJobQueue, saveJobQueue } from "./job-queue";
@@ -684,6 +684,8 @@ ipcMain.handle("agy:models", async () => {
   const agyPath = resolveAgyExecutable();
   return agyPath ? listAgyModels(agyPath) : [];
 });
+/** A draft can use up a pool, so before a run the quota reading may be at most this old (#430). */
+const QUOTA_BEFORE_RUN_MS = 60_000;
 // Before a queued draft, interview prep, or a chat message (#110): the panel moves to that task's model, restarting
 // Agy on it with the same conversation. Never while a draft runs or Agy is still writing.
 ipcMain.handle("terminal:use-task", async (_event, task: unknown) => {
@@ -692,7 +694,25 @@ ipcMain.handle("terminal:use-task", async (_event, task: unknown) => {
   const agyPath = resolveAgyExecutable();
   if (!agyPath) return { switched: false, model: null, note: null };
   const agyHome = await agyHomes.get(workspace).catch(() => null) ?? null;
-  const pick = await pickModel(task as AgyTask, { workspace, agyPath, agyHome });
+  // A draft can use up a pool, so the quota is read again when the last reading is over a minute old (#430).
+  const pick = await pickModel(task as AgyTask, { workspace, agyPath, agyHome, quotaMaxAgeMs: QUOTA_BEFORE_RUN_MS });
+
+// Agy said its quota ran out (#430): rest the pool of the model it ran on, end the stopped draft's run, and move the
+// panel to the task's model now (the fallback when one has quota). Agy is idle after the notice, so no busy check.
+ipcMain.handle("terminal:quota-hit", async (_event, task: unknown) => {
+  if (task !== "application" && task !== "interviewPrep") throw new Error("Unknown panel task.");
+  const workspace = requireWorkspace();
+  const agyPath = resolveAgyExecutable();
+  if (!agyPath) return { switched: false, model: null, note: null };
+  const agyHome = await agyHomes.get(workspace).catch(() => null) ?? null;
+  const spentModel = terminal.currentModel();
+  if (spentModel) markSpent(agyHome, spentModel);
+  await stopRunningDraft(workspace).catch(() => undefined);
+  const pick = await pickModel(task, { workspace, agyPath, agyHome, quotaMaxAgeMs: 0 });
+  const onOther = pick.model !== null && pick.model !== spentModel;
+  if (onOther) await terminal.switchModel(modelFlag(pick.model), pick.source);
+  return { switched: onOther, model: pick.model, note: pick.note };
+});
   const state = terminal.status();
   const busy = await draftRunning(workspace).catch(() => false) || (state.lastOutputAt !== null && Date.now() - state.lastOutputAt < 3000);
   if (busy && state.running && terminal.currentModel() !== pick.model) return { switched: false, model: terminal.currentModel(), note: "Agy is busy; it keeps its current model for now." };

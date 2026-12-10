@@ -2,6 +2,7 @@ import { readFile, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import type { RunStatus } from "../src/shared/schemas";
 import { assertInsideWorkspace } from "./workspace";
+import { writeTextAtomic } from "./persistence";
 
 type Candidate = { at: number; load: () => Promise<RunStatus | null> };
 const RUNNING_WINDOW_MS = 15 * 60_000;
@@ -38,13 +39,13 @@ export async function latestRun(workspacePath: string, now = Date.now()): Promis
     const timingAt = await mtime(join(state, "run_timing.json"));
     if (timingAt) candidates.push({ at: timingAt, load: async () => {
       const [timing, report, job] = await Promise.all([
-        json<{ startedAt?: string; finalizedAt?: string; durationSeconds?: number; model?: string | null }>(join(state, "run_timing.json")),
+        json<{ startedAt?: string; finalizedAt?: string; stoppedAt?: string; durationSeconds?: number; model?: string | null }>(join(state, "run_timing.json")),
         json<{ status?: string; fitScore?: number | null; gateStatus?: string | null; issues?: Array<{ severity?: string; code?: string; message?: string }> }>(join(state, "validation_report.json")),
         json<{ company?: string; title?: string }>(join(state, "job.json")),
       ]);
-      const running = !timing?.finalizedAt && Boolean(timing?.startedAt) && now - Date.parse(timing!.startedAt!) < RUNNING_WINDOW_MS;
+      const running = !timing?.finalizedAt && !timing?.stoppedAt && Boolean(timing?.startedAt) && now - Date.parse(timing!.startedAt!) < RUNNING_WINDOW_MS;
       const issues = report?.issues ?? [];
-      return { kind: "application", jobId, roundId: null, label: [job?.company, job?.title].filter(Boolean).join(", ") || jobId, at: timing?.finalizedAt ?? timing?.startedAt ?? new Date(timingAt).toISOString(), durationSeconds: timing?.durationSeconds ?? null, state: running ? "running" : issueState(report?.status, issues), fitScore: report?.fitScore ?? null, gate: report?.gateStatus ?? null, issues: running ? [] : topIssues(issues), model: timing?.model ?? null };
+      return { kind: "application", jobId, roundId: null, label: [job?.company, job?.title].filter(Boolean).join(", ") || jobId, at: timing?.finalizedAt ?? timing?.startedAt ?? new Date(timingAt).toISOString(), durationSeconds: timing?.durationSeconds ?? null, state: running ? "running" : timing?.stoppedAt && !timing.finalizedAt ? "failed" : issueState(report?.status, issues), fitScore: report?.fitScore ?? null, gate: report?.gateStatus ?? null, issues: running ? [] : topIssues(issues), model: timing?.model ?? null };
     } });
     const interviewState = join(jobsRoot, jobId, "interviews", ".sensei");
     for (const file of await readdir(interviewState).catch(() => [] as string[])) {
@@ -72,4 +73,18 @@ export async function latestRun(workspacePath: string, now = Date.now()): Promis
 export async function draftRunning(workspace: string, now = Date.now()): Promise<boolean> {
   const run = await latestRun(workspace, now).catch(() => null);
   return run?.kind === "application" && run.state === "running";
+}
+
+/**
+ * Agy stopped mid-draft (its quota ran out, #430): mark the running draft stopped so it no longer counts as running
+ * and the queue can send the job again. A new snapshot rewrites run_timing.json without the mark.
+ */
+export async function stopRunningDraft(workspace: string, now = Date.now()): Promise<string | null> {
+  const run = await latestRun(workspace, now).catch(() => null);
+  if (run?.kind !== "application" || run.state !== "running" || !run.jobId) return null;
+  const path = assertInsideWorkspace(workspace, join(workspace, "jobs", run.jobId, ".sensei", "run_timing.json"));
+  const timing = await json<Record<string, unknown>>(path);
+  if (!timing) return null;
+  await writeTextAtomic(path, `${JSON.stringify({ ...timing, stoppedAt: new Date(now).toISOString() }, null, 2)}\n`);
+  return run.jobId;
 }

@@ -259,6 +259,7 @@ const api: SenseiApi = {
     models: () => ipcRenderer.invoke("agy:models"),
     usage: (fresh) => ipcRenderer.invoke("agy:usage", fresh === true),
     useTask: (task) => ipcRenderer.invoke("terminal:use-task", task),
+    quotaHit: (task) => ipcRenderer.invoke("terminal:quota-hit", task),
     deleteMemory: (ids) => ipcRenderer.invoke("agy:delete-memory", ids),
     conversations: () => ipcRenderer.invoke("agy:conversations"),
     openConversation: (id) => ipcRenderer.invoke("agy:open-conversation", id),

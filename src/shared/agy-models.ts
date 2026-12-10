@@ -114,6 +114,14 @@ export function isQuotaError(message: string): boolean {
   return /quota|rate.?limit|resource.?exhausted|limit (?:reached|exceeded)|too many requests|\b429\b|upgrade your subscription/i.test(message);
 }
 
+/**
+ * Agy's own "quota reached" notice in the panel (#430), e.g. "Third-party quota reached. Please switch to Gemini models
+ * or upgrade… Resets in 156h29m". Narrower than `isQuotaError`, so a posting that mentions a sales quota never matches.
+ */
+export function isAgyQuotaNotice(plainText: string): boolean {
+  return /quota reached[\s\S]{0,240}?(?:switch to|upgrade|resets? in)/i.test(plainText);
+}
+
 /** The model the panel's Agy runs on, from the environment the app gives it (`SENSEI_AGY_MODEL`), for run records. */
 export function runModelFromEnv(env: Record<string, string | undefined>): { model: string | null; source: ModelPick["source"] } {
   const model = env.SENSEI_AGY_MODEL && MODEL_ID.test(env.SENSEI_AGY_MODEL) ? env.SENSEI_AGY_MODEL : null;

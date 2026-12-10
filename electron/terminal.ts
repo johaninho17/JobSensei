@@ -6,6 +6,7 @@ import { execFile } from "node:child_process";
 import { delimiter, dirname, join, resolve } from "node:path";
 import type { ContextManifest } from "../src/shared/schemas";
 import { classifyAgyScreen, plainTerminalText } from "../src/shared/job-queue";
+import { isAgyQuotaNotice } from "../src/shared/agy-models";
 
 let ptyModule: typeof import("node-pty") | null = null;
 let ptyLoadError: string | null = null;
@@ -94,12 +95,15 @@ export class TerminalSession {
   private runningAgy = false;
   private recentOutput = "";
   private lastOutputAt: number | null = null;
+  /** When Agy last showed its "quota reached" notice since the last prompt or start (#430). */
+  private quotaAt: number | null = null;
+  private quotaTail = "";
   private plainTail = "";
   private screen: "ready" | "blocked" | "unknown" = "unknown";
 
   /** What the job queue needs to know before it sends a prompt (see agyReadiness). */
-  status(): { running: boolean; agy: boolean; startedAt: number | null; lastOutputAt: number | null; screen: "ready" | "blocked" | "unknown"; recentOutput: string } {
-    return { running: Boolean(this.process), agy: this.runningAgy, startedAt: this.startedAt, lastOutputAt: this.lastOutputAt, screen: this.screen, recentOutput: this.recentOutput.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "") };
+  status(): { running: boolean; agy: boolean; startedAt: number | null; lastOutputAt: number | null; screen: "ready" | "blocked" | "unknown"; recentOutput: string; quotaAt: number | null } {
+    return { running: Boolean(this.process), agy: this.runningAgy, startedAt: this.startedAt, lastOutputAt: this.lastOutputAt, screen: this.screen, quotaAt: this.quotaAt, recentOutput: this.recentOutput.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "") };
   }
 
   setAgyHome(home: string | null): void { this.agyHome = home; }
@@ -162,6 +166,8 @@ export class TerminalSession {
     this.runningAgy = Boolean(agyPath);
     this.recentOutput = "";
     this.lastOutputAt = null;
+    this.quotaAt = null;
+    this.quotaTail = "";
     this.plainTail = "";
     this.screen = "unknown";
     this.process.onData((data) => {
@@ -169,6 +175,8 @@ export class TerminalSession {
       this.recentOutput = (this.recentOutput + data).slice(-6000);
       // Classify as output arrives, so the screen state survives long stretches of partial redraws.
       this.plainTail = (this.plainTail + plainTerminalText(data)).slice(-2000);
+      this.quotaTail = (this.quotaTail + plainTerminalText(data)).slice(-600);
+      if (this.quotaAt === null && isAgyQuotaNotice(this.quotaTail)) this.quotaAt = Date.now();
       const screen = classifyAgyScreen(this.plainTail);
       if (screen !== "unknown") this.screen = screen; this.onDataCallback?.(data); });
     const ptyProcess = this.process;
@@ -185,6 +193,8 @@ export class TerminalSession {
   }
   write(data: string): void {
     if (typeof data !== "string" || data.length > 100_000) throw new Error("Terminal input is invalid or too large.");
+    // A new prompt starts fresh: a quota notice from an earlier one no longer counts (#430).
+    if (data.includes("\r")) { this.quotaAt = null; this.quotaTail = ""; }
     if (this.process) this.process.write(data);
     else if (data && this.pendingInput.reduce((total, chunk) => total + chunk.length, 0) + data.length <= 100_000) this.pendingInput.push(data);
   }
