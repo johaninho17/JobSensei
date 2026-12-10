@@ -7,6 +7,7 @@ import { DocArticle } from "./DocArticle";
 import howAgy from "../../docs/app/how-agy-uses-it.md?raw";
 import { AGY_ACTION_GROUPS, buildAgyActions, type AgyAction, type AgyActionContext } from "../shared/agy-actions";
 import { CONNECTED, DEFAULT_AGY_BEHAVIOR, FRAMING_FLOOR, FRAMING_LABELS, FRAMING_STOPS, type FramingStop, SETTINGS_BANDS, agyBehaviorSchema, bandFor, effectiveBehavior, settingScore, type AgyBehavior, type BehaviorSetting } from "../shared/agy-behavior";
+import { FIT_STRICTNESS, FIT_STRICTNESS_LABELS, strictnessCredit, type FitStrictness } from "../shared/fit-credit";
 import { AgyMemory } from "./AgyMemory";
 import { AgyConversations } from "./AgyConversations";
 import { Section } from "./Section";
@@ -20,7 +21,7 @@ const TABS: Array<{ id: AgyTab; label: string; group?: string }> = [{ id: "actio
 
 const SETTING_ROWS: Array<{ id: BehaviorSetting; title: string; value: (behavior: AgyBehavior) => string; help: string }> = [
   { id: "framing", title: "How far wording may reach", value: (behavior) => FRAMING_LABELS[behavior.framing], help: `Lines that reach further than this are flagged after each run. No setting ever invents ${FRAMING_FLOOR}; at "beyond", every line past its evidence is listed so you can keep or reword it.` },
-  { id: "fit-credit", title: "Credit for partial matches", value: (behavior) => `strong ${behavior.fit.strong}, adjacent ${behavior.fit.adjacent}, unclear ${behavior.fit.unclear} (a direct match is 1)`, help: "How much a transferable or unclear match counts toward the fit score." },
+  { id: "fit-credit", title: "Credit for partial matches", value: (behavior) => `${FIT_STRICTNESS_LABELS[behavior.fit.strictness]}: strong ${behavior.fit.strong}, adjacent ${behavior.fit.adjacent}, unclear ${behavior.fit.unclear} (a direct match is 1)`, help: "How much a transferable or unclear match counts toward the fit score." },
   { id: "fit-gate", title: "Fit needed to apply", value: (behavior) => `${behavior.fit.gate} of 5`, help: "Jobs at or above this fit are marked worth applying to." },
   { id: "lines-reworked", title: "Resume lines reworked", value: (behavior) => behavior.linesReworked === 4 ? "3–4 of the current role's lines" : behavior.linesReworked === 0 ? "None: bullets stay as written, skills lines are tailored" : `Up to ${behavior.linesReworked} of the current role's lines`, help: "How many of the current role's base-resume bullets are rewritten for a job; the rest stay as written." },
 ];
@@ -44,6 +45,8 @@ function BehaviorTab({ saved, onSave }: { saved: AgyBehavior; onSave: (next: Agy
   const weightTotal = Object.values(draft.fit.weights).reduce((sum, value) => sum + value, 0);
   const setWeight = (key: keyof AgyBehavior["fit"]["weights"], value: number) => { setDraft((current) => ({ ...current, fit: { ...current.fit, weights: { ...current.fit.weights, [key]: Math.round(value) } } })); setState("idle"); };
   const setFit = (key: keyof AgyBehavior["fit"], value: number) => { setDraft((current) => ({ ...current, fit: { ...current.fit, [key]: value } })); setState("idle"); };
+  // Typing a number makes the credit Custom, starting from what the chosen strictness gave (#422).
+  const setCredit = (key: "strong" | "adjacent" | "unclear", value: number) => { setDraft((current) => ({ ...current, fit: { ...current.fit, ...strictnessCredit(current.fit.strictness, current.fit), strictness: "custom", [key]: value } })); setState("idle"); };
   const save = async (next: AgyBehavior) => {
     setState("saving");
     try { await onSave(agyBehaviorSchema.parse(next)); setState("saved"); toast("Saved. Jobs drafted from now on use these settings."); } catch { setState("error"); }
@@ -51,9 +54,10 @@ function BehaviorTab({ saved, onSave }: { saved: AgyBehavior; onSave: (next: Agy
   const editors: Partial<Record<BehaviorSetting, ReactNode>> = {
     framing: <div className="behavior-fields"><label className="behavior-field"><span>Setting</span><select value={draft.framing} onChange={(event) => { setDraft((current) => ({ ...current, framing: event.target.value as FramingStop })); setState("idle"); }}>{FRAMING_STOPS.map((stop) => <option key={stop} value={stop}>{FRAMING_LABELS[stop]}</option>)}</select></label></div>,
     "fit-credit": <div className="behavior-fields">
-      <NumberField label="Strong match" value={draft.fit.strong} min={0} max={1} step={0.05} onChange={(value) => setFit("strong", value)} />
-      <NumberField label="Adjacent match" value={draft.fit.adjacent} min={0} max={1} step={0.05} onChange={(value) => setFit("adjacent", value)} />
-      <NumberField label="Unclear" value={draft.fit.unclear} min={0} max={1} step={0.05} onChange={(value) => setFit("unclear", value)} />
+      <label className="behavior-field"><span>Strictness</span><select value={draft.fit.strictness} onChange={(event) => { const strictness = event.target.value as FitStrictness; setDraft((current) => ({ ...current, fit: { ...current.fit, strictness, ...strictnessCredit(strictness, current.fit) } })); setState("idle"); }}>{FIT_STRICTNESS.map((value) => <option key={value} value={value}>{FIT_STRICTNESS_LABELS[value]}</option>)}</select></label>
+      <NumberField label="Strong match" value={behavior.fit.strong} min={0} max={1} step={0.05} onChange={(value) => setCredit("strong", value)} />
+      <NumberField label="Adjacent match" value={behavior.fit.adjacent} min={0} max={1} step={0.05} onChange={(value) => setCredit("adjacent", value)} />
+      <NumberField label="Unclear" value={behavior.fit.unclear} min={0} max={1} step={0.05} onChange={(value) => setCredit("unclear", value)} />
     </div>,
     "fit-gate": <div className="behavior-fields"><NumberField label="Fit needed (of 5)" value={draft.fit.gate} min={1} max={5} step={0.1} onChange={(value) => setFit("gate", value)} /></div>,
     "lines-reworked": <div className="behavior-fields"><NumberField label="Lines (4 = today's 3–4)" value={draft.linesReworked} min={0} max={12} step={1} onChange={(value) => { setDraft((current) => ({ ...current, linesReworked: Math.round(value) })); setState("idle"); }} /></div>,
