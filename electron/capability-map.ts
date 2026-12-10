@@ -32,7 +32,9 @@ export type CapabilityMap = {
   rows?: MapRow[];
 };
 
-const rowText = (row: MapRow) => `${row.project} ${row.claim} ${row.scope}`;
+// What the row says it did, not its scope note ("Language self-report", "Not production work"), which named kinds of
+// work the row never showed (#428).
+const rowText = (row: MapRow) => `${row.project} ${row.claim}`;
 const recencyRank = (row: MapRow) => row.recencyBand === "current" ? 3 : row.recencyBand === "recent" ? 2 : row.recencyBand === "foundation" ? 1 : 0;
 /** Stronger evidence first: eligible, paid work, recent, then the most specific claim. */
 const strength = (row: MapRow) => (row.eligibility === "eligible" ? 100 : 0) + (row.employer ? 20 : 0) + recencyRank(row) * 5;
@@ -66,15 +68,24 @@ export function buildCapabilityMap(rows: MapRow[]): CapabilityMap {
 export function closestEvidence(requirement: string, rows: MapRow[], limit = ROWS_PER_REQUIREMENT): string[] {
   const wanted = new Set(capabilitiesIn(requirement));
   const byTerms = bestEvidenceForRequirement(requirement, rows);
-  const shared = (row: MapRow) => wanted.size ? capabilitiesIn(rowText(row)).filter((id) => wanted.has(id)).length : 0;
-  const scored = rows
-    .filter((row) => row.eligibility !== "blocked" && !row.evidenceId.startsWith("job:"))
-    .map((row) => ({ row, shared: shared(row) }))
+  const usable = rows.filter((row) => row.eligibility !== "blocked" && !row.evidenceId.startsWith("job:"));
+  const capsOf = new Map(usable.map((row) => [row.evidenceId, capabilitiesIn(rowText(row))]));
+  // A capability few rows show says more than one most rows show (#428), and a row about the work says more than a
+  // story that names ten kinds of work in passing: shared capabilities count by rarity, divided by how broad the row is.
+  const rarity = (id: string) => Math.log(1 + usable.length / Math.max(1, usable.filter((row) => capsOf.get(row.evidenceId)!.includes(id)).length));
+  const closeness = (row: MapRow) => {
+    const caps = capsOf.get(row.evidenceId) ?? capabilitiesIn(rowText(row));
+    const hits = caps.filter((id) => wanted.has(id));
+    return hits.length ? hits.reduce((sum, id) => sum + rarity(id), 0) / Math.sqrt(caps.length) : 0;
+  };
+  const shared = (row: MapRow) => wanted.size ? (capsOf.get(row.evidenceId) ?? capabilitiesIn(rowText(row))).filter((id) => wanted.has(id)).length : 0;
+  const scored = usable
+    .map((row) => ({ row, shared: shared(row), closeness: closeness(row) }))
     .filter((item) => item.shared > 0)
-    .sort((a, b) => b.shared - a.shared || strength(b.row) - strength(a.row) || a.row.evidenceId.localeCompare(b.row.evidenceId));
+    .sort((a, b) => b.closeness - a.closeness || strength(b.row) - strength(a.row) || a.row.evidenceId.localeCompare(b.row.evidenceId));
   // The rare-term match leads only when it shares as many capabilities as the best capability match (or none matched).
   const termRow = byTerms ? rows.find((row) => row.evidenceId === byTerms) : undefined;
-  const termLeads = termRow && (!scored.length || shared(termRow) >= scored[0]!.shared);
+  const termLeads = termRow && (!scored.length || closeness(termRow) >= scored[0]!.closeness);
   const ordered = termLeads ? [byTerms!, ...scored.map((item) => item.row.evidenceId)] : [...scored.map((item) => item.row.evidenceId), ...(byTerms ? [byTerms] : [])];
   return [...new Set(ordered)].slice(0, limit);
 }

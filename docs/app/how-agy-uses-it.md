@@ -88,7 +88,6 @@ These run without the Agy panel open, and keep going when you switch pages. The 
 <!-- /feature -->
 <!-- feature:contentRefresh -->
 | Interview content update | Only when you press Update from new recordings | Yes |
-| Content not read yet | Profile and Interviews say how many recordings, career files, and review findings wait, with a button that opens the place that reads them; nothing is read on its own | — |
 <!-- /feature -->
 <!-- feature:interviews -->
 | Interview prep | Only when you ask for a round | Yes |
@@ -99,7 +98,7 @@ Nothing here sends your files anywhere except to Agy for the task named, and eac
 ## What never uses Agy
 
 <!-- feature:!candidates -->
-Reading job boards, checking whether postings closed, quick fit scores, Setup checks, and Learnings are the app's own work, with no AI.
+Reading job boards, checking whether postings closed, quick fit scores, Setup checks, Learnings, and counting the content not read yet (recordings, career files, review findings) are the app's own work, with no AI.
 <!-- /feature -->
 <!-- feature:candidates -->
 Reading postings, suggesting which candidates a posting fits, the Review screen, Mark applied, the Pipeline, and Reports are the app's own work, with no AI.
