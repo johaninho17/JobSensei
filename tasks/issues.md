@@ -2,13 +2,18 @@
 
 Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; change the issue on GitHub and regenerate.
 
+## P0
+
+| # | Issue | Features | Blocked |
+|---|---|---|---|
+| #448 | Model switch fails after the first queued job: quota handler registered inside use-task | FEAT-012 |  |
+
 ## P1
 
 | # | Issue | Features | Blocked |
 |---|---|---|---|
 | #417 | Finalize stops the run when a cover letter cites too little evidence for a career arc | FEAT-003 |  |
 | #439 | Recruiter Edition: Agy behavior and models in the recruiter's Settings | FEAT-010 |  |
-| #446 | Resume bullets state regular work, not one instance | FEAT-003 |  |
 
 ## P2
 
