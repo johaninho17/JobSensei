@@ -1,6 +1,7 @@
 // The job posting beside a document (issue #127). One per-computer setting, shared by the Application tab's toggle and
 // the ⌘K command; a window event keeps every open view in step. Off by default.
 import { useEffect, useState } from "react";
+import { readSaved, writeSaved } from "./ui-state";
 
 export const SIDE_BY_SIDE_KEY = "sensei-side-by-side";
 const SIDE_BY_SIDE_EVENT = "sensei-side-by-side";
@@ -13,12 +14,12 @@ export function sideBySideFits(view: string): boolean {
 }
 
 export function readSideBySide(): boolean {
-  try { return window.localStorage.getItem(SIDE_BY_SIDE_KEY) === "on"; } catch { return false; }
+  try { return readSaved(SIDE_BY_SIDE_KEY) === "on"; } catch { return false; }
 }
 
 /** Saves the choice for this computer and tells every open view. */
 export function setSideBySide(on: boolean): void {
-  try { window.localStorage.setItem(SIDE_BY_SIDE_KEY, on ? "on" : "off"); } catch { /* stays for this session */ }
+  writeSaved(SIDE_BY_SIDE_KEY, on ? "on" : "off");
   window.dispatchEvent(new CustomEvent<boolean>(SIDE_BY_SIDE_EVENT, { detail: on }));
 }
 

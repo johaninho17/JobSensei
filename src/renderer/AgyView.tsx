@@ -14,6 +14,7 @@ import { Section } from "./Section";
 import { AgyModels } from "./AgyModels";
 import { SubTabs, SubTabPanel } from "./SubTabs";
 import { PageHead } from "./BentoPrimitives";
+import { readSaved, writeSaved } from "./ui-state";
 
 type AgyTab = "actions" | "activity" | "behavior" | "conversations" | "memory" | "how";
 /** Actions · Behavior ▾ (Behavior, Memory) · History ▾ (Activity, Conversations) · How it works (#239). */
@@ -96,7 +97,7 @@ function BehaviorTab({ saved, onSave }: { saved: AgyBehavior; onSave: (next: Agy
   </>;
 }
 const remembered = (): AgyTab => {
-  try { const value = window.localStorage.getItem("sensei-agy-tab"); return TABS.some((tab) => tab.id === value) ? value as AgyTab : "actions"; } catch { return "actions"; }
+  try { const value = readSaved("sensei-agy-tab"); return TABS.some((tab) => tab.id === value) ? value as AgyTab : "actions"; } catch { return "actions"; }
 };
 
 export function AgyView({ context, saved, onSaveBehavior, busyLabel, onRun: runInApp, onShowAgy, onOpenActivity }: { /** Opens what an activity row is about (a job tab or a page). */ onOpenActivity?: (open: AgyActivity["open"]) => void; context: AgyActionContext; /** The settings in the profile (`preferences.agy`). */ saved: AgyBehavior; onSaveBehavior: (next: AgyBehavior) => Promise<void>; /** The job Agy is working on now, if any. */ busyLabel: string | null; onRun: (action: AgyAction) => void; /** Opens the Agy panel. */ onShowAgy: () => void }) {
@@ -104,7 +105,7 @@ export function AgyView({ context, saved, onSaveBehavior, busyLabel, onRun: runI
   const actions = buildAgyActions(context);
   // "Open an earlier conversation" is this page's own tab; everything else runs through the app (#110).
   const onRun = (action: AgyAction) => { if (action.run.kind === "app" && action.run.call === "open-conversations") selectTab("conversations"); else runInApp(action); };
-  const selectTab = (next: AgyTab) => { setTab(next); try { window.localStorage.setItem("sensei-agy-tab", next); } catch { /* not remembered */ } };
+  const selectTab = (next: AgyTab) => { setTab(next); writeSaved("sensei-agy-tab", next); };
   return <section className="agy-home">
     <PageHead title="Agy" tip="Everything Agy can do for you, in one place: actions you can send, what it did, how it behaves, your conversations, and what it remembers. Actions run in the Agy panel unless the row says Background or In the app; open a row to see exactly what it sends." />
     <SubTabs<AgyTab> idPrefix="agy" label="Agy sections" value={tab} tabs={TABS}

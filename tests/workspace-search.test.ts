@@ -209,7 +209,7 @@ describe("design system (Phase 3)", () => {
     expect(sidebar).not.toContain('showPage("context-home")');
     expect(app.match(/<InterviewView /g)?.length).toBe(2); // job tab and pop-out window
     expect(app).not.toMatch(/function InterviewDashboard|function InterviewGuide/);
-    expect(app).toContain('window.localStorage.getItem("sensei-theme-v2") === "dark" ? "dark" : "light"');
+    expect(app).toContain('readSaved("sensei-theme-v2") === "dark" ? "dark" : "light"');
   });
 
   it("lets the user track status from the job page and the board", async () => {
@@ -220,7 +220,7 @@ describe("design system (Phase 3)", () => {
     expect(app).toContain('aria-label="Jobs by status"');
     expect(app).toContain("Reached interviews");
     expect(app).toMatch(/function JobMenu[\s\S]*TRACKER_STATUSES\.map[\s\S]*role="menuitemradio"[\s\S]*handlers\.onSetStatus\(status\)/);
-    expect(app).toContain('return stored === "list" ? "list" : "cards";');
+    expect(app).toContain('useUiState<JobsView>("sensei-jobs-view", "cards", { saved: oneOf(["cards", "list"] as const) })');
   });
 
   it("has toasts with undo, a shortcuts list, and a palette without all-caps tags", async () => {

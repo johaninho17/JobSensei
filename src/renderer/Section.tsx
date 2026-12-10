@@ -1,12 +1,13 @@
 // One collapsible section for every page (Today, Search settings, Setup, Learnings): a title with a count and a
 // one-line note, open or closed as the user last left it (remembered per section on this computer).
 import { useState, type ReactNode } from "react";
+import { readSaved, writeSaved } from "./ui-state";
 
 const key = (id: string) => `sensei-section-${id}`;
 
 function remembered(id: string, fallback: boolean): boolean {
   try {
-    const value = window.localStorage.getItem(key(id));
+    const value = readSaved(key(id));
     return value === null ? fallback : value === "1";
   } catch { return fallback; }
 }
@@ -28,7 +29,7 @@ export function Section({ id, title, count, note, defaultOpen = true, actions, c
   return <details className={`section${className ? ` ${className}` : ""}`} open={open} onToggle={(event) => {
     const next = (event.currentTarget as HTMLDetailsElement).open;
     setOpen(next);
-    try { window.localStorage.setItem(key(id), next ? "1" : "0"); } catch { /* storage unavailable */ }
+    writeSaved(key(id), next ? "1" : "0");
   }}>
     <summary>
       <span className="section-chevron" aria-hidden="true" />

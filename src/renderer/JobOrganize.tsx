@@ -4,12 +4,13 @@ import { useState } from "react";
 import { SETTINGS_BANDS } from "../shared/agy-behavior";
 import { FIT_BANDS, JOB_SETTINGS_BANDS, WORK_MODES, companySummary, facetOptions, facetsActive, jobViewsSchema, normalizeTags, NO_FACETS, type JobFacets, type JobView } from "../shared/job-organize";
 import type { JobFolderSummary } from "../shared/schemas";
+import { readSaved, writeSaved } from "./ui-state";
 
 const VIEWS_KEY = "sensei-job-views";
 export function storedJobViews(): JobView[] {
-  try { const parsed = jobViewsSchema.safeParse(JSON.parse(window.localStorage.getItem(VIEWS_KEY) ?? "[]")); return parsed.success ? parsed.data : []; } catch { return []; }
+  try { const parsed = jobViewsSchema.safeParse(JSON.parse(readSaved(VIEWS_KEY) ?? "[]")); return parsed.success ? parsed.data : []; } catch { return []; }
 }
-export function storeJobViews(views: JobView[]) { try { window.localStorage.setItem(VIEWS_KEY, JSON.stringify(views)); } catch { /* storage unavailable */ } }
+export function storeJobViews(views: JobView[]) { writeSaved(VIEWS_KEY, JSON.stringify(views)); }
 
 const WORK_LABEL = { remote: "Remote", hybrid: "Hybrid", onsite: "On-site", unknown: "Not stated" } as const;
 const FIT_LABEL = { high: "4.0 and up", mid: "3.0 to 3.9", low: "Below 3.0", unrated: "Not rated" } as const;

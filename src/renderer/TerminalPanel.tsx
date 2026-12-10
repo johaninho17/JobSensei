@@ -10,6 +10,7 @@ import "@xterm/xterm/css/xterm.css";
 import { waitForAgyReady } from "./agy-ready";
 import { modelName, taskForAction } from "../shared/agy-models";
 import { type PromptRequest, type QueueJob, formatRelativeDate, messageOf } from "./app-shared";
+import { savedStore } from "./ui-state";
 
 function stripAnsi(raw: string): string {
   return raw
@@ -109,17 +110,17 @@ export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, se
   const beginChatRunRef = useRef<(text: string, label?: string, attachedPaste?: PastedBlock, fromQueue?: boolean) => string>(() => "");
   const finishChatRunRef = useRef<(status: "success" | "error", note?: string) => void>(() => undefined);
   // No greeting (#212): an empty chat is just the input. Earlier entries for this workspace come back (`chat-history.ts`).
-  const [chatEntries, setChatEntries] = useState<ChatEntry[]>(() => loadChatHistory(window.localStorage, historyKey));
+  const [chatEntries, setChatEntries] = useState<ChatEntry[]>(() => loadChatHistory(savedStore, historyKey));
   const historyWorkspace = useRef(historyKey);
   useEffect(() => {
     // Another workspace: show its own history, never the previous one's.
     if (historyWorkspace.current !== historyKey) {
       historyWorkspace.current = historyKey;
       activeAsstIdRef.current = null;
-      setChatEntries(loadChatHistory(window.localStorage, historyKey));
+      setChatEntries(loadChatHistory(savedStore, historyKey));
       return;
     }
-    saveChatHistory(window.localStorage, historyKey, chatEntries);
+    saveChatHistory(savedStore, historyKey, chatEntries);
   }, [historyKey, chatEntries]);
 
   // A chat run ends when Agy is idle again (`chatRunState`, the queue's rule), not after a pause in its output.
@@ -319,7 +320,7 @@ export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, se
 
   const handleClear = () => {
     if (viewMode === "chat") {
-      clearChatHistory(window.localStorage, historyKey);
+      clearChatHistory(savedStore, historyKey);
       setChatEntries([]);
     } else {
       terminalRef.current?.clear();

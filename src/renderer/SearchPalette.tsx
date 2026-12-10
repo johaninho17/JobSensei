@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { SearchResult, SearchResultKind } from "../shared/schemas";
+import { readSaved, writeSaved } from "./ui-state";
 
 export type PaletteAction = {
   id: string;
@@ -13,10 +14,10 @@ export type PaletteAction = {
 
 const RECENTS_KEY = "sensei-palette-recent";
 function readRecents(): string[] {
-  try { return JSON.parse(window.localStorage.getItem(RECENTS_KEY) ?? "[]") as string[]; } catch { return []; }
+  try { return JSON.parse(readSaved(RECENTS_KEY) ?? "[]") as string[]; } catch { return []; }
 }
 function rememberRecent(id: string): void {
-  try { window.localStorage.setItem(RECENTS_KEY, JSON.stringify([id, ...readRecents().filter((value) => value !== id)].slice(0, 5))); } catch { /* storage unavailable */ }
+  writeSaved(RECENTS_KEY, JSON.stringify([id, ...readRecents().filter((value) => value !== id)].slice(0, 5)));
 }
 const KIND_LABEL: Record<SearchResultKind, string> = { job: "Job", career: "Context", application: "File", interview: "Interview", action: "Action" };
 
