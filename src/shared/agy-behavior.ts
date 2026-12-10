@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { AGY_TASKS, MODEL_ID, PANEL_TASKS, taskModelsSchema, type TaskModels } from "./agy-models";
-import { FIT_CLASSIFICATION_CREDIT, FIT_GATE } from "./fit-credit";
+import { DEFAULT_FIT_STRICTNESS, FIT_CLASSIFICATION_CREDIT, FIT_GATE, FIT_STRICTNESS, FIT_STRICTNESS_CREDIT, strictnessCredit } from "./fit-credit";
 
 /**
  * How Agy behaves when it drafts, and one number for how lenient that is (owner of both). Each setting has a
@@ -44,7 +44,17 @@ export const agyBehaviorSchema = z.object({
   /** How far a tailored line may reach past its evidence (#36). */
   framing: z.enum(FRAMING_STOPS).default("framed"),
   /** Fit credit per match level and the score a job needs to be worth applying to (#37). */
-  fit: z.object({
+  fit: z.preprocess((value) => {
+    // Before #422 the credit was three numbers. Saved numbers equal to that era's defaults were never a choice, so they
+    // move to the new default; any other numbers were typed by the user and stay as Custom.
+    if (!value || typeof value !== "object" || "strictness" in value) return value;
+    const fit = value as Record<string, unknown>;
+    const old = FIT_STRICTNESS_CREDIT.strict;
+    const typed = ["strong", "adjacent", "unclear"].some((key) => fit[key] !== undefined && fit[key] !== old[key as keyof typeof old]);
+    return { ...fit, strictness: typed ? "custom" : DEFAULT_FIT_STRICTNESS };
+  }, z.object({
+    /** How much partial matches count (#422); Custom uses the three numbers below. */
+    strictness: z.enum(FIT_STRICTNESS).default(DEFAULT_FIT_STRICTNESS),
     strong: z.number().min(0).max(1).default(FIT_CLASSIFICATION_CREDIT.strong_transferable),
     adjacent: z.number().min(0).max(1).default(FIT_CLASSIFICATION_CREDIT.adjacent_transferable),
     unclear: z.number().min(0).max(1).default(FIT_CLASSIFICATION_CREDIT.unclear),
@@ -58,7 +68,7 @@ export const agyBehaviorSchema = z.object({
       domain: z.number().int().min(0).max(100).default(5),
       learning: z.number().int().min(0).max(100).default(5),
     }).prefault({}).refine((weights) => Object.values(weights).reduce((sum, value) => sum + value, 0) === 100, { message: "The category weights must add up to 100." }),
-  }).prefault({}),
+  }).prefault({})),
   /** Most current-role bullets reworked per resume (#38). */
   linesReworked: z.number().int().min(0).max(12).default(4),
   /**
@@ -101,7 +111,9 @@ export function effectiveBehavior(saved?: unknown): AgyBehavior {
   return {
     framing: CONNECTED.has("framing") ? chosen.framing : DEFAULT_AGY_BEHAVIOR.framing,
     fit: {
-      ...(CONNECTED.has("fit-credit") ? { strong: chosen.fit.strong, adjacent: chosen.fit.adjacent, unclear: chosen.fit.unclear } : { strong: DEFAULT_AGY_BEHAVIOR.fit.strong, adjacent: DEFAULT_AGY_BEHAVIOR.fit.adjacent, unclear: DEFAULT_AGY_BEHAVIOR.fit.unclear }),
+      ...(CONNECTED.has("fit-credit")
+        ? { strictness: chosen.fit.strictness, ...strictnessCredit(chosen.fit.strictness, chosen.fit) }
+        : { strictness: DEFAULT_AGY_BEHAVIOR.fit.strictness, strong: DEFAULT_AGY_BEHAVIOR.fit.strong, adjacent: DEFAULT_AGY_BEHAVIOR.fit.adjacent, unclear: DEFAULT_AGY_BEHAVIOR.fit.unclear }),
       gate: CONNECTED.has("fit-gate") ? chosen.fit.gate : DEFAULT_AGY_BEHAVIOR.fit.gate,
       weights: chosen.fit.weights,
     },
@@ -130,8 +142,8 @@ export function leniencyParts(behavior: AgyBehavior): Record<BehaviorSetting, nu
   const credit = (behavior.fit.strong + behavior.fit.adjacent + behavior.fit.unclear) / 3;
   return {
     framing: FRAMING_LENIENCY[behavior.framing],
-    // Twice today's average partial credit is the most lenient; no partial credit is the strictest.
-    "fit-credit": clamp((credit / DEFAULT_CREDIT) * 5),
+    // Today's average partial credit is 5; full credit for every partial match is 10; none is 0.
+    "fit-credit": clamp(credit <= DEFAULT_CREDIT ? (credit / DEFAULT_CREDIT) * 5 : 5 + ((credit - DEFAULT_CREDIT) / (1 - DEFAULT_CREDIT)) * 5),
     // Today's gate (3.2) is 5; each point lower is 5 more lenient.
     "fit-gate": clamp(5 + (DEFAULT_AGY_BEHAVIOR.fit.gate - behavior.fit.gate) * 5),
     // Reworking none is 0; today's 3–4 lines is 5; 8 or more is 10.

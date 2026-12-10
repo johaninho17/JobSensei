@@ -1,12 +1,24 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CONNECTED, DEFAULT_AGY_BEHAVIOR, agyBehaviorSchema, bandFor, effectiveBehavior, jobSettingsScore, leniencyParts, settingScore } from "../src/shared/agy-behavior";
-import { FIT_CLASSIFICATION_CREDIT, FIT_GATE } from "../src/shared/fit-credit";
+import { FIT_CLASSIFICATION_CREDIT, FIT_GATE, FIT_STRICTNESS_CREDIT } from "../src/shared/fit-credit";
 import { candidateProfileSchema } from "../src/shared/schemas";
 
 describe("Agy behavior settings and the settings score", () => {
+  it("offers strictness presets with Balanced as the default, and keeps numbers the user typed (#422)", () => {
+    expect(effectiveBehavior({}).fit).toMatchObject({ strictness: "balanced", ...FIT_STRICTNESS_CREDIT.balanced });
+    expect(effectiveBehavior({ fit: { strictness: "strict" } }).fit).toMatchObject(FIT_STRICTNESS_CREDIT.strict);
+    expect(effectiveBehavior({ fit: { strictness: "generous" } }).fit).toMatchObject(FIT_STRICTNESS_CREDIT.generous);
+    // Saved before presets: the old defaults were never a choice, so they move to Balanced; typed numbers stay as Custom.
+    expect(effectiveBehavior({ fit: { strong: 0.7, adjacent: 0.45, unclear: 0.1 } }).fit).toMatchObject({ strictness: "balanced", ...FIT_STRICTNESS_CREDIT.balanced });
+    expect(effectiveBehavior({ fit: { strong: 0.8, adjacent: 0.5, unclear: 0.1 } }).fit).toMatchObject({ strictness: "custom", strong: 0.8, adjacent: 0.5, unclear: 0.1 });
+    // Custom keeps its own numbers; a preset ignores leftover numbers.
+    expect(effectiveBehavior({ fit: { strictness: "custom", strong: 0.6, adjacent: 0.3, unclear: 0 } }).fit).toMatchObject({ strong: 0.6, adjacent: 0.3, unclear: 0 });
+    expect(effectiveBehavior({ fit: { strictness: "strict", strong: 0.99 } }).fit.strong).toBe(FIT_STRICTNESS_CREDIT.strict.strong);
+  });
+
   it("defaults to the rules the app follows today", () => {
-    expect(DEFAULT_AGY_BEHAVIOR).toEqual({ framing: "framed", fit: { strong: FIT_CLASSIFICATION_CREDIT.strong_transferable, adjacent: FIT_CLASSIFICATION_CREDIT.adjacent_transferable, unclear: FIT_CLASSIFICATION_CREDIT.unclear, gate: FIT_GATE, weights: { core: 40, technical: 25, scope: 15, outcomes: 10, domain: 5, learning: 5 } }, linesReworked: 4 , search: { fit: 1, freshness: 0, pay: 0, likeInterviewed: 0.25 }, taskModels: { panel: null, application: null, interviewPrep: null, answers: null, reviews: null, analysis: null, search: null, ratings: null, filing: null }, continueAcrossJobs: true });
+    expect(DEFAULT_AGY_BEHAVIOR).toEqual({ framing: "framed", fit: { strictness: "balanced", strong: FIT_CLASSIFICATION_CREDIT.strong_transferable, adjacent: FIT_CLASSIFICATION_CREDIT.adjacent_transferable, unclear: FIT_CLASSIFICATION_CREDIT.unclear, gate: FIT_GATE, weights: { core: 40, technical: 25, scope: 15, outcomes: 10, domain: 5, learning: 5 } }, linesReworked: 4 , search: { fit: 1, freshness: 0, pay: 0, likeInterviewed: 0.25 }, taskModels: { panel: null, application: null, interviewPrep: null, answers: null, reviews: null, analysis: null, search: null, ratings: null, filing: null }, continueAcrossJobs: true });
     const parts = leniencyParts(DEFAULT_AGY_BEHAVIOR);
     expect(parts).toEqual({ framing: 6, "fit-credit": 5, "fit-gate": 5, "lines-reworked": 5 });
     expect(settingScore(DEFAULT_AGY_BEHAVIOR)).toMatchObject({ score: 53, band: "balanced" });
@@ -15,7 +27,7 @@ describe("Agy behavior settings and the settings score", () => {
   it("scores stricter and more lenient settings on 0–100 with a band", () => {
     const strict = agyBehaviorSchema.parse({ framing: "as-written", fit: { strong: 0, adjacent: 0, unclear: 0, gate: 4.5 }, linesReworked: 0 });
     expect(settingScore(strict)).toMatchObject({ score: 0, band: "strict" });
-    const bold = agyBehaviorSchema.parse({ framing: "beyond", fit: { strong: 0.9, adjacent: 0.9, unclear: 0.7, gate: 2 }, linesReworked: 8 });
+    const bold = agyBehaviorSchema.parse({ framing: "beyond", fit: { strong: 1, adjacent: 1, unclear: 1, gate: 2 }, linesReworked: 8 });
     expect(settingScore(bold)).toMatchObject({ score: 100, band: "bold" });
     expect([0, 24, 25, 49, 50, 74, 75, 100].map((score) => bandFor(score).label)).toEqual(["Strict", "Strict", "Careful", "Careful", "Balanced", "Balanced", "Bold", "Bold"]);
   });

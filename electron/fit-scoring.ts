@@ -248,7 +248,8 @@ function reweighted(rows: FitRequirement[], settings: FitSettings): FitRequireme
 export function scoreEvaluation(markdown: string, settings: FitSettings = DEFAULT_FIT_SETTINGS): FitScoreResult | null {
   const parsed = parseFitRequirements(completeFallbackTable(markdown, settings.weights));
   // A logistics row an older run scored is left out, so a job keeps no gap for living where the job is (#347).
-  const kept = parsed?.filter((row) => !isLogisticsLine(row.requirement)) ?? null;
+  // So is a row with no words (a stray "-" an older posting read gave as a requirement, #422).
+  const kept = parsed?.filter((row) => !isLogisticsLine(row.requirement) && /\p{L}{2}/u.test(plainRequirement(row.requirement).replace(/^(?:req|must):\d+\s*/i, ""))) ?? null;
   // Only an evaluation that already scores is rescaled; one that doesn't keeps its saved score, as before.
   const scoresAsIs = (() => { try { return Boolean(parsed && calculateFitScore(parsed, settings)); } catch { return false; } })();
   const requirements = scoresAsIs && kept && kept.length < parsed!.length && kept.some((row) => row.category === "core") ? reweighted(kept, settings) : parsed;
@@ -554,7 +555,9 @@ export const NOT_REQUIRED_HEADING = /\b(?:preferred|nice|bonus|stand out|set you
  * glued together on copy ("Who You AreQualifications") split back into words.
  */
 export function postingBody(jobDescription: string): string {
-  const body = splitApplicationForm(stripInvisible(jobDescription.replaceAll("\r\n", "\n"))).posting;
+  const body = splitApplicationForm(stripInvisible(jobDescription.replaceAll("\r\n", "\n"))).posting
+    // A bullet marker alone on its line, with the item on the next ("-" then the text): one bullet (#422).
+    .replace(/^([ \t]*)([-*•▪◦–])[ \t]*\n(?:[ \t]*\n)*[ \t]*(?=\S)(?![-*•▪◦–#][ \t]*$)/gm, "$1$2 ");
   return body.split("\n").flatMap((line) => {
     // A sentence and the next heading glued into one bold line ("**…4x per week.Your Impact**", #265): the sentence
     // stays as text, the heading becomes its own line.
@@ -601,11 +604,13 @@ const PLACE_LINE = /\b(?:in[- ]person|on-?site|in[- ]office|hybrid|resid(?:e|es|
 const LIVE_IN_PLACE = /\b(?:based|located|live|living) (?:in|near|within|out of) (?:the |our )?(?:sf|nyc|bay area|[A-Z][\w.]+)/;
 const WORK_IN_PLACE = /\bwork(?:ing)? (?:in|from|out of) (?:sf|nyc|[A-Z][\w.]+)/;
 const AUTHORIZATION_LINE = /\b(?:authori[sz]ed to work|work authori[sz]ation|(?:visa )?sponsorship|eligib\w* to work|right to work|green card|permanent resident|u\.?s\.? citizen\w*)\b/i;
+/** "Willingness to travel", "able to be on call", "travel up to 25%": a yes-or-no about the job's terms, not a skill (#422). */
+const WILLING_LINE = /\b(?:willing(?:ness)?|able|available|open|comfortable|happy) to (?:travel|relocate|commute|be on[- ]?call|work (?:evenings|weekends|nights|overtime|shifts|on[- ]?call|in(?: the)? office|from (?:the|our) office))\b|\btravel(?:ing|s)? (?:up to|regularly|frequently|occasionally|as needed|to (?:customers?|clients?|client sites?|customer sites?))\b|\b\d+\s*%\s*(?:of the time )?travel\b|\bon[- ]?call (?:rotation|shifts?|duties)\b/i;
 const SKILL_ASK = /\b(?:experience|years?|proficien\w*|knowledge|familiar\w*|skills?|expertise|background in|degree|deploy\w*|implement\w*)\b/i;
 export function isLogisticsLine(value: string): boolean {
   const text = plainRequirement(value);
   if (text.split(/\s+/).length > 30 || SKILL_ASK.test(text)) return false;
-  return PLACE_LINE.test(text) || LIVE_IN_PLACE.test(text) || WORK_IN_PLACE.test(text) || AUTHORIZATION_LINE.test(text);
+  return PLACE_LINE.test(text) || LIVE_IN_PLACE.test(text) || WORK_IN_PLACE.test(text) || AUTHORIZATION_LINE.test(text) || WILLING_LINE.test(text);
 }
 export const isAuthorizationLine = (value: string) => AUTHORIZATION_LINE.test(plainRequirement(value));
 
@@ -911,6 +916,11 @@ export function verifyMustHaves(markdown: string, requiredItems: string[], snaps
       return verifyMet(item, { ...row, requirement: shorten(item) });
     })
     : rows.map((row) => verifyMet(row.requirement, row));
+  // Where, how and when the job is worked isn't fit: those lines leave the table unless they stop the application (#422).
+  for (let index = verified.length - 1; index >= 0; index -= 1) {
+    const row = verified[index]!;
+    if (isLogisticsLine(row.requirement) && row.status !== "blocker") { verified.splice(index, 1); adjustments.push(`${row.requirement}: left out (logistics, checked against the profile)`); }
+  }
   if (requiredItems.length) {
     rows.forEach((row, rowIndex) => {
       if (used.has(rowIndex)) return;

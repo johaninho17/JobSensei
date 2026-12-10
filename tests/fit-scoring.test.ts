@@ -22,7 +22,7 @@ const sampleRequirements: FitRequirement[] = [
 describe("fit scoring", () => {
   it("rates a transferable sample match as credible rather than near-direct", () => {
     const result = calculateFitScore(sampleRequirements);
-    expect(result.score).toBe(4);
+    expect(result.score).toBe(4.2);
     expect(result.score).toBeLessThanOrEqual(4.2);
     expect(result.confidence).toBe("medium");
     expect(result.materialTransferableCoreCount).toBeGreaterThan(1);
@@ -39,7 +39,7 @@ describe("fit scoring", () => {
   it("parses the required evaluation table and applies deterministic arithmetic", () => {
     const rows = sampleRequirements.map((row) => `| ${row.requirement} | ${row.category} | ${row.weight}% | ${row.material ? "yes" : "no"} | ${row.classification} | ${row.evidence} |`).join("\n");
     const markdown = `# Evaluation\n\n### Requirement Scoring\n| Requirement | Category | Weight | Material | Classification | Evidence |\n| --- | --- | ---: | --- | --- | --- |\n${rows}\n\n## Direct Matches\n`;
-    expect(scoreEvaluation(markdown)?.score).toBe(4);
+    expect(scoreEvaluation(markdown)?.score).toBe(4.2);
   });
 
   it("sets weights from categories, so a wrong model weight cannot fail the run", () => {
@@ -76,12 +76,12 @@ describe("fit scoring", () => {
     const rows = sampleRequirements.map((row) => `| ${row.requirement} | ${row.category} | ${row.weight}% | ${row.material ? "yes" : "no"} | ${row.classification} | ${row.evidence} |`).join("\n");
     const markdown = `# Evaluation\n\n- **Weighted Fit Score:** 4.90 / 5\n- **Fit Confidence:** high\n\n### Requirement Scoring\n| Requirement | Category | Weight | Material | Classification | Evidence |\n| --- | --- | ---: | --- | --- | --- |\n${rows}\n\n## Direct Matches\n`;
     const normalized = normalizeEvaluationScore(markdown);
-    expect(normalized).toContain("**Weighted Fit Score:** 3.88 / 5");
+    expect(normalized).toContain("**Weighted Fit Score:** 4.20 / 5");
     expect(normalized).toContain("**Fit Confidence:** medium");
     expect(normalized).not.toContain("4.90 / 5");
     expect(normalized).toContain("**Gate Status:** accepted");
     expect(normalized).toContain("### Category Summary");
-    expect(normalized).toContain("**Canonical fit score:** 3.88 / 5");
+    expect(normalized).toContain("**Canonical fit score:** 4.20 / 5");
   });
 
   it("replaces stale category summaries and explains a post-screening score below the gate", () => {
@@ -144,14 +144,14 @@ describe("fit scoring", () => {
     const markdown = `# Evaluation\n\n- **Weighted Fit Score**: 4.7 / 5.0\n- **Fit Confidence**: high\n\n### Requirement Scoring\n| Requirement | Category | Weight | Material | Classification | Evidence |\n| --- | --- | ---: | --- | --- | --- |\n${rows}\n`;
     const normalized = normalizeEvaluationScore(markdown);
     expect(normalized.match(/Weighted Fit Score/g)).toHaveLength(1);
-    expect(normalized).toContain("**Weighted Fit Score:** 3.88 / 5");
+    expect(normalized).toContain("**Weighted Fit Score:** 4.20 / 5");
     expect(normalized).toContain("**Fit Confidence:** medium");
   });
 
   it("accepts the evidence-prefixed IDs emitted by newer evaluations", () => {
     const rows = sampleRequirements.map((row) => `| ${row.requirement} | ${row.category} | ${row.weight}% | ${row.material ? "yes" : "no"} | ${row.classification} | evidence:context:${row.evidence.replaceAll(/[^a-z0-9]+/gi, ":")} |`).join("\n");
     const prefixed = `# Evaluation\n\n### Requirement Scoring\n| Requirement | Category | Weight | Material | Classification | Evidence |\n| --- | --- | ---: | --- | --- | --- |\n${rows}\n`;
-    expect(scoreEvaluation(prefixed)?.score).toBe(4);
+    expect(scoreEvaluation(prefixed)?.score).toBe(4.2);
   });
 
   it("caps model-written direct matches at the routed evidence ceiling", () => {
@@ -369,7 +369,7 @@ describe("must-have requirements", () => {
 
   it("scores old evaluations without a must-have table exactly as before", () => {
     const result = scoreEvaluation(`# Evaluation\n\n### Requirement Scoring\n| Requirement | Category | Weight | Material | Classification | Evidence |\n| --- | --- | ---: | --- | --- | --- |\n${scoring}\n`);
-    expect(result?.score).toBe(4);
+    expect(result?.score).toBe(4.2);
     expect(result?.learnablePenalty ?? 0).toBe(0);
   });
 
@@ -379,13 +379,13 @@ describe("must-have requirements", () => {
       "| Kubernetes experience | learnable | | |",
       "| Customer-facing experience | met | context:a:c | |",
     ]))!;
-    expect(two.score).toBe(3.7);
-    expect(two.gateScore).toBe(4);
+    expect(two.score).toBe(3.9);
+    expect(two.gateScore).toBe(4.2);
     expect(gateStatusFor(two)).toBe("accepted");
 
     const five = scoreEvaluation(evaluation(Array.from({ length: 5 }, (_, index) => `| Tool ${index + 1} | learnable | | |`)))!;
     expect(five.learnablePenalty).toBe(0.45);
-    expect(five.score).toBe(3.55);
+    expect(five.score).toBe(3.75);
   });
 
   it("doesn't charge a must-have twice when its own row is already scored short (#343)", () => {
@@ -395,7 +395,7 @@ describe("must-have requirements", () => {
       "| Kubernetes experience | learnable | | |",
     ]))!;
     expect(scoredShort.learnablePenalty).toBe(0.15);
-    expect(scoredShort.score).toBe(3.85);
+    expect(scoredShort.score).toBe(4.05);
     // A must-have whose row reads strong but whose evidence didn't show it still costs 0.15.
     const shownStrong = scoreEvaluation(evaluation(["| Own escalated issues end to end | learnable | context:a:b | cited evidence doesn't show this |"]))!;
     expect(shownStrong.learnablePenalty).toBe(0.15);
@@ -415,8 +415,8 @@ describe("must-have requirements", () => {
 
   it("always lists unmet must-haves as gaps in the normalized evaluation", () => {
     const normalized = normalizeEvaluationScore(evaluation(["| Proficiency in a JVM language | learnable | | Coursework only |"]));
-    expect(normalized).toContain("**Weighted Fit Score:** 3.73 / 5");
-    expect(normalized).toContain("Fit before must-have gaps:** 3.88 / 5");
+    expect(normalized).toContain("**Weighted Fit Score:** 4.05 / 5");
+    expect(normalized).toContain("Fit before must-have gaps:** 4.20 / 5");
     expect(normalized).toContain("**Proficiency in a JVM language** (must-have, learnable)");
     expect(normalized).toContain("**Gate Status:** accepted");
   });
@@ -481,12 +481,25 @@ describe("must-have evidence reaches the run", () => {
   });
 });
 
+describe("a bullet marker on its own line (#422)", () => {
+  it("reads the next line as the item, never a requirement made of a dash", () => {
+    const posting = "# Engineer\n## Requirements\n-\nProficiency in Python\n\n-\nStrong SQL skills\n•\n\nThree years with customers";
+    expect(jobRequirements(posting).map((row) => row.text)).toEqual(["Proficiency in Python", "Strong SQL skills", "Three years with customers"]);
+  });
+
+  it("leaves out a wordless row an older run scored", () => {
+    const table = (rows: string[]) => assignCategoryWeights(`# Evaluation\n\n### Requirement Scoring\n| ID | Requirement | Category | Weight | Material | Classification | Evidence |\n| --- | --- | --- | ---: | --- | --- | --- |\n${rows.join("\n")}\n`, DEFAULT_FIT_SETTINGS.weights);
+    const real = ["| req:2 | Own customer integrations end to end | core | 40% | yes | strong_transferable | context:a:b |", "| req:3 | Proficiency in Python | technical | 25% | yes | direct | context:a:b |"];
+    expect(scoreEvaluation(table(["| req:1 | - | learning | 1% | yes | gap | |", ...real]))!.score).toBe(scoreEvaluation(table(real))!.score);
+  });
+});
+
 describe("logistics lines are checked against the profile, not scored (#347)", () => {
   const bayArea = { areas: ["oakland", "san francisco", "berkeley", "ca", "california"], workAuthorization: "Authorized to work in the US; no sponsorship needed", postingLocation: "San Francisco, CA" };
 
   it("tells a place or authorization line from a real requirement", () => {
-    for (const line of ["Excited to work in-person in SF", "Must reside in CA", "Hybrid, 3 days a week in our NYC office", "Authorized to work in the United States", "Willingness to relocate to Austin", "Must live in the Bay Area"]) expect(isLogisticsLine(line), line).toBe(true);
-    for (const line of ["3+ years of experience running on-site customer deployments", "Proficiency in Python", "Strong SQL skills", "Willingness to travel up to 25%", "Comfortable building live in software and demoing to buyers"]) expect(isLogisticsLine(line), line).toBe(false);
+    for (const line of ["Excited to work in-person in SF", "Must reside in CA", "Hybrid, 3 days a week in our NYC office", "Authorized to work in the United States", "Willingness to relocate to Austin", "Must live in the Bay Area", "Willingness to travel up to 25%", "Able to be on call one week a month"]) expect(isLogisticsLine(line), line).toBe(true);
+    for (const line of ["3+ years of experience running on-site customer deployments", "Proficiency in Python", "Strong SQL skills", "Comfortable building live in software and demoing to buyers"]) expect(isLogisticsLine(line), line).toBe(false);
   });
 
   it("is met in the candidate's area or by stated authorization, and outside it otherwise", () => {
@@ -509,12 +522,17 @@ describe("logistics lines are checked against the profile, not scored (#347)", (
     expect(withPlace.score).toBe(scoreEvaluation(weighted([python]))!.score);
   });
 
-  it("sets the must-have from the profile and never charges a logistics line", () => {
+  it("leaves logistics out of the must-have table unless they block the application", () => {
     const markdown = "# Evaluation\n\n### Must-Have Requirements\n| Requirement | Status | Evidence | Note |\n| --- | --- | --- | --- |\n| Excited to work in-person in SF | learnable | | |\n| Proficiency in Python | met | context:a:b | |\n";
     const checked = verifyMustHaves(markdown, ["Excited to work in-person in SF", "Proficiency in Python"], undefined, bayArea).markdown;
-    expect(parseMustHaves(checked)[0]).toMatchObject({ status: "met", note: "in your area" });
-    const outside = verifyMustHaves(markdown, ["Excited to work in-person in SF"], undefined, { ...bayArea, areas: ["boston"], postingLocation: null }).markdown;
-    expect(parseMustHaves(outside)[0]).toMatchObject({ status: "learnable", note: "outside your area" });
+    // Where the job is worked isn't fit: the line leaves the must-have table, met or not (#422).
+    expect(parseMustHaves(checked).map((row) => row.requirement)).toEqual(["Proficiency in Python"]);
+    const outside = verifyMustHaves(markdown, ["Excited to work in-person in SF", "Proficiency in Python"], undefined, { ...bayArea, areas: ["boston"], postingLocation: null }).markdown;
+    expect(parseMustHaves(outside).map((row) => row.requirement)).toEqual(["Proficiency in Python"]);
+    // A line that stops the application stays, as a blocker.
+    const sponsorship = "# Evaluation\n\n### Must-Have Requirements\n| Requirement | Status | Evidence | Note |\n| --- | --- | --- | --- |\n| Authorized to work in the United States | met | | |\n";
+    const blocked = verifyMustHaves(sponsorship, ["Authorized to work in the United States"], undefined, { ...bayArea, workAuthorization: "Requires visa sponsorship" }).markdown;
+    expect(parseMustHaves(blocked)[0]).toMatchObject({ status: "blocker" });
   });
 
   it("joins a lowercase line that finishes the one above", () => {
