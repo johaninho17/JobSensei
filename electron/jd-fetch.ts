@@ -9,6 +9,7 @@ import { parseJobDescriptionMetadata } from "./job-description";
 import { cleanPosting, postingUrl, splitPageTitle, titleJobSite } from "./posting-clean";
 import { agencyName, companyForJobId, isJobSiteName, jobSiteOf, withCompanyLine } from "../src/shared/posting-company";
 import { appFetch } from "./app-fetch";
+import { bambooPosting, personioJobs } from "./ats-feeds";
 
 /** Fetched postings are staged here until the job is accepted and a job folder exists. */
 export const FETCHED_JD_PATH = ".sensei/fetched_jd.md";
@@ -363,7 +364,35 @@ export async function fetchAndClean(url: string, fetcher: typeof fetch, options:
 /** Postings a job board serves as JSON (Greenhouse, Workday, Oracle Cloud), shown with `source` as their link. */
 async function postingFromApi(url: string, fetcher: typeof fetch, source = url): Promise<Omit<FetchedJobDescription, "fetchedAt"> | null> {
   return await fetchGreenhouseJob(url, fetcher, source) ?? await fetchLeverPosting(url, fetcher, source) ?? await fetchAmazonJob(url, fetcher, source) ?? await fetchWorkdayPosting(url, fetcher) ?? await fetchOracleCloudPosting(url, fetcher)
-    ?? await fetchSmartRecruitersPosting(url, fetcher) ?? await fetchWorkablePosting(url, fetcher) ?? await fetchRecruiteePosting(url, fetcher);
+    ?? await fetchSmartRecruitersPosting(url, fetcher) ?? await fetchWorkablePosting(url, fetcher) ?? await fetchRecruiteePosting(url, fetcher)
+    ?? await fetchBambooPosting(url, fetcher, source) ?? await fetchPersonioPosting(url, fetcher, source);
+}
+
+const BAMBOOHR_JOB = /^https:\/\/([a-z0-9][a-z0-9-]*)\.bamboohr\.com\/careers\/(\d+)/i;
+
+/**
+ * A BambooHR posting from its `/careers/<id>/detail` data (the page itself is built by script and titled "BambooHR").
+ * The data names no company, so the company stays unknown and the app asks (#416).
+ */
+async function fetchBambooPosting(url: string, fetcher: typeof fetch, source: string): Promise<Omit<FetchedJobDescription, "fetchedAt"> | null> {
+  const match = BAMBOOHR_JOB.exec(url);
+  if (!match) return null;
+  const posting = await bambooPosting(match[1]!, match[2]!, fetcher);
+  if (!posting) return null;
+  return postingFromBoard({ url: source, title: posting.title, company: null, location: posting.location, html: posting.html, pay: posting.pay, posted: posting.posted }).extracted;
+}
+
+const PERSONIO_JOB = /^https:\/\/([a-z0-9][a-z0-9-]*)\.jobs\.personio\.(de|com)\/job\/(\d+)/i;
+
+/** A Personio posting from the company's public `/xml` feed, which carries every posting's full text and company. */
+async function fetchPersonioPosting(url: string, fetcher: typeof fetch, source: string): Promise<Omit<FetchedJobDescription, "fetchedAt"> | null> {
+  const match = PERSONIO_JOB.exec(url);
+  if (!match) return null;
+  const response = await fetcher(`https://${match[1]}.jobs.personio.${match[2]}/xml?language=en`, { headers: { Accept: "application/xml" }, signal: AbortSignal.timeout(15_000) }).catch(() => null);
+  if (!response?.ok) return null;
+  const job = personioJobs(await response.text().catch(() => "")).find((entry) => entry.postingId === match[3]);
+  if (!job?.descriptionHtml) return null;
+  return postingFromBoard({ url: source, title: job.title, company: job.company, location: job.locations.join("; ") || job.location, html: job.descriptionHtml, posted: job.postedAt, workSetup: job.workplace }).extracted;
 }
 
 async function getJson<T>(url: string, fetcher: typeof fetch): Promise<T | null> {

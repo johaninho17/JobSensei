@@ -1,6 +1,6 @@
 /**
- * Public job boards (Ashby, Greenhouse, Lever) publish every company's live postings as JSON, free and without
- * sign-in. Job Search uses them to swap a dead link for the company's live posting with the same title, to read
+ * Public job boards (Ashby, Greenhouse, Lever, BambooHR, Breezy, Personio, Rippling) publish every company's live
+ * postings as JSON (Personio as XML), free and without sign-in. Job Search uses them to swap a dead link for the company's live posting with the same title, to read
  * posted dates, and to check watched companies without Agy.
  */
 
@@ -8,40 +8,15 @@ import { boardKey, boardRef, type BoardId, type BoardRef } from "../src/shared/b
 import { leverPay } from "../src/shared/pay";
 export { leverPay };
 import { appFetch } from "./app-fetch";
+import { bambooPosting, iso, personioJobs, place, record, str, texts, workplaceOf, type BoardJob } from "./ats-feeds";
+export { bambooPosting, personioJobs, type BoardJob };
 
 export { boardKey, boardRef, type BoardId, type BoardRef };
-export type BoardJob = {
-  title: string;
-  url: string;
-  location: string | null;
-  /** Every place the board lists (main + secondary). */
-  locations: string[];
-  /** How the job is worked, when the board says (Ashby, Lever). */
-  workplace: "remote" | "hybrid" | "onsite" | null;
-  postedAt: string | null;
-  company: string | null;
-  /** The posting's text, when the list includes it (Ashby, Lever); Greenhouse is read per job (`postingId`). */
-  descriptionHtml: string | null;
-  /** Pay as the board states it outside the description (Ashby's compensation panel, Lever's salary range). */
-  pay?: string | null;
-  postingId: string | null;
-};
-
-const workplaceOf = (value: unknown): BoardJob["workplace"] => {
-  const text = typeof value === "string" ? value.toLowerCase() : "";
-  return text.includes("remote") ? "remote" : text.includes("hybrid") ? "hybrid" : /on-?site|in.?office/.test(text) ? "onsite" : null;
-};
-const texts = (...values: unknown[]) => [...new Set(values.flat().filter((value): value is string => typeof value === "string" && value.trim() !== "").map((value) => value.trim()))];
-
-const iso = (value: unknown): string | null => {
-  const time = typeof value === "number" ? value : typeof value === "string" ? Date.parse(value) : NaN;
-  return Number.isFinite(time) ? new Date(time).toISOString().slice(0, 10) : null;
-};
 
 /** Ashby's compensation panel ("$145K – $175K • Offers Equity"): the salary summary, else the tier summary. */
 export function ashbyPay(value: unknown): string | null {
-  const record = (value ?? {}) as { scrapeableCompensationSalarySummary?: unknown; compensationTierSummary?: unknown };
-  const text = [record.scrapeableCompensationSalarySummary, record.compensationTierSummary].find((entry): entry is string => typeof entry === "string" && /\d/.test(entry));
+  const fields = (value ?? {}) as { scrapeableCompensationSalarySummary?: unknown; compensationTierSummary?: unknown };
+  const text = [fields.scrapeableCompensationSalarySummary, fields.compensationTierSummary].find((entry): entry is string => typeof entry === "string" && /\d/.test(entry));
   return text ? text.replace(/\s+/g, " ").trim() : null;
 }
 
@@ -53,6 +28,23 @@ export async function listBoardJobs(ref: BoardRef, fetcher: typeof fetch = appFe
     return response.json() as Promise<unknown>;
   };
   const slug = encodeURIComponent(ref.slug);
+  if (ref.board === "bamboohr") return bambooJobs(ref.slug, await get(`https://${slug}.bamboohr.com/careers/list`));
+  if (ref.board === "breezy") return breezyJobs(await get(`https://${slug}.breezy.hr/json`));
+  if (ref.board === "personio") {
+    const response = await fetcher(`https://${slug}.jobs.personio.de/xml?language=en`, { headers: { Accept: "application/xml" }, signal: AbortSignal.timeout(15_000) });
+    if (!response.ok) throw new Error(`The personio board for ${ref.slug} returned HTTP ${response.status}.`);
+    return personioJobs(await response.text());
+  }
+  if (ref.board === "rippling") {
+    // Paged (100 a page), one row per place: rows of the same job are merged. Capped so a huge board stays quick.
+    const rows: unknown[] = [];
+    for (let page = 0, pages = 1; page < Math.min(pages, RIPPLING_MAX_PAGES); page += 1) {
+      const data = await get(`https://ats.rippling.com/api/v2/board/${slug}/jobs?page=${page}&pageSize=100`) as { items?: unknown[]; totalPages?: number };
+      rows.push(...(data.items ?? []));
+      pages = typeof data.totalPages === "number" ? data.totalPages : 1;
+    }
+    return ripplingJobs(rows);
+  }
   if (ref.board === "ashby") {
     const data = await get(`https://api.ashbyhq.com/posting-api/job-board/${slug}?includeCompensation=true`) as { jobs?: Array<Record<string, unknown>> };
     return (data.jobs ?? []).filter((job) => job.isListed !== false && typeof job.title === "string" && typeof job.jobUrl === "string").map((job) => ({
@@ -89,9 +81,58 @@ export async function listBoardJobs(ref: BoardRef, fetcher: typeof fetch = appFe
   });
 }
 
-/** A board job's posting HTML: from the list (Ashby, Lever) or Greenhouse's per-job API. Null when it can't be read. */
+const RIPPLING_MAX_PAGES = 10;
+
+/** BambooHR's `/careers/list`: titles and places only; the text comes from each job's `/careers/<id>/detail`. */
+export function bambooJobs(slug: string, data: unknown): BoardJob[] {
+  const rows = (record(data).result as unknown[] | undefined) ?? [];
+  return rows.map(record).filter((job) => str(job.jobOpeningName) && job.id !== undefined).map((job) => {
+    const where = record(job.location);
+    const location = place(where.city, where.state);
+    return {
+      title: str(job.jobOpeningName)!, url: `https://${slug}.bamboohr.com/careers/${String(job.id)}`, location, locations: texts(location),
+      // locationType: 0 on-site, 1 remote, 2 hybrid (BambooHR's codes).
+      workplace: job.isRemote === true || job.locationType === "1" ? "remote" : job.locationType === "2" ? "hybrid" : job.locationType === "0" ? "onsite" : null,
+      postedAt: null, company: null, descriptionHtml: null, postingId: String(job.id),
+    };
+  });
+}
+
+/** Breezy's `/json`: every live posting with its company, places, and pay; the text is on the posting page. */
+export function breezyJobs(data: unknown): BoardJob[] {
+  return (Array.isArray(data) ? data : []).map(record).filter((job) => str(job.name) && str(job.url)).map((job) => {
+    const main = record(job.location);
+    const all = ((job.locations as unknown[] | undefined) ?? []).map(record);
+    return {
+      title: str(job.name)!, url: str(job.url)!, location: str(main.name), locations: texts(main.name, all.map((entry) => entry.name)),
+      workplace: main.is_remote === true || all.some((entry) => entry.is_remote === true) ? "remote" : null,
+      postedAt: iso(job.published_date), company: str(record(job.company).name), descriptionHtml: null, postingId: str(job.id), pay: str(job.salary),
+    };
+  });
+}
+
+/** Rippling's board API: one row per job and place, merged into one job with every place; the text is on the page. */
+export function ripplingJobs(rows: unknown[]): BoardJob[] {
+  const jobs = new Map<string, BoardJob>();
+  for (const job of rows.map(record)) {
+    const id = str(job.id);
+    const title = str(job.name);
+    const url = str(job.url);
+    if (!id || !title || !url) continue;
+    const places = ((job.locations as unknown[] | undefined) ?? []).map(record);
+    const known = jobs.get(id);
+    const names = places.map((entry) => entry.name);
+    const workplace = places.map((entry) => workplaceOf(entry.workplaceType)).find(Boolean) ?? null;
+    if (known) { known.locations = texts(known.locations, names); known.workplace ??= workplace; continue; }
+    jobs.set(id, { title, url, location: str(places[0]?.name), locations: texts(names), workplace, postedAt: null, company: null, descriptionHtml: null, postingId: id });
+  }
+  return [...jobs.values()];
+}
+
+/** A board job's posting HTML: from the list (Ashby, Lever, Personio) or the board's per-job API (Greenhouse, BambooHR). Null when it can't be read. */
 export async function boardPostingHtml(ref: BoardRef, job: BoardJob, fetcher: typeof fetch = appFetch): Promise<string | null> {
   if (job.descriptionHtml) return job.descriptionHtml;
+  if (ref.board === "bamboohr" && job.postingId) return (await bambooPosting(ref.slug, job.postingId, fetcher))?.html ?? null;
   if (ref.board !== "greenhouse" || !job.postingId) return null;
   const response = await fetcher(`https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(ref.slug)}/jobs/${encodeURIComponent(job.postingId)}`, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(15_000) }).catch(() => null);
   if (!response?.ok) return null;

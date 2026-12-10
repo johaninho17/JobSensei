@@ -369,7 +369,7 @@ function WatchedCompanies({ watched, onChange, autoWatch, onAutoWatch, watchFoun
   function addLink() {
     setProblem("");
     const ref = boardRef(link);
-    if (!ref) { setProblem("Use a company's Ashby, Greenhouse, or Lever jobs link, such as jobs.lever.co/acme."); return; }
+    if (!ref) { setProblem("Use a company's jobs link on Ashby, Greenhouse, Lever, BambooHR, Breezy, Personio, or Rippling, such as jobs.lever.co/acme."); return; }
     if (!has(ref.board, ref.slug)) onChange([...watched, { ...ref, name: ref.slug, source: "user" }]);
     setLink("");
   }
@@ -393,7 +393,7 @@ function WatchedCompanies({ watched, onChange, autoWatch, onAutoWatch, watchFoun
     </div>
     {problem && <p className="inline-error" role="alert">{problem}</p>}
     {suggestions === null ? <button type="button" className="btn-link" onClick={() => void window.sensei.jobSearch.suggestWatched().then(setSuggestions).catch(() => setSuggestions([]))}>Suggest companies from your jobs</button>
-      : !fresh.length ? <p className="muted">No more companies from your jobs use Ashby, Greenhouse, or Lever.</p>
+      : !fresh.length ? <p className="muted">No more companies from your jobs use a board the app reads directly.</p>
         : <div className="watched-suggestions"><span className="muted">From your jobs:</span>
           <button type="button" className="btn-quiet" onClick={() => onChange([...watched, ...fresh.map((item) => ({ board: item.board, slug: item.slug, name: item.name, source: "jobs" as const }))])}>Watch all {fresh.length}</button>
           {fresh.slice(0, 24).map((item) =>
