@@ -26,7 +26,7 @@ export const CAPABILITIES: Capability[] = [
   { id: "automation-scripting", name: "Automation and scripting", terms: ["automat\\w*", "scripts?", "scripting", "bash", "zapier", "workflow tools?", "cron"] },
   // Data
   { id: "data-analysis", name: "Data analysis and SQL", terms: ["data analysis", "analy[sz]\\w*", "sql", "queries", "postgres\\w*", "mysql", "bigquery", "excel", "spreadsheets?", "metrics", "kpis?"] },
-  { id: "dashboards-bi", name: "Dashboards and reporting", terms: ["dashboards?", "reporting", "reports?", "looker", "tableau", "power ?bi", "visuali[sz]\\w*", "business intelligence"] },
+  { id: "dashboards-bi", name: "Dashboards and reporting", terms: ["dashboards?", "reporting", "(?:build|built|building|executive|operational|business|weekly|monthly|financial|custom) reports?", "looker", "tableau", "power ?bi", "visuali[sz]\\w*", "business intelligence"] },
   { id: "data-engineering", name: "Data pipelines and engineering", terms: ["data pipelines?", "etl", "elt", "data engineering", "data models?", "data modeling", "warehous\\w*", "dbt", "airflow", "spark", "kafka", "ingestion"] },
   // AI
   { id: "ai-llm", name: "AI and LLM applications", terms: ["ai", "llms?", "large language models?", "generative ai", "genai", "gpt", "gemini", "claude", "openai", "machine learning", "ml"] },
@@ -39,6 +39,7 @@ export const CAPABILITIES: Capability[] = [
   { id: "frontend-web", name: "Frontend and web apps", terms: ["frontend", "front-end", "react", "web apps?", "web applications?", "ui", "html", "css", "next\\.js"] },
   { id: "cloud-devops", name: "Cloud and DevOps", terms: ["cloud", "aws", "gcp", "google cloud", "azure", "docker", "containers?", "containeri[sz]\\w*", "kubernetes", "k8s", "ci/?cd", "devops", "terraform", "infrastructure"] },
   { id: "databases", name: "Databases", terms: ["databases?", "postgres\\w*", "mysql", "mongodb", "redis", "schemas?", "indexing"] },
+  { id: "version-control", name: "Version control and code collaboration", terms: ["version control", "source control", "git", "github", "gitlab", "bitbucket", "branch(?:es|ing)?", "pull requests?", "merge requests?", "repositor(?:y|ies)", "code reviews?"] },
   { id: "testing-qa", name: "Testing and quality", terms: ["testing", "tests?", "qa", "quality assurance", "test automation", "unit tests?", "integration tests?", "pytest", "selenium", "playwright"] },
   { id: "security-compliance", name: "Security and compliance", terms: ["security", "compliance", "soc ?2", "hipaa", "gdpr", "privacy", "access control", "encryption", "audits?"] },
   // Business functions
@@ -51,6 +52,7 @@ export const CAPABILITIES: Capability[] = [
   { id: "leadership", name: "Leading and managing people", terms: ["led a team", "lead\\w* (?:a |the )?team", "manag\\w+ (?:a |the )?team", "people management", "direct reports?", "team lead", "leadership", "hir\\w+ and (?:train|mentor)\\w*"] },
   { id: "ownership-startup", name: "Ownership in fast-moving teams", terms: ["startups?", "early-stage", "zero to one", "0 ?to ?1", "end[- ]to[- ]end", "ownership", "owned", "founding"] },
   // Domains
+  { id: "degree", name: "Degree and formal study", terms: ["degrees?", "b\\.\\s?s", "m\\.\\s?s", "b\\.\\s?a", "ph\\.?\\s?d", "bachelor'?s?", "master'?s?", "doctorate", "diploma", "graduated?", "computer science", "quantitative field"] },
   { id: "healthcare", name: "Healthcare", terms: ["health\\w*", "clinical", "medical", "patients?", "ehr", "hl7", "fhir"] },
   { id: "fintech", name: "Financial services", terms: ["fintech", "banking", "payments?", "lending", "insurance", "trading"] },
   { id: "education", name: "Education", terms: ["education\\w*", "edtech", "students?", "teachers?", "learning platforms?", "curriculum"] },

@@ -41,6 +41,22 @@ describe("capability map", () => {
     expect(map.capabilities.some((entry) => entry.id === "accounting")).toBe(false);
   });
 
+  // #428: degrees and version control match a capability, a row about the work beats a broad story, and a row's scope
+  // note never tags it.
+  it("routes degree and version-control requirements, and prefers a specific row over a broad story", () => {
+    const rows = [
+      row("context:s:broad-story", "Ran discovery with enterprise partners, wrote integration guides, explained the platform to non-technical buyers, and built dashboards for the demo"),
+      row("context:s:looker", "Built Looker dashboards and data models for account teams"),
+      row("context:s:git", "Worked in GitLab with branches and merge requests for review"),
+      row("context:s:degree", "Bachelor of Science in Computer Science", { employer: null, recencyBand: "foundation", endYear: 2020 }),
+      { ...row("context:s:language", "Lists English and Spanish as native languages"), scope: "Language self-report." },
+    ];
+    expect(closestEvidence("B.S. or M.S. in Computer Science or another quantitative field", rows)[0]).toBe("context:s:degree");
+    expect(closestEvidence("2+ years working with version control such as GitHub or GitLab", rows)[0]).toBe("context:s:git");
+    expect(closestEvidence("Build dashboards in Tableau for leadership", rows)[0]).toBe("context:s:looker");
+    expect(closestEvidence("Build dashboards in Tableau for leadership", rows)).not.toContain("context:s:language");
+  });
+
   it("finds the closest rows by capability when the words differ", () => {
     // "evals" never appears in the row; the row says "evaluation task".
     expect(closestEvidence("Experience building evals for AI/LLM systems", engineer)[0]).toBe("context:a:eval-task");
