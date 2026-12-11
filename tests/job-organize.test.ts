@@ -63,8 +63,9 @@ describe("organizing jobs", () => {
   });
 
   it("spots a job that is already there, by link or by company and title", () => {
-    expect(findDuplicateJob(jobs, { url: "https://boards.greenhouse.io/northstar/jobs/123/" })?.id).toBe("northstar-support-engineer");
-    expect(findDuplicateJob(jobs, { url: "https://example.com/other", company: "Harbor Inc", title: "Solutions Engineer" })?.id).toBe("harbor-solutions-engineer");
+    expect(findDuplicateJob(jobs, { url: "https://boards.greenhouse.io/northstar/jobs/123/" })).toMatchObject({ job: { id: "northstar-support-engineer" }, samePosting: true });
+    expect(findDuplicateJob(jobs, { url: "https://example.com/other", company: "Harbor Inc", title: "Solutions Engineer" })).toMatchObject({ job: { id: "harbor-solutions-engineer" }, samePosting: false });
+    expect(findDuplicateJob(jobs, { company: "Harbor Inc", title: "Solutions Engineer" })?.samePosting).toBeNull();
     expect(findDuplicateJob(jobs, { company: "Harbor", title: "Support Engineer" })).toBeNull();
     expect(findDuplicateJob(jobs, { title: "Solutions Engineer" })).toBeNull();
   });

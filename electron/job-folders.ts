@@ -1,3 +1,4 @@
+import { EARLIER_POSTING_FILE } from "./job-identity";
 import { readFile, readdir, stat } from "node:fs/promises";
 import { jobSettingsScore, settingsScoreSchema } from "../src/shared/agy-behavior";
 import { focusLocation, normalCompany, normalLocation, normalTitle, workSetupInLocation } from "../src/shared/posting-fields";
@@ -211,7 +212,7 @@ async function readCurrentInterviewLabel(jobPath: string): Promise<string | null
 const SUMMARY_INPUTS = [
   "", ".sensei", "interviews", ".sensei/job.json", "job.json", ".sensei/status.json", "status.json", "evaluation.md",
   "original_jd.md", "original_jd.txt", ".sensei/application_run.json", ".sensei/evidence_snapshot.json", ".sensei/tracker.json",
-  "interviews/interview.json", ".sensei/validation_report.json", "interviews/company_research.md", "pdfs", JOB_OVERRIDES_FILE,
+  "interviews/interview.json", ".sensei/validation_report.json", "interviews/company_research.md", "pdfs", JOB_OVERRIDES_FILE, EARLIER_POSTING_FILE,
 ];
 const summaryCache = new Map<string, { key: string; summary: JobFolderSummary }>();
 const treeCache = new Map<string, { key: string; node: FileTreeNode | null }>();
@@ -330,6 +331,7 @@ async function readJobSummary(path: string, name: string): Promise<JobFolderSumm
     tracker,
     health: record.health,
     gapTerms: record.gapTerms,
+    earlierJobId: await readJson(join(path, EARLIER_POSTING_FILE)).then((value) => (typeof value.jobId === "string" ? value.jobId : null)),
     stretch: await readJson(join(path, ".sensei", "validation_report.json")).then((report) => stretchScoreSchema.nullable().catch(null).parse(report.stretch ?? null)),
     settingsScore: await readJson(join(path, ".sensei", "validation_report.json")).then((report) => settingsScoreSchema.nullable().catch(null).parse(report.settingsScore ?? null)),
     editedFields: [],

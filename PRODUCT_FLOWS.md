@@ -182,7 +182,7 @@ See [Privacy](docs/privacy.md), [Workspace Format](docs/workspace-format.md), an
 ## Organizing jobs and folders
 
 - **Jobs page:** Filters (company, work setup, fit, went to interview, tags), Group (company, kind of role, status, work setup), and saved views that bring back a tab, search, filters, grouping, and sort in one click. Filtering to one company shows its summary (jobs by status, average fit, interviews, a link to its research and prep). Tags are added on a job's Overview under Tracking.
-- **Adding a job you already have** (same posting link, or same company and title) asks before adding it again.
+- **A job is its posting.** A new posting of a role you had (same company and title, another posting) becomes its own job, with a link back to the earlier one; the same posting reuses its job only while you haven't applied or archived it. Adding a job you may already have asks first and says which of these happens.
 - **Your folders (Setup):** a map of where each kind of file lives, named for the layout in use, and a quiet list of items at the top of the workspace that belong elsewhere, each with a suggested home (nothing is moved for you). Workspaces made before the tidy layout became the default can move to it here, with plain names. Preview first, apply, undo. Job folders and resumes are never moved. See `docs/workspace-format.md` § Folder layouts.
 
 ## What runs in the background
