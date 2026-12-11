@@ -1,10 +1,10 @@
-import { mkdtemp, readFile, rm, writeFile, mkdir } from "node:fs/promises";
+import { mkdtemp, readFile, rm, utimes, writeFile, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { expandBundleBaselines, recordRunDuration } from "../electron/application-finalize";
 import { extractJobDescription, fetchJobDescription, htmlToText, suggestJobId } from "../electron/jd-fetch";
-import { stageFetchedJobDescription } from "../electron/evidence-snapshot";
+import { stageFetchedJobDescription, writeRunTiming } from "../electron/evidence-snapshot";
 import type { ApplicationBundle, ApplicationContext, EvidenceSnapshot } from "../src/shared/schemas";
 
 const temps: string[] = [];
@@ -141,6 +141,26 @@ describe("run timing", () => {
     await writeFile(join(state, "run_timing.json"), JSON.stringify({ startedAt: "2026-10-24T10:00:00.000Z", snapshotAt: "2026-10-24T10:00:05.000Z" }));
     expect(await recordRunDuration(workspace, "job-1", new Date("2026-10-24T10:00:52.000Z"))).toBe(52);
     expect(JSON.parse(await readFile(join(state, "run_timing.json"), "utf8")).durationSeconds).toBe(52);
+  });
+
+  it("starts the clock when the draft starts, never at an old posting's date (#458)", async () => {
+    const workspace = await temp();
+    const job = join(workspace, "jobs", "job-old");
+    await mkdir(job, { recursive: true });
+    await writeFile(join(job, "original_jd.md"), "# Old posting");
+    await utimes(join(job, "original_jd.md"), new Date("2026-08-08T00:00:00Z"), new Date("2026-08-08T00:00:00Z"));
+    const now = new Date();
+    await writeRunTiming(workspace, "job-old", "2026-08-08T00:00:00.000Z", now);
+    const timing = JSON.parse(await readFile(join(job, ".sensei", "run_timing.json"), "utf8"));
+    expect(timing).toMatchObject({ startedAt: now.toISOString(), fetchedAt: "2026-08-08T00:00:00.000Z" });
+    expect(await recordRunDuration(workspace, "job-old", new Date(now.getTime() + 90_000))).toBe(90);
+    // A posting Agy loaded a minute ago: the run started then.
+    await mkdir(join(workspace, ".sensei"), { recursive: true });
+    await writeFile(join(workspace, ".sensei", "fetched_jd.md"), "# Posting");
+    const loaded = new Date(Date.now() - 60_000);
+    await utimes(join(workspace, ".sensei", "fetched_jd.md"), loaded, loaded);
+    await writeRunTiming(workspace, "job-old", null, new Date());
+    expect(Math.abs(Date.parse(JSON.parse(await readFile(join(job, ".sensei", "run_timing.json"), "utf8")).startedAt) - loaded.getTime())).toBeLessThan(1500);
   });
 });
 
