@@ -1,6 +1,6 @@
 // The answer bank (#162): written application answers the candidate used (copied or edited), saved with their question
-// in `profile/answer_bank.json`. A matching question on a later job starts from the saved answer: a general one is used
-// as it is, a why-us one goes to Agy to rewrite for the new company. Owner of the save and match rules.
+// in `profile/answer_bank.json`. A matching question on a later job starts from the saved answer: a factual one is used
+// as it is; any other goes to Agy as a starting point to rewrite for the new job (U173). Owner of the save and match rules.
 import type { QuestionKind } from "./schemas";
 import { bulletSimilarity } from "./resume-changes";
 
@@ -56,6 +56,14 @@ function contentWords(key: string): Set<string> {
   return new Set(key.split(" ").filter((word) => word && !FILLER.has(word)));
 }
 
+/** The words that carry a text's meaning (no filler, no company name), lowercased. */
+export function contentWordsOf(text: string, company: string | null = null): Set<string> {
+  return contentWords(questionKey(text, company));
+}
+
+/** A question too short to match on its words ("What was the problem?") matches only itself. */
+const MIN_MATCH_WORDS = 2;
+
 /** 1 for the same question; otherwise content words shared over the larger set. */
 export function questionSimilarity(a: string, b: string, companyA: string | null = null, companyB: string | null = null): number {
   const left = questionKey(a, companyA);
@@ -63,7 +71,7 @@ export function questionSimilarity(a: string, b: string, companyA: string | null
   if (left && left === right) return 1;
   const wordsA = contentWords(left);
   const wordsB = contentWords(right);
-  if (!wordsA.size || !wordsB.size) return 0;
+  if (wordsA.size < MIN_MATCH_WORDS || wordsB.size < MIN_MATCH_WORDS) return 0;
   let shared = 0;
   for (const word of wordsA) if (wordsB.has(word)) shared += 1;
   return shared / Math.max(wordsA.size, wordsB.size);
@@ -80,6 +88,11 @@ export function findSaved(bank: AnswerBank, label: string, company: string | nul
 }
 
 const WHY_US = /\bwhy\b.*\b(?:us|here|company|role|position|team|join|work|apply|applying|interested)\b|\b(?:excites?|draws?|attracts?|interests?|appeals?|motivates?)\b.*\babout\b|\bmission\b|\bour (?:values|product|customers)\b/;
+
+/** A saved answer that is a plain fact (tech stack, work setup): kind "other", no story, not why-us. Only these are pasted (U173). */
+export function isFactual(label: string, company: string | null, saved: SavedAnswer): boolean {
+  return saved.kind === "other" && !saved.storyIds.length && !isWhyUs(label, company, saved);
+}
 
 /** A why-us question: answered for each company, so a saved answer is rewritten by Agy, never pasted. */
 export function isWhyUs(label: string, company: string | null, saved?: SavedAnswer): boolean {

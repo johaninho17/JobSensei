@@ -2,7 +2,7 @@ import { chmod, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { QuestionAgent, buildQuestionPrompt, checkAnswers, headlessAgy, letterBody, parseAnswerReply, type AgyRunner } from "../electron/question-agent";
+import { QuestionAgent, answersInFirstSentence, buildQuestionPrompt, checkAnswers, headlessAgy, letterBody, parseAnswerReply, questionSets, type AgyRunner } from "../electron/question-agent";
 import type { ApplicationQuestion } from "../electron/application-questions";
 import type { EvidenceSnapshot } from "../src/shared/schemas";
 
@@ -38,7 +38,11 @@ describe("background question answers", () => {
     expect(prompt).toContain("context:work:imports: Fixed a stalled customer data import");
     expect(prompt).toContain("S1 · Fixed a stalled customer import");
     expect(prompt).toMatch(/## 1\. Decide, for each question[\s\S]*skip: it is logistics/);
-    expect(prompt).toMatch(/motivation \(why us[\s\S]*from the posting below/);
+    expect(prompt).toMatch(/## 0\. Answer the question\n- The first sentence answers the question/);
+    expect(prompt).toMatch(/experience \(.*general by default[^\n]*only when the question asks for an example/);
+    expect(prompt).toMatch(/motivation \(why us[^\n]*the company at a human level[^\n]*two or three things the candidate would bring[^\n]*No story or project/);
+    expect(prompt).toMatch(/Question sets:[^\n]*one story across the set[^\n]*`continues`/);
+    expect(prompt).toMatch(/Variety: outside a set, use a different story/);
     expect(prompt).toContain("Northstar helps small clinics keep patient records clean.");
     expect(prompt).not.toContain("First Name");
     expect(prompt).toContain("I fix data problems for customers.");
@@ -133,5 +137,74 @@ describe("background question answers", () => {
     await chmod(fake, 0o755);
     const reply = await headlessAgy({ task: "answers", agyPath: fake, agyHome: join(dir, "home"), cwd: dir })("prompt", { conversationId: null });
     expect(reply).toEqual({ response: "{\"answers\":[]}", conversationId: "c-9" });
+  });
+});
+
+// U173 (#460): answers answer the question, are general by default, keep a story inside its set, and keep why-us on the company.
+describe("answers that answer the question", () => {
+  const q = (id: string, label: string): ApplicationQuestion => ({ id, label, wordLimit: null, writeYourself: false, required: true });
+  const a = (id: string, kind: "experience" | "motivation" | "approach" | "other", text: string, storyIds: string[] = [], continues: string | null = null) => ({ id, decision: "answer" as const, kind, reason: null, text, notes: [], evidenceIds: ["context:work:a"], storyIds, continues });
+  const story = (id: string) => ({ id, title: id, themes: [], evidenceIds: ["context:work:a"], cues: [], framingLimit: "" });
+
+  // A fictional support engineer.
+  const support = { evidenceIds: new Set(["context:work:a"]), stories: [story("S1"), story("S2")], snapshot: null, postingTerms: ["Kubernetes", "Postgres", "Datadog"] };
+
+  it("puts the candidate's answer structure in the prompt", () => {
+    const prompt = buildQuestionPrompt({ company: "Harbor Cloud", title: "Support Engineer", questions: [q("q:1", "How do you handle an escalation?")], evidenceRows: [], styleRules: [], stories: [], phrases: ["\"get the customer unblocked first\""], structure: ["Point first, then one example."] });
+    expect(prompt).toMatch(/## How the candidate structures answers\n- Point first, then one example\./);
+    expect(prompt).toContain("get the customer unblocked first");
+  });
+
+  it("reads `continues` and groups a set from it", () => {
+    expect(parseAnswerReply(JSON.stringify({ answers: [{ id: "q:3", text: "x", continues: "q:2" }] }))[0]!.continues).toBe("q:2");
+    expect([...questionSets([{ id: "q:2" }, { id: "q:3", continues: "q:2" }, { id: "q:4", continues: "q:3" }, { id: "q:5" }])]).toEqual([["q:2", "q:2"], ["q:3", "q:2"], ["q:4", "q:2"], ["q:5", "q:5"]]);
+  });
+
+  it("lets a problem → what you did → outcome set share one story, and flags the same story outside the set", () => {
+    const questions = [q("q:1", "Tell us about a time a customer escalation went wrong."), q("q:2", "What did you do?"), q("q:3", "What was the outcome?"), q("q:4", "Describe a time you improved a support process.")];
+    const [first, second, third, fourth] = checkAnswers(questions, [
+      a("q:1", "experience", "A customer escalation went wrong when a release broke logins for a clinic group.", ["S1"]),
+      a("q:2", "experience", "I rolled the release back and stayed on the call with their admin.", ["S1"], "q:1"),
+      a("q:3", "experience", "Logins worked again the same afternoon.", ["S1"], "q:2"),
+      a("q:4", "experience", "I improved our support process by writing the escalation runbook the team still uses.", ["S1"]),
+    ], support);
+    for (const answer of [first, second, third]) expect(answer!.issues).toEqual([]);
+    expect(second!.continues).toBe("q:1");
+    expect(fourth!.issues).toContain("Uses the same story as q:1; pick another that fits.");
+  });
+
+  it("flags a story reused from an earlier run on the same job", () => {
+    const [answer] = checkAnswers([q("q:5", "Describe a time you improved a support process.")], [a("q:5", "experience", "I improved our support process with a shared runbook.", ["S2"])],
+      { ...support, others: [{ ...a("q:1", "experience", "Earlier.", ["S2"]), words: 1, issues: [] }] });
+    expect(answer!.issues).toContain("Uses the same story as q:1; pick another that fits.");
+  });
+
+  it("flags a why-us answer that tells a story or names the posting's tools, and passes one about the company and what they'd bring", () => {
+    const why = q("q:1", "Why do you want to join Harbor Cloud?");
+    const [storied] = checkAnswers([why], [a("q:1", "motivation", "I want to join Harbor Cloud because I once rebuilt a support queue for a clinic group.", ["S1"])], support);
+    const [technical] = checkAnswers([why], [a("q:1", "motivation", "I want to join because your Kubernetes and Postgres platform is impressive.")], support);
+    const [human] = checkAnswers([why], [a("q:1", "motivation", "I want to join a team that keeps small clinics online, because an outage there means patients wait. I'd bring calm escalations, clear write-ups, and a habit of fixing the cause.")], support);
+    const flag = "Talks about a project or their product details; say what draws you and what you'd bring.";
+    expect(storied!.issues).toContain(flag);
+    expect(technical!.issues).toContain(flag);
+    expect(human!.issues).toEqual([]);
+  });
+
+  // A fictional nurse.
+  const nurse = { evidenceIds: new Set(["context:work:a"]), stories: [story("S1")], snapshot: null };
+
+  it("flags a dated event when no example was asked for, but not when one was", () => {
+    const [general] = checkAnswers([q("q:1", "How do you handle a patient handover?")], [a("q:1", "approach", "I handle a handover by walking the next nurse through each patient at the bedside. In March 2023 I started a checklist for it.")], nurse);
+    expect(general!.issues).toContain("Tells a dated event; answer how you work instead.");
+    const [example] = checkAnswers([q("q:1", "Tell us about a time you caught a medication error.")], [a("q:1", "experience", "I caught a medication error in 2023 when a dose didn't match the chart, so I paused it and called the doctor.", ["S1"])], nurse);
+    expect(example!.issues).toEqual([]);
+  });
+
+  it("flags a first sentence that doesn't answer the question", () => {
+    expect(answersInFirstSentence("How do you prioritise patients on a busy shift?", "I prioritise by how unstable each patient is.")).toBe(true);
+    expect(answersInFirstSentence("How do you prioritise patients on a busy shift?", "Nursing has always been my calling. I sort by acuity.")).toBe(false);
+    expect(answersInFirstSentence("Why?", "Anything.")).toBe(true);
+    const [answer] = checkAnswers([q("q:1", "How do you prioritise patients on a busy shift?")], [a("q:1", "approach", "Nursing has always been my calling. I sort by acuity and check the sickest first.")], nurse);
+    expect(answer!.issues).toContain("Doesn't answer the question in its first sentence.");
   });
 });

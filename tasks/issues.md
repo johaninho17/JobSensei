@@ -14,14 +14,13 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 |---|---|---|---|
 | #417 | Finalize stops the run when a cover letter cites too little evidence for a career arc | FEAT-003 |  |
 | #439 | Recruiter Edition: Agy behavior and models in the recruiter's Settings | FEAT-010 |  |
+| #460 | Application answers answer the question, general by default | FEAT-003 |  |
 
 ## P2
 
 | # | Issue | Features | Blocked |
 |---|---|---|---|
 | #421 | A bold list item used as a section heading is read as a bullet | FEAT-013 |  |
-| #431 | The grounding check treats a year as an invented metric | FEAT-003 |  |
 | #444 | Recruiter Edition writes resumes only, no cover letters | FEAT-010 |  |
-| #452 | Pages keep their state when you leave and come back | FEAT-009 |  |
 
-7 open, 0 of them for later.
+6 open, 0 of them for later.
