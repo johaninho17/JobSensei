@@ -2,6 +2,7 @@
 // phrases they use in interviews; letters stay about the person, never the tools. Fictional candidate (Alex Morgan).
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { readBaseCoverLetter } from "../electron/base-cover-letter";
 import { createEvidenceSnapshot, buildCoverLetterBrief } from "../electron/evidence-snapshot";
@@ -97,9 +98,9 @@ describe("the letter's story brings its evidence (#466)", () => {
     const root = await workspace();
     await mkdir(join(root, "cover-letters"), { recursive: true });
     await writeFile(join(root, "cover-letters", "base_cover_letter.md"), LETTER);
-    // Thirty rows the posting reaches fill the job's list; the story's row is about something else.
+    // Sixty rows the posting reaches fill the job's list; the story's row is about something else.
     const header = "| Evidence ID | Year | Project | Explicit claim | Scope note | Source locator | Confidence | Public use |\n| --- | --- | --- | --- | --- | --- | --- | --- |";
-    const rows = Array.from({ length: 30 }, (_, index) => `| context:work:api-${index} | 2025 | Northstar Labs | Configured API integration ${index} for customer workflows. | Scope. | Notes | high | eligible |`);
+    const rows = Array.from({ length: 60 }, (_, index) => `| context:work:api-${index} | 2025 | Northstar Labs | Configured API integration ${index} for customer workflows. | Scope. | Notes | high | eligible |`);
     const story = "| context:work:garden | 2024 | Northstar Labs | Organized the volunteer rota for a community garden. | Scope. | Notes | high | eligible |";
     await writeFile(join(root, "context", "structured", "work.md"), `# Work\n\n- source_role: direct project notes\n- confidence: high\n\n${header}\n${[...rows, story].join("\n")}\n`);
     await buildContextManifest(root, { structuredPaths: ["context/structured/work.md"], broadPaths: [], careerPaths: [], jobPaths: [], jobIds: [] }, { baseResumePath: "resumes/base.md", secondaryResumePaths: [], linkedinProfilePath: null });
@@ -109,6 +110,10 @@ describe("the letter's story brings its evidence (#466)", () => {
     const ids = new Set(context.evidenceRows.map((row: { evidenceId: string }) => row.evidenceId));
     expect(context.coverLetterBrief.storyForThisJob?.evidenceIds).toEqual(["context:work:garden"]);
     expect(ids.has("context:work:garden")).toBe(true);
+    // The grounding check reads the snapshot's routing, so the story's row is routed too.
+    const raw = await readFile(join(root, "jobs", "sample-role", ".sensei", "evidence_snapshot.json"));
+    const snapshot = JSON.parse((raw[0] === 0x1f && raw[1] === 0x8b ? gunzipSync(raw) : raw).toString("utf8"));
+    expect(snapshot.applicationRouting.selectedEvidenceIds).toContain("context:work:garden");
   });
 });
 
