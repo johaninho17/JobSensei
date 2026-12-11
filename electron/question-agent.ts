@@ -207,8 +207,13 @@ export function questionSets(answers: Array<{ id: string; continues?: string | n
 /** A word with its ending taken off, so "draws" and "drawn" meet. */
 const stem = (word: string) => word.replace(/(?:ing|ed|es|s|ly)$/, "").slice(0, 5);
 
+/** A label that asks something: a question mark, or a question or prompt word. */
+const ASKS = /\?|\b(?:what|why|how|when|where|who|which|whose|describe|tell|explain|share|give|provide|list|walk|talk|outline|summari[sz]e|discuss|do you|are you|have you|would you|can you)\b/i;
+
 /** The first sentence shares at least one content word with the question (a question of one word or none isn't judged). */
 export function answersInFirstSentence(question: string, text: string, company: string | null = null): boolean {
+  // A question that is only a title ("Option B — Fast Leverage") asks nothing the first sentence could echo (#467).
+  if (!ASKS.test(question)) return true;
   const asked = [...contentWordsOf(question, company)].map(stem);
   if (asked.length < 2) return true;
   const first = new Set([...contentWordsOf(sentences(text)[0] ?? text, company)].map(stem));

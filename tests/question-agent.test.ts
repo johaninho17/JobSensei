@@ -204,6 +204,9 @@ describe("answers that answer the question", () => {
     expect(answersInFirstSentence("How do you prioritise patients on a busy shift?", "I prioritise by how unstable each patient is.")).toBe(true);
     expect(answersInFirstSentence("How do you prioritise patients on a busy shift?", "Nursing has always been my calling. I sort by acuity.")).toBe(false);
     expect(answersInFirstSentence("Why?", "Anything.")).toBe(true);
+    // A title, not a question, is never judged (#467).
+    expect(answersInFirstSentence("Option B — Fast Leverage", "I build speed by turning repeat fixes into guides.")).toBe(true);
+    expect(answersInFirstSentence("Provide any evidence of exceptional ability", "Nursing has always been my calling.")).toBe(false);
     const [answer] = checkAnswers([q("q:1", "How do you prioritise patients on a busy shift?")], [a("q:1", "approach", "Nursing has always been my calling. I sort by acuity and check the sickest first.")], nurse);
     expect(answer!.issues).toContain("Doesn't answer the question in its first sentence.");
   });

@@ -33,6 +33,9 @@ describe("which profile fact a question asks for", () => {
     ["Please select the country where you currently reside.", "location"],
     ["Are you legally authorized to work in the country where the job is located?", "workAuthorization"],
     ["Have you held a security clearance?", null],
+    // A contract question that mentions a start date is about the contract (#467).
+    ["Do you have any non-compete, garden leave, or restrictive covenant that could affect your start date?", null],
+    ["Are you bound by a non-solicitation agreement?", null],
   ])("%s → %s", (label, key) => expect(factFor(label)).toBe(key));
 });
 
@@ -140,5 +143,17 @@ describe("the background answerer uses the profile and never calls Agy for form 
     const next = await saveProfileFact(root, "noticePeriod", "Two weeks");
     expect(next.preferences.interview.noticePeriod).toBe("Two weeks");
     expect(next.preferences.applicationFacts.answers).not.toHaveProperty("noticePeriod");
+  });
+});
+
+describe("a location question asks for what the profile says (#467)", () => {
+  it("never answers a country-and-timezone question with a city alone", () => {
+    const answer = profileAnswer(q("What is your current country, city, and timezone?"), withFacts({ location: "Denver area" }));
+    expect(answer).toMatchObject({ decision: "skip", factKey: "location" });
+    expect(answer.reason).toContain("country and timezone");
+  });
+  it("answers it when the profile says all of it", () => {
+    expect(profileAnswer(q("What is your current country, city, and timezone?"), withFacts({ location: "Denver, Colorado, United States (Mountain Time)" }))).toMatchObject({ decision: "answer", text: "Denver, Colorado, United States (Mountain Time)" });
+    expect(profileAnswer(q("Where are you currently located?"), withFacts({ location: "Denver area" }))).toMatchObject({ decision: "answer", text: "Denver area" });
   });
 });
