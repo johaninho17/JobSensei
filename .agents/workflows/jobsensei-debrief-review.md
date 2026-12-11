@@ -7,7 +7,7 @@ description: Review one real interview debrief (a transcript or notes) and answe
 The app sends one recording the candidate saved after a real interview:
 - `file`: its file name (the company and the round are often in it).
 - `job`: company, title, round, the posting's must-haves and responsibilities, and the candidate's gaps; `null` when the recording names no job (review it the same way, against the role it shows).
-- `storyBank`: the candidate's stories: ID, title, themes, and cues.
+- `storyBank`: the candidate's whole story bank (sent with or without a job): ID, title, when, themes, cues, and what each shows.
 - `previousFocus`: what earlier reviews asked the candidate to work on (empty for a first review).
 - `transcript`: the file as saved. Speaker labels vary ("Speaker 1 00:04", "You:", "Unknown speaker:", "Me and recruiter:"); work out which voice is the candidate from what is said.
 
@@ -48,7 +48,18 @@ Help the candidate get better at real interviews. Be specific and short, and use
   - `quote`: their exact words from the file that show it, copied word for word.
   - Leave out anything the interviewer said, anything hypothetical ("I would..."), and anything vague.
 
-The app checks every proposal: a quote that isn't in the file word for word, a name or number the quote doesn't hold, a fact the career records already have, or one declined before is dropped. Accepted facts are filed into the career records by the answer-filing workflow.
+- `storyProposals` (`interview` and `notes` only): whole work stories the candidate told that `storyBank` doesn't already have. Up to 4. Skip a story the bank has (same situation), anything hypothetical, and anything an assistant wrote.
+  - `id`: `st-1`, `st-2`, ...
+  - `title`: a short title in plain words (under 8 words).
+  - `when`: roughly when it happened, as they said it ("spring 2025"); empty when they didn't say.
+  - `situation`: what was going on, in one sentence, with who described (never named).
+  - `did`: what the candidate did, in one or two sentences.
+  - `result`: how it ended, only if they said; null otherwise.
+  - `shows`: what it shows about how they work, in one line ("I fix the cause, not the ticket").
+  - `themes`: up to 4 (ownership, hard customer, ambiguity, fast learning, mistake and recovery, across teams, depth, bridging a gap).
+  - `quotes`: 1–4 of their exact sentences that tell it, copied word for word. Every name or number in `situation`, `did`, and `result` must be in a quote.
+
+The app checks every proposal: a quote that isn't in the file word for word, a name or number the quote doesn't hold, a fact the career records already have, a story the story bank already has, or one declined before is dropped. Accepted facts are filed into the career records by the answer-filing workflow; accepted stories join the story bank with the next ID.
 
 ## Command Firewall
 

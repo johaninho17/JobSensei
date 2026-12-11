@@ -106,7 +106,7 @@ The detailed rules live in `.agents/skills/jobsensei-interview-pipeline/SKILL.md
 
 ### Your story bank and interview voice
 
-- `profile/story_bank.md`: 6–8 true stories, built once and edited by you. Every round picks from it.
+- `profile/story_bank.md`: your true stories. It grows from your interviews: each recording's review proposes stories you told, and Add to story bank writes one with the next ID (Undo takes it out). You can edit it too. Every round and written answer picks from all of it, with a line saying which stories recent applications used.
 - `profile/interview_voice.md`: the words you naturally use, how you structure answers, and 3–5 delivery fixes with a then → aim tracker. Prep opens with your fixes; practice mocks score each answer against them.
 - Import recorded interviews (Granola, Otter, notes) with the interview-review workflow. It drafts question patterns, voice notes, story proposals, and logistics; you confirm before anything is saved.
 - Transcripts are performance records. A work story you told becomes career evidence only after you confirm it into `context/structured/interview-stories.md`; then resumes, letters, and interviews can use it.

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { evidenceProposalsSchema, evidenceItemSchema, reviewAnswerSchema, reviewLabel, reviewLine, reviewOverallSchema, reviewText } from "./mock-review";
+import { evidenceProposalsSchema, evidenceItemSchema, reviewAnswerSchema, reviewLabel, reviewLine, reviewOverallSchema, reviewText, storyItemSchema, storyProposalsSchema } from "./mock-review";
 
 /**
  * Agy's review of one real interview debrief (#288, decision U134), in the same shape as a mock review so the app shows
@@ -20,6 +20,8 @@ export const debriefReviewReplySchema = z.object({
   /** The overall read; an unusable one (no fixes) becomes null instead of failing the review. */
   overall: z.unknown().transform((value) => { const parsed = reviewOverallSchema.safeParse(value); return parsed.success ? parsed.data : null; }),
   evidenceProposals: evidenceProposalsSchema,
+  /** Whole stories for the story bank (U174). */
+  storyProposals: storyProposalsSchema,
 });
 export type DebriefReviewReply = z.infer<typeof debriefReviewReplySchema>;
 
@@ -36,14 +38,16 @@ export const debriefReviewSchema = z.object({
   answers: z.array(debriefAnswerSchema),
   overall: reviewOverallSchema.nullable(),
   evidence: z.array(evidenceItemSchema).default([]),
+  /** Story proposals that passed the checks, each open, added to the story bank, or declined (U174). */
+  stories: z.array(storyItemSchema).default([]),
   dropped: z.array(z.object({ id: z.string(), reason: z.string() })).default([]),
 });
 export type DebriefReview = z.infer<typeof debriefReviewSchema>;
 
 /** What each kind may keep (I19 step 7: an assistant's answers are not the candidate's words). */
 export function settleDebriefReview(reply: DebriefReviewReply): DebriefReviewReply {
-  if (reply.kind === "not-interview") return { ...reply, answers: [], overall: null, evidenceProposals: [] };
-  if (reply.kind === "assistant-log") return { ...reply, answers: [], evidenceProposals: [] };
+  if (reply.kind === "not-interview") return { ...reply, answers: [], overall: null, evidenceProposals: [], storyProposals: [] };
+  if (reply.kind === "assistant-log") return { ...reply, answers: [], evidenceProposals: [], storyProposals: [] };
   if (reply.kind === "notes") return { ...reply, answers: [] };
   return reply;
 }
@@ -51,7 +55,7 @@ export function settleDebriefReview(reply: DebriefReviewReply): DebriefReviewRep
 /** The JSON schema handed to `agy -p`. */
 export const DEBRIEF_REVIEW_JSON_SCHEMA = JSON.stringify({
   type: "object",
-  required: ["kind", "kindReason", "answers", "overall", "evidenceProposals"],
+  required: ["kind", "kindReason", "answers", "overall", "evidenceProposals", "storyProposals"],
   properties: {
     kind: { type: "string", enum: [...DEBRIEF_KINDS] },
     kindReason: { type: "string" },
@@ -62,6 +66,9 @@ export const DEBRIEF_REVIEW_JSON_SCHEMA = JSON.stringify({
       bestStory: { type: ["string", "null"] }, missedKeywords: { type: "array", items: { type: "string" } }, delivery: { type: "string" } } } },
     overall: { type: ["object", "null"], properties: { verdict: { type: "string", enum: ["likely-pass", "borderline", "not-yet"] }, verdictReason: { type: "string" }, topFixes: { type: "array", items: { type: "string" } }, etiquette: { type: "array", items: { type: "string" } } } },
     evidenceProposals: { type: "array", items: { type: "object", required: ["id", "kind", "fact", "quote"], properties: { id: { type: "string" }, kind: { type: "string", enum: ["skill", "tool", "story", "outcome"] }, fact: { type: "string" }, quote: { type: "string" } } } },
+    storyProposals: { type: "array", items: { type: "object", required: ["id", "title", "when", "situation", "did", "result", "shows", "themes", "quotes"], properties: {
+      id: { type: "string" }, title: { type: "string" }, when: { type: "string" }, situation: { type: "string" }, did: { type: "string" }, result: { type: ["string", "null"] },
+      shows: { type: "string" }, themes: { type: "array", items: { type: "string" } }, quotes: { type: "array", items: { type: "string" } } } } },
   },
 });
 

@@ -542,7 +542,7 @@ export function SettingsModal({
               {FEATURES.mockInterview && <GeminiKeySetting />}
               <div className="settings-group">
                 <h3 className="settings-group-title" id="settings-story-bank">Story bank <InfoTip label="About story bank"><p>
-                  6–8 true stories every interview round picks from. Agy builds it the first time you prepare an interview; you edit the file directly.
+                  Your true stories, picked from for every interview round and written answer. It grows from your interview reviews (Add to story bank); you can also edit the file directly.
                 </p></InfoTip></h3>
                 
                 {preview?.storyBankPath ? (

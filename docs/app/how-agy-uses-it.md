@@ -40,7 +40,7 @@ Each requirement from the posting is rated against your records: met, close, lea
 ## Interview prep
 
 **When:** you ask for a round (Prepare … on the job or in the Agy panel).
-**Agy reads:** the posting, your evidence (fresh if your records changed since the application), your story bank, interview voice, role memory, and earlier rounds.
+**Agy reads:** the posting, your evidence (fresh if your records changed since the application), your whole story bank (with which stories your recent applications used), interview voice, role memory, and earlier rounds.
 **It writes:** a question bank and prep notes. About half the questions are the common ones; the rest are harder ones built from the posting's own work: one specific example under constraints, a depth question on the hardest requirement, a failure scenario, a customer problem you turned into a change. Each experience answer opens with what happened and ends with how it turned out; a story map shows which story answers which kind of question.
 **What helps most:** a story bank where each story says what happened, roughly when, and how it ended; recordings of real or practice interviews.
 <!-- /feature -->
@@ -88,6 +88,7 @@ These run without the Agy panel open, and keep going when you switch pages. The 
 <!-- /feature -->
 <!-- feature:contentRefresh -->
 | Interview content update | Only when you press Update from new recordings | Yes |
+| Interview recording reviews | New recordings on their own; older ones only when you press Review or Review all not-yet-reviewed recordings, one at a time and never during a draft. Each review proposes facts and whole stories; Add to story bank writes a story with the next ID | Yes, one call per recording |
 <!-- /feature -->
 <!-- feature:interviews -->
 | Interview prep | Only when you ask for a round | Yes |

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { MockSession } from "./mock-interview";
+import type { Story } from "./story-bank";
 
 /**
  * Agy's review of one mock interview (#258, decision U125). Agy answers in this fixed JSON (rules for Agy:
@@ -15,7 +16,7 @@ const text = z.string().transform((value) => value.replace(/\s+/g, " ").trim());
 const line = text.transform((value) => value.slice(0, 400)).pipe(z.string().min(1));
 const lines = (limit: number) => z.array(text).transform((items) => items.filter(Boolean).map((item) => item.slice(0, 400)).slice(0, limit));
 const score = z.coerce.number().transform((value) => Math.min(5, Math.max(1, Math.round(Number.isFinite(value) ? value : 3))));
-const storyId = z.unknown().transform((value) => (typeof value === "string" && /^S\d{1,2}$/i.test(value.trim()) ? value.trim().toUpperCase() : null));
+const storyId = z.unknown().transform((value) => (typeof value === "string" && /^S\d+$/i.test(value.trim()) ? value.trim().toUpperCase() : null));
 const label = <T extends readonly [string, ...string[]]>(values: T, fallback: T[number]) =>
   z.unknown().transform((value): T[number] => {
     const key = String(value ?? "").toLowerCase().trim().replace(/[\s_]+/g, "-");
@@ -34,7 +35,7 @@ export const reviewAnswerSchema = z.object({
   didntSay: lines(3).default([]),
   /** How to open the answer next time: a cue, not a script. */
   nextTime: line,
-  /** The story-bank ID (S1–S99) that fits this question best, or null when none fits. */
+  /** The story-bank ID (S1, S2, …) that fits this question best, or null when none fits. */
   bestStory: storyId.default(null),
   /** Must-have terms from the posting the answer could have named and didn't. */
   missedKeywords: lines(6).default([]),
@@ -50,6 +51,30 @@ export const reviewOverallSchema = z.object({
 });
 export const evidenceProposalsSchema = z.array(z.object({ id: z.string().min(1).transform((value) => value.slice(0, 20)), kind: label(["skill", "tool", "story", "outcome"] as const, "skill"), fact: line, quote: line })).transform((items) => items.slice(0, 8)).default([]);
 export { label as reviewLabel, line as reviewLine, text as reviewText };
+
+/**
+ * A whole story the candidate told (U174), proposed for the story bank: what happened, what they did, how it ended (null
+ * when they didn't say), what it shows about how they work, and their exact words. Up to 4 per recording.
+ */
+export const storyProposalSchema = z.object({
+  id: z.string().min(1).transform((value) => value.slice(0, 20)),
+  title: line.transform((value) => value.slice(0, 80)),
+  when: text.default(""),
+  situation: line,
+  did: line,
+  result: z.unknown().transform((value) => (typeof value === "string" && value.replace(/\s+/g, " ").trim() ? value.replace(/\s+/g, " ").trim().slice(0, 400) : null)),
+  shows: line,
+  themes: lines(4).default([]),
+  quotes: lines(4).pipe(z.array(z.string()).min(1)),
+});
+export type StoryProposal = z.infer<typeof storyProposalSchema>;
+export const storyProposalsSchema = z.array(z.unknown()).transform((items) => items.flatMap((item) => { const parsed = storyProposalSchema.safeParse(item); return parsed.success ? [parsed.data] : []; }).slice(0, 4)).default([]);
+export const storyItemSchema = storyProposalSchema.extend({
+  status: z.enum(["open", "accepted", "declined"]).default("open"),
+  /** The story-bank ID it was added as. */
+  addedAs: z.string().nullable().default(null),
+});
+export type StoryItem = z.infer<typeof storyItemSchema>;
 
 export const mockReviewReplySchema = z.object({
   answers: z.array(reviewAnswerSchema).transform((answers) => answers.slice(0, 12)),
@@ -151,6 +176,37 @@ export function checkEvidence(proposals: MockReviewReply["evidenceProposals"], i
     const covered = rows.some((row) => terms.length ? terms.every((term) => row.includes(term)) : [...words].filter((word) => row.includes(word)).length >= Math.max(3, words.size * 0.7));
     if (covered) { drop("your career records already have this"); continue; }
     if (kept.some((other) => declineKey(other.fact) === declineKey(proposal.fact))) { drop("same as another proposal"); continue; }
+    kept.push(proposal);
+  }
+  return { kept, dropped };
+}
+
+/** How alike two stories are: shared words of their title and what happened, over all their words. */
+function storyLikeness(proposal: Pick<StoryProposal, "title" | "situation">, story: Pick<Story, "title" | "cues">): number {
+  return questionSimilarity(`${proposal.title} ${proposal.situation}`, `${story.title} ${story.cues[0] ?? ""}`);
+}
+/** Two stories this alike are the same story. */
+export const SAME_STORY_AT = 0.5;
+export const storyDeclineKey = (title: string) => `story ${declineKey(title)}`;
+
+/**
+ * The checks a story proposal must pass (U174): every quote is in the file word for word; what happened, what they did,
+ * and the result name nothing the quotes don't (T1); a story the bank already has (same title, or as alike as
+ * SAME_STORY_AT), one declined before, or a repeat of another proposal is dropped.
+ */
+export function checkStories(proposals: StoryProposal[], input: { candidateText: string; stories: Array<Pick<Story, "title" | "cues">>; declined: Set<string> }) {
+  const said = normal(input.candidateText);
+  const kept: StoryProposal[] = [];
+  const dropped: Array<{ id: string; reason: string }> = [];
+  for (const proposal of proposals) {
+    const drop = (reason: string) => dropped.push({ id: proposal.id, reason });
+    if (proposal.quotes.some((quote) => !said.includes(normal(quote)))) { drop("a quote isn't in the file word for word"); continue; }
+    const quotes = normal(proposal.quotes.join(" "));
+    const invented = namedTerms([proposal.situation, proposal.did, proposal.result ?? ""].join(" ")).find((term) => !quotes.includes(normal(term)));
+    if (invented) { drop(`"${invented}" isn't in the quotes`); continue; }
+    if (input.declined.has(storyDeclineKey(proposal.title))) { drop("declined before"); continue; }
+    if (input.stories.some((story) => normal(story.title) === normal(proposal.title) || storyLikeness(proposal, story) >= SAME_STORY_AT)) { drop("your story bank already has this story"); continue; }
+    if (kept.some((other) => storyLikeness(proposal, { title: other.title, cues: [other.situation] }) >= SAME_STORY_AT)) { drop("same as another proposal"); continue; }
     kept.push(proposal);
   }
   return { kept, dropped };

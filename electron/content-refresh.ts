@@ -159,7 +159,7 @@ export function contentItems(file: string, markdown: string): ContentItem[] {
     const heading = /^(#{2,4})\s+(.*)$/.exec(line);
     if (heading) {
       section = heading[2]!.trim();
-      const id = /^(S\d{1,2})\b/.exec(section)?.[1];
+      const id = /^(S\d+)\b/.exec(section)?.[1];
       story = id ? { file, section, key: id, text: line } : null;
       if (story) items.push(story);
       continue;
@@ -174,7 +174,7 @@ export function contentItems(file: string, markdown: string): ContentItem[] {
   return items;
 }
 const normal = (text: string) => text.toLowerCase().replace(/[`*_]/g, "").replace(/[^a-z0-9:.-]+/g, " ").trim();
-const ids = (text: string) => new Set(text.match(/\b(?:S\d{1,2}|context:[a-z0-9:._-]+|[a-z][a-z0-9-]*:[a-z0-9-]+:[a-z0-9.+-]+)\b/gi) ?? []);
+const ids = (text: string) => new Set(text.match(/\b(?:S\d+|context:[a-z0-9:._-]+|[a-z][a-z0-9-]*:[a-z0-9-]+:[a-z0-9.+-]+)\b/gi) ?? []);
 
 export type ChangeEntry = { file: string; kind: "added" | "upgraded" | "replaced" | "removed"; item: string; replacement?: string; why?: string; /** The recording the item came from (#17). */ from?: string };
 export type ContentReview = {
@@ -355,6 +355,17 @@ export async function undoUpdate(workspacePath: string): Promise<void> {
     await rm(workspaceFile(root, UPDATE_FILE), { force: true });
     await rm(workspaceFile(root, UPDATE_BRIEF_FILE), { force: true });
   });
+}
+
+/** Copies one content file into a new content backup before the app changes it (a story added from a review, U174). */
+export async function backupContentFile(workspacePath: string, file: string, now = new Date()): Promise<void> {
+  const root = assertInsideWorkspace(workspacePath, workspacePath);
+  const source = workspaceFile(root, file);
+  if (!(await stat(source).catch(() => null))?.isFile()) return;
+  const target = join(root, BACKUP_ROOT, now.toISOString().replace(/[:.]/g, "-"), file);
+  await mkdir(join(target, ".."), { recursive: true });
+  await copyFile(source, target);
+  await pruneBackups(root);
 }
 
 /** Marks recordings skipped (not interview recordings, or not worth importing); they stop showing as new. */

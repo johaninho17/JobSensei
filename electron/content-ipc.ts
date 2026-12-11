@@ -8,7 +8,7 @@ import { finishUpdate, markRecordingsSeen, readPendingUpdate, recordingsSeenAt, 
 import type { FeatureContext } from "./feature-context";
 import { DEBRIEF_REVIEW_JSON_SCHEMA, reviewableDebrief, type DebriefReview } from "../src/shared/debrief-review";
 import { SHORT_RECORDING_WORDS } from "../src/shared/recordings";
-import { autoReviewFrom, decideDebriefEvidence, readDebriefReview, reviewDebrief, reviewIsCurrent } from "./debrief-review";
+import { autoReviewFrom, decideAllDebrief, decideDebriefEvidence, decideDebriefStory, notYetReviewed, readDebriefReview, reviewDebrief, reviewIsCurrent, undoDebriefStory } from "./debrief-review";
 import { headlessAgy } from "./question-agent";
 import { draftRunning } from "./run-status";
 import { resolveAgyExecutable } from "./terminal";
@@ -20,6 +20,8 @@ export function registerContentIpc(ctx: FeatureContext): void {
   const queue: string[] = [];
   let reviewing: string | null = null;
   const failed = new Map<string, string>();
+  // The user-started catch-up (U174): the recordings it queued, and how many of them have finished.
+  let catchUp: { paths: Set<string>; done: number } | null = null;
   const enqueue = (path: string) => { if (reviewing !== path && !queue.includes(path)) { queue.push(path); failed.delete(path); changed(); void next(); } };
   const next = async (): Promise<void> => {
     if (reviewing || !queue.length) return;
@@ -38,6 +40,7 @@ export function registerContentIpc(ctx: FeatureContext): void {
       const reason = error instanceof Error ? error.message : String(error);
       failed.set(path, `The review didn't finish (${/print_timeout|didn't finish in time/i.test(reason) ? "Agy ran out of time" : /JSON|Unexpected token|invalid_type|ZodError|expected/i.test(reason) ? "Agy's reply wasn't in the review format" : reason.slice(0, 120)}). Try again.`);
     } finally {
+      if (catchUp?.paths.has(path)) catchUp.done += 1;
       reviewing = null;
       changed();
       void next();
@@ -66,6 +69,28 @@ export function registerContentIpc(ctx: FeatureContext): void {
     return out;
   });
   ipcMain.handle("content:review-debrief", async (_event, path: unknown) => { if (typeof path === "string") enqueue(path); });
+  // "Review all not-yet-reviewed recordings": only on the user's click (U169), one at a time on the same queue.
+  ipcMain.handle("content:review-all-debriefs", async () => {
+    const workspace = ctx.requireWorkspace();
+    const paths = (await notYetReviewed(workspace, await scanRecordings(workspace, Object.keys(await ctx.jobNames())), SHORT_RECORDING_WORDS)).filter((path) => path !== reviewing && !queue.includes(path));
+    if (!catchUp || catchUp.done >= catchUp.paths.size) catchUp = { paths: new Set(), done: 0 };
+    for (const path of paths) catchUp.paths.add(path);
+    for (const path of paths) enqueue(path);
+    return { queued: paths.length };
+  });
+  ipcMain.handle("content:catch-up", async () => catchUp && catchUp.paths.size ? { total: catchUp.paths.size, done: catchUp.done } : null);
+  ipcMain.handle("content:decide-debrief-story", async (_event, path: unknown, id: unknown, accept: unknown) => {
+    const result = await decideDebriefStory(ctx.requireWorkspace(), String(path), String(id), accept === true);
+    changed();
+    return result;
+  });
+  ipcMain.handle("content:undo-debrief-story", async (_event, path: unknown, id: unknown) => { await undoDebriefStory(ctx.requireWorkspace(), String(path), String(id)); changed(); });
+  ipcMain.handle("content:decide-debrief-all", async (_event, path: unknown, accept: unknown) => {
+    const result = await decideAllDebrief(ctx.requireWorkspace(), String(path), accept === true);
+    if (accept === true && result.facts) void import("./profile-questions-ipc.js").then((module) => module.requestAnswerFiling()).catch(() => undefined);
+    changed();
+    return result;
+  });
   ipcMain.handle("content:decide-debrief-evidence", async (_event, path: unknown, id: unknown, accept: unknown) => {
     const result = await decideDebriefEvidence(ctx.requireWorkspace(), String(path), String(id), accept === true);
     if (result.queued) void import("./profile-questions-ipc.js").then((module) => module.requestAnswerFiling()).catch(() => undefined);

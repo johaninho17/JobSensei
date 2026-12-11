@@ -14,7 +14,8 @@ export async function contentWaiting(workspace: string, jobIds: string[] = []): 
     allDebriefReviews(workspace).catch(() => []),
     readReviews(workspace).catch(() => []),
   ]);
-  const findings = [...debriefs, ...mocks].reduce((sum, review) => sum + review.evidence.filter((item) => item.status === "open").length, 0);
+  const findings = [...debriefs, ...mocks].reduce((sum, review) => sum + review.evidence.filter((item) => item.status === "open").length, 0)
+    + debriefs.reduce((sum, review) => sum + review.stories.filter((item) => item.status === "open").length, 0);
   const oldest = recordings.map((recording) => recording.addedAt).sort()[0] ?? null;
   return { recordings: recordings.length, careerFiles: files.length, findings, oldestRecording: oldest };
 }

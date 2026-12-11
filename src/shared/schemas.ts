@@ -1502,6 +1502,14 @@ export interface SenseiApi {
     debriefReviews(): Promise<Record<string, { review: import("./debrief-review").DebriefReview | null; state: "done" | "queued" | "reviewing" | "failed" | "none"; message: string | null }>>;
     reviewDebrief(path: string): Promise<void>;
     decideDebriefEvidence(path: string, id: string, accept: boolean): Promise<{ queued: boolean }>;
+    /** A story from a review: added to the story bank with the next S number, or declined (U174). */
+    decideDebriefStory(path: string, id: string, accept: boolean): Promise<{ storyId: string | null }>;
+    undoDebriefStory(path: string, id: string): Promise<void>;
+    /** Accept all / Decline all on one recording: its open facts and stories. */
+    decideDebriefAll(path: string, accept: boolean): Promise<{ facts: number; stories: number }>;
+    /** The user-started catch-up: queue every recording not yet reviewed; and how far it is. */
+    reviewAllDebriefs(): Promise<{ queued: number }>;
+    catchUp(): Promise<{ total: number; done: number } | null>;
     onDebriefReviewsChanged(callback: () => void): () => void;
     reviewUpdate(): Promise<ContentReviewInfo>;
     finishUpdate(keepOld: string[]): Promise<{ restored: number }>;
