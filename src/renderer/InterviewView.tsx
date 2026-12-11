@@ -9,6 +9,7 @@ import type { DebriefAnalysis, Prep, Research } from "../shared/interview-docs";
 import type { QuestionBank } from "../shared/question-bank";
 import { markdownHtml } from "./markdown";
 import { SubTabPanel, SubTabs } from "./SubTabs";
+import { useUiState, writeSession } from "./ui-state";
 import { MockInterviewView } from "./MockInterviewView";
 import { toast } from "./app-shared";
 import { cardScores, type MockReview } from "../shared/mock-review";
@@ -16,6 +17,8 @@ import { DebriefReviewBlock, useDebriefReviews, type DebriefReviewMap } from "./
 
 /** A round's tabs (#268): research is the job's, shown once from the header; files sit in a small menu. */
 type RoundView = "prep" | "research" | "questions" | "mock" | "debrief";
+/** A job's round tab, kept for the session (#452). Another page opens a tab by writing it before it opens the round. */
+export function openRoundView(jobId: string, view: RoundView): void { writeSession(`job:${jobId}:round-view`, view); }
 /** Question rail groups, in the order the bank lists them. */
 const RAIL_GROUPS: Array<{ kind: CardKind; label: string }> = [
   { kind: "question", label: "Questions" },
@@ -53,16 +56,16 @@ export function InterviewView({ job, overview, loading, initialRoundId, standalo
   /** New versions wait because a file was edited by hand (#113); bumped reload rereads the files. */
   const [pendingDocs, setPendingDocs] = useState<string[]>([]);
   const [reload, setReload] = useState(0);
-  // Another page can open a round on a given tab (the sidebar's Mock Interview opens "mock").
-  const [view, setView] = useState<RoundView>(() => { try { const wanted = window.sessionStorage.getItem("sensei-round-view"); window.sessionStorage.removeItem("sensei-round-view"); return wanted === "mock" || wanted === "debrief" || wanted === "prep" ? wanted : "questions"; } catch { return "questions"; } });
+  // Kept per job for the session; another page can open a round on a given tab (openRoundView).
+  const [view, setView] = useUiState<RoundView>(`job:${job.id}:round-view`, "questions");
   /** The same files as data (#307), when their Markdown is the app's own; the page draws these first. */
   const [data, setData] = useState<{ prep: Prep | null; research: Research | null; bank: QuestionBank | null; debrief: DebriefAnalysis | null }>({ prep: null, research: null, bank: null, debrief: null });
   /** This round's mock reviews (#269): each card shows its latest mock score. */
   const [roundReviews, setRoundReviews] = useState<Array<Pick<MockReview, "reviewedAt" | "answers">>>([]);
   const [weakFirst, setWeakFirst] = useState(false);
   const [practice, setPractice] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const [open, setOpen] = useState<Set<string>>(new Set());
+  const [query, setQuery] = useUiState(`round:${job.id}:${round?.id ?? ""}:query`, "");
+  const [open, setOpen] = useUiState<Set<string>>(`round:${job.id}:${round?.id ?? ""}:open`, () => new Set());
   const [liveIndex, setLiveIndex] = useState<number | null>(null);
   const listRef = useRef<HTMLOListElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -349,7 +352,7 @@ function LiveMode({ cards, index, stories, reminder, title, onIndex, onClose }: 
 
 /** After the real interview (#268): notes or a recording for this round, saved as a recording named for it. */
 function RoundDebrief({ job, round, debrief, onOpenFile }: { job: JobFolderSummary; round: InterviewRound; debrief: DebriefAnalysis | null; onOpenFile: (path: string) => void }) {
-  const [text, setText] = useState("");
+  const [text, setText] = useUiState(`round:${job.id}:${round.id}:debrief-text`, "");
   const [problem, setProblem] = useState("");
   const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason)).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
   async function addNotes() {

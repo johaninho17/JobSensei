@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { type TrackerStatus, type FileTreeNode, type JobFolderSummary } from "../shared/schemas";
 import { TRACKER_LABELS, readyToSend, statusLabel } from "../shared/tracker";
 import { FIT_GATE } from "../shared/fit-credit";
+import { readSaved, writeSaved } from "./ui-state";
 
 export const IS_MAC = /mac/i.test(navigator.platform);
 /** A request for the Agy panel; `task` picks the model it runs on (#110; defaults to the panel task). */
@@ -12,7 +13,7 @@ export const JOB_FAVORITES_KEY = "sensei-job-favorites";
 
 export function storedFavoriteJobIds(): Set<string> {
   try {
-    const parsed: unknown = JSON.parse(window.localStorage.getItem(JOB_FAVORITES_KEY) ?? "[]");
+    const parsed: unknown = JSON.parse(readSaved(JOB_FAVORITES_KEY) ?? "[]");
     return new Set(Array.isArray(parsed) ? parsed.filter((value): value is string => typeof value === "string") : []);
   } catch {
     return new Set();
@@ -23,7 +24,7 @@ const FAVORITES_EVENT = "sensei-favorites-changed";
 
 /** Saves the starred jobs (Jobs ☆) and tells the rest of the window, so the sidebar's Favorites list follows at once. */
 export function saveFavoriteJobIds(ids: Set<string>): void {
-  try { window.localStorage.setItem(JOB_FAVORITES_KEY, JSON.stringify([...ids])); } catch { /* storage unavailable */ }
+  writeSaved(JOB_FAVORITES_KEY, JSON.stringify([...ids]));
   window.dispatchEvent(new Event(FAVORITES_EVENT));
 }
 

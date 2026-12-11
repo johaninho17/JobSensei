@@ -8,6 +8,8 @@ import { computeLearnings, STAGE_LABELS } from "../shared/learnings";
 import { type JobAction } from "./job-actions";
 import { SubTabPanel, SubTabs } from "./SubTabs";
 import { Section } from "./Section";
+import { useUiState } from "./ui-state";
+import { openRoundView } from "./InterviewView";
 import { TunePanel } from "./TunePanel";
 import { interviewIsPast, nextInterviewStep } from "../shared/interview-progress";
 import { TrackerPill, displayJobName, messageOf, plural } from "./app-shared";
@@ -16,15 +18,17 @@ import { isArchived } from "../shared/tracker";
 import type { MockReview } from "../shared/mock-review";
 import { reviewTrend, type TrendInput } from "../shared/review-trend";
 
+/** The Interviews page subtab, kept for the session; other pages write it to open a subtab. */
+export const INTERVIEWS_VIEW_KEY = "interviews:view";
+type InterviewsView = "active" | "past" | "learned";
+
 export function InterviewsHome({ jobs, allJobs, unreadRecordings, onRecordingsChanged, onSendPrompt, onOpen, onOpenFile }: { jobs: JobFolderSummary[]; allJobs: JobFolderSummary[]; /** Recordings worth reading that Learn hasn't read (U134). */ unreadRecordings: number; onRecordingsChanged: () => void; onSendPrompt: (action: Pick<JobAction, "prompt" | "label">) => void; onOpen: (jobId: string, roundId?: string) => void; onOpenFile: (path: string) => void }) {
-  // Another page can ask for a subtab once (the Agy page opens Your content).
-  // Current processes, past ones, and what you've learned (#270). Another page can ask for "learned" (old "content").
-  const [view, setView] = useState<"active" | "past" | "learned">(() => {
-    try { const asked = window.sessionStorage.getItem("sensei-interviews-view"); window.sessionStorage.removeItem("sensei-interviews-view"); return asked === "content" || asked === "learned" ? "learned" : "active"; } catch { return "active"; }
-  });
+  // Current processes, past ones, and what you've learned (#270). Kept for the session (#452); another page opens a
+  // subtab by writing this key before it shows the page (the Agy page and the content notice open "learned").
+  const [view, setView] = useUiState<InterviewsView>(INTERVIEWS_VIEW_KEY, "active");
   // Current interviews without prep yet count too: they are processes with a first round to prepare.
   const processJobs = useMemo(() => [...jobs, ...allJobs.filter((job) => !jobs.some((other) => other.id === job.id) && effectiveStatus(job) === "interviewing" && !isArchived(job))], [jobs, allJobs]);
-  const [mockScores, setMockScores] = useState<Record<string, number[]>>({});
+  const [mockScores, setMockScores] = useUiState<Record<string, number[]>>("interviews:mock-scores", {});
   useEffect(() => {
     if (!FEATURES.mockInterview) return;
     const load = () => void Promise.all([window.sensei.mock.list(), window.sensei.mock.reviews()]).then(([mocks, reviews]) => {
@@ -35,7 +39,7 @@ export function InterviewsHome({ jobs, allJobs, unreadRecordings, onRecordingsCh
     load();
     return window.sensei.mock.onChanged(load);
   }, []);
-  const [overviews, setOverviews] = useState<Record<string, InterviewOverview | null>>({});
+  const [overviews, setOverviews] = useUiState<Record<string, InterviewOverview | null>>("interviews:overviews", {});
   useEffect(() => {
     let cancelled = false;
     void Promise.all(processJobs.map(async (job) => [job.id, await window.sensei.interviews.getOverview(job.id).catch(() => null)] as const))
@@ -54,7 +58,7 @@ export function InterviewsHome({ jobs, allJobs, unreadRecordings, onRecordingsCh
   /** The one thing to do next for a process: prepare its first round, practice the round, or debrief it. */
   const nextAction = (job: JobFolderSummary, round: (typeof rows)[number]["round"]) => {
     if (!round) return { label: "Prepare first round", run: () => onSendPrompt({ prompt: `Prepare ${job.company ?? displayJobName(job.name)} ${job.title ?? ""} recruiter interview (job: ${job.id})`.replace(/\s+/g, " "), label: "Prepare recruiter interview" }) };
-    const open = (tab: string) => () => { try { window.sessionStorage.setItem("sensei-round-view", tab); } catch { /* opens on Questions */ } onOpen(job.id, round.id); };
+    const open = (tab: "mock" | "debrief" | "prep" | "questions") => () => { openRoundView(job.id, tab); onOpen(job.id, round.id); };
     if (round.status === "completed") return { label: "Debrief", run: open("debrief") };
     if (FEATURES.mockInterview) return { label: "Mock interview", run: open("mock") };
     return { label: "Open prep", run: open("questions") };
@@ -284,10 +288,11 @@ function YourContent({ jobs, onSendPrompt, onChanged, onOpenFile }: { jobs: JobF
 
 /** Interviews → Your content → Add recordings (#16): pick the kind and the job, then Add files or drop them. */
 function RecordingAdder({ jobs, onAdded }: { jobs: JobFolderSummary[]; onAdded: (message: string) => void }) {
-  const [kind, setKind] = useState<RecordingKind>("interview");
-  const [jobId, setJobId] = useState("");
+  // A half-pasted debrief, its kind and job stay until it is added (#452).
+  const [kind, setKind] = useUiState<RecordingKind>("interviews:add-kind", "interview");
+  const [jobId, setJobId] = useUiState("interviews:add-job", "");
   const [over, setOver] = useState(false);
-  const [pasted, setPasted] = useState("");
+  const [pasted, setPasted] = useUiState("interviews:add-pasted", "");
   // Only jobs that are Interviewing can be linked (#248); a job already picked stays listed.
   const sorted = jobs.filter((job) => effectiveStatus(job) === "interviewing" || job.id === jobId).sort((a, b) => (a.company ?? a.name).localeCompare(b.company ?? b.name));
   async function add(paths?: string[]) {

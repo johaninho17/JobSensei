@@ -207,7 +207,7 @@ describe("Show less, reveal on demand: sidebar and saved messages (U89, #187)", 
   it("Favorites fold, remembered, and start folded past three", async () => {
     const app = await readFile("src/renderer/App.tsx", "utf8");
     expect(app).toContain("favoritesOpenPick ?? favoriteJobs.length <= 3");
-    expect(app).toContain('window.localStorage.setItem("sensei-side-favorites"');
+    expect(app).toContain('writeSaved("sensei-side-favorites"');
     expect(app).toContain('className="side-recent-toggle" aria-expanded={favoritesOpen}');
   });
 

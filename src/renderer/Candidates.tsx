@@ -11,6 +11,7 @@ import { PostingsView } from "./Postings";
 import { ReportsView } from "./Reports";
 import { daysAgo, reportText, shortlistText, type Proposal, type ReportRow } from "../shared/recruiter-insight";
 import { PageHead } from "./BentoPrimitives";
+import { leaveRequest, OPEN_JOB_REQUEST, readSaved, useUiState } from "./ui-state";
 
 const message = (caught: unknown) => (caught instanceof Error ? caught.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") : "Something went wrong.");
 
@@ -24,7 +25,7 @@ export function CandidateGate({ children }: { children: (state: CandidatesState)
   const [state, setState] = useState<CandidatesState | null>(null);
   const [error, setError] = useState<string | null>(null);
   // The main view sets the theme when it loads; this screen can show before it, so it applies the saved one too.
-  useEffect(() => { let saved: string | null = null; try { saved = window.localStorage.getItem("sensei-theme-v2"); } catch { saved = null; } document.documentElement.dataset.theme = saved === "dark" ? "dark" : "light"; }, []);
+  useEffect(() => { let saved: string | null = null; try { saved = readSaved("sensei-theme-v2"); } catch { saved = null; } document.documentElement.dataset.theme = saved === "dark" ? "dark" : "light"; }, []);
   useEffect(() => { void window.sensei.candidates.state().then(setState, (caught) => setError(message(caught))); }, []);
   const active = state?.candidates.find((candidate) => candidate.id === state.activeId) ?? null;
   useEffect(() => { document.title = active ? `${active.displayName} · ${EDITION.productName}` : EDITION.productName; }, [active?.displayName]);
@@ -97,12 +98,12 @@ function CandidatesHome({ state }: { state: CandidatesState }) {
   const [adding, setAdding] = useState(false);
   const [approving, setApproving] = useState<CandidateEntry | null>(null);
     const [error, setError] = useState<string | null>(null);
-  const [view, setView] = useState<"candidates" | "pipeline" | "postings" | "reports">("candidates");
+  const [view, setView] = useUiState<"candidates" | "pipeline" | "postings" | "reports">("candidates:view", "candidates");
   const [toast, setToast] = useState<string | null>(null);
   const listed = state.candidates.filter((candidate) => candidate.status !== "archived");
   const archived = state.candidates.filter((candidate) => candidate.status === "archived");
   const open = (id: string) => void window.sensei.candidates.switchTo(id).then(reloadForCandidate, (caught) => setError(message(caught)));
-  const openJob = (id: string, jobId: string) => { try { window.sessionStorage.setItem("sensei-open-job", jobId); } catch { /* storage unavailable */ } open(id); };
+  const openJob = (id: string, jobId: string) => { leaveRequest(OPEN_JOB_REQUEST, jobId); open(id); };
   return <main className="candidates-home" aria-labelledby="candidates-title">
     <header className="candidates-top">
       <span className="candidates-brand">{EDITION.productName}</span>

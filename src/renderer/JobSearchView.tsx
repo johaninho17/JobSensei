@@ -9,12 +9,14 @@ import {
   DEFAULT_JOB_SEARCH_SETTINGS, SEARCH_BOARDS, SEARCH_LEVELS, SKIPPED_BOARDS, WORK_SETUPS, DEFAULT_RANKING, effectiveFit, rankInbox, searchProgressText, shortDay, type RankingWeights,
   type InboxItem, type JobSearchSettings, type JobSearchState, type ScheduleInfo, type SearchRun, type SearchStatus, type WatchedSuggestion, areasFor } from "../shared/job-search";
 import { SubTabs } from "./SubTabs";
+import { oneOf, useUiState } from "./ui-state";
 import { Section } from "./Section";
 import { draftFound, foundError, foundRowId, saveFound } from "./found-actions";
 import { boardName, boardRef } from "../shared/boards";
 
 type Tab = "matches" | "drafting" | "saved" | "dismissed" | "settings" | "runs";
 type Sort = "fit" | "newest" | "company";
+const SORTS = ["fit", "newest", "company"] as const satisfies readonly Sort[];
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : /(?:ch|sh|s|x)$/.test(word) ? "es" : "s"}`;
 const capital = (text: string | null) => text ? text[0].toUpperCase() + text.slice(1) : null;
@@ -67,12 +69,13 @@ export function JobSearchView({ ranking = DEFAULT_RANKING, status, focusId, onQu
   onOpenJob: (jobId: string) => void;
   onToast: (message: string, undo?: () => void) => void;
 }) {
-  const [tab, setTab] = useState<Tab>("matches");
-  const [settings, setSettings] = useState<JobSearchSettings | null>(null);
-  const [state, setState] = useState<JobSearchState | null>(null);
+  // Tab and the last loaded search stay for the session, so a return visit shows them at once (#452).
+  const [tab, setTab] = useUiState<Tab>("search:tab", "matches");
+  const [settings, setSettings] = useUiState<JobSearchSettings | null>("search:settings", null);
+  const [state, setState] = useUiState<JobSearchState | null>("search:state", null);
   const running = status.running;
   const [error, setError] = useState("");
-  const [sort, setSort] = useState<Sort>("fit");
+  const [sort, setSort] = useUiState<Sort>("sensei-search-sort", "fit", { saved: oneOf(SORTS) });
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -361,9 +364,9 @@ const SOURCE_LABEL: Record<JobSearchSettings["watched"][number]["source"], strin
 
 /** Companies checked on every run through their public boards, free and without Agy. */
 function WatchedCompanies({ watched, onChange, autoWatch, onAutoWatch, watchFound, onWatchFound }: { watched: JobSearchSettings["watched"]; onChange: (watched: JobSearchSettings["watched"]) => void; autoWatch: boolean; onAutoWatch: (value: boolean) => void; watchFound: boolean; onWatchFound: (value: boolean) => void }) {
-  const [link, setLink] = useState("");
+  const [link, setLink] = useUiState("search:watch-link", "");
   const [problem, setProblem] = useState("");
-  const [filter, setFilter] = useState("");
+  const [filter, setFilter] = useUiState("search:watch-filter", "");
   const [suggestions, setSuggestions] = useState<WatchedSuggestion[] | null>(null);
   const has = (board: string, slug: string) => watched.some((company) => company.board === board && company.slug.toLowerCase() === slug.toLowerCase());
   function addLink() {

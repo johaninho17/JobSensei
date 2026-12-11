@@ -13,6 +13,7 @@ import { markdownHtml, sanitizeHtml } from "./markdown";
 import { PrepFocus, PrepPanels, QuestionList, ResearchPanels } from "./InterviewDocs";
 import { GeneralPrep } from "./GeneralPrep";
 import { SubTabPanel, SubTabs } from "./SubTabs";
+import { flag, useUiState } from "./ui-state";
 
 const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason)).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
 const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor((ms % 60_000) / 1000)).padStart(2, "0")}`;
@@ -35,12 +36,12 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
   const [instructions, setInstructions] = useState("");
   const [phase, setPhase] = useState<"setup" | "connecting" | "live" | "saving">("setup");
   /** The page's tabs (#358): Practice (a mock) and General prep (the interview bank, for any interview). */
-  const [tab, setTab] = useState<"practice" | "general">("practice");
+  const [tab, setTab] = useUiState<"practice" | "general">("mock:tab", "practice");
   const [turns, setTurns] = useState<MockTurn[]>([]);
   const [draft, setDraft] = useState("");
   /** The mic level (0–1), so you can see the app hears you; Gemini's words for you arrive only after you pause. */
   const [level, setLevel] = useState(0);
-  const [showCaptions, setShowCaptions] = useState(() => { try { return window.localStorage.getItem("sensei-mock-captions") !== "off"; } catch { return true; } });
+  const [showCaptions, setShowCaptions] = useUiState("sensei-mock-captions", true, { saved: flag("on", "off") });
   const [prepOpen, setPrepOpen] = useState(false);
   const [startedAt, setStartedAt] = useState(0);
   const [now, setNow] = useState(Date.now());
@@ -189,7 +190,7 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
         {phase === "live" && <span className="mock-mic" role="status" aria-live="polite"><span className="mock-mic-bar" aria-hidden="true"><span style={{ transform: `scaleX(${muted ? 0 : Math.max(0.04, level)})` }} /></span>{muted ? "Muted" : level > 0.08 ? "Hearing you" : "Listening…"}</span>}
         <span className="mock-timer" aria-label="Elapsed time">{phase === "live" ? clock(now - startedAt) : "Connecting…"}</span>
         <button className="btn-quiet btn-small" aria-pressed={muted} disabled={phase !== "live"} onClick={() => { setMuted(!muted); call.current?.setMuted(!muted); }}>{muted ? "Unmute" : "Mute"}</button>
-        <button className="btn-quiet btn-small" aria-pressed={showCaptions} onClick={() => { const next = !showCaptions; setShowCaptions(next); try { window.localStorage.setItem("sensei-mock-captions", next ? "on" : "off"); } catch { /* this session only */ } }}>{showCaptions ? "Hide captions" : "Captions"}</button>
+        <button className="btn-quiet btn-small" aria-pressed={showCaptions} onClick={() => setShowCaptions(!showCaptions)}>{showCaptions ? "Hide captions" : "Captions"}</button>
         {!general && <button className="btn-quiet btn-small" aria-pressed={prepOpen} onClick={() => setPrepOpen(!prepOpen)}>{prepOpen ? "Hide prep" : "Prep"}</button>}
         <button className="btn-quiet btn-small" onClick={() => call.current?.end()}>End</button>
       </div>
@@ -282,7 +283,7 @@ function MockPrepPanel({ jobId, roundId, onClose }: { jobId: string; roundId: st
   type DocData = Awaited<ReturnType<typeof window.sensei.interviews.docData>>;
   type Texts = { research: string | null; prep: string | null; questions: string | null };
   const [docs, setDocs] = useState<{ data: DocData | null; texts: Texts } | null>(null);
-  const [tab, setTab] = useState<"prep" | "research" | "questions">("prep");
+  const [tab, setTab] = useUiState<"prep" | "research" | "questions">("mock:prep-tab", "prep");
   useEffect(() => {
     setDocs(null);
     void Promise.all([

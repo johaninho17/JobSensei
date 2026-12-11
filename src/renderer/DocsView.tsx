@@ -8,6 +8,7 @@ import agyCommands from "../../docs/app/agy-commands.md?raw";
 import troubleshooting from "../../docs/app/troubleshooting.md?raw";
 import { DocArticle } from "./DocArticle";
 import { PageHead } from "./BentoPrimitives";
+import { readSaved, writeSaved } from "./ui-state";
 
 const PAGES = [
   { id: "start", label: "Start here", text: startHere },
@@ -19,7 +20,7 @@ const PAGES = [
 type DocsPage = (typeof PAGES)[number]["id"];
 
 const remembered = (): DocsPage => {
-  try { const value = window.localStorage.getItem("sensei-docs-tab"); return PAGES.some((page) => page.id === value) ? value as DocsPage : "start"; } catch { return "start"; }
+  try { const value = readSaved("sensei-docs-tab"); return PAGES.some((page) => page.id === value) ? value as DocsPage : "start"; } catch { return "start"; }
 };
 
 export function DocsView() {
@@ -28,6 +29,6 @@ export function DocsView() {
   return <section className="docs-home">
     <PageHead title="Docs" tip="How to get the best from JobSensei, and how Agy uses what you give it." />
     <DocArticle<DocsPage> key={tab} text={page.text} label="Docs pages" pages={PAGES} current={tab}
-      onPage={(next) => { setTab(next); try { window.localStorage.setItem("sensei-docs-tab", next); } catch { /* storage unavailable */ } }} />
+      onPage={(next) => { setTab(next); writeSaved("sensei-docs-tab", next); }} />
   </section>;
 }

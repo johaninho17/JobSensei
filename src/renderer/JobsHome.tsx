@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent 
 import { jobSettingsScore } from "../shared/agy-behavior";
 import { looksLikePastedPosting } from "../shared/paste-limits";
 import { askConfirm } from "./confirm";
+import { flag, oneOf, readSaved, useUiState, writeSaved } from "./ui-state";
 import { createPortal } from "react-dom";
 import { TRACKER_STATUSES, type JobQueue, type JobTrackerUpdate, type TrackerStatus, type JobFolderSummary } from "../shared/schemas";
 import { jobsToCsv } from "../shared/jobs-csv";
@@ -81,9 +82,11 @@ export function jobsTabsWithCounts(jobs: JobFolderSummary[]): Array<{ id: JobsTa
 }
 
 export function JobsHome({ jobs, onOrderChange, onOpenJob, onOpenJobView, onOpenEvaluation, onMoveToTrash, onUpdateTracker, onToast, statusGroup, onStatusGroup: setStatusGroup, queue, agyReady, onOpenAgy, onSaveQueue, onQueueJob, setup }: { onOrderChange?: (ids: string[]) => void; agyReady: boolean; onOpenAgy: () => void; onToast: (message: string, undo?: () => void) => void; statusGroup: string | null; onStatusGroup: (group: string | null) => void; queue: JobQueue; onSaveQueue: (queue: JobQueue) => void; onQueueJob: QueueJob; setup: React.ReactNode; jobs: JobFolderSummary[]; onOpenJob: (jobId: string) => void; onOpenJobView: (jobId: string, tab: JobWorkspaceTab, roundId?: string) => void; onOpenEvaluation: (jobId: string) => void; onMoveToTrash: (jobId: string) => void; onUpdateTracker: (jobId: string, update: JobTrackerUpdate, options?: { quiet?: boolean }) => Promise<void> }) {
-  const [query, setQuery] = useState("");
-  const [addOpen, setAddOpen] = useState(false);
-  const [filter, setFilter] = useState<JobsFilter>("all");
+  const [query, setQuery] = useUiState("jobs:query", "");
+  // Add jobs stays as the user left it, across pages and restarts (#452); it takes focus only when just opened.
+  const [addOpen, setAddOpen] = useUiState("sensei-jobs-add-open", false, { saved: flag() });
+  const [focusAdd, setFocusAdd] = useState(false);
+  const [filter, setFilter] = useUiState<JobsFilter>("jobs:filter", "all");
   const [exported, setExported] = useState("");
   const [closing, setClosing] = useState(false);
   const [healthOpen, setHealthOpen] = useState(false);
@@ -92,20 +95,11 @@ export function JobsHome({ jobs, onOrderChange, onOpenJob, onOpenJobView, onOpen
   const [anchor, setAnchor] = useState<string | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [favorites, setFavorites] = useState<Set<string>>(storedFavoriteJobIds);
-  const [facets, setFacets] = useState<JobFacets>(NO_FACETS);
+  const [facets, setFacets] = useUiState<JobFacets>("jobs:facets", NO_FACETS);
   const [views, setViews] = useState<JobView[]>(storedJobViews);
-  const [group, setGroup] = useState<Grouping>(() => { const stored = window.localStorage.getItem("sensei-jobs-group"); return GROUPINGS.includes(stored as Grouping) ? stored as Grouping : "none"; });
-  useEffect(() => { window.localStorage.setItem("sensei-jobs-group", group); }, [group]);
-  const [sort, setSort] = useState<"added" | "company" | "role" | "fit" | "settings">(() => {
-    const stored = window.localStorage.getItem("sensei-jobs-sort");
-    return ["added", "company", "role", "fit", "settings"].includes(stored ?? "") ? stored as "added" : "added";
-  });
-  const [view, setView] = useState<JobsView>(() => {
-    const stored = window.localStorage.getItem("sensei-jobs-view");
-    return stored === "list" ? "list" : "cards";
-  });
-  useEffect(() => { window.localStorage.setItem("sensei-jobs-view", view); }, [view]);
-  useEffect(() => { window.localStorage.setItem("sensei-jobs-sort", sort); }, [sort]);
+  const [group, setGroup] = useUiState<Grouping>("sensei-jobs-group", "none", { saved: oneOf(GROUPINGS) });
+  const [sort, setSort] = useUiState<"added" | "company" | "role" | "fit" | "settings">("sensei-jobs-sort", "added", { saved: oneOf(["added", "company", "role", "fit", "settings"] as const) });
+  const [view, setView] = useUiState<JobsView>("sensei-jobs-view", "cards", { saved: oneOf(["cards", "list"] as const) });
   useEffect(() => { saveFavoriteJobIds(favorites); }, [favorites]);
   function toggleFavorite(jobId: string) {
     setFavorites((current) => {
@@ -195,10 +189,10 @@ export function JobsHome({ jobs, onOrderChange, onOpenJob, onOpenJobView, onOpen
       : <div className="jobs-table-wrap"><table className="jobs-table"><thead><tr>{selecting && <th scope="col"><span className="sr-only">Selected</span></th>}<th scope="col">Role</th><th scope="col">Fit</th><th scope="col">Status</th><th scope="col">Interview</th><th scope="col">Next</th><th scope="col" className="col-added">Added</th><th scope="col"><span className="sr-only">Favorite and actions</span></th></tr></thead><tbody>{list.map((job) => <tr key={job.id} tabIndex={0} className={selected.has(job.id) ? "is-selected" : undefined} aria-selected={selecting ? selected.has(job.id) : undefined} onClick={(event) => { if (selecting || event.metaKey || event.ctrlKey) toggleSelected(job.id, event); else onOpenJob(job.id); }} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); if (selecting) toggleSelected(job.id, event); else onOpenJob(job.id); } }}>{selecting && <td><input type="checkbox" className="job-select" checked={selected.has(job.id)} aria-label={`Select ${job.company ?? displayJobName(job.name)}, ${job.title ?? "role"}`} onClick={(event) => event.stopPropagation()} onChange={(event) => toggleSelected(job.id, { shiftKey: (event.nativeEvent as globalThis.MouseEvent).shiftKey })} /></td>}<td className="jobs-role"><strong>{job.company ?? displayJobName(job.name)}</strong><span>{job.title ?? "Role not recorded"}</span></td><td><FitBadge rating={job.rating} gate={jobSettingsScore(job.settingsScore).behavior.fit.gate} /></td><td><TrackerPill status={effectiveStatus(job)} job={job} /></td><td>{job.interviewRoundLabel ? <button className="btn-link" onClick={(event) => { event.stopPropagation(); onOpenJobView(job.id, "interview"); }}>{job.interviewRoundLabel}</button> : <span className="muted">None</span>}</td><td><NextBadge job={job} /></td><td className="tabular muted col-added">{formatJobDate(job.createdAt)}</td><td><button className={`job-favorite ${favorites.has(job.id) ? "is-favorite" : ""}`} aria-pressed={favorites.has(job.id)} aria-label={`Favorite ${job.company ?? displayJobName(job.name)}, ${job.title ?? "role"}`} onClick={(event) => { event.stopPropagation(); toggleFavorite(job.id); }}>{favorites.has(job.id) ? "★" : "☆"}</button><JobMenuButton job={job} handlers={menuHandlers(job)} /></td></tr>)}</tbody></table></div>;
   return <section className="jobs-home">
     {/* Short page header (U79): title, the status view as a menu (also in the sidebar), one main action. */}
-    <PageHead title="Jobs" status={visibleJobs.length !== jobs.length ? `${visibleJobs.length} shown` : null} action={<button className="btn-primary" aria-expanded={addOpen} aria-controls="job-queue" onClick={() => setAddOpen((open) => !open)}>{addOpen ? "Close" : "Add jobs"}</button>}>
+    <PageHead title="Jobs" status={visibleJobs.length !== jobs.length ? `${visibleJobs.length} shown` : null} action={<button className="btn-primary" aria-expanded={addOpen} aria-controls="job-queue" onClick={() => { setFocusAdd(!addOpen); setAddOpen(!addOpen); }}>{addOpen ? "Close" : "Add jobs"}</button>}>
       <label className="jobs-status-pick"><span className="sr-only">Jobs by status</span><select value={tab} onChange={(event) => setStatusGroup(event.target.value)} aria-label="Jobs by status">{tabCounts.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.label} ({candidate.count})</option>)}</select></label>
     </PageHead>
-    <JobQueueBox open={addOpen} queue={queue} jobs={jobs} agyReady={agyReady} onOpenAgy={onOpenAgy} onSave={onSaveQueue} onQueueJob={onQueueJob} onOpenJob={onOpenJob} />
+    <JobQueueBox open={addOpen} focus={focusAdd} queue={queue} jobs={jobs} agyReady={agyReady} onOpenAgy={onOpenAgy} onSave={onSaveQueue} onQueueJob={onQueueJob} onOpenJob={onOpenJob} />
     {setup}
     <div className="jobs-view">
     <SavedViews views={views} current={{ tab, query, facets, group, sort }} onChange={(next) => { setViews(next); storeJobViews(next); }}
@@ -258,14 +252,14 @@ const SETUP_LINE_KEY = "sensei-setup-line-dismissed";
 export function SetupLine({ readiness, onOpen }: { readiness: Readiness | null; onOpen: () => void }) {
   // The "make your drafts better" line can be dismissed; it comes back when the missing steps change (U79). The
   // blocking line ("Finish setup") can't be dismissed.
-  const [dismissed, setDismissed] = useState(() => { try { return window.localStorage.getItem(SETUP_LINE_KEY) ?? ""; } catch { return ""; } });
+  const [dismissed, setDismissed] = useState(() => { try { return readSaved(SETUP_LINE_KEY) ?? ""; } catch { return ""; } });
   if (!readiness) return null;
   const missing = readiness.items.filter((item) => item.level === "recommended" && item.state === "missing");
   const recommended = missing.length;
   if (readiness.ready && !recommended) return null;
   const signature = missing.map((item) => item.id).join(",");
   if (readiness.ready && dismissed === signature) return null;
-  const dismiss = () => { setDismissed(signature); try { window.localStorage.setItem(SETUP_LINE_KEY, signature); } catch { /* the line just comes back next time */ } };
+  const dismiss = () => { setDismissed(signature); writeSaved(SETUP_LINE_KEY, signature); };
   return <section className={`setup-banner${readiness.ready ? "" : " is-blocking"}`} aria-labelledby="setup-banner-title">
     <strong id="setup-banner-title">{readiness.ready ? "Make your drafts better" : "Finish setup before adding jobs"}</strong>
     <span>{readiness.ready ? `${plural(recommended, "recommended step")} left: ${readiness.items.filter((item) => item.level === "recommended" && item.state === "missing").map((item) => item.title.charAt(0).toLowerCase() + item.title.slice(1)).slice(0, 3).join("; ")}${recommended > 3 ? ", …" : ""}.` : readiness.blocker}</span>
@@ -276,8 +270,8 @@ export function SetupLine({ readiness, onOpen }: { readiness: Readiness | null; 
 
 const QUEUE_LABEL: Record<JobQueue["items"][number]["status"], string> = { queued: "Waiting", running: "Running in Agy", done: "Done", needs_attention: "Needs attention" };
 
-function JobQueueBox({ open, queue, jobs, agyReady, onOpenAgy, onSave, onQueueJob, onOpenJob }: { open: boolean; queue: JobQueue; jobs: JobFolderSummary[]; agyReady: boolean; onOpenAgy: () => void; onSave: (queue: JobQueue) => void; onQueueJob: QueueJob; onOpenJob: (jobId: string) => void }) {
-  const [input, setInput] = useState("");
+function JobQueueBox({ open, focus, queue, jobs, agyReady, onOpenAgy, onSave, onQueueJob, onOpenJob }: { open: boolean; focus: boolean; queue: JobQueue; jobs: JobFolderSummary[]; agyReady: boolean; onOpenAgy: () => void; onSave: (queue: JobQueue) => void; onQueueJob: QueueJob; onOpenJob: (jobId: string) => void }) {
+  const [input, setInput] = useUiState("jobs:add-input", "");
   const [problem, setProblem] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const value = input.trim();
@@ -336,7 +330,7 @@ function JobQueueBox({ open, queue, jobs, agyReady, onOpenAgy, onSave, onQueueJo
   return <section id="job-queue" className="job-queue" aria-label="Add jobs">
     {open && <form className="add-job" onSubmit={add}>
       <label htmlFor="add-job-url">Add jobs</label>
-      <textarea id="add-job-url" autoFocus rows={!manyLinks && (isLink || !value) ? 1 : 4} value={input} onChange={(event) => { setInput(event.target.value); setProblem(null); }} placeholder="Paste a job link or description" aria-describedby="add-job-help" />
+      <textarea id="add-job-url" autoFocus={focus} rows={!manyLinks && (isLink || !value) ? 1 : 4} value={input} onChange={(event) => { setInput(event.target.value); setProblem(null); }} placeholder="Paste a job link or description" aria-describedby="add-job-help" />
       <button className="btn-primary" disabled={!valid}>Add to queue</button>
       <p id="add-job-help">{problem ?? (duplicate ? "That link is already in the queue." : manyLinks ? `${links.length} links: each is added in turn.` : value && !isLink && !looksLikePastedPosting(value) ? "Paste the whole job description, or just its link." : FEATURES.candidates ? <>Agy tailors one job at a time for the candidate it's for: it reads the posting, rates the fit, and drafts the resume (and a cover letter when turned on).</> : <>Agy runs one job at a time: it reads the posting, scores your fit, and drafts the resume and cover letter.</>)}</p>
       <label className="queue-auto"><input type="checkbox" checked={queue.autoRun} onChange={(event) => onSave({ ...queue, autoRun: event.target.checked })} /> Run automatically when Agy is free</label>

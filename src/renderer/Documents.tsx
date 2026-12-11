@@ -11,6 +11,7 @@ import { evaluationCategoryLabels, evaluationCredits, evaluationLabel, evaluatio
 import { parseQuestionBank, type QuestionEntry } from "./question-navigation";
 import { inferCodeLanguage, markdownHtml, sanitizeHtml } from "./markdown";
 import { formatBytes, messageOf, toast, useAnnounce } from "./app-shared";
+import { useUiState } from "./ui-state";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
@@ -51,7 +52,7 @@ export function DocumentView({ preview, isBaseResume, focusAnchor, onExported, o
 
 function ChallengePracticeDocument({ preview, practice, focusAnchor }: { preview: FilePreview; practice: ChallengePractice; focusAnchor?: string }) {
   const articleRef = useRef<HTMLElement>(null);
-  const [filter, setFilter] = useState<ChallengeFilter>("all");
+  const [filter, setFilter] = useUiState<ChallengeFilter>(`doc:${preview.relativePath}:filter`, "all");
   const [currentId, setCurrentId] = useState(practice.exercises[0]?.id ?? "");
   const [revealedHints, setRevealedHints] = useState<string[]>([]);
   const [solutionOpen, setSolutionOpen] = useState(false);
@@ -186,7 +187,7 @@ function MarkdownDocument({ preview, focusAnchor, exportHere, onExported, onDirt
   const [expectedModifiedAt, setExpectedModifiedAt] = useState(preview.modifiedAt);
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [message, setMessage] = useState("");
-  const [questionFilter, setQuestionFilter] = useState<QuestionFilter>("all");
+  const [questionFilter, setQuestionFilter] = useUiState<QuestionFilter>(`doc:${preview.relativePath}:question-filter`, "all");
   const [currentQuestionId, setCurrentQuestionId] = useState<string | null>(null);
   const [backButtonPosition, setBackButtonPosition] = useState<{ left: number; top: number } | null>(null);
   const editable = /^(jobs|debrief|resumes)\//.test(preview.relativePath);

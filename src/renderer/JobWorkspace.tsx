@@ -13,6 +13,7 @@ import { markdownHtml } from "./markdown";
 import { postingReading } from "../shared/posting-reading";
 import { InterviewView } from "./InterviewView";
 import { SubTabPanel, SubTabs, TabMenu } from "./SubTabs";
+import { readSession, useUiState, writeSession } from "./ui-state";
 import { ReviewPanel } from "./Review";
 import { sideBySideFits, useSideBySide } from "./side-by-side";
 import type { BulletChange, ResumeChanges } from "../shared/resume-changes";
@@ -25,8 +26,8 @@ import { answerSections } from "../shared/answer-bank";
 
 function TrackerPanel({ job, onUpdate }: { job: JobFolderSummary; onUpdate: (update: JobTrackerUpdate) => Promise<void> }) {
   const tracker = job.tracker;
-  const [notes, setNotes] = useState(tracker?.notes ?? "");
-  useEffect(() => { setNotes(tracker?.notes ?? ""); }, [job.id, tracker?.notes]);
+  // Unsaved notes stay for the session (#452); the key holds the saved text, so a save elsewhere starts over from it.
+  const [notes, setNotes] = useUiState(`job:${job.id}:notes:${tracker?.notes ?? ""}`, tracker?.notes ?? "");
   const history = [...(tracker?.history ?? [])].reverse().slice(0, 4);
   // One summary line that opens to edit (#223): the form is there when you need it, not always on screen.
   const applied = effectiveAppliedAt(job);
@@ -72,7 +73,8 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
   const firstAppView: ApplicationView = FEATURES.candidates ? "review" : "resume";
   /** Bumped after a Revert so the resume rereads its file. */
   const [docVersion, setDocVersion] = useState(0);
-  const [appView, setAppView] = useState<ApplicationView>(firstAppView);
+  // The open document is kept per job for the session (#452).
+  const [appView, setAppView] = useUiState<ApplicationView>(`job:${job.id}:app-view`, firstAppView);
   // What changed (#351): the tailored resume against the base resume; read again after a Revert or when opened.
   const [resumeChanges, setResumeChanges] = useState<ResumeChanges | null>(null);
   useEffect(() => {
@@ -81,9 +83,13 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     void window.sensei.jobs.resumeChanges(job.id).then((next) => { if (!cancelled) setResumeChanges(next); }).catch(() => { if (!cancelled) setResumeChanges(null); });
     return () => { cancelled = true; };
   }, [job.id, resumeMarkdown?.relativePath, docVersion, appView === "changes"]);
-  useEffect(() => { setAppView(firstAppView); }, [job.id]);
   // "Open evaluation" from the Jobs page opens the evaluation here, not its file (#329).
-  useEffect(() => { if (evaluationRequest?.jobId === job.id) setAppView("evaluation"); }, [evaluationRequest?.at, job.id]);
+  // A request to open the evaluation is acted on once, not again on every return to the page.
+  useEffect(() => {
+    if (evaluationRequest?.jobId !== job.id || readSession(`job:${job.id}:evaluation-request`) === evaluationRequest.at) return;
+    writeSession(`job:${job.id}:evaluation-request`, evaluationRequest.at);
+    setAppView("evaluation");
+  }, [evaluationRequest?.at, job.id]);
   function openChecks() { setAppView("checks"); onNavigate(job.id, "application"); }
   // The posting and the evaluation open inside the job page (Application tab), keeping the header and tabs (#21).
   function openAppView(view: ApplicationView) { setAppView(view); onNavigate(job.id, "application"); }
@@ -210,7 +216,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
       </div>
     </>}
     {FEATURES.interviews && activeTab === "interview" && <InterviewView job={job} overview={overview} loading={interviewLoading} initialRoundId={activeRoundId} onRoundChange={navigateRound} onOpenFile={(path) => onSelect(path)} onInsertPrompt={(text, label) => onInsertPrompt({ prompt: text, label })} />}
-    {activeTab === "files" && <FilesTab files={files} onSelect={onSelect} />}
+    {activeTab === "files" && <FilesTab jobId={job.id} files={files} onSelect={onSelect} />}
   </section>;
 }
 
@@ -298,7 +304,7 @@ function QuestionsPanel({ jobId }: { jobId: string }) {
   const [state, setState] = useState<QuestionsState | null>(null);
   const [running, setRunning] = useState(false);
   const [file, setFile] = useState<Map<string, string>>(new Map());
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useUiState(`job:${jobId}:question-draft`, "");
   const [problem, setProblem] = useState("");
   const [editing, setEditing] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
@@ -307,7 +313,7 @@ function QuestionsPanel({ jobId }: { jobId: string }) {
   const readFile = () => void window.sensei.files.preview(answersPath).then((preview) => setFile(answerSections(preview.content ?? ""))).catch(() => setFile(new Map()));
   useEffect(() => {
     let cancelled = false;
-    setState(null); setDraft(""); setProblem(""); setEditing(false);
+    setState(null); setProblem(""); setEditing(false); // the draft is kept per job (#452)
     setFile(new Map());
     void window.sensei.questions.get(jobId).then((result) => {
       if (cancelled) return;
@@ -408,12 +414,12 @@ function QuestionsPanel({ jobId }: { jobId: string }) {
 }
 
 /** A job's files in three groups: the application, interview prep, and everything else. */
-function FilesTab({ files, onSelect }: { files: FileTreeNode[]; onSelect: (path: string) => void }) {
-  const [view, setView] = useState<"application" | "interview" | "other">("application");
+function FilesTab({ jobId, files, onSelect }: { jobId: string; files: FileTreeNode[]; onSelect: (path: string) => void }) {
+  const [view, setView] = useUiState<"application" | "interview" | "other">(`job:${jobId}:files-view`, "application");
   const group = (file: FileTreeNode) => file.relativePath.includes("/interviews/") ? "interview" : /evaluation|resume|cover_letter|original_jd/i.test(file.name) ? "application" : "other";
   const shown = files.filter((file) => group(file) === view);
   // A file opens below the list, inside the job page; "Open full view" still opens the standalone document (#21).
-  const [openPath, setOpenPath] = useState<string | null>(null);
+  const [openPath, setOpenPath] = useUiState<string | null>(`job:${jobId}:files-open`, null);
   const open = openPath && files.some((file) => file.relativePath === openPath) ? openPath : null;
   return <>
     <SubTabs<"application" | "interview" | "other">

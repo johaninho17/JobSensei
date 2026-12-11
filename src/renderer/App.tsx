@@ -39,7 +39,8 @@ import { CSV_COLUMNS, JobsHome, SetupLine, jobsTabsWithCounts } from "./JobsHome
 import { ContextAdder, ContextHome, Onboarding, SetupHome } from "./SetupAndContext";
 import { DocumentView } from "./Documents";
 import { DocInline, JobWorkspaceDashboard } from "./JobWorkspace";
-import { InterviewsHome } from "./InterviewsHome";
+import { INTERVIEWS_VIEW_KEY, InterviewsHome } from "./InterviewsHome";
+import { leaveRequest, OPEN_JOB_REQUEST, readSaved, takeRequest, useScrollMemory, writeSaved, writeSession } from "./ui-state";
 import { MockInterviewView } from "./MockInterviewView";
 import { readSideBySide, setSideBySide } from "./side-by-side";
 import { UNNAMED_CLIENT } from "../shared/posting-company";
@@ -59,13 +60,20 @@ type WorkspaceLocation =
   | JobLocation
   | { kind: "document"; relativePath: string; jobId: string | null; anchor?: string; returnTo: JobLocation | PageLocation };
 
+/** One string per place the user can be, for what is remembered per place (scroll). */
+function locationKey(location: WorkspaceLocation): string {
+  if (location.kind === "job") return `job:${location.jobId}:${location.tab}:${location.roundId ?? ""}`;
+  if (location.kind === "document") return `document:${location.relativePath}`;
+  return location.kind;
+}
+
 function storedPanelNumber(key: string, fallback: number): number {
-  const value = Number(window.localStorage.getItem(key));
+  const value = Number(readSaved(key));
   return Number.isFinite(value) && value > 0 ? value : fallback;
 }
 
 function storedPanelOpen(key: string): boolean {
-  return window.localStorage.getItem(key) !== "closed";
+  return readSaved(key) !== "closed";
 }
 
 export function App() {
@@ -99,13 +107,13 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   const [applicationStatus, setApplicationStatus] = useState<ApplicationStatus | null>(null);
   const [applicationLoading, setApplicationLoading] = useState(false);
   const [editorDirty, setEditorDirty] = useState(false);
-  const [theme, setTheme] = useState<"dark" | "light">(() => window.localStorage.getItem("sensei-theme-v2") === "dark" ? "dark" : "light");
+  const [theme, setTheme] = useState<"dark" | "light">(() => readSaved("sensei-theme-v2") === "dark" ? "dark" : "light");
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [leftPanelWidth, setLeftPanelWidth] = useState(() => storedPanelNumber("sensei-left-panel-width", 236));
   const [rightPanelWidth, setRightPanelWidth] = useState(() => storedPanelNumber("sensei-right-panel-width", 430));
   const [leftPanelOpen, setLeftPanelOpen] = useState(() => storedPanelOpen("sensei-left-panel-state"));
   // The Recruiter Edition starts with the Agy chat hidden (it still runs); the queue and job pages show progress.
-  const [rightPanelOpen, setRightPanelOpen] = useState(() => FEATURES.candidates ? window.localStorage.getItem("sensei-right-panel-state") === "open" : storedPanelOpen("sensei-right-panel-state"));
+  const [rightPanelOpen, setRightPanelOpen] = useState(() => FEATURES.candidates ? readSaved("sensei-right-panel-state") === "open" : storedPanelOpen("sensei-right-panel-state"));
   const [searchOpen, setSearchOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [treeRevealPath, setTreeRevealPath] = useState<string | null>(null);
@@ -116,18 +124,18 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   const [jobsStatusGroup, setJobsStatusGroup] = useState<string | null>(null);
   // Jobs status views as sidebar sub-items (U79), open by default; remembered per computer.
   // Favorites fold like the Jobs views; a remembered choice wins, otherwise more than 3 starts folded (U89).
-  const [favoritesOpenPick, setFavoritesOpenPick] = useState<boolean | null>(() => { try { const value = window.localStorage.getItem("sensei-side-favorites"); return value === null ? null : value === "open"; } catch { return null; } });
-  const [sideJobsOpen, setSideJobsOpen] = useState(() => { try { return window.localStorage.getItem("sensei-side-jobs") !== "closed"; } catch { return true; } });
-  const [sideInterviewsOpen, setSideInterviewsOpen] = useState(() => { try { return window.localStorage.getItem("sensei-side-interviews") !== "closed"; } catch { return true; } });
-  const toggleSideInterviews = () => setSideInterviewsOpen((open) => { try { window.localStorage.setItem("sensei-side-interviews", open ? "closed" : "open"); } catch { /* stays for this session */ } return !open; });
+  const [favoritesOpenPick, setFavoritesOpenPick] = useState<boolean | null>(() => { try { const value = readSaved("sensei-side-favorites"); return value === null ? null : value === "open"; } catch { return null; } });
+  const [sideJobsOpen, setSideJobsOpen] = useState(() => { try { return readSaved("sensei-side-jobs") !== "closed"; } catch { return true; } });
+  const [sideInterviewsOpen, setSideInterviewsOpen] = useState(() => { try { return readSaved("sensei-side-interviews") !== "closed"; } catch { return true; } });
+  const toggleSideInterviews = () => setSideInterviewsOpen((open) => { writeSaved("sensei-side-interviews", open ? "closed" : "open"); return !open; });
   /** Interviews ▸ Mock Interview (#279): the mock page, where any current job and any round can be practiced. */
   const openMockInterview = () => void showPage("mock-home");
-  const toggleSideJobs = () => setSideJobsOpen((open) => { try { window.localStorage.setItem("sensei-side-jobs", open ? "closed" : "open"); } catch { /* stays for this session */ } return !open; });
+  const toggleSideJobs = () => setSideJobsOpen((open) => { writeSaved("sensei-side-jobs", open ? "closed" : "open"); return !open; });
   const [update, setUpdate] = useState<{ version: string; url: string } | null>(null);
-  const [notificationsOn, setNotificationsOn] = useState(() => { try { return window.localStorage.getItem("sensei-notifications") !== "off"; } catch { return true; } });
-  useEffect(() => { try { window.localStorage.setItem("sensei-notifications", notificationsOn ? "on" : "off"); } catch { /* storage unavailable */ } }, [notificationsOn]);
+  const [notificationsOn, setNotificationsOn] = useState(() => { try { return readSaved("sensei-notifications") !== "off"; } catch { return true; } });
+  useEffect(() => { writeSaved("sensei-notifications", notificationsOn ? "on" : "off"); }, [notificationsOn]);
   // The system-wide "add the copied job link" shortcut (issue #168): on by default, remembered per computer.
-  const [addJobShortcutOn, setAddJobShortcutOn] = useState(() => { try { return window.localStorage.getItem("sensei-add-job-shortcut") !== "off"; } catch { return true; } });
+  const [addJobShortcutOn, setAddJobShortcutOn] = useState(() => { try { return readSaved("sensei-add-job-shortcut") !== "off"; } catch { return true; } });
   /** True while a job from the shortcut is being added, so a question it needs (duplicate, company) says to open the app. */
   const shortcutAdding = useRef(false);
   const [jobQueue, setJobQueue] = useState<JobQueue>({ autoRun: true, items: [] });
@@ -160,10 +168,10 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
    */
   const [readiness, setReadiness] = useState<Readiness | null>(null);
   // The first-run flow is finished once (per computer); existing workspaces with jobs never see it.
-  const [onboardingDone, setOnboardingDone] = useState(() => { try { return window.localStorage.getItem("sensei-onboarding-done") === "1"; } catch { return false; } });
+  const [onboardingDone, setOnboardingDone] = useState(() => { try { return readSaved("sensei-onboarding-done") === "1"; } catch { return false; } });
   function finishOnboarding(destination: "jobs" | "context") {
     setOnboardingDone(true);
-    try { window.localStorage.setItem("sensei-onboarding-done", "1"); } catch { /* storage unavailable */ }
+    writeSaved("sensei-onboarding-done", "1");
     showPage(destination === "context" ? "context-home" : "jobs-home");
   }
   async function loadReadiness() { try { const next = await window.sensei.setup.readiness(); setReadiness(next); return next; } catch { return null; } }
@@ -456,12 +464,12 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     return () => { window.removeEventListener("dragenter", enter); window.removeEventListener("dragleave", leave); window.removeEventListener("dragover", over); window.removeEventListener("drop", reset, true); window.removeEventListener("dragend", reset); window.removeEventListener("drop", drop); window.removeEventListener("paste", paste); };
   }, []);
   // New career files since the user last reviewed Career context (first run: everything counts as seen).
-  const [knownContext, setKnownContext] = useState<string[] | null>(() => { try { const raw = window.localStorage.getItem("sensei-known-context"); return raw ? JSON.parse(raw) as string[] : null; } catch { return null; } });
+  const [knownContext, setKnownContext] = useState<string[] | null>(() => { try { const raw = readSaved("sensei-known-context"); return raw ? JSON.parse(raw) as string[] : null; } catch { return null; } });
   const contextFiles = filePaths(tree).filter((path) => path.startsWith("context/"));
   const newContextFiles = knownContext ? contextFiles.filter((path) => !knownContext.includes(path)) : [];
   function markContextReviewed() {
     setKnownContext(contextFiles);
-    try { window.localStorage.setItem("sensei-known-context", JSON.stringify(contextFiles)); } catch { /* storage unavailable */ }
+    writeSaved("sensei-known-context", JSON.stringify(contextFiles));
   }
   useEffect(() => { if (knownContext === null && contextFiles.length) markContextReviewed(); }, [knownContext === null, contextFiles.length]);
   const [storyBankPath, setStoryBankPath] = useState<string | null>(null);
@@ -488,12 +496,12 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   useEffect(() => { if (FEATURES.interviewProfile && workspace.status === "ready") void window.sensei.profile.preview().then((preview) => setStoryBankPath(preview.storyBankPath)).catch(() => undefined); }, [workspace.status, jobTree]);
   const [favoriteIds, setFavoriteIds] = useState<Set<string>>(storedFavoriteJobIds);
   useEffect(() => onFavoritesChanged(setFavoriteIds), []);
-  const [recentJobIds, setRecentJobIds] = useState<string[]>(() => { try { return JSON.parse(window.localStorage.getItem("sensei-recent-jobs") ?? "[]") as string[]; } catch { return []; } });
+  const [recentJobIds, setRecentJobIds] = useState<string[]>(() => { try { return JSON.parse(readSaved("sensei-recent-jobs") ?? "[]") as string[]; } catch { return []; } });
   useEffect(() => {
     if (!activeJobId) return;
     setRecentJobIds((current) => {
       const next = [activeJobId, ...current.filter((id) => id !== activeJobId)].slice(0, 8);
-      try { window.localStorage.setItem("sensei-recent-jobs", JSON.stringify(next)); } catch { /* storage unavailable */ }
+      writeSaved("sensei-recent-jobs", JSON.stringify(next));
       return next;
     });
   }, [activeJobId]);
@@ -503,13 +511,13 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    window.localStorage.setItem("sensei-theme", theme);
-    window.localStorage.setItem("sensei-theme-v2", theme);
+    writeSaved("sensei-theme", theme);
+    writeSaved("sensei-theme-v2", theme);
   }, [theme]);
-  useEffect(() => { window.localStorage.setItem("sensei-left-panel-width", String(leftPanelWidth)); }, [leftPanelWidth]);
-  useEffect(() => { window.localStorage.setItem("sensei-right-panel-width", String(rightPanelWidth)); }, [rightPanelWidth]);
-  useEffect(() => { window.localStorage.setItem("sensei-left-panel-state", leftPanelOpen ? "open" : "closed"); }, [leftPanelOpen]);
-  useEffect(() => { window.localStorage.setItem("sensei-right-panel-state", rightPanelOpen ? "open" : "closed"); }, [rightPanelOpen]);
+  useEffect(() => { writeSaved("sensei-left-panel-width", String(leftPanelWidth)); }, [leftPanelWidth]);
+  useEffect(() => { writeSaved("sensei-right-panel-width", String(rightPanelWidth)); }, [rightPanelWidth]);
+  useEffect(() => { writeSaved("sensei-left-panel-state", leftPanelOpen ? "open" : "closed"); }, [leftPanelOpen]);
+  useEffect(() => { writeSaved("sensei-right-panel-state", rightPanelOpen ? "open" : "closed"); }, [rightPanelOpen]);
   useEffect(() => {
     const toggleSearch = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
@@ -699,7 +707,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   useEffect(() => {
     if (!FEATURES.candidates || !jobs.length) return;
     let pending: string | null = null;
-    try { pending = window.sessionStorage.getItem("sensei-open-job"); window.sessionStorage.removeItem("sensei-open-job"); } catch { pending = null; }
+    pending = takeRequest(OPEN_JOB_REQUEST);
     if (pending && jobs.some((job) => job.id === pending)) openJob(pending);
   }, [jobs.length > 0]);
 
@@ -742,7 +750,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       return;
     }
     if (run.call === "open-conversations") return;
-    if (run.call === "open-recordings") { try { window.sessionStorage.setItem("sensei-interviews-view", "content"); } catch { /* opens on Active */ } showPage("interviews-home"); return; }
+    if (run.call === "open-recordings") { writeSession(INTERVIEWS_VIEW_KEY, "learned"); showPage("interviews-home"); return; }
     if (run.call === "open-job-search") { showPage("search-home"); return; }
     setError(null);
     void window.sensei.jobSearch.run(run.call === "search-watched" ? "watched" : "search").then(
@@ -879,7 +887,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   addFromShortcutRef.current = addFromShortcut;
   useEffect(() => window.sensei.queue.onAddJobShortcut((press) => void addFromShortcutRef.current(press.url)), []);
   useEffect(() => {
-    try { window.localStorage.setItem("sensei-add-job-shortcut", addJobShortcutOn ? "on" : "off"); } catch { /* storage unavailable */ }
+    writeSaved("sensei-add-job-shortcut", addJobShortcutOn ? "on" : "off");
     if (workspace.status !== "ready") return;
     void window.sensei.queue.setAddJobShortcut(addJobShortcutOn).then((state) => {
       if (state.enabled && !state.registered) showToast("Another app is using ⌥⇧⌘J (Ctrl Alt Shift J), so the add-job shortcut is off. Close that app and turn it on again from ⌘K.");
@@ -956,7 +964,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       await updateContext(nextCareerPaths, selectedJobFiles);
       const seen = [...new Set([...(knownContext ?? []), ...result.added])];
       setKnownContext(seen);
-      try { window.localStorage.setItem("sensei-known-context", JSON.stringify(seen)); } catch { /* storage unavailable */ }
+      writeSaved("sensei-known-context", JSON.stringify(seen));
       const copied = result.added.length - result.skipped.filter((item) => item.reason.startsWith("already added")).length;
       const skipped = result.skipped.filter((item) => !item.reason.startsWith("already added"));
       // New files are read into evidence rows to approve on Profile (U145); the check runs in the background.
@@ -1074,6 +1082,9 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     : "Open the local workspace to begin";
   const actionTargetJob = viewedJob ?? (activeJobs.length === 1 ? activeJobs[0] : null);
   const currentLocation = navigationHistory[navigationIndex] ?? { kind: "jobs-home" as const };
+  // Each page and job tab comes back scrolled where the user left it (#452).
+  const viewerRef = useRef<HTMLElement>(null);
+  useScrollMemory(locationKey(currentLocation), viewerRef);
   const jobActions = buildJobActions(
     actionTargetJob,
     actionTargetJob?.id === viewedJobId ? interviewOverview : null,
@@ -1195,7 +1206,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       </ul>
       {/* Favorites shows once something is starred (U82); the star itself says what it does. */}
       {!FEATURES.candidates && favoriteJobs.length > 0 && (() => { const favoritesOpen = favoritesOpenPick ?? favoriteJobs.length <= 3; return <section className="side-recent" aria-labelledby="side-recent-title">
-        <h2 id="side-recent-title"><button className="side-recent-toggle" aria-expanded={favoritesOpen} aria-controls="side-favorites" onClick={() => { const next = !favoritesOpen; setFavoritesOpenPick(next); try { window.localStorage.setItem("sensei-side-favorites", next ? "open" : "closed"); } catch { /* not remembered */ } }}>Favorites <span className="side-count">{favoriteJobs.length}</span><span aria-hidden="true">{favoritesOpen ? "▾" : "▸"}</span></button></h2>
+        <h2 id="side-recent-title"><button className="side-recent-toggle" aria-expanded={favoritesOpen} aria-controls="side-favorites" onClick={() => { const next = !favoritesOpen; setFavoritesOpenPick(next); writeSaved("sensei-side-favorites", next ? "open" : "closed"); }}>Favorites <span className="side-count">{favoriteJobs.length}</span><span aria-hidden="true">{favoritesOpen ? "▾" : "▸"}</span></button></h2>
         {favoritesOpen && <ul id="side-favorites">{favoriteJobs.map((job) => <li key={job.id}><button aria-current={activePage === "job" && viewedJobId === job.id ? "page" : undefined} title={`${job.company ?? displayJobName(job.name)}, ${job.title ?? "Role not recorded"}`} onClick={() => openJob(job.id)}><strong>{job.company ?? displayJobName(job.name)}</strong> <small>{job.title ?? "Role not recorded"}</small></button></li>)}</ul>}
       </section>; })()}
       <div className="side-foot">
@@ -1234,7 +1245,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
         onProfileUpdated={(updated) => setCandidateProfile(updated)}
         onSettingsUpdated={(updated) => setResumeSettings(updated)}
       />}
-      <section className="viewer-panel">
+      <section className="viewer-panel" ref={viewerRef}>
         {needsSetup ? FEATURES.candidates ? <CandidateResumeCard name={candidateProfile?.identity.fullName ?? null} problem={readiness?.items.find((item) => item.id === "resume")?.state === "problem" ? readiness.items.find((item) => item.id === "resume")!.detail : null} onChoose={async () => { await chooseResume("base"); await loadReadiness(); }} /> : <Onboarding workspace={workspace} profile={candidateProfile} readiness={readiness} onProfileCreated={async (profile) => { setCandidateProfile(profile); await refresh(); await loadReadiness(); }} onProfileSaved={(next) => { if (next) setCandidateProfile(next); }} onChooseBase={async () => { await chooseResume("base"); await loadReadiness(); }} onOpenAgy={() => setRightPanelOpen(true)} onRefresh={() => void loadReadiness()} onAction={runSetupAction} onFinish={finishOnboarding} /> : preview ? <>
           <div className="viewer-header"><div><h1>{preview.name}</h1>{preview.jobCompany && <p className="viewer-subtitle">{[preview.jobCompany, preview.jobTitle].filter(Boolean).join(", ")}</p>}</div><div className="viewer-header-actions"><span className={`label ${preview.canPreview ? "source" : "muted"}`}>{preview.fileType.toUpperCase()}</span><button className="btn-quiet" onClick={closeDocument}>Close</button></div></div>
           <DocumentView key={`${preview.relativePath}:${currentLocation.kind === "document" ? currentLocation.anchor ?? "" : ""}`} preview={preview} isBaseResume={preview.relativePath === baseResume} focusAnchor={currentLocation.kind === "document" ? currentLocation.anchor : undefined} onExported={() => void refresh()} onDirtyChange={setEditorDirty} onSaved={markdownSaved} />
@@ -1252,7 +1263,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
           : FEATURES.candidates && currentLocation.kind === "pipeline-home" ? <PipelineView activeId={candidates?.activeId ?? null} onToast={showToast} onOpenJob={(candidateId, jobId) => {
             if (candidateId === candidates?.activeId) { openJob(jobId); return; }
             // Another candidate's job: open that candidate (the window reloads), then the job.
-            try { window.sessionStorage.setItem("sensei-open-job", jobId); } catch { /* storage unavailable */ }
+            leaveRequest(OPEN_JOB_REQUEST, jobId);
             void window.sensei.candidates.switchTo(candidateId).then(() => window.location.reload(), (caught) => setError(messageOf(caught, "Couldn't open that candidate.")));
           }} onOpenCandidate={(candidateId) => {
             if (candidateId === candidates?.activeId) { showPage("jobs-home"); return; }
@@ -1282,7 +1293,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
             startView={currentLocation.kind === "setup-home" ? "setup" : null}
             onOpen={(path) => void selectFile(path)}
             notes={recruiterNotesBlock}
-            notice={<>{FEATURES.contentRefresh && <ContentNotice onOpenRecordings={() => { try { window.sessionStorage.setItem("sensei-interviews-view", "learned"); } catch { /* the page opens on its first tab */ } showPage("interviews-home"); }} />}{FEATURES.profileQuestions && <ProfileQuestions onToast={showToast} />}{FEATURES.dataAnalysis && <DataAnalysis onToast={showToast} />}{FEATURES.applicationQuestions && <SavedAnswers onToast={showToast} />}{FEATURES.newFilesNotice && newContextFiles.length > 0 && <section className="context-block new-files" aria-labelledby="new-files-title">
+            notice={<>{FEATURES.contentRefresh && <ContentNotice onOpenRecordings={() => { writeSession(INTERVIEWS_VIEW_KEY, "learned"); showPage("interviews-home"); }} />}{FEATURES.profileQuestions && <ProfileQuestions onToast={showToast} />}{FEATURES.dataAnalysis && <DataAnalysis onToast={showToast} />}{FEATURES.applicationQuestions && <SavedAnswers onToast={showToast} />}{FEATURES.newFilesNotice && newContextFiles.length > 0 && <section className="context-block new-files" aria-labelledby="new-files-title">
               <h2 id="new-files-title">New since you last looked</h2>
               <ul>{newContextFiles.map((path) => <li key={path}><button className="btn-link" onClick={() => void selectFile(path)}>{path.replace(/^context\//, "")}</button>{selectedCareerPaths.includes(path) ? <span className="doc-state is-ready">Used by Agy</span> : <span className="doc-state">Not used yet</span>}</li>)}</ul>
               <button className="btn-quiet" onClick={markContextReviewed}>Mark as reviewed</button>
@@ -1422,11 +1433,11 @@ function InterviewWorkspaceStandalone({ jobId, roundId }: { jobId: string; round
   const [preview, setPreview] = useState<FilePreview | null>(null);
   const [activeRoundId, setActiveRoundId] = useState(roundId);
   const [error, setError] = useState("");
-  const [theme, setTheme] = useState<"dark" | "light">(() => window.localStorage.getItem("sensei-theme-v2") === "dark" ? "dark" : "light");
+  const [theme, setTheme] = useState<"dark" | "light">(() => readSaved("sensei-theme-v2") === "dark" ? "dark" : "light");
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    window.localStorage.setItem("sensei-theme-v2", theme);
+    writeSaved("sensei-theme-v2", theme);
   }, [theme]);
 
   useEffect(() => {
