@@ -181,7 +181,6 @@ export const candidateProfileSchema = z.object({
       includeSummary: z.boolean().nullable().default(null),
       totalExperienceBullets: z.object({ min: z.number().int().min(1), max: z.number().int().min(1) }).default({ min: 10, max: 14 }),
       currentEmployerBullets: z.object({ min: z.number().int().min(1), max: z.number().int().min(1) }).default({ min: 6, max: 8 }),
-      skillsCategories: z.array(z.string()).default([]),
     }),
     coverLetter: z.object({
       storyGuidance: z.array(z.string()).default([]),
@@ -970,6 +969,8 @@ const applicationContextV2Schema = z.object({
       })).optional(),
     })),
     editableSkillCategories: z.array(z.string()),
+    /** Skills the posting asks for that the candidate's evidence shows and the base resume doesn't list (#454). */
+    skillsToAdd: z.array(z.object({ skill: z.string().min(1), evidenceIds: z.array(z.string().min(1)) })).default([]),
   }),
   footprint: resumeFootprintSchema,
   /** Older contexts: the posting's required items, rated in a Must-Have table. */

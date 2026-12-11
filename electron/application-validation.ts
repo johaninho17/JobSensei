@@ -1,4 +1,5 @@
 import { readFile, readdir, stat } from "node:fs/promises";
+import { missingSkills } from "./skills-inventory";
 import { singleInstanceBullets } from "./single-instance";
 import { STORY_LED_STYLES } from "../src/shared/letter-styles";
 import { postingRecordFor } from "./posting-record";
@@ -641,6 +642,25 @@ function validateVisibleArtifacts(loaded: LoadedApplication, issues: ValidationI
           `The editable resume contains ${tailoring.substantiveMappedChangeCount} substantive evidence-mapped changes (${tailoring.substantiveMappedBulletChangeCount} experience bullets) and ${tailoring.nearIdenticalLineCount} of ${tailoring.editableLineCount} lines remain near-identical to the canonical baseline (${Math.round(tailoring.nearIdenticalRatio * 100)}% of lines, ${Math.round(tailoring.nearIdenticalBulletRatio * 100)}% of bullets).`,
           `In the next explicit run, rework ${linesAsked === 4 ? "the 3-4" : `up to ${linesAsked}`} current-employer bullets most relevant to this job and curate the skills lines from selected evidence; keep earlier roles unchanged.`,
           "warning",
+        ));
+      }
+    }
+    // Skills the posting asks for that the candidate's evidence shows reach the skills lines (#454; snapshot instructions own the rule).
+    const context = loaded.applicationContext;
+    const askedSkills = context && "resumeTemplate" in context ? context.resumeTemplate.skillsToAdd : [];
+    if (askedSkills.length) {
+      const professional = loaded.resumeMarkdown.indexOf(loaded.snapshot?.canonicalResume?.professionalHeadingLine ?? "\u0000");
+      const skillsPart = professional > 0 ? loaded.resumeMarkdown.slice(0, professional) : loaded.resumeMarkdown;
+      const skillsLines = skillsPart.split("\n").filter((line) => /^\s*\*\*[^*]+:\*\*/.test(line));
+      const missing = missingSkills(skillsLines, askedSkills);
+      if (missing.length) {
+        issues.push(issue(
+          "RESUME_SKILL_MISSING",
+          loaded.resumeName,
+          "skills",
+          `The posting asks for ${missing.join(", ")}, which the candidate's evidence shows, but the skills lines leave ${missing.length === 1 ? "it" : "them"} out.`,
+          "Add each resumeTemplate.skillsToAdd item to the base category it fits, citing its evidenceIds; keep the base resume's items and categories.",
+          "error",
         ));
       }
     }

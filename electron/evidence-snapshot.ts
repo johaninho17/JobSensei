@@ -1,4 +1,5 @@
 import { runModelFromEnv } from "../src/shared/agy-models";
+import { skillsToAdd } from "./skills-inventory";
 import { LETTER_STYLE_LABELS, letterStyleSetup } from "../src/shared/letter-styles";
 import { agencyName, isUnnamedClient, UNNAMED_CLIENT } from "../src/shared/posting-company";
 import { readTextFile, writeCompressedJsonAtomic } from "./persistence";
@@ -953,7 +954,10 @@ export async function createEvidenceSnapshot(workspacePath: string, jobId: strin
   const citableRows = normalizedRows.filter((row) => row.eligibility === "eligible" && !row.evidenceId.startsWith("job:") && !noFitCredit(row.evidenceId));
   // The capability map (#352): saved when the rows change; each requirement's closest rows are always routed.
   await saveCapabilityMap(workspace, citableRows);
-  const mustHaveEvidenceIds = [...new Set(postingRecordFor(jobDescriptionText).requirements.flatMap((requirement) => closestEvidence(requirement.text, citableRows)))];
+  const postingRecord = postingRecordFor(jobDescriptionText);
+  // Skills the posting names that the candidate's evidence supports are routed too, so the draft can add them (#454).
+  const skillRows = skillsToAdd(postingRecord, citableRows, canonicalResult.canonicalResume?.originalSkillsLines ?? []).flatMap((skill) => skill.evidenceIds);
+  const mustHaveEvidenceIds = [...new Set([...postingRecord.requirements.flatMap((requirement) => closestEvidence(requirement.text, citableRows)), ...skillRows])];
   const applicationRouting = buildApplicationRouting(normalizedRows, jobDescriptionText, mustHaveEvidenceIds, canonicalEmployers);
   // Recruiter plan R7: whether this run writes a cover letter (src/shared/cover-letter-policy.ts owns the rule).
   const voicePath = candidateProfile?.sources.applicationVoicePath ?? APPLICATION_VOICE_PROFILE_PATH;
@@ -1104,11 +1108,12 @@ export async function createEvidenceSnapshot(workspacePath: string, jobId: strin
 
     const stylePolicy = snapshot.sourceFiles.find((source) => source.path === APPLICATION_VOICE_PROFILE_PATH)?.contextText ?? "";
     const resumePlan = buildResumePlan(routedRows, snapshot.canonicalResume, snapshot.baseResumeFootprint, jobDescriptionText, candidateProfile);
-    const configuredSkillCategories = candidateProfile?.preferences.resume.skillsCategories ?? [];
-    const baselineSkillCategories = snapshot.canonicalResume.originalSkillsLines
+    // The base resume's categories are the candidate's (#454); skills the posting asks for that routed evidence supports are added to them.
+    const editableSkillCategories = snapshot.canonicalResume.originalSkillsLines
       .map((line) => line.replace(/[*_`]/g, "").split(":", 1)[0]?.trim() ?? "")
       .filter((category) => category && !/^languages?$/i.test(category));
-    const editableSkillCategories = configuredSkillCategories.length ? configuredSkillCategories : baselineSkillCategories;
+    const askedSkills = skillsToAdd(postingRecordFor(jobDescriptionText), routedRows, snapshot.canonicalResume.originalSkillsLines);
+    askedSkills.flatMap((skill) => skill.evidenceIds).map((id) => evidenceById.get(id)).forEach((row) => { if (row) addLean(row); });
     const routeById = new Map(snapshot.applicationRouting.routes.map((route) => [route.evidenceId, route]));
     const applicationContext: ApplicationContext = applicationContextSchema.parse({
       schemaVersion: 2,
@@ -1141,6 +1146,7 @@ export async function createEvidenceSnapshot(workspacePath: string, jobId: strin
         originalSkillsLines: snapshot.canonicalResume.originalSkillsLines,
         employers: resumeTemplateEmployers,
         editableSkillCategories,
+        skillsToAdd: askedSkills,
       },
       footprint: snapshot.baseResumeFootprint,
       requirements: requirementsWithEvidence,
@@ -1171,7 +1177,7 @@ export async function createEvidenceSnapshot(workspacePath: string, jobId: strin
         "Use only evidenceRows for candidate facts; preserve employer, timeline, scope, eligibility, and classification ceilings.",
         "inputs (owner of this rule) lists every source the candidate has, present with a count or empty. An empty source has nothing in it: never fill it in, guess what it would say, or mention it.",
         bulletPlanLine(resumePlan),
-        "Skills and length follow the base resume (owner of this rule): keep every skills item from the base resume: lead with what this job needs, add supported items, and remove an item only when nothing supports it. Skills the posting does not ask for still show the candidate's range, so they stay. The resume keeps the base resume's page count.",
+        "Skills and length follow the base resume (owner of this rule): keep every skills item and category from the base resume (editableSkillCategories): lead with what this job needs and remove an item only when nothing supports it. Add every resumeTemplate.skillsToAdd item to the base category it fits, citing its evidenceIds; these are skills the posting asks for that the candidate's evidence shows. You may add other supported items. Skills the posting does not ask for still show the candidate's range, so they stay. The resume keeps the base resume's page count.",
         "Unchanged baseline bullets are the candidate's own approved claims: copy them word for word with the evidenceIds listed in baselineBullets (often none). Never attach an unrelated evidence ID to make a bullet look supported.",
         framingInstruction(snapshot.settingsScore?.behavior.framing ?? "framed") + " The base resume is evidence too (owner of this rule): rows with `base:` IDs are its own lines, so a base line reworded for this job may cite its own `base:` row, and a candidate with only a base resume still gets a close tailoring. Whatever a line cites, it may not add an event, metric, tool, or ownership the cited rows do not state. " + (baseEarnsFitCredit() ? "`base:` rows also count when rating requirements." : "`base:` rows earn no fit credit; rate requirements from the other rows."),
         ...profileInstructionLines(candidateProfile, snapshot.coverLetterPlan?.write !== false, await recruiterInstructionsFor(workspace)),

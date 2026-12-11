@@ -34,7 +34,6 @@ function mockProfile(overrides: Partial<CandidateProfile["career"]> = {}): Candi
         includeSummary: false,
         totalExperienceBullets: { min: 10, max: 14 },
         currentEmployerBullets: { min: 6, max: 8 },
-        skillsCategories: [],
       },
       coverLetter: { storyGuidance: [], voiceGuidance: [] },
       voice: {

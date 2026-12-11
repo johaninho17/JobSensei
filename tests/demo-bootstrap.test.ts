@@ -33,7 +33,7 @@ describe("demo bootstrap and resilience", () => {
         },
         career: { employers: [{ name: "Meridian", title: "Lead Engineer", startDate: "2021-03", endDate: null }], education: [], transitionSummary: "", preferredRoleFamilies: [] },
         preferences: {
-          resume: { includeSummary: false, totalExperienceBullets: { min: 4, max: 8 }, currentEmployerBullets: { min: 2, max: 4 }, skillsCategories: [] },
+          resume: { includeSummary: false, totalExperienceBullets: { min: 4, max: 8 }, currentEmployerBullets: { min: 2, max: 4 } },
           coverLetter: { storyGuidance: [], voiceGuidance: [] },
         },
         truth: { factualAuthority: "Selected structured career evidence", boundaries: [] },
