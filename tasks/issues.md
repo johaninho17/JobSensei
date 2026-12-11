@@ -23,6 +23,5 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #431 | The grounding check treats a year as an invented metric | FEAT-003 |  |
 | #444 | Recruiter Edition writes resumes only, no cover letters | FEAT-010 |  |
 | #452 | Pages keep their state when you leave and come back | FEAT-009 |  |
-| #458 | A draft's time counts from the draft, not the posting | FEAT-013 |  |
 
-8 open, 0 of them for later.
+7 open, 0 of them for later.
