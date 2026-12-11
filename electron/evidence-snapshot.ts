@@ -43,7 +43,7 @@ import { buildContextManifest, readActiveContextManifest } from "./context";
 import { deriveVoicePresets } from "../src/shared/voice-presets";
 import { readBulletBank } from "./bullet-bank";
 import { provenForRequirement, provenLinesFor } from "./proven-lines";
-import { FETCHED_FORM_PATH, readFetchedJobDescription } from "./jd-fetch";
+import { FETCHED_FORM_PATH, FETCHED_JD_PATH, readFetchedJobDescription } from "./jd-fetch";
 import { samePosting } from "../src/shared/posting-identity";
 import { EARLIER_POSTING_FILE } from "./job-identity";
 import { APPLICATION_FORM_FILE } from "./posting-clean";
@@ -1273,14 +1273,20 @@ export async function stageFetchedJobDescription(workspacePath: string, jobId: s
   return fetched.fetchedAt;
 }
 
-/** Records when a run started and when its snapshot finished, for pipeline timing. */
-async function writeRunTiming(workspace: string, jobId: string, fetchedAt: string | null): Promise<void> {
+/**
+ * Records when a run started and when its snapshot finished, for pipeline timing (#458). The run starts when Agy
+ * loaded the staged posting (the snapshot slot's write, within the last hour), else now: never the posting's fetch
+ * time or an old posting's file date, so a draft of an older posting reports minutes, not months.
+ */
+export async function writeRunTiming(workspace: string, jobId: string, fetchedAt: string | null, now = new Date()): Promise<void> {
   const jobPath = join(workspace, "jobs", jobId);
-  const jdStat = await stat(join(jobPath, "original_jd.md")).catch(() => null);
-  const startedAt = fetchedAt ?? jdStat?.mtime.toISOString() ?? new Date().toISOString();
+  const slot = await stat(join(workspace, FETCHED_JD_PATH)).catch(() => null);
+  const loaded = slot && now.getTime() - slot.mtimeMs < 60 * 60 * 1000 && slot.mtimeMs <= now.getTime() ? slot.mtime.toISOString() : null;
+  const startedAt = loaded ?? now.toISOString();
   // The model the panel ran this draft on (#110), from the environment the app gives Agy.
   const { model, source } = runModelFromEnv(process.env);
-  await writeTextAtomic(join(jobPath, ".sensei", "run_timing.json"), `${JSON.stringify({ startedAt, snapshotAt: new Date().toISOString(), model, modelSource: source }, null, 2)}\n`);
+  await mkdir(join(jobPath, ".sensei"), { recursive: true });
+  await writeTextAtomic(join(jobPath, ".sensei", "run_timing.json"), `${JSON.stringify({ startedAt, fetchedAt, snapshotAt: now.toISOString(), model, modelSource: source }, null, 2)}\n`);
 }
 
 if (require.main === module) {
