@@ -47,9 +47,9 @@ export function buildAgyActions(context: AgyActionContext): AgyAction[] {
       where: "In the app", run: { kind: "app", call: "open-recordings" },
     });
     actions.push({
-      id: "story-bank", group: "Interviews", label: "Build or refresh the story bank",
-      what: "Agy rewrites your 6–8 interview stories from your checked career files, keeping your edits.",
-      where: "Agy panel", run: { kind: "prompt", text: "Build or refresh my story bank" },
+      id: "story-bank", group: "Interviews", label: "Edit or merge stories in the story bank",
+      what: "Agy edits or merges the stories you name, or starts a story bank from your checked career files when you have none. New stories come from your interview reviews.",
+      where: "Agy panel", run: { kind: "prompt", text: "Edit my story bank" },
     });
   }
 

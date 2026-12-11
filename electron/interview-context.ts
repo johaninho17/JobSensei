@@ -1,4 +1,5 @@
 import { provenLinesFor } from "./proven-lines";
+import { storyUsage } from "./story-usage";
 import { mkdir, readFile, readdir, stat } from "node:fs/promises";
 import { postingRecordFor } from "./posting-record";
 import { withIdentityOverrides } from "./job-overrides";
@@ -29,7 +30,7 @@ export type CanonicalInterviewStage = keyof typeof INTERVIEW_STAGES;
 export const STORY_BANK_PATH = "profile/story_bank.md";
 export const INTERVIEW_VOICE_PATH = "profile/interview_voice.md";
 export const INTERVIEW_MEMORY_ROOT = "debrief/interview-memory";
-export const STORY_ID_PATTERN = /\bS\d{1,2}\b/g;
+export const STORY_ID_PATTERN = /\bS\d+\b/g;
 
 export function normalizeInterviewStage(value: string): CanonicalInterviewStage {
   const key = value.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
@@ -253,7 +254,7 @@ export async function interviewContextData(workspacePath: string, jobId: string,
     /** The candidate's tested wording (#404): their bullet bank and lines from resumes that got interviews, all routed here. */
     provenLines: (await provenLinesFor(workspace, selected, (id) => allRows.find((row) => row.evidenceId === id)?.employer ?? null))
       .map(({ text, evidenceIds, employer }) => ({ text, evidenceIds, employer })),
-    storyBank: { path: toDisk(STORY_BANK_PATH, layoutVersion(workspace)), exists: stories.length > 0, stories },
+    storyBank: { path: toDisk(STORY_BANK_PATH, layoutVersion(workspace)), exists: stories.length > 0, stories, /** Which stories recent applications used (U174): a fact, not a ranking. */ usage: await storyUsage(workspace) },
     voice: { path: toDisk(INTERVIEW_VOICE_PATH, layoutVersion(workspace)), ...voice },
     /** The candidate's written voice (#405): the same compact rules the resume, letter, and answers follow. */
     styleRules: compactStyleRules(await readTextFile(workspaceFile(workspace, APPLICATION_VOICE_PROFILE_PATH)).catch(() => ""), profile),

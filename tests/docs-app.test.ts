@@ -52,7 +52,7 @@ describe("in-app docs", () => {
     const solo = featureText(featuresFor("solo"), read("how-agy-uses-it"));
     const recruiter = featureText(featuresFor("recruiter"), read("how-agy-uses-it"));
     const soloRows = table(solo).slice(2).map((line) => line.split("|")[1]!.trim());
-    expect(soloRows).toEqual(["Application drafts", "Written application questions", "Job search", "Watched companies", "Light rating", "Filing your answers", "Interview content update", "Interview prep"]);
+    expect(soloRows).toEqual(["Application drafts", "Written application questions", "Job search", "Watched companies", "Light rating", "Filing your answers", "Interview content update", "Interview recording reviews", "Interview prep"]);
     expect(table(recruiter).slice(2).map((line) => line.split("|")[1]!.trim())).toEqual(["Application drafts"]);
     expect(recruiter).toContain("the app opens the next candidate with jobs waiting");
     // The rows follow the header with no gap, so Markdown draws one table in both editions.

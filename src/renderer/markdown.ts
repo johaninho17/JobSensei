@@ -50,7 +50,7 @@ export function highlightCode(value: string, language: string, escape: (value: s
 
 /** Evidence IDs (`context:work:imports`) and story IDs (`S2`) in prose. */
 const EVIDENCE_ID = /`?\b[a-z][a-z0-9-]*(?::[a-z0-9][a-z0-9.+-]*){2,}\b`?/gi;
-const STORY_ID_IN_PARENS = /\(\s*((?:S\d{1,2}|`?[a-z][a-z0-9-]*(?::[a-z0-9][a-z0-9.+-]*){2,}`?)(?:\s*[,;]\s*(?:S\d{1,2}|`?[a-z][a-z0-9-]*(?::[a-z0-9][a-z0-9.+-]*){2,}`?))*)\s*\)/g;
+const STORY_ID_IN_PARENS = /\(\s*((?:S\d+|`?[a-z][a-z0-9-]*(?::[a-z0-9][a-z0-9.+-]*){2,}`?)(?:\s*[,;]\s*(?:S\d+|`?[a-z][a-z0-9-]*(?::[a-z0-9][a-z0-9.+-]*){2,}`?))*)\s*\)/g;
 const FIT_WORD = /^(met|learnable|gap|blocker|partial|direct|strong|adjacent|unclear)$/i;
 
 export type MarkdownOptions = {
@@ -79,7 +79,7 @@ export function markdownHtml(markdown: string, questionEntries: QuestionEntry[] 
       .replace(/\s{2,}/g, " ")
       .trim();
     // A table cell holding only a story ID.
-    if (/^S\d{1,2}$/.test(text)) { ids.push(text); text = ""; }
+    if (/^S\d+$/.test(text)) { ids.push(text); text = ""; }
     const fit = FIT_WORD.exec(text.replace(/[*_`]/g, ""));
     let html = fit ? `<span class="fit-chip is-${fit[1]!.toLowerCase()}">${escape(fit[1]!.toLowerCase())}</span>` : formatted(text).replace(/⚠ Fill in Settings[^<]*/g, (match) => `<span class="warn-chip">${match}</span>`);
     for (const source of sources) html += source === "posting"

@@ -9,6 +9,10 @@ export interface Story {
   evidenceIds: string[];
   cues: string[];
   framingLimit: string;
+  /** Roughly when it happened ("spring 2025"); empty when the story doesn't say. */
+  when?: string;
+  /** What the story shows about how the candidate works (U174). */
+  shows?: string;
 }
 
 /**
@@ -18,11 +22,13 @@ export interface Story {
  *   - Evidence: context:a:b, context:c:d
  *   - Cues: short cue · short cue · short cue
  *   - Framing limit: how strongly it can be told without inventing anything
+ *   - When: roughly when (optional)            - Shows: how I work, in one line (optional, U174)
+ * Any `S<number>` is a story (the bank grows from interviews, U174).
  */
 export function parseStoryBank(markdown: string): Story[] {
   const stories: Story[] = [];
-  for (const block of markdown.replaceAll("\r\n", "\n").split(/\n(?=##\s+S\d{1,2}\b)/)) {
-    const heading = /^##\s+(S\d{1,2})\b\s*[·:—–-]?\s*(.*)$/m.exec(block);
+  for (const block of markdown.replaceAll("\r\n", "\n").split(/\n(?=##\s+S\d+\b)/)) {
+    const heading = /^##\s+(S\d+)\b\s*[·:—–-]?\s*(.*)$/m.exec(block);
     if (!heading) continue;
     const field = (name: string) => new RegExp(`^\\s*[-*]\\s+\\*{0,2}${name}\\*{0,2}\\s*:\\*{0,2}\\s*(.+)$`, "im").exec(block)?.[1]?.trim() ?? "";
     const list = (value: string, separator: RegExp) => value.split(separator).map((item) => item.trim()).filter(Boolean);
@@ -33,9 +39,38 @@ export function parseStoryBank(markdown: string): Story[] {
       evidenceIds: [...field("Evidence").matchAll(EVIDENCE_ID_PATTERN)].map((match) => match[0]),
       cues: list(field("Cues"), /\s+·\s+|;/),
       framingLimit: field("Framing limit"),
+      ...(field("When") ? { when: field("When") } : {}),
+      ...(field("Shows") ? { shows: field("Shows") } : {}),
     });
   }
   return stories;
+}
+
+/** The next free story ID: one past the highest number in the bank. */
+export function nextStoryId(stories: Array<Pick<Story, "id">>): string {
+  return `S${Math.max(0, ...stories.map((story) => Number(story.id.slice(1)) || 0)) + 1}`;
+}
+
+const cueText = (value: string) => value.replace(/\s+/g, " ").replace(/\s*;\s*|\s+·\s+/g, ", ").trim();
+
+/** One story-bank section in the format `parseStoryBank` reads: the app's own writer (U156, U174). */
+export function formatStory(story: Story): string {
+  return [
+    `## ${story.id} · ${story.title.replace(/\s+/g, " ").trim()}`,
+    ...(story.when?.trim() ? [`- When: ${story.when.trim()}`] : []),
+    `- Themes: ${story.themes.map((theme) => theme.replace(/,/g, " ").trim()).filter(Boolean).join(", ")}`,
+    `- Evidence: ${story.evidenceIds.join(", ")}`,
+    `- Cues: ${story.cues.map(cueText).filter(Boolean).join(" · ")}`,
+    ...(story.shows?.trim() ? [`- Shows: ${story.shows.replace(/\s+/g, " ").trim()}`] : []),
+    `- Framing limit: ${story.framingLimit.replace(/\s+/g, " ").trim()}`,
+  ].join("\n");
+}
+
+/** The fact line about which stories recent applications used (U174): counts only, never a ranking. */
+export function storyUsageLine(counts: Map<string, number>, applications: number): string | null {
+  if (!applications || !counts.size) return null;
+  const used = [...counts].sort((a, b) => b[1] - a[1] || Number(a[0].slice(1)) - Number(b[0].slice(1))).map(([id, count]) => `${id} ×${count}`);
+  return `Used in your last ${applications} application${applications === 1 ? "" : "s"}: ${used.join(", ")}.`;
 }
 
 export interface InterviewVoice { deliveryFixes: string[]; phrases: string[]; structure: string[] }

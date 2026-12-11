@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ContentNotice } from "./ContentNotice";
 import { isRecordingPath, splitWaiting, usedInText, type RecordingKind } from "../shared/recordings";
-import { DebriefReviewBlock, useDebriefReviews } from "./DebriefReview";
+import { DebriefReviewBlock, ReviewAllButton, useDebriefReviews } from "./DebriefReview";
 import { type ContentReviewInfo, type RecordingInfo, type InterviewOverview, type JobFolderSummary } from "../shared/schemas";
 import { effectiveStatus } from "../shared/tracker";
 import { computeLearnings, STAGE_LABELS } from "../shared/learnings";
@@ -223,6 +223,7 @@ function YourContent({ jobs, onSendPrompt, onChanged, onOpenFile }: { jobs: JobF
   return <div className="your-content">
     <section className="iv-section">
       <h3>Not read yet{worth.length ? <span className="muted"> {worth.length}</span> : null}</h3>
+      {FEATURES.contentRefresh && <ReviewAllButton reviews={debriefReviews} />}
       {data?.pending ? <div className="onboarding-result" role="status">
         <strong>Update in progress</strong>
         <p>Agy is importing {plural(data.pending.recordings.length, "recording")} (started {new Date(data.pending.startedAt).toLocaleString()}). Confirm its proposals in the Agy panel; once it has saved, review the changes here.</p>

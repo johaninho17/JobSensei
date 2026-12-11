@@ -139,7 +139,7 @@ export function parseInterviewCards(markdown: string): InterviewCard[] {
 /** Story titles by ID from `profile/story_bank.md` headings like `## S2 · Partner launch`. */
 export function storyTitles(markdown: string): Record<string, string> {
   const titles: Record<string, string> = {};
-  for (const match of markdown.matchAll(/^##\s+(S\d{1,2})\b\s*[·:—–-]?\s*(.*)$/gm)) titles[match[1]!] = plain(match[2] ?? "");
+  for (const match of markdown.matchAll(/^##\s+(S\d+)\b\s*[·:—–-]?\s*(.*)$/gm)) titles[match[1]!] = plain(match[2] ?? "");
   return titles;
 }
 
@@ -148,13 +148,13 @@ export function splitIds(value: string): { text: string; ids: string[] } {
   const ids: string[] = [];
   const text = value
     .replace(/\s*\(([^()]*)\)\s*\.?$/, (whole, inner: string) => {
-      const found = inner.split(/[,;\s]+/).filter((part) => /^S\d{1,2}$|^[a-z][a-z0-9-]*(?::[a-z0-9][a-z0-9.+-]*){2,}$/i.test(part));
+      const found = inner.split(/[,;\s]+/).filter((part) => /^S\d+$|^[a-z][a-z0-9-]*(?::[a-z0-9][a-z0-9.+-]*){2,}$/i.test(part));
       if (!found.length) return whole;
       ids.push(...found);
       return "";
     })
     .replace(/`?\b[a-z][a-z0-9-]*(?::[a-z0-9][a-z0-9.+-]*){2,}\b`?/gi, (id) => { ids.push(id.replace(/`/g, "")); return ""; })
-    .replace(/^(S\d{1,2})\s*·\s*/, (_whole, id: string) => { ids.push(id); return ""; })
+    .replace(/^(S\d+)\s*·\s*/, (_whole, id: string) => { ids.push(id); return ""; })
     .replace(/\(\s*[,;]*\s*\)/g, "")
     .replace(/^[\s·,;:-]+|[\s·,;:-]+$/g, "")
     .replace(/\s{2,}/g, " ")

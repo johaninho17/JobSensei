@@ -22,6 +22,7 @@ import { WORDS_PER_SENTENCE, fetchApplicationForm, parsePastedQuestions, written
 import { APPLICATION_FORM_FILE, formQuestionLines } from "./posting-clean";
 import { answerSections, contentWordsOf, findSaved, isFactual, isPlaceholder, tooClose, type SavedAnswer } from "../src/shared/answer-bank";
 import { postingRecordFor } from "./posting-record";
+import { storyUsage } from "./story-usage";
 import { readAnswerBank, saveToAnswerBank } from "./answer-bank";
 
 export type { QuestionAnswer, QuestionsState };
@@ -51,7 +52,7 @@ const ROW_RESULT = /\b(?:so (?:the|that|they|their|our)|result\w*|led to|reduc\w
 
 
 type EvidenceRow = { evidenceId: string; claim: string; scope?: string; employer?: string | null; timeline?: string; eligibility?: string };
-export type PromptInput = { company: string | null; title: string | null; questions: ApplicationQuestion[]; evidenceRows: EvidenceRow[]; styleRules: string[]; stories: Story[]; phrases: string[]; /** What the candidate does outside work (#385); empty means personal questions get notes. */ interests?: string; /** The candidate's never-say rules (#403). */ denylist?: DenylistRule[]; posting?: string; coverLetter?: string; /** The candidate's base cover letter (#405): their own reasons and voice, for motivation questions. */ baseLetter?: string[]; /** How the candidate structures spoken answers (`interview_voice.md`, U173). */ structure?: string[]; /** Questions with a saved answer from another job (#162, U173): question ID → that answer, a starting point. */ earlier?: Record<string, string> };
+export type PromptInput = { company: string | null; title: string | null; questions: ApplicationQuestion[]; evidenceRows: EvidenceRow[]; styleRules: string[]; stories: Story[]; phrases: string[]; /** What the candidate does outside work (#385); empty means personal questions get notes. */ interests?: string; /** The candidate's never-say rules (#403). */ denylist?: DenylistRule[]; posting?: string; coverLetter?: string; /** The candidate's base cover letter (#405): their own reasons and voice, for motivation questions. */ baseLetter?: string[]; /** How the candidate structures spoken answers (`interview_voice.md`, U173). */ structure?: string[]; /** Which stories recent applications used (U174): a fact, not a ranking. */ storyUsage?: string | null; /** Questions with a saved answer from another job (#162, U173): question ID → that answer, a starting point. */ earlier?: Record<string, string> };
 
 const ANSWER_SCHEMA = JSON.stringify({
   type: "object",
@@ -89,7 +90,7 @@ export function buildQuestionPrompt(input: PromptInput): string {
   const role = [input.title, input.company].filter(Boolean).join(" at ") || "this job";
   const rows = input.evidenceRows.filter((row) => row.eligibility !== "excluded" && row.eligibility !== "blocked")
     .map((row) => `- ${row.evidenceId}: ${row.claim}${row.scope ? ` (Scope: ${row.scope})` : ""}${row.employer ? ` [${row.employer}${row.timeline ? `, ${row.timeline}` : ""}]` : ""}`);
-  const stories = input.stories.map((story) => `- ${story.id} · ${story.title}: ${story.cues.join(" · ")}. Evidence: ${story.evidenceIds.join(", ")}. Limit: ${story.framingLimit}`);
+  const stories = input.stories.map((story) => `- ${story.id} · ${story.title}${story.when ? ` (${story.when})` : ""}: ${story.cues.join(" · ")}.${story.themes.length ? ` Themes: ${story.themes.join(", ")}.` : ""}${story.shows ? ` Shows: ${story.shows}.` : ""} Evidence: ${story.evidenceIds.join(", ")}. Limit: ${story.framingLimit}`);
   const questions = input.questions.map((question) => [
     `- ${question.id}: ${question.label}`,
     `  Length: ${lengthLine(question)}.`,
@@ -141,7 +142,7 @@ export function buildQuestionPrompt(input: PromptInput): string {
     "",
     "## Evidence rows",
     ...rows,
-    ...(stories.length ? ["", "## Stories", ...stories] : []),
+    ...(stories.length ? ["", "## Stories (the whole bank: pick the one that fits each question best)", ...stories, ...(input.storyUsage ? [input.storyUsage] : [])] : []),
     ...(input.baseLetter?.length ? ["", "## The candidate's own base cover letter (their reasons for this kind of work, in their voice: use these reasons for motivation questions; don't paste whole sentences)", ...input.baseLetter] : []),
     ...(input.coverLetter?.trim() ? ["", "## The cover letter already written for this job (stay consistent with it; don't reuse its sentences)", input.coverLetter.trim()] : []),
     ...(posting ? ["", "## The posting (for motivation questions; don't repeat it back)", POSTING_DATA_RULE, fencePosting(posting)] : []),
@@ -609,7 +610,7 @@ export class QuestionAgent {
       const interests = readStoryFields(profile).interests;
       const voiceProfile = parseInterviewVoice(voice);
       const baseLetter = (await readBaseCoverLetter(paths.workspace, profile).catch(() => null))?.paragraphs ?? [];
-      const prompt = buildQuestionPrompt({ interests, company: context.job?.company ?? null, title: context.job?.title ?? null, questions: pending, evidenceRows, styleRules: context.styleRules ?? [], denylist: snapshot?.denylistRules ?? [], stories, phrases: [...voiceProfile.phrases, ...await bankPhrases(paths.workspace)], structure: voiceProfile.structure, posting, coverLetter: letterBody(letter), baseLetter, earlier });
+      const prompt = buildQuestionPrompt({ interests, company: context.job?.company ?? null, title: context.job?.title ?? null, questions: pending, evidenceRows, styleRules: context.styleRules ?? [], denylist: snapshot?.denylistRules ?? [], stories, phrases: [...voiceProfile.phrases, ...await bankPhrases(paths.workspace)], structure: voiceProfile.structure, storyUsage: await storyUsage(paths.workspace), posting, coverLetter: letterBody(letter), baseLetter, earlier });
       const runner = await this.options.runner();
       const reply = await runner(prompt, { conversationId: state.conversationId });
       const evidenceIds = new Set([...evidenceRows.map((row) => row.evidenceId), ...(snapshot?.evidenceRows ?? []).map((row) => row.evidenceId)]);
