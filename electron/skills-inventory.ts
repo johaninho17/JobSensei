@@ -3,7 +3,7 @@
  * what the candidate has shown anywhere: structured context, projects, confirmed interview stories. For each job the app
  * finds the skills the posting names (its tools and the items of its skill lists, "APIs, webhooks, authentication")
  * that an eligible evidence row supports and the base resume's skills don't already list. Those rows are routed to the
- * job, and the draft must add each skill to the base resume's categories. Works for any field: "wound care" in a
+ * job, and the draft adds each one that fits a base category (a suggestion, never forced: #464). Works for any field: "wound care" in a
  * nursing posting is matched the same way as "webhooks".
  */
 import type { PostingRecord } from "../src/shared/posting";
@@ -26,7 +26,10 @@ const NOT_A_SKILL = new Set(
   + "stakeholder stakeholders communication written verbal excellent good great best practices practice environment environments "
   + "business product products company role you we our your their it its this that these those both all any some new modern "
   + "daily weekly regularly fast quickly well high level end partners partner vendors users colleagues engineers leadership "
-  + "executives people patients students families staff members").split(/\s+/).flatMap(tokens),
+  + "executives people patients students families staff members "
+  // Section and quality words a posting lists that name no skill (#464).
+  + "type types qualification qualifications location market performance compliance security testable observable scalable "
+  + "activation adoption value effort quality reliability plan act").split(/\s+/).flatMap(tokens),
 );
 
 /** Words that start or fill a clause, so an item holding one is prose, not a skill ("improve the platform"). */
@@ -48,7 +51,8 @@ export function postingSkillPhrases(record: Pick<PostingRecord, "tools" | "requi
   const phrases: string[] = record.tools.map((tool) => tool.name).filter((name) => !tokens(name).every((token) => VAGUE.has(token)));
   for (const text of [...record.requiredItems, ...record.responsibilities, ...record.preferred]) {
     for (const clause of text.replace(/\([^)]*\)/g, " ").split(/[.;:!?]|\s[–—-]\s/)) {
-      const items = clause.split(/,|\band\b|\bor\b|\bplus\b|\//i)
+      // "and"/"or" split items only as words between spaces, so "Plan-and-Execute" stays one name (#464).
+      const items = clause.split(/,|\s(?:and|or|plus)\s|\//i)
         .map((raw) => raw.replace(/^.*?\b(?:skilled|experience[ds]?|proficien(?:t|cy)|knowledge|familiar(?:ity)?|expertise|comfortable|fluen(?:t|cy)|background)(?:\s+working)?\s+(?:in|with|of|using)\s+/i, "")
           .replace(/^\s*(?:e\.?g\.?|such as|including|like|etc)\s+/i, "").replace(/["“”']/g, " ").replace(/\s+/g, " ").trim())
         .filter(Boolean);
@@ -56,7 +60,8 @@ export function postingSkillPhrases(record: Pick<PostingRecord, "tools" | "requi
       const short = items.filter((item) => item.split(" ").length <= 3);
       if (items.length < 3 || short.length < Math.ceil(items.length * 0.6)) continue;
       for (const item of short) {
-        if (item.length > 32 || !/[a-z]/i.test(item) || PROSE.test(item)) continue;
+        // Cut-off items ("Market…") and broken compounds ("Plan-") are never a skill.
+        if (item.length > 32 || !/[a-z]/i.test(item) || PROSE.test(item) || /…|\.\.\.|^-|-$/.test(item)) continue;
         const words = tokens(item);
         if (words.every((token) => NOT_A_SKILL.has(token) || VAGUE.has(token))) continue;
         if (words.length === 1 && VAGUE.has(words[0]!)) continue;
@@ -102,8 +107,12 @@ export function skillsToAdd(
     if (found.length >= limit) break;
     if (names(base, phrase)) continue;
     const capitalized = /^[A-Z][a-z]+$/.test(phrase) ? new RegExp(`\\b${phrase}s?\\b`) : null;
+    // A one-word name needs current or recent work behind it: coursework alone ("Apache Spark" in a class) never adds
+    // a word the posting may use for its own product ("Spark") (#464).
+    const oneWord = tokens(phrase).length === 1;
     const supporting = evidence
       .filter(({ row, words }) => names(words, phrase) && (!capitalized || capitalized.test(`${row.claim} ${row.scope ?? ""} ${row.project ?? ""}`)))
+      .filter(({ row }) => !oneWord || row.recencyBand === "current" || row.recencyBand === "recent")
       .slice(0, 2).map(({ row }) => row.evidenceId);
     if (supporting.length) found.push({ skill: displayed(phrase), evidenceIds: supporting });
   }
