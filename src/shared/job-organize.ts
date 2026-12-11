@@ -1,5 +1,6 @@
 // Organizing the Jobs list: filters, grouping, saved views, tags, a company summary, and spotting a job that is
 // already there. Pure functions over job summaries; the Jobs page (App.tsx JobsHome) only draws the results.
+import { postingKey } from "./posting-identity";
 import { z } from "zod";
 import type { JobFolderSummary } from "./schemas";
 import { effectiveStatus, reachedInterview } from "./tracker";
@@ -160,23 +161,18 @@ export function companySummary(jobs: JobFolderSummary[], company: string) {
   };
 }
 
-const urlKey = (value: string | null | undefined) => {
-  if (!value) return "";
-  try {
-    const url = new URL(value);
-    const id = url.searchParams.get("gh_jid");
-    return `${url.hostname.replace(/^www\./, "")}${url.pathname.replace(/\/(apply|application)\/?$/i, "").replace(/\/+$/, "")}${id ? `?gh_jid=${id}` : ""}`.toLowerCase();
-  } catch { return ""; }
-};
-
-/** A job the user already has: the same posting link, or the same company with the same title. */
-export function findDuplicateJob(jobs: JobFolderSummary[], incoming: { url?: string | null; company?: string | null; title?: string | null }): JobFolderSummary | null {
-  const link = urlKey(incoming.url);
-  if (link) { const same = jobs.find((job) => urlKey(job.role?.source) === link); if (same) return same; }
+/**
+ * A job the user already has (#456): the same posting (its link or board posting ID), else the same company with the
+ * same title, which may be an earlier posting of the role. `samePosting` says which; null when unknown (no link).
+ */
+export function findDuplicateJob(jobs: JobFolderSummary[], incoming: { url?: string | null; company?: string | null; title?: string | null }): { job: JobFolderSummary; samePosting: boolean | null } | null {
+  const link = postingKey(incoming.url);
+  if (link) { const same = jobs.find((job) => postingKey(job.role?.source) === link); if (same) return { job: same, samePosting: true }; }
   const company = companyKey(incoming.company);
   const title = norm(incoming.title);
   if (!company || !title) return null;
-  return jobs.find((job) => companyKey(companyOf(job)) === company && norm(job.title) === title) ?? null;
+  const job = jobs.find((candidate) => companyKey(companyOf(candidate)) === company && norm(candidate.title) === title);
+  return job ? { job, samePosting: link ? false : null } : null;
 }
 
 /** How many of the jobs in view each quick filter keeps: the number on a filter equals the rows it shows. */

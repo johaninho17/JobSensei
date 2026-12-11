@@ -11,7 +11,7 @@ import {
 import { readActiveContextManifest } from "./context";
 import { loadCanonicalResumeBaseline } from "./canonical-resume";
 import { closestEvidence, readCapabilityMap, type CapabilityMap } from "./capability-map";
-import { fetchAndClean, postingFromBoard, stageCleanedPosting, suggestJobId } from "./jd-fetch";
+import { fetchAndClean, placed, postingFromBoard, stageCleanedPosting, suggestJobId } from "./jd-fetch";
 import { bestMatch, boardPostingHtml, fitsSearchTitles, listBoardJobs, titleSimilarity, type BoardJob } from "./job-boards";
 import { computeLearnings, furthestRecordedStage } from "../src/shared/learnings";
 import { boardKey, boardOf, boardRef, boardUrl, postingRef, singlePosting, type BoardRef } from "../src/shared/boards";
@@ -874,7 +874,8 @@ export async function stageFoundJob(workspace: string, itemId: string, pasteId: 
   if (!item) throw new Error("That found job is gone.");
   const posting = await postingFor(workspace, itemId);
   await stageCleanedPosting(workspace, pasteId, posting, {
-    url: item.url, fetchedAt: item.foundAt, title: item.title, company: item.company, location: item.location, suggestedJobId: suggestJobId(item.company, item.title),
+    url: item.url, fetchedAt: item.foundAt, title: item.title, company: item.company, location: item.location,
+    ...(await placed(workspace, suggestJobId(item.company, item.title), item.url, posting)),
   });
   await setItemStatus(workspace, [itemId], "queued", { queuedAt: now.toISOString(), autoQueued: auto });
   return [item.company, item.title].filter(Boolean).join(", ") || item.url;

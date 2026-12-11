@@ -145,6 +145,8 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
             <summary aria-label="Job details">⋯</summary>
             <div className="jobs-more-menu menu">
               <p className="menu-note">Added {formatJobDate(job.createdAt)}</p>
+              {/* A new posting of a role you had before gets its own job; this opens the earlier one (#456). */}
+              {job.earlierJobId && <button className="menu-item" onClick={(event) => { (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); onNavigate(job.earlierJobId!, "overview"); }}>Open the earlier posting</button>}
               {job.editedFields.length > 0 && <p className="menu-note job-edited" title="You corrected these; re-reading the posting never changes them.">Edited: {job.editedFields.map((field) => overrideLabel(field).toLowerCase()).join(", ")}</p>}
               {!editingDetails && <button className="menu-item" onClick={(event) => { (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); setEditingDetails(true); }}>Edit details</button>}
               {/* After a corrected company or title, the folder and resume file can follow it (#115). */}

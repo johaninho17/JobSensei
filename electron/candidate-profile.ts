@@ -58,7 +58,6 @@ export async function createCandidateProfile(
         includeSummary: null,
         totalExperienceBullets: { min: 10, max: 14 },
         currentEmployerBullets: { min: 6, max: 8 },
-        skillsCategories: [],
       },
       coverLetter: {
         storyGuidance: [],

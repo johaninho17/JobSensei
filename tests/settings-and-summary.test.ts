@@ -19,7 +19,7 @@ function profile(overrides: { career?: Partial<CandidateProfile["career"]>; trut
     sources: { baseResumePath: "resumes/Alex_Morgan_Resume.md", secondaryResumePaths: [], linkedinProfilePath: null, structuredContextRoots: [], broadContextRoots: [], denylistPath: null, applicationVoicePath: null },
     career: { employers: [], education: [], transitionSummary: "", preferredRoleFamilies: [], ...overrides.career },
     preferences: {
-      resume: { includeSummary: overrides.includeSummary ?? false, totalExperienceBullets: { min: 10, max: 14 }, currentEmployerBullets: { min: 6, max: 8 }, skillsCategories: [] },
+      resume: { includeSummary: overrides.includeSummary ?? false, totalExperienceBullets: { min: 10, max: 14 }, currentEmployerBullets: { min: 6, max: 8 } },
       coverLetter: {
         storyGuidance: [], voiceGuidance: [],
         narrativePillars: { turningPoints: "Moved from analytics into customer-facing work.", workingStyle: "Stays calm and writes things down when systems break.", personalValues: "Honest timelines." },

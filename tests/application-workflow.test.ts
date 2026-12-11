@@ -45,7 +45,7 @@ Evidence ID: context:example:1`;
       sources: { baseResumePath: "resumes/base.md", secondaryResumePaths: [], linkedinProfilePath: null },
       career: { employers: [], education: [], transitionSummary: "", preferredRoleFamilies: ["Solutions Engineering"] },
       preferences: {
-        resume: { includeSummary: false, totalExperienceBullets: { min: 10, max: 14 }, currentEmployerBullets: { min: 5, max: 7 }, skillsCategories: ["Engineering", "Delivery"] },
+        resume: { includeSummary: false, totalExperienceBullets: { min: 10, max: 14 }, currentEmployerBullets: { min: 5, max: 7 } },
         coverLetter: { storyGuidance: ["career progression"], voiceGuidance: ["plain", "practical"] },
       },
       truth: { factualAuthority: "Selected structured career evidence", boundaries: ["Do not invent metrics."] },
