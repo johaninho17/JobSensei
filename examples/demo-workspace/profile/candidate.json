@@ -83,12 +83,7 @@
       "currentEmployerBullets": {
         "min": 5,
         "max": 7
-      },
-      "skillsCategories": [
-        "Distributed Systems & Architecture",
-        "Backend Engineering & Databases",
-        "Cloud & Infrastructure"
-      ]
+      }
     },
     "coverLetter": {
       "storyGuidance": [
