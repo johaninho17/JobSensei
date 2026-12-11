@@ -33,7 +33,7 @@ Each requirement from the posting is rated against your records: met, close, lea
 
 **When:** right after an application run starts, for Greenhouse, Ashby, and Lever postings.
 **Agy reads:** the questions, the posting, that job's evidence, your stories and voice.
-**It writes:** short answers in your words; logistics questions are left for you.
+**It writes:** short answers in your words; logistics questions are left for you. Each answer's first sentence answers the question. Experience answers say how you work in general and tell a story only when the question asks for an example; questions that continue one topic (the problem, what you did, the outcome) share one story, and other answers use different stories. "Why us" answers talk about the company and what you'd bring, not its product details. A saved answer from another job is a starting point Agy rewrites; only plain facts (your tools, your work setup) are reused as they are. The app flags an answer that reuses a story, tells a story or names product details in "why us", tells a dated event when no example was asked for, or doesn't answer in its first sentence.
 <!-- /feature -->
 <!-- feature:interviews -->
 

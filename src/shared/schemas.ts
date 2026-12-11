@@ -1382,6 +1382,8 @@ export type QuestionAnswer = {
   bankedFrom?: string | null;
   /** The profile fact this question asks for (src/shared/profile-answers.ts), so a blank one can be filled in place. */
   factKey?: import("./profile-answers").ProfileFactKey;
+  /** The question this one continues (problem → what you did → outcome): a set shares one story (U173). */
+  continues?: string | null;
 };
 /** A job's application questions and their background answers (`jobs/<id>/.sensei/application_questions.json`). */
 export type QuestionsState = {

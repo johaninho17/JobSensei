@@ -20,7 +20,8 @@ import type { ApplicationQuestion, CandidateProfile, EvidenceSnapshot, QuestionA
 import { skipAnswer, withProfileAnswers, yourAnswer } from "../src/shared/profile-answers";
 import { WORDS_PER_SENTENCE, fetchApplicationForm, parsePastedQuestions, writtenQuestions, type FormField } from "./application-questions";
 import { APPLICATION_FORM_FILE, formQuestionLines } from "./posting-clean";
-import { answerSections, findSaved, isPlaceholder, isWhyUs, tooClose, type SavedAnswer } from "../src/shared/answer-bank";
+import { answerSections, contentWordsOf, findSaved, isFactual, isPlaceholder, tooClose, type SavedAnswer } from "../src/shared/answer-bank";
+import { postingRecordFor } from "./posting-record";
 import { readAnswerBank, saveToAnswerBank } from "./answer-bank";
 
 export type { QuestionAnswer, QuestionsState };
@@ -50,7 +51,7 @@ const ROW_RESULT = /\b(?:so (?:the|that|they|their|our)|result\w*|led to|reduc\w
 
 
 type EvidenceRow = { evidenceId: string; claim: string; scope?: string; employer?: string | null; timeline?: string; eligibility?: string };
-export type PromptInput = { company: string | null; title: string | null; questions: ApplicationQuestion[]; evidenceRows: EvidenceRow[]; styleRules: string[]; stories: Story[]; phrases: string[]; /** What the candidate does outside work (#385); empty means personal questions get notes. */ interests?: string; /** The candidate's never-say rules (#403). */ denylist?: DenylistRule[]; posting?: string; coverLetter?: string; /** The candidate's base cover letter (#405): their own reasons and voice, for motivation questions. */ baseLetter?: string[]; /** Why-us questions with a saved answer from another job (#162): question ID → that answer. */ earlier?: Record<string, string> };
+export type PromptInput = { company: string | null; title: string | null; questions: ApplicationQuestion[]; evidenceRows: EvidenceRow[]; styleRules: string[]; stories: Story[]; phrases: string[]; /** What the candidate does outside work (#385); empty means personal questions get notes. */ interests?: string; /** The candidate's never-say rules (#403). */ denylist?: DenylistRule[]; posting?: string; coverLetter?: string; /** The candidate's base cover letter (#405): their own reasons and voice, for motivation questions. */ baseLetter?: string[]; /** How the candidate structures spoken answers (`interview_voice.md`, U173). */ structure?: string[]; /** Questions with a saved answer from another job (#162, U173): question ID → that answer, a starting point. */ earlier?: Record<string, string> };
 
 const ANSWER_SCHEMA = JSON.stringify({
   type: "object",
@@ -70,6 +71,7 @@ const ANSWER_SCHEMA = JSON.stringify({
           notes: { type: "array", items: { type: "string" } },
           evidenceIds: { type: "array", items: { type: "string" } },
           storyIds: { type: "array", items: { type: "string" } },
+          continues: { type: ["string", "null"] },
         },
       },
     },
@@ -92,12 +94,16 @@ export function buildQuestionPrompt(input: PromptInput): string {
     `- ${question.id}: ${question.label}`,
     `  Length: ${lengthLine(question)}.`,
     ...(question.force ? ["  The candidate asked for this one: answer it (decision \"answer\")."] : []),
-    ...(input.earlier?.[question.id] ? [`  The candidate's earlier answer to this question, written for another company: "${input.earlier[question.id]!.replace(/\s+/g, " ")}" Keep its substance and the candidate's reasons; rewrite it for this company and this posting. Never paste it or reuse its sentences.`] : []),
+    ...(input.earlier?.[question.id] ? [`  The candidate's earlier answer to a similar question, written for another job: "${input.earlier[question.id]!.replace(/\s+/g, " ")}" A starting point: keep what still fits and the candidate's reasons, pick the story that fits this job, and rewrite it in this job's terms. Never paste it or reuse its sentences.`] : []),
     ...(question.writeYourself ? ["  The employer asks the candidate to write this one themselves: decision \"notes\", text null, and 3–4 short notes (facts and stories to use), never a drafted answer."] : []),
   ].join("\n"));
   const posting = input.posting ? postingBody(input.posting).trim().slice(0, POSTING_CHARS) : "";
   return [
     `You are helping the candidate with the written questions on their application for ${role}. Reply with JSON only, matching the schema. Do not read files, run commands, or browse.`,
+    "",
+    "## 0. Answer the question",
+    "- The first sentence answers the question that was asked, in its own words. Every sentence after it helps answer it.",
+    "- Give only the detail the question needs. No tool lists, team sizes, or dates unless the question asks for them. Plain words; technical detail only when the question is technical.",
     "",
     "## 1. Decide, for each question",
     "- answer: it asks about the candidate's work, skills, how they think or work, or why this company or role.",
@@ -106,11 +112,13 @@ export function buildQuestionPrompt(input: PromptInput): string {
     "- Also skip, with the reason, when nothing real in the evidence or stories can answer it. Never fill an answer with unrelated work.",
     "",
     "## 2. Answer by kind (set `kind`)",
-    "- experience (a time you…, your experience with…, an outcome you delivered): one real example. One sentence of situation, then what the candidate did, then the result only if the evidence states one. Pick the row or story that matches the question's topic; if the closest real work is a step away, say plainly what it was, without apologising.",
-    "- motivation (why us, what about our mission or approach, why this role): name one or two specific things from the posting below (its mission, who it serves, the work itself) and connect them to the candidate's real reasons from their career story and values, with one short line of real work that shows it. No full story. Never explain the company's business back to them.",
-    "- approach (how would you…, your process for…): the steps the candidate would take, in plain words, plus one line of real work that shows they have done something like it.",
+    "- experience (your experience with…, what you do…, an outcome you deliver): general by default: how the candidate works and what they do regularly, from the evidence. Tell one short story only when the question asks for an example (\"a time you…\", \"describe a problem you solved\", \"give an example\"): one sentence of situation, what the candidate did, the result only if the evidence states one, and end on what it shows about how they work. Pick the row or story that matches the question's topic; if the closest real work is a step away, say plainly what it was, without apologising.",
+    "- motivation (why us, what about our mission or approach, why this role): mostly the company at a human level: what it is trying to do, who it helps, and why that matters to the candidate. Then two or three things the candidate would bring, framed as how they work. At most one clause about their path. No story or project, and never name the company's product parts, features, or technology.",
+    "- approach (how would you…, your process for…): lead with how the candidate works, as steps in plain words, plus at most one line of real work that shows they have done something like it.",
     `- personal (about the candidate as a person: what they do outside work, hobbies, something not on their resume, a fun fact): ${input.interests?.trim() ? "answer only from \"Outside work\" below, warmly and briefly, in the candidate's voice. Never answer with work, and cite no evidence." : "the candidate hasn't said what they do outside work, so decision \"notes\", text null, and notes that ask them what to say. Never answer with work."}`,
-    "- other: answer plainly and briefly from the evidence.",
+    "- other: lead with how the candidate works; answer plainly and briefly from the evidence, with at most one line of real work.",
+    "- Question sets: questions next to each other that continue one topic (the problem → what you did → the outcome) are one set. Answer them together: one story across the set, each answer only its own part. Set `continues` to the ID of the question it continues (null otherwise).",
+    "- Variety: outside a set, use a different story for each answer that tells one, wherever another real story fits.",
     "",
     "## 3. Length and style",
     "- Follow each question's length line exactly. A sentence limit means that many sentences, each one short.",
@@ -127,7 +135,8 @@ export function buildQuestionPrompt(input: PromptInput): string {
     "- Notes (for write-yourself questions) point only to real facts and stories below.",
     "- List the evidence IDs and story IDs each answer uses.",
     ...(input.styleRules.length ? ["", "## The candidate: career story, values, and voice", ...input.styleRules.map((rule) => `- ${rule}`)] : []),
-    ...(input.phrases.length ? ["", "## Phrases the candidate uses", ...input.phrases.map((phrase) => `- ${phrase}`)] : []),
+    ...(input.phrases.length ? ["", "## Phrases the candidate uses (use their words; never empty lines like \"I'm a bridge between teams\" without real work behind them)", ...input.phrases.map((phrase) => `- ${phrase}`)] : []),
+    ...(input.structure?.length ? ["", "## How the candidate structures answers", ...input.structure.map((line) => `- ${line}`)] : []),
     ...(input.interests?.trim() ? ["", "## Outside work (the candidate's own words)", input.interests.trim()] : []),
     "",
     "## Evidence rows",
@@ -161,6 +170,7 @@ export function parseAnswerReply(response: string): ReplyAnswer[] {
       notes: Array.isArray(answer.notes) ? answer.notes.map(String) : [],
       evidenceIds: Array.isArray(answer.evidenceIds) ? answer.evidenceIds.map(String) : [],
       storyIds: Array.isArray(answer.storyIds) ? answer.storyIds.map(String) : [],
+      continues: typeof answer.continues === "string" && answer.continues.trim() ? answer.continues.trim() : null,
     };
   });
 }
@@ -174,7 +184,41 @@ export function sentences(text: string): string[] {
   return text.replace(/\b(?:e\.g|i\.e|etc|vs|Mr|Ms|Dr)\./gi, (abbreviation) => abbreviation.replace(".", "")).split(/(?<=[.!?])\s+(?=[A-Z"“(])/).map((sentence) => sentence.trim()).filter(Boolean);
 }
 
-type CheckContext = { evidenceIds: Set<string>; stories: Story[]; snapshot: EvidenceSnapshot | null; rows?: Map<string, string>; earlier?: Record<string, string>; interests?: string };
+type CheckContext = { evidenceIds: Set<string>; stories: Story[]; snapshot: EvidenceSnapshot | null; rows?: Map<string, string>; earlier?: Record<string, string>; interests?: string; /** The posting's tool and product terms (U173). */ postingTerms?: string[]; /** This job's answers from earlier runs, for story variety. */ others?: QuestionAnswer[]; company?: string | null };
+
+/** The question asks for an example, so a story (and its dates) belongs in the answer. */
+const ASKS_EXAMPLE = /\b(?:a time|an? (?:example|instance|situation|occasion|moment|project|problem|challenge|mistake|failure)|times? when|walk (?:us|me) through|tell (?:us|me) about (?:a|an|the)|when you)\b/i;
+/** A dated event: a month with a year, or a year. */
+const DATED = /\b(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+(?:19|20)\d{2}|(?:19|20)\d{2})\b/i;
+
+/** The question each answer's set starts from: an answer that `continues` another joins that one's set. */
+export function questionSets(answers: Array<{ id: string; continues?: string | null }>): Map<string, string> {
+  const parent = new Map(answers.map((answer) => [answer.id, answer.continues && answer.continues !== answer.id ? answer.continues : answer.id]));
+  const root = (id: string): string => {
+    const seen = new Set<string>();
+    let current = id;
+    while (parent.has(current) && parent.get(current) !== current && !seen.has(current)) { seen.add(current); current = parent.get(current)!; }
+    return current;
+  };
+  return new Map(answers.map((answer) => [answer.id, root(answer.id)]));
+}
+
+/** A word with its ending taken off, so "draws" and "drawn" meet. */
+const stem = (word: string) => word.replace(/(?:ing|ed|es|s|ly)$/, "").slice(0, 5);
+
+/** The first sentence shares at least one content word with the question (a question of one word or none isn't judged). */
+export function answersInFirstSentence(question: string, text: string, company: string | null = null): boolean {
+  const asked = [...contentWordsOf(question, company)].map(stem);
+  if (asked.length < 2) return true;
+  const first = new Set([...contentWordsOf(sentences(text)[0] ?? text, company)].map(stem));
+  return asked.some((word) => first.has(word));
+}
+
+/** How many of the posting's tool and product terms an answer names. */
+function postingTermsIn(text: string, terms: string[]): string[] {
+  const lower = ` ${text.toLowerCase().replace(/[^a-z0-9+#.]+/g, " ")} `;
+  return [...new Set(terms.map((term) => term.toLowerCase().trim()).filter((term) => term.length > 1 && lower.includes(` ${term.replace(/[^a-z0-9+#.]+/g, " ")} `)))];
+}
 
 /** The never-say rules a check uses: the snapshot's, when there is one (#403). */
 const denylistOf = (context: CheckContext): DenylistRule[] => context.snapshot?.denylistRules ?? [];
@@ -184,6 +228,10 @@ export const PERSONAL_NOTES = ["Add a line or two about what you do outside work
 
 /** The checks every answer passes before it is shown; a failed check is a warning on that answer. */
 export function checkAnswers(questions: ApplicationQuestion[], answers: ReplyAnswer[], context: CheckContext): QuestionAnswer[] {
+  const ordered = questions.map((question) => answers.find((candidate) => candidate.id === question.id)).filter((answer): answer is ReplyAnswer => Boolean(answer));
+  const earlierRuns = (context.others ?? []).filter((answer) => !questions.some((question) => question.id === answer.id) && answer.decision === "answer");
+  const sets = questionSets([...earlierRuns, ...ordered]);
+  const labelOf = (id: string) => questions.find((question) => question.id === id)?.label ?? "";
   return questions.map((question) => {
     const answer = answers.find((candidate) => candidate.id === question.id) ?? { id: question.id, decision: undefined, kind: undefined, reason: null, text: null, notes: [], evidenceIds: [], storyIds: [] };
     // A personal question with nothing about the candidate outside work gets notes, never work padded in (#385).
@@ -210,6 +258,21 @@ export function checkAnswers(questions: ApplicationQuestion[], answers: ReplyAns
     }
     const earlier = context.earlier?.[question.id];
     if (text && earlier && tooClose(text, earlier)) issues.push("Repeats your saved answer from another job almost word for word; rewrite it for this company.");
+    // U173: answers answer the question, a story isn't reused outside its set, why-us stays on the company.
+    const set = sets.get(question.id) ?? question.id;
+    const inSet = [...sets].filter(([id, root]) => root === set && id !== question.id).map(([id]) => id);
+    if (text && answer.kind !== "personal" && !answer.continues && !answersInFirstSentence(question.label, text, context.company ?? null)) issues.push("Doesn't answer the question in its first sentence.");
+    const exampleAsked = [question.id, ...inSet].some((id) => ASKS_EXAMPLE.test(id === question.id ? question.label : labelOf(id)));
+    if (text && answer.kind !== "personal" && !exampleAsked && DATED.test(text)) issues.push("Tells a dated event; answer how you work instead.");
+    if (text && answer.kind === "motivation") {
+      const terms = postingTermsIn(text, context.postingTerms ?? []);
+      if (answer.storyIds.length || terms.length >= 2) issues.push("Talks about a project or their product details; say what draws you and what you'd bring.");
+    }
+    if (text && answer.storyIds.length) {
+      const before = [...earlierRuns, ...ordered.slice(0, ordered.findIndex((candidate) => candidate.id === question.id))];
+      const reused = before.find((other) => sets.get(other.id) !== set && other.storyIds.some((id) => answer.storyIds.includes(id)));
+      if (reused) issues.push(`Uses the same story as ${reused.id}; pick another that fits.`);
+    }
     const banned = text ? BANNED_PHRASES.find((phrase) => text.toLowerCase().includes(phrase.toLowerCase())) : undefined;
     if (banned) issues.push(`Uses the phrase "${banned}".`);
     for (const rule of text ? denylistHits(text, denylistOf(context)) : []) issues.push(`Breaks your never-say rule ${rule.ruleId}: ${rule.safeHandling}`);
@@ -229,7 +292,7 @@ export function checkAnswers(questions: ApplicationQuestion[], answers: ReplyAns
       try { validateNamedTermSupport(text, ids, context.snapshot, "framed"); } catch (error) { issues.push(error instanceof Error ? error.message : String(error)); }
     }
     const notes = personalUnknown ? PERSONAL_NOTES : answer.notes;
-    return { id: question.id, decision, kind: answer.kind ?? "other", reason: decision === "answer" ? null : answer.reason ?? null, text, notes, evidenceIds: personalUnknown ? [] : answer.evidenceIds, storyIds: personalUnknown ? [] : storyIds, words, issues };
+    return { id: question.id, decision, kind: answer.kind ?? "other", reason: decision === "answer" ? null : answer.reason ?? null, text, notes, evidenceIds: personalUnknown ? [] : answer.evidenceIds, storyIds: personalUnknown ? [] : storyIds, words, issues, ...(answer.continues ? { continues: answer.continues } : {}) };
   });
 }
 
@@ -520,7 +583,8 @@ export class QuestionAgent {
       ]);
       if (!contextRaw) throw new Error("This job has no application context yet; run the application first.");
       const context = JSON.parse(contextRaw) as { job?: { company?: string | null; title?: string | null }; evidenceRows?: EvidenceRow[]; styleRules?: string[] };
-      // The answer bank (#162): a general question answered before is answered from it; a why-us one goes to Agy with it.
+      // The answer bank (#162, U173): a factual question answered before is answered from it; any other goes to Agy with
+      // the saved answer as a starting point, never pasted.
       const company = context.job?.company ?? null;
       const bank = await readAnswerBank(paths.workspace);
       const fromBank: QuestionAnswer[] = [];
@@ -529,8 +593,8 @@ export class QuestionAgent {
         if (question.force || question.writeYourself || question.logistics) continue;
         const match = findSaved(bank, question.label, company);
         if (!match) continue;
-        if (isWhyUs(question.label, company, match.saved)) earlier[question.id] = match.saved.answer;
-        else fromBank.push(bankAnswer(question.id, match.saved));
+        if (isFactual(question.label, company, match.saved)) fromBank.push(bankAnswer(question.id, match.saved));
+        else earlier[question.id] = match.saved.answer;
       }
       pending = pending.filter((question) => !fromBank.some((answer) => answer.id === question.id));
       const others = state.answers.filter((answer) => !fromBank.some((banked) => banked.id === answer.id));
@@ -543,13 +607,14 @@ export class QuestionAgent {
       const evidenceRows = context.evidenceRows ?? [];
       const profile = await this.profile();
       const interests = readStoryFields(profile).interests;
+      const voiceProfile = parseInterviewVoice(voice);
       const baseLetter = (await readBaseCoverLetter(paths.workspace, profile).catch(() => null))?.paragraphs ?? [];
-      const prompt = buildQuestionPrompt({ interests, company: context.job?.company ?? null, title: context.job?.title ?? null, questions: pending, evidenceRows, styleRules: context.styleRules ?? [], denylist: snapshot?.denylistRules ?? [], stories, phrases: [...parseInterviewVoice(voice).phrases, ...await bankPhrases(paths.workspace)], posting, coverLetter: letterBody(letter), baseLetter, earlier });
+      const prompt = buildQuestionPrompt({ interests, company: context.job?.company ?? null, title: context.job?.title ?? null, questions: pending, evidenceRows, styleRules: context.styleRules ?? [], denylist: snapshot?.denylistRules ?? [], stories, phrases: [...voiceProfile.phrases, ...await bankPhrases(paths.workspace)], structure: voiceProfile.structure, posting, coverLetter: letterBody(letter), baseLetter, earlier });
       const runner = await this.options.runner();
       const reply = await runner(prompt, { conversationId: state.conversationId });
       const evidenceIds = new Set([...evidenceRows.map((row) => row.evidenceId), ...(snapshot?.evidenceRows ?? []).map((row) => row.evidenceId)]);
       const rows = new Map([...(snapshot?.evidenceRows ?? []), ...evidenceRows].map((row) => [row.evidenceId, `${row.claim} ${row.scope ?? ""}`] as const));
-      const checked = checkAnswers(pending, parseAnswerReply(reply.response), { evidenceIds, stories, snapshot, rows, earlier, interests });
+      const checked = checkAnswers(pending, parseAnswerReply(reply.response), { evidenceIds, stories, snapshot, rows, earlier, interests, company, others, postingTerms: posting.trim() ? postingRecordFor(posting).tools.map((tool) => tool.name) : [] });
       const answers = [...others.filter((answer) => !pending.some((question) => question.id === answer.id)), ...fromBank, ...checked];
       await this.save(jobId, { ...state, status: "done", answers, conversationId: reply.conversationId ?? state.conversationId, finishedAt: new Date(this.now()).toISOString(), durationSeconds: Math.round((this.now() - started) / 1000) });
     } catch (error) {
