@@ -563,9 +563,9 @@ export function buildCoverLetterBrief(
   const letterStructure = baseLetter
     ? [
       `Start from baseLetter, the candidate's own letter (${baseLetter.length} body paragraphs): keep its paragraphs, their order, about their length, and its voice. Sentences you keep stay word for word, with no evidenceIds.`,
-      `Rewrite the opening so it names ${roleLabel}${atCompany}.${jobStory ? " In the paragraph about the candidate's work, tell storyForThisJob (the app picked it for this job from the candidate's story bank) in one or two sentences, in place of that paragraph's general description of the work, citing its evidenceIds." : ""} Any sentence you change cites its evidenceIds.`,
+      `Keep the opening's sentences word for word except where one must change to name ${roleLabel}${atCompany}, then add one sentence on why ${unnamed ? "this company" : companyLabel} draws the candidate: what it is trying to do and who it helps, in plain words, tied to what the candidate cares about. That sentence names none of its products, tools, or technology, and tells no story.${jobStory ? " In the paragraph about the candidate's work, tell storyForThisJob (the app picked it for this job from the candidate's story bank) in one or two sentences, in place of that paragraph's general description of the work, citing its evidenceIds." : ""} Any sentence you change cites its evidenceIds.`,
       `What comes forward follows the ${LETTER_STYLE_LABELS[focus]} style: ${setup.body.join(" ")}`,
-      "Never add a paragraph, a list of skills, or anything about the company's business.",
+      "Never add a paragraph, a list of skills, or more about the company than that one sentence. Change nothing else.",
     ]
     : structure;
   return {

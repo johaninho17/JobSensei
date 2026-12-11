@@ -111,3 +111,31 @@ describe("the letter's story brings its evidence (#466)", () => {
     expect(ids.has("context:work:garden")).toBe(true);
   });
 });
+
+describe("a tailored opening keeps the candidate's and adds one company line (#468)", () => {
+  const base = ["I am writing to apply for this role on your team. I do my best work where I can own a problem and see it through.", "Second paragraph about my work, long enough to count as a body paragraph here."];
+  it("allows naming the role plus one sentence on the company", async () => {
+    const { openingAdditions } = await import("../electron/application-validation");
+    const opening = "I am writing to apply for the Support Engineer role at Northstar Labs. I do my best work where I can own a problem and see it through. Northstar is making it easier for small clinics to keep their records straight, and that matters to me.";
+    expect(openingAdditions(opening, base)).toMatchObject({ extra: 0 });
+    expect(openingAdditions(opening, base).added).toHaveLength(2);
+  });
+  it("flags an opening rewritten past that", async () => {
+    const { openingAdditions } = await import("../electron/application-validation");
+    const opening = "Northstar Labs caught my eye. I am applying for the Support Engineer role. I love what you build. I would bring calm troubleshooting.";
+    expect(openingAdditions(opening, base).extra).toBeGreaterThan(0);
+  });
+  it("finds the posting's tools in the added sentences, not in the company or role name", async () => {
+    const { openingProductTerms } = await import("../electron/application-validation");
+    const jd = "Requirements\n- Experience with Salesforce and Zendesk.\n- Strong SQL skills.";
+    expect(openingProductTerms(["Your Salesforce and Zendesk workflows excite me."], jd, ["Northstar Labs", "Support Engineer"])).toEqual(expect.arrayContaining(["salesforce", "zendesk"]));
+    expect(openingProductTerms(["Northstar helps small clinics keep their records straight."], jd, ["Northstar Labs"])).toEqual([]);
+  });
+  it("the brief asks to keep the opening and add one sentence on the company", () => {
+    const brief = buildCoverLetterBrief("Northstar Labs is hiring a Support Engineer.", { title: "Support Engineer", company: "Northstar Labs" }, null, { baseLetter: base });
+    const text = brief.structure.join(" ");
+    expect(text).toContain("add one sentence on why Northstar Labs draws the candidate");
+    expect(text).toContain("names none of its products, tools, or technology");
+    expect(text).not.toContain("Rewrite the opening");
+  });
+});
