@@ -8,6 +8,7 @@ import { createEvidenceSnapshot, buildCoverLetterBrief } from "../electron/evide
 import { lettersTools } from "../electron/application-validation";
 import { baseLetterParagraphs, pickBaseLetter } from "../src/shared/base-cover-letter";
 import { workspace } from "./fixtures/sample-workspace";
+import { buildContextManifest } from "../electron/context";
 
 const LETTER = `December 1, 2026
 
@@ -88,5 +89,25 @@ describe("kept base-letter paragraphs (#397)", () => {
     expect(keptFromBaseLetter("How I work is simple. I dig in. I ask often. I test. I write docs.", base)).toBe(false);
     expect(keptFromBaseLetter("How I work is simple. I dig in. I ask when I do not know. I sort by impact. I keep notes. I also test.", base)).toBe(false);
     expect(keptFromBaseLetter("How I work is simple.", [])).toBe(false);
+  });
+});
+
+describe("the letter's story brings its evidence (#466)", () => {
+  it("every row the letter's story cites is in the job's evidence list, even past the row cap", async () => {
+    const root = await workspace();
+    await mkdir(join(root, "cover-letters"), { recursive: true });
+    await writeFile(join(root, "cover-letters", "base_cover_letter.md"), LETTER);
+    // Thirty rows the posting reaches fill the job's list; the story's row is about something else.
+    const header = "| Evidence ID | Year | Project | Explicit claim | Scope note | Source locator | Confidence | Public use |\n| --- | --- | --- | --- | --- | --- | --- | --- |";
+    const rows = Array.from({ length: 30 }, (_, index) => `| context:work:api-${index} | 2025 | Northstar Labs | Configured API integration ${index} for customer workflows. | Scope. | Notes | high | eligible |`);
+    const story = "| context:work:garden | 2024 | Northstar Labs | Organized the volunteer rota for a community garden. | Scope. | Notes | high | eligible |";
+    await writeFile(join(root, "context", "structured", "work.md"), `# Work\n\n- source_role: direct project notes\n- confidence: high\n\n${header}\n${[...rows, story].join("\n")}\n`);
+    await buildContextManifest(root, { structuredPaths: ["context/structured/work.md"], broadPaths: [], careerPaths: [], jobPaths: [], jobIds: [] }, { baseResumePath: "resumes/base.md", secondaryResumePaths: [], linkedinProfilePath: null });
+    await writeFile(join(root, "profile", "story_bank.md"), "# Story bank\n\n## S1 · The garden rota\n- Evidence: context:work:garden\n- Cues: kept everyone on time\n");
+    await createEvidenceSnapshot(root, "sample-role");
+    const context = JSON.parse(await readFile(join(root, "jobs", "sample-role", ".sensei", "application_context.json"), "utf8"));
+    const ids = new Set(context.evidenceRows.map((row: { evidenceId: string }) => row.evidenceId));
+    expect(context.coverLetterBrief.storyForThisJob?.evidenceIds).toEqual(["context:work:garden"]);
+    expect(ids.has("context:work:garden")).toBe(true);
   });
 });

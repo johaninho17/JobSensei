@@ -1116,6 +1116,17 @@ export async function createEvidenceSnapshot(workspacePath: string, jobId: strin
       .filter((category) => category && !/^languages?$/i.test(category));
     const askedSkills = skillsToAdd(postingRecordFor(jobDescriptionText), routedRows, snapshot.canonicalResume.originalSkillsLines);
     askedSkills.flatMap((skill) => skill.evidenceIds).map((id) => evidenceById.get(id)).forEach((row) => { if (row) addLean(row); });
+    // The letter's story brings its evidence (#466): the story picked for this job always has its rows in the job's
+    // list, and every story offered to the letter keeps only rows the job has, so the letter never cites outside it.
+    const jobEvidenceIds = requirementsWithEvidence.flatMap((requirement) => requirement.evidenceIds);
+    const letterSources = snapshot.coverLetterPlan?.write === false ? null : await coverLetterSources(workspace, candidateProfile, snapshot);
+    if (letterSources?.baseLetter?.length) {
+      const story = storyForJob(letterSources.stories ?? [], jobEvidenceIds, jobDescriptionText);
+      story?.evidenceIds.map((id) => evidenceById.get(id)).forEach((row) => { if (row && row.eligibility !== "blocked") addLean(row); });
+    }
+    const letterStories = (letterSources?.stories ?? [])
+      .map((story) => ({ ...story, evidenceIds: story.evidenceIds.filter((id) => addedIds.has(id)) }))
+      .filter((story) => story.evidenceIds.length);
     const routeById = new Map(snapshot.applicationRouting.routes.map((route) => [route.evidenceId, route]));
     const applicationContext: ApplicationContext = applicationContextSchema.parse({
       schemaVersion: 2,
@@ -1173,7 +1184,7 @@ export async function createEvidenceSnapshot(workspacePath: string, jobId: strin
       styleRules: compactStyleRules(stylePolicy, candidateProfile),
       resumePlan,
       provenLines: provenLines.map(({ text, evidenceIds, employer }) => ({ text, evidenceIds, employer })),
-      ...(snapshot.coverLetterPlan?.write === false ? {} : { coverLetterBrief: buildCoverLetterBrief(jobDescriptionText, canonicalJob, candidateProfile, { ...await coverLetterSources(workspace, candidateProfile, snapshot), jobEvidenceIds: requirementsWithEvidence.flatMap((requirement) => requirement.evidenceIds) }) }),
+      ...(snapshot.coverLetterPlan?.write === false ? {} : { coverLetterBrief: buildCoverLetterBrief(jobDescriptionText, canonicalJob, candidateProfile, { ...letterSources, stories: letterStories, jobEvidenceIds }) }),
       inputs: await buildAgyInputs(workspace, candidateProfile),
       instructions: [
         "Use only evidenceRows for candidate facts; preserve employer, timeline, scope, eligibility, and classification ceilings.",
