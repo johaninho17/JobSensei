@@ -145,6 +145,8 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   const queueRef = useRef(jobQueue);
   /** How many queued jobs the current Agy conversation has held (#112); the profile, read inside the queue's timer. */
   const jobsInConversation = useRef(0);
+  // Before the first queued draft, a candidate with no base letter gets one written (#469); checked once per session.
+  const baseLetterGate = useRef<"unknown" | "writing" | "done">("unknown");
   const profileRef = useRef(candidateProfile);
   profileRef.current = candidateProfile;
   useEffect(() => { if (workspace.status === "ready") void window.sensei.queue.get().then((queue) => { queueRef.current = queue; setJobQueue(queue); }).catch(() => undefined); }, [workspace.status]);
@@ -284,6 +286,21 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       // Before the next queued job, the panel moves to the Applications model (#110). A restart means Agy is not
       // ready yet, so the job goes on a later tick, once Agy is idle on the new model.
       if (ready && before.items.some((item) => item.status === "queued") && !before.items.some((item) => item.status === "running")) {
+        if (baseLetterGate.current === "writing") return;
+        if (baseLetterGate.current === "unknown") {
+          const status = await window.sensei.baseLetter?.status().catch(() => "off" as const);
+          if (cancelled) return;
+          if (status === "needed") {
+            baseLetterGate.current = "writing";
+            notify("Writing your base cover letter", "Every letter starts from it. Edit it in Settings → Cover letter.");
+            void window.sensei.baseLetter.write().then((result) => {
+              baseLetterGate.current = "done";
+              if (result.error) notify("Couldn't write a base cover letter", result.error);
+            });
+            return;
+          }
+          baseLetterGate.current = "done";
+        }
         const use = await window.sensei.terminal.useTask?.("application").catch(() => null);
         if (cancelled || use?.switched) return;
       }
@@ -1244,6 +1261,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
         settings={resumeSettings}
         onProfileUpdated={(updated) => setCandidateProfile(updated)}
         onSettingsUpdated={(updated) => setResumeSettings(updated)}
+        onOpenFile={(path) => { setSettingsModalOpen(false); void selectFile(path); }}
       />}
       <section className="viewer-panel" ref={viewerRef}>
         {needsSetup ? FEATURES.candidates ? <CandidateResumeCard name={candidateProfile?.identity.fullName ?? null} problem={readiness?.items.find((item) => item.id === "resume")?.state === "problem" ? readiness.items.find((item) => item.id === "resume")!.detail : null} onChoose={async () => { await chooseResume("base"); await loadReadiness(); }} /> : <Onboarding workspace={workspace} profile={candidateProfile} readiness={readiness} onProfileCreated={async (profile) => { setCandidateProfile(profile); await refresh(); await loadReadiness(); }} onProfileSaved={(next) => { if (next) setCandidateProfile(next); }} onChooseBase={async () => { await chooseResume("base"); await loadReadiness(); }} onOpenAgy={() => setRightPanelOpen(true)} onRefresh={() => void loadReadiness()} onAction={runSetupAction} onFinish={finishOnboarding} /> : preview ? <>

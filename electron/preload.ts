@@ -215,6 +215,10 @@ const api: SenseiApi = {
     list: () => ipcRenderer.invoke("answer-bank:list"),
     remove: (id) => ipcRenderer.invoke("answer-bank:remove", id),
   },
+  baseLetter: {
+    status: () => ipcRenderer.invoke("base-letter:status"),
+    write: () => ipcRenderer.invoke("base-letter:write"),
+  },
   questions: {
     get: (jobId) => ipcRenderer.invoke("questions:get", jobId),
     auto: (jobId) => ipcRenderer.invoke("questions:auto", jobId),

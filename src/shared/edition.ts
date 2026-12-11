@@ -106,6 +106,8 @@ export const FEATURE_MODULES: Record<string, keyof Features> = {
   "interview-backfill": "interviews",
   "question-ipc": "applicationQuestions",
   "question-agent": "applicationQuestions",
+  "base-letter-ipc": "applicationQuestions",
+  "base-letter-writer": "applicationQuestions",
   "application-questions": "applicationQuestions",
   "content-ipc": "contentRefresh",
   "content-refresh": "contentRefresh",
