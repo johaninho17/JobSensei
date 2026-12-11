@@ -52,4 +52,25 @@ describe("skills from all evidence", () => {
     expect(missingSkills(["**Engineering:** Python, SQL, Webhooks"], asked)).toEqual(["Data Pipelines"]);
     expect(missingSkills(["**Engineering:** Python, Webhooks, Data Pipelines"], asked)).toEqual([]);
   });
+
+  // #464: the cases a real run produced, as fictional postings.
+  it("keeps hyphenated names whole and drops cut-off items and section words", () => {
+    const phrases = postingSkillPhrases(posting({
+      requiredItems: [
+        "Agent patterns such as ReAct, Plan-and-Execute, or tool routing",
+        "Experience across performance, enterprise security, and compliance",
+        "Role types, qualifications, location, market…",
+      ],
+    }));
+    expect(phrases).toContain("Plan-and-Execute");
+    for (const junk of ["Plan-", "-Execute", "performance", "compliance", "types", "qualifications", "location", "market…"]) expect(phrases).not.toContain(junk);
+  });
+
+  it("never adds a one-word name that only coursework supports", () => {
+    const asked = skillsToAdd(posting({ tools: ["Spark", "Jira"] }), [
+      { evidenceId: "context:education:bigdata", claim: "Wrote Apache Spark jobs with custom Writable types in a big-data course.", recencyBand: "foundation" },
+      { evidenceId: "context:northstar:tickets", claim: "Triaged partner tickets in Jira every week.", recencyBand: "current" },
+    ], []);
+    expect(asked.map((item) => item.skill)).toEqual(["Jira"]);
+  });
 });

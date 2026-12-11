@@ -659,8 +659,9 @@ function validateVisibleArtifacts(loaded: LoadedApplication, issues: ValidationI
           loaded.resumeName,
           "skills",
           `The posting asks for ${missing.join(", ")}, which the candidate's evidence shows, but the skills lines leave ${missing.length === 1 ? "it" : "them"} out.`,
-          "Add each resumeTemplate.skillsToAdd item to the base category it fits, citing its evidenceIds; keep the base resume's items and categories.",
-          "error",
+          "Add the ones that are real skills to the base category they fit, citing their evidenceIds; leave out any that aren't, and never invent a new item to cover one.",
+          // A suggestion, never forced (#464): as an error it pushed drafts to invent filler items to pass.
+          "warning",
         ));
       }
     }

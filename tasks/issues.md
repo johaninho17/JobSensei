@@ -7,6 +7,7 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | # | Issue | Features | Blocked |
 |---|---|---|---|
 | #450 | Release 0.8.1 | FEAT-009 |  |
+| #464 | Skills the posting asks for pick up junk, and a missing one blocks the draft | FEAT-003 |  |
 
 ## P1
 
@@ -14,8 +15,6 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 |---|---|---|---|
 | #417 | Finalize stops the run when a cover letter cites too little evidence for a career arc | FEAT-003 |  |
 | #439 | Recruiter Edition: Agy behavior and models in the recruiter's Settings | FEAT-010 |  |
-| #460 | Application answers answer the question, general by default | FEAT-003 |  |
-| #462 | Stories from interviews reach the story bank | FEAT-005 |  |
 
 ## P2
 
@@ -24,4 +23,4 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #421 | A bold list item used as a section heading is read as a bullet | FEAT-013 |  |
 | #444 | Recruiter Edition writes resumes only, no cover letters | FEAT-010 |  |
 
-7 open, 0 of them for later.
+6 open, 0 of them for later.
