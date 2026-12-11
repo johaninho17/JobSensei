@@ -6,9 +6,10 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { RECRUITER_COPY_PATH, recruiterDefaultsSchema, type RecruiterDefaults } from "../src/shared/candidates";
 import { agyInstructionsSchema } from "../src/shared/schemas";
+import { agyBehaviorSchema, type AgyBehavior } from "../src/shared/agy-behavior";
 
-async function readCopy(workspace: string): Promise<{ defaults?: unknown; agyInstructions?: unknown } | null> {
-  return readFile(join(workspace, ...RECRUITER_COPY_PATH.split("/")), "utf8").then((text) => JSON.parse(text) as { defaults?: unknown; agyInstructions?: unknown }, () => null);
+async function readCopy(workspace: string): Promise<{ defaults?: unknown; agyInstructions?: unknown; agy?: unknown } | null> {
+  return readFile(join(workspace, ...RECRUITER_COPY_PATH.split("/")), "utf8").then((text) => JSON.parse(text) as { defaults?: unknown; agyInstructions?: unknown; agy?: unknown }, () => null);
 }
 
 export async function recruiterDefaultsFor(workspace: string): Promise<RecruiterDefaults | null> {
@@ -21,4 +22,12 @@ export async function recruiterDefaultsFor(workspace: string): Promise<Recruiter
 export async function recruiterInstructionsFor(workspace: string): Promise<string[]> {
   const parsed = agyInstructionsSchema.safeParse((await readCopy(workspace))?.agyInstructions ?? []);
   return parsed.success ? parsed.data : [];
+}
+
+/** How Agy drafts for every candidate, as the recruiter set it (ledger U62); null when unset or outside a candidate folder. */
+export async function recruiterBehaviorFor(workspace: string): Promise<AgyBehavior | null> {
+  const raw = (await readCopy(workspace))?.agy;
+  if (!raw) return null;
+  const parsed = agyBehaviorSchema.safeParse(raw);
+  return parsed.success ? parsed.data : null;
 }

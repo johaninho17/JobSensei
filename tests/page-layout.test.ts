@@ -214,12 +214,12 @@ describe("Show less, reveal on demand: sidebar and saved messages (U89, #187)", 
   it("finished saves are a toast, not a label that stays", async () => {
     const shared = await readFile("src/renderer/app-shared.tsx", "utf8");
     expect(shared).toContain("export function toast(message: string)");
-    for (const file of ["AgyView", "BrowserSetting", "CandidateProfile", "RecruiterSettings"]) {
+    for (const file of ["AgyBehaviorSettings", "BrowserSetting", "CandidateProfile", "RecruiterSettings"]) {
       const source = await readFile(`src/renderer/${file}.tsx`, "utf8");
       expect(source, file).toContain("toast(");
       expect(source, file).not.toMatch(/role="status">Saved\.?</);
     }
-    const agy = await readFile("src/renderer/AgyView.tsx", "utf8");
+    const agy = await readFile("src/renderer/AgyBehaviorSettings.tsx", "utf8");
     expect(agy).not.toContain('state === "saved" ? "Saved. Jobs drafted');
   });
 });

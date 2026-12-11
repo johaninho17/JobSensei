@@ -3,6 +3,7 @@ import { stat } from "node:fs/promises";
 import type { CandidateProfile, CandidateProfileCreate, InterviewLogistics, Settings } from "../src/shared/schemas";
 import { EMPTY_INTERVIEW_LOGISTICS, candidateProfileCreateSchema, candidateProfileSchema } from "../src/shared/schemas";
 import { readJson, writeJsonAtomic } from "./persistence";
+import { recruiterBehaviorFor } from "./recruiter-defaults";
 import { candidateAreas, defaultSearchPlaces } from "../src/shared/job-search";
 
 export const candidateProfileRelativePath = "profile/candidate.json";
@@ -17,7 +18,11 @@ function safeWorkspacePath(workspacePath: string, relativePath: string): string 
 export async function readCandidateProfile(workspacePath: string): Promise<CandidateProfile | null> {
   const value = await readJson<unknown>(join(workspacePath, candidateProfileRelativePath));
   const parsed = candidateProfileSchema.safeParse(value);
-  return parsed.success ? parsed.data : null;
+  if (!parsed.success) return null;
+  // Recruiter Edition (ledger U62): how Agy drafts is the recruiter's setting for every candidate, so it replaces the
+  // candidate's own. Every reader of preferences.agy (snapshot, finalize, models, usage) gets it through here.
+  const recruiter = await recruiterBehaviorFor(workspacePath);
+  return recruiter ? { ...parsed.data, preferences: { ...parsed.data.preferences, agy: recruiter } } : parsed.data;
 }
 
 export async function createCandidateProfile(

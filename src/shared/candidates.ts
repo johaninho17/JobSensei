@@ -2,6 +2,7 @@
 // Each candidate's folder is a normal single-candidate workspace; only these two files sit above them.
 import { z } from "zod";
 import { DEFAULT_PDF_TEXT_SIZE, agyInstructionsSchema, pdfTextSizeSchema, type PdfTextSize } from "./schemas";
+import { agyBehaviorSchema } from "./agy-behavior";
 
 export const RECRUITER_DIR = "recruiter";
 export const CANDIDATES_DIR = "candidates";
@@ -62,6 +63,12 @@ export const recruiterSettingsSchema = z.object({
   defaults: recruiterDefaultsSchema.default(APP_RECRUITER_DEFAULTS),
   /** The recruiter's instructions to Agy for every candidate (plan Q3). */
   agyInstructions: agyInstructionsSchema.default([]),
+  /**
+   * How Agy drafts for every candidate (ledger U62): framing, fit credit and gate, lines reworked, score weights, and the
+   * model per task. No per-candidate override; null keeps the app's defaults. The copy in each candidate folder carries
+   * it, and the candidate's profile reads it (readCandidateProfile).
+   */
+  agy: agyBehaviorSchema.nullable().default(null),
   activeCandidateId: z.string().regex(CANDIDATE_ID).nullable().default(null),
   updatedAt: z.string(),
 });

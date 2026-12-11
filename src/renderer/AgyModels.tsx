@@ -37,7 +37,12 @@ export function AgyModels({ saved, onSave }: { saved: AgyBehavior; onSave: (next
     const label = TASK_DEFAULTS[task].label;
     void save({ ...saved, taskModels: { ...saved.taskModels, [task]: model } }, task, model ? `✓ ${label} now runs on ${nameOf(models, model)}.` : `✓ ${label} is back on its default, ${nameOf(models, TASK_DEFAULTS[task].model)}.`);
   };
-  const tasks = AGY_TASKS.filter((task) => task === "search" || task === "ratings" ? FEATURES.jobSearch : task === "interviewPrep" || task === "reviews" ? FEATURES.interviews : true);
+  // Only tasks this edition runs (the Recruiter Edition has no Job Search, interviews, written answers, analysis, or filing).
+  const tasks = AGY_TASKS.filter((task) => task === "search" || task === "ratings" ? FEATURES.jobSearch
+    : task === "interviewPrep" || task === "reviews" ? FEATURES.interviews
+    : task === "answers" ? FEATURES.applicationQuestions
+    : task === "analysis" ? FEATURES.dataAnalysis
+    : task === "filing" ? FEATURES.profileQuestions : true);
 
   return <>
     <Section id="agy-models" title="Models" count={tasks.length}>
