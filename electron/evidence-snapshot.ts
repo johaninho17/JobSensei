@@ -504,6 +504,8 @@ export interface CoverLetterSources {
   spokenPhrases?: string[];
   /** The evidence rows the app routed to the posting's requirements, closest first, so the letter's story is picked for this job (#429). */
   jobEvidenceIds?: string[];
+  /** The story already picked for this job (letterStoryFor, #466); null when none fits. */
+  story?: LetterStory | null;
 }
 
 type LetterStory = NonNullable<CoverLetterSources["stories"]>[number];
@@ -519,6 +521,22 @@ export function storyForJob(stories: LetterStory[], jobEvidenceIds: string[], jo
   const byRows = (story: LetterStory) => story.evidenceIds.reduce((sum, id) => sum + (rank.get(id) ?? 0), 0);
   const byWords = (story: LetterStory) => capabilitiesIn(`${story.title} ${story.cues.join(" ")}`).filter((id) => wanted.has(id)).length;
   return [...stories].sort((a, b) => byRows(b) - byRows(a) || byWords(b) - byWords(a))[0]!;
+}
+
+/**
+ * The one story a base-letter draft tells (#429), picked once from the snapshot's rows (#466): the snapshot routes
+ * its rows and the brief tells it, so the letter never cites evidence the run treats as outside the job.
+ */
+export async function letterStoryFor(workspace: string, profile: CandidateProfile | null, rows: EvidenceSnapshotRow[], jobDescription: string): Promise<LetterStory | null> {
+  if (!(await readBaseCoverLetter(workspace, profile).catch(() => null))) return null;
+  const usable = new Set(rows.filter((row) => row.eligibility !== "blocked").map((row) => row.evidenceId));
+  const storyText = await readFile(assertInsideWorkspace(workspace, join(workspace, "profile/story_bank.md")), "utf8").catch(() => "");
+  const stories = parseStoryBank(storyText)
+    .map((story) => ({ id: story.id, title: story.title, cues: story.cues, evidenceIds: story.evidenceIds.filter((id) => usable.has(id)) }))
+    .filter((story) => story.evidenceIds.length);
+  const citable = rows.filter((row) => row.eligibility === "eligible" && !row.evidenceId.startsWith("job:") && !noFitCredit(row.evidenceId));
+  const jobEvidenceIds = postingRecordFor(jobDescription).requirements.flatMap((requirement) => closestEvidence(requirement.text, citable));
+  return storyForJob(stories, jobEvidenceIds, jobDescription);
 }
 
 export function buildCoverLetterBrief(
@@ -553,7 +571,7 @@ export function buildCoverLetterBrief(
   const baseLetterGiven = Boolean(sources.baseLetter?.length);
   // With a base letter, the app picks the one story for this job (#429) instead of handing over the whole bank:
   // eight unranked stories next to a letter that already fits left nothing to bring forward.
-  const jobStory = baseLetterGiven ? storyForJob(sources.stories ?? [], sources.jobEvidenceIds ?? [], jobDescription) : null;
+  const jobStory = baseLetterGiven ? (sources.story !== undefined ? sources.story : storyForJob(sources.stories ?? [], sources.jobEvidenceIds ?? [], jobDescription)) : null;
   const stories = baseLetterGiven ? [] : (sources.stories ?? []).slice(0, 8);
   // The same phrase from the voice file and the interview bank ("…" quoted or not) is listed once.
   const phraseKey = (phrase: string) => phrase.replace(/["“”'‘’]/g, "").trim().toLowerCase();
@@ -959,7 +977,9 @@ export async function createEvidenceSnapshot(workspacePath: string, jobId: strin
   const postingRecord = postingRecordFor(jobDescriptionText);
   // Skills the posting names that the candidate's evidence supports are routed too, so the draft can add them (#454).
   const skillRows = skillsToAdd(postingRecord, citableRows, canonicalResult.canonicalResume?.originalSkillsLines ?? []).flatMap((skill) => skill.evidenceIds);
-  const mustHaveEvidenceIds = [...new Set([...postingRecord.requirements.flatMap((requirement) => closestEvidence(requirement.text, citableRows)), ...skillRows])];
+  // The letter's story is routed too (#466), so the letter can cite it.
+  const storyRows = (await letterStoryFor(workspace, candidateProfile, normalizedRows, jobDescriptionText))?.evidenceIds ?? [];
+  const mustHaveEvidenceIds = [...new Set([...postingRecord.requirements.flatMap((requirement) => closestEvidence(requirement.text, citableRows)), ...skillRows, ...storyRows])];
   const applicationRouting = buildApplicationRouting(normalizedRows, jobDescriptionText, mustHaveEvidenceIds, canonicalEmployers);
   // Recruiter plan R7: whether this run writes a cover letter (src/shared/cover-letter-policy.ts owns the rule).
   const voicePath = candidateProfile?.sources.applicationVoicePath ?? APPLICATION_VOICE_PROFILE_PATH;
@@ -1120,10 +1140,8 @@ export async function createEvidenceSnapshot(workspacePath: string, jobId: strin
     // list, and every story offered to the letter keeps only rows the job has, so the letter never cites outside it.
     const jobEvidenceIds = requirementsWithEvidence.flatMap((requirement) => requirement.evidenceIds);
     const letterSources = snapshot.coverLetterPlan?.write === false ? null : await coverLetterSources(workspace, candidateProfile, snapshot);
-    if (letterSources?.baseLetter?.length) {
-      const story = storyForJob(letterSources.stories ?? [], jobEvidenceIds, jobDescriptionText);
-      story?.evidenceIds.map((id) => evidenceById.get(id)).forEach((row) => { if (row && row.eligibility !== "blocked") addLean(row); });
-    }
+    const letterStory = letterSources?.baseLetter?.length ? await letterStoryFor(workspace, candidateProfile, snapshot.evidenceRows, jobDescriptionText) : null;
+    letterStory?.evidenceIds.map((id) => evidenceById.get(id)).forEach((row) => { if (row) addLean(row); });
     const letterStories = (letterSources?.stories ?? [])
       .map((story) => ({ ...story, evidenceIds: story.evidenceIds.filter((id) => addedIds.has(id)) }))
       .filter((story) => story.evidenceIds.length);
@@ -1184,7 +1202,7 @@ export async function createEvidenceSnapshot(workspacePath: string, jobId: strin
       styleRules: compactStyleRules(stylePolicy, candidateProfile),
       resumePlan,
       provenLines: provenLines.map(({ text, evidenceIds, employer }) => ({ text, evidenceIds, employer })),
-      ...(snapshot.coverLetterPlan?.write === false ? {} : { coverLetterBrief: buildCoverLetterBrief(jobDescriptionText, canonicalJob, candidateProfile, { ...letterSources, stories: letterStories, jobEvidenceIds }) }),
+      ...(snapshot.coverLetterPlan?.write === false ? {} : { coverLetterBrief: buildCoverLetterBrief(jobDescriptionText, canonicalJob, candidateProfile, { ...letterSources, stories: letterStories, jobEvidenceIds, story: letterStory }) }),
       inputs: await buildAgyInputs(workspace, candidateProfile),
       instructions: [
         "Use only evidenceRows for candidate facts; preserve employer, timeline, scope, eligibility, and classification ceilings.",
