@@ -470,6 +470,8 @@ export const jobFolderSummarySchema = z.object({
   health: jobHealthSchema.nullable().default(null),
   /** Posting tools in rows the evidence didn't cover (from the job record). */
   gapTerms: z.array(z.string()).default([]),
+  /** The job that holds an earlier posting of this role (#456). */
+  earlierJobId: z.string().nullable().default(null),
 });
 export type JobFolderSummary = z.infer<typeof jobFolderSummarySchema>;
 

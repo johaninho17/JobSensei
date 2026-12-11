@@ -7,6 +7,7 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | # | Issue | Features | Blocked |
 |---|---|---|---|
 | #450 | Release 0.8.1 | FEAT-009 |  |
+| #456 | A new posting never lands in an old job | FEAT-013 |  |
 
 ## P1
 
@@ -14,7 +15,6 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 |---|---|---|---|
 | #417 | Finalize stops the run when a cover letter cites too little evidence for a career arc | FEAT-003 |  |
 | #439 | Recruiter Edition: Agy behavior and models in the recruiter's Settings | FEAT-010 |  |
-| #454 | Skills come from all of the candidate's evidence, not only rows routed to one job | FEAT-003 |  |
 
 ## P2
 

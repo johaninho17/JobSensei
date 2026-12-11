@@ -44,6 +44,8 @@ import { deriveVoicePresets } from "../src/shared/voice-presets";
 import { readBulletBank } from "./bullet-bank";
 import { provenForRequirement, provenLinesFor } from "./proven-lines";
 import { FETCHED_FORM_PATH, readFetchedJobDescription } from "./jd-fetch";
+import { samePosting } from "../src/shared/posting-identity";
+import { EARLIER_POSTING_FILE } from "./job-identity";
 import { APPLICATION_FORM_FILE } from "./posting-clean";
 import { BASE_ROW_PREFIX, FILE_ROW_PREFIX, baseEarnsFitCredit, baseResumeRows, candidateFileRows, noFitCredit } from "./candidate-evidence";
 import { currentEdition } from "./edition";
@@ -1245,22 +1247,29 @@ function defaultWorkspace(): string {
 }
 
 /**
- * Creates the job folder from the staged `jd:fetch` posting when the job has no JD yet,
- * so the model never has to retype the description. Returns when the run started.
+ * Creates the job folder from the staged `jd:fetch` posting when the job has no JD yet, so the model never has to
+ * retype the description. A folder that already holds a different posting is never drafted over (#456): the run
+ * stops with a message instead of quietly drafting the old posting. Returns when the run started.
  */
 export async function stageFetchedJobDescription(workspacePath: string, jobId: string): Promise<string | null> {
   const workspace = resolve(workspacePath);
   const jobPath = assertInsideWorkspace(workspace, join(workspace, "jobs", jobId));
   const jdPath = join(jobPath, "original_jd.md");
-  if (await stat(jdPath).catch(() => null)) return null;
+  const existing = await readFile(jdPath, "utf8").catch(() => null);
   const fetched = await readFetchedJobDescription(workspace);
-  if (!fetched) throw new Error("No fetched job description is staged. Run `npm run jd:fetch -- <url>` first, or write original_jd.md.");
-  await mkdir(jobPath, { recursive: true });
+  if (existing !== null) {
+    // A saved job stages its own posting; a posting staged for another job is not this run's.
+    if (!fetched || fetched.suggestedJobId !== jobId || fetched.markdown === existing) return null;
+    if (!samePosting(fetched, { markdown: existing })) throw new Error(`jobs/${jobId} already holds a different posting of this role, so nothing was drafted over it. Add this posting again in the app; it gets its own job.`);
+  } else if (!fetched) throw new Error("No fetched job description is staged. Run `npm run jd:fetch -- <url>` first, or write original_jd.md.");
+  if (!fetched) return null;
+  await mkdir(join(jobPath, ".sensei"), { recursive: true });
   await writeTextAtomic(jdPath, fetched.markdown);
   await writePostingRecord(jobPath, postingRecordFor(fetched.markdown));
   // The form split off the posting stays with the job for the Questions tab; it is never part of the posting.
   const form = await readFile(join(workspace, FETCHED_FORM_PATH), "utf8").catch(() => null);
   if (form) await writeTextAtomic(join(jobPath, APPLICATION_FORM_FILE), form);
+  if (fetched.earlierJobId && fetched.earlierJobId !== jobId) await writeTextAtomic(join(jobPath, EARLIER_POSTING_FILE), `${JSON.stringify({ jobId: fetched.earlierJobId }, null, 2)}\n`);
   return fetched.fetchedAt;
 }
 

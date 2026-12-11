@@ -1,3 +1,4 @@
+import { jobIdFor } from "./job-identity";
 import { mkdir, readFile, readdir, rm, stat } from "node:fs/promises";
 import { MIN_PASTED_POSTING_CHARS } from "../src/shared/paste-limits";
 import { normalCompany } from "../src/shared/posting-fields";
@@ -27,6 +28,8 @@ export interface FetchedJobDescription {
   suggestedJobId: string | null;
   /** The recruiting agency that posted the job for an employer it doesn't name (#415); never the company. */
   via?: string | null;
+  /** The job that holds an earlier posting of this role (same company and title, another posting; #456). */
+  earlierJobId?: string | null;
   markdown: string;
 }
 
@@ -713,7 +716,7 @@ export async function stagePastedJobDescription(workspacePath: string, input: un
   const { form } = cleaned;
   const settled = settleCompany({ ...meta, markdown: postingTemplate(cleaned.markdown, { url: meta.url }) });
   const { markdown } = settled;
-  Object.assign(meta, { company: settled.company, via: settled.via, suggestedJobId: settled.suggestedJobId });
+  Object.assign(meta, { company: settled.company, via: settled.via }, await placed(workspacePath, settled.suggestedJobId, meta.url, markdown));
   if (markdown.replace(/^[\s\S]*?\*\*Source:\*\*[^\n]*\n/, "").trim().length < MIN_PASTED_POSTING_CHARS / 2) throw new Error("That paste looks like an application form, not a job description. Paste the job description too.");
   const paths = stagedPaths(workspacePath, id);
   await mkdir(join(paths.markdown, ".."), { recursive: true });
@@ -730,7 +733,7 @@ export async function setStagedCompany(workspacePath: string, id: string, compan
   const paths = stagedPaths(workspacePath, id);
   const [markdown, meta] = await Promise.all([readFile(paths.markdown, "utf8"), readFile(paths.meta, "utf8").then((raw) => JSON.parse(raw) as Omit<FetchedJobDescription, "markdown">)]);
   const updated = withCompanyLine(markdown, name);
-  const next = { ...meta, company: name, suggestedJobId: suggestJobId(companyForJobId(name, meta.via), meta.title) };
+  const next = { ...meta, company: name, ...(await placed(workspacePath, suggestJobId(companyForJobId(name, meta.via), meta.title), meta.url, updated)) };
   await writeTextAtomic(paths.markdown, updated);
   await writeJsonAtomic(paths.meta, next);
   return next;
@@ -755,7 +758,7 @@ export async function stageLinkJobDescription(workspacePath: string, url: string
     ? "This site only shows the posting after signing in (LinkedIn, Indeed, and similar). Open the job on the company's own careers page and paste that link, or paste the job description."
     : "Couldn't read a job description from this page. Paste the job description instead.");
   const { markdown, ...rest } = extracted;
-  const meta = { ...rest, fetchedAt: now.toISOString() };
+  const meta = { ...rest, fetchedAt: now.toISOString(), ...(await placed(workspacePath, rest.suggestedJobId, rest.url, markdown)) };
   const paths = stagedPaths(workspacePath, id);
   await mkdir(join(paths.markdown, ".."), { recursive: true });
   await writeTextAtomic(paths.markdown, markdown);
@@ -766,6 +769,12 @@ export async function stageLinkJobDescription(workspacePath: string, url: string
 
 function signInWall(markdown: string): boolean {
   return /\b(?:sign in|log in|join now|create (?:an )?account)\b/i.test(markdown) && /linkedin|indeed|glassdoor|ziprecruiter|wellfound|otta/i.test(markdown);
+}
+
+/** The job ID for a staged posting: its own folder unless the same, still-open posting already has one (#456). */
+export async function placed(workspacePath: string, base: string | null, url: string | null | undefined, markdown: string): Promise<{ suggestedJobId: string | null; earlierJobId: string | null }> {
+  const { jobId, earlierJobId } = await jobIdFor(workspacePath, base, { url: url === "pasted" || url === "saved" ? null : url, markdown });
+  return { suggestedJobId: jobId, earlierJobId };
 }
 
 /** Saves an already fetched and cleaned posting under a paste ID, so the queue loads it like any other. */
@@ -831,12 +840,12 @@ function printStaged(markdown: string, meta: Partial<FetchedJobDescription>): vo
   process.stdout.write(`${markdown}\n---\n${JSON.stringify({ company: meta.company ?? null, ...(meta.via ? { via: meta.via } : {}), title: meta.title ?? null, location: meta.location ?? null, suggestedJobId: meta.suggestedJobId ?? null, stagedAt: FETCHED_JD_PATH }, null, 2)}\n`);
 }
 
-export async function readFetchedJobDescription(workspacePath: string): Promise<{ markdown: string; fetchedAt: string | null } | null> {
+export async function readFetchedJobDescription(workspacePath: string): Promise<{ markdown: string; fetchedAt: string | null; url: string | null; suggestedJobId: string | null; earlierJobId: string | null } | null> {
   const workspace = resolve(workspacePath);
   const markdown = await readFile(join(workspace, FETCHED_JD_PATH), "utf8").catch(() => null);
   if (!markdown) return null;
-  const meta = await readFile(join(workspace, FETCHED_JD_META_PATH), "utf8").then((value) => JSON.parse(value) as { fetchedAt?: string }).catch(() => null);
-  return { markdown, fetchedAt: meta?.fetchedAt ?? null };
+  const meta = await readFile(join(workspace, FETCHED_JD_META_PATH), "utf8").then((value) => JSON.parse(value) as Partial<FetchedJobDescription>).catch(() => null);
+  return { markdown, fetchedAt: meta?.fetchedAt ?? null, url: meta?.url ?? null, suggestedJobId: meta?.suggestedJobId ?? null, earlierJobId: meta?.earlierJobId ?? null };
 }
 
 function defaultWorkspace(): string {

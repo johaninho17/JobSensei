@@ -167,12 +167,17 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     showPage(destination === "context" ? "context-home" : "jobs-home");
   }
   async function loadReadiness() { try { const next = await window.sensei.setup.readiness(); setReadiness(next); return next; } catch { return null; } }
-  /** A job the user already has (same posting link, or same company and title) is asked about before it is added again. */
+  /** A job the user already has is asked about before it is added again (#456: a new posting never lands in an old job). */
   async function confirmNotDuplicate(incoming: { url?: string | null; company?: string | null; title?: string | null }): Promise<boolean> {
-    const existing = findDuplicateJob(jobs, incoming);
-    if (!existing) return true;
+    const found = findDuplicateJob(jobs, incoming);
+    if (!found) return true;
     if (shortcutAdding.current) notify("JobSensei has a question", "You may already have this job. Open JobSensei to finish adding it.");
-    return askConfirm({ title: "You already have this job", body: `${[existing.company, existing.title].filter(Boolean).join(", ") || existing.name} (${TRACKER_LABELS[effectiveStatus(existing)].toLowerCase()}, added ${new Date(existing.createdAt).toLocaleDateString()}). Add it again anyway?`, confirmLabel: "Add it again" });
+    const existing = found.job;
+    const which = `${[existing.company, existing.title].filter(Boolean).join(", ") || existing.name} (${TRACKER_LABELS[effectiveStatus(existing)].toLowerCase()}, added ${new Date(existing.createdAt).toLocaleDateString()})`;
+    // An applied or archived job is never drafted over: a new posting, or the same one after applying, gets its own job (#456).
+    if (found.samePosting) return askConfirm({ title: "You already have this job", body: `${which}. Add it again anyway? If you applied or archived it, the new drafts get their own job.`, confirmLabel: "Add it again" });
+    if (found.samePosting === false) return askConfirm({ title: "An earlier posting of this role", body: `${which}. This posting is added as its own job; the earlier one stays as it is.`, confirmLabel: "Add as a new job" });
+    return askConfirm({ title: "You have a job with this company and title", body: `${which}. A new posting is added as its own job; the earlier one stays as it is.`, confirmLabel: "Add" });
   }
   async function queueJob(input: { kind: "link"; url: string; batch?: { index: number; size: number } } | { kind: "paste"; text: string; note?: string } | { kind: "found"; id: string; auto?: boolean } | { kind: "saved"; jobId: string }, manual: boolean): Promise<number> {
     // The app says what setup is missing before a job reaches Agy (electron/setup-readiness.ts owns the rules).
