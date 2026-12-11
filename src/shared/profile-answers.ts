@@ -30,8 +30,38 @@ const RULE = new Map(RULES.map((rule) => [rule.key, rule] as const));
 export function factLabel(key: ProfileFactKey): string { return RULE.get(key)!.label; }
 export function factExample(key: ProfileFactKey): string { return RULE.get(key)!.example; }
 
+/** Questions about contract terms: never answered from a profile fact, whatever else they mention. */
+const NOT_A_FACT = /\bnon-?compete|\bgarden leave|\brestrictive covenants?|\bnon-?solicit\w*|\bnon-?disclosure agreement/i;
+
+/** Country names in English, from the runtime's region data, plus the common short forms (#467). */
+const COUNTRY_NAMES: Set<string> = (() => {
+  const names = new Set(["us", "usa", "u s", "u s a", "uk", "u k", "uae"]);
+  try {
+    const display = new Intl.DisplayNames(["en"], { type: "region" });
+    for (let a = 65; a <= 90; a += 1) for (let b = 65; b <= 90; b += 1) {
+      const code = String.fromCharCode(a, b);
+      const name = display.of(code);
+      if (name && name !== code) names.add(name.toLowerCase().replace(/[^a-z]+/g, " ").trim());
+    }
+  } catch { /* no region data: only the short forms */ }
+  return names;
+})();
+const TIMEZONE = /\btime ?zone|\b(?:utc|gmt)\b|\b(?:[pmce][sd]?t|aest|bst|cet|ist|jst)\b|\b(?:pacific|mountain|central|eastern|atlantic)(?: time)?\b/i;
+
+/** What a location question asks for that the saved location doesn't say ("country", "timezone"), so it is never answered with part of it. */
+export function locationMissing(question: string, value: string): string[] {
+  const words = ` ${value.toLowerCase().replace(/[^a-z]+/g, " ").trim()} `;
+  const hasCountry = [...COUNTRY_NAMES].some((name) => words.includes(` ${name} `));
+  return [
+    ...(/\bcountry\b/i.test(question) && !hasCountry ? ["country"] : []),
+    ...(/\btime ?zone\b/i.test(question) && !TIMEZONE.test(value) ? ["timezone"] : []),
+  ];
+}
+
 /** The profile fact a question asks for, or null when it asks for something else. */
 export function factFor(label: string): ProfileFactKey | null {
+  // A contract question that mentions a start date is about the contract, not the notice period (#467).
+  if (NOT_A_FACT.test(label)) return null;
   return RULES.find((rule) => rule.pattern.test(label))?.key ?? null;
 }
 
@@ -123,6 +153,8 @@ export function profileAnswer(question: ApplicationQuestion, profile: CandidateP
   if (!key) return skipAnswer(question.id, options.length ? "Pick the option that fits." : "Answer this one yourself in a line.");
   const value = profileFact(profile, key);
   if (!value) return skipAnswer(question.id, `${BLANK_FACT} (${factLabel(key)}). Add it once and every job uses it.`, key);
+  const missing = key === "location" && !options.length ? locationMissing(question.label, value) : [];
+  if (missing.length) return skipAnswer(question.id, `Your profile says "${value}"; this asks for your ${missing.join(" and ")} too.`, key);
   const text = options.length ? chooseOption(value, options) : value;
   if (!text) return skipAnswer(question.id, `Your profile says "${value}"; pick the option that fits.`, key);
   return { id: question.id, decision: "answer", kind: "other", reason: null, text, notes: [], evidenceIds: [], storyIds: [], words: words(text), issues: [], source: "profile", factKey: key };
