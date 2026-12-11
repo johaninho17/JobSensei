@@ -1721,6 +1721,11 @@ export interface SenseiApi {
     list(): Promise<import("./answer-bank").AnswerBank>;
     remove(id: string): Promise<import("./answer-bank").AnswerBank>;
   };
+  /** The base cover letter written for a candidate who has none (#469). */
+  baseLetter: {
+    status(): Promise<"present" | "off" | "needed">;
+    write(): Promise<{ path: string | null; error: string | null }>;
+  };
   questions: {
     get(jobId: string): Promise<{ state: QuestionsState | null; running: boolean }>;
     auto(jobId: string): Promise<void>;

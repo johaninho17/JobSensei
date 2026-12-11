@@ -1,4 +1,5 @@
 import { logisticsUpdate, parseNames, readLogistics, readStoryFields, storyUpdate } from "../shared/profile-fields";
+import { pickBaseLetter } from "../shared/base-cover-letter";
 import { DEFAULT_LETTER_STYLE_SETUPS, LETTER_STYLES, LETTER_STYLE_LABELS, letterStyleSetupSchema, type LetterStyle, type LetterStyleSetup, type LetterStyleSetups } from "../shared/letter-styles";
 import { agyInputLine, type AgyInputs } from "../shared/agy-inputs";
 import { IdentityForm, LogisticsForm, PrivateNamesField, StoryFieldsForm, VoiceFileField, type IdentityValues } from "./ProfileFields";
@@ -25,6 +26,7 @@ export function SettingsModal({
   settings,
   onProfileUpdated,
   onSettingsUpdated,
+  onOpenFile,
 }: {
   open: boolean;
   onClose: () => void;
@@ -32,6 +34,8 @@ export function SettingsModal({
   settings: Settings;
   onProfileUpdated: (updated: CandidateProfile) => void;
   onSettingsUpdated: (updated: Settings) => void;
+  /** Opens a workspace file in the app's viewer and editor (the base letter, #469). */
+  onOpenFile?: (path: string) => void;
 }) {
   // The Recruiter Edition keeps only candidate details, tailoring, what Agy sees, and privacy (recruiter plan R8).
   const [activeTab, setActiveTab] = useState<SettingsTab>(FEATURES.candidates ? "identity" : "voice");
@@ -56,6 +60,17 @@ export function SettingsModal({
   // The base cover letter (#383): a file in cover-letters/, "none", or "" for a file named like a base letter.
   const [baseLetter, setBaseLetter] = useState("");
   const [letterFiles, setLetterFiles] = useState<string[]>([]);
+  // The base letter Agy writes when there is none (#469); only the candidate edits it after that.
+  const baseLetterFile = baseLetter && baseLetter !== "none" ? (letterFiles.includes(baseLetter) ? baseLetter : null) : pickBaseLetter("", letterFiles);
+  const [writingBase, setWritingBase] = useState(false);
+  const [baseLetterError, setBaseLetterError] = useState<string | null>(null);
+  async function writeBase() {
+    setWritingBase(true); setBaseLetterError(null);
+    const result = await window.sensei.baseLetter.write().catch((error: unknown) => ({ path: null, error: String(error) }));
+    setWritingBase(false);
+    if (result.error) { setBaseLetterError(result.error); return; }
+    if (result.path) { setLetterFiles((files) => [...new Set([...files, result.path!])].sort()); setBaseLetter(result.path); }
+  }
   const [workingStyle, setWorkingStyle] = useState("");
   const [personalValues, setPersonalValues] = useState("");
   const [interests, setInterests] = useState("");
@@ -495,6 +510,10 @@ export function SettingsModal({
                     {letterFiles.map((path) => <option key={path} value={path}>{path.split("/").pop()}</option>)}
                   </select>
                 </label>
+                {baseLetter !== "none" && (baseLetterFile
+                  ? onOpenFile && <button type="button" className="btn-link" onClick={() => onOpenFile(baseLetterFile)}>Edit base letter</button>
+                  : <button type="button" className="btn-link" disabled={writingBase} onClick={() => void writeBase()}>{writingBase ? "Writing your base letter…" : "Write my base letter"}</button>)}
+                {baseLetterError && <p className="inline-error">{baseLetterError}</p>}
               </div>
 
               <div className="settings-group">

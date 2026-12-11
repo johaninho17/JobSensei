@@ -770,6 +770,8 @@ function featureWindows(): BrowserWindow[] { return interviewIpc?.interviewWindo
 async function registerFeatureIpc(): Promise<void> {
   if (features.interviews) { const module = await import("./interview-ipc.js"); module.registerInterviewIpc(featureContext); interviewIpc = module; }
   if (features.applicationQuestions) (await import("./question-ipc.js")).registerQuestionIpc(featureContext);
+  // A base letter for a candidate who has none (#469): the regular app only, as the Recruiter Edition writes no letters.
+  if (features.applicationQuestions) (await import("./base-letter-ipc.js")).registerBaseLetterIpc(featureContext);
   if (features.contentRefresh) (await import("./content-ipc.js")).registerContentIpc(featureContext);
   if (features.tune) (await import("./tune-ipc.js")).registerTuneIpc(featureContext);
   if (features.jobSearch) (await import("./search-ipc.js")).registerSearchIpc(featureContext);
