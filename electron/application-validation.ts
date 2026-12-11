@@ -469,6 +469,28 @@ function sentenceCount(paragraph: string): number {
 const sentenceKey = (sentence: string) => sentence.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
 /**
+ * What a tailored letter's opening adds to the base letter's (#468): its sentences that aren't the candidate's, and
+ * how many more than the one company line it may add (beyond the base sentences it replaced, e.g. to name the role).
+ */
+export function openingAdditions(opening: string, baseLetter: string[] = []): { added: string[]; extra: number } {
+  const split = (text: string) => text.split(/(?<=[.!?])\s+/).map((sentence) => sentence.trim()).filter(Boolean);
+  const base = new Set(baseLetter.flatMap(split).map(sentenceKey));
+  const sentences = split(opening);
+  const keys = new Set(sentences.map(sentenceKey));
+  const added = sentences.filter((sentence) => !base.has(sentenceKey(sentence)));
+  const replaced = split(baseLetter[0] ?? "").filter((sentence) => !keys.has(sentenceKey(sentence))).length;
+  return { added, extra: Math.max(0, added.length - replaced - 1) };
+}
+
+/** The posting's tool and product names in the sentences an opening added, the company and role names left out (#468). */
+export function openingProductTerms(added: string[], jobDescription: string, names: Array<string | null | undefined> = []): string[] {
+  const text = names.reduce<string>((rest, name) => (name ? rest.split(name).join(" ") : rest), added.join(" "));
+  const lower = ` ${text.toLowerCase().replace(/[^a-z0-9+#.]+/g, " ")} `;
+  return [...new Set(postingRecordFor(jobDescription).tools.map((tool) => tool.name.toLowerCase().trim())
+    .filter((term) => term.length > 1 && lower.includes(` ${term.replace(/[^a-z0-9+#.]+/g, " ")} `)))];
+}
+
+/**
  * True when the paragraph is the candidate's own (#397): most of its sentences come word for word from the base
  * cover letter and it is no longer than the base letter's longest paragraph. Rewording one sentence of a kept
  * paragraph (U158) does not make it denser than the candidate wrote it.
@@ -805,6 +827,31 @@ function validateVisibleArtifacts(loaded: LoadedApplication, issues: ValidationI
         storyLed ? "Keep each paragraph to one idea: the career story, then how you work now." : "Tell one or two examples properly instead of listing several.",
         "warning",
       ));
+    }
+    // With a base letter, the opening stays the candidate's and adds one line on why this company (#468).
+    if (brief?.baseLetter?.length) {
+      const { added, extra } = openingAdditions(firstParagraph, brief.baseLetter);
+      if (extra > 0) {
+        issues.push(issue(
+          "COVER_OPENING_REWRITTEN",
+          "cover_letter.md",
+          "bodyParagraphs.0",
+          `The opening adds ${added.length} sentences to your base letter's; it keeps your opening and adds one line about this company.`,
+          "Keep the base letter's opening sentences word for word, name the role, and add one sentence on why this company.",
+          "warning",
+        ));
+      }
+      const terms = openingProductTerms(added, loaded.jobDescriptionText ?? "", [brief.company, brief.role]);
+      if (terms.length) {
+        issues.push(issue(
+          "COVER_COMPANY_LINE_PRODUCT",
+          "cover_letter.md",
+          "bodyParagraphs.0",
+          `The opening names the posting's tools or products (${terms.join(", ")}).`,
+          "Say what the company is trying to do and who it helps, in plain words; leave its products and tools out.",
+          "warning",
+        ));
+      }
     }
     const scenes = storyLed ? scenarioParagraphs(bodyParagraphs) : [];
     if (scenes.length >= 2) {
