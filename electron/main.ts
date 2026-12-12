@@ -4,6 +4,7 @@ import { setAddJobShortcut } from "./add-job-shortcut";
 import { execFile } from "node:child_process";
 import { deleteMemory, listMemory } from "./agy-memory";
 import { conversationExists, deleteConversations, listConversations } from "./agy-conversations";
+import { latestPanelTurn } from "./agy-transcript";
 import { agyActivity } from "./agy-activity";
 import { effectiveBehavior } from "../src/shared/agy-behavior";
 import { AGY_TASKS, PANEL_TASKS, modelFlag, type AgyTask } from "../src/shared/agy-models";
@@ -735,6 +736,7 @@ ipcMain.handle("agy:delete-memory", async (_event, ids: unknown) => {
 });
 // Agy page → Conversations (#34): Agy is stopped before a resume, a new conversation, or a delete.
 const conversationHome = async () => { const workspace = requireWorkspace(); return { workspace, home: await agyHomes.get(workspace).catch(() => null) }; };
+ipcMain.handle("agy:latest-turn", async () => { const { workspace, home } = await conversationHome(); return home ? latestPanelTurn(home, workspace) : null; });
 ipcMain.handle("agy:conversations", async () => { const { workspace, home } = await conversationHome(); return home ? listConversations(home, workspace) : []; });
 ipcMain.handle("agy:open-conversation", async (_event, id: unknown) => {
   const { home } = await conversationHome();
