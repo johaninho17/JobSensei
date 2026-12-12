@@ -5,7 +5,10 @@ import { assertInsideWorkspace } from "./workspace";
 import { writeTextAtomic } from "./persistence";
 
 type Candidate = { at: number; load: () => Promise<RunStatus | null> };
-const RUNNING_WINDOW_MS = 15 * 60_000;
+/** A draft may run 25 minutes (`--print-timeout 1500s`); past this with no result it stopped without saying so. */
+const RUNNING_WINDOW_MS = 30 * 60_000;
+/** A run that started and never finished: shown as stopped, never with an earlier run's result (#484). */
+const STOPPED_ISSUE = { severity: "error", code: "RUN_STOPPED", message: "This run stopped before it finished. Run it again." };
 
 async function json<T>(path: string): Promise<T | null> {
   return readFile(path, "utf8").then((raw) => JSON.parse(raw) as T).catch(() => null);
@@ -43,9 +46,11 @@ export async function latestRun(workspacePath: string, now = Date.now()): Promis
         json<{ status?: string; fitScore?: number | null; gateStatus?: string | null; issues?: Array<{ severity?: string; code?: string; message?: string }> }>(join(state, "validation_report.json")),
         json<{ company?: string; title?: string }>(join(state, "job.json")),
       ]);
-      const running = !timing?.finalizedAt && !timing?.stoppedAt && Boolean(timing?.startedAt) && now - Date.parse(timing!.startedAt!) < RUNNING_WINDOW_MS;
-      const issues = report?.issues ?? [];
-      return { kind: "application", jobId, roundId: null, label: [job?.company, job?.title].filter(Boolean).join(", ") || jobId, at: timing?.finalizedAt ?? timing?.startedAt ?? new Date(timingAt).toISOString(), durationSeconds: timing?.durationSeconds ?? null, state: running ? "running" : timing?.stoppedAt && !timing.finalizedAt ? "failed" : issueState(report?.status, issues), fitScore: report?.fitScore ?? null, gate: report?.gateStatus ?? null, issues: running ? [] : topIssues(issues), model: timing?.model ?? null };
+      const unfinished = !timing?.finalizedAt && Boolean(timing?.startedAt);
+      const running = unfinished && !timing?.stoppedAt && now - Date.parse(timing!.startedAt!) < RUNNING_WINDOW_MS;
+      const stopped = unfinished && !running;
+      const issues = stopped ? [STOPPED_ISSUE] : report?.issues ?? [];
+      return { kind: "application", jobId, roundId: null, label: [job?.company, job?.title].filter(Boolean).join(", ") || jobId, at: timing?.finalizedAt ?? timing?.startedAt ?? new Date(timingAt).toISOString(), durationSeconds: timing?.durationSeconds ?? null, state: running ? "running" : stopped ? "failed" : issueState(report?.status, issues), fitScore: stopped ? null : report?.fitScore ?? null, gate: stopped ? null : report?.gateStatus ?? null, issues: running ? [] : topIssues(issues), model: timing?.model ?? null };
     } });
     const interviewState = join(jobsRoot, jobId, "interviews", ".sensei");
     for (const file of await readdir(interviewState).catch(() => [] as string[])) {
@@ -59,9 +64,12 @@ export async function latestRun(workspacePath: string, now = Date.now()): Promis
           json<{ startedAt?: string; checkedAt?: string }>(join(interviewState, `run_timing_${roundId}.json`)),
           json<{ company?: string; title?: string }>(join(state, "job.json")),
         ]);
-        const running = match[1] === "run_timing" && !timing?.checkedAt && Boolean(timing?.startedAt) && now - Date.parse(timing!.startedAt!) < RUNNING_WINDOW_MS;
-        const issues = check?.issues ?? [];
-        return { kind: "interview", jobId, roundId, label: [job?.company, job?.title].filter(Boolean).join(", ") || jobId, at: new Date(at).toISOString(), durationSeconds: check?.durationSeconds ?? null, state: running ? "running" : issueState(check?.status, issues), fitScore: null, gate: null, issues: running ? [] : topIssues(issues), model: check?.model ?? null };
+        const unfinished = match[1] === "run_timing" && !timing?.checkedAt && Boolean(timing?.startedAt);
+        const running = unfinished && now - Date.parse(timing!.startedAt!) < RUNNING_WINDOW_MS;
+        const stopped = unfinished && !running;
+        const issues = stopped ? [STOPPED_ISSUE] : check?.issues ?? [];
+        // A running round counts from when it started, not from the last write to its timing file (#484).
+        return { kind: "interview", jobId, roundId, label: [job?.company, job?.title].filter(Boolean).join(", ") || jobId, at: running ? timing!.startedAt! : new Date(at).toISOString(), durationSeconds: check?.durationSeconds ?? null, state: running ? "running" : stopped ? "failed" : issueState(check?.status, issues), fitScore: null, gate: null, issues: running ? [] : topIssues(issues), model: check?.model ?? null };
       } });
     }
   }

@@ -42,3 +42,19 @@ describe("run status", () => {
     expect(await stopRunningDraft(root, now)).toBeNull();
   });
 });
+
+describe("run results tell the truth (#484)", () => {
+  it("a draft that never finished shows as stopped, never with an earlier run's result", async () => {
+    const root = await mkdtemp(join(tmpdir(), "sensei-runs-"));
+    await write(root, "jobs/northstar-analyst/.sensei/validation_report.json", { status: "passed", fitScore: 4.4, gateStatus: "accepted", issues: [] }, 0);
+    await write(root, "jobs/northstar-analyst/.sensei/run_timing.json", { startedAt: "2026-10-25T12:00:00Z" }, 10);
+    expect(await latestRun(root, Date.UTC(2026, 9, 25, 12, 20))).toMatchObject({ state: "running" });
+    expect(await latestRun(root, Date.UTC(2026, 9, 25, 13))).toMatchObject({ state: "failed", fitScore: null, issues: [{ code: "RUN_STOPPED" }] });
+  });
+
+  it("a running interview round counts from when it started", async () => {
+    const root = await mkdtemp(join(tmpdir(), "sensei-runs-"));
+    await write(root, "jobs/northstar-analyst/interviews/.sensei/run_timing_01-recruiter-screen.json", { startedAt: "2026-10-25T12:50:00Z" }, 50);
+    expect(await latestRun(root, Date.UTC(2026, 9, 25, 13))).toMatchObject({ state: "running", at: "2026-10-25T12:50:00Z" });
+  });
+});

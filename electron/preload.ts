@@ -271,6 +271,7 @@ const api: SenseiApi = {
     quotaHit: (task) => ipcRenderer.invoke("terminal:quota-hit", task),
     deleteMemory: (ids) => ipcRenderer.invoke("agy:delete-memory", ids),
     conversations: () => ipcRenderer.invoke("agy:conversations"),
+    latestTurn: () => ipcRenderer.invoke("agy:latest-turn"),
     openConversation: (id) => ipcRenderer.invoke("agy:open-conversation", id),
     deleteConversations: (ids) => ipcRenderer.invoke("agy:delete-conversations", ids),
     onData: (callback) => { const listener = (_event: Electron.IpcRendererEvent, data: string) => callback(data); ipcRenderer.on("terminal:data", listener); return () => ipcRenderer.removeListener("terminal:data", listener); },

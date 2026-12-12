@@ -1320,7 +1320,6 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .side-recent .side-recent-toggle .side-count { margin-left: auto; }
 .side-recent ul button { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-recent ul button strong, .side-recent ul button small { display: inline; }
-.chat-done { margin-top: 4px; color: var(--muted); font-size: var(--fs-12); }
 .debrief-paste { width: 100%; min-height: 88px; resize: vertical; font: inherit; }
 .debrief-job summary { cursor: pointer; color: var(--muted); font-size: var(--fs-13); }
 
@@ -1632,3 +1631,64 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .resume-change del { color: var(--risk); }
 .resume-changes-same { font-size: var(--fs-13); color: var(--muted); }
 .resume-changes-same ul { margin-top: var(--space-1); padding-left: var(--space-3); }
+
+/* Readable JSON files (DataDocument): labelled fields, items as cards. */
+.data-document dl { display: grid; gap: var(--space-2); margin: 0; }
+.data-field { display: grid; grid-template-columns: minmax(120px, 200px) minmax(0, 1fr); gap: var(--space-3); padding: var(--space-1) 0; border-bottom: 1px solid var(--line); }
+.data-field.is-group { grid-template-columns: 1fr; }
+.data-field dt { color: var(--muted); font-size: var(--fs-13); }
+.data-field dd { margin: 0; color: var(--ink); white-space: pre-wrap; }
+.data-list { margin: 0; padding-left: var(--space-4); }
+.data-card { margin: var(--space-3) 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); }
+.data-card h3 { margin: 0 0 var(--space-2); font-size: var(--fs-15); }
+.data-text { margin: var(--space-1) 0; }
+
+/* Agy chat (#488): your messages as bubbles on the right; Agy's replies as plain text on the left, with one status line and its steps. */
+.chat-msg { display: flex; flex-direction: column; gap: var(--space-1); max-width: 100%; font-size: var(--fs-13); line-height: 1.55; color: var(--ink); }
+.chat-msg.is-user { align-items: flex-end; }
+.chat-user-bubble { max-width: 85%; padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); border-bottom-right-radius: var(--space-1); background: color-mix(in srgb, var(--accent) 12%, var(--raised)); overflow-wrap: anywhere; }
+.chat-user-text { white-space: pre-wrap; }
+.chat-paste-chip { display: inline-block; margin-top: var(--space-1); padding: 2px var(--space-2); border: 1px solid var(--line); border-radius: 999px; background: var(--raised); color: var(--muted); font: var(--fs-12) var(--font-ui); cursor: pointer; }
+.chat-msg.is-system { padding: var(--space-2) var(--space-3); border: 1px dashed var(--line); border-radius: var(--radius-m); }
+.chat-agy-head { display: flex; align-items: center; gap: var(--space-2); font: var(--fs-12) var(--font-ui); color: var(--muted); }
+.chat-agy-head .chat-sender-name { color: var(--ink); }
+.chat-agy-head .chat-timestamp { margin-left: auto; }
+.chat-status { display: inline-flex; align-items: center; gap: 6px; }
+.chat-status.is-done { color: var(--leaf); }
+.chat-status.is-error { color: var(--risk); }
+.chat-status.is-running { color: var(--accent); font-variant-numeric: tabular-nums; }
+.chat-reply { overflow-wrap: anywhere; }
+.chat-reply > :first-child { margin-top: 0; }
+.chat-reply > :last-child { margin-bottom: 0; }
+.chat-reply p, .chat-reply ul, .chat-reply ol { margin: 0 0 var(--space-2); }
+.chat-reply h1, .chat-reply h2, .chat-reply h3 { margin: var(--space-3) 0 var(--space-1); font-size: var(--fs-13); }
+.chat-reply code { font-size: var(--fs-12); }
+.chat-msg .chat-steps { margin: 0; padding: 0 0 0 var(--space-4); border: 0; gap: 2px; color: var(--muted); font: var(--fs-12) var(--font-ui); }
+.chat-msg .chat-steps li.is-current { color: var(--ink); }
+.chat-steps-fold > summary { color: var(--muted); font: var(--fs-12) var(--font-ui); cursor: pointer; }
+.chat-steps-fold[open] > summary { margin-bottom: 2px; }
+
+/* Overview page (#490). */
+.ov-page { display: grid; gap: var(--card-gap); }
+.ov-needs { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); padding: var(--space-2) var(--space-3); border-left: 3px solid var(--brass); border-radius: var(--radius-m); background: var(--raised); font-size: var(--fs-13); }
+.ov-kpi { gap: 2px; }
+.ov-kpi-value { margin: 0; font: 600 var(--fs-28)/1.1 var(--font-display); color: var(--ink); }
+.ov-kpi-label { margin: 0; color: var(--ink); font-size: var(--fs-13); }
+.ov-kpi-sub { margin: 0; color: var(--muted); font-size: var(--fs-12); }
+.ov-chart { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-2); align-items: end; }
+.ov-chart-col { display: grid; gap: var(--space-1); justify-items: center; }
+.ov-chart-bars { display: flex; align-items: flex-end; gap: 3px; height: 120px; width: 100%; justify-content: center; }
+.ov-bar { display: block; width: 40%; max-width: 22px; min-height: 1px; border-radius: 3px 3px 0 0; }
+.ov-bar.is-applied, .ov-dot.is-applied { background: color-mix(in srgb, var(--accent) 45%, var(--raised)); }
+.ov-bar.is-interviewed, .ov-dot.is-interviewed { background: var(--brass); }
+.ov-chart-num { font-size: var(--fs-12); color: var(--ink); }
+.ov-chart-num small { color: var(--muted); }
+.ov-chart-label { font-size: var(--fs-12); color: var(--muted); }
+.ov-legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); margin: 0; color: var(--muted); font-size: var(--fs-12); }
+.ov-dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
+.ov-agy { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-5); }
+.ov-quota { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; font-size: var(--fs-13); }
+.ov-quota li { display: grid; grid-template-columns: minmax(0, 1fr) 90px auto; align-items: center; gap: var(--space-2); }
+.ov-meter { height: 6px; border-radius: 3px; background: var(--sunken); overflow: hidden; }
+.ov-meter > span { display: block; height: 100%; background: var(--accent); }
+@container bento (max-width: 640px) { .ov-agy { grid-template-columns: 1fr; } }

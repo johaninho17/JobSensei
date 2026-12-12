@@ -12,6 +12,8 @@ import { parseQuestionBank, type QuestionEntry } from "./question-navigation";
 import { inferCodeLanguage, markdownHtml, sanitizeHtml } from "./markdown";
 import { formatBytes, messageOf, toast, useAnnounce } from "./app-shared";
 import { useUiState } from "./ui-state";
+import { dataViewOf } from "../shared/data-view";
+import { DataDocument } from "./DataDocument";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
@@ -45,6 +47,8 @@ export function DocumentView({ preview, isBaseResume, focusAnchor, onExported, o
   if (preview.contentType === "html" && preview.content) return <article className="document rich-document"><div className="document-meta"><span>{preview.relativePath}</span><span>{formatBytes(preview.sizeBytes)} · {new Date(preview.modifiedAt).toLocaleDateString()}</span>{isBaseResume && <span className="label verified">Configured base resume</span>}</div><div dangerouslySetInnerHTML={{ __html: sanitizeHtml(preview.content) }} />{preview.message && <p className="preview-note">{preview.message}</p>}</article>;
   const challengePractice = preview.name === "practice_labs.json" ? parseChallengePractice(preview.content) : null;
   if (challengePractice) return <ChallengePracticeDocument preview={preview} practice={challengePractice} focusAnchor={focusAnchor} />;
+  const dataView = preview.name.toLowerCase().endsWith(".json") && preview.content ? dataViewOf(preview.content) : null;
+  if (dataView) return <DataDocument preview={preview} nodes={dataView} />;
   const isMarkdown = preview.name.toLowerCase().endsWith(".md");
   if (isMarkdown) return <MarkdownDocument preview={preview} focusAnchor={focusAnchor} exportHere={exportHere} onExported={onExported} onDirtyChange={onDirtyChange} onSaved={onSaved} />;
   return <article className="document"><div className="document-meta"><span>{preview.relativePath}</span><span>{formatBytes(preview.sizeBytes)} · {new Date(preview.modifiedAt).toLocaleDateString()}</span>{isBaseResume && <span className="label verified">Configured base resume</span>}</div><pre>{preview.content}</pre></article>;
