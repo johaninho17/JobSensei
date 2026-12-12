@@ -28,6 +28,5 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | # | Issue | Features | Blocked |
 |---|---|---|---|
 | #476 | A tailored letter can skip the company line | FEAT-003 |  |
-| #478 | Agy page: remove the This job section | FEAT-012 |  |
 
-8 open, 0 of them for later.
+7 open, 0 of them for later.

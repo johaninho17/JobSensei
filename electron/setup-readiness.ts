@@ -17,7 +17,7 @@ export type ReadinessInput = {
   settings: Settings | null;
   manifest: ContextManifest | null;
   contextFileCount: number;
-  agy: { installed: boolean; signedIn: boolean | null };
+  agy: { installed: boolean; signedIn: boolean | null; /** From `agy models` in the app's Agy home, once signed in. */ plan?: string | null };
   /** Defaults to this build's edition; items for left-out features are not listed. */
   features?: Features;
 };
@@ -88,7 +88,7 @@ export async function computeReadiness(input: ReadinessInput): Promise<Readiness
     id: "agy", level: "required", state: !input.agy.installed ? "missing" : input.agy.signedIn === true ? "done" : input.agy.signedIn === false ? "problem" : "missing", action: "agy", path: null,
     title: "Agy signed in",
     detail: !input.agy.installed ? "Agy isn't installed. Reinstall JobSensei, or install Agy and add it to PATH."
-      : input.agy.signedIn === true ? "Agy is ready."
+      : input.agy.signedIn === true ? (input.agy.plan ? `Agy is ready. ${input.agy.plan}.` : "Agy is ready.")
       : input.agy.signedIn === false ? "Agy is waiting for you: open the Agy panel and finish signing in."
       : "Installed. Open the Agy panel once and sign in (JobSensei gives Agy its own home, so this happens once).",
     improves: "Agy writes the drafts and interview prep.",

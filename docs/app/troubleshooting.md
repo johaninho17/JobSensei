@@ -16,6 +16,8 @@ Open the Agy panel and follow the sign-in in Console. If it keeps asking, close 
 
 Each task has a fallback model in the other quota pool (Gemini, or Claude and GPT), and the app moves to it when a pool runs low. If a pool runs out in the middle of a queued draft, the app sends that job once more on the fallback. When both are spent, Agy stops until a pool resets; Agy → Actions → Usage shows when. Jobs stay in the queue and continue afterwards.
 
+Without a Google AI Pro subscription, Antigravity offers only Gemini 4 Hydrogen, with a quota that resets weekly. The app sees this and runs every task on Hydrogen (High for drafts, interview prep, and answers). There is no second pool to move to, so when Hydrogen's quota is spent, drafts wait for the weekly reset.
+
 ## A draft says something that isn't true, or misses something real
 
 <!-- feature:!candidates -->

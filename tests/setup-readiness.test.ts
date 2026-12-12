@@ -77,6 +77,8 @@ describe("setup readiness", () => {
     const waiting = await computeReadiness(input({ profile: profile(), agy: { installed: true, signedIn: false } }));
     expect(item(waiting, "agy").state).toBe("problem");
     expect(item((await computeReadiness(input({ profile: profile(), agy: { installed: true, signedIn: true } }))), "agy").state).toBe("done");
+    // The signed-in account's plan is said where sign-in is shown.
+    expect(item(await computeReadiness(input({ profile: profile(), agy: { installed: true, signedIn: true, plan: "Free plan: Gemini 4 Hydrogen only" } })), "agy").detail).toBe("Agy is ready. Free plan: Gemini 4 Hydrogen only.");
   });
 
   it("recommended steps follow the profile and the checked context files", async () => {
