@@ -500,6 +500,25 @@ export async function recordRunDuration(workspacePath: string, jobId: string, no
   return durationSeconds;
 }
 
+/**
+ * What `sensei application:finalize` prints (#475). Agy may see a long report cut in the middle, so the
+ * errors it must fix come first, then the warnings, then the scores it reports; the full report follows.
+ */
+export function finalizeOutput(report: ApplicationValidationReport, durationSeconds: number | null): string {
+  const errors = report.issues.filter((issue) => issue.severity === "error");
+  const warnings = report.issues.filter((issue) => issue.severity !== "error");
+  const summary = {
+    status: report.status,
+    mustFix: errors.map((issue) => ({ code: issue.code, field: issue.field, message: issue.message, repairHint: issue.repairHint })),
+    warnings: warnings.map((issue) => ({ code: issue.code, message: issue.message })),
+    fitScore: report.fitScore,
+    fitConfidence: report.fitConfidence,
+    gateStatus: report.gateStatus,
+    durationSeconds,
+  };
+  return `${JSON.stringify({ ...summary, report: { ...report, issues: [...errors, ...warnings] } }, null, 2)}\n`;
+}
+
 function defaultWorkspace(): string {
   const configured = process.env.SENSEI_WORKSPACE;
   if (configured) return resolve(configured);
@@ -516,7 +535,7 @@ if (require.main === module) {
     finalizeApplication(defaultWorkspace(), jobId, !reviewOnly, { company: companyArgument(process.argv) })
       .then(async (report) => {
         const durationSeconds = await recordRunDuration(defaultWorkspace(), jobId).catch(() => null);
-        process.stdout.write(`${JSON.stringify({ ...report, durationSeconds }, null, 2)}\n`);
+        process.stdout.write(finalizeOutput(report, durationSeconds));
         if (report.status !== "passed") process.exitCode = 1;
       })
       .catch((error: unknown) => {
