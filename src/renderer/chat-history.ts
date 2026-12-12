@@ -15,6 +15,10 @@ export type ChatEntry = {
   content: string;
   pastedBlock?: PastedBlock;
   steps?: string[];
+  /** Agy's own reply, read from its conversation (#488); the terminal text is kept only as a fallback. */
+  reply?: string;
+  /** The start of what was sent, to find this request's turn in Agy's conversation. */
+  prompt?: string;
   rawOutput?: string[];
   status?: "pending" | "running" | "success" | "error";
   startTime?: number;

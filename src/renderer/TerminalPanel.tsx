@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { looksLikePastedPosting } from "../shared/paste-limits";
 import { formatElapsed } from "../shared/duration";
+import { markdownHtml, sanitizeHtml } from "./markdown";
 import { clearChatHistory, loadChatHistory, saveChatHistory, type ChatEntry, type PastedBlock } from "./chat-history";
 import { chatRunState } from "../shared/job-queue";
 import { Terminal } from "@xterm/xterm";
@@ -23,6 +24,26 @@ function stripAnsi(raw: string): string {
 }
 
 const formatDuration = (ms: number) => formatElapsed(ms / 1000);
+
+/** Agy's reply as Markdown; links to local files show as their names (they open from the job page, not the chat). */
+/** Whether Agy's turn is the request a chat entry sent (prompts are compared by their start, spaces ignored). */
+export function sameRequest(sent: string, turnPrompt: string): boolean {
+  const norm = (value: string) => value.replace(/\s+/g, " ").trim().slice(0, 60);
+  const a = norm(sent);
+  const b = norm(turnPrompt);
+  return Boolean(a && b) && (a.startsWith(b) || b.startsWith(a));
+}
+
+function replyHtml(reply: string): string {
+  return sanitizeHtml(markdownHtml(reply.replace(/\[([^\]]+)\]\(file:[^)]+\)/g, "$1")));
+}
+
+/** Agy's steps for one request: all of them while it works, then folded to a count. */
+function ChatSteps({ steps, running }: { steps: string[]; running: boolean }) {
+  const list = <ol className="chat-steps">{steps.map((step, index) => <li key={index} className={running && index === steps.length - 1 ? "is-current" : undefined}>{step}</li>)}</ol>;
+  if (running) return list;
+  return <details className="chat-steps-fold"><summary>{steps.length} step{steps.length === 1 ? "" : "s"}</summary>{list}</details>;
+}
 
 export const RUN_KIND_LABEL: Record<RunStatus["kind"], string> = { fetch: "Job posting read", application: "Application", interview: "Interview prep" };
 export const RUN_STATE_LABEL: Record<RunStatus["state"], string> = { running: "Running", passed: "Passed", warnings: "Passed with warnings", failed: "Needs fixes" };
@@ -124,6 +145,7 @@ export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, se
         if (!activeAsstIdRef.current) return;
         const now = Date.now();
         const run = chatRunState(state, activeStartedAtRef.current, now);
+        readTurn(activeAsstIdRef.current);
         if (run === "done") finishChatRunRef.current("success");
         else if (run === "stopped") finishChatRunRef.current("error", "The terminal stopped before this finished. Use Restart, then send it again.");
         // A plain shell (Agy not running) has no status line to read: quiet output is the only signal there.
@@ -159,12 +181,24 @@ export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, se
     textarea.style.height = `${nextHeight}px`;
   }, [chatInput]);
 
+  /** Puts Agy's own steps and reply on a chat entry, when its latest turn is this entry's request (#488). */
+  const readTurn = (entryId: string) => {
+    void window.sensei.terminal.latestTurn?.().then((turn) => {
+      if (!turn) return;
+      setChatEntries((prev) => prev.map((entry) => entry.id === entryId && entry.prompt && sameRequest(entry.prompt, turn.prompt)
+        ? { ...entry, steps: turn.steps, reply: turn.reply ?? entry.reply }
+        : entry));
+    }).catch(() => undefined);
+  };
+
   /** Ends the chat entry of the run in progress (if any) with a result. */
   const finishChatRun = (status: "success" | "error", note?: string) => {
     const finishedId = activeAsstIdRef.current;
     if (!finishedId) return;
     activeAsstIdRef.current = null;
     const finishTime = Date.now();
+    // Agy writes its last reply as it finishes: read the turn once more a moment later.
+    window.setTimeout(() => readTurn(finishedId), 1200);
     setChatEntries((prev) => prev.map((entry) => entry.id === finishedId
       ? { ...entry, status, durationMs: entry.startTime ? finishTime - entry.startTime : undefined, content: note ?? entry.content }
       : entry));
@@ -201,6 +235,7 @@ export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, se
       status: "running",
       startTime: now,
       timestamp: time,
+      prompt: payload.slice(0, 200),
     };
 
     setChatEntries((prev) => [...prev, userMsg, asstMsg]);
@@ -506,77 +541,34 @@ export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, se
           <div className="chat-container">
             <div className="chat-stream" ref={chatStreamRef}>
               {chatEntries.length === 0 && <p className="chat-empty">Ask Agy anything, or paste a job link to add it.</p>}
-              {chatEntries.map((entry) => (
-                <div key={entry.id} className={`chat-bubble is-${entry.sender}`}>
-                  <div className="chat-bubble-header">
-                    <div className="chat-sender-group">
-                      <span className="chat-sender-name">
-                        {entry.sender === "user" ? "You" : entry.sender === "assistant" ? "Agy" : "Note"}
-                      </span>
-                      {entry.status === "running" && entry.startTime && (
-                        <span className="chat-timer-badge is-running">
-                          <span className="chat-pulse-dot" /> {formatDuration(liveNow - entry.startTime)}
-                        </span>
-                      )}
-                      {entry.status === "success" && entry.durationMs !== undefined && (
-                        <span className="chat-timer-badge is-completed">
-                          ✓ {formatDuration(entry.durationMs)}
-                        </span>
-                      )}
-                    </div>
+              {chatEntries.map((entry) => entry.sender === "user" ? (
+                <div key={entry.id} className="chat-msg is-user">
+                  <div className="chat-user-bubble">
+                    {entry.content && <div className="chat-user-text">{entry.content}</div>}
+                    {entry.pastedBlock && <button type="button" className="chat-paste-chip" onClick={() => toggleExpandPaste(entry.id)}>Pasted text · {entry.pastedBlock.lineCount} lines {expandedPastes[entry.id] ? "▴" : "▾"}</button>}
+                    {entry.pastedBlock && expandedPastes[entry.id] && <pre className="chat-pasted-full-content">{entry.pastedBlock.content || entry.pastedBlock.preview}</pre>}
+                  </div>
+                  <span className="chat-timestamp">{entry.timestamp}</span>
+                </div>
+              ) : (
+                <div key={entry.id} className={`chat-msg is-${entry.sender}`}>
+                  {/* One status line: working with a live timer, or done/stopped with how long it took (#488). */}
+                  <div className="chat-agy-head">
+                    <span className="chat-sender-name">{entry.sender === "assistant" ? "Agy" : "Note"}</span>
+                    {entry.status === "running" && entry.startTime ? <span className="chat-status is-running"><span className="chat-pulse-dot" aria-hidden="true" />Working · {formatDuration(liveNow - entry.startTime)}</span>
+                      : entry.status === "error" ? <span className="chat-status is-error">Stopped{entry.durationMs !== undefined ? ` after ${formatDuration(entry.durationMs)}` : ""}</span>
+                      : entry.status === "success" ? <span className="chat-status is-done">✓ Done{entry.durationMs !== undefined ? ` in ${formatDuration(entry.durationMs)}` : ""}</span> : null}
                     <span className="chat-timestamp">{entry.timestamp}</span>
                   </div>
-                  {entry.title && <div className="chat-bubble-title">{entry.title}</div>}
-                  {entry.content && <div className="chat-bubble-content">{entry.content}</div>}
-                  {entry.pastedBlock && (
-                    <div className="chat-pasted-card">
-                      <div className="chat-pasted-header">
-                        <div className="chat-pasted-title-row">
-                          <span className="chat-pasted-title">
-                            Pasted text · {entry.pastedBlock.lineCount} lines
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          className="chat-pasted-toggle-btn"
-                          onClick={() => toggleExpandPaste(entry.id)}
-                        >
-                          {expandedPastes[entry.id] ? "Hide" : "Show"}
-                        </button>
-                      </div>
-                      {expandedPastes[entry.id] ? (
-                        <pre className="chat-pasted-full-content">{entry.pastedBlock.content}</pre>
-                      ) : (
-                        <div className="chat-pasted-preview-snippet" onClick={() => toggleExpandPaste(entry.id)}>
-                          <div className="chat-pasted-preview-text">{entry.pastedBlock.preview}</div>
-                          <div className="chat-pasted-fade" />
-                        </div>
-                      )}
-                    </div>
-                  )}
-                  {entry.sender === "assistant" && entry.status && entry.status !== "running" && <div className="chat-done">{entry.status === "error" ? "Stopped" : "Done"}{entry.durationMs !== undefined ? ` in ${formatDuration(entry.durationMs)}` : ""}</div>}
-                  {entry.status === "running" && (
-                    <div className="chat-running-status">
-                      <span className="chat-pulse-dot" /> Working…
-                    </div>
-                  )}
-                  {entry.rawOutput && entry.rawOutput.length > 0 && (
-                    <div className="chat-raw-output-container">
-                      <button
-                        type="button"
-                        className="chat-raw-toggle-btn"
-                        onClick={() => toggleExpandRaw(entry.id)}
-                      >
-                        {expandedRawLogs[entry.id]
-                          ? "Hide output"
-                          : "Show output"}
-                      </button>
-                      {expandedRawLogs[entry.id] && (
-                        <pre className="chat-raw-content">
-                          {entry.rawOutput.join("\n")}
-                        </pre>
-                      )}
-                    </div>
+                  {entry.steps && entry.steps.length > 0 && <ChatSteps steps={entry.steps} running={entry.status === "running"} />}
+                  {entry.reply ? <div className="chat-reply markdown-body" onClick={(event) => { if ((event.target as HTMLElement).closest("a[href^='file:']")) event.preventDefault(); }} dangerouslySetInnerHTML={{ __html: replyHtml(entry.reply) }} />
+                    : entry.content ? <div className="chat-reply">{entry.content}</div> : null}
+                  {/* The terminal's text only when Agy's reply couldn't be read; the Console always has it. */}
+                  {!entry.reply && !(entry.steps?.length) && entry.status !== "running" && entry.rawOutput && entry.rawOutput.length > 0 && (
+                    <details className="chat-raw-output-container">
+                      <summary className="chat-raw-toggle-btn">Console output</summary>
+                      <pre className="chat-raw-content">{entry.rawOutput.join("\n")}</pre>
+                    </details>
                   )}
                 </div>
               ))}
