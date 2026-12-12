@@ -116,7 +116,7 @@ export function AgyView({ context, saved, onSaveBehavior, busyLabel, onRun: runI
         {AGY_ACTION_GROUPS.map((group) => {
           const items = actions.filter((action) => action.group === group);
           if (!items.length) return null;
-          return <Section key={group} id={`agy-actions-${group.toLowerCase().replace(/\s+/g, "-")}`} title={group === "This job" && context.job ? `This job: ${context.job.name}` : group} count={items.length}>
+          return <Section key={group} id={`agy-actions-${group.toLowerCase().replace(/\s+/g, "-")}`} title={group} count={items.length}>
             {/* Each action is one row you click; what it does is the tooltip, Run or Open shows on hover (#241). */}
             <ul className="agy-actions">{items.map((action) => <li key={action.id}>
               <button className="agy-action-row" disabled={Boolean(action.unavailable)} title={action.unavailable ?? action.what} onClick={() => onRun(action)}>
@@ -127,7 +127,6 @@ export function AgyView({ context, saved, onSaveBehavior, busyLabel, onRun: runI
             </li>)}</ul>
           </Section>;
         })}
-        {!context.job && <p className="muted">Open a job to see its actions here.</p>}
         <AgyModels saved={saved} onSave={onSaveBehavior} />
       </>}
       {tab === "activity" && <ActivityTab onOpen={onOpenActivity} />}

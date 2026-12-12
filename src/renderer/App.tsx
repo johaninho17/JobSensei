@@ -759,7 +759,6 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   /** Runs a button from the Agy page through the path that already does that work (`src/shared/agy-actions.ts`). */
   function runAgyAction(action: AgyAction) {
     const run = action.run;
-    if (run.kind === "job-action") { const found = agyJobActions.find((candidate) => candidate.id === run.actionId); if (found) insertJobPrompt(found); return; }
     if (run.kind === "prompt") { insertJobPrompt({ prompt: run.text, label: action.label, id: action.id }); return; }
     if (run.call === "new-conversation") {
       // Cleared in place (#110): the panel stays as it is and the queue counts the next job as the first.
@@ -1180,9 +1179,6 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   const sideJobViews = jobsTabsWithCounts(jobs).filter((view) => view.id === "active" || view.id === "all" || view.count > 0 || view.id === jobsStatusGroup);
   const favoriteJobs = jobs.filter((job) => favoriteIds.has(job.id)).sort((a, b) => Date.parse(b.modifiedAt) - Date.parse(a.modifiedAt)).slice(0, 8);
   const recentJobs = recentJobIds.map((id) => jobs.find((job) => job.id === id)).filter((job): job is JobFolderSummary => Boolean(job)).slice(0, 6);
-  // The Agy page lists actions for the open job, or the job opened last.
-  const agyJob = actionTargetJob ?? recentJobs[0] ?? null;
-  const agyJobActions = agyJob && agyJob === actionTargetJob ? jobActions : buildJobActions(agyJob, null, null);
   const interviewingJobs = jobs.filter((job) => job.interviewRoundLabel);
   const activeInterviewCount = activeInterviews(interviewingJobs).length;
   const activePage = currentLocation.kind === "document" ? currentLocation.returnTo.kind : currentLocation.kind;
@@ -1293,7 +1289,6 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
             setCandidateProfile(await window.sensei.profile.updatePreferences({ ...candidateProfile.preferences, agy }));
           }} context={{
             features: { interviews: FEATURES.interviews, contentRefresh: FEATURES.contentRefresh, jobSearch: FEATURES.jobSearch },
-            job: agyJob ? { name: [agyJob.company ?? displayJobName(agyJob.name), agyJob.title].filter(Boolean).join(", "), actions: agyJobActions } : null,
             newRecordings: unreadRecordings, searchRunning: searchStatus.running, agyBusy: Boolean(busyJobLabel),
           }} />
           : FEATURES.candidates && (currentLocation.kind === "setup-home" || currentLocation.kind === "context-home") ? <ProfilePage key={currentLocation.kind}
