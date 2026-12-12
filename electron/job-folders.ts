@@ -193,7 +193,7 @@ async function readRoleFacts(jobPath: string) {
   return roleFacts(posting, research);
 }
 
-async function countInterviewRounds(jobPath: string): Promise<number> {
+export async function countInterviewRounds(jobPath: string): Promise<number> {
   const entries = await readdir(join(jobPath, "interviews"), { withFileTypes: true }).catch(() => []);
   return entries.filter((entry) => entry.isDirectory() && !entry.name.startsWith(".")).length;
 }

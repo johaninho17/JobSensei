@@ -1667,3 +1667,28 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .chat-msg .chat-steps li.is-current { color: var(--ink); }
 .chat-steps-fold > summary { color: var(--muted); font: var(--fs-12) var(--font-ui); cursor: pointer; }
 .chat-steps-fold[open] > summary { margin-bottom: 2px; }
+
+/* Overview page (#490). */
+.ov-page { display: grid; gap: var(--card-gap); }
+.ov-needs { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); padding: var(--space-2) var(--space-3); border-left: 3px solid var(--brass); border-radius: var(--radius-m); background: var(--raised); font-size: var(--fs-13); }
+.ov-kpi { gap: 2px; }
+.ov-kpi-value { margin: 0; font: 600 var(--fs-28)/1.1 var(--font-display); color: var(--ink); }
+.ov-kpi-label { margin: 0; color: var(--ink); font-size: var(--fs-13); }
+.ov-kpi-sub { margin: 0; color: var(--muted); font-size: var(--fs-12); }
+.ov-chart { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-2); align-items: end; }
+.ov-chart-col { display: grid; gap: var(--space-1); justify-items: center; }
+.ov-chart-bars { display: flex; align-items: flex-end; gap: 3px; height: 120px; width: 100%; justify-content: center; }
+.ov-bar { display: block; width: 40%; max-width: 22px; min-height: 1px; border-radius: 3px 3px 0 0; }
+.ov-bar.is-applied, .ov-dot.is-applied { background: color-mix(in srgb, var(--accent) 45%, var(--raised)); }
+.ov-bar.is-interviewed, .ov-dot.is-interviewed { background: var(--brass); }
+.ov-chart-num { font-size: var(--fs-12); color: var(--ink); }
+.ov-chart-num small { color: var(--muted); }
+.ov-chart-label { font-size: var(--fs-12); color: var(--muted); }
+.ov-legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); margin: 0; color: var(--muted); font-size: var(--fs-12); }
+.ov-dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
+.ov-agy { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-5); }
+.ov-quota { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; font-size: var(--fs-13); }
+.ov-quota li { display: grid; grid-template-columns: minmax(0, 1fr) 90px auto; align-items: center; gap: var(--space-2); }
+.ov-meter { height: 6px; border-radius: 3px; background: var(--sunken); overflow: hidden; }
+.ov-meter > span { display: block; height: 100%; background: var(--accent); }
+@container bento (max-width: 640px) { .ov-agy { grid-template-columns: 1fr; } }
