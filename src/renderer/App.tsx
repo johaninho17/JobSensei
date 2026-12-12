@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { OverviewView } from "./OverviewView";
 import { ContentNotice } from "./ContentNotice";
 import { ConfirmHost, askConfirm, confirmDiscard } from "./confirm";
 import { goTarget, neighborJob, statusKeyAction } from "../shared/shortcuts";
@@ -54,7 +55,7 @@ const RIGHT_PANEL_MIN = 300;
 const RIGHT_PANEL_MAX = 900;
 const VIEWER_PANEL_MIN = 320;
 type JobLocation = { kind: "job"; jobId: string; tab: JobWorkspaceTab; roundId?: string };
-type PageLocation = { kind: "jobs-home" } | { kind: "search-home"; focus?: string } | { kind: "interviews-home" } | { kind: "mock-home" } | { kind: "context-home" } | { kind: "setup-home" } | { kind: "pipeline-home" } | { kind: "docs-home" } | { kind: "agy-home" } | { kind: "postings-home" } | { kind: "reports-home" };
+type PageLocation = { kind: "overview-home" } | { kind: "jobs-home" } | { kind: "search-home"; focus?: string } | { kind: "interviews-home" } | { kind: "mock-home" } | { kind: "context-home" } | { kind: "setup-home" } | { kind: "pipeline-home" } | { kind: "docs-home" } | { kind: "agy-home" } | { kind: "postings-home" } | { kind: "reports-home" };
 type WorkspaceLocation =
   | PageLocation
   | JobLocation
@@ -679,7 +680,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
 
   function currentReturnLocation(jobId: string | null): JobLocation | PageLocation {
     const current = navigationHistory[navigationIndex];
-    if (current?.kind === "job" || current?.kind === "search-home" || current?.kind === "interviews-home" || current?.kind === "mock-home" || current?.kind === "context-home" || current?.kind === "setup-home" || current?.kind === "pipeline-home" || current?.kind === "docs-home" || current?.kind === "agy-home" || current?.kind === "postings-home" || current?.kind === "reports-home") return current;
+    if (current?.kind === "job" || current?.kind === "search-home" || current?.kind === "interviews-home" || current?.kind === "mock-home" || current?.kind === "context-home" || current?.kind === "setup-home" || current?.kind === "pipeline-home" || current?.kind === "docs-home" || current?.kind === "agy-home" || current?.kind === "postings-home" || current?.kind === "reports-home" || current?.kind === "overview-home") return current;
     if (current?.kind === "document") return current.returnTo;
     return jobId ? { kind: "job", jobId, tab: "overview" } : { kind: "jobs-home" };
   }
@@ -759,7 +760,6 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   /** Runs a button from the Agy page through the path that already does that work (`src/shared/agy-actions.ts`). */
   function runAgyAction(action: AgyAction) {
     const run = action.run;
-    if (run.kind === "job-action") { const found = agyJobActions.find((candidate) => candidate.id === run.actionId); if (found) insertJobPrompt(found); return; }
     if (run.kind === "prompt") { insertJobPrompt({ prompt: run.text, label: action.label, id: action.id }); return; }
     if (run.call === "new-conversation") {
       // Cleared in place (#110): the panel stays as it is and the queue counts the next job as the first.
@@ -1180,9 +1180,6 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   const sideJobViews = jobsTabsWithCounts(jobs).filter((view) => view.id === "active" || view.id === "all" || view.count > 0 || view.id === jobsStatusGroup);
   const favoriteJobs = jobs.filter((job) => favoriteIds.has(job.id)).sort((a, b) => Date.parse(b.modifiedAt) - Date.parse(a.modifiedAt)).slice(0, 8);
   const recentJobs = recentJobIds.map((id) => jobs.find((job) => job.id === id)).filter((job): job is JobFolderSummary => Boolean(job)).slice(0, 6);
-  // The Agy page lists actions for the open job, or the job opened last.
-  const agyJob = actionTargetJob ?? recentJobs[0] ?? null;
-  const agyJobActions = agyJob && agyJob === actionTargetJob ? jobActions : buildJobActions(agyJob, null, null);
   const interviewingJobs = jobs.filter((job) => job.interviewRoundLabel);
   const activeInterviewCount = activeInterviews(interviewingJobs).length;
   const activePage = currentLocation.kind === "document" ? currentLocation.returnTo.kind : currentLocation.kind;
@@ -1213,6 +1210,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
         <CandidateSwitcher state={candidates} />
       </>}
       <ul className="side-nav">
+        {FEATURES.overview && <li><button aria-current={activePage === "overview-home" ? "page" : undefined} onClick={() => showPage("overview-home")}><NavIcon name="reports" /><span className="side-label">Overview</span></button></li>}
         <li className="side-has-sub"><button aria-current={activePage === "jobs-home" ? "page" : undefined} onClick={() => showPage("jobs-home")}><NavIcon name="jobs" /><span className="side-label">Jobs</span>{/* Hidden at 0, so "Jobs 0" never sits above "Active 1" (#224). */}{liveApplicationCount(jobs) > 0 && <span className="side-count" title="Live applications: applied, interviewing, or offer">{liveApplicationCount(jobs)}</span>}</button><button className="side-sub-toggle" aria-label={sideJobsOpen ? "Hide job views" : "Show job views"} aria-expanded={sideJobsOpen} aria-controls="side-jobs-views" onClick={toggleSideJobs}><span aria-hidden="true">{sideJobsOpen ? "▾" : "▸"}</span></button>
           {sideJobsOpen && <ul id="side-jobs-views" className="side-sub">{sideJobViews.map((view) => <li key={view.id}><button aria-current={activePage === "jobs-home" && (jobsStatusGroup ?? "active") === view.id ? "page" : undefined} onClick={() => { setJobsStatusGroup(view.id); void showPage("jobs-home"); }}><span className="side-label">{view.label}</span></button></li>)}</ul>}</li>
         {FEATURES.jobSearch && <li><button aria-current={activePage === "search-home" ? "page" : undefined} onClick={() => showPage("search-home")}><NavIcon name="search" /><span className="side-label">Job Search</span>{searchStatus.running ? <span className="side-due" title={searchProgressText(searchStatus)}>Searching…</span> : searchNew > 0 && <span className="side-count" title={`${searchNew} new match${searchNew === 1 ? "" : "es"}`}>{searchNew}</span>}</button></li>}
@@ -1287,13 +1285,13 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
             if (candidateId === candidates?.activeId) { showPage("jobs-home"); return; }
             void window.sensei.candidates.switchTo(candidateId).then(() => window.location.reload(), (caught) => setError(messageOf(caught, "Couldn't open that candidate.")));
           }} />
+          : FEATURES.overview && currentLocation.kind === "overview-home" ? <OverviewView jobs={jobs} unreadRecordings={unreadRecordings} onOpenJobs={showJobsHome} onOpenInterviews={() => showPage("interviews-home")} />
           : currentLocation.kind === "docs-home" ? <DocsView />
           : FEATURES.agyPage && currentLocation.kind === "agy-home" ? <AgyView busyLabel={busyJobLabel} onRun={runAgyAction} onOpenActivity={(open) => { if (open.jobId) openJobView(open.jobId, open.tab ?? "overview", open.roundId); else if (open.page) void showPage(open.page); }} onShowAgy={() => setRightPanelOpen(true)} saved={agyBehaviorSchema.parse(candidateProfile?.preferences.agy ?? {})} onSaveBehavior={async (agy) => {
             if (!candidateProfile) throw new Error("No profile yet.");
             setCandidateProfile(await window.sensei.profile.updatePreferences({ ...candidateProfile.preferences, agy }));
           }} context={{
             features: { interviews: FEATURES.interviews, contentRefresh: FEATURES.contentRefresh, jobSearch: FEATURES.jobSearch },
-            job: agyJob ? { name: [agyJob.company ?? displayJobName(agyJob.name), agyJob.title].filter(Boolean).join(", "), actions: agyJobActions } : null,
             newRecordings: unreadRecordings, searchRunning: searchStatus.running, agyBusy: Boolean(busyJobLabel),
           }} />
           : FEATURES.candidates && (currentLocation.kind === "setup-home" || currentLocation.kind === "context-home") ? <ProfilePage key={currentLocation.kind}

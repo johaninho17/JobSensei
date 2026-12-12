@@ -1,5 +1,6 @@
 // The Agy page: what Agy can do for you, as buttons, and how it uses your data. `src/shared/agy-actions.ts` owns the
 // list of actions; the text of "How it works" is docs/app/how-agy-uses-it.md (the same owner the Docs page reads).
+import { formatElapsed } from "../shared/duration";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "./app-shared";
 import type { AgyActivity } from "../shared/schemas";
@@ -116,7 +117,7 @@ export function AgyView({ context, saved, onSaveBehavior, busyLabel, onRun: runI
         {AGY_ACTION_GROUPS.map((group) => {
           const items = actions.filter((action) => action.group === group);
           if (!items.length) return null;
-          return <Section key={group} id={`agy-actions-${group.toLowerCase().replace(/\s+/g, "-")}`} title={group === "This job" && context.job ? `This job: ${context.job.name}` : group} count={items.length}>
+          return <Section key={group} id={`agy-actions-${group.toLowerCase().replace(/\s+/g, "-")}`} title={group} count={items.length}>
             {/* Each action is one row you click; what it does is the tooltip, Run or Open shows on hover (#241). */}
             <ul className="agy-actions">{items.map((action) => <li key={action.id}>
               <button className="agy-action-row" disabled={Boolean(action.unavailable)} title={action.unavailable ?? action.what} onClick={() => onRun(action)}>
@@ -127,7 +128,6 @@ export function AgyView({ context, saved, onSaveBehavior, busyLabel, onRun: runI
             </li>)}</ul>
           </Section>;
         })}
-        {!context.job && <p className="muted">Open a job to see its actions here.</p>}
         <AgyModels saved={saved} onSave={onSaveBehavior} />
       </>}
       {tab === "activity" && <ActivityTab onOpen={onOpenActivity} />}
@@ -140,7 +140,7 @@ export function AgyView({ context, saved, onSaveBehavior, busyLabel, onRun: runI
 }
 
 const RESULT_LABEL: Record<AgyActivity["result"], string> = { running: "Running", passed: "Done", warnings: "Done, with things to check", failed: "Failed" };
-const duration = (value: number | null) => value === null ? "" : value < 60 ? `${value}s` : `${Math.floor(value / 60)}m ${value % 60}s`;
+const duration = (value: number | null) => value === null ? "" : formatElapsed(value);
 
 /** Everything Agy did, in the panel and in the background, in one list (#33; data: electron/agy-activity.ts). */
 function ActivityTab({ onOpen }: { onOpen?: (open: AgyActivity["open"]) => void }) {

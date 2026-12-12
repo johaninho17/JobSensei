@@ -1787,6 +1787,8 @@ export interface SenseiApi {
     openConversation(id: string | null): Promise<{ cwd: string; agyStarted?: boolean }>;
     /** Stops Agy, deletes the chosen conversations, starts Agy again; returns the list after. */
     deleteConversations(ids: string[]): Promise<AgyConversationSummary[]>;
+    /** What Agy said and did for the latest request in the panel's conversation (the chat shows it). */
+    latestTurn?(): Promise<{ prompt: string; steps: string[]; reply: string | null } | null>;
     onData(callback: (data: string) => void): () => void;
     onExit(callback: (code: number) => void): () => void;
   };

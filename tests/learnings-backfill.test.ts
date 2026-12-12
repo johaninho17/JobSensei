@@ -60,14 +60,14 @@ describe("learnings", () => {
     job("d", { rating: 2.8, interviewRoundCount: 2, gapTerms: ["Kotlin"] }),
   ];
 
-  it("counts only recorded interviews and reports prep without them", () => {
+  it("counts prepared rounds as an interview (the shared rule, #490) and still reports prep with nothing recorded", () => {
     const learn = computeLearnings(jobs);
-    expect(learn).toMatchObject({ applied: 4, interviewed: 2, unrecorded: 1 });
-    expect(learn.funnel.slice(0, 2)).toEqual([{ stage: "recruiter", count: 2 }, { stage: "hiring_manager", count: 1 }]);
-    expect(learn.fitByStage).toEqual([{ stage: "none", jobs: 2, averageFit: 2.9 }, { stage: "recruiter", jobs: 1, averageFit: 3.5 }, { stage: "hiring_manager", jobs: 1, averageFit: 4.0 }]);
+    expect(learn).toMatchObject({ applied: 4, interviewed: 3, unrecorded: 1 });
+    expect(learn.funnel.slice(0, 2)).toEqual([{ stage: "recruiter", count: 3 }, { stage: "hiring_manager", count: 1 }]);
+    expect(learn.fitByStage).toEqual([{ stage: "none", jobs: 1, averageFit: 3 }, { stage: "recruiter", jobs: 2, averageFit: 3.15 }, { stage: "hiring_manager", jobs: 1, averageFit: 4.0 }]);
     expect(learn.bySetup).toContainEqual({ label: "Remote", applied: 2, interviewed: 1 });
     expect(learn.pay).toEqual({ interviewed: 140000, notInterviewed: 100000 });
-    expect(learn.gapTerms[0]).toEqual({ term: "Kotlin", noInterview: 2, interviewed: 1 });
+    expect(learn.gapTerms[0]).toEqual({ term: "Kotlin", noInterview: 1, interviewed: 2 });
     expect(learn.reasons).toEqual([{ jobId: "a", company: "a", stage: "Hiring manager", result: "rejected", reason: "wanted Kotlin" }]);
     expect(furthestRecordedStage(jobs[3]!)).toBeNull();
   });

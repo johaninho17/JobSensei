@@ -3,16 +3,13 @@ import { AGY_ACTION_GROUPS, buildAgyActions, type AgyActionContext } from "../sr
 
 const context = (patch: Partial<AgyActionContext> = {}): AgyActionContext => ({
   features: { interviews: true, contentRefresh: true, jobSearch: true },
-  job: { name: "Northstar Labs, Support Analyst", actions: [{ id: "draft-application", label: "Draft application", prompt: "Draft the application for Northstar Labs Support Analyst (job: northstar-analyst)" }] },
   newRecordings: 0, searchRunning: false, ...patch,
 });
 
 describe("Agy page actions", () => {
-  it("lists the open job's own actions first, each saying what it sends", () => {
-    const [first] = buildAgyActions(context());
-    expect(first).toMatchObject({ id: "job:draft-application", group: "This job", where: "Agy panel", run: { kind: "job-action", actionId: "draft-application" } });
-    expect(first!.what).toContain("(job: northstar-analyst)");
-    expect(buildAgyActions(context({ job: null })).some((action) => action.group === "This job")).toBe(false);
+  it("has no section for one job: its actions live on the job page (#478)", () => {
+    expect(AGY_ACTION_GROUPS).not.toContain("This job");
+    expect(buildAgyActions(context()).some((action) => action.id.startsWith("job:"))).toBe(false);
   });
 
   it("says where each action runs and gives every action a description", () => {
