@@ -4,11 +4,9 @@
  * It never adds a second way to do something the app already does.
  */
 
-export type AgyActionGroup = "This job" | "Interviews" | "Job search" | "Agy";
+export type AgyActionGroup = "Interviews" | "Job search" | "Agy";
 export type AgyActionWhere = "Agy panel" | "Background" | "In the app";
 export type AgyActionRun =
-  /** One of the open job's actions (`job-actions.ts`), run exactly as from the job page. */
-  | { kind: "job-action"; actionId: string }
   /** A request typed to Agy in its panel. */
   | { kind: "prompt"; text: string }
   /** A step the app runs itself or a page it opens. Nothing here opens the Console (#110). */
@@ -18,8 +16,6 @@ export type AgyAction = { id: string; group: AgyActionGroup; label: string; what
 
 export type AgyActionContext = {
   features: { interviews: boolean; contentRefresh: boolean; jobSearch: boolean };
-  /** The job that is open or was opened last, with its actions (from `buildJobActions`). */
-  job: { name: string; actions: Array<{ id: string; label: string; prompt: string }> } | null;
   /** Recordings and practice interviews not yet read into the story bank, voice, and role memory. */
   newRecordings: number;
   searchRunning: boolean;
@@ -31,13 +27,8 @@ const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ?
 
 export function buildAgyActions(context: AgyActionContext): AgyAction[] {
   const actions: AgyAction[] = [];
-  const { features, job } = context;
-
-  if (job) {
-    for (const action of job.actions.slice(0, 8)) {
-      actions.push({ id: `job:${action.id}`, group: "This job", label: action.label, what: `Sends: “${action.prompt}”`, where: "Agy panel", run: { kind: "job-action", actionId: action.id } });
-    }
-  }
+  const { features } = context;
+  // A job's actions live on its page and in the Agy panel's Job actions menu, not here (#478).
 
   if (features.interviews && features.contentRefresh) {
     actions.push({
@@ -68,4 +59,4 @@ export function buildAgyActions(context: AgyActionContext): AgyAction[] {
   return actions;
 }
 
-export const AGY_ACTION_GROUPS: AgyActionGroup[] = ["This job", "Interviews", "Job search", "Agy"];
+export const AGY_ACTION_GROUPS: AgyActionGroup[] = ["Interviews", "Job search", "Agy"];

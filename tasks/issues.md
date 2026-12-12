@@ -22,7 +22,6 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 |---|---|---|---|
 | #421 | A bold list item used as a section heading is read as a bullet | FEAT-013 |  |
 | #444 | Recruiter Edition writes resumes only, no cover letters | FEAT-010 |  |
-| #490 | An Overview page with your stats | FEAT-005 |  |
 
 ## P3
 
@@ -31,4 +30,4 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #476 | A tailored letter can skip the company line | FEAT-003 |  |
 | #478 | Agy page: remove the This job section | FEAT-012 |  |
 
-9 open, 0 of them for later.
+8 open, 0 of them for later.
