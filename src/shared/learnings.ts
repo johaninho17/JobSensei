@@ -1,9 +1,10 @@
 // Learnings across jobs, from structured data only: recorded interviews and outcomes (tracker), fit and gap terms
-// (job record), and posting facts (role). Prep files never count as an interview here. Pure, so it is tested.
+// (job record), and posting facts (role). Whether a job got an interview is `reachedInterview` (tracker.ts, the one
+// owner, #490): prepared rounds count, at the first stage when no interview was recorded. Pure, so it is tested.
 import { SETTINGS_BANDS } from "./agy-behavior";
 import { settingsBandOf } from "./job-organize";
 import type { InterviewRoundKind, JobFolderSummary } from "./schemas";
-import { effectiveStatus } from "./tracker";
+import { effectiveStatus, reachedInterview } from "./tracker";
 
 export const FUNNEL_STAGES = ["recruiter", "hiring_manager", "practical", "final", "offer"] as const;
 export type FunnelStage = (typeof FUNNEL_STAGES)[number];
@@ -58,7 +59,7 @@ const yearlyPay = (job: JobFolderSummary) => {
 
 export function computeLearnings(jobs: JobFolderSummary[]): Learnings {
   const applied = jobs.filter((job) => effectiveStatus(job) !== "saved");
-  const stageOf = new Map(applied.map((job) => [job.id, furthestRecordedStage(job)]));
+  const stageOf = new Map(applied.map((job) => [job.id, furthestRecordedStage(job) ?? (reachedInterview(job) ? "recruiter" as const : null)]));
   const interviewed = applied.filter((job) => stageOf.get(job.id));
   const notInterviewed = applied.filter((job) => !stageOf.get(job.id));
   const funnel = FUNNEL_STAGES.map((stage) => ({ stage, count: interviewed.filter((job) => FUNNEL_STAGES.indexOf(stageOf.get(job.id)!) >= FUNNEL_STAGES.indexOf(stage)).length }));

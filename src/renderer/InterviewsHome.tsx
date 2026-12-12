@@ -95,7 +95,6 @@ export function InterviewsHome({ jobs, allJobs, unreadRecordings, onRecordingsCh
       {view === "past" && renderRows(rows.filter((row) => closed(row.job)))}
       {view === "learned" && <div className="learned">
         <YourContent jobs={allJobs} onSendPrompt={onSendPrompt} onChanged={onRecordingsChanged} onOpenFile={onOpenFile} />
-        <LearningsView jobs={allJobs} />
       </div>}
     </SubTabPanel>
   </section>;
@@ -144,7 +143,8 @@ function ScoreTrend() {
  */
 /** A role-memory section's list lines as a plain numbered list (#320): no Markdown block on the page. */
 
-function LearningsView({ jobs }: { jobs: JobFolderSummary[] }) {
+/** Learnings across applications; shown on the Overview page (#490). */
+export function LearningsView({ jobs }: { jobs: JobFolderSummary[] }) {
   const learn = useMemo(() => computeLearnings(jobs), [jobs]);
   const percent = (part: number, whole: number) => whole ? ` · ${Math.round((part / whole) * 100)}%` : "";
   const money = (value: number | null) => value === null ? "—" : `$${Math.round(value / 1000)}k`;
