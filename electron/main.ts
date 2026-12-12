@@ -6,7 +6,7 @@ import { deleteMemory, listMemory } from "./agy-memory";
 import { conversationExists, deleteConversations, listConversations } from "./agy-conversations";
 import { agyActivity } from "./agy-activity";
 import { effectiveBehavior } from "../src/shared/agy-behavior";
-import { AGY_TASKS, PANEL_TASKS, modelFlag, type AgyTask } from "../src/shared/agy-models";
+import { AGY_TASKS, PANEL_TASKS, agyPlanLabel, modelFlag, type AgyTask } from "../src/shared/agy-models";
 import { agyUsageView, listAgyModels, markSpent, pickModel } from "./agy-usage";
 import { handleLinks } from "./open-link";
 import { availableBrowsers, BROWSER_NAMES, browserOpener, readBrowserChoice, saveBrowserChoice } from "./browser-choice";
@@ -621,7 +621,10 @@ async function readinessNow() {
     readActiveContextManifest(workspace).catch(() => null),
     summarizeWorkspace(workspace, getRepositoryRoot(), await settingsStore.get().catch(() => undefined)),
   ]);
-  return computeReadiness({ workspacePath: workspace, profile, settings, manifest, contextFileCount: summary.contextFileCount, agy: { installed: summary.agyAvailable, signedIn: await agySignInState() } });
+  const signedIn = await agySignInState();
+  const agyPath = signedIn ? resolveAgyExecutable() : null;
+  const models = agyPath ? await listAgyModels(agyPath, await agyHomes.get(workspace).catch(() => null) ?? null).catch(() => []) : [];
+  return computeReadiness({ workspacePath: workspace, profile, settings, manifest, contextFileCount: summary.contextFileCount, agy: { installed: summary.agyAvailable, signedIn, plan: agyPlanLabel(models.map((model) => model.id)) } });
 }
 ipcMain.handle("setup:readiness", async () => readinessNow());
 // Workspace folders: preview, tidy, undo (electron/layout-migration.ts; names owned by src/shared/workspace-layout.ts).
@@ -682,7 +685,9 @@ const memoryHome = async () => agyHomes.get(requireWorkspace()).catch(() => null
 // The models Agy offers (#38, #110), read once per app run from `agy models`.
 ipcMain.handle("agy:models", async () => {
   const agyPath = resolveAgyExecutable();
-  return agyPath ? listAgyModels(agyPath) : [];
+  // The app's own Agy home, where the user signed in, not the user's other Agy (#110 read the wrong account).
+  const agyHome = workspacePath ? await agyHomes.get(workspacePath).catch(() => null) ?? null : null;
+  return agyPath ? listAgyModels(agyPath, agyHome) : [];
 });
 /** A draft can use up a pool, so before a run the quota reading may be at most this old (#430). */
 const QUOTA_BEFORE_RUN_MS = 60_000;

@@ -14,7 +14,7 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 |---|---|---|---|
 | #417 | Finalize stops the run when a cover letter cites too little evidence for a career arc | FEAT-003 |  |
 | #439 | Recruiter Edition: Agy behavior and models in the recruiter's Settings | FEAT-010 |  |
-| #475 | Finalize output hides the blocking error from Agy | FEAT-003 |  |
+| #480 | Free Antigravity accounts get Hydrogen defaults and see their plan | FEAT-012 |  |
 
 ## P2
 
@@ -28,5 +28,6 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | # | Issue | Features | Blocked |
 |---|---|---|---|
 | #476 | A tailored letter can skip the company line | FEAT-003 |  |
+| #478 | Agy page: remove the This job section | FEAT-012 |  |
 
-7 open, 0 of them for later.
+8 open, 0 of them for later.

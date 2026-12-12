@@ -110,7 +110,7 @@ export function Onboarding({ workspace, profile, readiness, onProfileCreated, on
         <p>Agy writes your drafts and interview prep. JobSensei gives Agy its own private home, so you sign in once here, even if you use Agy elsewhere.</p>
         <div className={`onboarding-result is-${agy?.state === "done" ? "done" : agy?.state === "problem" ? "problem" : "missing"}`} role="status">
           <strong>{agy?.state === "done" ? "Agy is signed in" : agy?.state === "problem" ? "Agy is waiting for you" : "Not signed in yet"}</strong>
-          <p>{agy?.state === "done" ? "You're ready to add jobs." : agy?.detail ?? "Checking…"}</p>
+          <p>{agy?.state === "done" ? agy.detail.replace("Agy is ready.", "You're ready to add jobs.") : agy?.detail ?? "Checking…"}</p>
         </div>
         <div className="onboarding-actions">
           {agy?.state === "done" ? <button className="btn-primary" onClick={() => setStep("better")}>Continue</button> : <>

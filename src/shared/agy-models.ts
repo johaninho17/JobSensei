@@ -29,6 +29,42 @@ export const TASK_DEFAULTS: Record<AgyTask, TaskDefault> = {
   filing: { label: "Filing answers", what: "Putting your answers in the right career file", model: "gemini-4-hydrogen-low", fallback: "claude-sonnet-5-5-low", why: "A simple sorting job." },
 };
 
+/**
+ * Without a Google AI Pro subscription, Antigravity offers Gemini 4 Hydrogen only (one pool, weekly quota), so every
+ * default above would be missing. On such an account each task defaults to a Hydrogen level instead: high where the
+ * writing matters, low for short sorting jobs. There is no other pool to fall back to.
+ */
+export const HYDROGEN_DEFAULTS: Record<AgyTask, string> = {
+  panel: "gemini-4-hydrogen-medium",
+  application: "gemini-4-hydrogen-high",
+  interviewPrep: "gemini-4-hydrogen-high",
+  answers: "gemini-4-hydrogen-high",
+  reviews: "gemini-4-hydrogen-medium",
+  analysis: "gemini-4-hydrogen-medium",
+  search: "gemini-4-hydrogen-low",
+  ratings: "gemini-4-hydrogen-low",
+  filing: "gemini-4-hydrogen-low",
+};
+
+/** The account has Hydrogen and none of the Pro models (Neon, Carbon, Claude, GPT). An unknown or empty list is not. */
+export function hydrogenOnly(available: Iterable<string> | null | undefined): boolean {
+  const ids = [...(available ?? [])];
+  return ids.some((id) => /hydrogen/i.test(id)) && !ids.some((id) => /neon|carbon|claude|gpt/i.test(id));
+}
+
+/** The account's Antigravity plan, read from `agy models`: null until the list is read. */
+export function agyPlanLabel(available: Iterable<string> | null | undefined): string | null {
+  const ids = [...(available ?? [])];
+  if (!ids.length) return null;
+  return hydrogenOnly(ids) ? "Free plan: Gemini 4 Hydrogen only" : "Google AI Pro: all models";
+}
+
+/** A task's default and fallback for this account: the chosen pair, or Hydrogen alone on an account without Pro. */
+export function taskDefaultFor(task: AgyTask, available: Iterable<string> | null | undefined): { model: string; fallback: string } {
+  if (hydrogenOnly(available)) return { model: HYDROGEN_DEFAULTS[task], fallback: HYDROGEN_DEFAULTS[task] };
+  return { model: TASK_DEFAULTS[task].model, fallback: TASK_DEFAULTS[task].fallback };
+}
+
 /** Tasks that run in the Agy panel; the rest run in the background. */
 export const PANEL_TASKS: ReadonlySet<AgyTask> = new Set<AgyTask>(["panel", "application", "interviewPrep"]);
 
@@ -87,10 +123,11 @@ export type ModelPick = { model: string | null; source: "yours" | "default" | "f
  */
 export function chooseModel(task: AgyTask, saved: Partial<TaskModels> | null | undefined, state: { available?: ReadonlySet<string> | null; spent?: ReadonlySet<QuotaPool> } = {}): ModelPick {
   const chosen = saved?.[task] ?? null;
-  const first = chosen ?? TASK_DEFAULTS[task].model;
+  const defaults = taskDefaultFor(task, state.available);
+  const first = chosen ?? defaults.model;
   const usable = (model: string) => (!state.available || state.available.has(model)) && !(state.spent && poolOf(model) && state.spent.has(poolOf(model)!));
   if (usable(first)) return { model: first, source: chosen ? "yours" : "default", note: null };
-  const fallback = TASK_DEFAULTS[task].fallback;
+  const fallback = defaults.fallback;
   const why = state.available && !state.available.has(first) ? `${first} isn't on this account` : `${poolLabel(poolOf(first)!)} quota is low`;
   if (fallback !== first && usable(fallback)) return { model: fallback, source: "fallback", note: `${why}; using ${fallback}.` };
   return { model: null, source: "agy-default", note: `${why}; using Agy's default model.` };

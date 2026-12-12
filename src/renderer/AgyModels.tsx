@@ -3,7 +3,7 @@
  * change; nothing here opens the Console. Defaults, fallbacks, and the choice live in src/shared/agy-models.ts.
  */
 import { useEffect, useState } from "react";
-import { AGY_TASKS, TASK_DEFAULTS, modelName, poolLabel, type AgyTask } from "../shared/agy-models";
+import { AGY_TASKS, TASK_DEFAULTS, agyPlanLabel, hydrogenOnly, modelName, poolLabel, taskDefaultFor, type AgyTask } from "../shared/agy-models";
 import { CONTINUE_LIMIT, agyBehaviorSchema, type AgyBehavior } from "../shared/agy-behavior";
 import type { AgyUsageView } from "../shared/schemas";
 import { Section } from "./Section";
@@ -35,14 +35,15 @@ export function AgyModels({ saved, onSave }: { saved: AgyBehavior; onSave: (next
   };
   const setTask = (task: AgyTask, model: string | null) => {
     const label = TASK_DEFAULTS[task].label;
-    void save({ ...saved, taskModels: { ...saved.taskModels, [task]: model } }, task, model ? `✓ ${label} now runs on ${nameOf(models, model)}.` : `✓ ${label} is back on its default, ${nameOf(models, TASK_DEFAULTS[task].model)}.`);
+    void save({ ...saved, taskModels: { ...saved.taskModels, [task]: model } }, task, model ? `✓ ${label} now runs on ${nameOf(models, model)}.` : `✓ ${label} is back on its default, ${nameOf(models, taskDefaultFor(task, models.map((entry) => entry.id)).model)}.`);
   };
   const tasks = AGY_TASKS.filter((task) => task === "search" || task === "ratings" ? FEATURES.jobSearch : task === "interviewPrep" || task === "reviews" ? FEATURES.interviews : true);
 
   return <>
     <Section id="agy-models" title="Models" count={tasks.length}>
+      {agyPlanLabel(models.map((model) => model.id)) && <p className="muted">{agyPlanLabel(models.map((model) => model.id))}{hydrogenOnly(models.map((model) => model.id)) ? ", so every task runs on Hydrogen." : "."}</p>}
       <ul className="agy-actions agy-models">{tasks.map((task) => {
-        const info = TASK_DEFAULTS[task];
+        const info = { ...TASK_DEFAULTS[task], ...taskDefaultFor(task, models.map((model) => model.id)) };
         const chosen = saved.taskModels[task];
         const pick = usage?.picks[task];
         const ids = [...new Set([info.model, info.fallback, ...(chosen ? [chosen] : []), ...models.map((model) => model.id)])];

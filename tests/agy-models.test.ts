@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { AGY_TASKS, LOW_QUOTA, TASK_DEFAULTS, chooseModel, isQuotaError, parseAgyUsage, poolOf, spentPools } from "../src/shared/agy-models";
+import { AGY_TASKS, HYDROGEN_DEFAULTS, agyPlanLabel, LOW_QUOTA, TASK_DEFAULTS, chooseModel, hydrogenOnly, isQuotaError, parseAgyUsage, poolOf, spentPools } from "../src/shared/agy-models";
 import { agyUsageView, resetUsageState, usageSummary } from "../electron/agy-usage";
 import { headlessAgy } from "../electron/question-agent";
 
@@ -119,5 +119,42 @@ echo '{"status":"SUCCESS","conversation_id":"c-1","response":"{}","duration_seco
     const view = await agyUsageView(dir, fake, dir);
     expect(view.picks.ratings).toMatchObject({ model: TASK_DEFAULTS.ratings.fallback, source: "fallback" });
     expect(view.limits).toHaveLength(4);
+  });
+});
+
+describe("accounts without Google AI Pro (Hydrogen only)", () => {
+  const free = new Set(["gemini-4-hydrogen-low", "gemini-4-hydrogen-medium", "gemini-4-hydrogen-high", "gemini-4-hydrogen-xhigh"]);
+
+  it("tells a Hydrogen-only account from a Pro one or an unknown list", () => {
+    expect(hydrogenOnly(free)).toBe(true);
+    expect(hydrogenOnly([...free, "gemini-4-neon-medium"])).toBe(false);
+    expect(hydrogenOnly([...free, "claude-sonnet-5-5-medium"])).toBe(false);
+    expect(hydrogenOnly(null)).toBe(false);
+    expect(hydrogenOnly([])).toBe(false);
+  });
+
+  it("runs every task on its Hydrogen default with no fallback note", () => {
+    for (const task of AGY_TASKS) {
+      expect(chooseModel(task, {}, { available: free })).toEqual({ model: HYDROGEN_DEFAULTS[task], source: "default", note: null });
+      expect(free.has(HYDROGEN_DEFAULTS[task])).toBe(true);
+    }
+    expect(HYDROGEN_DEFAULTS.application).toBe("gemini-4-hydrogen-high");
+  });
+
+  it("keeps the chosen defaults on a Pro account", () => {
+    const pro = new Set([...free, TASK_DEFAULTS.application.model, TASK_DEFAULTS.application.fallback]);
+    expect(chooseModel("application", {}, { available: pro }).model).toBe(TASK_DEFAULTS.application.model);
+  });
+
+  it("a spent Hydrogen pool has nowhere else to go", () => {
+    expect(chooseModel("application", {}, { available: free, spent: new Set(["gemini"]) })).toMatchObject({ model: null, source: "agy-default" });
+  });
+});
+
+describe("the account's plan (#110)", () => {
+  it("names the plan from the model list, or nothing before it is read", () => {
+    expect(agyPlanLabel(["gemini-4-hydrogen-low", "gemini-4-hydrogen-high"])).toBe("Free plan: Gemini 4 Hydrogen only");
+    expect(agyPlanLabel(["gemini-4-hydrogen-high", "gemini-4-neon-medium", "claude-opus-5-5-medium"])).toBe("Google AI Pro: all models");
+    expect(agyPlanLabel([])).toBeNull();
   });
 });
