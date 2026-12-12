@@ -1,5 +1,6 @@
 // The Agy page: what Agy can do for you, as buttons, and how it uses your data. `src/shared/agy-actions.ts` owns the
 // list of actions; the text of "How it works" is docs/app/how-agy-uses-it.md (the same owner the Docs page reads).
+import { formatElapsed } from "../shared/duration";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "./app-shared";
 import type { AgyActivity } from "../shared/schemas";
@@ -140,7 +141,7 @@ export function AgyView({ context, saved, onSaveBehavior, busyLabel, onRun: runI
 }
 
 const RESULT_LABEL: Record<AgyActivity["result"], string> = { running: "Running", passed: "Done", warnings: "Done, with things to check", failed: "Failed" };
-const duration = (value: number | null) => value === null ? "" : value < 60 ? `${value}s` : `${Math.floor(value / 60)}m ${value % 60}s`;
+const duration = (value: number | null) => value === null ? "" : formatElapsed(value);
 
 /** Everything Agy did, in the panel and in the background, in one list (#33; data: electron/agy-activity.ts). */
 function ActivityTab({ onOpen }: { onOpen?: (open: AgyActivity["open"]) => void }) {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { looksLikePastedPosting } from "../shared/paste-limits";
+import { formatElapsed } from "../shared/duration";
 import { clearChatHistory, loadChatHistory, saveChatHistory, type ChatEntry, type PastedBlock } from "./chat-history";
 import { chatRunState } from "../shared/job-queue";
 import { Terminal } from "@xterm/xterm";
@@ -21,16 +22,7 @@ function stripAnsi(raw: string): string {
     .replace(/\r+/g, "\n");
 }
 
-function formatDuration(ms: number): string {
-  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  const tenths = Math.floor((ms % 1000) / 100);
-  if (minutes > 0) {
-    return `${minutes}m ${seconds.toString().padStart(2, "0")}s`;
-  }
-  return `${seconds}.${tenths}s`;
-}
+const formatDuration = (ms: number) => formatElapsed(ms / 1000);
 
 export const RUN_KIND_LABEL: Record<RunStatus["kind"], string> = { fetch: "Job posting read", application: "Application", interview: "Interview prep" };
 export const RUN_STATE_LABEL: Record<RunStatus["state"], string> = { running: "Running", passed: "Passed", warnings: "Passed with warnings", failed: "Needs fixes" };
@@ -42,12 +34,13 @@ function RunStatusBar({ run, onOpen }: { run: RunStatus | null; onOpen: (run: Ru
   const running = run?.state === "running";
   useEffect(() => {
     if (!running) return;
+    setNow(Date.now());
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, [running]);
   if (!run) return null;
   const elapsed = Math.max(0, Math.round((now - Date.parse(run.at)) / 1000));
-  const duration = run.state === "running" ? `${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}` : run.durationSeconds !== null ? `${run.durationSeconds}s` : null;
+  const duration = run.state === "running" ? formatElapsed(elapsed) : run.durationSeconds !== null ? formatElapsed(run.durationSeconds) : null;
   const when = run.state === "running" ? null : formatRelativeDate(run.at);
   const toCheck = run.issues.length;
   const line = <>
@@ -154,7 +147,7 @@ export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, se
       if (activeAsstIdRef.current) {
         setLiveNow(Date.now());
       }
-    }, 200);
+    }, 1000);
     return () => window.clearInterval(interval);
   }, []);
 
