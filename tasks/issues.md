@@ -15,7 +15,6 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #417 | Finalize stops the run when a cover letter cites too little evidence for a career arc | FEAT-003 |  |
 | #439 | Recruiter Edition: Agy behavior and models in the recruiter's Settings | FEAT-010 |  |
 | #480 | Free Antigravity accounts get Hydrogen defaults and see their plan | FEAT-012 |  |
-| #484 | The Agy run timer and result can be wrong | FEAT-006 |  |
 
 ## P2
 
@@ -23,6 +22,7 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 |---|---|---|---|
 | #421 | A bold list item used as a section heading is read as a bullet | FEAT-013 |  |
 | #444 | Recruiter Edition writes resumes only, no cover letters | FEAT-010 |  |
+| #486 | JSON files open as raw text | FEAT-002 |  |
 
 ## P3
 

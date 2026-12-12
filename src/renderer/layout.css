@@ -1632,3 +1632,14 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .resume-change del { color: var(--risk); }
 .resume-changes-same { font-size: var(--fs-13); color: var(--muted); }
 .resume-changes-same ul { margin-top: var(--space-1); padding-left: var(--space-3); }
+
+/* Readable JSON files (DataDocument): labelled fields, items as cards. */
+.data-document dl { display: grid; gap: var(--space-2); margin: 0; }
+.data-field { display: grid; grid-template-columns: minmax(120px, 200px) minmax(0, 1fr); gap: var(--space-3); padding: var(--space-1) 0; border-bottom: 1px solid var(--line); }
+.data-field.is-group { grid-template-columns: 1fr; }
+.data-field dt { color: var(--muted); font-size: var(--fs-13); }
+.data-field dd { margin: 0; color: var(--ink); white-space: pre-wrap; }
+.data-list { margin: 0; padding-left: var(--space-4); }
+.data-card { margin: var(--space-3) 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); }
+.data-card h3 { margin: 0 0 var(--space-2); font-size: var(--fs-15); }
+.data-text { margin: var(--space-1) 0; }
