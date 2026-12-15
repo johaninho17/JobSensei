@@ -35,11 +35,44 @@ export function firstLineTitle(markdown: string): string | null {
   return line;
 }
 
+/** Words that name a role: a line holding one can be a title, a line without one is rarely a title. */
+const ROLE_WORD = /\b(?:engineer|developer|manager|analyst|designer|scientist|consultant|specialist|director|lead|architect|associate|representative|coordinator|administrator|intern(?:ship)?|officer|executive|head of|vp|president|strategist|advocate|technician|operator|researcher|writer|editor|recruiter|assistant|advisor|counsel|accountant|controller|fde|sre|programmer|nurse|teacher|tutor|agent)s?\b/i;
+const NOT_A_COMPANY = /^(?:remote|hybrid|on-?site|in-?office|full[- ]time|part[- ]time|contract|internship|temporary|united states|usa?|us|uk|emea|apac|global|worldwide)\b|,\s*[A-Z]{2}$/i;
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** The posting names this company in its own text: "About Northstar", "Northstar is …", "At Northstar", or three times. */
+function namedCompany(name: string, markdown: string): boolean {
+  if (name.length < 2 || ROLE_WORD.test(name) || NOT_A_COMPANY.test(name)) return false;
+  const word = escape(name);
+  if (new RegExp(`^\\s*(?:#+\\s*)?(?:\\*\\*)?about ${word}\\b|\\bat ${word}\\b|\\b${word}(?:'s|’s| is| was| builds| helps| has)\\b`, "im").test(markdown)) return true;
+  return (markdown.match(new RegExp(`\\b${word}\\b`, "g")) ?? []).length >= 3;
+}
+
+/**
+ * The role and company a plain paste opens with (#503; replaces U26's "a short first line is the title"):
+ * "Solutions Engineer, Northstar" or "Solutions Engineer at Northstar" gives both when the posting names that company;
+ * a first line that is the company ("Northstar" over "Solutions Engineer") is never the title.
+ */
+export function pastedIdentity(markdown: string): { title: string | null; company: string | null } {
+  const lines = markdown.replace(/\r\n?/g, "\n").split("\n").map((value) => value.replace(/^#+\s*/, "").replace(/\*\*/g, "").trim()).filter(Boolean).slice(0, 5);
+  for (const line of lines) {
+    const split = /^(.{3,80}?)\s*(?:,|\s+at\s+|\s*@\s*)\s*([^,|@]{2,40}?)\s*$/.exec(line);
+    if (split && line.length <= 120 && ROLE_WORD.test(split[1]!) && namedCompany(split[2]!.trim(), markdown)) return { title: split[1]!.trim(), company: split[2]!.trim() };
+  }
+  const first = firstLineTitle(markdown);
+  if (first && !ROLE_WORD.test(first) && namedCompany(first, markdown)) {
+    const role = lines.slice(1).find((line) => line.length <= 90 && ROLE_WORD.test(line) && !/[.!?]$/.test(line) && !/^[^:]{1,30}:\s/.test(line));
+    return { title: role ?? null, company: first };
+  }
+  return { title: first, company: null };
+}
+
 /** Parses labeled metadata. `headingFallback` (job postings only) takes the title from the first `#` heading, else a title-like first line. */
 export function parseJobDescriptionMetadata(markdown: string, options: { headingFallback?: boolean } = { headingFallback: true }): JobDescriptionMetadata {
+  const pasted = options.headingFallback && !/^#\s/m.test(markdown) ? pastedIdentity(markdown) : null;
   return {
-    company: labeledValue(markdown, ["Company", "Employer"]),
-    title: labeledValue(markdown, ["Job Title", "Role", "Position"]) ?? (options.headingFallback ? headingTitle(markdown) ?? (/^#\s/m.test(markdown) ? null : firstLineTitle(markdown)) : null),
+    company: labeledValue(markdown, ["Company", "Employer"]) ?? pasted?.company ?? null,
+    title: labeledValue(markdown, ["Job Title", "Role", "Position"]) ?? (options.headingFallback ? headingTitle(markdown) ?? pasted?.title ?? null : null),
     location: labeledValue(markdown, ["Location"]),
     jobId: labeledValue(markdown, ["Job ID", "Requisition ID"]),
     url: [labeledValue(markdown, ["Source URL", "Job URL", "URL"]), labeledValue(markdown, ["Source"])].find((value) => value && /^https?:\/\//i.test(value)) ?? null,

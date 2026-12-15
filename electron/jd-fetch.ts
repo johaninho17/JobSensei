@@ -30,6 +30,10 @@ export interface FetchedJobDescription {
   via?: string | null;
   /** The job that holds an earlier posting of this role (same company and title, another posting; #456). */
   earlierJobId?: string | null;
+  /** Fields the reader could not read for sure, left empty for the user to fill (#503, U140). */
+  unsure?: ("title" | "company" | "location")[];
+  /** What the user should check before adding the job ("The title read is the company name", #503). */
+  warnings?: string[];
   markdown: string;
 }
 
@@ -704,6 +708,12 @@ export async function stagePastedJobDescription(workspacePath: string, input: un
   if (text.length < MIN_PASTED_POSTING_CHARS) throw new Error("That paste is too short to be a job description.");
   if (text.length > MAX_PASTED_CHARS) throw new Error("That paste is too long for a job description.");
   const metadata = parseJobDescriptionMetadata(text);
+  const warnings: string[] = [];
+  // A title that is the company names no role (#503): left empty and warned, never saved as the title.
+  if (metadata.title && metadata.company && metadata.title.trim().toLowerCase() === metadata.company.trim().toLowerCase()) {
+    warnings.push("The title read is the company name. Enter the role's title.");
+    metadata.title = null;
+  }
   const meta: Omit<FetchedJobDescription, "markdown"> = {
     url: metadata.url ?? "pasted",
     fetchedAt: now.toISOString(),
@@ -717,6 +727,8 @@ export async function stagePastedJobDescription(workspacePath: string, input: un
   const settled = settleCompany({ ...meta, markdown: postingTemplate(cleaned.markdown, { url: meta.url }) });
   const { markdown } = settled;
   Object.assign(meta, { company: settled.company, via: settled.via }, await placed(workspacePath, settled.suggestedJobId, meta.url, markdown));
+  meta.unsure = (["title", "company", "location"] as const).filter((field) => !meta[field]);
+  meta.warnings = warnings;
   if (markdown.replace(/^[\s\S]*?\*\*Source:\*\*[^\n]*\n/, "").trim().length < MIN_PASTED_POSTING_CHARS / 2) throw new Error("That paste looks like an application form, not a job description. Paste the job description too.");
   const paths = stagedPaths(workspacePath, id);
   await mkdir(join(paths.markdown, ".."), { recursive: true });
