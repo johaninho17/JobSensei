@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { afterEach, describe, expect, it } from "vitest";
-import { compareWithSent, draftPrompt, prepareBuilderHome, prepareDraftCopy, runDraft, wordsChanged, type Spawn } from "../electron/draft-run";
+import { compareWithSent, draftPrompt, formatBench, prepareBuilderHome, prepareDraftCopy, runDraft, wordsChanged, type Spawn } from "../electron/draft-run";
 
 // Fictional demo workspace only (Alex Morgan). No real Agy runs: a fake process stands in for it.
 const ROOT = join(__dirname, "..");
@@ -44,7 +44,7 @@ function fakeAgy(result: { code: number; stdout: string; write?: (cwd: string) =
   return { spawnFn, calls };
 }
 
-describe("redraft runner", () => {
+describe("redraft and agy:bench runner", () => {
   it("copies only the named job, trimmed to its posting, with the current Agy runtime and without caches", async () => {
     const { workspace, jobId } = await demoWorkspace();
     const copy = join(await temp(), "copy");
@@ -96,6 +96,7 @@ describe("redraft runner", () => {
     expect(calls[0].args).not.toContain("--sandbox");
     expect(run).toMatchObject({ status: "ok", seconds: 12.5, usage: { thinkingTokens: 40, totalTokens: 55 }, verdict: { status: "passed", fitScore: 3.9, ats: "passed", settingsScore: 4, issues: 2 } });
     expect(run.files).toEqual(expect.arrayContaining(["cover_letter.md", ".sensei/validation_report.json"]));
+    expect(formatBench([run])).toMatch(/model-a\s+ok\s+12\.5\s+40\s+55\s+passed, fit 3\.9, 2 issues/);
   });
 
   it("marks a quota notice so the caller stops", async () => {
@@ -128,7 +129,7 @@ describe("redraft runner", () => {
 
   it("keeps every builder tool out of the pipeline commands Agy is given", async () => {
     const scripts = JSON.parse(await readFile(join(ROOT, "package.json"), "utf8")).scripts as Record<string, string>;
-    for (const name of ["posting:check", "redraft"]) {
+    for (const name of ["posting:check", "redraft", "agy:bench"]) {
       expect(scripts[name]).toMatch(/node scripts\/[\w-]+\.mjs$/);
       expect(/\bnode (dist-electron\/electron\/[\w.-]+\.js)\s*$/.test(scripts[name])).toBe(false);
     }

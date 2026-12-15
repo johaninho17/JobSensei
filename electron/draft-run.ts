@@ -1,4 +1,4 @@
-// Builder tool core for `npm run redraft` (scripts/redraft.mjs).
+// Builder tool core for `npm run redraft` and `npm run agy:bench` (scripts/redraft.mjs, scripts/agy-bench.mjs).
 // A draft always runs on a copy of the workspace holding only the named job, never in the user's own job folder,
 // with its own Agy home, so nothing needs backing up or restoring and the app's Agy home is never rewritten.
 import { spawn } from "node:child_process";
@@ -202,4 +202,14 @@ export function formatComparison(row: RedraftComparison, run: DraftRun): string 
     `  wording changed: resume ${row.resumeChanged === null ? "–" : `${row.resumeChanged}%`}, letter ${row.letterChanged === null ? "–" : `${row.letterChanged}%`}`,
     ...(run.error ? [`  error: ${run.error.split("\n")[0]}`] : []),
   ].join("\n");
+}
+
+export function formatBench(runs: DraftRun[]): string {
+  const head = ["model".padEnd(28), "status".padEnd(7), "seconds".padStart(8), "thinking".padStart(9), "total".padStart(8), "  validator"].join(" ");
+  const rows = runs.map((run) => [
+    show(run.model ?? "default").padEnd(28), run.status.padEnd(7), String(run.seconds).padStart(8),
+    show(run.usage?.thinkingTokens).padStart(9), show(run.usage?.totalTokens).padStart(8),
+    `  ${run.verdict ? `${show(run.verdict.status)}, fit ${show(run.verdict.fitScore)}, ${show(run.verdict.issues)} issues` : run.error?.split("\n")[0] ?? "no report"}`,
+  ].join(" "));
+  return [head, ...rows].join("\n");
 }
