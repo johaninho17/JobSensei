@@ -7,6 +7,10 @@ export const POSTING_SCHEMA_VERSION = 1;
 
 export const WORK_MODES = ["remote", "hybrid", "onsite"] as const;
 export const SENIORITY_LEVELS = ["intern", "junior", "mid", "senior", "staff", "lead", "manager", "director", "executive"] as const;
+/** What each of the posting's sections is, read from its heading by meaning. `other`: a heading the reader doesn't know. */
+export const POSTING_SECTION_KINDS = ["requirements", "responsibilities", "preferred", "benefits", "pay", "company", "role", "legal", "other"] as const;
+export type PostingSectionKind = (typeof POSTING_SECTION_KINDS)[number];
+
 export const POSTING_BOARDS = ["greenhouse", "lever", "ashby", "workday", "linkedin", "smartrecruiters", "oracle", "other"] as const;
 
 export const postingPaySchema = z.object({
@@ -69,6 +73,8 @@ export const postingRecordSchema = z.object({
   workAuthorization: z.string().nullable(),
   /** Tools and named skills in the requirements, each with the requirement IDs that name it. */
   tools: z.array(z.object({ name: z.string(), requirementIds: z.array(z.string()) })),
+  /** The posting's headings in order, each with the kind of section it opens and how many list items it holds. */
+  sections: z.array(z.object({ heading: z.string(), kind: z.enum(POSTING_SECTION_KINDS), items: z.number().int().min(0) })).default([]),
   /** Fields the posting doesn't state, so screens say "Not in the posting" instead of showing nothing. */
   missing: z.array(z.string()),
 });

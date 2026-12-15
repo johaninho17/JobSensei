@@ -98,6 +98,37 @@ export function compareReadings(before: PostingReadings, after: PostingReadings)
   };
 }
 
+/** A heading the reader doesn't know (kind `other`), with how many postings use it and a few of them. */
+export interface UnreadHeading { heading: string; postings: number; items: number; jobs: string[] }
+
+/** Every unknown heading across the saved postings, most used first: the input for new heading words. */
+export async function unreadHeadings(workspace: string): Promise<UnreadHeading[]> {
+  const found = new Map<string, UnreadHeading>();
+  for (const jobId of await jobFolders(workspace)) {
+    const posting = await postingText(join(workspace, "jobs", jobId));
+    if (!posting.trim()) continue;
+    const seen = new Set<string>();
+    for (const section of buildPostingRecord(posting).sections) {
+      const key = section.heading.toLowerCase().replace(/[’]/g, "'").replace(/\s+/g, " ").trim();
+      if (section.kind !== "other" || seen.has(key)) continue;
+      seen.add(key);
+      const entry = found.get(key) ?? { heading: section.heading, postings: 0, items: 0, jobs: [] };
+      entry.postings += 1;
+      entry.items += section.items;
+      if (entry.jobs.length < 3) entry.jobs.push(jobId);
+      found.set(key, entry);
+    }
+  }
+  return [...found.values()].sort((a, b) => b.postings - a.postings || b.items - a.items || a.heading.localeCompare(b.heading));
+}
+
+export function formatUnreadHeadings(headings: UnreadHeading[], limit = 60): string {
+  const lines = [`${headings.length} headings the reader doesn't know (postings, list items under them, examples):`, ""];
+  for (const entry of headings.slice(0, limit)) lines.push(`${String(entry.postings).padStart(4)} ${String(entry.items).padStart(4)}  ${entry.heading}  (${entry.jobs.join(", ")})`);
+  if (headings.length > limit) lines.push(`… and ${headings.length - limit} more (--limit to show them).`);
+  return lines.join("\n");
+}
+
 export function savedFile(postings: PostingReadings, now = new Date()): SavedReadings {
   return { savedAt: now.toISOString(), parserVersion: POSTING_PARSER_VERSION, postings };
 }
