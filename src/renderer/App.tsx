@@ -190,7 +190,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     if (found.samePosting === false) return askConfirm({ title: "An earlier posting of this role", body: `${which}. This posting is added as its own job; the earlier one stays as it is.`, confirmLabel: "Add as a new job" });
     return askConfirm({ title: "You have a job with this company and title", body: `${which}. A new posting is added as its own job; the earlier one stays as it is.`, confirmLabel: "Add" });
   }
-  async function queueJob(input: { kind: "link"; url: string; batch?: { index: number; size: number } } | { kind: "paste"; text: string; note?: string } | { kind: "found"; id: string; auto?: boolean } | { kind: "saved"; jobId: string }, manual: boolean): Promise<number> {
+  async function queueJob(input: { kind: "link"; url: string; batch?: { index: number; size: number } } | { kind: "paste"; text: string; note?: string; html?: string } | { kind: "found"; id: string; auto?: boolean } | { kind: "saved"; jobId: string }, manual: boolean): Promise<number> {
     // The app says what setup is missing before a job reaches Agy (electron/setup-readiness.ts owns the rules).
     const ready = await loadReadiness();
     if (ready && !ready.ready) throw new Error(`${ready.blocker} Open Profile in the sidebar.`);
@@ -233,9 +233,9 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       item.url = input.url;
       item.label = [meta.company, meta.title].filter(Boolean).join(", ") || input.url;
     } else {
-      let meta = await window.sensei.jobs.stagePastedJd(input.text, item.id);
-      // Without a title label, a JD usually starts with the role name.
-      const firstLine = input.text.split("\n").map((line) => line.replace(/^#+\s*/, "").trim()).find(Boolean)?.slice(0, 80) ?? null;
+      let meta = await window.sensei.jobs.stagePastedJd(input.text, item.id, input.html);
+      // Without a title label, a JD usually starts with the role name; not when the reader warned about it (#503).
+      const firstLine = meta.warnings?.length ? null : input.text.split("\n").map((line) => line.replace(/^#+\s*/, "").trim()).find(Boolean)?.slice(0, 80) ?? null;
       // A paste that never names the employer: ask, so the job is never named after a team or business unit.
       if (!meta.company) {
         const company = await askCompany(meta.title ?? firstLine, meta.via ?? null);
@@ -414,7 +414,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   // area, where the user picked a kind, handles its drop first.
   const [dropping, setDropping] = useState(false);
   const fileDropRef = useRef<(paths: string[]) => Promise<void>>(async () => undefined);
-  const filePasteRef = useRef<(text: string) => Promise<void>>(async () => undefined);
+  const filePasteRef = useRef<(text: string, html?: string) => Promise<void>>(async () => undefined);
   fileDropRef.current = async (paths) => {
     const routes = paths.map((path) => ({ path, route: routeFile(path, { interviews: FEATURES.interviews }) }));
     const career = { structured: [] as string[], broad: [] as string[] };
@@ -429,7 +429,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     for (const kind of ["interview", "practice"] as const) if (recordings[kind].length) await addRecordingFiles(recordings[kind], kind);
     if (unknown.length) showToast(`Not sure what ${unknown.length === 1 ? unknown[0] : `${unknown.length} files`} ${unknown.length === 1 ? "is" : "are"}. Add ${unknown.length === 1 ? "it" : "them"} from Profile or Interviews.`);
   };
-  filePasteRef.current = async (text) => {
+  filePasteRef.current = async (text, html) => {
     const route = routePaste(text, { interviews: FEATURES.interviews });
     if (route.to === "unknown") return;
     try {
@@ -439,7 +439,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
         showToast("Added your notes to Interviews as a real interview", added.length ? () => void undoAdded(added) : undefined);
         return;
       }
-      const inputs = route.to === "job-links" ? route.urls.map((url) => ({ kind: "link" as const, url })) : [{ kind: "paste" as const, text: route.text }];
+      const inputs = route.to === "job-links" ? route.urls.map((url) => ({ kind: "link" as const, url })) : [{ kind: "paste" as const, text: route.text, html }];
       for (const input of inputs) {
         const before = new Set(queueRef.current.items.map((item) => item.id));
         const ahead = await queueJob(input, true);
@@ -470,7 +470,8 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       const text = event.clipboardData?.getData("text/plain") ?? "";
       if (!text.trim()) return;
       event.preventDefault();
-      void filePasteRef.current(text);
+      // The page's own formatting rides along, so headings and lists survive (#505).
+      void filePasteRef.current(text, event.clipboardData?.getData("text/html") || undefined);
     };
     window.addEventListener("dragenter", enter);
     window.addEventListener("dragleave", leave);

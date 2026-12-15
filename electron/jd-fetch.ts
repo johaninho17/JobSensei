@@ -702,9 +702,22 @@ function stagedPaths(workspacePath: string, id: string): { markdown: string; met
  * Saves a JD the user pasted in the app under its own paste ID (one file per paste), so a later
  * paste can never replace one that is waiting or running. Agy loads it with `jd:fetch --staged <id>`.
  */
-export async function stagePastedJobDescription(workspacePath: string, input: unknown, id: string, now = new Date()): Promise<Omit<FetchedJobDescription, "markdown">> {
+/**
+ * A paste's formatted version (the clipboard's text/html) read through the same reader as a fetched page (#505):
+ * kept when it holds the posting's text and some structure (headings, lists, bold labels), else null so the plain
+ * text is used.
+ */
+export function pastedHtmlText(html: string | undefined, plain: string): string | null {
+  if (!html || html.length > MAX_PASTED_CHARS * 8) return null;
+  const text = htmlToText(mainContent(html.replace(/<!--(?:Start|End)Fragment-->/g, ""))).trim();
+  if (text.length < plain.trim().length * 0.6) return null;
+  return /^(?:#{1,6}\s|- |\*\*)/m.test(text) ? text : null;
+}
+
+export async function stagePastedJobDescription(workspacePath: string, input: unknown, id: string, now = new Date(), html?: string): Promise<Omit<FetchedJobDescription, "markdown">> {
   if (typeof input !== "string") throw new Error("The pasted job description must be text.");
-  const text = input.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").trim();
+  input = pastedHtmlText(html, input) ?? input;
+  const text = (input as string).replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").trim();
   if (text.length < MIN_PASTED_POSTING_CHARS) throw new Error("That paste is too short to be a job description.");
   if (text.length > MAX_PASTED_CHARS) throw new Error("That paste is too long for a job description.");
   const metadata = parseJobDescriptionMetadata(text);

@@ -434,7 +434,7 @@ ipcMain.handle("queue:save", async (_event, queue: unknown) => saveJobQueue(requ
 // and each press sends the clipboard's link back to it, where the Add jobs path queues it.
 ipcMain.handle("shortcut:set-add-job", async (_event, enabled: unknown) =>
   setAddJobShortcut(globalShortcut, enabled === true, () => clipboard.readText(), (press) => mainWindow?.webContents.send("shortcut:add-job", press)));
-ipcMain.handle("jobs:stage-pasted-jd", async (_event, text: unknown, id: unknown) => stagePastedJobDescription(requireWorkspace(), text, String(id)));
+ipcMain.handle("jobs:stage-pasted-jd", async (_event, text: unknown, id: unknown, html: unknown) => stagePastedJobDescription(requireWorkspace(), text, String(id), new Date(), typeof html === "string" ? html : undefined));
 ipcMain.handle("jobs:set-staged-company", async (_event, id: unknown, company: unknown) => setStagedCompany(requireWorkspace(), String(id), String(company ?? "")));
 ipcMain.handle("jobs:stage-link", async (_event, url: unknown, id: unknown) => stageLinkJobDescription(requireWorkspace(), String(url), String(id)));
 // A saved job (posting only) goes to the queue; a Job Search match saved as that job moves to "Sent for drafts".

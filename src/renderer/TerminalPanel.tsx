@@ -283,7 +283,7 @@ export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, se
   const queueFromChat = async (text: string, attachedPaste?: PastedBlock) => {
     let ahead: number;
     try {
-      ahead = await onQueueJob(attachedPaste ? { kind: "paste", text: attachedPaste.content, note: text } : { kind: "link", url: text }, true);
+      ahead = await onQueueJob(attachedPaste ? { kind: "paste", text: attachedPaste.content, note: text, html: pastedHtml.current.get(attachedPaste.id) } : { kind: "link", url: text }, true);
     } catch (caught) {
       if (caught instanceof Error && caught.name === "NotQueued") return;
       // A link the app couldn't read: say why and ask for a paste (Agy can't fetch it either).
@@ -328,6 +328,7 @@ export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, se
     }
   };
 
+  const pastedHtml = useRef(new Map<string, string>());
   const handlePaste = (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const text = event.clipboardData.getData("text");
     if (!text) return;
@@ -335,6 +336,9 @@ export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, se
     if (lines.length >= 3 || looksLikePastedPosting(text)) {
       event.preventDefault();
       const id = `paste-${Date.now()}`;
+      // The page's own formatting, kept beside the chat (not in its saved history) for the job queue (#505).
+      const html = event.clipboardData.getData("text/html");
+      if (html) pastedHtml.current.set(id, html);
       const preview = lines.filter((l) => l.trim().length > 0).slice(0, 3).join("\n") || text.slice(0, 150);
       setPastedAttachment({
         id,
