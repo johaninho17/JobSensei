@@ -1693,6 +1693,8 @@ export interface SenseiApi {
     exportCsv(csv: string): Promise<string | null>;
     /** Saves a pasted JD under its queue item ID (`paste-…`). */
     /** `html`: the clipboard's formatted version, read like a fetched page when it holds the posting (#505). */
+    /** A posting file (PDF, Word, HTML, text) read with its structure kept and staged like a paste (#507). */
+    stagePostingFile(path: string, id: string): Promise<{ company: string | null; title: string | null; suggestedJobId: string | null; via?: string | null; warnings?: string[]; unsure?: string[] }>;
     stagePastedJd(text: string, id: string, html?: string): Promise<{ company: string | null; title: string | null; suggestedJobId: string | null; via?: string | null; warnings?: string[]; unsure?: string[] }>;
     /** Fetches a posting in the app and saves it under a paste ID; throws a plain message when the page can't be read. */
     stageLink(url: string, id: string): Promise<{ company: string | null; title: string | null; suggestedJobId: string | null; via?: string | null }>;
