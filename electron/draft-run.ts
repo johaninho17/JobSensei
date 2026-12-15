@@ -3,7 +3,7 @@
 // with its own Agy home, so nothing needs backing up or restoring and the app's Agy home is never rewritten.
 import { spawn } from "node:child_process";
 import { cp, mkdir, readdir, readFile, rm } from "node:fs/promises";
-import { delimiter, join } from "node:path";
+import { delimiter, join, relative, sep } from "node:path";
 import { isQuotaError, modelFlag } from "../src/shared/agy-models";
 import { agyCompactEnv, prepareAgyHome, writeSenseiLauncher } from "./agy-home";
 import { syncWorkspaceAgentFiles } from "./workspace-init";
@@ -144,7 +144,8 @@ export async function runDraft(options: { agyPath: string; agyHome: string; copy
 
 async function listFiles(dir: string): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true, recursive: true }).catch(() => []);
-  return entries.filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name).slice(dir.length + 1)).sort();
+  // Forward slashes on every platform, so reports and comparisons read the same on Windows.
+  return entries.filter((entry) => entry.isFile()).map((entry) => relative(dir, join(entry.parentPath, entry.name)).split(sep).join("/")).sort();
 }
 
 /** Share of the sent text's words the redraft doesn't keep (0 = same words, 100 = all different), by word counts. */

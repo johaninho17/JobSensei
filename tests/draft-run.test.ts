@@ -74,7 +74,7 @@ describe("redraft runner", () => {
     const builder = await temp();
     const home = await prepareBuilderHome(builder, copy, ROOT);
     expect(home.startsWith(builder)).toBe(true);
-    expect(existsSync(join(home, "bin", "sensei"))).toBe(true);
+    expect(existsSync(join(home, "bin", process.platform === "win32" ? "sensei.cmd" : "sensei"))).toBe(true);
   });
 
   it("runs one draft in the copy and reads its time, tokens, verdict, and new files", async () => {
