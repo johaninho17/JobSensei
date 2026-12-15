@@ -31,6 +31,7 @@ Commands: `npm run typecheck`, `npm test`, `npm run build`, `npm run dev`. Set `
 | `lean-build` | Always: how to work with less context (find before reading, filter output, verify once) and how to write skills with progressive disclosure |
 | `jobsensei-architecture` | Before any change: how the app and Agy fit together, plus the **rule-ownership map** |
 | `edit-agy-skill` | Changing what Agy does (skills, AGENTS.md, snapshot instructions) so the change sticks |
+| `jobsensei-runs` | Proving a change on saved data: `posting:check` before and after any posting-reader change |
 | `diagnose-agy-run` | An output regressed or looks wrong; trace it to its cause (read-only) |
 | `jobsensei-feature-builder` | Multi-layer app features |
 | `jobsensei-ui-ux` | Renderer UI, styling, visual QA |
