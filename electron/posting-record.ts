@@ -6,35 +6,37 @@ import { normalCompany, normalEmploymentType, normalLocation, normalPostedDate, 
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { extractRequiredItems, extractResponsibilityItems, isHeadingLike, isProse, isRequiredHeading, jobRequirements, NOT_REQUIRED_HEADING, postingBody, RESPONSIBILITY_HEADING, sectionHeadingText } from "./fit-scoring";
+import { extractRequiredItems, extractResponsibilityItems, headingMeaning, isGroupHeading, isHeadingLike, isProse, isRequiredHeading, jobRequirements, means, NOT_REQUIRED_HEADING, postingBody, RESPONSIBILITY_HEADING, sectionHeadingText } from "./fit-scoring";
 import { parseJobDescriptionMetadata } from "./job-description";
-import { POSTING_BOARDS, POSTING_EXPECTED_FIELDS, POSTING_SCHEMA_VERSION, postingRecordSchema, type PostingPay, type PostingRecord, type PostingWorkSetup } from "../src/shared/posting";
+import { POSTING_BOARDS, POSTING_EXPECTED_FIELDS, type PostingSectionKind, POSTING_SCHEMA_VERSION, postingRecordSchema, type PostingPay, type PostingRecord, type PostingWorkSetup } from "../src/shared/posting";
 
 /** Bump when any parsing rule changes: saved records with an older version are rebuilt. */
-export const POSTING_PARSER_VERSION = 10;
+export const POSTING_PARSER_VERSION = 11;
 export const POSTING_RECORD_FILE = ".sensei/posting.json";
 
-type SectionKind = "requirements" | "responsibilities" | "preferred" | "benefits" | "pay" | "company" | "role" | "legal" | "other";
+type SectionKind = PostingSectionKind;
 type Section = { heading: string; kind: SectionKind; items: string[]; prose: string[] };
 
 const BULLET = /^\s*(?:[-*•▪◦]|\d+[.)])\s+(.*)$/;
 const LEGAL = /\b(?:equal (?:employment )?opportunity|eeo|accommodations?|privacy|notice|disclaimer|recruitment process|recruiting process|fraud|e-verify|automated employment|pay transparency|applicant)\b/i;
 const PREFERRED = /\b(?:preferred|nice[- ]to[- ]haves?|stand out|set you apart|bonus|pluses|desired|desirable|extra credit)\b/i;
-const BENEFITS = /\b(?:benefits|perks|what we offer|we offer|you can expect|why (?:join|work)|what(?:'|’)?s in it for you|the role offers)\b/i;
+const BENEFITS = /\b(?:benefits|perks|what we offer|we offer|you can expect|why (?:join|work)|what is in it for you|what you will get|the role offers|why you will love)\b/i;
 const PAY_HEADING = /\b(?:compensation|salary|pay(?: range)?|total rewards)\b/i;
 const COMPANY = /^(?:about (?!the (?:role|job|position)|this (?:role|job|position)|you\b)|who we are|our (?:mission|company|story|team)|company (?:overview|description))/i;
 const ROLE = /\b(?:about the (?:role|job|position|team)|about this (?:role|job|position)|the opportunity|role overview|position (?:overview|summary)|job (?:summary|description|overview)|overview|summary|the role)\b|^description$/i;
 
-function kindOf(heading: string): SectionKind {
+/** The kind of section a heading opens, read by meaning (`headingMeaning`: "You'll" and "You will" alike). */
+function kindOf(raw: string): SectionKind {
+  const heading = headingMeaning(raw);
   if (LEGAL.test(heading)) return "legal";
   if (PREFERRED.test(heading)) return "preferred";
   if (BENEFITS.test(heading)) return "benefits";
   if (PAY_HEADING.test(heading) && !/\bbenefits?\b/i.test(heading)) return "pay";
   if (COMPANY.test(heading)) return "company";
   if (isRequiredHeading(heading)) return "requirements";
-  if (RESPONSIBILITY_HEADING.test(heading) && !ROLE.test(heading)) return "responsibilities";
+  if (means(RESPONSIBILITY_HEADING, heading) && !ROLE.test(heading)) return "responsibilities";
   if (ROLE.test(heading)) return "role";
-  if (NOT_REQUIRED_HEADING.test(heading)) return "other";
+  if (means(NOT_REQUIRED_HEADING, heading)) return "other";
   return "other";
 }
 
@@ -45,9 +47,13 @@ const FACT_LINE = /^(?:[-*•]\s*)?(?:\*\*)?(?:work setup|workplace type|remote 
 const clean = (line: string) => line.replace(/[*_`]/g, "").replace(/([a-z])\.([A-Z])/g, "$1. $2").replace(/\s+/g, " ").trim();
 const isTag = (line: string) => /^#[A-Za-z][\w-]*$/.test(line.trim());
 
+const GROUPS = new Set<SectionKind>(["requirements", "responsibilities", "preferred"]);
+
 /** The posting split at its headings. Lines before the first heading form an untitled "role" section. */
 function sections(body: string): Section[] {
   const out: Section[] = [{ heading: "", kind: "role", items: [], prose: [] }];
+  // Titled groups under a duty or requirement heading take its kind (`isGroupHeading`).
+  let group: SectionKind | null = null;
   for (const raw of body.split("\n")) {
     const line = raw.trim();
     if (!line || isTag(line) || META_LINE.test(line) || FACT_LINE.test(line)) continue;
@@ -57,7 +63,13 @@ function sections(body: string): Section[] {
     const labelValue = !/^#/.test(line) && /^(?:\*\*)?[^:*]{2,40}(?:\*\*)?:(?:\*\*)?\s*[^*\s]/.test(line);
     if (isHeadingLike(raw) && !labelValue && !/^#\s/.test(line)) {
       const heading = sectionHeadingText(raw);
-      out.push({ heading, kind: kindOf(heading), items: [], prose: [] });
+      let kind = kindOf(heading);
+      const last = out.at(-1)!;
+      if (kind === "other" && isGroupHeading(raw)) {
+        if (!group && last.heading && !last.items.length && !last.prose.length && GROUPS.has(last.kind)) group = last.kind;
+        if (group) kind = group;
+      } else group = null;
+      out.push({ heading, kind, items: [], prose: [] });
       continue;
     }
     if (/^#\s/.test(line)) continue;
@@ -331,6 +343,7 @@ export function buildPostingRecord(posting: string): PostingRecord {
     jobId: labeled(posting, /job id|requisition id|req(?:uisition)? ?(?:id|#|number)|job number/)?.slice(0, 40) ?? null,
     workAuthorization: lines.find((line) => AUTHORIZATION.test(line) && line.length <= 300 && !LEGAL.test(line.slice(0, 60))) ?? null,
     tools: toolsOf(requirements, companyName),
+    sections: all.filter((section) => section.heading).map((section) => ({ heading: section.heading.slice(0, 120), kind: section.kind, items: section.items.length })),
     missing: [],
   };
   record.missing = POSTING_EXPECTED_FIELDS.filter((field) => {
