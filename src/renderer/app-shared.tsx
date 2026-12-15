@@ -36,7 +36,7 @@ export function onFavoritesChanged(callback: (ids: Set<string>) => void): () => 
 
 /** Job links waiting for Agy. With "Run automatically" on, the next link is sent (and run) when Agy is idle. */
 /** `batch`: this link is one of several pasted together (index from 0), so a recruiter can choose candidates once. */
-export type QueueJob = (input: { kind: "link"; url: string; batch?: { index: number; size: number } } | { kind: "paste"; text: string; note?: string }, manual: boolean) => Promise<number>;
+export type QueueJob = (input: { kind: "link"; url: string; batch?: { index: number; size: number } } | { kind: "paste"; text: string; note?: string; html?: string }, manual: boolean) => Promise<number>;
 
 export function TrackerPill({ status, job }: { status: TrackerStatus; job?: JobFolderSummary }) {
   const ready = job ? readyToSend(job) : false;
