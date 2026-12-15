@@ -10,8 +10,10 @@ Builder tools are repo scripts with a fixed output, so a change is proven by a r
 | Tool | Use when | Details |
 |---|---|---|
 | `npm run posting:check` | Any change to the posting reader (`electron/posting-record.ts`, `electron/fit-scoring.ts` headings, `electron/job-description.ts`, `src/shared/posting-fields.ts`) | `references/posting-check.md` |
+| `npm run redraft -- <ids>` | Proving a change to Agy's skills, AGENTS.md, or the snapshot on real jobs the user named | `references/redraft.md` |
 
 ## Rules
 - Read-only on the user's `data/`: the tools never write inside the workspace. Keep saved files in the scratchpad.
+- `redraft` spends Agy quota: run them only on jobs the user named, after they agree.
 - Take the "before" reading on the branch's base before changing the reader; the app rebuilds every saved record once the parser version goes up.
 - Report the few lines that prove the change (changed jobs, counts), never the whole output.

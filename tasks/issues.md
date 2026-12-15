@@ -22,6 +22,8 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #421 | A bold list item used as a section heading is read as a bullet | FEAT-013 |  |
 | #444 | Recruiter Edition writes resumes only, no cover letters | FEAT-010 |  |
 | #493 | A check that re-reads every saved posting | FEAT-011 |  |
+| #494 | Redraft named jobs and compare them with the sent versions | FEAT-011 |  |
+| #495 | A model speed and quality test on the demo workspace | FEAT-011 |  |
 
 ## P3
 
@@ -30,4 +32,4 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #476 | A tailored letter can skip the company line | FEAT-003 |  |
 | #492 | Letter check flags the word AI as a posting product | FEAT-003 |  |
 
-8 open, 0 of them for later.
+10 open, 0 of them for later.
