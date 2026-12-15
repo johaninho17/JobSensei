@@ -60,6 +60,7 @@ import { createCandidateProfile, readCandidateProfile, updateCandidateProfileDet
 import { compactStyleRules, profileInstructionLines } from "./evidence-snapshot";
 import { loadCanonicalResumeBaseline } from "./canonical-resume";
 import { buildAgyInputs } from "./agy-inputs";
+import { readPostingRecord } from "./posting-record";
 import { listLetterFiles } from "./base-cover-letter";
 import { readBulletBank, saveBulletBank } from "./bullet-bank";
 
@@ -503,6 +504,7 @@ ipcMain.handle("jobs:update-tracker", async (_event, jobId: unknown, update: unk
   return tracker;
 });
 // The job page's Edit details (electron/job-overrides.ts, #114): returns the job as shown after the change.
+ipcMain.handle("jobs:get-posting", async (_event, jobId: unknown) => readPostingRecord(workspaceFile(requireWorkspace(), `jobs/${String(jobId).replace(/[^a-z0-9-]/gi, "")}`)));
 ipcMain.handle("jobs:get-overrides", async (_event, jobId: unknown) => readJobOverrides(workspaceFile(requireWorkspace(), `jobs/${String(jobId).replace(/[^a-z0-9-]/gi, "")}`)));
 ipcMain.handle("jobs:save-overrides", async (_event, jobId: unknown, input: unknown) => {
   const workspace = requireWorkspace();

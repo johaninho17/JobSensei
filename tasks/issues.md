@@ -15,6 +15,7 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #417 | Finalize stops the run when a cover letter cites too little evidence for a career arc | FEAT-003 |  |
 | #439 | Recruiter Edition: Agy behavior and models in the recruiter's Settings | FEAT-010 |  |
 | #499 | Postings are read by meaning, not a fixed heading list | FEAT-013 |  |
+| #501 | The posting is shown from its reading, formatted the same for every job | FEAT-013 | yes |
 
 ## P2
 
@@ -30,4 +31,4 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #476 | A tailored letter can skip the company line | FEAT-003 |  |
 | #492 | Letter check flags the word AI as a posting product | FEAT-003 |  |
 
-8 open, 0 of them for later.
+9 open, 0 of them for later.
