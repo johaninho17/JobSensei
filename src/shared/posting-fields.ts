@@ -76,8 +76,10 @@ const COUNTRY = /^(?:united states(?: of america)?|usa|us|u\.s\.a?\.?)$/i;
 export function normalLocation(value: string | null | undefined): string | null {
   // A work-setup note in parentheses belongs to the work setup, not the place (#209):
   // "San Francisco, CA (Remote / Telecommute - United States)" → "San Francisco, CA".
-  const text = (value ?? "").replace(/\s+/g, " ").trim().replace(WORK_NOTE, "").trim();
+  let text = (value ?? "").replace(/\s+/g, " ").trim().replace(WORK_NOTE, "").trim();
   if (!text) return null;
+  // A raw value ("san_francisco", "new-york") in words: "San Francisco", "New York" (#503).
+  if (/^[a-z0-9]+(?:[_-][a-z0-9]+)+$/.test(text)) text = text.split(/[_-]/).map((word) => word.length <= 2 && word !== "of" ? word.toUpperCase() : `${word[0]!.toUpperCase()}${word.slice(1)}`).join(" ");
   const remote = text.match(/^remote\b[\s,:\-–()]*(.*?)\)?$/i);
   if (remote) {
     const where = remote[1]!.trim().replace(/^(?:in|-)\s*/i, "");
