@@ -191,6 +191,7 @@ const api: SenseiApi = {
     framingChoice: (jobId, text, choice) => ipcRenderer.invoke("jobs:framing-choice", { jobId, text, choice }),
     updateTracker: (jobId, update) => ipcRenderer.invoke("jobs:update-tracker", jobId, update),
     getOverrides: (jobId) => ipcRenderer.invoke("jobs:get-overrides", jobId),
+    getPosting: (jobId) => ipcRenderer.invoke("jobs:get-posting", jobId),
     saveOverrides: (jobId, input) => ipcRenderer.invoke("jobs:save-overrides", jobId, input),
     renameFolder: (jobId) => ipcRenderer.invoke("jobs:rename-folder", jobId),
     fieldEdits: (jobId) => ipcRenderer.invoke("jobs:field-edits", jobId),

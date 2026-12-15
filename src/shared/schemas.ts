@@ -4,7 +4,7 @@ import type { TuneArea, TuneSuggestion } from "./tune-schemas";
 import { z } from "zod";
 import { agyEvaluationSchema, evaluationViewSchema } from "./evaluation";
 import { agyBehaviorSchema, settingsScoreSchema } from "./agy-behavior";
-import { SENIORITY_LEVELS, WORK_MODES } from "./posting";
+import { SENIORITY_LEVELS, WORK_MODES, type PostingRecord } from "./posting";
 import { jobHealthSchema } from "./job-record";
 import type { Readiness } from "./readiness";
 import type { StrayItem } from "./workspace-layout";
@@ -1680,6 +1680,8 @@ export interface SenseiApi {
     updateTracker(jobId: string, update: JobTrackerUpdate): Promise<JobTracker>;
     /** The user's corrections to the job's details (#114). */
     getOverrides(jobId: string): Promise<JobOverrides>;
+    /** The posting as the app reads it (`.sensei/posting.json`, rebuilt when stale); null when the job has none (#501). */
+    getPosting(jobId: string): Promise<PostingRecord | null>;
     /** Saves Edit details; returns the job as shown after the change. A blank field goes back to the posting's value. */
     saveOverrides(jobId: string, input: JobOverridesInput): Promise<JobFolderSummary>;
     /** Renames the job's folder and files to match its details (#115); returns the job under its new ID. */

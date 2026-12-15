@@ -7,6 +7,7 @@ import { factExample, factLabel, isBlankFact } from "../shared/profile-answers";
 import { EditableLine, useFieldEdits } from "./EditableLine";
 import { overrideLabel } from "../shared/job-overrides";
 import { locationLine } from "../shared/posting-fields";
+import { PostingSections, usePostingReading } from "./PostingReading";
 import { PAY_SYMBOLS, normalPayText } from "../shared/pay";
 import { TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, draftedLabel } from "../shared/tracker";
 import { type JobAction } from "./job-actions";
@@ -554,10 +555,12 @@ export function PostingPane({ path }: { path: string }) {
     return () => { cancelled = true; };
   }, [path]);
   const reading = preview?.contentType !== "data-url" && preview?.content ? postingReading(preview.content) : null;
+  const record = usePostingReading(path);
   return <aside className="posting-pane" aria-label="Job posting">
     <div className="posting-pane-head"><span>Job posting</span>{reading?.sourceUrl && <a href={reading.sourceUrl} target="_blank" rel="noreferrer">View original posting</a>}</div>
     {failed ? <p className="doc-inline-empty">The posting could not be read.</p>
       : !preview ? <p className="doc-inline-empty">Reading the posting…</p>
+        : record?.sections.length ? <div className="posting-pane-body"><PostingSections sections={record.sections} /></div>
         : reading ? <div className="posting-pane-body" dangerouslySetInnerHTML={{ __html: markdownHtml(reading.body) }} />
           : <p className="doc-inline-empty">This posting is a {preview.fileType.toUpperCase()} file. Open it from the Posting tab.</p>}
   </aside>;
@@ -571,6 +574,7 @@ function PostingView({ path }: { path: string | null }) {
   const [preview, setPreview] = useState<FilePreview | null>(null);
   const [failed, setFailed] = useState(false);
   const [editing, setEditing] = useState(false);
+  const record = usePostingReading(editing ? null : path);
   useEffect(() => {
     let cancelled = false;
     setPreview(null);
@@ -590,7 +594,9 @@ function PostingView({ path }: { path: string | null }) {
       {reading.sourceUrl && <a className="btn-quiet" href={reading.sourceUrl} target="_blank" rel="noreferrer">View original posting</a>}
       <button className="btn-quiet" onClick={() => setEditing(true)}>Edit</button>
     </div>
-    <article className="doc-article posting-article" dangerouslySetInnerHTML={{ __html: markdownHtml(reading.body) }} />
+    {record?.sections.length
+      ? <article className="doc-article posting-article"><PostingSections sections={record.sections} /></article>
+      : <article className="doc-article posting-article" dangerouslySetInnerHTML={{ __html: markdownHtml(reading.body) }} />}
   </div>;
 }
 

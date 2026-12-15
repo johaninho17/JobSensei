@@ -8,10 +8,11 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { extractRequiredItems, extractResponsibilityItems, headingMeaning, isGroupHeading, isHeadingLike, isProse, isRequiredHeading, jobRequirements, means, NOT_REQUIRED_HEADING, postingBody, RESPONSIBILITY_HEADING, sectionHeadingText } from "./fit-scoring";
 import { parseJobDescriptionMetadata } from "./job-description";
-import { POSTING_BOARDS, POSTING_EXPECTED_FIELDS, type PostingSectionKind, POSTING_SCHEMA_VERSION, postingRecordSchema, type PostingPay, type PostingRecord, type PostingWorkSetup } from "../src/shared/posting";
+import { postingReading } from "../src/shared/posting-reading";
+import { POSTING_BOARDS, POSTING_EXPECTED_FIELDS, type PostingBlock, type PostingSection, type PostingSectionKind, POSTING_SCHEMA_VERSION, postingRecordSchema, type PostingPay, type PostingRecord, type PostingWorkSetup } from "../src/shared/posting";
 
 /** Bump when any parsing rule changes: saved records with an older version are rebuilt. */
-export const POSTING_PARSER_VERSION = 11;
+export const POSTING_PARSER_VERSION = 12;
 export const POSTING_RECORD_FILE = ".sensei/posting.json";
 
 type SectionKind = PostingSectionKind;
@@ -78,6 +79,142 @@ function sections(body: string): Section[] {
   // A requirements heading over paragraphs ("What we're looking for" + prose) describes the role.
   for (const section of out) if (section.kind === "requirements" && !section.items.length && isProse(section.prose)) section.kind = "role";
   return out;
+}
+
+// ---- The posting as the app shows it (#501) ------------------------------------------------------------------
+/** Site furniture a fetched page carries: never part of the posting. */
+const JUNK_LINE = /^(?:log ?in|sign ?in|sign ?up|apply(?: now| for this job| here)?|share(?: this job)?|save(?: this)? job|back to (?:all )?jobs(?: new)?|view all (?:jobs|openings)|powered by\b.*|privacy policy|cookie (?:policy|settings)|report (?:this )?job)$/i;
+/** Headings that open site furniture ("Similar Jobs", "Create a Job Alert"): dropped up to the next known section. */
+const JUNK_HEADING = /^(?:similar jobs|more jobs|other jobs|related jobs|jobs you may like|create a job alert|job alerts?|people also viewed|recommended jobs)$/i;
+/** A short line naming a section in a plain paste: "Tech stack", "About the team", "Equity". */
+const titleLike = (text: string) => text.length <= 48 && /^[A-Z]/.test(text) && !/[.!?,;]$/.test(text)
+  && (text.split(/\s+/).length <= 4 || (text.split(/\s+/).length <= 8 && kindOf(text) !== "other"));
+/** "Relocation: No · Travel: one onsite": a short label and value on one line. */
+const LABEL_VALUE = /^(?:\*\*)?([A-Z][^:*]{1,30}?)(?:\*\*)?\s*:(?:\*\*)?\s+(\S.{0,79})$/;
+/** A line the copy cut from somewhere else ("interview performance.)"): lower case, short, no sentence. */
+const FRAGMENT = /^[a-z][^.]{0,40}[.)]{0,2}$/;
+/** Markup out, words kept: "san_francisco" and "snake_case" keep their underscores. */
+const shown = (line: string) => line.replace(/\*\*|__|[*`]|(?<!\w)_|_(?!\w)/g, "").replace(/\s+/g, " ").trim();
+
+/**
+ * The whole posting as blocks under its headings, in its own order and words (#501). The header facts the paste or
+ * fetch writes are left out (the job header shows them); wrapped lines are joined; a heading holding one short value
+ * ("Equity" / "No equity included") is a fact; short unmarked lines in a row are a list; site furniture is dropped.
+ */
+export function readingSections(posting: string): PostingSection[] {
+  const lines = postingBody(postingReading(posting).body).split("\n");
+  const out: PostingSection[] = [{ heading: "", kind: "role", items: 0, sub: false, blocks: [] }];
+  let group: SectionKind | null = null;
+  let junk = false;
+  const metadata = parseJobDescriptionMetadata(posting);
+  const title = (normalTitle(metadata.title, normalCompany(metadata.company)) ?? "").toLowerCase().replace(/\s+/g, " ");
+  const blank = (index: number) => index >= lines.length || !lines[index]!.trim();
+  const nextFilled = (index: number) => { let next = index + 1; while (next < lines.length && !lines[next]!.trim()) next += 1; return next; };
+  const headingText = (raw: string) => shown(raw.replace(/^\s*#+\s*/, "")).replace(/:\s*$/, "");
+  const marked = (raw: string) => /^\s*(?:#{1,6}\s|\*\*[^*]+\*\*:?\s*$)/.test(raw);
+  // A heading in this view: marked (#, bold), ending in a colon, or a short title-like line in a plain paste.
+  const isHeading = (raw: string) => {
+    const line = raw.trim();
+    if (!line || BULLET.test(raw) || line.length > 80 || LABEL_VALUE.test(line)) return false;
+    return marked(raw) || (/:$/.test(line) && line.length <= 70) || titleLike(headingText(raw));
+  };
+  // A label in a plain paste: an unmarked heading over one short value, then a blank or the next heading. The value
+  // may look like a heading itself ("No equity included") unless it is the next label ("Tech stack" over its stack).
+  const isLabel = (index: number, depth = 0): boolean => {
+    const raw = lines[index]!;
+    if (depth > 20 || !isHeading(raw) || marked(raw) || /:$/.test(raw.trim()) || kindOf(headingText(raw)) !== "other") return false;
+    const value = nextFilled(index);
+    if (value >= lines.length || BULLET.test(lines[value]!) || JUNK_LINE.test(shown(lines[value]!)) || marked(lines[value]!) || lines[value]!.trim().length > 90) return false;
+    if (isHeading(lines[value]!) && isLabel(value, depth + 1)) return false;
+    return blank(value + 1) || isHeading(lines[value + 1]!);
+  };
+  const add = (block: PostingBlock) => {
+    const section = out.at(-1)!;
+    const last = section.blocks.at(-1);
+    if (block.type === "list" && last?.type === "list") last.items.push(...block.items);
+    else if (block.type === "facts" && last?.type === "facts") last.items.push(...block.items);
+    else section.blocks.push(block);
+  };
+  for (let index = 0; index < lines.length; index += 1) {
+    const raw = lines[index]!;
+    const line = raw.trim();
+    if (!line || isTag(line) || /^#\s/.test(line) || JUNK_LINE.test(shown(line))) continue;
+    const item = BULLET.exec(raw)?.[1];
+    if (item) {
+      // "- **Equity:** No equity included": a bold label with a short value is a fact, as in a plain paste.
+      const fact = /^\*\*([^*:]{1,30}):?\*\*:?\s+(\S.{0,79})$/.exec(item.trim());
+      if (!junk && fact && !/\.(?:\s|$)/.test(fact[2]!)) add({ type: "facts", items: [{ label: shown(fact[1]!), value: shown(fact[2]!) }] });
+      else if (!junk && shown(item)) add({ type: "list", items: [shown(item)] });
+      continue;
+    }
+    if (isHeading(raw)) {
+      const heading = headingText(raw);
+      if (JUNK_HEADING.test(heading)) { junk = true; continue; }
+      let kind = kindOf(heading);
+      // "Solutions Engineer, Northstar" at the top repeats the job header.
+      if (out.length === 1 && !out[0]!.blocks.length && title && heading.length >= 6 && (title.includes(heading.toLowerCase().replace(/\s+/g, " ")) || heading.toLowerCase().replace(/\s+/g, " ").startsWith(title))) continue;
+      // "Equity" over "No equity included", then a blank or the next heading: a fact, not a section.
+      const value = nextFilled(index);
+      if (kind === "other" && isLabel(index)) {
+        if (!junk) add({ type: "facts", items: [{ label: heading, value: shown(lines[value]!) }] });
+        index = value;
+        continue;
+      }
+      // "Full-time position" right over a label ("Tech stack"): a line of text, not a section.
+      if (kind === "other" && !marked(raw) && !/:$/.test(line) && !blank(index + 1) && isLabel(index + 1)) {
+        if (!junk) add({ type: "paragraph", text: shown(line) });
+        continue;
+      }
+      const last = out.at(-1)!;
+      let sub = false;
+      if (kind === "other" && isGroupHeading(raw)) {
+        if (!group && last.heading && !last.blocks.length && GROUPS.has(last.kind)) group = last.kind;
+        if (group) { kind = group; sub = true; }
+      } else group = null;
+      if (junk && kind === "other") continue;
+      junk = false;
+      out.push({ heading: heading.slice(0, 120), kind, items: 0, sub, blocks: [] });
+      continue;
+    }
+    if (junk || FRAGMENT.test(line)) continue;
+    const labelValue = LABEL_VALUE.exec(line);
+    if (labelValue && !/https?:/.test(labelValue[1]!) && !/\.(?:\s|$)/.test(labelValue[2]!)) { add({ type: "facts", items: [{ label: shown(labelValue[1]!), value: shown(labelValue[2]!) }] }); continue; }
+    // Short unmarked lines in a row, none a sentence: a list copied without its bullets.
+    const listLine = (text: string) => text.length <= 120 && !/[.!?:]$/.test(text) && !LABEL_VALUE.test(text);
+    const next = lines[index + 1]?.trim() ?? "";
+    const previousList = out.at(-1)!.blocks.at(-1)?.type === "list" && listLine(line) && !blank(index - 1) && !isHeading(lines[index - 1]!);
+    if (listLine(line) && ((next && listLine(next) && !isHeading(lines[index + 1]!) && !BULLET.test(lines[index + 1]!)) || previousList)) { add({ type: "list", items: [shown(line)] }); continue; }
+    add({ type: "paragraph", text: shown(line) });
+  }
+  // A heading with nothing under it (and no groups) is a line of text in the section before it.
+  const kept: PostingSection[] = [];
+  out.forEach((section, index) => {
+    if (section.heading && !section.blocks.length && !out[index + 1]?.sub && kept.length) {
+      kept.at(-1)!.blocks.push({ type: "paragraph", text: section.heading });
+      return;
+    }
+    kept.push(section);
+  });
+  // In a list section, one sentence per line is a list copied without its bullets ("About You", "Bonus").
+  const LISTED = new Set<SectionKind>(["requirements", "responsibilities", "preferred", "benefits"]);
+  for (const section of kept) {
+    if (!LISTED.has(section.kind)) continue;
+    const blocks: PostingBlock[] = [];
+    for (const block of section.blocks) {
+      const last = blocks.at(-1);
+      const listable = block.type === "paragraph" && block.text.length <= 300;
+      if (listable && last?.type === "list") last.items.push(block.text);
+      else if (listable && last?.type === "paragraph" && last.text.length <= 300) blocks[blocks.length - 1] = { type: "list", items: [last.text, block.text] };
+      else blocks.push(block);
+    }
+    section.blocks = blocks;
+  }
+  for (const section of kept) {
+    section.items = section.blocks.reduce((count, block) => count + (block.type === "list" ? block.items.length : 0), 0);
+    const prose = section.blocks.flatMap((block) => block.type === "paragraph" ? [block.text] : []);
+    if (section.kind === "requirements" && !section.items && isProse(prose)) section.kind = "role";
+  }
+  return kept.filter((section) => section.heading || section.blocks.length);
 }
 
 const MAX_LINE = 280;
@@ -343,7 +480,7 @@ export function buildPostingRecord(posting: string): PostingRecord {
     jobId: labeled(posting, /job id|requisition id|req(?:uisition)? ?(?:id|#|number)|job number/)?.slice(0, 40) ?? null,
     workAuthorization: lines.find((line) => AUTHORIZATION.test(line) && line.length <= 300 && !LEGAL.test(line.slice(0, 60))) ?? null,
     tools: toolsOf(requirements, companyName),
-    sections: all.filter((section) => section.heading).map((section) => ({ heading: section.heading.slice(0, 120), kind: section.kind, items: section.items.length })),
+    sections: readingSections(posting),
     missing: [],
   };
   record.missing = POSTING_EXPECTED_FIELDS.filter((field) => {

@@ -1692,3 +1692,16 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .ov-meter { height: 6px; border-radius: 3px; background: var(--sunken); overflow: hidden; }
 .ov-meter > span { display: block; height: 100%; background: var(--accent); }
 @container bento (max-width: 640px) { .ov-agy { grid-template-columns: 1fr; } }
+
+/* The posting drawn from its reading (#501). */
+.posting-section h3 { margin: var(--space-5) 0 var(--space-2); font-size: var(--fs-15); }
+.posting-section:first-child > h3 { margin-top: 0; }
+.posting-section.is-sub h4 { margin: var(--space-3) 0 var(--space-1); color: var(--muted); font-size: var(--fs-13); font-weight: 650; }
+.posting-section.is-folded { margin: var(--space-4) 0 0; padding-top: var(--space-3); border-top: 1px solid var(--line); }
+.posting-section.is-folded > summary { cursor: pointer; list-style: none; }
+.posting-section.is-folded > summary::-webkit-details-marker { display: none; }
+.posting-section.is-folded > summary h3 { display: inline; margin: 0; color: var(--muted); font-size: var(--fs-13); font-weight: 650; }
+.posting-section.is-folded > summary h3::after { content: " ▸"; }
+.posting-section.is-folded[open] > summary h3::after { content: " ▾"; }
+.posting-section.is-folded[open] > summary { margin-bottom: var(--space-2); }
+.posting-pane-body .doc-facts > div { grid-template-columns: 110px minmax(0, 1fr); }

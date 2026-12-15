@@ -110,7 +110,7 @@ export async function unreadHeadings(workspace: string): Promise<UnreadHeading[]
     const seen = new Set<string>();
     for (const section of buildPostingRecord(posting).sections) {
       const key = section.heading.toLowerCase().replace(/[’]/g, "'").replace(/\s+/g, " ").trim();
-      if (section.kind !== "other" || seen.has(key)) continue;
+      if (!section.heading || section.kind !== "other" || seen.has(key)) continue;
       seen.add(key);
       const entry = found.get(key) ?? { heading: section.heading, postings: 0, items: 0, jobs: [] };
       entry.postings += 1;
