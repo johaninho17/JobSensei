@@ -196,6 +196,7 @@ const api: SenseiApi = {
     renameFolder: (jobId) => ipcRenderer.invoke("jobs:rename-folder", jobId),
     fieldEdits: (jobId) => ipcRenderer.invoke("jobs:field-edits", jobId),
     saveFieldEdit: (jobId, key, text) => ipcRenderer.invoke("jobs:save-field-edit", jobId, key, text),
+    stagePostingFile: (path, id) => ipcRenderer.invoke("jobs:stage-posting-file", path, id),
     stagePastedJd: (text, id, html) => ipcRenderer.invoke("jobs:stage-pasted-jd", text, id, html),
     stageLink: (url, id) => ipcRenderer.invoke("jobs:stage-link", url, id),
     stageSaved: (jobId, id) => ipcRenderer.invoke("jobs:stage-saved", jobId, id),

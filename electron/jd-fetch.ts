@@ -714,7 +714,7 @@ export function pastedHtmlText(html: string | undefined, plain: string): string 
   return /^(?:#{1,6}\s|- |\*\*)/m.test(text) ? text : null;
 }
 
-export async function stagePastedJobDescription(workspacePath: string, input: unknown, id: string, now = new Date(), html?: string): Promise<Omit<FetchedJobDescription, "markdown">> {
+export async function stagePastedJobDescription(workspacePath: string, input: unknown, id: string, now = new Date(), html?: string, source = "pasted"): Promise<Omit<FetchedJobDescription, "markdown">> {
   if (typeof input !== "string") throw new Error("The pasted job description must be text.");
   input = pastedHtmlText(html, input) ?? input;
   const text = (input as string).replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").trim();
@@ -728,7 +728,7 @@ export async function stagePastedJobDescription(workspacePath: string, input: un
     metadata.title = null;
   }
   const meta: Omit<FetchedJobDescription, "markdown"> = {
-    url: metadata.url ?? "pasted",
+    url: metadata.url ?? source,
     fetchedAt: now.toISOString(),
     title: metadata.title,
     company: metadata.company,
