@@ -18,7 +18,6 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #510 | Every task defaults to Gemini Hydrogen on every account | FEAT-012 |  |
 | #513 | Interview research fails on a posting with no requirements section | FEAT-005 |  |
 | #515 | Cover-letter grounding warnings on every model (34 of 41 bench issues) | FEAT-003 |  |
-| #516 | Add jobs as a side panel: link, paste or file, with the read fields to confirm | FEAT-013 |  |
 
 ## P2
 
@@ -26,6 +25,7 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 |---|---|---|---|
 | #421 | A bold list item used as a section heading is read as a bullet | FEAT-013 |  |
 | #444 | Recruiter Edition writes resumes only, no cover letters | FEAT-010 |  |
+| #518 | Jobs page: List and Board views, filter chips, one job count | FEAT-001 |  |
 
 ## P3
 

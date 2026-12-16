@@ -14,36 +14,21 @@ export const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$/;
 export type TaskDefault = { label: string; what: string; model: string; fallback: string; why: string };
 
 /**
- * Chosen per task, by what the task needs, and checked with small tests on the demo workspace (2026-12-09, ledger U165). Model IDs carry
- * their reasoning level. Each fallback sits in the other quota pool, so a spent pool never stops a task.
+ * Every account runs on Gemini Hydrogen by default (ledger U165, changed 2026-12-16, #510): a bench of the demo job found
+ * the same quality across Gemini models and levels, and Hydrogen the fastest. The level is chosen per task. The fallback
+ * sits in the other quota pool (Sonnet), so a spent Gemini pool never stops a task on a Google AI Pro account; an account
+ * with Hydrogen only has no other pool and no fallback.
  */
 export const TASK_DEFAULTS: Record<AgyTask, TaskDefault> = {
-  panel: { label: "Agy panel", what: "What you type to Agy", model: "gemini-4-carbon-medium", fallback: "claude-sonnet-5-5-medium", why: "A balanced everyday model for open questions." },
-  application: { label: "Applications", what: "Queued drafts: evaluation, resume, cover letter", model: "claude-sonnet-5-5-medium", fallback: "gemini-4-neon-medium", why: "Tested on the demo job: the plainest, warmest letter, the fewest checker warnings, a calibrated fit, and the fastest draft (62 s against 89 s for Opus and 116 s for Neon)." },
-  interviewPrep: { label: "Interview prep", what: "Prep rounds and the story bank", model: "claude-opus-5-5-medium", fallback: "gemini-4-neon-high", why: "Runs rarely and must stay strong but never invented; in the application test Claude stayed closest to the evidence while Neon reached past it." },
-  answers: { label: "Written answers", what: "Application questions", model: "claude-sonnet-5-5-medium", fallback: "gemini-4-carbon-medium", why: "Short plain paragraphs in your voice; good writing that is still fast." },
-  reviews: { label: "Reviews", what: "Debrief and mock interview reviews", model: "gemini-4-carbon-medium", fallback: "claude-sonnet-5-5-medium", why: "Judgment on a transcript needs reasoning, not polished prose." },
-  analysis: { label: "Data analysis", what: "Gaps and fixes in your career files", model: "gemini-4-carbon-medium", fallback: "claude-sonnet-5-5-medium", why: "Careful reading across files, then short findings." },
-  search: { label: "Job search", what: "Naming companies hiring for your titles", model: "gemini-4-carbon-low", fallback: "claude-sonnet-5-5-low", why: "Needs broad knowledge of companies; shallow reasoning is enough." },
+  panel: { label: "Agy panel", what: "What you type to Agy", model: "gemini-4-hydrogen-medium", fallback: "claude-sonnet-5-5-medium", why: "Everyday questions: a quick, balanced answer." },
+  application: { label: "Applications", what: "Queued drafts: evaluation, resume, cover letter", model: "gemini-4-hydrogen-medium", fallback: "claude-sonnet-5-5-medium", why: "Benched on the demo job: the same fit and checker results as High and the larger models, and the fastest draft (about a minute)." },
+  interviewPrep: { label: "Interview prep", what: "Prep rounds and the story bank", model: "gemini-4-hydrogen-high", fallback: "claude-sonnet-5-5-medium", why: "Runs rarely and must stay close to your evidence, so it gets more reasoning." },
+  answers: { label: "Written answers", what: "Application questions", model: "gemini-4-hydrogen-high", fallback: "claude-sonnet-5-5-medium", why: "Short answers in your voice; more reasoning costs little time on short text." },
+  reviews: { label: "Reviews", what: "Debrief and mock interview reviews", model: "gemini-4-hydrogen-medium", fallback: "claude-sonnet-5-5-medium", why: "Judgment on a transcript." },
+  analysis: { label: "Data analysis", what: "Gaps and fixes in your career files", model: "gemini-4-hydrogen-medium", fallback: "claude-sonnet-5-5-medium", why: "Careful reading across files, then short findings." },
+  search: { label: "Job search", what: "Naming companies hiring for your titles", model: "gemini-4-hydrogen-low", fallback: "claude-sonnet-5-5-low", why: "Broad knowledge of companies; shallow reasoning is enough." },
   ratings: { label: "Light ratings", what: "Quick fit ratings for found jobs", model: "gemini-4-hydrogen-low", fallback: "claude-sonnet-5-5-low", why: "Many short structured ratings in a row, so speed matters most." },
   filing: { label: "Filing answers", what: "Putting your answers in the right career file", model: "gemini-4-hydrogen-low", fallback: "claude-sonnet-5-5-low", why: "A simple sorting job." },
-};
-
-/**
- * Without a Google AI Pro subscription, Antigravity offers Gemini 4 Hydrogen only (one pool, weekly quota), so every
- * default above would be missing. On such an account each task defaults to a Hydrogen level instead: high where the
- * writing matters, low for short sorting jobs. There is no other pool to fall back to.
- */
-export const HYDROGEN_DEFAULTS: Record<AgyTask, string> = {
-  panel: "gemini-4-hydrogen-medium",
-  application: "gemini-4-hydrogen-high",
-  interviewPrep: "gemini-4-hydrogen-high",
-  answers: "gemini-4-hydrogen-high",
-  reviews: "gemini-4-hydrogen-medium",
-  analysis: "gemini-4-hydrogen-medium",
-  search: "gemini-4-hydrogen-low",
-  ratings: "gemini-4-hydrogen-low",
-  filing: "gemini-4-hydrogen-low",
 };
 
 /** The account has Hydrogen and none of the Pro models (Neon, Carbon, Claude, GPT). An unknown or empty list is not. */
@@ -59,10 +44,10 @@ export function agyPlanLabel(available: Iterable<string> | null | undefined): st
   return hydrogenOnly(ids) ? "Free plan: Gemini 4 Hydrogen only" : "Google AI Pro: all models";
 }
 
-/** A task's default and fallback for this account: the chosen pair, or Hydrogen alone on an account without Pro. */
+/** A task's default and fallback for this account; an account with Hydrogen only has no other pool to fall back to. */
 export function taskDefaultFor(task: AgyTask, available: Iterable<string> | null | undefined): { model: string; fallback: string } {
-  if (hydrogenOnly(available)) return { model: HYDROGEN_DEFAULTS[task], fallback: HYDROGEN_DEFAULTS[task] };
-  return { model: TASK_DEFAULTS[task].model, fallback: TASK_DEFAULTS[task].fallback };
+  const { model, fallback } = TASK_DEFAULTS[task];
+  return { model, fallback: hydrogenOnly(available) ? model : fallback };
 }
 
 /** Tasks that run in the Agy panel; the rest run in the background. */
