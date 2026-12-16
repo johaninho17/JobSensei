@@ -122,7 +122,7 @@ export function facetChips(facets: JobFacets): Array<{ key: string; label: strin
   if (facets.company) chips.push({ key: "company", label: facets.company, without: { ...facets, company: null } });
   for (const mode of facets.work) chips.push({ key: `work:${mode}`, label: CHIP_WORK[mode], without: { ...facets, work: facets.work.filter((value) => value !== mode) } });
   for (const band of facets.fit) chips.push({ key: `fit:${band}`, label: CHIP_FIT[band], without: { ...facets, fit: facets.fit.filter((value) => value !== band) } });
-  if (facets.interview !== "any") chips.push({ key: "interview", label: facets.interview === "yes" ? "Went to interview" : "No interview", without: { ...facets, interview: "any" } });
+  if (facets.interview !== "any") chips.push({ key: "interview", label: facets.interview === "yes" ? "Reached an interview" : "No interview", without: { ...facets, interview: "any" } });
   for (const tag of facets.tags) chips.push({ key: `tag:${tag}`, label: `#${tag}`, without: { ...facets, tags: facets.tags.filter((value) => value !== tag) } });
   for (const band of facets.settings ?? []) chips.push({ key: `settings:${band}`, label: `Agy settings: ${band}`, without: { ...facets, settings: (facets.settings ?? []).filter((value) => value !== band) } });
   if (facets.added && facets.added !== "any") chips.push({ key: "added", label: `Added in the last ${facets.added} days`, without: { ...facets, added: "any" } });
