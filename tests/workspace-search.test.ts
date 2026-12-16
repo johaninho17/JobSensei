@@ -220,7 +220,7 @@ describe("design system (Phase 3)", () => {
     expect(app).toContain('aria-label="Jobs by status"');
     expect(app).toContain("Reached interviews");
     expect(app).toMatch(/function JobMenu[\s\S]*TRACKER_STATUSES\.map[\s\S]*role="menuitemradio"[\s\S]*handlers\.onSetStatus\(status\)/);
-    expect(app).toContain('useUiState<JobsView>("sensei-jobs-view", "cards", { saved: oneOf(["cards", "list"] as const) })');
+    expect(app).toContain('useUiState<JobsView>("sensei-jobs-view", "list", { saved: oneOf(["list", "board"] as const) })');
   });
 
   it("has toasts with undo, a shortcuts list, and a palette without all-caps tags", async () => {

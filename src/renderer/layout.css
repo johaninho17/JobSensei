@@ -1731,3 +1731,29 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .add-job-warnings { display: grid; gap: var(--space-1); margin: 0; padding: var(--space-2) var(--space-3) var(--space-2) var(--space-5); border-radius: var(--radius-s); background: var(--brass-tint); font-size: var(--fs-13); }
 .add-job-preview { max-height: 420px; overflow-y: auto; padding: var(--space-2) 0; }
 .add-job-preview h3 { margin: 0; }
+
+/* Jobs page views (#518): a sortable list by default, a board by status, and the filters on as removable chips. */
+.th-sort { padding: 0; border: 0; color: inherit; background: none; font: inherit; cursor: pointer; }
+.th-sort:hover { color: var(--ink); }
+.jobs-table .col-fit { width: 64px; }
+.jobs-table .jobs-company strong { font-weight: 650; }
+.jobs-table .jobs-title, .jobs-table .jobs-location { color: var(--muted); }
+.jobs-table .jobs-row-actions { white-space: nowrap; text-align: right; }
+.jobs-fields { display: grid; gap: var(--space-1); margin: 0; padding: 0; border: 0; }
+.jobs-fields legend { padding: 0; }
+.jobs-fields label { display: flex; align-items: center; gap: var(--space-2); }
+.filter-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: calc(-1 * var(--space-2)) 0 var(--space-3); }
+.filter-chip { display: inline-flex; align-items: center; min-height: 28px; padding: 0 var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-pill); color: var(--ink); background: var(--sunken); font: 600 var(--fs-12) var(--font-ui); cursor: pointer; }
+.filter-chip:hover { border-color: var(--line-strong); }
+.jobs-board { display: grid; gap: var(--space-4); overflow-x: auto; padding-bottom: var(--space-3); }
+.jobs-board-column { display: grid; align-content: start; gap: var(--space-3); min-width: 0; }
+.jobs-board-head { font-size: var(--fs-13); }
+.jobs-board-head span { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.jobs-board-cards { display: grid; gap: var(--space-2); }
+.jobs-board .job-card { min-height: 0; }
+.jobs-board .job-card { position: relative; }
+.jobs-board .job-card-heading { grid-template-columns: 40px minmax(0, 1fr); gap: var(--space-2); align-items: start; }
+.jobs-board .job-card-badges { position: absolute; top: var(--space-2); right: var(--space-2); }
+.jobs-board .job-card h2 { padding-right: 64px; }
+.jobs-board .job-card h2, .jobs-board .job-card-heading p { overflow-wrap: break-word; }
+.jobs-board .job-card-heading p { font-size: var(--fs-13); }
