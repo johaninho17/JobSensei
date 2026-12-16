@@ -25,9 +25,13 @@ export const jobFacetsSchema = z.object({
   tags: z.array(z.string()).default([]),
   /** Settings band the drafts were made under (#88). */
   settings: z.array(z.enum(["strict", "careful", "balanced", "bold", "none"])).default([]),
+  /** Added within the last N days (#518). */
+  added: z.enum(["any", "7", "30", "90"]).default("any"),
+  /** The place a job is in, as `placeOf` names it (#518). */
+  place: z.string().nullable().default(null),
 });
 export type JobFacets = z.infer<typeof jobFacetsSchema>;
-export const NO_FACETS: JobFacets = { company: null, work: [], fit: [], interview: "any", tags: [], settings: [] };
+export const NO_FACETS: JobFacets = { company: null, work: [], fit: [], interview: "any", tags: [], settings: [], added: "any", place: null };
 
 /** A named combination the user saved: status tab, search text, filters, grouping, and sort. */
 export const jobViewSchema = z.object({
@@ -88,7 +92,14 @@ export function roleFamily(title: string | null | undefined): string {
   return family || "other";
 }
 
-export function matchesFacets(job: JobFolderSummary, facets: JobFacets): boolean {
+/** The place a job is in, for filtering: its location up to the first comma or bracket ("San Francisco, CA" → "San Francisco"). */
+export function placeOf(job: Pick<JobFolderSummary, "location">): string {
+  return (job.location ?? "").split(/[,(;/|]|\s[-–—]\s/)[0]!.replace(/\s+/g, " ").trim() || "Not stated";
+}
+
+export function matchesFacets(job: JobFolderSummary, facets: JobFacets, now = Date.now()): boolean {
+  if (facets.added && facets.added !== "any" && now - Date.parse(job.createdAt) > Number(facets.added) * 86_400_000) return false;
+  if (facets.place && placeOf(job).toLowerCase() !== facets.place.toLowerCase()) return false;
   if (facets.company && companyKey(companyOf(job)) !== companyKey(facets.company)) return false;
   if (facets.work.length && !facets.work.includes(workModeOf(job))) return false;
   if (facets.fit.length && !facets.fit.includes(fitBandOf(job))) return false;
@@ -101,11 +112,28 @@ export function matchesFacets(job: JobFolderSummary, facets: JobFacets): boolean
   return true;
 }
 
-export const facetsActive = (facets: JobFacets) => Number(Boolean(facets.company)) + facets.work.length + facets.fit.length + Number(facets.interview !== "any") + facets.tags.length + (facets.settings?.length ?? 0);
+export const facetsActive = (facets: JobFacets) => facetChips(facets).length;
+
+const CHIP_WORK: Record<WorkMode, string> = { remote: "Remote", hybrid: "Hybrid", onsite: "On-site", unknown: "Work setup not stated" };
+const CHIP_FIT: Record<FitBand, string> = { high: "Fit 4.0 and up", mid: "Fit 3.0 to 3.9", low: "Fit below 3.0", unrated: "Not rated" };
+/** Each filter that is on, as a removable chip under the search bar (#518): its label and the filters without it. */
+export function facetChips(facets: JobFacets): Array<{ key: string; label: string; without: JobFacets }> {
+  const chips: Array<{ key: string; label: string; without: JobFacets }> = [];
+  if (facets.company) chips.push({ key: "company", label: facets.company, without: { ...facets, company: null } });
+  for (const mode of facets.work) chips.push({ key: `work:${mode}`, label: CHIP_WORK[mode], without: { ...facets, work: facets.work.filter((value) => value !== mode) } });
+  for (const band of facets.fit) chips.push({ key: `fit:${band}`, label: CHIP_FIT[band], without: { ...facets, fit: facets.fit.filter((value) => value !== band) } });
+  if (facets.interview !== "any") chips.push({ key: "interview", label: facets.interview === "yes" ? "Went to interview" : "No interview", without: { ...facets, interview: "any" } });
+  for (const tag of facets.tags) chips.push({ key: `tag:${tag}`, label: `#${tag}`, without: { ...facets, tags: facets.tags.filter((value) => value !== tag) } });
+  for (const band of facets.settings ?? []) chips.push({ key: `settings:${band}`, label: `Agy settings: ${band}`, without: { ...facets, settings: (facets.settings ?? []).filter((value) => value !== band) } });
+  if (facets.added && facets.added !== "any") chips.push({ key: "added", label: `Added in the last ${facets.added} days`, without: { ...facets, added: "any" } });
+  if (facets.place) chips.push({ key: "place", label: facets.place, without: { ...facets, place: null } });
+  return chips;
+}
 
 /** What the filter menus offer: each choice with how many jobs have it. */
-export function facetOptions(jobs: JobFolderSummary[]): { companies: Array<{ name: string; count: number }>; tags: Array<{ name: string; count: number }>; work: Record<WorkMode, number>; fit: Record<FitBand, number>; settings: Record<JobSettingsBand, number> } {
+export function facetOptions(jobs: JobFolderSummary[]): { companies: Array<{ name: string; count: number }>; places: Array<{ name: string; count: number }>; tags: Array<{ name: string; count: number }>; work: Record<WorkMode, number>; fit: Record<FitBand, number>; settings: Record<JobSettingsBand, number> } {
   const companies = new Map<string, { name: string; count: number }>();
+  const places = new Map<string, { name: string; count: number }>();
   const tags = new Map<string, { name: string; count: number }>();
   const work = { remote: 0, hybrid: 0, onsite: 0, unknown: 0 };
   const fit = { high: 0, mid: 0, low: 0, unrated: 0 };
@@ -114,12 +142,14 @@ export function facetOptions(jobs: JobFolderSummary[]): { companies: Array<{ nam
     const key = companyKey(companyOf(job));
     companies.set(key, { name: companies.get(key)?.name ?? companyOf(job), count: (companies.get(key)?.count ?? 0) + 1 });
     for (const tag of job.tracker?.tags ?? []) tags.set(tag.toLowerCase(), { name: tags.get(tag.toLowerCase())?.name ?? tag, count: (tags.get(tag.toLowerCase())?.count ?? 0) + 1 });
+    const place = placeOf(job);
+    places.set(place.toLowerCase(), { name: places.get(place.toLowerCase())?.name ?? place, count: (places.get(place.toLowerCase())?.count ?? 0) + 1 });
     work[workModeOf(job)] += 1;
     fit[fitBandOf(job)] += 1;
     settings[settingsBandOf(job)] += 1;
   }
   const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
-  return { companies: [...companies.values()].sort(byName), tags: [...tags.values()].sort(byName), work, fit, settings };
+  return { companies: [...companies.values()].sort(byName), places: [...places.values()].sort((a, b) => b.count - a.count || byName(a, b)), tags: [...tags.values()].sort(byName), work, fit, settings };
 }
 
 const STATUS_LABEL: Record<string, string> = { saved: "Saved", applied: "Applied", interviewing: "Interviewing", offer: "Offer", rejected: "Rejected", withdrawn: "Withdrawn" };

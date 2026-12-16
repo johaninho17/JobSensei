@@ -36,7 +36,7 @@ describe("Jobs header and sidebar views (U79, #156)", () => {
     expect(jobs).toContain('onClick={onAddJob}>Add job</button>');
     expect(jobs).toContain('{addOpen ? "Close" : "Add jobs"}');
     expect(jobs).toContain("if (!open && !visible.length) return null;");
-    expect(jobs).toMatch(/<summary>View<\/summary>[\s\S]*Sort jobs[\s\S]*Group jobs/);
+    expect(jobs).toMatch(/<summary>Display<\/summary>[\s\S]*Layout[\s\S]*Sort jobs[\s\S]*Group jobs/);
     expect(app).toContain('className="side-sub"');
     expect(app).toContain("jobsTabsWithCounts(jobs)");
     expect(app).toContain("setJobsStatusGroup(view.id); void showPage(\"jobs-home\");");
