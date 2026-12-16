@@ -38,6 +38,7 @@ Commands: `npm run typecheck`, `npm test`, `npm run build`, `npm run dev`. Set `
 | `jobsensei-local-data` | Workspace files, job folders, parsing, migrations |
 | `jobsensei-quality-gate` | Verification before calling work done |
 | `make-it-stick` | After corrections, or when a fixed behavior came back: fix it at the level that holds, prove the check, propose and wait |
+| `drive-jobsensei` | Proving a UI change in the built app: `npm run drive` steps on the demo workspace |
 
 ## How we work
 

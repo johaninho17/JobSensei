@@ -1,0 +1,37 @@
+---
+name: drive-jobsensei
+description: Prove a JobSensei UI change works by driving the built app on the demo workspace and reading what it shows. Use after a renderer or IPC change, before saying a UI fix is done, or to reproduce a UI bug the user described. Not for Agy output quality (use jobsensei-runs) or for the user's own data.
+---
+
+# Drive JobSensei
+
+Adapted from the `create-verification-skill` idea in pstack (MIT license). A change is proven when the built app shows it, not when the code looks right.
+
+## Run
+
+```bash
+npm run build && npm run drive -- --out <scratch-dir> "<step>" "<step>" ...
+```
+
+The app runs on a scratch copy of `examples/demo-workspace` (fictional), never on `data/`. Steps run in order; each prints what it read. The run ends with any console errors and exits 1 when a step fails or the page logged an error.
+
+| Step | Does |
+|---|---|
+| `width 1920` | window width |
+| `page Jobs` | a sidebar page |
+| `add-posting <file>` | Add job → Paste → Read posting; prints the read fields and warnings |
+| `queue` | Add to queue (after `add-posting`) |
+| `open-job 1` / `open-job <text>` | open a job from the Jobs list |
+| `tab Posting` | a job tab or document (Overview, Interview, Files, Posting, Resume, Cover letter, Evaluation) |
+| `click <name>` | a button or link by its accessible name |
+| `read [selector]` | the page's visible text, or one element's |
+| `shot <name>` | a screenshot in the out dir |
+
+Example: `npm run drive -- --out "$SCRATCH/drive" "add-posting $SCRATCH/posting.txt" "queue" "open-job 1" "tab Posting" "read .posting-view" "shot posting"`.
+
+## Use it well
+
+- Drive the exact flow the change touched, then `read` the part that should differ. Quote what it printed as the proof; look at a `shot` for layout.
+- Postings you paste are fictional (Northstar Labs style), never the user's.
+- Screenshots of every page at set widths: `SHOT_WIDTHS=1480,1920 node scripts/screenshot-pages.mjs <dir> "Overview,Jobs,…"`.
+- A step the script lacks goes into `scripts/drive-app.mjs` as a new entry in `steps`, not into a one-off script.

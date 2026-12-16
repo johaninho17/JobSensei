@@ -41,7 +41,7 @@ Do not assert exact wording from model output. Evaluate structured properties an
 
 ## Verify the real experience
 
-- Run changed user flows through the actual UI.
+- Run changed user flows through the actual UI with `npm run drive` (`drive-jobsensei`).
 - Inspect loading, running, error, partial, and stale states.
 - Check keyboard navigation and accessible labels.
 - Inspect long job titles, long reports, and narrow windows.

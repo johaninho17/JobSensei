@@ -22,7 +22,6 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 |---|---|---|---|
 | #421 | A bold list item used as a section heading is read as a bullet | FEAT-013 |  |
 | #444 | Recruiter Edition writes resumes only, no cover letters | FEAT-010 |  |
-| #522 | Builder skills: make corrections stick, and check the blast radius before a merge | FEAT-011 |  |
 | #524 | Drive the built app with steps to prove a change works | FEAT-011 |  |
 
 ## P3
@@ -32,4 +31,4 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #476 | A tailored letter can skip the company line | FEAT-003 |  |
 | #492 | Letter check flags the word AI as a posting product | FEAT-003 |  |
 
-10 open, 0 of them for later.
+9 open, 0 of them for later.
