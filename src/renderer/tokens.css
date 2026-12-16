@@ -3,6 +3,10 @@
    Rationale and usage: UI_DESIGN_SYSTEM.md.
    Brass means "do this next" (one per screen) and focus. Leaf means met/ready. Risk means blocked/error. */
 :root {
+  /* Width (#520, U185): the one rule. Pages fill the window; reading text (a posting, resume, letter, prep notes) stops
+     at about 75 characters; a form stops at --form-max. No page sets its own max-width (tests/design-tokens.test.ts). */
+  --measure: 75ch;
+  --form-max: 880px;
   color-scheme: dark;
   --canvas: #181c1a;
   --raised: #212724;

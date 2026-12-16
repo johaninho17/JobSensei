@@ -1,6 +1,7 @@
 // Screenshots of the built app's pages (ledger U77, U78) for visual QA: light and dark, wide and narrow, with the Agy
 // panel open and closed. Runs on a scratch copy of the fictional demo workspace, never on data/.
 // Usage: npm run build && node scripts/screenshot-pages.mjs <out-dir> [Today,Jobs,...]  (sidebar names; default Jobs)
+// SHOT_WIDTHS=1480,1920 and SHOT_THEMES=light choose the window widths and themes (default 1480,1000 and light,dark).
 import { cp, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -28,7 +29,7 @@ try {
   const open = async (name) => {
     await page.locator(".app-sidebar button", { hasText: name.startsWith("Job") && name !== "Job Search" ? "Jobs" : name }).first().click();
     await page.waitForTimeout(700);
-    if (name === "Job" || name === "Job posting" || name === "Job resume" || name === "Job checks") { await page.locator(".job-card").first().click(); await page.waitForTimeout(800); }
+    if (name === "Job" || name === "Job posting" || name === "Job resume" || name === "Job checks") { await page.locator(".jobs-table tbody tr, .job-card").first().click(); await page.waitForTimeout(800); }
     // The documents sit in one dropdown tab (#222): open it, then pick the document.
     const pickDoc = async (label) => { await page.locator("#job-tab-application").click(); await page.waitForTimeout(300); await page.getByRole("menuitem", { name: label, exact: true }).first().click(); await page.waitForTimeout(800); };
     if (name === "Job posting") await pickDoc("Posting");
@@ -39,11 +40,12 @@ try {
   const panelOpen = async () => (await toggle.getAttribute("aria-pressed")) === "true";
   const togglePanel = () => toggle.click().then(() => page.waitForTimeout(500));
 
-  for (const theme of ["light", "dark"]) {
+  for (const theme of (process.env.SHOT_THEMES ?? "light,dark").split(",")) {
     await page.evaluate((value) => { window.localStorage.setItem("sensei-theme-v2", value); }, theme);
     await page.reload();
     await page.waitForLoadState("domcontentloaded");
-    for (const name of pages) for (const [label, width] of [["wide", 1480], ["narrow", 1000]]) {
+    for (const name of pages) for (const width of (process.env.SHOT_WIDTHS ?? "1480,1000").split(",").map(Number)) {
+      const label = String(width);
       const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
       await size(width, 940);
       await open(name);

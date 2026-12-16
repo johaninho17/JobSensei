@@ -24,9 +24,9 @@ describe("the side-by-side setting", () => {
     expect(["review", "questions", "posting", "checks"].some(sideBySideFits)).toBe(false);
   });
 
-  it("is off by default, remembered per computer, and announced to open views", () => {
+  it("is on by default (#520), remembered per computer, and announced to open views", () => {
     const { stored, events } = fakeWindow();
-    expect(readSideBySide()).toBe(false);
+    expect(readSideBySide()).toBe(true);
     setSideBySide(true);
     expect(stored[SIDE_BY_SIDE_KEY]).toBe("on");
     expect(readSideBySide()).toBe(true);
@@ -37,7 +37,7 @@ describe("the side-by-side setting", () => {
 
   it("still works for the session when storage is blocked", () => {
     const { events } = fakeWindow({}, true);
-    expect(readSideBySide()).toBe(false);
+    expect(readSideBySide()).toBe(true);
     setSideBySide(true);
     expect(events).toEqual([true]);
   });
