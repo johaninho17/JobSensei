@@ -141,12 +141,22 @@ async function workspace(options: { compensation?: string; notice?: string } = {
 const passingCards = (count: number) => Array.from({ length: count }, (_, index) => card(index + 1, index % 2 ? "S2 · Learned SQL reporting quickly" : "S1 · Fixed a stalled customer import"));
 
 describe("interview:context", () => {
+  it("matches research against the role's duties when the posting lists no requirements (#513)", async () => {
+    const { root, write } = await workspace();
+    await write(`jobs/${JOB}/original_jd.md`, "# Support Analyst\n\n**Company:** Northstar Labs\n\nThe Company\n- Builds route planning tools for freight carriers.\n\nThe Role\n- Help customers fix failing data imports.\n- Write clear troubleshooting guides.\n");
+    const { context } = await buildInterviewContext(root, JOB, "recruiter");
+    expect(context.job.requiredItems).toEqual([]);
+    expect(context.job.requirementsToMatch).toEqual(context.job.responsibilities);
+    expect(context.job.requirementsToMatch.length).toBeGreaterThan(0);
+  });
+
   it("gives the run the JD's work, the candidate's gaps, stories, voice, memory, and blank logistics as null", async () => {
     const { root } = await workspace();
     const { context } = await buildInterviewContext(root, JOB, "recruiter");
     expect(context.roundId).toBe("01-recruiter-screen");
     expect(context.job.responsibilities).toEqual(["Help customers fix failing data imports.", "Write clear troubleshooting guides."]);
     expect(context.job.requiredItems).toEqual(["2+ years supporting technical customers.", "Fluency in SQL.", "Experience with Kubernetes."]);
+    expect(context.job.requirementsToMatch).toEqual(context.job.requiredItems);
     expect(context.gaps.map((gap) => gap.requirement)).toEqual(["Experience with Kubernetes"]);
     expect(context.storyBank.stories.map((story) => story.id)).toEqual(["S1", "S2"]);
     expect(context.voice.deliveryFixes).toHaveLength(2);

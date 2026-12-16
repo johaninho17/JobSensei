@@ -237,6 +237,7 @@ export async function interviewContextData(workspacePath: string, jobId: string,
     if (bank) priorRounds.push({ roundId: entry.name, ...questionBankUsage(bank) });
   }
 
+  const posting = postingRecordFor(jobDescription);
   const context = {
     schemaVersion: 1,
     jobId,
@@ -246,8 +247,10 @@ export async function interviewContextData(workspacePath: string, jobId: string,
     job: {
       company: job.company ?? null,
       title: title || null,
-      requiredItems: postingRecordFor(jobDescription).requiredItems,
-      responsibilities: postingRecordFor(jobDescription).responsibilities,
+      requiredItems: posting.requiredItems,
+      responsibilities: posting.responsibilities,
+      /** What research matches the candidate against (#513): the required items, or the role's duties when the posting lists none. */
+      requirementsToMatch: posting.requiredItems.length ? posting.requiredItems : posting.responsibilities,
     },
     gaps,
     evidenceRows,
