@@ -12,7 +12,7 @@ import { postingReading } from "../src/shared/posting-reading";
 import { POSTING_BOARDS, POSTING_EXPECTED_FIELDS, type PostingBlock, type PostingSection, type PostingSectionKind, POSTING_SCHEMA_VERSION, postingRecordSchema, type PostingPay, type PostingRecord, type PostingWorkSetup } from "../src/shared/posting";
 
 /** Bump when any parsing rule changes: saved records with an older version are rebuilt. */
-export const POSTING_PARSER_VERSION = 13;
+export const POSTING_PARSER_VERSION = 14;
 export const POSTING_RECORD_FILE = ".sensei/posting.json";
 
 type SectionKind = PostingSectionKind;

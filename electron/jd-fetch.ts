@@ -908,3 +908,46 @@ if (require.main === module) {
       });
   }
 }
+
+/** The facts the add-job panel shows and the user confirms (#516); an empty value removes the line. */
+export type StagedFacts = { title: string; company: string; location: string; workSetup: string; pay: string };
+const FACT_LABEL: Record<Exclude<keyof StagedFacts, "title">, string> = { company: "Company", location: "Location", workSetup: "Work setup", pay: "Compensation" };
+const oneLine = (value: string | undefined, max = 160) => (value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+
+/** The posting's header with the confirmed facts: the `# title` line and one `**Label:**` line per fact, before Source. */
+export function withHeaderFacts(markdown: string, facts: Partial<StagedFacts>): string {
+  let out = markdown;
+  if (facts.title !== undefined && oneLine(facts.title)) out = /^#\s[^\n]*/m.test(out) ? out.replace(/^#\s[^\n]*/m, () => `# ${oneLine(facts.title)}`) : `# ${oneLine(facts.title)}\n\n${out}`;
+  for (const key of Object.keys(FACT_LABEL) as Array<keyof typeof FACT_LABEL>) {
+    if (facts[key] === undefined) continue;
+    const label = FACT_LABEL[key];
+    const value = oneLine(facts[key]);
+    const pattern = new RegExp(`^\\*\\*${label}:\\*\\*.*\\n?`, "m");
+    const line = value ? `**${label}:** ${value}  \n` : "";
+    // Replacer functions, so a value like "$110,000" is never read as a replacement pattern.
+    if (pattern.test(out)) out = out.replace(pattern, () => line);
+    else if (line) out = /^\*\*Source:\*\*/m.test(out) ? out.replace(/^\*\*Source:\*\*/m, (source) => `${line}${source}`) : out.replace(/^#\s[^\n]*\n\n?/, (head) => `${head}${line}`);
+  }
+  return out;
+}
+
+/** A staged posting read back for the add-job panel: what was saved and how the reader reads it (#516). */
+export async function readStagedPosting(workspacePath: string, id: string): Promise<{ meta: Omit<FetchedJobDescription, "markdown">; markdown: string }> {
+  const paths = stagedPaths(workspacePath, id);
+  const [markdown, meta] = await Promise.all([readFile(paths.markdown, "utf8"), readFile(paths.meta, "utf8").then((raw) => JSON.parse(raw) as Omit<FetchedJobDescription, "markdown">)]);
+  return { meta, markdown };
+}
+
+/** Saves the facts the user confirmed in the add-job panel into the staged posting's header and metadata (#516). */
+export async function setStagedFacts(workspacePath: string, id: string, facts: Partial<StagedFacts>): Promise<Omit<FetchedJobDescription, "markdown">> {
+  const paths = stagedPaths(workspacePath, id);
+  const { meta, markdown } = await readStagedPosting(workspacePath, id);
+  const updated = withHeaderFacts(markdown, facts);
+  const title = facts.title !== undefined ? oneLine(facts.title) || meta.title : meta.title;
+  const company = facts.company !== undefined ? oneLine(facts.company, 120) || null : meta.company;
+  const location = facts.location !== undefined ? oneLine(facts.location) || null : meta.location;
+  const next = { ...meta, title, company, location, unsure: (meta.unsure ?? []).filter((field) => !({ title, company, location })[field]), warnings: [], ...(await placed(workspacePath, suggestJobId(companyForJobId(company, meta.via), title), meta.url, updated)) };
+  await writeTextAtomic(paths.markdown, updated);
+  await writeJsonAtomic(paths.meta, next);
+  return next;
+}

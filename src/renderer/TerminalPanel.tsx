@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { looksLikePastedPosting } from "../shared/paste-limits";
+import type { AddJobPrefill } from "./AddJobPanel";
 import { formatElapsed } from "../shared/duration";
 import { markdownHtml, sanitizeHtml } from "./markdown";
 import { clearChatHistory, loadChatHistory, saveChatHistory, type ChatEntry, type PastedBlock } from "./chat-history";
@@ -81,7 +82,7 @@ function RunStatusBar({ run, onOpen }: { run: RunStatus | null; onOpen: (run: Ru
 
 type AgyPanelTask = NonNullable<PromptRequest["task"]>;
 
-export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, selectedCareerPaths, theme, visible, onClose, jobActions, promptRequest, onPromptHandled, onInsertPrompt, onOpenRun, onQueueJob, busyLabel }: { latestRun: RunStatus | null; onOpenRun: (run: RunStatus) => void; onQueueJob: QueueJob; busyLabel: string | null; cwd: string; /** The open workspace (or candidate) folder: one chat history each. */ historyKey: string; selectedJobFiles: string[]; selectedCareerPaths: string[]; theme: "dark" | "light"; visible: boolean; onClose: () => void; jobActions: JobAction[]; promptRequest: PromptRequest | null; onPromptHandled: (id: number) => void; onInsertPrompt: (action: JobAction) => void }) {
+export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, selectedCareerPaths, theme, visible, onClose, jobActions, promptRequest, onPromptHandled, onInsertPrompt, onOpenRun, onQueueJob, onAddJob, busyLabel }: { latestRun: RunStatus | null; onOpenRun: (run: RunStatus) => void; onQueueJob: QueueJob; /** Opens the add-job panel (#516); null in the Recruiter Edition, which queues from the chat. */ onAddJob: ((prefill: AddJobPrefill) => void) | null; busyLabel: string | null; cwd: string; /** The open workspace (or candidate) folder: one chat history each. */ historyKey: string; selectedJobFiles: string[]; selectedCareerPaths: string[]; theme: "dark" | "light"; visible: boolean; onClose: () => void; jobActions: JobAction[]; promptRequest: PromptRequest | null; onPromptHandled: (id: number) => void; onInsertPrompt: (action: JobAction) => void }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<Terminal | null>(null);
   const fitRef = useRef<FitAddon | null>(null);
@@ -317,6 +318,10 @@ export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, se
     if (textareaRef.current) {
       textareaRef.current.style.height = "auto";
     }
+    // The chat doesn't add jobs (#516, U183): a pasted posting or a bare job link opens the add-job panel to confirm it.
+    if (onAddJob && /^https?:\/\/\S+$/i.test(prompt) && !pasteToSend) { onAddJob({ kind: "link", urls: [prompt] }); return; }
+    if (onAddJob && pasteToSend && looksLikePastedPosting(pasteToSend.content)) { onAddJob({ kind: "paste", text: pasteToSend.content, html: pastedHtml.current.get(pasteToSend.id) }); return; }
+    if (onAddJob) { sendToAgy(prompt, undefined, pasteToSend); return; }
     if (pasteToSend || /^https?:\/\/\S+$/i.test(prompt)) void queueFromChat(prompt, pasteToSend);
     else sendToAgy(prompt);
   };

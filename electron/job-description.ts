@@ -67,11 +67,29 @@ export function pastedIdentity(markdown: string): { title: string | null; compan
   return { title: first, company: null };
 }
 
+/** Words after "About" that name a part of the posting, never its employer. */
+const ABOUT_NOT_COMPANY = /^(?:the|this|our|us|you|your|role|team|job|position|company|opportunity|benefits|compensation|pay|perks|culture|mission)\b/i;
+
+/**
+ * The employer from an "About <Name>" heading (#516): a short heading line whose name the posting uses as a company
+ * ("<Name> builds…", "at <Name>", or several mentions). Null when no heading names one.
+ */
+export function aboutHeadingCompany(markdown: string): string | null {
+  for (const raw of markdown.replace(/\r\n?/g, "\n").split("\n")) {
+    const line = raw.replace(/^#+\s*/, "").replace(/\*\*/g, "").replace(/[:.]\s*$/, "").trim();
+    const name = /^about\s+(.{2,40})$/i.exec(line)?.[1]?.trim();
+    if (!name || ABOUT_NOT_COMPANY.test(name) || !/^[A-Z0-9]/.test(name) || name.split(/\s+/).length > 4) continue;
+    const mentions = (markdown.match(new RegExp(`\\b${escape(name)}\\b`, "g")) ?? []).length;
+    if (namedCompany(name, markdown) && mentions >= 2) return name;
+  }
+  return null;
+}
+
 /** Parses labeled metadata. `headingFallback` (job postings only) takes the title from the first `#` heading, else a title-like first line. */
 export function parseJobDescriptionMetadata(markdown: string, options: { headingFallback?: boolean } = { headingFallback: true }): JobDescriptionMetadata {
   const pasted = options.headingFallback && !/^#\s/m.test(markdown) ? pastedIdentity(markdown) : null;
   return {
-    company: labeledValue(markdown, ["Company", "Employer"]) ?? pasted?.company ?? null,
+    company: labeledValue(markdown, ["Company", "Employer"]) ?? pasted?.company ?? (options.headingFallback ? aboutHeadingCompany(markdown) : null),
     title: labeledValue(markdown, ["Job Title", "Role", "Position"]) ?? (options.headingFallback ? headingTitle(markdown) ?? pasted?.title ?? null : null),
     location: labeledValue(markdown, ["Location"]),
     jobId: labeledValue(markdown, ["Job ID", "Requisition ID"]),

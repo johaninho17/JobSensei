@@ -24,7 +24,7 @@ import { activeCandidatePath, ensureRecruiterRoot, readRoster } from "./candidat
 import { watch, type FSWatcher } from "node:fs";
 import { updateJobTracker } from "./tracker";
 import { draftRunning, latestRun, stopRunningDraft } from "./run-status";
-import { setPageRenderer, setStagedCompany, stagePastedJobDescription, stageLinkJobDescription, stageSavedJob } from "./jd-fetch";
+import { readStagedPosting, setPageRenderer, setStagedCompany, setStagedFacts, stagePastedJobDescription, stageLinkJobDescription, stageSavedJob } from "./jd-fetch";
 import { renderPage } from "./page-render";
 import { readJobQueue, saveJobQueue } from "./job-queue";
 import { RunWatcher } from "./run-watcher";
@@ -60,8 +60,8 @@ import { createCandidateProfile, readCandidateProfile, updateCandidateProfileDet
 import { compactStyleRules, profileInstructionLines } from "./evidence-snapshot";
 import { loadCanonicalResumeBaseline } from "./canonical-resume";
 import { buildAgyInputs } from "./agy-inputs";
-import { readPostingRecord } from "./posting-record";
-import { stagePostingFile } from "./posting-file";
+import { postingRecordFor, readPostingRecord } from "./posting-record";
+import { POSTING_FILE_EXTENSIONS, stagePostingFile } from "./posting-file";
 import { listLetterFiles } from "./base-cover-letter";
 import { readBulletBank, saveBulletBank } from "./bullet-bank";
 
@@ -435,6 +435,24 @@ ipcMain.handle("queue:save", async (_event, queue: unknown) => saveJobQueue(requ
 // and each press sends the clipboard's link back to it, where the Add jobs path queues it.
 ipcMain.handle("shortcut:set-add-job", async (_event, enabled: unknown) =>
   setAddJobShortcut(globalShortcut, enabled === true, () => clipboard.readText(), (press) => mainWindow?.webContents.send("shortcut:add-job", press)));
+// The add-job panel (#516): read a staged posting back as fields and sections, save the confirmed fields, pick a file.
+ipcMain.handle("jobs:read-staged", async (_event, id: unknown) => {
+  const { meta, markdown } = await readStagedPosting(requireWorkspace(), String(id));
+  const record = postingRecordFor(markdown);
+  return {
+    meta,
+    reading: {
+      title: record.title, company: record.company, location: record.location,
+      workSetup: record.workSetup?.text ?? null, pay: record.pay?.text ?? null,
+      requirements: record.requirements.length, characters: markdown.length, sections: record.sections ?? [],
+    },
+  };
+});
+ipcMain.handle("jobs:set-staged-facts", async (_event, id: unknown, facts: unknown) => setStagedFacts(requireWorkspace(), String(id), (facts && typeof facts === "object" ? facts : {}) as Record<string, string>));
+ipcMain.handle("jobs:choose-posting-file", async () => {
+  const result = await dialog.showOpenDialog(mainWindow!, { title: "Add a job posting", properties: ["openFile"], filters: [{ name: "Job postings", extensions: POSTING_FILE_EXTENSIONS.map((extension) => extension.slice(1)) }] });
+  return result.canceled ? null : result.filePaths[0] ?? null;
+});
 ipcMain.handle("jobs:stage-posting-file", async (_event, path: unknown, id: unknown) => stagePostingFile(requireWorkspace(), String(path), String(id)));
 ipcMain.handle("jobs:stage-pasted-jd", async (_event, text: unknown, id: unknown, html: unknown) => stagePastedJobDescription(requireWorkspace(), text, String(id), new Date(), typeof html === "string" ? html : undefined));
 ipcMain.handle("jobs:set-staged-company", async (_event, id: unknown, company: unknown) => setStagedCompany(requireWorkspace(), String(id), String(company ?? "")));
