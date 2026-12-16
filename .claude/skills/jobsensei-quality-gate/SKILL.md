@@ -48,6 +48,12 @@ Do not assert exact wording from model output. Evaluate structured properties an
 - Confirm restart persistence for saved artifacts.
 - Confirm failed generation does not destroy the last valid result.
 
+## Check the blast radius before a merge
+
+1. List what outside the diff uses the changed code: `grep -rn` each changed export, CSS class, IPC channel, schema field and setting key across `src/`, `electron/`, `scripts/`, `tests/` and `.agents/`.
+2. For each caller the diff does not touch, name the one check that proves it still works (a test that covers it, `posting:check`, a `redraft`, or driving the built app) and run it.
+3. A caller with no check gets one, or goes in the report as a residual risk.
+
 ## Report honestly
 
 List commands and evaluations run, results, skipped checks with reasons, and residual risks. Do not mark the task complete when a required verification step cannot run.

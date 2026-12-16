@@ -37,6 +37,7 @@ Commands: `npm run typecheck`, `npm test`, `npm run build`, `npm run dev`. Set `
 | `jobsensei-ui-ux` | Renderer UI, styling, visual QA |
 | `jobsensei-local-data` | Workspace files, job folders, parsing, migrations |
 | `jobsensei-quality-gate` | Verification before calling work done |
+| `make-it-stick` | After corrections, or when a fixed behavior came back: fix it at the level that holds, prove the check, propose and wait |
 
 ## How we work
 
@@ -45,7 +46,7 @@ Commands: `npm run typecheck`, `npm test`, `npm run build`, `npm run dev`. Set `
 3. **Plan, then wait.** For anything beyond a small fix, propose the plan and wait for an explicit go-ahead.
 4. **One rule, one owner.** Before changing a behavior, find every copy of it: `AGENTS.md`, `.agents/rules`, skill files, skill references, snapshot instructions and briefs in `electron/evidence-snapshot.ts`, validator messages, `PRODUCT_FLOWS.md`, and the profile schema. Keep exactly one owner and delete or point the rest to it. Never leave an old version beside a new one; that is how this project regresses.
 5. **Fix causes, not outputs.** When an Agy output is wrong, trace it to the skill text, the snapshot data the model saw, the user's data, or the validator. Fix the pipeline, then regenerate. Don't hand-patch generated job files.
-6. **Lock decisions with tests.** Where a decision can be checked deterministically (a brief field, a banned phrase, a validator rule), add a test so it cannot silently regress.
+6. **Make corrections stick.** Fix a correction at the highest level that holds it (structure, types, a test, a written rule last) and prove the check fails on the real past mistake: the `make-it-stick` skill owns how.
 7. **Verify in a fresh context.** Your own conversation biases your judgment of a run. Prove behavior with tests and with a pipeline run on the demo workspace, in a fresh session where practical.
 8. **Universal and candidate-neutral.** Every tracked file must work for any candidate in any field. Personal identity, employers, persona, and examples belong in `data/` or `dev-notes/`, never in tracked files.
 9. **Privacy before every commit.** Scan the staged diff for names, employers, contact details, local paths, and keys.
