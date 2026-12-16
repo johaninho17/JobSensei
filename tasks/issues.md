@@ -14,7 +14,6 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 |---|---|---|---|
 | #417 | Finalize stops the run when a cover letter cites too little evidence for a career arc | FEAT-003 |  |
 | #439 | Recruiter Edition: Agy behavior and models in the recruiter's Settings | FEAT-010 |  |
-| #509 | Redraft copies carry the workspace's context manifest, so Agy stops | FEAT-011 |  |
 | #515 | Cover-letter grounding warnings on every model (34 of 41 bench issues) | FEAT-003 |  |
 
 ## P2
@@ -33,4 +32,4 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #476 | A tailored letter can skip the company line | FEAT-003 |  |
 | #492 | Letter check flags the word AI as a posting product | FEAT-003 |  |
 
-11 open, 0 of them for later.
+10 open, 0 of them for later.
