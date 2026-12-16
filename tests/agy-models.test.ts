@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { AGY_TASKS, HYDROGEN_DEFAULTS, agyPlanLabel, LOW_QUOTA, TASK_DEFAULTS, chooseModel, hydrogenOnly, isQuotaError, parseAgyUsage, poolOf, spentPools } from "../src/shared/agy-models";
+import { AGY_TASKS, agyPlanLabel, LOW_QUOTA, TASK_DEFAULTS, chooseModel, hydrogenOnly, isQuotaError, parseAgyUsage, poolOf, spentPools } from "../src/shared/agy-models";
 import { agyUsageView, resetUsageState, usageSummary } from "../electron/agy-usage";
 import { headlessAgy } from "../electron/question-agent";
 
@@ -73,7 +73,7 @@ describe("headless runs use the task's model and are logged (#110)", () => {
     await writeFile(join(dir, "usage.txt"), `${USAGE}\n`);
     await writeFile(fake, `#!/bin/sh
 case "$1" in
-  models) printf 'gemini-4-hydrogen-low\\tGemini 4 Hydrogen (Low)\\nclaude-sonnet-5-5-low\\tClaude Sonnet 5.5 (Low)\\ngemini-4-carbon-medium\\tGemini 4 Carbon (Medium)\\n'; exit 0;;
+  models) printf 'gemini-4-hydrogen-low\\tGemini 4 Hydrogen (Low)\\nclaude-sonnet-5-5-low\\tClaude Sonnet 5.5 (Low)\\nclaude-sonnet-5-5-medium\\tClaude Sonnet 5.5 (Medium)\\ngemini-4-carbon-medium\\tGemini 4 Carbon (Medium)\\n'; exit 0;;
   usage) cat "${dir}/usage.txt"; exit 0;;
 esac
 echo "$@" >> "${dir}/calls.txt"
@@ -99,7 +99,7 @@ echo '{"status":"SUCCESS","conversation_id":"c-1","response":"{}","duration_seco
   it("moves a task whose model isn't on the account to its fallback", async () => {
     if (process.platform === "win32") return;
     const { dir, fake, calls } = await fakeAgy();
-    // The answers default (Sonnet 5.5 Medium) isn't in the fake list; its fallback (Carbon Medium) is.
+    // The answers default (Hydrogen High) isn't in the fake list; its fallback (Sonnet 5.5 Medium) is.
     await headlessAgy({ task: "answers", agyPath: fake, agyHome: dir, cwd: dir })("prompt", { conversationId: null });
     expect((await calls())[0]).toContain(`--model ${TASK_DEFAULTS.answers.fallback}`);
   });
@@ -133,17 +133,18 @@ describe("accounts without Google AI Pro (Hydrogen only)", () => {
     expect(hydrogenOnly([])).toBe(false);
   });
 
-  it("runs every task on its Hydrogen default with no fallback note", () => {
+  it("runs every task on its Hydrogen default, the same on every account (#510)", () => {
     for (const task of AGY_TASKS) {
-      expect(chooseModel(task, {}, { available: free })).toEqual({ model: HYDROGEN_DEFAULTS[task], source: "default", note: null });
-      expect(free.has(HYDROGEN_DEFAULTS[task])).toBe(true);
+      expect(TASK_DEFAULTS[task].model).toMatch(/^gemini-4-hydrogen-/);
+      expect(chooseModel(task, {}, { available: free })).toEqual({ model: TASK_DEFAULTS[task].model, source: "default", note: null });
     }
-    expect(HYDROGEN_DEFAULTS.application).toBe("gemini-4-hydrogen-high");
+    expect(TASK_DEFAULTS.application.model).toBe("gemini-4-hydrogen-medium");
   });
 
-  it("keeps the chosen defaults on a Pro account", () => {
-    const pro = new Set([...free, TASK_DEFAULTS.application.model, TASK_DEFAULTS.application.fallback]);
-    expect(chooseModel("application", {}, { available: pro }).model).toBe(TASK_DEFAULTS.application.model);
+  it("a Pro account falls back to Sonnet in the other pool when Gemini is spent", () => {
+    const pro = new Set([...free, "claude-sonnet-5-5-medium", "claude-sonnet-5-5-low"]);
+    expect(chooseModel("application", {}, { available: pro }).model).toBe("gemini-4-hydrogen-medium");
+    expect(chooseModel("application", {}, { available: pro, spent: new Set(["gemini"]) })).toMatchObject({ model: "claude-sonnet-5-5-medium", source: "fallback" });
   });
 
   it("a spent Hydrogen pool has nowhere else to go", () => {
