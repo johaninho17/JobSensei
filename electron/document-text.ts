@@ -4,6 +4,7 @@
 import { extname } from "node:path";
 import mammoth from "mammoth";
 import { htmlToText, mainContent } from "./jd-fetch";
+import { isPageMarkLine, PAGE_MARK } from "../src/shared/posting-fields";
 
 /** File types this reader understands (the same list career files may be added in: electron/context-import.ts). */
 export const READABLE_EXTENSIONS = [".md", ".txt", ".json", ".csv", ".rtf", ".docx", ".pdf"];
@@ -52,37 +53,64 @@ export async function documentText(path: string, content: Buffer): Promise<strin
 
 type PdfItem = { str: string; x: number; y: number; size: number; width: number };
 
+const BULLET_GLYPH = /^[•▪◦●○■–‣⁃\uf0a7\uf0b7]$/;
+
 /**
  * A PDF's text with its lines, paragraphs and headings rebuilt from where the text sits (#507): items on one baseline
  * form a line, a gap wider than a line starts a paragraph, text clearly larger than the body is a heading, and a
- * bullet glyph starts a list item. Pages follow each other.
+ * bullet glyph starts a list item. A line the page width wrapped goes on in the line before it, and a running header
+ * or page number is kept once, without its page mark (#527, #529). Pages follow each other.
  */
 export function pdfLines(pages: PdfItem[][]): string {
   const sizes = pages.flat().filter((item) => item.str.trim()).map((item) => Math.round(item.size * 10) / 10).sort((a, b) => a - b);
   const body = sizes[Math.floor(sizes.length / 2)] ?? 10;
-  const out: string[] = [];
-  for (const items of pages) {
-    const lines: { y: number; size: number; text: string; right: number }[] = [];
+  type Line = { y: number; size: number; text: string; x: number; textX: number | null; right: number };
+  const pageLines = pages.map((items) => {
+    const lines: Line[] = [];
     for (const item of items) {
       const line = lines.at(-1);
+      const glyph = BULLET_GLYPH.test(item.str.trim());
       if (line && Math.abs(line.y - item.y) <= Math.max(2, item.size * 0.4)) {
         // Runs a space apart are separate words; runs that touch are one word.
         const spaced = item.x - line.right > item.size * 0.15 && !/\s$/.test(line.text) && !/^\s/.test(item.str);
         line.text += `${spaced ? " " : ""}${item.str}`; line.size = Math.max(line.size, item.size); line.right = item.x + item.width;
-      } else lines.push({ y: item.y, size: item.size, text: item.str, right: item.x + item.width });
+        if (line.textX === null && item.str.trim()) line.textX = item.x;
+      } else lines.push({ y: item.y, size: item.size, text: item.str, x: item.x, textX: glyph || !item.str.trim() ? null : item.x, right: item.x + item.width });
     }
-    let previous: { y: number; size: number } | null = null;
-    for (const line of lines) {
-      const text = line.text.replace(/\s+/g, " ").trim();
-      if (!text) continue;
+    return lines.filter((line) => line.text.trim());
+  });
+  // A header or footer printed on every page: the same words at a page's top or bottom on two pages or more.
+  const edgeKey = (line: Line | undefined) => line ? line.text.replace(/\d+/g, "#").replace(/\s+/g, " ").trim().toLowerCase() : "";
+  const edgeCount = new Map<string, number>();
+  for (const lines of pageLines) for (const key of new Set([edgeKey(lines[0]), edgeKey(lines.at(-1))])) if (key) edgeCount.set(key, (edgeCount.get(key) ?? 0) + 1);
+  const out: string[] = [];
+  let kept = false;
+  pageLines.forEach((lines, pageIndex) => {
+    const maxRight = Math.max(0, ...lines.map((line) => line.right));
+    let previous: (Line & { list: boolean; heading: boolean }) | null = null;
+    lines.forEach((line, index) => {
+      let text = line.text.replace(/\s+/g, " ").trim();
+      const edge = index === 0 || index === lines.length - 1;
+      const running = edge && pages.length > 1 && (edgeCount.get(edgeKey(line)) ?? 0) >= 2;
+      if (edge && (/^\d{1,3}$/.test(text) || (running && kept) || (isPageMarkLine(text) && pageIndex > 0))) return;
+      if (running || (isPageMarkLine(text) && index === 0)) { kept = true; text = text.replace(PAGE_MARK, "").trim(); if (!text) return; }
+      const heading = line.size >= body * 1.15 && text.length <= 90;
+      const list = /^[•▪◦●○■–‣⁃\uf0a7\uf0b7]\s*\S/.test(text);
       const gap = previous ? previous.y - line.y : 0;
-      if (previous && gap > Math.max(previous.size, line.size) * 1.9) out.push("");
-      if (line.size >= body * 1.15 && text.length <= 90) out.push("", `## ${text}`, "");
-      else out.push(text.replace(/^[•▪◦●○■–]\s*/, "- "));
-      previous = line;
-    }
+      // The line before reached the right margin and this one sits under its words: the page wrapped it.
+      const wrapped = !!previous && !previous.heading && !heading && !list && gap <= Math.max(previous.size, line.size) * 1.9
+        && Math.abs(previous.size - line.size) <= 0.6 && previous.right >= maxRight - line.size * 4
+        && line.x >= previous.x - 2 && line.x <= (previous.textX ?? previous.x) + line.size * 1.5;
+      if (wrapped) out[out.length - 1] = `${out.at(-1)!} ${text}`;
+      else {
+        if (previous && gap > Math.max(previous.size, line.size) * 1.9) out.push("");
+        if (heading) out.push("", `## ${text}`, "");
+        else out.push(list ? text.replace(/^[•▪◦●○■–‣⁃\uf0a7\uf0b7]\s*/, "- ") : text);
+      }
+      previous = { ...line, list, heading };
+    });
     out.push("");
-  }
+  });
   return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 

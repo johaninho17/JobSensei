@@ -24,15 +24,35 @@ export function companyKey(value: string | null | undefined): string {
   return (normalCompany(value) ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "");
 }
 
-/** The job title without the site or company glued on ("Support Engineer | Acme Careers" → "Support Engineer"). */
+/**
+ * A printed page's mark at the end of a line: "… Page 1", "Page 2 of 3" (#527). A PDF repeats its running header with
+ * one on every page; it is never part of a posting's words.
+ */
+export const PAGE_MARK = /(?:^|\s+(?:[-–—|·]\s*)?)page\s*\d{1,3}(?:\s*(?:of|\/)\s*\d{1,3})?\s*$/i;
+/** A line holding only a page number: "- 4 -", "3 of 5", "3 / 5". */
+const PAGE_NUMBER_LINE = /^(?:-\s*\d{1,3}\s*-|\d{1,3}\s*(?:of|\/)\s*\d{1,3})$/i;
+
+/** A line that is only a page mark, or a short running header ending in one ("Northstar | Role Page 2"). */
+export const isPageMarkLine = (line: string): boolean => {
+  const text = line.replace(/\*\*/g, "").replace(/^#+\s*/, "").trim();
+  return PAGE_NUMBER_LINE.test(text) || (text.length <= 140 && PAGE_MARK.test(text));
+};
+
+/**
+ * The job title without the site, company, or page mark glued on (#527): "Support Engineer | Acme Careers" →
+ * "Support Engineer"; "Acme | Support Engineer — Billing Page 1" (with company Acme) → "Support Engineer - Billing".
+ */
 export function normalTitle(value: string | null | undefined, company?: string | null): string | null {
-  let title = (value ?? "").replace(/\s+/g, " ").trim();
+  let title = (value ?? "").replace(/\s+/g, " ").trim().replace(PAGE_MARK, "").trim();
   if (!title) return null;
   title = title.replace(/^(?:job application for|apply for|job:)\s+/i, "");
   const key = companyKey(company);
+  const isCompany = (part: string) => !!key && companyKey(part) === key;
   const parts = title.split(/\s+(?:\||–|—|-|@| at )\s+/);
   if (parts.length > 1) {
-    const kept = parts.filter((part, index) => index === 0 || !(SITE_WORDS.test(` ${part}`) || /careers?|jobs?$/i.test(part) || (key && companyKey(part) === key)));
+    let kept = parts.filter((part, index) => index === 0 || !(SITE_WORDS.test(` ${part}`) || /careers?|jobs?$/i.test(part) || isCompany(part)));
+    // The company before the role ("Acme | Support Engineer"), never the only part left.
+    if (kept.length > 1 && isCompany(kept[0]!)) kept = kept.slice(1);
     title = kept.join(" - ");
   }
   return title.trim() || null;

@@ -3,6 +3,7 @@
 // are kept apart for the Questions tab), invisible characters and button text are removed, and a plain paste gets a
 // header (title, company, location, source) and real headings.
 import { isJobSiteName } from "../src/shared/boards";
+import { normalTitle } from "../src/shared/posting-fields";
 
 /** A job's application form text, split off its posting (`jobs/<id>/.sensei/application_form.md`). */
 export const APPLICATION_FORM_FILE = ".sensei/application_form.md";
@@ -42,7 +43,8 @@ export function formatPlainPosting(text: string): string {
     const line = lines[index]!.trim();
     const label = line.replace(/:$/, "");
     const next = lines.slice(index + 1).find((candidate) => candidate.trim())?.trim();
-    if (LABELS.includes(label.toLowerCase()) && next && next.length <= 100 && !LABELS.includes(next.replace(/:$/, "").toLowerCase()) && !isAllCaps(next)) {
+    // A bullet under the label is a section's list, never the label's value ("LOCATION" / "- Hybrid: …", #528).
+    if (LABELS.includes(label.toLowerCase()) && next && next.length <= 100 && !/^[-*•]\s/.test(next) && !LABELS.includes(next.replace(/:$/, "").toLowerCase()) && !isAllCaps(next)) {
       out.push(`**${label}:** ${next}  `);
       index = lines.indexOf(lines.slice(index + 1).find((candidate) => candidate.trim())!, index + 1);
       continue;
@@ -66,7 +68,10 @@ export function cleanPosting(text: string, header: { title: string | null; compa
   const { posting, form } = splitApplicationForm(normalized);
   const kept = posting.split("\n").filter((line) => !BUTTON_LINE.test(line)).join("\n").trim();
   if (/^#\s/m.test(kept)) return { markdown: `${kept}\n`, form };
-  const body = formatPlainPosting(header.title ? kept.replace(new RegExp(`^\\s*${escape(header.title)}\\s*\\n`), "") : kept);
+  // The first line is left out when it is the title, even with the company or a page mark around it (#527).
+  const first = /^\s*([^\n]*)\n/.exec(kept)?.[1] ?? "";
+  const repeatsTitle = !!header.title && (first.trim() === header.title || normalTitle(first, header.company) === header.title);
+  const body = formatPlainPosting(repeatsTitle ? kept.replace(/^\s*[^\n]*\n/, "") : kept);
   const lines = [
     `# ${header.title ?? "Job Description"}`,
     "",
@@ -78,7 +83,6 @@ export function cleanPosting(text: string, header: { title: string | null; compa
   return { markdown: `${lines.join("\n")}\n${body}\n`, form };
 }
 
-const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
  * A link to a board's apply page → the posting itself (Lever `/apply`, Ashby `/application`, Greenhouse `#app`),

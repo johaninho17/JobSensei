@@ -12,7 +12,6 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 
 | # | Issue | Features | Blocked |
 |---|---|---|---|
-| #417 | Finalize stops the run when a cover letter cites too little evidence for a career arc | FEAT-003 |  |
 | #439 | Recruiter Edition: Agy behavior and models in the recruiter's Settings | FEAT-010 |  |
 | #515 | Cover-letter grounding warnings on every model (34 of 41 bench issues) | FEAT-003 |  |
 | #527 | Posting title keeps the company name and PDF page header | FEAT-013 |  |
@@ -35,11 +34,4 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #541 | Titles use a serif and buttons come in several one-off styles, so pages look unfinished | FEAT-009 |  |
 | #544 | Job rows wrap into tall cells: company and role sit in separate narrow columns | FEAT-001 |  |
 
-## P3
-
-| # | Issue | Features | Blocked |
-|---|---|---|---|
-| #476 | A tailored letter can skip the company line | FEAT-003 |  |
-| #492 | Letter check flags the word AI as a posting product | FEAT-003 |  |
-
-20 open, 0 of them for later.
+17 open, 0 of them for later.

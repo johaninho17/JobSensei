@@ -7,12 +7,12 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { extractRequiredItems, extractResponsibilityItems, headingMeaning, isGroupHeading, isHeadingLike, isProse, isRequiredHeading, jobRequirements, means, NOT_REQUIRED_HEADING, postingBody, RESPONSIBILITY_HEADING, sectionHeadingText } from "./fit-scoring";
-import { parseJobDescriptionMetadata } from "./job-description";
+import { locationHeadingLine, parseJobDescriptionMetadata } from "./job-description";
 import { postingReading } from "../src/shared/posting-reading";
 import { POSTING_BOARDS, POSTING_EXPECTED_FIELDS, type PostingBlock, type PostingSection, type PostingSectionKind, POSTING_SCHEMA_VERSION, postingRecordSchema, type PostingPay, type PostingRecord, type PostingWorkSetup } from "../src/shared/posting";
 
 /** Bump when any parsing rule changes: saved records with an older version are rebuilt. */
-export const POSTING_PARSER_VERSION = 14;
+export const POSTING_PARSER_VERSION = 15;
 export const POSTING_RECORD_FILE = ".sensei/posting.json";
 
 type SectionKind = PostingSectionKind;
@@ -471,7 +471,8 @@ export function buildPostingRecord(posting: string): PostingRecord {
     preferred: all.filter((section) => section.kind === "preferred").flatMap((section) => section.items.length ? section.items : section.prose).map(short),
     benefits: all.filter((section) => section.kind === "benefits").flatMap((section) => section.items).map(short),
     pay: parsePay(body),
-    workSetup: parseWorkSetup(body),
+    // A setup stated only under a location heading ("LOCATION" / "- Hybrid: 3 days in the office…", #528).
+    workSetup: parseWorkSetup(body) ?? parseWorkSetup(`Location: ${locationHeadingLine(posting) ?? ""}`),
     travel: lines.find((line) => TRAVEL.test(line) && line.length <= 200 && !/\b(?:stipend|reimburse|benefit)/i.test(line)) ?? null,
     experience,
     seniority: seniorityOf(metadata.title, experience),
