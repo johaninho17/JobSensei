@@ -10,6 +10,7 @@ npm run redraft -- <job-id> [<job-id> …] [--workspace data] [--model <id>] [--
 - Agy runs headless (`agy -p "Draft the application for … (job: <id>)"`, the app's own Draft prompt) with a builder-only Agy home, `~/.jobsensei-builder/agy-home` by default (`--builder-home`). The app's Agy home is never touched.
 - First use: if the run says Agy isn't signed in, sign in once with the command it prints.
 - It stops at the first quota notice.
+- A run that ends without a validation report prints Agy's reply (`Agy: …`): it says why it stopped.
 - `--dry-run` prepares the copies and runs nothing.
 
 Output per job: the validator's verdict on the sent and the redrafted application (status, fit, gate, ATS, settings score, issue count) and how much of the resume and letter wording changed. The copies stay in `--out` for reading; `redraft.json` holds every result.

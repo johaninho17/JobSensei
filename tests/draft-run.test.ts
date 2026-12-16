@@ -2,7 +2,7 @@ import { EventEmitter } from "node:events";
 import { existsSync } from "node:fs";
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { PassThrough } from "node:stream";
 import { afterEach, describe, expect, it } from "vitest";
 import { compareWithSent, draftPrompt, formatBench, prepareBuilderHome, prepareDraftCopy, runDraft, wordsChanged, type Spawn } from "../electron/draft-run";
@@ -60,6 +60,17 @@ describe("redraft and agy:bench runner", () => {
     // The user's workspace is untouched.
     expect(existsSync(join(workspace, "jobs", jobId, "cover_letter.md"))).toBe(true);
     expect(existsSync(join(workspace, "AGENTS.md"))).toBe(false);
+  });
+
+  it("points a copied context manifest at the copy, keeping the chosen files (#509)", async () => {
+    const { workspace, jobId } = await demoWorkspace();
+    await mkdir(join(workspace, ".sensei"), { recursive: true });
+    await writeFile(join(workspace, ".sensei", "active-context.json"), JSON.stringify({ workspacePath: workspace, baseResumePath: "resumes/base.md", files: ["context/a.md"] }));
+    const copy = join(await temp(), "copy");
+    await prepareDraftCopy(workspace, jobId, copy);
+    const manifest = JSON.parse(await readFile(join(copy, ".sensei", "active-context.json"), "utf8"));
+    expect(manifest).toEqual({ workspacePath: resolve(copy), baseResumePath: "resumes/base.md", files: ["context/a.md"] });
+    expect(JSON.parse(await readFile(join(workspace, ".sensei", "active-context.json"), "utf8")).workspacePath).toBe(workspace);
   });
 
   it("asks for the draft the way the app's Draft application action does", () => {
