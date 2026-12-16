@@ -45,6 +45,7 @@ import { leaveRequest, OPEN_JOB_REQUEST, readSaved, takeRequest, useScrollMemory
 import { MockInterviewView } from "./MockInterviewView";
 import { readSideBySide, setSideBySide } from "./side-by-side";
 import { UNNAMED_CLIENT } from "../shared/posting-company";
+import { AddJobPanel, type AddJobPrefill } from "./AddJobPanel";
 
 const emptyWorkspace: WorkspaceSummary = { path: "", repositoryRoot: "", status: "unconfigured", contextFileCount: 0, jobCount: 0, hasIndex: false, hasCandidateProfile: false, hasBaseResume: false, agyAvailable: false, warnings: [] };
 const emptySettings: Settings = { schemaVersion: 1, workspacePath: null, baseResumePath: null, secondaryResumePaths: [], linkedinProfilePath: null, updatedAt: "" };
@@ -140,6 +141,9 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   /** True while a job from the shortcut is being added, so a question it needs (duplicate, company) says to open the app. */
   const shortcutAdding = useRef(false);
   const [jobQueue, setJobQueue] = useState<JobQueue>({ autoRun: true, items: [] });
+  // The add-job panel (#516): open with what to read first, or empty from the Jobs page's Add job button.
+  const [addJob, setAddJob] = useState<{ prefill: AddJobPrefill | null; key: number } | null>(null);
+  const openAddJob = (prefill: AddJobPrefill | null) => { void showPage("jobs-home"); setAddJob({ prefill, key: Date.now() }); };
   const [agyReady, setAgyReady] = useState(false);
   /** "Open evaluation" from the Jobs page: the job page opens on its evaluation (#329). */
   const [evaluationRequest, setEvaluationRequest] = useState<{ jobId: string; at: number } | null>(null);
@@ -190,14 +194,20 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     if (found.samePosting === false) return askConfirm({ title: "An earlier posting of this role", body: `${which}. This posting is added as its own job; the earlier one stays as it is.`, confirmLabel: "Add as a new job" });
     return askConfirm({ title: "You have a job with this company and title", body: `${which}. A new posting is added as its own job; the earlier one stays as it is.`, confirmLabel: "Add" });
   }
-  async function queueJob(input: { kind: "link"; url: string; batch?: { index: number; size: number } } | { kind: "paste"; text: string; note?: string; html?: string } | { kind: "found"; id: string; auto?: boolean } | { kind: "saved"; jobId: string }, manual: boolean): Promise<number> {
+  async function queueJob(input: { kind: "link"; url: string; batch?: { index: number; size: number } } | { kind: "paste"; text: string; note?: string; html?: string } | { kind: "found"; id: string; auto?: boolean } | { kind: "saved"; jobId: string } | { kind: "staged"; id: string; url: string | null; company: string; title: string }, manual: boolean): Promise<number> {
     // The app says what setup is missing before a job reaches Agy (electron/setup-readiness.ts owns the rules).
     const ready = await loadReadiness();
     if (ready && !ready.ready) throw new Error(`${ready.blocker} Open Profile in the sidebar.`);
     // Links are fetched here, by the app: Agy's sandbox has no network. The saved posting is queued like a paste,
     // and a page that can't be read is reported now instead of stalling the queue.
     const item = newQueueItem({ kind: "paste", label: null, note: input.kind === "paste" ? input.note : null }, new Date(), manual);
-    if (input.kind === "saved") {
+    if (input.kind === "staged") {
+      // From the add-job panel (#516): already staged and read, with the fields the user confirmed saved in its header.
+      if (!(await confirmNotDuplicate({ url: input.url, company: input.company, title: input.title }))) throw new Error("Not added: you already have this job.");
+      item.id = input.id;
+      item.url = input.url;
+      item.label = [input.company, input.title].filter(Boolean).join(", ") || input.url;
+    } else if (input.kind === "saved") {
       // A saved job (posting only): its own posting goes to the queue and the drafts land in its folder.
       const meta = await window.sensei.jobs.stageSaved(input.jobId, item.id);
       item.label = [meta.company, meta.title].filter(Boolean).join(", ") || input.jobId;
@@ -439,6 +449,8 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
         showToast("Added your notes to Interviews as a real interview", added.length ? () => void undoAdded(added) : undefined);
         return;
       }
+      // A posting or job links pasted on the window open the add-job panel to confirm their fields (#516, U183).
+      if (!FEATURES.candidates) { openAddJob(route.to === "job-links" ? { kind: "link", urls: route.urls } : { kind: "paste", text: route.text, html }); return; }
       const inputs = route.to === "job-links" ? route.urls.map((url) => ({ kind: "link" as const, url })) : [{ kind: "paste" as const, text: route.text, html }];
       for (const input of inputs) {
         const before = new Set(queueRef.current.items.map((item) => item.id));
@@ -1319,7 +1331,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
             sources={contextSourcesBlock}
             jobFiles={<section className="context-block"><h2>Job files in context</h2><button className="btn-link" onClick={() => { setSelectedJobFiles([]); void updateContext(selectedCareerPaths, []); }} disabled={!selectedJobFiles.length}>Clear job files ({selectedJobFiles.length})</button><div className="context-tree">{jobTree.length ? jobTree.map((node) => <TreeNode key={node.relativePath} node={node} selectedPath={selectedPath} baseResume={baseResume} onSelect={selectFile} selectedPaths={selectedJobFiles} onTogglePath={togglePath} onDelete={deletePath} revealPath={treeRevealPath} />) : <p className="empty-small">No job folders yet.</p>}</div></section>}
           />
-          : <JobsHome jobs={jobs} onOrderChange={(ids) => { jobOrder.current = ids; }} onOpenJob={openJob} onOpenJobView={openJobView} onOpenEvaluation={(jobId) => { setEvaluationRequest({ jobId, at: Date.now() }); openJobView(jobId, "application"); }} onMoveToTrash={(jobId) => deletePath(`jobs/${jobId}`)} onUpdateTracker={updateTracker} onToast={showToast} statusGroup={jobsStatusGroup} onStatusGroup={setJobsStatusGroup} queue={jobQueue} agyReady={agyReady} onOpenAgy={() => setRightPanelOpen(true)} onSaveQueue={(next) => void saveQueue(next)} onQueueJob={queueJob} setup={<SetupLine readiness={readiness} onOpen={() => showPage("setup-home")} />} />}
+          : <JobsHome jobs={jobs} onOrderChange={(ids) => { jobOrder.current = ids; }} onOpenJob={openJob} onOpenJobView={openJobView} onOpenEvaluation={(jobId) => { setEvaluationRequest({ jobId, at: Date.now() }); openJobView(jobId, "application"); }} onMoveToTrash={(jobId) => deletePath(`jobs/${jobId}`)} onUpdateTracker={updateTracker} onToast={showToast} statusGroup={jobsStatusGroup} onStatusGroup={setJobsStatusGroup} queue={jobQueue} agyReady={agyReady} onOpenAgy={() => setRightPanelOpen(true)} onSaveQueue={(next) => void saveQueue(next)} onQueueJob={queueJob} onAddJob={() => openAddJob(null)} setup={<SetupLine readiness={readiness} onOpen={() => showPage("setup-home")} />} />}
         {loading && <div className="viewer-state">Reading local workspace…</div>}
         {error && <p className="error-copy viewer-error">{error}</p>}
       </section>
@@ -1327,10 +1339,12 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     <div className={`panel-resizer is-right ${rightPanelOpen ? "" : "is-collapsed"}`} role="separator" aria-label="Resize terminal panel" aria-orientation="vertical" aria-valuemin={RIGHT_PANEL_MIN} aria-valuemax={panelMaximum("right")} aria-valuenow={rightPanelWidth} tabIndex={rightPanelOpen ? 0 : -1} onPointerDown={(event) => beginPanelResize("right", event)} onKeyDown={(event) => resizePanelWithKeyboard("right", event)} />
     <ConfirmHost />
     {dropping && workspace.status === "ready" && <div className="drop-anywhere" aria-hidden="true"><span>Drop to add: job postings, career files, recordings</span></div>}
+    {addJob && <AddJobPanel key={addJob.key} jobs={jobs} queue={jobQueue} prefill={addJob.prefill} onClose={() => setAddJob(null)} onSaveQueue={(next) => void saveQueue(next)} onQueueJob={queueJob}
+      onAdded={(count, ahead) => { setAddJob(null); showToast(`${count === 1 ? "Job" : `${count} jobs`} added to the queue. ${ahead ? `${plural(ahead, "job")} ahead.` : "Agy starts as soon as it is free."}`); }} />}
     <ToastRegion toasts={toasts} onDismiss={(id) => setToasts((current) => current.filter((toast) => toast.id !== id))} />
     {shortcutsOpen && <ShortcutsPanel onClose={() => setShortcutsOpen(false)} />}
     {companyAsk && <CompanyDialog title={companyAsk.title} via={companyAsk.via} onDone={(company) => { companyAsk.resolve(company); setCompanyAsk(null); }} />}
-    <TerminalPanel latestRun={latestRun} onQueueJob={queueJob} busyLabel={busyJobLabel} cwd={workspace.repositoryRoot || workspace.path} historyKey={workspace.path} selectedJobFiles={selectedJobFiles} selectedCareerPaths={selectedCareerPaths} theme={theme} visible={rightPanelOpen && !needsSetup} onClose={() => setRightPanelOpen(false)} jobActions={jobActions} promptRequest={promptRequest} onPromptHandled={(id) => setPromptRequest((request) => request?.id === id ? null : request)} onInsertPrompt={insertJobPrompt} onOpenRun={(run) => { if (run.jobId && jobs.some((job) => job.id === run.jobId)) openJobView(run.jobId, run.kind === "interview" ? "interview" : "application", run.roundId ?? undefined); }} />
+    <TerminalPanel latestRun={latestRun} onQueueJob={queueJob} onAddJob={FEATURES.candidates ? null : openAddJob} busyLabel={busyJobLabel} cwd={workspace.repositoryRoot || workspace.path} historyKey={workspace.path} selectedJobFiles={selectedJobFiles} selectedCareerPaths={selectedCareerPaths} theme={theme} visible={rightPanelOpen && !needsSetup} onClose={() => setRightPanelOpen(false)} jobActions={jobActions} promptRequest={promptRequest} onPromptHandled={(id) => setPromptRequest((request) => request?.id === id ? null : request)} onInsertPrompt={insertJobPrompt} onOpenRun={(run) => { if (run.jobId && jobs.some((job) => job.id === run.jobId)) openJobView(run.jobId, run.kind === "interview" ? "interview" : "application", run.roundId ?? undefined); }} />
   </main>;
 }
 

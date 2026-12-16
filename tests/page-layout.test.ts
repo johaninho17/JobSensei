@@ -32,6 +32,8 @@ describe("Jobs header and sidebar views (U79, #156)", () => {
     const [jobs, app] = await Promise.all(["src/renderer/JobsHome.tsx", "src/renderer/App.tsx"].map((path) => readFile(path, "utf8")));
     expect(jobs).not.toContain("<SubTabs");
     expect(jobs).toContain('<PageHead title="Jobs"');
+    // Add job opens the add-job panel (#516); the Recruiter Edition keeps its Add jobs box.
+    expect(jobs).toContain('onClick={onAddJob}>Add job</button>');
     expect(jobs).toContain('{addOpen ? "Close" : "Add jobs"}');
     expect(jobs).toContain("if (!open && !visible.length) return null;");
     expect(jobs).toMatch(/<summary>View<\/summary>[\s\S]*Sort jobs[\s\S]*Group jobs/);

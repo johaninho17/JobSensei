@@ -1419,6 +1419,12 @@ export type ContentReviewInfo = { added: ContentItemInfo[]; upgraded: Array<{ be
 /** Files added to career context from the app: where each went (workspace-relative) and what was skipped and why. */
 export type ContextImportResult = { added: string[]; skipped: Array<{ name: string; reason: string }> };
 
+/** A staged posting as the add-job panel shows it (#516). */
+export interface StagedReading {
+  meta: { url: string; title: string | null; company: string | null; location: string | null; suggestedJobId: string | null; via?: string | null; earlierJobId?: string | null; unsure?: string[]; warnings?: string[] };
+  reading: { title: string | null; company: string | null; location: string | null; workSetup: string | null; pay: string | null; requirements: number; characters: number; sections: import("./posting").PostingSection[] };
+}
+
 export interface SenseiApi {
   /** Recruiter Edition only: the candidate list and switching (electron/candidate-ipc.ts). */
   candidates: {
@@ -1693,6 +1699,12 @@ export interface SenseiApi {
     exportCsv(csv: string): Promise<string | null>;
     /** Saves a pasted JD under its queue item ID (`paste-…`). */
     /** `html`: the clipboard's formatted version, read like a fetched page when it holds the posting (#505). */
+    /** A staged posting read back for the add-job panel: its saved metadata and the reader's fields and sections (#516). */
+    readStaged(id: string): Promise<StagedReading>;
+    /** Saves the fields the user confirmed into the staged posting's header (#516); an empty value removes a line. */
+    setStagedFacts(id: string, facts: Partial<Record<"title" | "company" | "location" | "workSetup" | "pay", string>>): Promise<{ company: string | null; title: string | null; suggestedJobId: string | null; via?: string | null }>;
+    /** Asks for a posting file (PDF, Word, web page, text); null when cancelled. */
+    choosePostingFile(): Promise<string | null>;
     /** A posting file (PDF, Word, HTML, text) read with its structure kept and staged like a paste (#507). */
     stagePostingFile(path: string, id: string): Promise<{ company: string | null; title: string | null; suggestedJobId: string | null; via?: string | null; warnings?: string[]; unsure?: string[] }>;
     stagePastedJd(text: string, id: string, html?: string): Promise<{ company: string | null; title: string | null; suggestedJobId: string | null; via?: string | null; warnings?: string[]; unsure?: string[] }>;

@@ -1,0 +1,218 @@
+// The add-job panel (#516, U183): the one way a posting becomes a job. A link, a paste or a file is staged and read back,
+// and the user confirms the fields the reader found (title, company, location, work setup, pay) above a preview of
+// the formatted posting before it joins the queue. Unsure fields stay empty and marked (U140), never guessed.
+import { useEffect, useId, useRef, useState } from "react";
+import { newQueueItem } from "../shared/job-queue";
+import { looksLikePastedPosting } from "../shared/paste-limits";
+import type { JobFolderSummary, JobQueue, StagedReading } from "../shared/schemas";
+import { messageOf, type QueueJob } from "./app-shared";
+import { PostingSections } from "./PostingReading";
+
+export type AddJobPrefill = { kind: "link"; urls: string[] } | { kind: "paste"; text: string; html?: string } | { kind: "file"; paths: string[] };
+type Way = "link" | "paste" | "file";
+type Fields = { title: string; company: string; location: string; workSetup: string; pay: string };
+type Draft = { id: string; url: string | null; source: string; reading: StagedReading; fields: Fields; open: boolean };
+
+const SHORT_POSTING = 1500;
+const LINK = /^https?:\/\/\S+$/i;
+
+/** What the user should check before a posting joins the queue: the reader's own checks, shown as warnings. */
+export function draftWarnings(fields: Fields, reading: StagedReading): string[] {
+  const warnings = [...(reading.meta.warnings ?? [])];
+  if (!fields.title.trim()) warnings.push("No title was read. Enter the role's title.");
+  else if (fields.company.trim() && fields.title.trim().toLowerCase() === fields.company.trim().toLowerCase()) warnings.push("The title is the company name. Enter the role's title.");
+  if (!fields.company.trim()) warnings.push("No company was read. Enter the employer's name.");
+  if (!reading.reading.requirements) warnings.push("No requirements or duties were found, so the fit score has little to go on. Check this is the whole posting.");
+  else if (reading.reading.characters < SHORT_POSTING) warnings.push("This posting is short. Check it is the whole description.");
+  return [...new Set(warnings)];
+}
+
+const fieldsOf = (reading: StagedReading): Fields => ({
+  title: reading.meta.title ?? reading.reading.title ?? "",
+  company: reading.meta.company ?? reading.reading.company ?? "",
+  location: reading.meta.location ?? reading.reading.location ?? "",
+  workSetup: reading.reading.workSetup ?? "",
+  pay: reading.reading.pay ?? "",
+});
+
+export function AddJobPanel({ jobs, queue, prefill, onClose, onSaveQueue, onQueueJob, onAdded }: {
+  jobs: JobFolderSummary[];
+  queue: JobQueue;
+  prefill: AddJobPrefill | null;
+  onClose: () => void;
+  onSaveQueue: (queue: JobQueue) => void;
+  onQueueJob: QueueJob;
+  onAdded: (count: number, ahead: number) => void;
+}) {
+  const [way, setWay] = useState<Way>(prefill?.kind ?? "link");
+  const [input, setInput] = useState(prefill?.kind === "link" ? prefill.urls.join("\n") : prefill?.kind === "paste" ? prefill.text : "");
+  const pastedHtml = useRef<{ text: string; html: string } | null>(prefill?.kind === "paste" && prefill.html ? { text: prefill.text, html: prefill.html } : null);
+  const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [reading, setReading] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [dropping, setDropping] = useState(false);
+  const companies = useId();
+  const panelRef = useRef<HTMLElement>(null);
+  const value = input.trim();
+  const links = value.split(/\s+/).filter(Boolean);
+  const allLinks = links.length > 0 && links.every((link) => LINK.test(link) && link.length <= 400);
+
+  useEffect(() => {
+    panelRef.current?.querySelector<HTMLElement>("textarea, button")?.focus();
+    const key = (event: KeyboardEvent) => { if (event.key === "Escape" && !adding) onClose(); };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [adding]);
+  // A link, posting or file handed over from elsewhere (a paste on the window, the Agy chat, a dropped file) is read at once.
+  useEffect(() => {
+    if (prefill?.kind === "file") void readFiles(prefill.paths);
+    else if (prefill) void read();
+  }, []);
+
+  /** Stages one posting, reads it back, and adds it to the panel as a draft to confirm. */
+  async function stage(source: string, url: string | null, run: (id: string) => Promise<unknown>) {
+    const id = newQueueItem({ kind: "paste", label: null }, new Date()).id;
+    await run(id);
+    const staged = await window.sensei.jobs.readStaged(id);
+    setDrafts((current) => [...current, { id, url, source, reading: staged, fields: fieldsOf(staged), open: current.length === 0 }]);
+  }
+
+  async function read() {
+    if (reading) return;
+    setProblem(null);
+    setReading(true);
+    const failed: string[] = [];
+    try {
+      if (allLinks) {
+        const known = new Set(drafts.map((draft) => draft.url));
+        const fresh = [...new Set(links)].filter((link) => !known.has(link) && !queue.items.some((item) => item.url === link && item.status !== "done"));
+        for (const url of fresh) {
+          try { await stage(url, url, (id) => window.sensei.jobs.stageLink(url, id)); }
+          catch (caught) { failed.push(url); setProblem(messageOf(caught, "This posting couldn't be read. Paste the job description instead.")); }
+        }
+        setInput(failed.join("\n"));
+        if (failed.length > 1) setProblem(`${failed.length} links couldn't be read; they're left in the box. Paste those job descriptions instead.`);
+      } else if (looksLikePastedPosting(value)) {
+        const html = pastedHtml.current && pastedHtml.current.text.trim() === value ? pastedHtml.current.html : undefined;
+        await stage("Pasted posting", null, (id) => window.sensei.jobs.stagePastedJd(value, id, html));
+        pastedHtml.current = null;
+        setInput("");
+      } else setProblem(way === "link" ? "Paste a full job link (https://…), one per line." : "Paste the whole job description, or switch to Link.");
+    } catch (caught) {
+      setProblem(messageOf(caught, "That doesn't look like a job description."));
+    } finally {
+      setReading(false);
+    }
+  }
+
+  async function readFiles(paths: string[]) {
+    setProblem(null);
+    setReading(true);
+    try {
+      for (const path of paths) {
+        const name = path.split(/[\\/]/).pop() ?? path;
+        try { await stage(name, null, (id) => window.sensei.jobs.stagePostingFile(path, id)); }
+        catch (caught) { setProblem(`${name}: ${messageOf(caught, "couldn't be read.")}`); }
+      }
+    } finally {
+      setReading(false);
+    }
+  }
+
+  const update = (id: string, patch: Partial<Draft>) => setDrafts((current) => current.map((draft) => draft.id === id ? { ...draft, ...patch } : draft));
+  const setField = (draft: Draft, field: keyof Fields, text: string) => update(draft.id, { fields: { ...draft.fields, [field]: text } });
+  const missing = drafts.filter((draft) => !draft.fields.title.trim() || !draft.fields.company.trim());
+
+  async function addAll() {
+    if (!drafts.length || missing.length || adding) return;
+    setAdding(true);
+    setProblem(null);
+    let added = 0;
+    let ahead = 0;
+    try {
+      for (const draft of drafts) {
+        try {
+          await window.sensei.jobs.setStagedFacts(draft.id, draft.fields);
+          ahead = await onQueueJob({ kind: "staged", id: draft.id, url: draft.url, company: draft.fields.company.trim(), title: draft.fields.title.trim() }, true);
+          added += 1;
+          setDrafts((current) => current.filter((candidate) => candidate.id !== draft.id));
+        } catch (caught) {
+          if (caught instanceof Error && caught.message.startsWith("Not added")) { setDrafts((current) => current.filter((candidate) => candidate.id !== draft.id)); continue; }
+          setProblem(messageOf(caught, "Couldn't add this job."));
+          break;
+        }
+      }
+      if (added) onAdded(added, ahead);
+    } finally {
+      setAdding(false);
+    }
+  }
+
+  // Close only once nothing would be lost: read drafts that were not added stay until they are added or removed.
+  const companyNames = [...new Set(jobs.map((job) => job.company).filter((name): name is string => Boolean(name)))].sort((a, b) => a.localeCompare(b));
+  return <div className="side-panel-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !drafts.length && !adding) onClose(); }}>
+    <aside ref={panelRef} className="side-panel add-job-panel" role="dialog" aria-modal="true" aria-labelledby="add-job-title">
+      <header className="side-panel-head">
+        <h2 id="add-job-title">Add job</h2>
+        <button className="btn-quiet" onClick={onClose} disabled={adding} aria-label="Close Add job">✕</button>
+      </header>
+      <div className="side-panel-body">
+        <div className="segmented" role="tablist" aria-label="How to add the posting">
+          {(["link", "paste", "file"] as const).map((option) => <button key={option} role="tab" aria-selected={way === option} aria-pressed={way === option} onClick={() => { setWay(option); setProblem(null); }}>{option === "link" ? "Link" : option === "paste" ? "Paste" : "File"}</button>)}
+        </div>
+        {way !== "file" ? <form className="add-job-read" onSubmit={(event) => { event.preventDefault(); void read(); }}>
+          <label htmlFor="add-job-input" className="sr-only">{way === "link" ? "Job links" : "Job description"}</label>
+          <textarea id="add-job-input" rows={way === "link" ? 3 : 10} value={input} placeholder={way === "link" ? "Paste a job link, or several (one per line)" : "Paste the whole job description"}
+            onChange={(event) => { setInput(event.target.value); setProblem(null); }}
+            onPaste={(event) => { const html = event.clipboardData.getData("text/html"); pastedHtml.current = html ? { text: event.clipboardData.getData("text/plain"), html } : null; }} />
+          <button className="btn-quiet" disabled={!value || reading}>{reading ? "Reading…" : allLinks && links.length > 1 ? `Read ${links.length} links` : "Read posting"}</button>
+        </form> : <div className={`drop-zone${dropping ? " is-dropping" : ""}`}
+          onDragOver={(event) => { event.preventDefault(); setDropping(true); }}
+          onDragLeave={() => setDropping(false)}
+          onDrop={(event) => { event.preventDefault(); setDropping(false); const paths = [...event.dataTransfer.files].map((file) => window.sensei.files.pathForFile(file)).filter(Boolean); if (paths.length) void readFiles(paths); }}>
+          <p>Drop a posting here: PDF, Word, web page or text.</p>
+          <button className="btn-quiet" disabled={reading} onClick={() => void window.sensei.jobs.choosePostingFile().then((path) => { if (path) void readFiles([path]); })}>{reading ? "Reading…" : "Choose file"}</button>
+        </div>}
+        {problem && <p className="form-problem" role="alert">{problem}</p>}
+
+        <datalist id={companies}>{companyNames.map((name) => <option key={name} value={name} />)}</datalist>
+        {drafts.map((draft) => {
+          const warnings = draftWarnings(draft.fields, draft.reading);
+          const unsure = new Set(draft.reading.meta.unsure ?? []);
+          const field = (key: keyof Fields, label: string, hint?: string) => <label className={`add-job-field${unsure.has(key) && !draft.fields[key].trim() ? " is-unsure" : ""}`}>
+            <span>{label}{unsure.has(key) && !draft.fields[key].trim() ? <em> · not found</em> : null}</span>
+            <input value={draft.fields[key]} list={key === "company" ? companies : undefined} placeholder={hint} onChange={(event) => setField(draft, key, event.target.value)} />
+          </label>;
+          return <section key={draft.id} className="add-job-draft" aria-label={`${draft.fields.company || "Unknown company"}, ${draft.fields.title || "untitled role"}`}>
+            <header className="add-job-draft-head">
+              <span className="muted">{draft.source}</span>
+              <button className="btn-link" onClick={() => setDrafts((current) => current.filter((candidate) => candidate.id !== draft.id))}>Remove</button>
+            </header>
+            <div className="add-job-fields">
+              {field("title", "Title")}
+              {field("company", "Company")}
+              {field("location", "Location", "Not stated")}
+              {field("workSetup", "Work setup", "Not stated")}
+              {field("pay", "Pay", "Not posted")}
+            </div>
+            {warnings.length > 0 && <ul className="add-job-warnings">{warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>}
+            <details open={draft.open} onToggle={(event) => update(draft.id, { open: (event.target as HTMLDetailsElement).open })}>
+              <summary>Preview</summary>
+              <div className="add-job-preview">
+                <h3>{draft.fields.title || "Untitled role"}</h3>
+                <p className="muted">{[draft.fields.company, draft.fields.location, draft.fields.workSetup, draft.fields.pay].filter((part) => part.trim()).join(" · ")}</p>
+                {draft.reading.reading.sections.length ? <PostingSections sections={draft.reading.reading.sections} /> : <p className="muted">No sections were read from this posting.</p>}
+              </div>
+            </details>
+          </section>;
+        })}
+      </div>
+      <footer className="side-panel-foot">
+        <label className="queue-auto"><input type="checkbox" checked={queue.autoRun} onChange={(event) => onSaveQueue({ ...queue, autoRun: event.target.checked })} /> Run when Agy is free</label>
+        {missing.length > 0 && <p className="muted">Enter a title and company for every job.</p>}
+        <button className="btn-primary" disabled={!drafts.length || missing.length > 0 || adding} onClick={() => void addAll()}>{adding ? "Adding…" : drafts.length > 1 ? `Add ${drafts.length} jobs to the queue` : "Add to queue"}</button>
+      </footer>
+    </aside>
+  </div>;
+}
