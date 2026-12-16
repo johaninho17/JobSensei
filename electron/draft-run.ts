@@ -2,8 +2,9 @@
 // A draft always runs on a copy of the workspace holding only the named job, never in the user's own job folder,
 // with its own Agy home, so nothing needs backing up or restoring and the app's Agy home is never rewritten.
 import { spawn } from "node:child_process";
-import { cp, mkdir, readdir, readFile, rm } from "node:fs/promises";
-import { delimiter, join, relative, sep } from "node:path";
+import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { delimiter, join, relative, resolve, sep } from "node:path";
+import { contextManifestPath } from "./context";
 import { isQuotaError, modelFlag } from "../src/shared/agy-models";
 import { agyCompactEnv, prepareAgyHome, writeSenseiLauncher } from "./agy-home";
 import { syncWorkspaceAgentFiles } from "./workspace-init";
@@ -38,6 +39,8 @@ export interface DraftRun {
   verdict: DraftVerdict | null;
   /** Files the run wrote in its copy of the job folder. */
   files: string[];
+  /** Agy's own reply, so a run that stops without drafting says why (#509). */
+  reply: string | null;
 }
 
 /** The prompt the app's "Draft application" action sends (src/renderer/job-actions.ts). */
@@ -66,6 +69,11 @@ export async function prepareDraftCopy(workspace: string, jobId: string, dest: s
   const job = join(workspace, "jobs", jobId);
   for (const name of ["original_jd.md", "original_jd.txt"]) await cp(join(job, name), join(dest, "jobs", jobId, name)).catch(() => undefined);
   for (const name of KEPT_JOB_STATE) await cp(join(job, ".sensei", name), join(dest, "jobs", jobId, ".sensei", name)).catch(() => undefined);
+  // The copied context manifest names the user's workspace; the snapshot refuses a manifest from another workspace,
+  // so it is pointed at the copy, keeping the user's chosen career files (#509).
+  const manifestPath = contextManifestPath(dest);
+  const manifest = JSON.parse(await readFile(manifestPath, "utf8").catch(() => "null")) as Record<string, unknown> | null;
+  if (manifest && typeof manifest === "object") await writeFile(manifestPath, `${JSON.stringify({ ...manifest, workspacePath: resolve(dest) }, null, 2)}\n`, "utf8");
   await syncWorkspaceAgentFiles(dest);
   return join(dest, "jobs", jobId);
 }
@@ -123,7 +131,7 @@ export async function runDraft(options: { agyPath: string; agyHome: string; copy
     child.on("error", (error) => resolve({ code: -1, stdout: out, stderr: `${err}${error.message}` }));
     child.on("close", (exit) => resolve({ code: exit, stdout: out, stderr: err }));
   });
-  let parsed: { status?: string; error?: string; usage?: { input_tokens?: number; output_tokens?: number; thinking_tokens?: number; total_tokens?: number }; duration_seconds?: number } = {};
+  let parsed: { status?: string; error?: string; response?: string; usage?: { input_tokens?: number; output_tokens?: number; thinking_tokens?: number; total_tokens?: number }; duration_seconds?: number } = {};
   try { parsed = JSON.parse(stdout) as typeof parsed; } catch { /* not JSON: judged by exit code and text */ }
   const message = [parsed.error, stderr, code === 0 ? "" : stdout].filter(Boolean).join("\n").trim();
   const failed = code !== 0 || parsed.status === "error";
@@ -139,6 +147,7 @@ export async function runDraft(options: { agyPath: string; agyHome: string; copy
     error: failed ? message.slice(0, 500) || `agy exited with ${code}` : null,
     verdict: await readVerdict(jobPath),
     files: (await listFiles(jobPath)).filter((file) => !before.has(file)),
+    reply: typeof parsed.response === "string" ? parsed.response.trim().slice(0, 2000) : null,
   };
 }
 
@@ -201,6 +210,8 @@ export function formatComparison(row: RedraftComparison, run: DraftRun): string 
     `  redraft  ${verdict(row.redraft)}`,
     `  wording changed: resume ${row.resumeChanged === null ? "–" : `${row.resumeChanged}%`}, letter ${row.letterChanged === null ? "–" : `${row.letterChanged}%`}`,
     ...(run.error ? [`  error: ${run.error.split("\n")[0]}`] : []),
+    // No report from an "ok" run: Agy stopped on its own; its reply says why (#509).
+    ...(!row.redraft && !run.error && run.reply ? [`  Agy: ${run.reply.replace(/\s+/g, " ").slice(0, 300)}`] : []),
   ].join("\n");
 }
 
