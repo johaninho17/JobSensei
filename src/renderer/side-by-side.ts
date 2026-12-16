@@ -1,5 +1,6 @@
 // The job posting beside a document (issue #127). One per-computer setting, shared by the Application tab's toggle and
-// the ⌘K command; a window event keeps every open view in step. Off by default.
+// the ⌘K command; a window event keeps every open view in step. On unless the user turned it off (#520, U185): with
+// pages at full width, a document reads beside its posting instead of floating in empty space.
 import { useEffect, useState } from "react";
 import { readSaved, writeSaved } from "./ui-state";
 
@@ -14,7 +15,7 @@ export function sideBySideFits(view: string): boolean {
 }
 
 export function readSideBySide(): boolean {
-  try { return readSaved(SIDE_BY_SIDE_KEY) === "on"; } catch { return false; }
+  try { return readSaved(SIDE_BY_SIDE_KEY) !== "off"; } catch { return true; }
 }
 
 /** Saves the choice for this computer and tells every open view. */

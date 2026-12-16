@@ -29,3 +29,27 @@ describe("design tokens", () => {
     expect(css.filter((file) => /\.board[\s.{:-]/.test(file.text)).map((file) => file.name)).toEqual([]);
   });
 });
+
+// One width rule (#520, U185): tokens.css owns how wide things get. Pages fill the window; reading text uses
+// --measure; forms use --form-max. A fixed page width anywhere else is how the scattered 1180/980/860 caps came back.
+describe("design tokens own width (#520)", () => {
+  const maxWidths = css.flatMap((file) => {
+    const text = file.text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/@(media|container)[^{]*\{/g, "{");
+    return [...text.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap((rule) => [...rule[2]!.matchAll(/max-width:\s*([^;}]+)/g)].map((value) => ({ file: file.name, selector: rule[1]!.trim(), value: value[1]!.trim() })));
+  });
+
+  it("defines the reading measure and the form width", () => {
+    const tokens = css.find((file) => file.name === "tokens.css")!.text;
+    expect(tokens).toMatch(/--measure: 75ch;/);
+    expect(tokens).toMatch(/--form-max: \d+px;/);
+  });
+
+  it("no page or block sets its own wide max-width or its own character measure", () => {
+    const offenders = maxWidths.filter(({ value }) => {
+      const px = /^(\d+)px$/.exec(value);
+      const ch = /^(\d+)ch$/.exec(value);
+      return (px && Number(px[1]) >= 600) || (ch && Number(ch[1]) >= 60);
+    });
+    expect(offenders.map(({ file, selector, value }) => `${file}: ${selector} → ${value}`)).toEqual([]);
+  });
+});
