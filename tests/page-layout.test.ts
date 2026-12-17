@@ -162,7 +162,7 @@ describe("Show less, reveal on demand: job page (U89, #184)", () => {
     const button = page.slice(page.indexOf("function JobPdfExportButton"), page.indexOf("function ArtifactTableLocation"));
     expect(button).toContain('className="pdf-state"');
     expect(button).toContain('toast(coverLetterPath ? "PDFs saved." : "Resume PDF saved.")');
-    expect(button).toContain("startPdfDrag");
+    expect(button).toContain("<PdfChip "); // the drag itself lives in PdfChip (#536)
     expect(button).toContain("copyPdfPath");
     expect(button).not.toContain("export-message");
   });

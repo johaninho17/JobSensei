@@ -339,7 +339,7 @@ function MarkdownDocument({ preview, focusAnchor, exportHere, onExported, onDirt
         {mode === "edit" && <button className="editor-button" onClick={() => void reloadFromDisk()}>Reload</button>}
         {mode === "view" && canExport && exportHere && <MarkdownExportButton relativePath={preview.relativePath} onExported={onExported} />}
         {/* On the job page the PDFs menu makes both PDFs; each document can save its own, in the job (#236, #303). */}
-        {mode === "view" && canExport && !exportHere && preview.relativePath.startsWith("jobs/") && preview.name !== "submission_checklist.md" && <SavePdfButton source={preview.relativePath} />}
+        {mode === "view" && canExport && !exportHere && preview.relativePath.startsWith("jobs/") && preview.name !== "submission_checklist.md" && <PdfChip source={preview.relativePath} />}
       
         {/* The file's path, size, and date live in the document's ⋯ menu, not a lone ? (U82, #324). */}
         <details className="jobs-more doc-more"><summary aria-label="File details" title="File details">⋯</summary><div className="jobs-more-menu menu"><p className="menu-note">{preview.relativePath}</p><p className="menu-note">{formatBytes(new Blob([draft]).size)} · {new Date(expectedModifiedAt).toLocaleDateString()}{editable ? "" : " · source file, read only"}</p></div></details>
@@ -512,9 +512,29 @@ export async function saveDocumentPdf(source: string, textSize: PdfTextSize = DE
   return pdf;
 }
 
-function SavePdfButton({ source }: { source: string }) {
+/**
+ * The one way a PDF leaves the app for an application (#536): above the resume or letter, a chip you drag onto the
+ * application's file field. No PDF yet: Make PDF. Older than the last edit: it says so, with Update; it still drags,
+ * since the user may want the sent version. The PDFs menu rows use the same chip.
+ */
+export function PdfChip({ source, item, compact = false }: { source: string; item?: PdfFreshness; compact?: boolean }) {
+  const jobId = source.split("/")[1] ?? null;
+  const fresh = usePdfFreshness(item ? null : jobId).find((entry) => entry.source === source);
+  const pdf = item ?? fresh;
   const [working, setWorking] = useState(false);
-  return <button className="editor-button" disabled={working} title="Make this document's PDF in the job's PDFs folder (updated if it's older than your last edit)" onClick={() => { setWorking(true); void saveDocumentPdf(source).catch((caught: unknown) => toast(messageOf(caught, "Couldn't make the PDF."))).finally(() => setWorking(false)); }}>{working ? "Making PDF…" : "Save PDF"}</button>;
+  const make = () => { setWorking(true); void saveDocumentPdf(source).catch((caught: unknown) => toast(messageOf(caught, "Couldn't make the PDF."))).finally(() => setWorking(false)); };
+  const what = (pdf?.kind ?? (/cover/i.test(source) ? "cover-letter" : "resume")) === "resume" ? "resume" : "cover letter";
+  if (!pdf?.pdf) return <button className="editor-button" disabled={working} onClick={make} title={`Make the ${what} PDF in the job's PDFs folder`}>{working ? "Making PDF…" : "Make PDF"}</button>;
+  const stale = pdf.state === "stale";
+  const name = pdf.pdf.split("/").pop();
+  return <span className={`pdf-chip${stale ? " is-stale" : ""}${compact ? " is-compact" : ""}`}>
+    <span className="pdf-chip-file" draggable title={stale ? `Made before your last edit. Drag it onto a file field, or Update first.` : "Drag onto the application's file field"}
+      onDragStart={(event) => { event.preventDefault(); window.sensei.files.startPdfDrag(pdf.pdf!); }}>
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><path d="M5 2h7l4 4v12H5z" /><path d="M12 2v4h4" /></svg>
+      <span className="pdf-chip-text"><strong>{compact ? (what === "resume" ? "Resume PDF" : "Cover letter PDF") : name}</strong>{(stale || !compact) && <small>{stale ? "Out of date" : "Drag into the application"}</small>}</span>
+    </span>
+    {stale && <button className="editor-button" disabled={working} onClick={make} aria-label={`Update the ${what} PDF`}>{working ? "Updating…" : "Update"}</button>}
+  </span>;
 }
 
 function MarkdownExportButton({ relativePath, onExported }: { relativePath: string; onExported: () => void }) {

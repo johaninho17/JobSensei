@@ -19,6 +19,7 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #528 | Location under a Location heading is not read | FEAT-013 |  |
 | #529 | Postings added from a PDF show as broken paragraphs on the Posting tab | FEAT-013 |  |
 | #531 | Menus and popovers close only when their own button is clicked again | FEAT-009 |  |
+| #536 | Dragging a PDF into an application is hidden inside the PDFs menu | FEAT-002 |  |
 
 ## P2
 
@@ -29,6 +30,7 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #532 | Adding files is hard to find: dropping is invisible and choosing a file is not offered everywhere | FEAT-002 |  |
 | #533 | A document standing alone sits at the left of a wide page after the Agy panel closes | FEAT-009 |  |
 | #534 | Save PDF, Edit and the file menu sit inside the document sheet | FEAT-002 |  |
+| #537 | Overview and Job Search show empty widgets instead of one line and an action | FEAT-005 |  |
 
 ## P3
 
@@ -37,4 +39,4 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #476 | A tailored letter can skip the company line | FEAT-003 |  |
 | #492 | Letter check flags the word AI as a posting product | FEAT-003 |  |
 
-15 open, 0 of them for later.
+17 open, 0 of them for later.
