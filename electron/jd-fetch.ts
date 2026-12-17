@@ -1,7 +1,7 @@
 import { jobIdFor } from "./job-identity";
 import { mkdir, readFile, readdir, rm, stat } from "node:fs/promises";
 import { MIN_PASTED_POSTING_CHARS } from "../src/shared/paste-limits";
-import { normalCompany } from "../src/shared/posting-fields";
+import { normalCompany, normalTitle } from "../src/shared/posting-fields";
 import { postingTemplate } from "./posting-template";
 import { formatPay, leverPay } from "../src/shared/pay";
 import { basename, join, resolve } from "node:path";
@@ -195,7 +195,8 @@ function slug(value: string): string {
 
 export function suggestJobId(company: string | null, title: string | null): string | null {
   const companyName = company?.replace(/[,\s]+(inc|llc|ltd|limited|corp|corporation|gmbh|plc|co)\.?$/i, "") ?? null;
-  const id = slug([companyName, title].filter(Boolean).join(" ")).slice(0, 80).replace(/-+$/, "");
+  // The company once (#527): a title that carries it ("Acme | Role") is read without it.
+  const id = slug([companyName, normalTitle(title, company) ?? title].filter(Boolean).join(" ")).slice(0, 80).replace(/-+$/, "");
   return id || null;
 }
 
@@ -286,7 +287,9 @@ export function settleCompany<T extends { company: string | null; title: string 
   let company = posting.company && !isJobSiteName(posting.company) && posting.company !== jobSiteOf(posting.url ?? null) ? posting.company : null;
   const via = posting.via ?? agencyName(posting.markdown, company);
   if (via && company === via) company = null;
-  return { ...posting, company, via, markdown: withCompanyLine(posting.markdown, company), suggestedJobId: suggestJobId(companyForJobId(company, via), posting.title) };
+  // The title without the company or a page mark glued on (#527), whichever way the posting came in.
+  const title = normalTitle(posting.title, company ?? posting.company) ?? posting.title;
+  return { ...posting, title, company, via, markdown: withCompanyLine(posting.markdown, company), suggestedJobId: suggestJobId(companyForJobId(company, via), title) };
 }
 
 /**
@@ -721,6 +724,8 @@ export async function stagePastedJobDescription(workspacePath: string, input: un
   if (text.length < MIN_PASTED_POSTING_CHARS) throw new Error("That paste is too short to be a job description.");
   if (text.length > MAX_PASTED_CHARS) throw new Error("That paste is too long for a job description.");
   const metadata = parseJobDescriptionMetadata(text);
+  // The title as the panel shows it and the job keeps it: no company or page mark glued on (#527).
+  metadata.title = normalTitle(metadata.title, metadata.company);
   const warnings: string[] = [];
   // A title that is the company names no role (#503): left empty and warned, never saved as the title.
   if (metadata.title && metadata.company && metadata.title.trim().toLowerCase() === metadata.company.trim().toLowerCase()) {
@@ -739,7 +744,7 @@ export async function stagePastedJobDescription(workspacePath: string, input: un
   const { form } = cleaned;
   const settled = settleCompany({ ...meta, markdown: postingTemplate(cleaned.markdown, { url: meta.url }) });
   const { markdown } = settled;
-  Object.assign(meta, { company: settled.company, via: settled.via }, await placed(workspacePath, settled.suggestedJobId, meta.url, markdown));
+  Object.assign(meta, { title: settled.title, company: settled.company, via: settled.via }, await placed(workspacePath, settled.suggestedJobId, meta.url, markdown));
   meta.unsure = (["title", "company", "location"] as const).filter((field) => !meta[field]);
   meta.warnings = warnings;
   if (markdown.replace(/^[\s\S]*?\*\*Source:\*\*[^\n]*\n/, "").trim().length < MIN_PASTED_POSTING_CHARS / 2) throw new Error("That paste looks like an application form, not a job description. Paste the job description too.");

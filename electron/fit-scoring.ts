@@ -1,6 +1,7 @@
 import { noFitCredit } from "./candidate-evidence";
 import { checkYearsOfWork } from "./years-of-work";
 import { splitApplicationForm, stripInvisible } from "./posting-clean";
+import { isPageMarkLine } from "../src/shared/posting-fields";
 import { DEFAULT_AGY_BEHAVIOR, type AgyBehavior } from "../src/shared/agy-behavior";
 import { FIT_CLASSIFICATION_CREDIT, FIT_GATE } from "../src/shared/fit-credit";
 import { FIT_CATEGORIES, FIT_CLASSIFICATIONS, MUST_HAVE_STATUSES, type EvaluationView } from "../src/shared/evaluation";
@@ -587,7 +588,9 @@ export function postingBody(jobDescription: string): string {
   const body = splitApplicationForm(stripInvisible(jobDescription.replaceAll("\r\n", "\n"))).posting
     // A bullet marker alone on its line, with the item on the next ("-" then the text): one bullet (#422).
     .replace(/^([ \t]*)([-*•▪◦–])[ \t]*\n(?:[ \t]*\n)*[ \t]*(?=\S)(?![-*•▪◦–#][ \t]*$)/gm, "$1$2 ");
-  return joinWrappedLines(body.split("\n")).flatMap((line) => {
+  // A printed page's running header or number ("Northstar | Role Page 2") is not the posting's text (#527).
+  const lines = body.split("\n").filter((line) => !isPageMarkLine(line));
+  return joinWrappedLines(lines).flatMap((line) => {
     // A sentence and the next heading glued into one bold line ("**…4x per week.Your Impact**", #265): the sentence
     // stays as text, the heading becomes its own line.
     const glued = /^(\s*)\*\*(.+?[a-z0-9)][.!?])\s*([A-Z][A-Za-z'’&/ ]{2,40})\*\*(:?)\s*$/.exec(line);
@@ -605,12 +608,17 @@ const MARKED_LINE = /^\s*(?:#|\*\*|[-*•▪◦–]\s|\d+[.)]\s|\|)/;
  */
 export function joinWrappedLines(lines: string[]): string[] {
   const out: string[] = [];
-  for (const line of lines) {
+  for (const [index, line] of lines.entries()) {
     const previous = out.at(-1);
     const prev = previous?.trim() ?? "";
     const next = line.trim();
+    // A bullet a PDF wrapped at the page width: a long item with no closing mark, then a line that itself goes on
+    // ("…set up and use" / "Northstar and its API by answering questions, preparing" / "recipes, and…", #529).
+    // An unmarked line between two bullets that ends complete is the list's next item, never a continuation.
+    const bulletGoesOn = /^\s*[-*•▪◦–]\s/.test(previous ?? "") && prev.length >= 70 && next !== next.toUpperCase()
+      && (/[,;]$/.test(next) || OPEN_ENDING.test(next) || /^[a-z(]/.test(lines[index + 1]?.trim() ?? ""));
     const wrapped = prev.length >= 40 && next.length > 0 && !/[.!?:;]$/.test(prev) && !MARKED_LINE.test(line) && !/^#/.test(prev)
-      && !/^\*\*[^*]+\*\*:?$/.test(prev) && !/^[^:]{2,40}:\s/.test(next) && (OPEN_ENDING.test(prev) || (prev.length >= 60 && /^[a-z(]/.test(next)));
+      && !/^\*\*[^*]+\*\*:?$/.test(prev) && (!/^[^:]{2,40}:\s/.test(next) || bulletGoesOn) && (OPEN_ENDING.test(prev) || (prev.length >= 60 && /^[a-z(]/.test(next)) || bulletGoesOn);
     if (wrapped && previous !== undefined) out[out.length - 1] = `${previous.replace(/\s+$/, "")} ${next}`;
     else out.push(line);
   }

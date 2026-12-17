@@ -1,6 +1,7 @@
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import { assertInsideWorkspace } from "./workspace";
+import { normalLocation } from "../src/shared/posting-fields";
 
 export type JobDescriptionMetadata = {
   company: string | null;
@@ -85,13 +86,53 @@ export function aboutHeadingCompany(markdown: string): string | null {
   return null;
 }
 
+/** Headings that name where the job is: "Location", "LOCATIONS", "Work location", "Where you'll work" (#528). */
+const LOCATION_HEADING = /^(?:job |work |office )?locations?$|^where you(?:'|’| wi)ll (?:work|be(?: based)?)$/i;
+const WORK_WORD = /^(?:fully |100% )?(?:remote|hybrid|on[- ]?site|in[- ]office|in[- ]person)\b/i;
+/** "San Francisco, CA" or "San Francisco, CA, USA": capitalized words, a comma, a region, maybe a country. */
+const CITY_REGION = /\b[A-Z][\w.'’-]*(?:\s+[A-Z][\w.'’-]*){0,3},\s*[A-Z][\w.]*(?:\s+[A-Z][\w.]*){0,2}(?:,\s*[A-Z][\w.]*(?:\s+[A-Z][\w.]*){0,2})?/;
+
+/** The first line under a location heading, as written (bullet and bold removed), or null (#528). */
+export function locationHeadingLine(markdown: string): string | null {
+  const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
+  for (let index = 0; index < lines.length; index += 1) {
+    const heading = lines[index]!.replace(/^#+\s*/, "").replace(/\*\*/g, "").replace(/:\s*$/, "").trim();
+    if (!LOCATION_HEADING.test(heading)) continue;
+    let next = index + 1;
+    while (next < lines.length && !lines[next]!.trim()) next += 1;
+    const line = lines[next]?.replace(/\*\*/g, "").replace(/^\s*[-*•]\s*/, "").trim();
+    if (line && line.length <= 160) return line;
+  }
+  return null;
+}
+
+/**
+ * The place a location line names (#528): "Hybrid: 3 days in the office in San Francisco, CA, USA" → "San Francisco,
+ * CA"; "Remote (US)" and "London" as they are; null for a setup alone ("Hybrid") or a sentence naming no place.
+ */
+export function placeIn(line: string): string | null {
+  // A setup label ("Hybrid: …") and a street address ("1 Front St, …", "…, 94111") are not the place.
+  const rest = line.replace(/^(?:fully |100% )?(?:remote|hybrid|on[- ]?site|in[- ]office|in[- ]person)\s*[:\-–]\s*/i, "")
+    .replace(/^\d+[A-Za-z]?\s+(?:[A-Z][\w.]*\s*){1,4},\s*/, "").replace(/,\s*\d{4,6}(?:-\d{4})?(?=,|$)/g, "").trim();
+  const place = CITY_REGION.exec(rest)?.[0]
+    ?? /\b(?:in|from)\s+([A-Z][\w.'’-]*(?:\s+[A-Z][\w.'’-]*){0,3})\s*\.?$/.exec(rest)?.[1]
+    ?? (rest.length <= 40 && rest.split(/\s+/).length <= 5 && /^[A-Z][\w .,'’()-]*$/.test(rest) && (!WORK_WORD.test(rest) || /^remote\b/i.test(rest)) ? rest : null);
+  return normalLocation(place);
+}
+
+/** The "Location:" value; one that states a setup first ("Hybrid: 3 days in the office in Austin, TX") gives its place. */
+function labeledLocation(markdown: string): string | null {
+  const value = labeledValue(markdown, ["Location"]);
+  return value && /^(?:hybrid|on[- ]?site|in[- ]office|in[- ]person)\s*:/i.test(value) ? placeIn(value) ?? value : value;
+}
+
 /** Parses labeled metadata. `headingFallback` (job postings only) takes the title from the first `#` heading, else a title-like first line. */
 export function parseJobDescriptionMetadata(markdown: string, options: { headingFallback?: boolean } = { headingFallback: true }): JobDescriptionMetadata {
   const pasted = options.headingFallback && !/^#\s/m.test(markdown) ? pastedIdentity(markdown) : null;
   return {
     company: labeledValue(markdown, ["Company", "Employer"]) ?? pasted?.company ?? (options.headingFallback ? aboutHeadingCompany(markdown) : null),
     title: labeledValue(markdown, ["Job Title", "Role", "Position"]) ?? (options.headingFallback ? headingTitle(markdown) ?? pasted?.title ?? null : null),
-    location: labeledValue(markdown, ["Location"]),
+    location: labeledLocation(markdown) ?? (options.headingFallback ? placeIn(locationHeadingLine(markdown) ?? "") : null),
     jobId: labeledValue(markdown, ["Job ID", "Requisition ID"]),
     url: [labeledValue(markdown, ["Source URL", "Job URL", "URL"]), labeledValue(markdown, ["Source"])].find((value) => value && /^https?:\/\//i.test(value)) ?? null,
   };
