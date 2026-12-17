@@ -4,6 +4,7 @@ import { handleLinks } from "./open-link";
 import { join } from "node:path";
 import type { FeatureContext } from "./feature-context";
 import { getInterviewOverview, listInterviewRounds, refreshInterviewDashboard, setCurrentInterviewRound } from "./interviews";
+import { checkInterviewRound } from "./interview-check";
 import { interviewDocData, pendingInterviewDocs, resolvePendingInterviewDoc } from "./interview-render";
 
 let interviewWindow: BrowserWindow | undefined;
@@ -48,6 +49,9 @@ export function registerInterviewIpc(ctx: FeatureContext): void {
   ipcMain.handle("interviews:refresh-dashboard", async (_event, jobId: string) => refreshInterviewDashboard(ctx.requireWorkspace(), jobId));
   // Prep, research, and questions as data for the round page (#307).
   ipcMain.handle("interviews:doc-data", async (_event, input: { jobId?: unknown; roundId?: unknown }) => interviewDocData(ctx.requireWorkspace(), String(input?.jobId ?? ""), String(input?.roundId ?? "")));
+  // "Check again" on the Research view (#553): the same check Agy runs, which renders the round's files from its JSON.
+  ipcMain.handle("interviews:check-round", async (_event, input: { jobId?: unknown; roundId?: unknown }) =>
+    checkInterviewRound(ctx.requireWorkspace(), String(input?.jobId ?? ""), String(input?.roundId ?? "")).then((report) => ({ status: report.status })));
   // New versions that wait because a round's Markdown was edited by hand (electron/interview-render.ts, #113).
   ipcMain.handle("interviews:pending-docs", async (_event, input: { jobId?: unknown; roundId?: unknown }) => pendingInterviewDocs(ctx.requireWorkspace(), String(input?.jobId ?? ""), String(input?.roundId ?? "")));
   ipcMain.handle("interviews:resolve-doc", async (_event, input: { jobId?: unknown; key?: unknown; choice?: unknown }) =>

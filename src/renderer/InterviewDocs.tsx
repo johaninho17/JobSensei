@@ -1,7 +1,7 @@
 // A round's prep and the job's company research drawn from the JSON Agy writes (#307, ledger U140): Bento panels,
 // rows, and real tables, never a document sheet and never Markdown parsed by heading. The round page falls back to
 // the Markdown only when the user edited a file by hand (electron/interview-render.ts `interviewDocData`).
-import type { DebriefAnalysis, Prep, Research } from "../shared/interview-docs";
+import { NO_REQUIREMENTS_LINE, type DebriefAnalysis, type Prep, type Research } from "../shared/interview-docs";
 import type { QuestionBank } from "../shared/question-bank";
 import { EditableLine, useFieldEdits } from "./EditableLine";
 
@@ -28,11 +28,11 @@ export function ResearchPanels({ jobId, research }: { jobId: string; research: R
     <Facts title="The role, decoded" facts={research.roleDecoded} />
     <section className="overview-panel ivd-panel">
       <h2>Their requirements and you</h2>
-      <ul className="eval-rows">{research.requirementMatch.map((row, index) => <li key={index}>
+      {research.requirementMatch.length ? <ul className="eval-rows">{research.requirementMatch.map((row, index) => <li key={index}>
         <span className="eval-req">{row.requirement}<span className="eval-note muted">{row.cue}</span></span>
         <span />
         <span className={`eval-chip is-${row.fit}`}>{FIT_LABEL[row.fit]}</span>
-      </li>)}</ul>
+      </li>)}</ul> : <p className="ivd-text muted">{NO_REQUIREMENTS_LINE}</p>}
     </section>
     <section className="overview-panel ivd-panel">
       <h2>Pay</h2>

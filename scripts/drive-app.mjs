@@ -16,10 +16,11 @@
 //   wait <ms>               wait, e.g. for a PDF to be made ("wait 4000")
 //   click-at <x> <y>        click a point in the window (an empty spot, to close menus)
 //   open-menus              list the menus and popovers that are open
+//   put <path> <file>       copy a fictional fixture file into the scratch workspace at <path>
 //   shot <name>             screenshot to <out>/<name>.png
 import { cp, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { _electron } from "playwright-core";
 
@@ -76,6 +77,9 @@ try {
     tab: async (name) => {
       const direct = page.getByRole("tab", { name, exact: true });
       if (await direct.count()) { await direct.first().click(); await settle(); return; }
+      // A tab with a count beside its name ("Interview 1", "Files 11").
+      const counted = page.getByRole("tab", { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\d+$`) });
+      if (await counted.count()) { await counted.first().click(); await settle(); return; }
       await page.locator("#job-tab-application").click(); await settle(300);
       await page.getByRole("menuitem", { name, exact: true }).first().click(); await settle(800);
     },
@@ -92,6 +96,15 @@ try {
         ...[...document.querySelectorAll('[aria-haspopup="menu"][aria-expanded="true"]')].map((b) => b.getAttribute("aria-label") || b.textContent?.trim() || "menu"),
       ]);
       console.log(`  open menus: ${open.length ? open.join(" | ") : "none"}`);
+    },
+    // Fixtures (#553): copy a fictional file into the scratch workspace, e.g. `put jobs/<id>/interviews/company_research.json <file>`.
+    put: async (paths) => {
+      const [dest, source] = paths.split(/\s+/);
+      const target = resolve(workspace, dest);
+      if (!target.startsWith(`${workspace}/`)) throw new Error("put writes only inside the scratch workspace");
+      await mkdir(dirname(target), { recursive: true });
+      await cp(resolve(source), target);
+      console.log(`  put ${dest}`);
     },
     shot: async (name) => { const path = join(out, `${name || "shot"}.png`); await page.screenshot({ path }); console.log(`  saved ${path}`); },
   };
