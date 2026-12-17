@@ -29,7 +29,7 @@ export function GeminiKeySetting() {
     {status.saved ? <div className="gemini-key-row"><span className="doc-state is-ready">Key saved</span><button type="button" className="btn-link" onClick={() => void remove()}>Remove</button></div>
       : <form className="gemini-key-row" onSubmit={(event) => { event.preventDefault(); if (key.trim()) void save(); }}>
         <input type="password" autoComplete="off" spellCheck={false} value={key} onChange={(event) => setKey(event.target.value)} placeholder="Paste your Gemini API key" aria-labelledby="settings-mock-interviews" />
-        <button type="submit" className="secondary-btn" disabled={busy || !key.trim()}>{busy ? "Checking…" : "Save"}</button>
+        <button type="submit" className="btn-quiet btn-small" disabled={busy || !key.trim()}>{busy ? "Checking…" : "Save"}</button>
       </form>}
     {problem && <p className="inline-error" role="alert">{problem}</p>}
   </div>;

@@ -565,7 +565,7 @@ export function SettingsModal({
                 </p></InfoTip></h3>
                 
                 {preview?.storyBankPath ? (
-                  <button type="button" className="secondary-btn" onClick={() => void window.sensei.files.reveal(preview.storyBankPath!)}>
+                  <button type="button" className="btn-quiet btn-small" onClick={() => void window.sensei.files.reveal(preview.storyBankPath!)}>
                     Open story bank
                   </button>
                 ) : <p className="empty-small">No story bank yet. It is created on your first interview prep.</p>}
@@ -644,7 +644,7 @@ export function SettingsModal({
                       value={newBulletText}
                       onChange={(e) => setNewBulletText(e.target.value)}
                     />
-                    <button type="button" className="primary-action-btn" onClick={() => void handleAddBullet()}>Add bullet</button>
+                    <button type="button" className="btn-primary btn-small" onClick={() => void handleAddBullet()}>Add bullet</button>
                   </div>
                 </div>
 
@@ -685,10 +685,10 @@ export function SettingsModal({
                   <div><span>Base Resume:</span> <strong>{settings.baseResumePath ?? "None selected"}</strong></div>
                 </div>
                 <div className="identity-actions">
-                  <button type="button" className="secondary-btn" onClick={() => void window.sensei.settings.chooseResume("base").then(onSettingsUpdated)}>
+                  <button type="button" className="btn-quiet btn-small" onClick={() => void window.sensei.settings.chooseResume("base").then(onSettingsUpdated)}>
                     Change Base Resume File
                   </button>
-                  <button type="button" className="secondary-btn" onClick={() => void window.sensei.settings.chooseResume("secondary").then(onSettingsUpdated)}>
+                  <button type="button" className="btn-quiet btn-small" onClick={() => void window.sensei.settings.chooseResume("secondary").then(onSettingsUpdated)}>
                     Add Secondary Resume File
                   </button>
                 </div>
@@ -731,6 +731,6 @@ function LetterStyleRules({ style, setups, onChange }: { style: LetterStyle; set
     <label>Opening<textarea className="settings-textarea" rows={3} value={setup.opening} onChange={(event) => set({ opening: event.target.value })} /></label>
     <label>Body (one paragraph per line, up to three)<textarea className="settings-textarea" rows={5} value={body} onChange={(event) => set({ body: event.target.value.split("\n").slice(0, 3) })} onBlur={() => set({ body: setup.body.map((line) => line.trim()).filter(Boolean).slice(0, 3) })} /></label>
     <label>Close<textarea className="settings-textarea" rows={2} value={setup.close} onChange={(event) => set({ close: event.target.value })} /></label>
-    {edited ? <button type="button" className="secondary-btn" onClick={() => { const next = { ...setups }; delete next[style]; onChange(next); }}>Reset to default</button> : null}
+    {edited ? <button type="button" className="btn-quiet btn-small" onClick={() => { const next = { ...setups }; delete next[style]; onChange(next); }}>Reset to default</button> : null}
   </div>;
 }

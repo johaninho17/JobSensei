@@ -22,15 +22,16 @@ Light is the default theme. Dark is neutral graphite with green accents, not dar
 
 ## Type
 - UI and body: Atkinson Hyperlegible Next (bundled, OFL), chosen for legibility during live calls.
-- Titles, job titles, and interview questions: Newsreader (bundled, OFL).
+- Titles use the same sans at weight 600 (#541, U193: no serif). h1 28px, h2 18px, h3 15px.
 - Monospace only for code, file contents, and the terminal.
+- Buttons: `.btn-primary` (one per area), `.btn-quiet`, `.btn-link`, `.btn-small` for compact rows; `.icon-button` and the document toolbar's `.editor-button` match them. No one-off button classes (tests/design-tokens.test.ts).
 - Scale: `--fs-12` to `--fs-35` (1.25 ratio, 15px base). Sentence case everywhere. No all-caps labels, tracked-out eyebrows, or "A · B · C" meta strings.
 
 ## Layout
 ```
 ┌ sidebar ─────────┬ top bar: ☐ ‹ › [Search ⌘K]            [● Agy] [⚙] ┬ Agy panel ┐
 │ Sensei           ├──────────────────────────────────────────────────┤ (toggle)  │
-│ Jobs         159 │ Page title (serif)                               │           │
+│ Jobs         159 │ Page title                                       │           │
 │ Interviews    12 │ one line of help text                            │           │
 │ Profile     5/10 │ toolbar: search · segmented filters · sort       │           │
 │                  │ content                                          │           │
@@ -41,7 +42,7 @@ Light is the default theme. Dark is neutral graphite with green accents, not dar
 - Profile (U78): Setup and Career context are one page and one sidebar item, with tabs Setup · Sources · Resumes · Job files · Story bank · Interview voice (the Recruiter Edition's candidate page already worked this way).
 - Pages: Jobs (add-jobs box with the waiting/running queue under it, a one-line setup banner, status subtabs Active · Interviewing · Applied · Saved · Closed · All with Active as the default; Closed splits "Reached interviews" from a collapsed "No interview"; one toolbar row: search, filter toggles, sort, Select, Cards/List, ⋯ menu; Select (or Cmd/Ctrl-click a job) adds checkboxes and a sticky bar to change the status of many jobs at once, with Shift-click for a range and one Undo toast), Interviews (subtabs Active · Past · Learnings), Career context (subtabs Sources · Resumes · Job files · Story bank · Interview voice).
 - First run (new workspace, or name/resume missing): a compact stepper (Your name · Base resume · Agy · Make it better) over one card per step; one primary button per step, Back below the card. Setup page in the sidebar lists the same items afterwards.
-- Job page: company, title (serif h1), then one header line (status, fit ring, settings score, short location, "N to check", PDFs, ⋯), the brass Next bar, and **one** tab row: Overview · Resume · Cover letter · Questions · Posting · Checks · Interview · Files (a tab shows only when it has something). Evaluation is in the Application menu, and the fit ring opens it; the evaluation file keeps IDs (`req:N`, `must:N`) in an ID column so every requirement reads as plain text (#329). Files has subtabs Application · Interview · Other. Checks states the result in words, with pipeline diagnostics under "Pipeline details".
+- Job page: company, title (h1), then one header line (status, fit ring, settings score, short location, "N to check", PDFs, ⋯), the brass Next bar, and **one** tab row: Overview · Resume · Cover letter · Questions · Posting · Checks · Interview · Files (a tab shows only when it has something). Evaluation is in the Application menu, and the fit ring opens it; the evaluation file keeps IDs (`req:N`, `must:N`) in an ID column so every requirement reads as plain text (#329). Files has subtabs Application · Interview · Other. Checks states the result in words, with pipeline diagnostics under "Pipeline details".
 - Interview tab: round stepper, round title, then subtabs Prep · Questions · Research · Files with the round actions (live mode) at the right. Questions has a sticky rail to jump to any question (grouped Questions, Gaps, Ask them) beside the cards (search, keyboard). Prep is flat sections: 3 things to get across, before you start, the stage's sections, readiness. Live mode shows one card at a time with a timer, in the main window or a pop-out window.
 - Content is left-aligned with a max width of about 1180px; reading columns (prep, research, documents) stay near 760–820px.
 - **Bento cards.** Content sits in raised cards (see Bento below), not flat sections divided by rules. One brass element per screen.

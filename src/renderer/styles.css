@@ -60,7 +60,7 @@ body.is-resizing-panels { cursor: col-resize; user-select: none}
 .tree-file-row { display: flex; align-items: center; min-width: 0; gap: 2px}.tree-file-row .tree-file { flex: 1; min-width: 0}
 .tree-context-menu { position: fixed; z-index: 1000; }
 .markdown-document { max-width: var(--measure)}.markdown-document > div:last-child { color: var(--ink); font: var(--fs-15)/1.75 var(--font-ui)}.markdown-document h1, .markdown-document h2, .markdown-document h3, .markdown-document h4, .markdown-document h5, .markdown-document h6 { color: var(--ink); font-family: var(--font-ui); line-height: 1.2}.markdown-document h1 { margin-top: 9px; font-size: var(--fs-28); letter-spacing: -.04em}.markdown-document h2 { margin-top: 30px; font-size: var(--fs-22); border-bottom: 1px solid var(--line); padding-bottom: 7px}.markdown-document h3 { margin-top: 22px; font-size: var(--fs-18)}.markdown-document p { margin: 0 0 15px}.markdown-document ul, .markdown-document ol { margin: 0 0 17px; padding-left: 27px}.markdown-document li { margin: 5px 0}.markdown-document blockquote { margin: 15px 0; padding: 4px 0 4px 16px; border-left: 3px solid var(--line); color: var(--ink)}.markdown-document pre { margin: 17px 0; padding: 14px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--raised); color: var(--ink); font-size: var(--fs-12); line-height: 1.55}.markdown-document code { padding: 2px 4px; border-radius: 3px; background: color-mix(in srgb, var(--line) 40%, transparent); color: var(--ink); font: .9em var(--font-mono)}.markdown-document pre code { padding: 0; background: transparent}.markdown-document a { color: var(--accent)}.markdown-actions { display: inline-flex; align-items: center; gap: 8px; margin-left: auto}.export-button { padding: 6px 9px; border: 1px solid var(--line); border-radius: 5px; color: var(--muted); background: transparent; cursor: pointer; font: var(--fs-12) var(--font-ui)}.export-button:hover { border-color: var(--accent); color: var(--ink)}.export-button:disabled { cursor: wait; opacity: .65}.export-message { max-width: 180px; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; font: var(--fs-12) var(--font-ui)}.export-message.is-error { color: var(--risk)}
-.resume-sources { margin: 0 7px 11px; padding-bottom: 10px; border-bottom: 1px solid var(--line)}.resume-heading, .resume-row-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font: var(--fs-12) var(--font-ui); letter-spacing: .1em}.resume-heading { margin: 10px 0 9px}.resume-row-label { margin: 9px 2px 4px; color: var(--muted); font-size: var(--fs-12); letter-spacing: .06em}.resume-file { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 27px; padding: 5px 7px; border: 1px solid transparent; border-radius: 4px; color: var(--muted); background: transparent; text-align: left; cursor: pointer}.resume-file:hover, .resume-file.is-selected { border-color: var(--line); background: var(--canvas)}.mini-button { padding: 3px 6px; border: 1px solid var(--line); border-radius: 4px; color: var(--muted); background: transparent; cursor: pointer; font: var(--fs-12) var(--font-ui); letter-spacing: 0}.mini-button:hover { border-color: var(--leaf); color: var(--leaf)}.resume-note { margin: 4px 2px 0; color: var(--muted); font: var(--fs-12)/1.4 var(--font-ui); letter-spacing: 0}.education-label { margin-top: 11px}
+.resume-sources { margin: 0 7px 11px; padding-bottom: 10px; border-bottom: 1px solid var(--line)}.resume-heading, .resume-row-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font: var(--fs-12) var(--font-ui); letter-spacing: .1em}.resume-heading { margin: 10px 0 9px}.resume-row-label { margin: 9px 2px 4px; color: var(--muted); font-size: var(--fs-12); letter-spacing: .06em}.resume-file { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 27px; padding: 5px 7px; border: 1px solid transparent; border-radius: 4px; color: var(--muted); background: transparent; text-align: left; cursor: pointer}.resume-file:hover, .resume-file.is-selected { border-color: var(--line); background: var(--canvas)}.resume-note { margin: 4px 2px 0; color: var(--muted); font: var(--fs-12)/1.4 var(--font-ui); letter-spacing: 0}.education-label { margin-top: 11px}
 .resume-file-row { display: flex; align-items: center; gap: 3px}.resume-file-row .resume-file { flex: 1; min-width: 0}.remove-button { flex: 0 0 22px; border: 1px solid transparent; border-radius: 4px; color: var(--muted); background: transparent; cursor: pointer; font: var(--fs-15)/1 var(--font-ui)}.remove-button:hover { border-color: var(--risk); color: var(--risk); background: var(--canvas)}.markdown-document h2 { border-color: var(--line)}.markdown-document code { background: color-mix(in srgb, var(--line) 40%, transparent); color: var(--ink)}.resume-file:hover, .resume-file.is-selected { border-color: var(--line); background: var(--canvas)}
 .pdf-document, .image-document { min-height: 0}
 .pdf-pages { align-content: start}
@@ -78,8 +78,9 @@ html, body, #root { width: 100%; height: 100%; overflow: hidden}
 
 /* Markdown artifacts can be edited without exposing filesystem access to the renderer. */
 .markdown-workspace { max-width: none}
-.editor-button { padding: 6px 9px; border: 1px solid var(--line); border-radius: 5px; color: var(--muted); background: transparent; cursor: pointer; font: var(--fs-12) var(--font-ui)}
-.editor-button:hover, .editor-button.is-active { border-color: var(--accent); color: var(--accent)}
+/* Document toolbar buttons match .btn-quiet.btn-small (#541). */
+.editor-button { display: inline-flex; align-items: center; min-height: 30px; padding: 0 var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-s); color: var(--ink); background: var(--raised); cursor: pointer; font: 500 var(--fs-13) var(--font-ui)}
+.editor-button:hover, .editor-button.is-active { background: var(--hover)}
 .editor-button:disabled { cursor: default; opacity: .45}
 .edit-status { padding: 3px 6px; border-radius: 4px; color: var(--muted); background: var(--raised)}
 .edit-status.is-dirty { color: var(--brass); background: var(--brass-tint)}
@@ -667,16 +668,6 @@ html, body, #root { width: 100%; height: 100%; overflow: hidden}
   border-radius: 6px;
   color: var(--ink);
   font-size: 0.82rem}
-.primary-action-btn {
-  align-self: flex-start;
-  padding: 6px 14px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: 600;
-  border: none;
-  border-radius: 6px;
-  font-size: 0.82rem;
-  cursor: pointer}
 
 .bullet-bank-list { display: flex; flex-direction: column; gap: 8px}
 .bullet-bank-list h4 { margin: 8px 0 4px; font-size: 0.86rem; color: var(--muted)}
@@ -712,15 +703,6 @@ html, body, #root { width: 100%; height: 100%; overflow: hidden}
 .identity-summary-card span { color: var(--muted)}
 .identity-summary-card strong { color: var(--ink)}
 .identity-actions { display: flex; gap: 10px; margin-top: 10px}
-.secondary-btn {
-  padding: 8px 12px;
-  background: var(--hover);
-  border: 1px solid var(--line);
-  color: var(--ink);
-  border-radius: 6px;
-  font-size: 0.82rem;
-  cursor: pointer}
-.secondary-btn:hover { background: var(--hover)}
 
 .settings-footer {
   display: flex;
