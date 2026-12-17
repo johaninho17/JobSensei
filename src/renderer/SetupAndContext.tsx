@@ -11,6 +11,7 @@ import { messageOf } from "./app-shared";
 import { DocInline } from "./JobWorkspace";
 import { PageHead } from "./BentoPrimitives";
 import { useUiState } from "./ui-state";
+import { DropArea } from "./DropArea";
 
 type OnboardingStep = "profile" | "resume" | "agy" | "better";
 const ONBOARDING_STEPS: Array<{ id: OnboardingStep; label: string }> = [
@@ -303,28 +304,17 @@ type ContextView = "setup" | "sources" | "notes" | "resumes" | "jobs" | "stories
  */
 export function ContextAdder({ onAdd, onReveal }: { onAdd: (kind: "structured" | "broad", paths?: string[]) => void; onReveal: () => void }) {
   const [kind, setKind] = useState<"structured" | "broad">("structured");
-  const [over, setOver] = useState(false);
   const help = { structured: "Work records: projects, results, performance reviews, a list of what you did at each job. The strongest evidence.", broad: "Notes and other documents: old cover letters, LinkedIn posts, project write-ups. Used for background and voice." } as const;
-  return <div className={`context-add${over ? " is-over" : ""}`}
-    onDragOver={(event) => { if (event.dataTransfer.types.includes("Files")) { event.preventDefault(); setOver(true); } }}
-    onDragLeave={() => setOver(false)}
-    onDrop={(event) => {
-      event.preventDefault();
-      setOver(false);
-      const paths = [...event.dataTransfer.files].map((file) => window.sensei.files.pathForFile(file)).filter(Boolean);
-      if (paths.length) onAdd(kind, paths);
-    }}>
+  return <DropArea label="Add career files" className="context-add" types="Word, PDF, Markdown or text"
+    hint="Copies are added and checked for Agy; your originals stay where they are."
+    onFiles={(paths) => onAdd(kind, paths)} onChoose={() => onAdd(kind)}>
     {/* The Recruiter Edition has one kind of candidate file: every file counts as evidence (recruiter plan R4). */}
     {!FEATURES.candidates && <div className="segmented" role="group" aria-label="Kind of file">
       <button aria-pressed={kind === "structured"} onClick={() => setKind("structured")}>Work records</button>
       <button aria-pressed={kind === "broad"} onClick={() => setKind("broad")}>Notes and documents</button>
     </div>}
     <p>{FEATURES.candidates ? "Older resumes, a LinkedIn export, notes, work samples: anything the candidate gave you. Every file counts as their evidence." : help[kind]}</p>
-    <div className="context-add-actions">
-      <button className="btn-primary" onClick={() => onAdd(kind)}>Add files</button>
-      <span className="muted">or drop files here (Word, PDF, Markdown, text). Copies are added and checked for Agy; your originals stay where they are.</span>
-    </div>
-  </div>;
+  </DropArea>;
 }
 
 export function ContextHome({ notice, setup, sources, notes, resumes, jobFiles, startView, onOpen }: { notice: React.ReactNode; /** Setup as the Profile page's first tab (U78: Setup and Career context are one page). */ setup?: React.ReactNode; /** A tab to switch to when another page asks (Setup in the sidebar). */ startView?: "setup" | null; sources: React.ReactNode; notes: React.ReactNode; resumes: React.ReactNode; jobFiles: React.ReactNode; onOpen: (path: string) => void }) {

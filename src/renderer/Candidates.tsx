@@ -12,6 +12,7 @@ import { ReportsView } from "./Reports";
 import { daysAgo, reportText, shortlistText, type Proposal, type ReportRow } from "../shared/recruiter-insight";
 import { PageHead } from "./BentoPrimitives";
 import { leaveRequest, OPEN_JOB_REQUEST, readSaved, useUiState } from "./ui-state";
+import { DropArea } from "./DropArea";
 
 const message = (caught: unknown) => (caught instanceof Error ? caught.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") : "Something went wrong.");
 
@@ -46,19 +47,9 @@ function AddCandidateForm({ autoFocus = false, onCancel }: { autoFocus?: boolean
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [over, setOver] = useState<"resume" | "files" | null>(null);
   const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
-  const dropped = (event: React.DragEvent) => [...event.dataTransfer.files].map((file) => window.sensei.files.pathForFile(file)).filter(Boolean);
-  const dropZone = (kind: "resume" | "files") => ({
-    onDragOver: (event: React.DragEvent) => { event.preventDefault(); event.stopPropagation(); setOver(kind); },
-    onDragLeave: () => setOver(null),
-    onDrop: (event: React.DragEvent) => {
-      event.preventDefault(); event.stopPropagation(); setOver(null);
-      const paths = dropped(event);
-      if (kind === "resume") { if (paths[0]) setResume(paths[0]); if (paths.length > 1) setFiles((current) => [...new Set([...current, ...paths.slice(1)])]); }
-      else setFiles((current) => [...new Set([...current, ...paths])]);
-    },
-  });
+  const addResume = (paths: string[]) => { if (paths[0]) setResume(paths[0]); if (paths.length > 1) setFiles((current) => [...new Set([...current, ...paths.slice(1)])]); };
+  const addFiles = (paths: string[]) => setFiles((current) => [...new Set([...current, ...paths])]);
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!name.trim()) return;
@@ -68,16 +59,16 @@ function AddCandidateForm({ autoFocus = false, onCancel }: { autoFocus?: boolean
   }
   return <form className="candidate-add candidate-intake" onSubmit={(event) => void submit(event)}>
     <label><span>Candidate's full name</span><input value={name} onChange={(event) => setName(event.target.value)} autoFocus={autoFocus} maxLength={120} placeholder="Alex Morgan" /></label>
-    <div className={`intake-drop${over === "resume" ? " is-over" : ""}`} {...dropZone("resume")}>
-      <span className="intake-label">Base resume <small>Word or Markdown; its layout is kept for every tailored resume</small></span>
-      {resume ? <span className="intake-file">{fileName(resume)} <button type="button" className="btn-link" onClick={() => setResume(null)}>Remove</button></span>
-        : <span className="intake-actions"><button type="button" className="btn-quiet" onClick={() => void window.sensei.candidates.chooseFiles("resume").then((paths) => { if (paths[0]) setResume(paths[0]); })}>Choose resume</button><small>or drop it here</small></span>}
-    </div>
-    <div className={`intake-drop${over === "files" ? " is-over" : ""}`} {...dropZone("files")}>
-      <span className="intake-label">Other files <small>optional: older resumes, LinkedIn export, notes, work samples</small></span>
+    <DropArea label="Base resume" className="intake-drop" types="Word or Markdown" chooseLabel="Choose resume"
+      onFiles={addResume} onChoose={() => void window.sensei.candidates.chooseFiles("resume").then(addResume)}>
+      <span className="intake-label">Base resume <small>its layout is kept for every tailored resume</small></span>
+      {resume && <span className="intake-file">{fileName(resume)} <button type="button" className="btn-link" onClick={() => setResume(null)}>Remove</button></span>}
+    </DropArea>
+    <DropArea label="Other files" className="intake-drop" types="Older resumes, LinkedIn export, notes, work samples"
+      onFiles={addFiles} onChoose={() => void window.sensei.candidates.chooseFiles("files").then(addFiles)}>
+      <span className="intake-label">Other files <small>optional</small></span>
       {files.length > 0 && <ul className="intake-files">{files.map((path) => <li key={path}>{fileName(path)} <button type="button" className="btn-link" onClick={() => setFiles((current) => current.filter((value) => value !== path))}>Remove</button></li>)}</ul>}
-      <span className="intake-actions"><button type="button" className="btn-quiet" onClick={() => void window.sensei.candidates.chooseFiles("files").then((paths) => setFiles((current) => [...new Set([...current, ...paths])]))}>Add files</button><small>or drop them here</small></span>
-    </div>
+    </DropArea>
     <label><span>Recruiter notes <small>optional: what you learned from the candidate, one fact per line</small></span><textarea rows={3} value={notes} onChange={(event) => setNotes(event.target.value)} maxLength={50_000} placeholder={"- At Northstar Labs, ran onboarding calls for new accounts.\n- Uses Excel for weekly reporting."} /></label>
     <div className="onboarding-actions">
       <button className="btn-primary" type="submit" disabled={!name.trim() || busy}>{busy ? "Adding…" : "Add candidate"}</button>

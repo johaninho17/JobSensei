@@ -11,6 +11,10 @@
 //   tab <name>              a job tab or document: Overview, Interview, Files, Posting, Resume, Cover letter, Evaluation
 //   click <name>            click the button or link with this accessible name
 //   read [selector]         print the visible text of the page (or of the selector), up to 3,000 characters
+//   summary <label>         open a <details> menu by its summary label or text, e.g. "summary PDFs"
+//   key <key>               press a key, e.g. "key Escape"
+//   click-at <x> <y>        click a point in the window (an empty spot, to close menus)
+//   open-menus              list the menus and popovers that are open
 //   shot <name>             screenshot to <out>/<name>.png
 import { cp, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -76,6 +80,17 @@ try {
     },
     click: async (name) => { await page.getByRole("button", { name }).or(page.getByRole("link", { name })).first().click(); await settle(); },
     read: async (selector) => { const text = await page.locator(selector || "main, .app-main, body").first().innerText(); console.log(text.replace(/\n{3,}/g, "\n\n").slice(0, 3000).replace(/^/gm, "  | ")); },
+    // Menus (#531): open a <details> menu by its summary's label or text, press a key, click a point, list what is open.
+    summary: async (name) => { await page.locator(`summary[aria-label^="${name}"], summary:has-text("${name}")`).first().click(); await settle(300); },
+    key: async (key) => { await page.keyboard.press(key); await settle(300); },
+    "click-at": async (xy) => { const [x, y] = xy.split(/\s+/).map(Number); await page.mouse.click(x, y); await settle(300); },
+    "open-menus": async () => {
+      const open = await page.evaluate(() => [
+        ...[...document.querySelectorAll("details[open]")].filter((d) => [...d.children].some((c) => c.matches(".menu, .info-tip-body"))).map((d) => d.querySelector("summary")?.getAttribute("aria-label") || d.querySelector("summary")?.textContent?.trim() || "details"),
+        ...[...document.querySelectorAll('[aria-haspopup="menu"][aria-expanded="true"]')].map((b) => b.getAttribute("aria-label") || b.textContent?.trim() || "menu"),
+      ]);
+      console.log(`  open menus: ${open.length ? open.join(" | ") : "none"}`);
+    },
     shot: async (name) => { const path = join(out, `${name || "shot"}.png`); await page.screenshot({ path }); console.log(`  saved ${path}`); },
   };
 

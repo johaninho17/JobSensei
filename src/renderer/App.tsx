@@ -42,6 +42,7 @@ import { DocumentView } from "./Documents";
 import { DocInline, JobWorkspaceDashboard } from "./JobWorkspace";
 import { INTERVIEWS_VIEW_KEY, InterviewsHome } from "./InterviewsHome";
 import { leaveRequest, OPEN_JOB_REQUEST, readSaved, takeRequest, useScrollMemory, writeSaved, writeSession } from "./ui-state";
+import { useDismiss } from "./menu-dismiss";
 import { MockInterviewView } from "./MockInterviewView";
 import { readSideBySide, setSideBySide } from "./side-by-side";
 import { UNNAMED_CLIENT } from "../shared/posting-company";
@@ -1416,13 +1417,8 @@ function TopbarMenu({ theme, onToggleTheme, onRescan, notificationsOn, onToggleN
     ...(onRescan ? [{ label: "Rescan workspace", run: onRescan }] : []),
     // Settings and the sidebar toggle are one click away already (sidebar, top-left button): said once (#242).
   ];
-  useEffect(() => {
-    if (!open) return;
-    rootRef.current?.querySelector<HTMLButtonElement>("[role=menuitem]")?.focus();
-    const close = (event: globalThis.MouseEvent) => { if (!rootRef.current?.contains(event.target as Node)) setOpen(false); };
-    window.addEventListener("mousedown", close);
-    return () => window.removeEventListener("mousedown", close);
-  }, [open]);
+  useEffect(() => { if (open) rootRef.current?.querySelector<HTMLButtonElement>("[role=menuitem]")?.focus(); }, [open]);
+  useDismiss(rootRef, open, () => setOpen(false));
   function onKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
     if (event.key === "Escape") { event.preventDefault(); setOpen(false); triggerRef.current?.focus(); return; }
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;

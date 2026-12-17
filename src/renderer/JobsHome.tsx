@@ -12,6 +12,7 @@ import { CompanyStrip, JobFilters, SavedViews, storeJobViews, storedJobViews } f
 import { FitRing, PageHead } from "./BentoPrimitives";
 import { GROUPINGS, NO_FACETS, countWithin, facetChips, jobDotOf, settingsSortKey, groupJobs, matchesFacets, type Grouping, type JobFacets, type JobView } from "../shared/job-organize";
 import { FitBadge, type JobWorkspaceTab, type QueueJob, displayJobName, formatJobDate, messageOf, plural, saveFavoriteJobIds, storedFavoriteJobIds } from "./app-shared";
+import { useDismiss } from "./menu-dismiss";
 
 // CSV columns follow the edition: no interview column where interviews are left out.
 export const CSV_COLUMNS = { interviews: FEATURES.interviews };
@@ -409,12 +410,11 @@ type JobMenuHandlers = { onOpen: () => void; onOpenEvaluation: () => void; onOpe
 /** The job actions menu, shared by the ⋯ button and right-click. Arrow keys move, Escape closes. */
 function JobMenu({ job, at, handlers, onClose }: { job: JobFolderSummary; at: { x: number; y: number }; handlers: JobMenuHandlers; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
+  useDismiss(ref, true, onClose);
   useEffect(() => {
     ref.current?.querySelector<HTMLButtonElement>("button")?.focus();
-    const close = (event: globalThis.MouseEvent) => { if (!ref.current?.contains(event.target as Node)) onClose(); };
-    window.addEventListener("mousedown", close);
     window.addEventListener("blur", onClose);
-    return () => { window.removeEventListener("mousedown", close); window.removeEventListener("blur", onClose); };
+    return () => window.removeEventListener("blur", onClose);
   }, []);
   const run = (action: () => void) => { onClose(); action(); };
   // Keep the whole menu on screen: measure it, then shift it up if it would run past the bottom.

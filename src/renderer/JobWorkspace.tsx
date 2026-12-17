@@ -533,7 +533,8 @@ function DebriefPanel({ job, closed, onUpdateTracker, onInsertPrompt }: { job: J
  * read-only and scrolls on its own. A window too narrow for two readable columns shows the document alone and says so.
  */
 function WithPosting({ on, postingPath, children }: { on: boolean; postingPath: string | null; children: React.ReactNode }) {
-  if (!on || !postingPath) return <>{children}</>;
+  // Alone, the document sits in the middle of the page, not against its left edge (#533).
+  if (!on || !postingPath) return <div className="doc-alone">{children}</div>;
   return <>
     <p className="doc-split-narrow muted">The posting shows beside the document when the window is wider.</p>
     <div className="doc-split">
