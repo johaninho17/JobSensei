@@ -6,13 +6,13 @@ import { focusLocation, locationLine, workModeOf } from "../shared/posting-field
 import { normalPayText } from "../shared/pay";
 import { useEffect, useMemo, useState } from "react";
 import {
-  DEFAULT_JOB_SEARCH_SETTINGS, SEARCH_BOARDS, SEARCH_LEVELS, SKIPPED_BOARDS, WORK_SETUPS, DEFAULT_RANKING, effectiveFit, rankInbox, searchProgressText, shortDay, type RankingWeights,
-  type InboxItem, type JobSearchSettings, type JobSearchState, type ScheduleInfo, type SearchRun, type SearchStatus, type WatchedSuggestion, areasFor, searchLooksFor } from "../shared/job-search";
+  DEFAULT_JOB_SEARCH_SETTINGS, SEARCH_BOARDS, SEARCH_LEVELS, SKIPPED_BOARDS, WORK_SETUPS, DEFAULT_RANKING, QUIET_DAYS, effectiveFit, rankInbox, searchProgressText, shortDay, type RankingWeights,
+  type InboxItem, type JobSearchSettings, type JobSearchState, type ScheduleInfo, type SearchRun, type SearchStatus, type WatchedSuggestion, areasFor, quietCompanies, repeatsAgyFailure, searchLooksFor } from "../shared/job-search";
 import { SubTabs } from "./SubTabs";
 import { oneOf, useUiState } from "./ui-state";
 import { Section } from "./Section";
 import { draftFound, foundError, foundRowId, saveFound } from "./found-actions";
-import { boardName, boardRef } from "../shared/boards";
+import { boardKey, boardName, boardRef } from "../shared/boards";
 
 type Tab = "matches" | "drafting" | "saved" | "dismissed" | "settings" | "runs";
 type Sort = "fit" | "newest" | "company";
@@ -40,17 +40,18 @@ export function LeftOutBreakdown({ run }: { run: Pick<SearchRun, "leftOut" | "le
   </details>;
 }
 
-/** Why a finished run added nothing (or what it left out), in plain words. */
-export function runSummary(run: SearchRun): string {
+/** Why a finished run added nothing (or what it left out), in plain words. An Agy failure repeated from the run before is named once (#552). */
+export function runSummary(run: SearchRun, runs: SearchRun[] = []): string {
   const left = Object.entries(run.leftOut).sort((a, b) => b[1] - a[1]).map(([reason, count]) => `${count} ${reason}`).join(", ");
-  if (run.status === "failed") return `The search didn't finish: ${run.error ?? "unknown error"}`;
+  const repeat = repeatsAgyFailure(run, runs);
+  if (run.status === "failed") return repeat ? "The search didn't finish again, for the same reason as the last one." : `The search didn't finish: ${run.error ?? "unknown error"}`;
   const head = `${run.added} new match${run.added === 1 ? "" : "es"} from ${run.found} link${run.found === 1 ? "" : "s"}`;
   const notes = [
     run.rated ? `${run.rated} rated by Agy` : "",
     run.companies ? `${run.companies} compan${run.companies === 1 ? "y" : "ies"} found by Agy` : "",
     run.replaced ? `${run.replaced} dead link${run.replaced === 1 ? "" : "s"} swapped for the live posting` : "",
     left ? `left out: ${left}` : "",
-    run.error ? `Agy: ${run.error}` : "",
+    run.error ? repeat ? "Agy's search didn't finish again" : `Agy: ${run.error}` : "",
   ].filter(Boolean).join("; ");
   return `${head}${notes ? ` (${notes})` : ""}.`;
 }
@@ -232,7 +233,7 @@ export function JobSearchView({ ranking = DEFAULT_RANKING, status, focusId, onQu
   return <section className="jobs-home job-search">
     <PageHead title="Job Search"
       status={<>{running ? <strong role="status">{searchProgressText(status)} You can leave this page.</strong>
-        : lastRun && lastRun.status !== "running" ? <span title={runSummary(lastRun)}>{`Last ${lastRun.source === "watched" ? "check" : "search"} ${new Date(lastRun.startedAt).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}: ${lastRun.status === "failed" ? "didn't finish" : `${lastRun.added} new`}`}</span> : null}
+        : lastRun && lastRun.status !== "running" ? <span title={runSummary(lastRun, state?.runs)}>{`Last ${lastRun.source === "watched" ? "check" : "search"} ${new Date(lastRun.startedAt).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}: ${lastRun.status === "failed" ? "didn't finish" : `${lastRun.added} new`}`}</span> : null}
         {settings && <ScheduleStatus settings={settings} onTurnOn={() => void turnOnSchedule()} />}</>}
       tip={<><p>Agy searches the job boards with your settings; the app opens every link, drops closed and old postings, and rates each one against your files.</p><p>A search uses one Agy run; checking watched companies and rating postings use none.</p></>}
       action={<>
@@ -269,7 +270,7 @@ export function JobSearchView({ ranking = DEFAULT_RANKING, status, focusId, onQu
       {/* No matches: say what the search looks for, next to the header's Run now (U191); with no titles, where to add them. */}
       {!live.length ? running ? <p className="empty-line">Searching… matches appear here as each posting is checked.</p>
         : <p className="empty-line">
-          {settings && searchLooksFor(settings) ? <>{searchLooksFor(settings)}{lastRun && lastRun.status !== "running" ? ` Last search: ${runSummary(lastRun)}` : ""}
+          {settings && searchLooksFor(settings) ? <>{searchLooksFor(settings)}{lastRun && lastRun.status !== "running" ? ` Last search: ${runSummary(lastRun, state?.runs)}` : ""}
             <button className="btn-link" onClick={() => setTab("settings")}>Edit search</button></>
           : <>No search set up yet. <button className="btn-quiet" onClick={() => setTab("settings")}>Add job titles</button></>}
         </p> : <>
@@ -284,13 +285,13 @@ export function JobSearchView({ ranking = DEFAULT_RANKING, status, focusId, onQu
       {(() => { const list = tab === "drafting" ? drafting : tab === "saved" ? savedItems : dismissedItems; return list.length ? <ul className="find-list">{list.map(renderItem)}</ul> : <p className="muted">Nothing here yet.</p>; })()}
     </div>}
 
-    {tab === "settings" && settings && <SearchSettingsForm settings={settings} onSaved={(next) => { setSettings(next); onToast("Search settings saved."); }} />}
+    {tab === "settings" && settings && <SearchSettingsForm settings={settings} items={state?.items ?? []} onSaved={(next) => { setSettings(next); onToast("Search settings saved."); }} />}
 
     {tab === "runs" && <div role="tabpanel" aria-labelledby="job-search-tab-runs">
       {!state?.runs.length ? <p className="muted">No searches yet.</p> : <ul className="find-runs">
         {[...state.runs].reverse().map((run) => <li key={run.id}>
           <strong>{new Date(run.startedAt).toLocaleString()}</strong>{run.scheduled && " · scheduled"}{run.status === "running" && " · running"}
-          <span className="muted"> · {run.source === "watched" ? "watched companies" : "Agy search + watched companies"}: {runSummary(run)}</span>
+          <span className="muted"> · {run.source === "watched" ? "watched companies" : "Agy search + watched companies"}: {runSummary(run, state.runs)}</span>
           <LeftOutBreakdown run={run} />
         </li>)}
       </ul>}
@@ -301,7 +302,7 @@ export function JobSearchView({ ranking = DEFAULT_RANKING, status, focusId, onQu
 const listText = (values: string[]) => values.join(", ");
 const parseList = (text: string) => text.split(/[,;\n]/).map((value) => value.trim()).filter(Boolean);
 
-function SearchSettingsForm({ settings, onSaved }: { settings: JobSearchSettings; onSaved: (settings: JobSearchSettings) => void }) {
+function SearchSettingsForm({ settings, items, onSaved }: { settings: JobSearchSettings; items: InboxItem[]; onSaved: (settings: JobSearchSettings) => void }) {
   const [draft, setDraft] = useState(settings);
   const [lists, setLists] = useState(() => ({
     titles: listText(settings.titles), locations: listText(settings.locations), includeKeywords: listText(settings.includeKeywords),
@@ -325,6 +326,19 @@ function SearchSettingsForm({ settings, onSaved }: { settings: JobSearchSettings
       setError(reason instanceof Error ? reason.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : String(reason));
     } finally { setSaving(false); }
   }
+  // Quiet companies are removed and saved in one click (#552), from the saved list and the draft alike.
+  async function removeQuiet(quiet: JobSearchSettings["watched"]) {
+    const gone = new Set(quiet.map((company) => boardKey(company)));
+    const keep = (list: JobSearchSettings["watched"]) => list.filter((company) => !gone.has(boardKey(company)));
+    setError("");
+    try {
+      const next = await window.sensei.jobSearch.saveSettings({ ...settings, watched: keep(settings.watched) });
+      setDraft((current) => ({ ...current, watched: keep(current.watched) }));
+      onSaved(next);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : String(reason));
+    }
+  }
   const text = (key: keyof typeof lists, label: string, hint: string) => <label className="search-field"><span>{label}</span>
     <input value={lists[key]} onChange={(event) => setLists((current) => ({ ...current, [key]: event.target.value }))} placeholder={hint} /></label>;
   return <form className="search-settings" role="tabpanel" aria-labelledby="job-search-tab-settings" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
@@ -347,7 +361,7 @@ function SearchSettingsForm({ settings, onSaved }: { settings: JobSearchSettings
       {text("skipSites", "Never use these sites", "Domains to skip")}
       <p className="muted">Always skipped: {SKIPPED_BOARDS.map((board) => `${board.name} (${board.reason})`).join("; ")}.</p>
     </Section>
-    <WatchedCompanies watched={draft.watched} onChange={(watched) => set("watched", watched)} autoWatch={draft.autoWatch} onAutoWatch={(value) => set("autoWatch", value)} watchFound={draft.watchFoundCompanies} onWatchFound={(value) => set("watchFoundCompanies", value)} />
+    <WatchedCompanies watched={draft.watched} items={items} onRemoveQuiet={(quiet) => void removeQuiet(quiet)} onChange={(watched) => set("watched", watched)} autoWatch={draft.autoWatch} onAutoWatch={(value) => set("autoWatch", value)} watchFound={draft.watchFoundCompanies} onWatchFound={(value) => set("watchFoundCompanies", value)} />
     <ScheduleFields schedule={draft.schedule} onChange={(schedule) => set("schedule", schedule)} />
     <Section id="search-ratings" title="Ratings and drafts" defaultOpen={false} note={"Your bar, automatic drafts, and how much each search does."}>
       <label className="search-field"><span>Your bar (quick fit, 1–5)</span><input type="number" min={1} max={5} step={0.1} value={draft.minFit} onChange={(event) => set("minFit", Number(event.target.value) || 3)} /></label>
@@ -369,7 +383,7 @@ function SearchSettingsForm({ settings, onSaved }: { settings: JobSearchSettings
 const SOURCE_LABEL: Record<JobSearchSettings["watched"][number]["source"], string> = { user: "added by you", jobs: "from your jobs", search: "found by search" };
 
 /** Companies checked on every run through their public boards, free and without Agy. */
-function WatchedCompanies({ watched, onChange, autoWatch, onAutoWatch, watchFound, onWatchFound }: { watched: JobSearchSettings["watched"]; onChange: (watched: JobSearchSettings["watched"]) => void; autoWatch: boolean; onAutoWatch: (value: boolean) => void; watchFound: boolean; onWatchFound: (value: boolean) => void }) {
+function WatchedCompanies({ watched, items, onRemoveQuiet, onChange, autoWatch, onAutoWatch, watchFound, onWatchFound }: { watched: JobSearchSettings["watched"]; items: InboxItem[]; onRemoveQuiet: (quiet: JobSearchSettings["watched"]) => void; onChange: (watched: JobSearchSettings["watched"]) => void; autoWatch: boolean; onAutoWatch: (value: boolean) => void; watchFound: boolean; onWatchFound: (value: boolean) => void }) {
   const [link, setLink] = useUiState("search:watch-link", "");
   const [problem, setProblem] = useState("");
   const [filter, setFilter] = useUiState("search:watch-filter", "");
@@ -379,20 +393,24 @@ function WatchedCompanies({ watched, onChange, autoWatch, onAutoWatch, watchFoun
     setProblem("");
     const ref = boardRef(link);
     if (!ref) { setProblem("Use a company's jobs link on Ashby, Greenhouse, Lever, BambooHR, Breezy, Personio, or Rippling, such as jobs.lever.co/acme."); return; }
-    if (!has(ref.board, ref.slug)) onChange([...watched, { ...ref, name: ref.slug, source: "user" }]);
+    if (!has(ref.board, ref.slug)) onChange([...watched, { ...ref, name: ref.slug, source: "user", addedAt: null }]);
     setLink("");
   }
   const counts = (["user", "jobs", "search"] as const).map((source) => [source, watched.filter((company) => company.source === source).length] as const).filter(([, count]) => count > 0);
+  const quiet = useMemo(() => quietCompanies(watched, items), [watched, items]);
+  const quietKeys = new Set(quiet.map((company) => boardKey(company)));
   const shown = watched.filter((company) => !filter.trim() || `${company.name} ${company.slug}`.toLowerCase().includes(filter.trim().toLowerCase()));
   const fresh = (suggestions ?? []).filter((item) => !has(item.board, item.slug));
   return <Section id="search-watched" title="Watched companies" defaultOpen={false} count={watched.length || null}>
     <label className="search-check"><input type="checkbox" checked={autoWatch} onChange={(event) => onAutoWatch(event.target.checked)} />Watch the companies of jobs I add</label>
     <label className="search-check"><input type="checkbox" checked={watchFound} onChange={(event) => onWatchFound(event.target.checked)} />Watch companies Agy finds hiring for my titles</label>
+    {quiet.length > 0 && <p className="watched-quiet">{quiet.length} watched compan{quiet.length === 1 ? "y has" : "ies have"} had no match in {QUIET_DAYS} days (marked Quiet).{" "}
+      <button type="button" className="btn-quiet" onClick={() => onRemoveQuiet(quiet)}>Remove {quiet.length} quiet</button></p>}
     {watched.length > 0 && <details className="watched-details" open={watched.length <= 12}>
       <summary>{watched.length} watched{counts.length ? ` (${counts.map(([source, count]) => `${count} ${SOURCE_LABEL[source]}`).join(", ")})` : ""}</summary>
       {watched.length > 12 && <input className="watched-filter" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Find a company" aria-label="Find a watched company" />}
       <ul className="watched-list">{shown.map((company) => <li key={`${company.board}:${company.slug}`}>
-        <span>{company.name || company.slug} <span className="muted">· {boardName(company.board)} · {SOURCE_LABEL[company.source]}</span></span>
+        <span>{company.name || company.slug} <span className="muted">· {boardName(company.board)} · {SOURCE_LABEL[company.source]}</span>{quietKeys.has(boardKey(company)) && <> <span className="find-tag">Quiet</span></>}</span>
         <button type="button" className="btn-link" onClick={() => onChange(watched.filter((candidate) => candidate !== company))}>Remove</button>
       </li>)}</ul>
     </details>}
@@ -404,9 +422,9 @@ function WatchedCompanies({ watched, onChange, autoWatch, onAutoWatch, watchFoun
     {suggestions === null ? <button type="button" className="btn-link" onClick={() => void window.sensei.jobSearch.suggestWatched().then(setSuggestions).catch(() => setSuggestions([]))}>Suggest companies from your jobs</button>
       : !fresh.length ? <p className="muted">No more companies from your jobs use a board the app reads directly.</p>
         : <div className="watched-suggestions"><span className="muted">From your jobs:</span>
-          <button type="button" className="btn-quiet" onClick={() => onChange([...watched, ...fresh.map((item) => ({ board: item.board, slug: item.slug, name: item.name, source: "jobs" as const }))])}>Watch all {fresh.length}</button>
+          <button type="button" className="btn-quiet" onClick={() => onChange([...watched, ...fresh.map((item) => ({ board: item.board, slug: item.slug, name: item.name, source: "jobs" as const, addedAt: null }))])}>Watch all {fresh.length}</button>
           {fresh.slice(0, 24).map((item) =>
-          <button type="button" key={`${item.board}:${item.slug}`} className="btn-quiet" title={`${item.jobs} job${item.jobs === 1 ? "" : "s"}${item.interviewed ? ", reached an interview" : ""}`} onClick={() => onChange([...watched, { board: item.board, slug: item.slug, name: item.name, source: "jobs" }])}>+ {item.name}{item.interviewed ? " ★" : ""}</button>)}</div>}
+          <button type="button" key={`${item.board}:${item.slug}`} className="btn-quiet" title={`${item.jobs} job${item.jobs === 1 ? "" : "s"}${item.interviewed ? ", reached an interview" : ""}`} onClick={() => onChange([...watched, { board: item.board, slug: item.slug, name: item.name, source: "jobs", addedAt: null }])}>+ {item.name}{item.interviewed ? " ★" : ""}</button>)}</div>}
   </Section>;
 }
 
