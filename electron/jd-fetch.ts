@@ -10,6 +10,7 @@ import { parseJobDescriptionMetadata } from "./job-description";
 import { cleanPosting, postingUrl, splitPageTitle, titleJobSite } from "./posting-clean";
 import { agencyName, companyForJobId, isJobSiteName, jobSiteOf, withCompanyLine } from "../src/shared/posting-company";
 import { appFetch } from "./app-fetch";
+import { sectionKind } from "./posting-record";
 import { bambooPosting, personioJobs } from "./ats-feeds";
 
 /** Fetched postings are staged here until the job is accepted and a job folder exists. */
@@ -47,6 +48,19 @@ export function decodeEntities(text: string): string {
   });
 }
 
+/**
+ * A list item whose whole text is one short bold phrase naming a known section ("Qualifications",
+ * "What You'll Do") is that section's heading, not a bullet (#421). Bold bullets that are content
+ * ("Paid parental leave", "Own the schedule.") stay bullets: they end in a sentence mark or name no section.
+ */
+const BOLD_ITEM = /<li\b[^>]*>\s*(?:<(?:p|span|div)\b[^>]*>\s*)*<(strong|b)\b[^>]*>([^<]{1,80})<\/\1>\s*(?:<\/(?:p|span|div)>\s*)*(?=<\/li>|<[uo]l\b)/gi;
+function boldItemHeading(html: string): string | null {
+  const text = decodeEntities(html).replace(/\s+/g, " ").trim();
+  const words = text.replace(/:$/, "").split(" ");
+  if (!text || words.length > 6 || /[.!?;]/.test(text.replace(/:$/, ""))) return null;
+  return sectionKind(text) === "other" ? null : text;
+}
+
 /** Converts posting HTML into readable Markdown-ish text. */
 export function htmlToText(html: string): string {
   return decodeEntities(html
@@ -57,6 +71,10 @@ export function htmlToText(html: string): string {
     .replace(/<h[1-3][^>]*>/gi, "\n\n## ")
     .replace(/<h[4-6][^>]*>/gi, "\n\n### ")
     .replace(/<\/h[1-6]>/gi, "\n\n")
+    .replace(BOLD_ITEM, (item, _tag: string, inner: string) => {
+      const heading = boldItemHeading(inner);
+      return heading ? `\n\n**${heading}**\n\n` : item;
+    })
     .replace(/<li[^>]*>/gi, "\n- ")
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<\/(p|div|section|article|ul|ol|li|tr)>/gi, "\n")

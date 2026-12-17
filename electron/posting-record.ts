@@ -27,7 +27,7 @@ const COMPANY = /^(?:about (?!the (?:role|job|position)|this (?:role|job|positio
 const ROLE = /\b(?:about the (?:role|job|position|team)|about this (?:role|job|position)|the opportunity|role overview|position (?:overview|summary)|job (?:summary|description|overview)|overview|summary|the role)\b|^description$/i;
 
 /** The kind of section a heading opens, read by meaning (`headingMeaning`: "You'll" and "You will" alike). */
-function kindOf(raw: string): SectionKind {
+export function sectionKind(raw: string): SectionKind {
   const heading = headingMeaning(raw);
   if (LEGAL.test(heading)) return "legal";
   if (PREFERRED.test(heading)) return "preferred";
@@ -64,7 +64,7 @@ function sections(body: string): Section[] {
     const labelValue = !/^#/.test(line) && /^(?:\*\*)?[^:*]{2,40}(?:\*\*)?:(?:\*\*)?\s*[^*\s]/.test(line);
     if (isHeadingLike(raw) && !labelValue && !/^#\s/.test(line)) {
       const heading = sectionHeadingText(raw);
-      let kind = kindOf(heading);
+      let kind = sectionKind(heading);
       const last = out.at(-1)!;
       if (kind === "other" && isGroupHeading(raw)) {
         if (!group && last.heading && !last.items.length && !last.prose.length && GROUPS.has(last.kind)) group = last.kind;
@@ -88,7 +88,7 @@ const JUNK_LINE = /^(?:log ?in|sign ?in|sign ?up|apply(?: now| for this job| her
 const JUNK_HEADING = /^(?:similar jobs|more jobs|other jobs|related jobs|jobs you may like|create a job alert|job alerts?|people also viewed|recommended jobs)$/i;
 /** A short line naming a section in a plain paste: "Tech stack", "About the team", "Equity". */
 const titleLike = (text: string) => text.length <= 48 && /^[A-Z]/.test(text) && !/[.!?,;]$/.test(text)
-  && (text.split(/\s+/).length <= 4 || (text.split(/\s+/).length <= 8 && kindOf(text) !== "other"));
+  && (text.split(/\s+/).length <= 4 || (text.split(/\s+/).length <= 8 && sectionKind(text) !== "other"));
 /** "Relocation: No · Travel: one onsite": a short label and value on one line. */
 const LABEL_VALUE = /^(?:\*\*)?([A-Z][^:*]{1,30}?)(?:\*\*)?\s*:(?:\*\*)?\s+(\S.{0,79})$/;
 /** A line the copy cut from somewhere else ("interview performance.)"): lower case, short, no sentence. */
@@ -122,7 +122,7 @@ export function readingSections(posting: string): PostingSection[] {
   // may look like a heading itself ("No equity included") unless it is the next label ("Tech stack" over its stack).
   const isLabel = (index: number, depth = 0): boolean => {
     const raw = lines[index]!;
-    if (depth > 20 || !isHeading(raw) || marked(raw) || /:$/.test(raw.trim()) || kindOf(headingText(raw)) !== "other") return false;
+    if (depth > 20 || !isHeading(raw) || marked(raw) || /:$/.test(raw.trim()) || sectionKind(headingText(raw)) !== "other") return false;
     const value = nextFilled(index);
     if (value >= lines.length || BULLET.test(lines[value]!) || JUNK_LINE.test(shown(lines[value]!)) || marked(lines[value]!) || lines[value]!.trim().length > 90) return false;
     if (isHeading(lines[value]!) && isLabel(value, depth + 1)) return false;
@@ -150,7 +150,7 @@ export function readingSections(posting: string): PostingSection[] {
     if (isHeading(raw)) {
       const heading = headingText(raw);
       if (JUNK_HEADING.test(heading)) { junk = true; continue; }
-      let kind = kindOf(heading);
+      let kind = sectionKind(heading);
       // "Solutions Engineer, Northstar" at the top repeats the job header.
       if (out.length === 1 && !out[0]!.blocks.length && title && heading.length >= 6 && (title.includes(heading.toLowerCase().replace(/\s+/g, " ")) || heading.toLowerCase().replace(/\s+/g, " ").startsWith(title))) continue;
       // "Equity" over "No equity included", then a blank or the next heading: a fact, not a section.
