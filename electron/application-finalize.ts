@@ -232,6 +232,10 @@ function materializeBundle(
       timeline: mapping.timeline === "current" || mapping.timeline === "transition" ? mapping.timeline : "prior" as const,
       evidenceIds: mapping.evidenceIds,
     }));
+  // The arc is drawn from the letter Agy wrote, so a letter too thin for one is a draft to fix, not a stopped run (#417).
+  if (letter && careerArc.length < 2) {
+    throw new Error(`${FIX_DRAFT} the cover letter's factual sentences cite ${careerArc.length ? "only one set of evidence" : "no evidence"}, so the app can't draw its career arc. Give at least two letter sentences evidence IDs from different routed rows that share none (one for earlier work, one for current work), and keep every other sentence as it is.`);
+  }
   const resumeName = publicResumeName(artifactPrefix, company);
   return {
     evaluationMarkdown: bundleEvaluationMarkdown(bundle),
