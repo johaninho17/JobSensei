@@ -2,7 +2,7 @@ import { chmod, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { QuestionAgent, answersInFirstSentence, buildQuestionPrompt, checkAnswers, headlessAgy, letterBody, parseAnswerReply, questionSets, type AgyRunner } from "../electron/question-agent";
+import { QuestionAgent, SEND_BACK, answerStyle, answersInFirstSentence, buildQuestionPrompt, checkAnswers, headlessAgy, letterBody, offTopicSentence, parseAnswerReply, questionSets, sharedLine, voiceAllowed, type AgyRunner } from "../electron/question-agent";
 import type { ApplicationQuestion } from "../electron/application-questions";
 import type { EvidenceSnapshot } from "../src/shared/schemas";
 
@@ -46,8 +46,9 @@ describe("background question answers", () => {
     expect(prompt).toContain("Northstar helps small clinics keep patient records clean.");
     expect(prompt).not.toContain("First Name");
     expect(prompt).toContain("I fix data problems for customers.");
-    expect(prompt).toContain("80–130 words");
-    expect(prompt).toContain("at most 100 words");
+    expect(prompt).toContain("q:1: Tell us about a customer outcome you delivered. What did you do?\n  Length: as short as the question needs (no minimum).");
+    expect(prompt).not.toMatch(/\d+[–-]\d+ words|at least \d+ words/);
+    expect(prompt).toContain("at most 100 words, and shorter when the question needs less");
     expect(prompt).toContain("at most 3 sentences, each under 25 words");
     expect(prompt).toMatch(/q:4: Who referred you\?\n.*\n  The candidate asked for this one/);
     expect(prompt).toMatch(/Never mention evidence, records, files/);
@@ -68,7 +69,7 @@ describe("background question answers", () => {
     expect(yourself!.issues[0]).toMatch(/write it yourself/);
     const [bad] = checkAnswers([QUESTIONS[0]!], [{ id: "q:1", decision: "answer", kind: "experience", reason: null, text: `${"word ".repeat(260)} I set up AWS and ServiceNow for them. I am excited to apply`, notes: [], evidenceIds: ["context:work:imports", "context:work:nope"], storyIds: ["S9"] }], context);
     const issues = bad!.issues.join(" | ");
-    expect(issues).toMatch(/words; the limit is about 130/);
+    expect(issues).not.toMatch(/words; the limit is/);
     expect(issues).toMatch(/sentence runs \d+ words/);
     expect(issues).toMatch(/Cites context:work:nope, S9/);
     expect(issues).toMatch(/AWS|ServiceNow/);
@@ -79,7 +80,7 @@ describe("background question answers", () => {
     expect(paddedIssues).toMatch(/filler \("successfully"\)/);
     expect(paddedIssues).toMatch(/Talks about your files \("The evidence"\)/i);
     expect(paddedIssues).toMatch(/States a result \("led to/);
-    const [goal] = checkAnswers([QUESTIONS[2]!], [{ id: "q:3", decision: "answer", kind: "motivation", reason: null, text: "I want my work to help clinics reduce errors. I wrote SQL reports for a support team.", notes: [], evidenceIds: ["context:work:sql"], storyIds: [] }], context);
+    const [goal] = checkAnswers([QUESTIONS[2]!], [{ id: "q:3", decision: "answer", kind: "motivation", reason: null, text: "I want my work to help clinics reduce errors. I would bring the SQL reports I write for support teams.", notes: [], evidenceIds: ["context:work:sql"], storyIds: [] }], context);
     expect(goal!.issues).toEqual([]);
     const [skipped] = checkAnswers([{ ...QUESTIONS[2]!, force: true }], [{ id: "q:3", decision: "skip", kind: "motivation", reason: "Nothing real connects to this mission.", text: null, notes: [], evidenceIds: [], storyIds: [] }], context);
     expect(skipped).toMatchObject({ decision: "skip", text: null, reason: "Nothing real connects to this mission." });
@@ -150,7 +151,7 @@ describe("answers that answer the question", () => {
   const support = { evidenceIds: new Set(["context:work:a"]), stories: [story("S1"), story("S2")], snapshot: null, postingTerms: ["Kubernetes", "Postgres", "Datadog"] };
 
   it("puts the candidate's answer structure in the prompt", () => {
-    const prompt = buildQuestionPrompt({ company: "Harbor Cloud", title: "Support Engineer", questions: [q("q:1", "How do you handle an escalation?")], evidenceRows: [], styleRules: [], stories: [], phrases: ["\"get the customer unblocked first\""], structure: ["Point first, then one example."] });
+    const prompt = buildQuestionPrompt({ company: "Harbor Cloud", title: "Support Engineer", questions: [q("q:1", "How do you handle an escalation?"), q("q:2", "Why Harbor Cloud?")], evidenceRows: [], styleRules: [], stories: [], phrases: ["\"get the customer unblocked first\""], structure: ["Point first, then one example."] });
     expect(prompt).toMatch(/## How the candidate structures answers\n- Point first, then one example\./);
     expect(prompt).toContain("get the customer unblocked first");
   });
@@ -209,5 +210,92 @@ describe("answers that answer the question", () => {
     expect(answersInFirstSentence("Provide any evidence of exceptional ability", "Nursing has always been my calling.")).toBe(false);
     const [answer] = checkAnswers([q("q:1", "How do you prioritise patients on a busy shift?")], [a("q:1", "approach", "Nursing has always been my calling. I sort by acuity and check the sickest first.")], nurse);
     expect(answer!.issues).toContain("Doesn't answer the question in its first sentence.");
+  });
+});
+
+// U201: answers keep to the question. A fictional support analyst (Alex Morgan at Northstar Labs).
+describe("answers keep to the question", () => {
+  const q = (id: string, label: string, wordLimit: number | null = null): ApplicationQuestion => ({ id, label, wordLimit, writeYourself: false, required: true });
+  const a = (id: string, kind: "experience" | "motivation" | "approach" | "other", text: string) => ({ id, decision: "answer" as const, kind, reason: null, text, notes: [], evidenceIds: ["context:work:sql"], storyIds: [] });
+  const context = { evidenceIds: new Set(["context:work:sql"]), stories: [], snapshot: null, company: "Northstar Labs" };
+  const persona = ["My career story: I moved from writing reports to talking with customers.", "Phrases I use: \"close the loop\".", "Avoid: \"synergy\", \"game-changer\".", "Closing: thank them simply and invite a conversation."];
+  const phrases = ["\"close the loop with the customer\""];
+
+  it("asks for no minimum and no word target unless the form states one", () => {
+    const prompt = buildQuestionPrompt({ company: "Northstar Labs", title: "Support Analyst", questions: [q("q:1", "Do you have experience with SQL? If so, please specify."), q("q:2", "Why Northstar Labs? (150 words max)", 150)], evidenceRows: [], styleRules: [], stories: [], phrases: [] });
+    expect(prompt).toContain("q:1: Do you have experience with SQL? If so, please specify.\n  Length: as short as the question needs (no minimum).");
+    expect(prompt).toContain("Length: at most 150 words, and shorter when the question needs less.");
+    expect(prompt).not.toMatch(/\b\d+\s*[–-]\s*\d+ words\b|at least \d+ words|minimum of \d+/i);
+    const [long] = checkAnswers([q("q:1", "Do you have experience with SQL?")], [a("q:1", "experience", `Yes, I write SQL reports every week. ${"I write SQL reports for support. ".repeat(40)}`)], context);
+    expect(long!.issues.join(" ")).not.toMatch(/the limit is/);
+  });
+
+  it("offers persona lines and phrases only to motivation and anything-else questions; letter closings never", () => {
+    expect(voiceAllowed("Why do you want to join Northstar Labs?")).toBe(true);
+    expect(voiceAllowed("Is there anything else you'd like us to know about you?")).toBe(true);
+    expect(voiceAllowed("Do you have experience with SQL? If so, please specify.")).toBe(false);
+    expect(answerStyle(persona)).toEqual({ avoid: [persona[2]], persona: [persona[0], persona[1]] });
+    const technical = buildQuestionPrompt({ company: "Northstar Labs", title: "Support Analyst", questions: [q("q:1", "Do you have experience with SQL? If so, please specify.")], evidenceRows: [], styleRules: persona, stories: [], phrases });
+    expect(technical).not.toContain("moved from writing reports");
+    expect(technical).not.toContain("close the loop");
+    expect(technical).toContain("Avoid: \"synergy\"");
+    expect(technical).not.toContain("invite a conversation");
+    const mixed = buildQuestionPrompt({ company: "Northstar Labs", title: "Support Analyst", questions: [q("q:1", "Do you have experience with SQL?"), q("q:2", "Is there anything else you'd like us to know?")], evidenceRows: [], styleRules: persona, stories: [], phrases });
+    expect(mixed).toMatch(/q:1: Do you have experience with SQL\?\n  Length: [^\n]*\n- q:2/);
+    expect(mixed).toMatch(/q:2: Is there anything else[^\n]*\n  Length: [^\n]*\n  Voice: may use at most one/);
+    expect(mixed).toMatch(/## The candidate's own lines[^\n]*at most one per answer; never the same line in two answers[^\n]*\n- My career story/);
+    expect(mixed).toContain("close the loop with the customer");
+    expect(mixed).not.toContain("invite a conversation");
+  });
+
+  it("OFF_TOPIC: a padded answer that drifts into persona lines is sent back; one that stays on the question passes", () => {
+    const question = q("q:1", "Do you have experience implementing reporting tools? If so, please specify.");
+    const padded = "Yes, I implement reporting tools for support teams. I build SQL reports the team reads every week. Earlier in my career I wrote code in the background and chose to move into customer-facing roles. When something breaks, I dig in until it works.";
+    expect(offTopicSentence(question.label, padded, "Northstar Labs")).toBe("Earlier in my career I wrote code in the background and chose to move into customer-facing roles.");
+    const [bad] = checkAnswers([question], [a("q:1", "experience", padded)], context);
+    expect(bad!.issues.some((issue) => issue.startsWith(SEND_BACK.OFF_TOPIC))).toBe(true);
+    const [good] = checkAnswers([question], [a("q:1", "experience", "Yes, I implement reporting tools for support teams. I build the SQL reports, check them with the team, and fix the queries when a number looks wrong.")], context);
+    expect(good!.issues).toEqual([]);
+    // A why-us answer's sentence on what the candidate would bring keeps to the question.
+    const [why] = checkAnswers([q("q:2", "Why Northstar Labs?")], [a("q:2", "motivation", "I want to join Northstar Labs because clean clinic records mean patients wait less. I'd bring calm escalations, clear write-ups, and a habit of fixing the cause.")], context);
+    expect(why!.issues).toEqual([]);
+  });
+
+  it("REPEATED_LINE: the same phrase in two answers of one job is sent back, including answers from an earlier run", () => {
+    expect(sharedLine("I close the loop with the customer after a fix.", "After every ticket I close the loop with the customer.")).toMatch(/close the loop/);
+    expect(sharedLine("I write SQL reports.", "I fix import errors.")).toBeNull();
+    const questions = [q("q:1", "How do you handle a stuck ticket?"), q("q:2", "Is there anything else you'd like us to know?")];
+    const [, second] = checkAnswers(questions, [
+      a("q:1", "approach", "I handle a stuck ticket by finding the cause first, then I close the loop with the customer."),
+      a("q:2", "other", "I like support work because I close the loop with the customer every time."),
+    ], context);
+    expect(second!.issues.find((issue) => issue.startsWith(SEND_BACK.REPEATED_LINE))).toMatch(/close the loop[^"]*" from q:1/);
+    const earlier = { ...a("q:9", "other", "I always close the loop with the customer."), words: 8, issues: [] };
+    const [again] = checkAnswers([questions[1]!], [a("q:2", "other", "I like support work because I close the loop with the customer every time.")], { ...context, others: [earlier] });
+    expect(again!.issues.some((issue) => issue.startsWith(SEND_BACK.REPEATED_LINE))).toBe(true);
+  });
+
+  it("SIGN_OFF: a closing pleasantry in a form answer is sent back", () => {
+    const [signed] = checkAnswers([q("q:1", "Is there anything else you'd like us to know?")], [a("q:1", "other", "I write SQL reports that support teams read every week. Thank you for your time, and I would welcome a conversation.")], context);
+    expect(signed!.issues.find((issue) => issue.startsWith(SEND_BACK.SIGN_OFF))).toMatch(/Thank you for your time/);
+  });
+
+  it("sends a flagged answer back to Agy once and keeps what comes back", async () => {
+    const root = await workspace();
+    const prompts: string[] = [];
+    const drafts = [
+      "A customer's data import kept failing, so I traced it to a bad date column and wrote the fix guide. Thank you for your time.",
+      GOOD,
+      "Still the first draft. Thank you for your time.",
+    ];
+    const runner: AgyRunner = async (prompt) => {
+      prompts.push(prompt);
+      return { conversationId: "conv-1", response: JSON.stringify({ answers: [{ id: "q:1", decision: "answer", kind: "experience", text: drafts[prompts.length - 1], notes: [], evidenceIds: ["context:work:imports"], storyIds: ["S1"] }] }) };
+    };
+    const agent = new QuestionAgent({ workspace: () => root, runner: async () => runner });
+    await agent.ask(JOB, "Tell us about a customer outcome you delivered. What did you do?");
+    expect(prompts).toHaveLength(2);
+    expect(prompts[1]).toMatch(/## Your first answers to these questions, sent back[\s\S]*- q:1: "A customer's data import[\s\S]*  Fix: Ends with a sign-off/);
+    expect((await agent.get(JOB))!.answers[0]).toMatchObject({ text: GOOD, issues: [] });
   });
 });
