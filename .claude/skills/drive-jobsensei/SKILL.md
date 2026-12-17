@@ -28,6 +28,7 @@ The app runs on a scratch copy of `examples/demo-workspace` (fictional), never o
 | `summary <label>` | open a `<details>` menu (PDFs, File details, …) |
 | `key <key>` / `click-at <x> <y>` | press a key; click a point (an empty spot closes menus) |
 | `open-menus` | list the open menus and popovers |
+| `wait <ms>` | wait for slow work (making a PDF) |
 | `shot <name>` | a screenshot in the out dir |
 
 Example: `npm run drive -- --out "$SCRATCH/drive" "add-posting $SCRATCH/posting.txt" "queue" "open-job 1" "tab Posting" "read .posting-view" "shot posting"`.

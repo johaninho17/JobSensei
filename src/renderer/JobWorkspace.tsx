@@ -21,7 +21,7 @@ import { sideBySideFits, useSideBySide } from "./side-by-side";
 import type { BulletChange, ResumeChanges } from "../shared/resume-changes";
 import { TagEditor } from "./JobOrganize";
 import { type JobWorkspaceTab, TrackerPill, displayJobName, fileNodes, findNode, formatJobDate, formatRelativeDate, messageOf, plural, toast } from "./app-shared";
-import { DocumentView, PdfTextSizeSelect, documentsChanged, pdfsCreated, saveDocumentPdf, usePdfFreshness } from "./Documents";
+import { DocumentView, PdfChip, PdfTextSizeSelect, documentsChanged, pdfsCreated, saveDocumentPdf, usePdfFreshness } from "./Documents";
 import { askConfirm } from "./confirm";
 import { CATEGORY_LABELS, CLASSIFICATION_LABELS, type EvaluationView } from "../shared/evaluation";
 import { answerSections } from "../shared/answer-bank";
@@ -851,9 +851,8 @@ function JobPdfExportButton({ jobId, resumePath, coverLetterPath }: { jobId: str
     </summary>
     <div className="jobs-more-menu menu menu-panel">
       {pdfs.map((item) => { const isStale = item.state === "stale"; return <div key={item.pdf} className={`pdf-row ${isStale ? "is-stale" : ""}`}>
-        <span className="pdf-pill-file" draggable title={isStale ? "Out of date: made before your last edit. Drag it onto a file field, or Update PDFs first." : "Drag onto an application's file field"} onDragStart={(event) => { event.preventDefault(); window.sensei.files.startPdfDrag(item.pdf); }}>{label(item.kind)}{isStale && <em>out of date</em>}</span>
+        <PdfChip source={item.source} item={item} compact />
         <button className="icon-button" title={`Show in ${folderApp}`} aria-label={`Show ${label(item.kind)} in ${folderApp}`} onClick={() => void window.sensei.files.revealPdf(item.pdf).catch((caught: unknown) => toast(messageOf(caught, "Couldn't show the PDF.")))}>↗</button>
-        {isStale && <button className="icon-button" title="Update this PDF in the job (it's older than your last edit)" aria-label={`Update ${label(item.kind)} PDF`} onClick={() => void saveDocumentPdf(item.source, textSize).catch((caught: unknown) => toast(messageOf(caught, "Couldn't update the PDF.")))}>↻</button>}
         <button className="icon-button" title="Copy path" aria-label={`Copy ${label(item.kind)} path`} onClick={() => void copyPath(item.pdf, item.kind, isStale)}>⧉</button>
       </div>; })}
       {pdfs.length > 0 && <p className="menu-note">Drag a PDF onto an application's file field.</p>}

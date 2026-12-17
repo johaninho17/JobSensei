@@ -623,10 +623,6 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 .job-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .job-head-actions .btn-quiet { min-height: 32px; padding: 0 var(--space-3); font-size: var(--fs-13); }
 /* The job's PDFs under the tabs (#127): drag a pill out of the app; an out-of-date one is marked in brass. */
-.pdf-pill-file { display: inline-flex; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: var(--raised); color: var(--ink); cursor: grab; user-select: none; }
-.pdf-pill-file:active { cursor: grabbing; }
-.pdf-pill-file:hover { border-color: var(--accent); }
-.pdf-pill-file em { font-style: normal; font-weight: 600; color: var(--brass); }
 /* Next step as one slim line. */
 .next-split { display: inline-flex; align-items: stretch; margin-left: auto; }
 .next-split .btn-primary { min-height: 32px; padding: 0 var(--space-3); border-radius: var(--radius-m) 0 0 var(--radius-m); font-size: var(--fs-13); }
@@ -1270,7 +1266,7 @@ button.job-head-fit:focus-visible { outline: 2px solid var(--accent); outline-of
 .pdf-menu summary { width: auto; padding: 0 var(--space-3); border: 1px solid var(--line-strong); font: 600 var(--fs-13) var(--font-ui); }
 .pdf-menu summary.is-stale { border-color: var(--brass); color: var(--ink); }
 .document-meta .info-tip { margin-right: auto; }
-/* A document's actions (Edit, Save PDF, ⋯) form a toolbar above its sheet, at the sheet's right edge (#534). */
+/* A document's actions (Edit, its PDF chip, ⋯) form a toolbar above its sheet, at the sheet's right edge (#534, #536). */
 .document-toolbar { justify-content: flex-end; padding: 0 0 var(--space-2); }
 
 /* Settings: tabs as a vertical list on the left, one line each (U82, #167). */
@@ -1290,9 +1286,17 @@ button.job-head-fit:focus-visible { outline: 2px solid var(--accent); outline-of
 .pdf-state { margin-left: var(--space-2); color: var(--leaf); }
 .pdf-state.is-stale { color: var(--brass); font-size: var(--fs-12); }
 .pdf-row { display: flex; align-items: center; gap: var(--space-2); }
-.pdf-row .pdf-pill-file { flex: 1; }
-.pdf-row.is-stale .pdf-pill-file { border-color: var(--brass); background: var(--brass-tint); }
-.pdf-row .icon-button { width: 28px; height: 28px; border: 1px solid var(--line); border-radius: var(--radius-s); background: transparent; color: var(--muted); cursor: pointer; }
+.pdf-row .pdf-chip { flex: 1; }
+/* The PDF chip (#536): the one thing you drag into an application's file field. */
+.pdf-chip { display: inline-flex; align-items: center; gap: var(--space-2); }
+.pdf-chip-file { display: inline-flex; flex: 1; align-items: center; gap: var(--space-2); min-height: 32px; padding: 2px var(--space-3) 2px var(--space-2); border: 1px dashed var(--accent); border-radius: var(--radius-s); background: var(--leaf-tint); color: var(--accent); cursor: grab; user-select: none; }
+.pdf-chip-file:hover { border-style: solid; }
+.pdf-chip-file:active { cursor: grabbing; }
+.pdf-chip-text { display: grid; line-height: 1.2; text-align: left; }
+.pdf-chip-text strong { color: var(--ink); font-size: var(--fs-12); font-weight: 600; }
+.pdf-chip-text small { color: var(--muted); font-size: var(--fs-12); }
+.pdf-chip.is-stale .pdf-chip-file { border-color: var(--brass); background: var(--brass-tint); color: var(--brass); }
+.pdf-chip.is-stale .pdf-chip-text small { color: var(--ink); font-weight: 600; }.pdf-row .icon-button { width: 28px; height: 28px; border: 1px solid var(--line); border-radius: var(--radius-s); background: transparent; color: var(--muted); cursor: pointer; }
 .pdf-row .icon-button:hover { color: var(--ink); border-color: var(--line-strong); }
 
 /* Agy panel (U89, #186): a finished run is one line that opens; finished steps fold; Clear and Restart in ⋯. */

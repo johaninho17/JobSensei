@@ -48,3 +48,16 @@ describe("Save PDF (#236, #303)", () => {
     expect(main).toContain("terminal.setContinueConversation(Boolean(agyHomeName) || behavior.continueAcrossJobs);");
   });
 });
+
+describe("one PDF chip drags a PDF into an application (#536)", () => {
+  it("only PdfChip starts a PDF drag, and the resume and letter toolbar shows it", async () => {
+    const { readdir } = await import("node:fs/promises");
+    const files = (await readdir("src/renderer")).filter((name) => /\.tsx$/.test(name));
+    const starters: string[] = [];
+    for (const name of files) if ((await readFile(`src/renderer/${name}`, "utf8")).includes("startPdfDrag(")) starters.push(name);
+    expect(starters).toEqual(["Documents.tsx"]);
+    const documents = await readFile("src/renderer/Documents.tsx", "utf8");
+    expect(documents.match(/startPdfDrag\(/g)).toHaveLength(1);
+    expect(documents).toContain("<PdfChip source={preview.relativePath} />");
+  });
+});
