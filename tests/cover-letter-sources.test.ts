@@ -136,6 +136,19 @@ describe("a tailored opening keeps the candidate's and adds one company line (#4
     expect(openingProductTerms(["Your Salesforce and Zendesk workflows excite me."], jd, ["Northstar Labs", "Support Engineer"])).toEqual(expect.arrayContaining(["salesforce", "zendesk"]));
     expect(openingProductTerms(["Northstar helps small clinics keep their records straight."], jd, ["Northstar Labs"])).toEqual([]);
   });
+  it("does not count field words like AI or cloud, or an ordinary short word, as the posting's products (#492)", async () => {
+    const { openingProductTerms } = await import("../electron/application-validation");
+    const jd = "Requirements\n- Experience with AI, ML, LLM, cloud, SaaS, and data tools.\n- Experience with Go, Qt, and Salesforce.";
+    expect(openingProductTerms(["Northstar wants to make AI part of daily work in the cloud, so its data is easy to use."], jd, ["Northstar Labs"])).toEqual([]);
+    expect(openingProductTerms(["I want to go where clinics get help fast."], jd, ["Northstar Labs"])).toEqual([]);
+    expect(openingProductTerms(["Your Salesforce rollout and Go services excite me."], jd, ["Northstar Labs"])).toEqual(expect.arrayContaining(["salesforce", "go"]));
+  });
+  it("knows when the opening adds no sentence on the company (#476)", async () => {
+    const { openingAdditions } = await import("../electron/application-validation");
+    expect(openingAdditions(base[0]!, base).companyLine).toBe(false);
+    expect(openingAdditions("I am writing to apply for the Support Engineer role at Northstar Labs. I do my best work where I can own a problem and see it through.", base).companyLine).toBe(false);
+    expect(openingAdditions("I am writing to apply for the Support Engineer role at Northstar Labs. I do my best work where I can own a problem and see it through. Northstar is making it easier for small clinics to keep their records straight.", base).companyLine).toBe(true);
+  });
   it("the brief asks to keep the opening and add one sentence on the company", () => {
     const brief = buildCoverLetterBrief("Northstar Labs is hiring a Support Engineer.", { title: "Support Engineer", company: "Northstar Labs" }, null, { baseLetter: base });
     const text = brief.structure.join(" ");

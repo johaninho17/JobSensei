@@ -469,25 +469,38 @@ function sentenceCount(paragraph: string): number {
 const sentenceKey = (sentence: string) => sentence.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
 /**
- * What a tailored letter's opening adds to the base letter's (#468): its sentences that aren't the candidate's, and
- * how many more than the one company line it may add (beyond the base sentences it replaced, e.g. to name the role).
+ * What a tailored letter's opening adds to the base letter's (#468): its sentences that aren't the candidate's, how
+ * many more than the one company line it may add (beyond the base sentences it replaced, e.g. to name the role), and
+ * whether it added that company line at all (#476).
  */
-export function openingAdditions(opening: string, baseLetter: string[] = []): { added: string[]; extra: number } {
+export function openingAdditions(opening: string, baseLetter: string[] = []): { added: string[]; extra: number; companyLine: boolean } {
   const split = (text: string) => text.split(/(?<=[.!?])\s+/).map((sentence) => sentence.trim()).filter(Boolean);
   const base = new Set(baseLetter.flatMap(split).map(sentenceKey));
   const sentences = split(opening);
   const keys = new Set(sentences.map(sentenceKey));
   const added = sentences.filter((sentence) => !base.has(sentenceKey(sentence)));
   const replaced = split(baseLetter[0] ?? "").filter((sentence) => !keys.has(sentenceKey(sentence))).length;
-  return { added, extra: Math.max(0, added.length - replaced - 1) };
+  // A sentence changed only to name the role replaces a base sentence; the company line is the one added past those (#476).
+  return { added, extra: Math.max(0, added.length - replaced - 1), companyLine: added.length > replaced };
 }
 
-/** The posting's tool and product names in the sentences an opening added, the company and role names left out (#468). */
+// Words that name a field, not a product: "make AI part of daily work" says what the company does (#492).
+const CATEGORY_WORDS = new Set(["ai", "genai", "ml", "llm", "llms", "data", "cloud", "saas"]);
+
+/**
+ * The posting's tool and product names in the sentences an opening added, the company and role names left out (#468).
+ * Category words never count (#492); a name under three letters ("Go", "R") counts only when written as the posting
+ * spells it, capitals included, so an ordinary "go" is not a product.
+ */
 export function openingProductTerms(added: string[], jobDescription: string, names: Array<string | null | undefined> = []): string[] {
   const text = names.reduce<string>((rest, name) => (name ? rest.split(name).join(" ") : rest), added.join(" "));
-  const lower = ` ${text.toLowerCase().replace(/[^a-z0-9+#.]+/g, " ")} `;
-  return [...new Set(postingRecordFor(jobDescription).tools.map((tool) => tool.name.toLowerCase().trim())
-    .filter((term) => term.length > 1 && lower.includes(` ${term.replace(/[^a-z0-9+#.]+/g, " ")} `)))];
+  const words = (value: string) => ` ${value.replace(/[^A-Za-z0-9+#.]+/g, " ").replace(/\.(?= )/g, "")} `;
+  const exact = words(text);
+  const lower = exact.toLowerCase();
+  return [...new Set(postingRecordFor(jobDescription).tools.map((tool) => tool.name.trim())
+    .filter((name) => !CATEGORY_WORDS.has(name.toLowerCase()))
+    .filter((name) => name.length >= 3 ? lower.includes(words(name).toLowerCase()) : /[A-Z]/.test(name) && exact.includes(words(name)))
+    .map((name) => name.toLowerCase()))];
 }
 
 /**
@@ -830,7 +843,17 @@ function validateVisibleArtifacts(loaded: LoadedApplication, issues: ValidationI
     }
     // With a base letter, the opening stays the candidate's and adds one line on why this company (#468).
     if (brief?.baseLetter?.length) {
-      const { added, extra } = openingAdditions(firstParagraph, brief.baseLetter);
+      const { added, extra, companyLine } = openingAdditions(firstParagraph, brief.baseLetter);
+      if (!companyLine) {
+        issues.push(issue(
+          "COVER_COMPANY_LINE_MISSING",
+          "cover_letter.md",
+          "bodyParagraphs.0",
+          "The opening is your base letter's with no sentence on why this company.",
+          "Add one sentence to the opening on what the company is trying to do and who it helps, in plain words.",
+          "warning",
+        ));
+      }
       if (extra > 0) {
         issues.push(issue(
           "COVER_OPENING_REWRITTEN",
