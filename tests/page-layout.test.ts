@@ -150,7 +150,7 @@ describe("Show less, reveal on demand: job page (U89, #184)", () => {
     const dashboard = page.slice(page.indexOf("export function JobWorkspaceDashboard"), page.indexOf("type ApplicationView"));
     expect(dashboard.match(/role="tablist"/g)).toHaveLength(1);
     expect(dashboard).not.toContain("<SubTabs<ApplicationView>");
-    for (const label of ['"Overview"', '"Resume"', '"Cover letter"', '"Posting"', '"Checks"', '"Files"']) expect(dashboard).toContain(`label: ${label}`);
+    for (const label of ['"Overview"', '"Resume"', '"Cover letter"', '"Posting"', '"Checks and fit"', '"Files"']) expect(dashboard).toContain(`label: ${label}`);
   });
 
   it("finished PDFs are a check on the button and a toast, not a sentence; PDF file actions live in its menu", async () => {
@@ -227,11 +227,19 @@ describe("Show less, reveal on demand: sidebar and saved messages (U89, #187)", 
   });
 });
 
-describe("Plain job tabs (#547, U195; replaces #222's dropdown)", () => {
-  it("each application document is a tab of its own; no dropdown tab on the job page", async () => {
+describe("Job tabs: plain tabs and one More menu (#547, #550; U195, U199)", () => {
+  it("documents are plain tabs; Checks and fit and the Posting sit in a More menu with a description each", async () => {
     const page = await readFile("src/renderer/JobWorkspace.tsx", "utf8");
     expect(page).not.toContain("<TabMenu");
-    expect(page).toMatch(/\.\.\.docs\.map\(\(item\) => <button key=\{item\.id\} role="tab" id=\{`job-tab-\$\{item\.id\}`\}/);
+    expect(page).toContain("...tabItems.filter((item) => !item.more).map(tabButton)");
+    expect(page).toContain('<JobMoreMenu key="more"');
+    expect(page).toMatch(/<summary role="tab" id="job-tab-more"[^>]*>More</);
+    expect(page).toContain('role="menuitemradio" aria-checked={active?.id === item.id}');
+  });
+  it("the resume and letter offer Compare with base, not the posting beside them", async () => {
+    const page = await readFile("src/renderer/JobWorkspace.tsx", "utf8");
+    expect(page).toContain('"Compare with base"');
+    expect(page).not.toMatch(/side-by-side|Posting side by side|WithPosting/);
   });
 });
 

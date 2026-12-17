@@ -55,7 +55,7 @@ The finalizer then:
 - writes the reviewable Markdown resume, cover letter, and evaluation;
 - stops after one attempt, even when review warnings exist.
 
-**Posting side by side** (job page, on Resume, Cover letter and Evaluation) shows the job posting beside the document, read only and scrolling on its own, while you read or edit the document. It is on until you turn it off (Hide posting), is remembered on this computer, and is also in ⌘K. In a narrow window the document shows alone.
+**Compare with base** (job page, on Resume and Cover letter) swaps the document for a line-by-line comparison with the base it started from: reworded words marked, added and removed lines labelled, unchanged lines folded. It shows only when there is a base to compare (the base resume in the draft's snapshot; the base letter in cover-letters/). The job posting is under **More → Posting**, and the check and the evaluation are one page, **More → Checks and fit**.
 
 Lines that reach further than your framing setting (Agy → Behavior) open from a "N to review" chip above the resume and the cover letter on the job's Resume and Cover letter tabs, each with its reason. **Keep** leaves the line as written and clears its warning until the line changes. **Revert** puts back your base resume's bullet in the same place; it is offered only when there is one (not for a new bullet, a role that gained or lost bullets, or a letter line). You can always edit a line in place instead.
 

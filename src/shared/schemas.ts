@@ -1683,6 +1683,7 @@ export interface SenseiApi {
     framingLines(jobId: string): Promise<FramingLine[]>;
     /** What changed (#351): the tailored resume against the base resume, bullet by bullet; null when there is nothing to compare. */
     resumeChanges(jobId: string): Promise<import("./resume-changes").ResumeChanges | null>;
+    letterChanges(jobId: string): Promise<import("./resume-changes").ResumeChanges | null>;
     /** Keep a flagged line, or revert it to the base resume's bullet in the same place; returns the lines after. */
     framingChoice(jobId: string, text: string, choice: "keep" | "revert"): Promise<FramingLine[]>;
     updateTracker(jobId: string, update: JobTrackerUpdate): Promise<JobTracker>;

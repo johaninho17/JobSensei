@@ -32,5 +32,6 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #544 | Job rows wrap into tall cells: company and role sit in separate narrow columns | FEAT-001 |  |
 | #547 | Job page: plain tabs and an application progress strip | FEAT-002 |  |
 | #548 | A job's Files tab has no way to add a file | FEAT-002 |  |
+| #550 | Job page: a More menu, Checks and fit as one page, and Compare with base on the resume and letter | FEAT-002 |  |
 
-16 open, 0 of them for later.
+17 open, 0 of them for later.

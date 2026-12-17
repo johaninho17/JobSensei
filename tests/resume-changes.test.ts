@@ -63,3 +63,35 @@ describe("resume changes for a job", () => {
     expect(await resumeChangesFor(workspace, "plain-job")).toBeNull();
   });
 });
+
+describe("Compare with base for the cover letter (#550)", () => {
+  it("compares the job's letter with the base letter paragraph by paragraph", async () => {
+    const { mkdtemp, mkdir, writeFile, rm } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const { letterChangesFor } = await import("../electron/resume-changes");
+    const root = await mkdtemp(join(tmpdir(), "letter-changes-"));
+    try {
+      const opening = "I build integrations that keep partner data flowing, and I like the hard cases where two systems disagree.";
+      const closing = "I would welcome the chance to talk about how this experience fits the team and the work ahead of it.";
+      await mkdir(join(root, "cover-letters"), { recursive: true });
+      await writeFile(join(root, "cover-letters", "base-cover-letter.md"), `Dear team,\n\n${opening}\n\n${closing}\n\nAlex Morgan\n`);
+      await mkdir(join(root, "jobs", "northwind-support"), { recursive: true });
+      await writeFile(join(root, "jobs", "northwind-support", "Alex_Northwind_Cover_Letter.md"),
+        `Dear Northwind team,\n\n${opening.replace("partner data", "Northwind's partner data")}\n\n${closing}\n\nAlex Morgan\n`);
+      const changes = await letterChangesFor(root, "northwind-support");
+      expect(changes?.changed).toBe(1);
+      expect(changes?.sections[0]?.changes.map((change) => change.state)).toEqual(["reworded", "unchanged"]);
+      expect(await letterChangesFor(root, "no-letter-here").catch(() => "missing")).toBe(null);
+    } finally { await rm(root, { recursive: true, force: true }); }
+  });
+});
+
+describe("Compare with base reads a gzipped snapshot (#550)", () => {
+  it("finds the base resume in the demo job's compressed snapshot", async () => {
+    const { resumeChangesFor } = await import("../electron/resume-changes");
+    const changes = await resumeChangesFor("examples/demo-workspace", "plaid-integrations-operations-engineer");
+    expect(changes).not.toBeNull();
+    expect(changes!.sections.length).toBeGreaterThan(0);
+  });
+});
