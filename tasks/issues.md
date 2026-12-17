@@ -12,7 +12,6 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 
 | # | Issue | Features | Blocked |
 |---|---|---|---|
-| #439 | Recruiter Edition: Agy behavior and models in the recruiter's Settings | FEAT-010 |  |
 | #515 | Cover-letter grounding warnings on every model (34 of 41 bench issues) | FEAT-003 |  |
 | #527 | Posting title keeps the company name and PDF page header | FEAT-013 |  |
 | #528 | Location under a Location heading is not read | FEAT-013 |  |
@@ -32,4 +31,4 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #541 | Titles use a serif and buttons come in several one-off styles, so pages look unfinished | FEAT-009 |  |
 | #544 | Job rows wrap into tall cells: company and role sit in separate narrow columns | FEAT-001 |  |
 
-15 open, 0 of them for later.
+14 open, 0 of them for later.

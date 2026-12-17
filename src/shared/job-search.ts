@@ -111,6 +111,19 @@ export const jobSearchSettingsSchema = z.object({
 export type JobSearchSettings = z.infer<typeof jobSearchSettingsSchema>;
 export const DEFAULT_JOB_SEARCH_SETTINGS: JobSearchSettings = jobSearchSettingsSchema.parse({});
 
+const orList = (values: string[]) => values.length <= 1 ? values.join("") : `${values.slice(0, -1).join(", ")} or ${values.at(-1)}`;
+
+/**
+ * What a search will look for, in one line, for the Job Search empty state (U191): titles, places, and work setups
+ * from the saved settings. Null when no title is set: there is nothing to search for yet.
+ */
+export function searchLooksFor(settings: Pick<JobSearchSettings, "titles" | "locations" | "workSetups" | "postedWithinDays">): string | null {
+  if (!settings.titles.length) return null;
+  const setups = settings.workSetups.length && settings.workSetups.length < WORK_SETUPS.length ? `${orList(settings.workSetups.map((mode) => mode === "onsite" ? "on-site" : mode))} ` : "";
+  const where = settings.locations.length ? ` in ${orList(settings.locations)}` : "";
+  return `Looks for ${setups}${orList(settings.titles)} jobs${where}, posted in the last ${settings.postedWithinDays} days.`;
+}
+
 export const quickFitSchema = z.object({
   /** 1–5, from the app's own checks (no Agy). */
   score: z.number(),

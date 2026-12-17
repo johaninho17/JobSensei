@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { computeOverview } from "../src/shared/overview";
+import { computeOverview, overviewLayout } from "../src/shared/overview";
+import { searchLooksFor } from "../src/shared/job-search";
 import { computeLearnings } from "../src/shared/learnings";
 import { jobFolderSummarySchema, type JobFolderSummary } from "../src/shared/schemas";
 
@@ -30,4 +31,36 @@ describe("Overview numbers (#490)", () => {
   });
 
   it("Learnings agrees on who got an interview", () => expect(computeLearnings(jobs).interviewed).toBe(2));
+});
+
+describe("Overview shows nothing it can't fill (U191)", () => {
+  const now = new Date(2026, 11, 12);
+
+  it("is empty with no applications: no chart, no tables, no stray note", () => {
+    const jobs = [job("saved", {}), job("prepped", { interviewRoundCount: 1 })];
+    const layout = overviewLayout(computeOverview(jobs, now), computeLearnings(jobs));
+    expect(layout).toEqual({ empty: true, chart: false, byFit: false, funnel: [], fitByStage: [], unrecorded: 0 });
+  });
+
+  it("with data, keeps only widgets that have something and drops stages at zero", () => {
+    const jobs = [job("a", { status: "applied", appliedAt: "2026-12-02", rating: 4.2 }), job("d", { status: "applied", appliedAt: "2026-11-20", rating: 3.4 })];
+    const layout = overviewLayout(computeOverview(jobs, now), computeLearnings(jobs));
+    expect(layout).toMatchObject({ empty: false, chart: true, byFit: true });
+    expect(layout.funnel).toEqual([]);
+    // Every job stopped at "No interview": one row says nothing about fit, so the table is left out.
+    expect(layout.fitByStage).toEqual([]);
+  });
+
+  it("an all-zero six months hides the chart even when older applications exist", () => {
+    const jobs = [job("old", { status: "applied", appliedAt: "2025-01-10", rating: 4 })];
+    expect(overviewLayout(computeOverview(jobs, now), computeLearnings(jobs))).toMatchObject({ empty: false, chart: false });
+  });
+});
+
+describe("Job Search empty state says what it looks for (U191)", () => {
+  it("names titles, setups, and places from the settings", () => {
+    expect(searchLooksFor({ titles: ["Solutions Engineer", "Support Lead"], locations: ["Denver"], workSetups: ["remote", "hybrid"], postedWithinDays: 30 }))
+      .toBe("Looks for remote or hybrid Solutions Engineer or Support Lead jobs in Denver, posted in the last 30 days.");
+  });
+  it("is null with no titles", () => expect(searchLooksFor({ titles: [], locations: [], workSetups: [], postedWithinDays: 30 })).toBeNull());
 });

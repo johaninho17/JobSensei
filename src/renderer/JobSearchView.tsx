@@ -7,7 +7,7 @@ import { normalPayText } from "../shared/pay";
 import { useEffect, useMemo, useState } from "react";
 import {
   DEFAULT_JOB_SEARCH_SETTINGS, SEARCH_BOARDS, SEARCH_LEVELS, SKIPPED_BOARDS, WORK_SETUPS, DEFAULT_RANKING, effectiveFit, rankInbox, searchProgressText, shortDay, type RankingWeights,
-  type InboxItem, type JobSearchSettings, type JobSearchState, type ScheduleInfo, type SearchRun, type SearchStatus, type WatchedSuggestion, areasFor } from "../shared/job-search";
+  type InboxItem, type JobSearchSettings, type JobSearchState, type ScheduleInfo, type SearchRun, type SearchStatus, type WatchedSuggestion, areasFor, searchLooksFor } from "../shared/job-search";
 import { SubTabs } from "./SubTabs";
 import { oneOf, useUiState } from "./ui-state";
 import { Section } from "./Section";
@@ -266,7 +266,13 @@ export function JobSearchView({ ranking = DEFAULT_RANKING, status, focusId, onQu
           <button className="btn-quiet" disabled={!selected.size || busy} onClick={() => void dismiss([...selected])}>Dismiss</button>
         </span>
       </div>}
-      {!live.length ? <p className="empty-line">{running ? "Searching… matches appear here as each posting is checked." : `No matches yet. ${lastRun && lastRun.status !== "running" ? runSummary(lastRun) : settings?.titles.length ? "Run a search to find postings that fit your settings." : "Start in Search settings: add the job titles you want."}`}</p> : <>
+      {/* No matches: say what the search looks for, next to the header's Run now (U191); with no titles, where to add them. */}
+      {!live.length ? running ? <p className="empty-line">Searching… matches appear here as each posting is checked.</p>
+        : <p className="empty-line">
+          {settings && searchLooksFor(settings) ? <>{searchLooksFor(settings)}{lastRun && lastRun.status !== "running" ? ` Last search: ${runSummary(lastRun)}` : ""}
+            <button className="btn-link" onClick={() => setTab("settings")}>Edit search</button></>
+          : <>No search set up yet. <button className="btn-quiet" onClick={() => setTab("settings")}>Add job titles</button></>}
+        </p> : <>
         <section className="jobs-group" aria-labelledby="find-above"><h2 id="find-above">At or above your bar ({bar.toFixed(1)}) <span>{above.length}</span> <InfoTip label="About fit scores">Quick fit is the app's own check of your resume and checked work records against the posting's requirements (no quota). Scores marked Agy are its light rating of the requirements against a short card of your roles, skills, and story. The full rating runs when you draft an application.</InfoTip></h2>
           {above.length ? <ul className="find-list">{above.map(renderItem)}</ul> : <p className="muted">Nothing above your bar in this search.</p>}</section>
         {below.length > 0 && <details className="jobs-group"><summary><h2>Below your bar <span>{below.length}</span></h2></summary>
