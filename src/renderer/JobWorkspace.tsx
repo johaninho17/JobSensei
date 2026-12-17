@@ -14,7 +14,8 @@ import { type JobAction } from "./job-actions";
 import { markdownHtml } from "./markdown";
 import { postingReading } from "../shared/posting-reading";
 import { InterviewView } from "./InterviewView";
-import { SubTabPanel, SubTabs, TabMenu } from "./SubTabs";
+import { SubTabPanel, SubTabs } from "./SubTabs";
+import { DropArea } from "./DropArea";
 import { readSession, useUiState, writeSession } from "./ui-state";
 import { ReviewPanel } from "./Review";
 import { sideBySideFits, useSideBySide } from "./side-by-side";
@@ -164,15 +165,16 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     </header>
     {renameError && <p className="inline-error" role="alert">{renameError}</p>}
     {editingDetails && <EditJobDetails job={job} onClose={() => setEditingDetails(false)} onSaved={(next) => { onJobChanged(next); setEditingDetails(false); }} />}
+    {job.hasApplicationMaterials && trackerStatus !== "rejected" && trackerStatus !== "withdrawn" && <JobProgress jobId={job.id} status={trackerStatus} issues={allIssues.length} onChecks={openChecks} />}
     <div className="workspace-tabs-row">
-      {/* Four tabs (#222): the application's documents sit in one dropdown tab that names the open document. */}
+      {/* Plain tabs (#547, U195 replaces U103's dropdown): each document that exists is its own tab. */}
       <nav className="workspace-tabs" role="tablist" aria-label="Job sections">{(() => {
         const docs = tabItems.filter((item) => item.tab === "application");
         const tabButton = (item: JobTabItem) => { const active = isActive(item) || (!anyActive && item.id === "overview"); return <button key={item.id} role="tab" id={`job-tab-${item.id}`} aria-selected={active} className={active ? "is-active" : ""} onClick={() => onNavigate(job.id, item.tab, item.tab === "interview" ? activeRoundId : undefined)}>{item.label}{item.count ? <span>{item.count}</span> : null}</button>; };
         const openDoc = docs.find(isActive) ?? null;
         return [
           ...tabItems.filter((item) => item.id === "overview").map(tabButton),
-          docs.length > 0 && <TabMenu key="application" id="job-tab-application" label="Application" itemIdPrefix="job-tab-" items={docs} open={openDoc} onPick={(item) => { if (item.view) setAppView(item.view); onNavigate(job.id, "application"); }} />,
+          ...docs.map((item) => <button key={item.id} role="tab" id={`job-tab-${item.id}`} aria-selected={item === openDoc && activeTab === "application"} className={item === openDoc && activeTab === "application" ? "is-active" : ""} onClick={() => { if (item.view) setAppView(item.view); onNavigate(job.id, "application"); }}>{item.label}{item.count ? <span>{item.count}</span> : null}</button>),
           ...tabItems.filter((item) => item.tab !== "application" && item.id !== "overview").map(tabButton),
         ];
       })()}</nav>
@@ -423,6 +425,16 @@ function FilesTab({ jobId, files, onSelect }: { jobId: string; files: FileTreeNo
   // A file opens below the list, inside the job page; "Open full view" still opens the standalone document (#21).
   const [openPath, setOpenPath] = useUiState<string | null>(`job:${jobId}:files-open`, null);
   const open = openPath && files.some((file) => file.relativePath === openPath) ? openPath : null;
+  const [adding, setAdding] = useState(false);
+  async function addFiles(paths?: string[]) {
+    setAdding(true);
+    try {
+      const result = await window.sensei.files.addJobFiles(jobId, paths);
+      if (result.added.length) { toast(`${result.added.length === 1 ? "File" : `${result.added.length} files`} added to this job.`); setView("other"); }
+      if (result.skipped.length) toast(`Not added: ${result.skipped.map((item) => `${item.name} (${item.reason})`).join("; ")}`);
+    } catch (caught) { toast(messageOf(caught, "Couldn't add the files.")); }
+    finally { setAdding(false); }
+  }
   return <>
     <SubTabs<"application" | "interview" | "other">
       idPrefix="files"
@@ -433,6 +445,8 @@ function FilesTab({ jobId, files, onSelect }: { jobId: string; files: FileTreeNo
     />
     <SubTabPanel idPrefix="files" value={view}>
       <section className="context-block"><ArtifactTable files={shown} onSelect={setOpenPath} empty="No files in this group." /></section>
+      {/* Add files to this job (#548): they land in its files folder, listed under Other. */}
+      <DropArea label="Add files to this job" onFiles={(paths) => void addFiles(paths)} onChoose={() => void addFiles()} busy={adding} types="PDF, Word, Markdown or text: notes, the offer, emails you saved" />
       {open && <section className="context-block files-preview" aria-label="File preview">
         <div className="files-preview-head"><strong>{open.split("/").pop()}</strong><span><button className="btn-link" onClick={() => onSelect(open)}>Open full view</button> <button className="btn-link" onClick={() => setOpenPath(null)}>Close</button></span></div>
         <DocInline path={open} label="file" />
@@ -805,6 +819,36 @@ function FitTabs({ mustHaves, gaps = [], strengths = [] }: { mustHaves: JobFolde
     <div className="fit-tabs-row" role="tablist" aria-label="Fit details">{lists.map((list) => <button key={list.id} role="tab" aria-selected={list.id === active.id} className={`fit-tab is-${list.tone}`} onClick={() => setPicked(list.id)}><span>{list.label}</span><strong className="tabular">{list.items.length}</strong></button>)}</div>
     <ul className="fit-tabs-list" role="tabpanel" aria-label={active.label}>{active.items.map((item) => <li key={item}>{item}</li>)}</ul>
   </div>;
+}
+
+/**
+ * Where this application stands (#547, U196): Drafted · Checked · PDF ready · Applied · Interview, each a ✓ when done,
+ * the first one not done marked as now. It reads state the page already has and adds no new action: the checks step
+ * opens Checks, everything else is done where it lives (the PDF chip, the status picker).
+ */
+export function jobProgressSteps(input: { issues: number; pdf: "none" | "stale" | "current"; status: string }) {
+  const applied = ["applied", "interviewing", "offer"].includes(input.status);
+  const interviewing = ["interviewing", "offer"].includes(input.status);
+  const steps = [
+    { id: "drafted", label: "Drafted", done: true, note: "Resume and letter" },
+    { id: "checked", label: "Checked", done: input.issues === 0, note: input.issues === 0 ? "Nothing to look at" : `${input.issues} to look at` },
+    { id: "pdf", label: "PDF ready", done: input.pdf === "current", note: input.pdf === "current" ? "Drag it into the form" : input.pdf === "stale" ? "Out of date" : "Make it above the resume" },
+    { id: "applied", label: "Applied", done: applied, note: applied ? "Sent" : "Mark when sent" },
+    { id: "interview", label: "Interview", done: interviewing, note: interviewing ? "In progress" : "Prep when invited" },
+  ];
+  const now = steps.findIndex((step) => !step.done);
+  return steps.map((step, index) => ({ ...step, state: step.done ? "done" as const : index === now ? "now" as const : "later" as const }));
+}
+
+function JobProgress({ jobId, status, issues, onChecks }: { jobId: string; status: string; issues: number; onChecks: () => void }) {
+  const freshness = usePdfFreshness(jobId).filter((item) => item.kind === "resume");
+  const pdf = freshness.length === 0 || freshness.some((item) => item.state === "none") ? "none" : freshness.some((item) => item.state === "stale") ? "stale" : "current";
+  return <ol className="job-progress" aria-label="Application progress">
+    {jobProgressSteps({ issues, pdf, status }).map((step) => <li key={step.id} className={`is-${step.state}`} aria-current={step.state === "now" ? "step" : undefined}>
+      <span className="job-progress-label"><span aria-hidden="true">{step.state === "done" ? "✓" : step.state === "now" ? "●" : "○"}</span>{step.id === "checked" && !step.done ? <button className="btn-link" onClick={onChecks}>{step.label}</button> : step.label}</span>
+      <span className="job-progress-note">{step.note}</span>
+    </li>)}
+  </ol>;
 }
 
 /**

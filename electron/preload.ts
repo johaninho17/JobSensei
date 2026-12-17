@@ -172,6 +172,7 @@ const api: SenseiApi = {
     copyPdfPath: (relativePath) => ipcRenderer.invoke("files:copy-pdf-path", relativePath),
     revealPdf: (relativePath) => ipcRenderer.invoke("files:reveal-pdf", relativePath),
     startPdfDrag: (relativePath) => ipcRenderer.send("files:start-pdf-drag", relativePath),
+    addJobFiles: (jobId, paths) => ipcRenderer.invoke("jobs:add-files", jobId, paths ?? null),
     exportBackup: () => ipcRenderer.invoke("workspace:export-backup"),
     deletePath: (relativePath) => ipcRenderer.invoke("files:delete", relativePath),
     reveal: (relativePath) => ipcRenderer.invoke("files:reveal", relativePath),

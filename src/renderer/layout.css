@@ -1777,3 +1777,14 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 /* With the posting hidden, the document and its notes sit centred in the page (#533); the width stays the text's. */
 .doc-alone { width: fit-content; max-width: 100%; margin-inline: auto; }
 .posting-pane { max-width: calc(var(--measure) + 2 * var(--space-4)); }
+
+/* Where the application stands (#547, U196): five steps, a ✓ when done, the next one outlined. */
+.job-progress { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-2); margin: var(--space-4) 0 var(--space-3); padding: 0; list-style: none; }
+.job-progress li { display: grid; gap: 2px; padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); }
+.job-progress li.is-done { border-color: color-mix(in srgb, var(--leaf) 35%, transparent); background: var(--leaf-tint); }
+.job-progress li.is-now { border-color: var(--accent); }
+.job-progress-label { display: flex; align-items: center; gap: var(--space-2); font-weight: 600; font-size: var(--fs-13); }
+.job-progress li.is-done .job-progress-label { color: var(--leaf); }
+.job-progress li.is-later .job-progress-label { color: var(--muted); }
+.job-progress-note { color: var(--muted); font-size: var(--fs-12); }
+@media (max-width: 760px) { .job-progress { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

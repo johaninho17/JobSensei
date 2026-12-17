@@ -56,6 +56,7 @@ import { invalidateSearchIndex, searchWorkspace } from "./search";
 import { getJobApplicationStatus, validateJobApplication } from "./application-validation";
 import { computeReadiness } from "./setup-readiness";
 import { CONTEXT_EXTENSIONS, importContextFiles, type ContextKind } from "./context-import";
+import { addJobFiles } from "./job-files";
 import { createCandidateProfile, readCandidateProfile, updateCandidateProfileDetails, updateCandidateProfilePreferences, updateCandidateProfileSources } from "./candidate-profile";
 import { compactStyleRules, profileInstructionLines } from "./evidence-snapshot";
 import { loadCanonicalResumeBaseline } from "./canonical-resume";
@@ -374,6 +375,17 @@ ipcMain.handle("context:add-files", async (_event, kind: unknown) => {
 ipcMain.handle("context:import-paths", async (_event, paths: unknown, kind: unknown) => {
   if (!Array.isArray(paths) || paths.length > 50 || paths.some((path) => typeof path !== "string" || !path)) throw new Error("Choose up to 50 files.");
   return importContextFiles(requireWorkspace(), paths as string[], contextKind(kind));
+});
+// Files the user adds to one job (#548): a file dialog, or paths dropped on the job's Files tab.
+ipcMain.handle("jobs:add-files", async (_event, jobId: unknown, paths: unknown) => {
+  if (paths === null || paths === undefined) {
+    if (!mainWindow) throw new Error("The Sensei window is not ready.");
+    const result = await dialog.showOpenDialog(mainWindow, { title: "Add files to this job", properties: ["openFile", "multiSelections"], filters: [{ name: "Documents", extensions: CONTEXT_EXTENSIONS.map((extension) => extension.slice(1)) }] });
+    if (result.canceled || !result.filePaths.length) return { added: [], skipped: [] };
+    return addJobFiles(requireWorkspace(), jobId, result.filePaths);
+  }
+  if (!Array.isArray(paths) || paths.length > 50 || paths.some((path) => typeof path !== "string" || !path)) throw new Error("Choose up to 50 files.");
+  return addJobFiles(requireWorkspace(), jobId, paths as string[]);
 });
 ipcMain.handle("files:get-base-resume", async () => getBaseResume(requireWorkspace(), (await settingsStore.get()).baseResumePath));
 ipcMain.handle("files:pdf-freshness", async (_event, jobId: unknown) => {

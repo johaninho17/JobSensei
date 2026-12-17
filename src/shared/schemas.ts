@@ -1667,6 +1667,8 @@ export interface SenseiApi {
     /** Saves one job PDF where the user picks; null when cancelled (#236). */
     revealPdf(relativePath: string): Promise<void>;
     startPdfDrag(relativePath: string): void;
+    /** Copy files into a job (#548); no paths opens a file dialog. */
+    addJobFiles(jobId: string, paths?: string[]): Promise<ContextImportResult>;
     /** Regular app: the whole workspace as a .zip where the user picks; null when they cancel. */
     exportBackup(): Promise<{ path: string; files: number } | null>;
   };

@@ -227,16 +227,11 @@ describe("Show less, reveal on demand: sidebar and saved messages (U89, #187)", 
   });
 });
 
-describe("Application documents in one dropdown tab (#222)", () => {
-  it("the job page has Overview, Application, Interview and Files; the documents are menu items", async () => {
+describe("Plain job tabs (#547, U195; replaces #222's dropdown)", () => {
+  it("each application document is a tab of its own; no dropdown tab on the job page", async () => {
     const page = await readFile("src/renderer/JobWorkspace.tsx", "utf8");
-    // The dropdown tab lives in SubTabs.tsx (one owner, #239); the job page uses it for Application.
-    expect(page).toMatch(/<TabMenu key="application" id="job-tab-application" label="Application" itemIdPrefix="job-tab-"/);
-    const tabs = await readFile("src/renderer/SubTabs.tsx", "utf8");
-    expect(tabs).toMatch(/role="tab" id=\{id\}[^>]*aria-haspopup="menu"/);
-    expect(tabs).toMatch(/role="menuitem" id=\{`\$\{itemIdPrefix\}\$\{item\.id\}`\}/);
-    // Document tabs are never drawn as tabs of their own.
-    expect(page).toMatch(/tabItems\.filter\(\(item\) => item\.tab !== "application" && item\.id !== "overview"\)/);
+    expect(page).not.toContain("<TabMenu");
+    expect(page).toMatch(/\.\.\.docs\.map\(\(item\) => <button key=\{item\.id\} role="tab" id=\{`job-tab-\$\{item\.id\}`\}/);
   });
 });
 
@@ -339,5 +334,16 @@ describe("Job Search match card (#345)", () => {
     expect(actions).toContain('<button className="btn-primary" disabled={busy} onClick={() => void queue([item.id])}>Draft</button>');
     expect(actions).not.toMatch(/btn-link|btn-small/);
     expect(css).toMatch(/\.find-actions \.btn-primary, \.find-actions \.btn-quiet \{[^}]*min-height: 32px/);
+  });
+});
+
+describe("Application progress strip (#547, U196)", () => {
+  it("marks done steps and the first open one as now", async () => {
+    const { jobProgressSteps } = await import("../src/renderer/JobWorkspace");
+    const drafted = jobProgressSteps({ issues: 2, pdf: "none", status: "saved" });
+    expect(drafted.map((step) => step.state)).toEqual(["done", "now", "later", "later", "later"]);
+    expect(drafted[1]!.note).toBe("2 to look at");
+    const applied = jobProgressSteps({ issues: 0, pdf: "current", status: "applied" });
+    expect(applied.map((step) => step.state)).toEqual(["done", "done", "done", "done", "now"]);
   });
 });
