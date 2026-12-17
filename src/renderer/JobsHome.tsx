@@ -201,7 +201,7 @@ export function JobsHome({ jobs, onOrderChange, onOpenJob, onOpenJobView, onOpen
   const rowClick = (job: JobFolderSummary, event: MouseEvent | React.KeyboardEvent) => { if (selecting || event.metaKey || event.ctrlKey) toggleSelected(job.id, event as { shiftKey?: boolean }); else onOpenJob(job.id); };
   const renderList = (list: JobFolderSummary[]) => <div className="jobs-table-wrap"><table className="jobs-table"><thead><tr>
       {selecting && <th scope="col"><span className="sr-only">Selected</span></th>}
-      {sortHead("fit", "Fit", "col-fit")}{sortHead("company", "Company")}{sortHead("role", "Role")}
+      {sortHead("fit", "Fit", "col-fit")}{sortHead("role", "Role")}
       {fields.location && <th scope="col">Location</th>}
       {sortHead("status", "Status")}
       {showInterview && <th scope="col">Interview</th>}
@@ -211,8 +211,7 @@ export function JobsHome({ jobs, onOrderChange, onOpenJob, onOpenJobView, onOpen
       onClick={(event) => rowClick(job, event)} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); rowClick(job, event); } }}>
       {selecting && <td><input type="checkbox" className="job-select" checked={selected.has(job.id)} aria-label={`Select ${name(job)}, ${job.title ?? "role"}`} onClick={(event) => event.stopPropagation()} onChange={(event) => toggleSelected(job.id, { shiftKey: (event.nativeEvent as globalThis.MouseEvent).shiftKey })} /></td>}
       <td className="col-fit"><FitBadge rating={job.rating} gate={jobSettingsScore(job.settingsScore).behavior.fit.gate} /></td>
-      <td className="jobs-company"><strong>{name(job)}</strong></td>
-      <td className="jobs-title">{job.title ?? <span className="muted">Role not recorded</span>}</td>
+      <td className="jobs-role"><span className="job-initial" aria-hidden="true">{name(job).trim().charAt(0).toUpperCase()}</span><span className="jobs-role-text"><strong>{job.title ?? <span className="muted">Role not recorded</span>}</strong><span className="muted">{name(job)}</span></span></td>
       {fields.location && <td className="jobs-location">{job.location ?? <span className="muted">Not stated</span>}</td>}
       {/* Status changes in the row (#518); the choice is the same as the job page's and the ⋯ menu's. */}
       <td onClick={(event) => event.stopPropagation()}><span className={`tracker-select row-status is-${readyToSend(job) ? "saved" : effectiveStatus(job)}`}><select value={effectiveStatus(job)} aria-label={`Status of ${name(job)}, ${job.title ?? "role"}`} onChange={(event) => void onUpdateTracker(job.id, { status: event.target.value as TrackerStatus })}>{TRACKER_STATUSES.map((status) => <option key={status} value={status}>{status === effectiveStatus(job) ? statusLabel(job) : TRACKER_LABELS[status]}</option>)}</select></span></td>

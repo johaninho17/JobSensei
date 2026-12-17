@@ -32,6 +32,7 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #534 | Save PDF, Edit and the file menu sit inside the document sheet | FEAT-002 |  |
 | #537 | Overview and Job Search show empty widgets instead of one line and an action | FEAT-005 |  |
 | #541 | Titles use a serif and buttons come in several one-off styles, so pages look unfinished | FEAT-009 |  |
+| #544 | Job rows wrap into tall cells: company and role sit in separate narrow columns | FEAT-001 |  |
 
 ## P3
 
@@ -40,4 +41,4 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #476 | A tailored letter can skip the company line | FEAT-003 |  |
 | #492 | Letter check flags the word AI as a posting product | FEAT-003 |  |
 
-18 open, 0 of them for later.
+19 open, 0 of them for later.
