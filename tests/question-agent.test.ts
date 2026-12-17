@@ -2,7 +2,7 @@ import { chmod, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { QuestionAgent, SEND_BACK, answerStyle, answersInFirstSentence, buildQuestionPrompt, checkAnswers, headlessAgy, letterBody, offTopicSentence, parseAnswerReply, questionSets, sharedLine, voiceAllowed, type AgyRunner } from "../electron/question-agent";
+import { QuestionAgent, SEND_BACK, answerStyle, answersInFirstSentence, buildQuestionPrompt, checkAnswers, headlessAgy, letterBody, offTopicSentences, parseAnswerReply, questionSets, sharedLine, voiceAllowed, type AgyRunner } from "../electron/question-agent";
 import type { ApplicationQuestion } from "../electron/application-questions";
 import type { EvidenceSnapshot } from "../src/shared/schemas";
 
@@ -251,7 +251,10 @@ describe("answers keep to the question", () => {
   it("OFF_TOPIC: a padded answer that drifts into persona lines is sent back; one that stays on the question passes", () => {
     const question = q("q:1", "Do you have experience implementing reporting tools? If so, please specify.");
     const padded = "Yes, I implement reporting tools for support teams. I build SQL reports the team reads every week. Earlier in my career I wrote code in the background and chose to move into customer-facing roles. When something breaks, I dig in until it works.";
-    expect(offTopicSentence(question.label, padded, "Northstar Labs")).toBe("Earlier in my career I wrote code in the background and chose to move into customer-facing roles.");
+    expect(offTopicSentences(question.label, padded, "Northstar Labs")).toEqual(["Earlier in my career I wrote code in the background and chose to move into customer-facing roles.", "When something breaks, I dig in until it works."]);
+    // Every drifting sentence is named, and generic words ("helping", "teams") don't keep a sentence on the question.
+    const drift = "I want to join Northstar Labs because you help clinic teams keep patient records clean. Having moved from reporting into customer onboarding, I bridge the gap between teams. I also let AI handle repetitive steps while keeping my hands on helping debug.";
+    expect(offTopicSentences("Why are you interested in joining Northstar Labs?", drift, "Northstar Labs", true)).toHaveLength(2);
     const [bad] = checkAnswers([question], [a("q:1", "experience", padded)], context);
     expect(bad!.issues.some((issue) => issue.startsWith(SEND_BACK.OFF_TOPIC))).toBe(true);
     const [good] = checkAnswers([question], [a("q:1", "experience", "Yes, I implement reporting tools for support teams. I build the SQL reports, check them with the team, and fix the queries when a number looks wrong.")], context);

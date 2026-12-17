@@ -256,7 +256,7 @@ const sendsBack = (issue: string) => Object.values(SEND_BACK).some((label) => is
 const SIGN_OFF = /\b(?:thanks?(?: you)? (?:so much )?for (?:your|the) (?:time|consideration|reading)|i(?:'d|’d| would) (?:welcome|love|appreciate) (?:a|the) (?:conversation|chance|opportunity)|(?:i )?look(?:ing)? forward to (?:hearing|speaking|talking|connecting|discussing)|hope to hear from you)\b/i;
 
 /** Words that carry no topic, on top of the answer bank's filler: a sentence sharing only these shares no content. */
-const NO_TOPIC = new Set(["when", "will", "they", "their", "them", "so", "if", "then", "than", "but", "not", "no", "yes", "all", "any", "each", "every", "from", "into", "out", "up", "also", "just", "more", "most", "very", "there", "here", "which", "who", "where", "why", "been", "being", "were", "im", "ive", "its", "own", "one", "both", "while", "after", "before", "through", "over", "under", "between", "these", "those", "such", "other", "some", "only", "same", "too", "again", "even", "make", "made", "get", "got", "like", "want", "way", "well", "really", "always", "much", "many", "things", "thing", "s", "t", "m", "re", "ve", "d", "ll", "something", "anything", "else", "know", "keep", "sure", "work", "working", "worked"]);
+const NO_TOPIC = new Set(["when", "will", "they", "their", "them", "so", "if", "then", "than", "but", "not", "no", "yes", "all", "any", "each", "every", "from", "into", "out", "up", "also", "just", "more", "most", "very", "there", "here", "which", "who", "where", "why", "been", "being", "were", "im", "ive", "its", "own", "one", "both", "while", "after", "before", "through", "over", "under", "between", "these", "those", "such", "other", "some", "only", "same", "too", "again", "even", "make", "made", "get", "got", "like", "want", "way", "well", "really", "always", "much", "many", "things", "thing", "s", "t", "m", "re", "ve", "d", "ll", "something", "anything", "else", "know", "keep", "sure", "work", "working", "worked", "help", "helps", "helping", "helped", "team", "teams", "people"]);
 
 /** A text's topic words, stemmed. */
 function topicStems(text: string, company: string | null): Set<string> {
@@ -270,20 +270,19 @@ const TOPIC_MIN = 3;
 const WOULD_BRING = /\b(?:i(?:'d|’d| would| will| can)? (?:bring|offer|contribute|add)|what i(?:'d|’d| would) bring)\b/i;
 
 /**
- * OFF_TOPIC (U201): the first sentence after the first that shares no topic word with the question or with the
- * answer's own point (its first sentence). In a why-us answer, a sentence on what the candidate would bring keeps to
- * the question. Null when every sentence keeps to the question.
+ * OFF_TOPIC (U201): the sentences after the first that share no topic word with the question or with the answer's own
+ * point (its first sentence). In a why-us answer, a sentence on what the candidate would bring keeps to the question.
+ * Empty when every sentence keeps to the question.
  */
-export function offTopicSentence(question: string, text: string, company: string | null = null, motivation = false): string | null {
+export function offTopicSentences(question: string, text: string, company: string | null = null, motivation = false): string[] {
   const [first, ...rest] = sentences(text);
-  if (!first) return null;
+  if (!first) return [];
   const topic = new Set([...topicStems(question, company), ...topicStems(first, company)]);
-  for (const sentence of rest) {
+  return rest.filter((sentence) => {
+    if (motivation && WOULD_BRING.test(sentence)) return false;
     const words = topicStems(sentence, company);
-    if (motivation && WOULD_BRING.test(sentence)) continue;
-    if (words.size >= TOPIC_MIN && ![...words].some((word) => topic.has(word))) return sentence;
-  }
-  return null;
+    return words.size >= TOPIC_MIN && ![...words].some((word) => topic.has(word));
+  });
 }
 
 /** How long a repeated phrase is, in words. */
@@ -370,8 +369,8 @@ export function checkAnswers(questions: ApplicationQuestion[], answers: ReplyAns
     const inSet = [...sets].filter(([id, root]) => root === set && id !== question.id).map(([id]) => id);
     if (text && answer.kind !== "personal" && !answer.continues && !answersInFirstSentence(question.label, text, context.company ?? null)) issues.push("Doesn't answer the question in its first sentence.");
     // U201: every sentence keeps to the question, no line twice in a job, no letter sign-off.
-    const offTopic = text && answer.kind !== "personal" ? offTopicSentence(question.label, text, context.company ?? null, answer.kind === "motivation") : null;
-    if (offTopic) issues.push(`${SEND_BACK.OFF_TOPIC} "${offTopic}" isn't about the question; cut it.`);
+    const offTopic = text && answer.kind !== "personal" ? offTopicSentences(question.label, text, context.company ?? null, answer.kind === "motivation") : [];
+    if (offTopic.length) issues.push(`${SEND_BACK.OFF_TOPIC} ${offTopic.map((sentence) => `"${sentence}"`).join(" ")} ${offTopic.length === 1 ? "isn't" : "aren't"} about the question; cut ${offTopic.length === 1 ? "it" : "them"}.`);
     if (text) {
       const before = [...earlierRuns, ...ordered.slice(0, ordered.findIndex((candidate) => candidate.id === question.id))];
       for (const other of before) {
