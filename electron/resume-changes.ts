@@ -5,11 +5,15 @@ import { join, resolve } from "node:path";
 import { compareResume, type ResumeChanges } from "../src/shared/resume-changes";
 import { canonicalResumeBaselineSchema } from "../src/shared/schemas";
 import { resumeFileIn } from "./application-validation";
+import { readBaseCoverLetter } from "./base-cover-letter";
+import { baseLetterParagraphs } from "../src/shared/base-cover-letter";
 import { readCandidateProfile } from "./candidate-profile";
 import { resumeBulletSections } from "./canonical-resume";
 import { assertInsideWorkspace } from "./layout";
+import { readTextFile } from "./persistence";
 
-const readJson = (path: string) => readFile(path, "utf8").then((raw) => JSON.parse(raw) as unknown).catch(() => null);
+// Snapshots are saved gzipped (persistence.ts); reading them as plain text found nothing to compare (#550).
+const readJson = (path: string) => readTextFile(path).then((raw) => JSON.parse(raw) as unknown).catch(() => null);
 
 /** Null when the job has no resume or no snapshot of the base resume to compare with. */
 export async function resumeChangesFor(workspacePath: string, jobId: string): Promise<ResumeChanges | null> {
@@ -29,4 +33,21 @@ export async function resumeChangesFor(workspacePath: string, jobId: string): Pr
     // A resume whose sections can't be read the base resume's way has no line-by-line comparison; Checks says why.
     return null;
   }
+}
+
+/**
+ * Compare with base for the letter (#550): the job's cover letter against the base letter in cover-letters/, paragraph
+ * by paragraph (greeting, sign-off, dates and short lines left out, as the drafting brief reads the base). Null when there
+ * is no base letter or no tailored letter.
+ */
+export async function letterChangesFor(workspacePath: string, jobId: string): Promise<ResumeChanges | null> {
+  if (!/^[a-z0-9][a-z0-9-]*$/i.test(jobId)) throw new Error("The job ID is invalid.");
+  const folder = assertInsideWorkspace(workspacePath, join(resolve(workspacePath), "jobs", jobId));
+  const base = await readBaseCoverLetter(workspacePath, await readCandidateProfile(workspacePath));
+  if (!base) return null;
+  const name = (await readdir(folder).catch(() => [] as string[])).find((file) => /(?:^|_)cover_?letter\.md$/i.test(file));
+  if (!name) return null;
+  const tailored = baseLetterParagraphs(await readFile(join(folder, name), "utf8"));
+  if (!tailored.length) return null;
+  return compareResume([{ name: "Letter", lines: base.paragraphs }], [{ name: "Letter", lines: tailored }]);
 }

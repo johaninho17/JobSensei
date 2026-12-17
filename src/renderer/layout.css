@@ -1003,19 +1003,8 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 .doc-split { display: grid; grid-template-columns: minmax(0, auto) minmax(260px, 1fr); gap: var(--space-4); align-items: start; }
 .doc-split.is-aside-first { grid-template-columns: minmax(220px, 1fr) minmax(0, 2fr); }
 .doc-split-main { min-width: 0; }
-.doc-split-main .doc-inline { max-width: none; }
-.workspace-tabs-row .side-by-side-toggle { min-height: 30px; margin-bottom: 6px; padding: 0 var(--space-3); font-size: var(--fs-13); }
-.doc-split-narrow { display: none; margin: var(--space-2) 0 0; font-size: var(--fs-12); }
-.posting-pane { position: sticky; top: 56px; max-height: calc(100vh - 160px); overflow-y: auto; margin-top: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); font-size: var(--fs-13); line-height: 1.55; }
-.posting-pane-head { display: flex; justify-content: space-between; gap: var(--space-2); padding-bottom: var(--space-2); border-bottom: 1px solid var(--line); font: 600 var(--fs-12) var(--font-ui); }
-.posting-pane-body h1, .posting-pane-body h2, .posting-pane-body h3 { font-family: var(--font-ui); font-weight: 650; }
-.posting-pane-body h1 { font-size: var(--fs-18); margin: var(--space-3) 0 var(--space-2); }
-.posting-pane-body h2, .posting-pane-body h3 { font-size: var(--fs-15); margin: var(--space-3) 0 var(--space-1); }
-.posting-pane-body ul { padding-left: var(--space-4); }
 @container (max-width: 900px) {
   .doc-split, .doc-split.is-aside-first { grid-template-columns: 1fr; }
-  .doc-split .posting-pane, .side-by-side-toggle { display: none; }
-  .doc-split-narrow { display: block; }
 }
 /* Documents read at a comfortable line length and spacing (#127). */
 .doc-inline .markdown-document { line-height: 1.55; }
@@ -1611,8 +1600,6 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .posting-view { max-width: var(--measure); }
 .posting-view-head { display: flex; justify-content: flex-end; gap: var(--space-2); margin-bottom: var(--space-2); }
 .posting-view-head a.btn-quiet { display: inline-flex; align-items: center; text-decoration: none; }
-.posting-pane-head a { color: var(--accent); font-weight: 600; text-decoration: none; }
-.posting-pane-head a:hover, .posting-view-head a.btn-quiet:hover { text-decoration: underline; }
 .doc-article > h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 /* An empty state is one line and its action (#324): no box, no big centered heading. */
 .empty-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: var(--space-3) 0; color: var(--muted); }
@@ -1707,7 +1694,6 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .posting-section.is-folded > summary h3::after { content: " ▸"; }
 .posting-section.is-folded[open] > summary h3::after { content: " ▾"; }
 .posting-section.is-folded[open] > summary { margin-bottom: var(--space-2); }
-.posting-pane-body .doc-facts > div { grid-template-columns: 110px minmax(0, 1fr); }
 
 /* The add-job panel (#516, U183): a side panel over the Jobs page; fields above a preview of the formatted posting. */
 .side-panel-backdrop { position: fixed; z-index: 1700; inset: 0; display: flex; justify-content: flex-end; background: var(--scrim); }
@@ -1776,4 +1762,31 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .doc-inline > .document { width: fit-content; max-width: 100%; }
 /* With the posting hidden, the document and its notes sit centred in the page (#533); the width stays the text's. */
 .doc-alone { width: fit-content; max-width: 100%; margin-inline: auto; }
-.posting-pane { max-width: calc(var(--measure) + 2 * var(--space-4)); }
+
+/* Where the application stands (#547, U196): five steps, a ✓ when done, the next one outlined. */
+.job-progress { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-2); margin: var(--space-4) 0 var(--space-3); padding: 0; list-style: none; }
+.job-progress li { display: grid; gap: 2px; padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); }
+.job-progress li.is-done { border-color: color-mix(in srgb, var(--leaf) 35%, transparent); background: var(--leaf-tint); }
+.job-progress li.is-now { border-color: var(--accent); }
+.job-progress-label { display: flex; align-items: center; gap: var(--space-2); font-weight: 600; font-size: var(--fs-13); }
+.job-progress li.is-done .job-progress-label { color: var(--leaf); }
+.job-progress li.is-later .job-progress-label { color: var(--muted); }
+.job-progress-note { color: var(--muted); font-size: var(--fs-12); }
+@media (max-width: 760px) { .job-progress { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* The job page's More menu (#550, U199): one tab, a menu of the pages you look up, each with what it holds. */
+.tab-more { position: relative; }
+.tab-more > summary { display: inline-flex; align-items: center; gap: var(--space-1); list-style: none; cursor: pointer; }
+.tab-more > summary::-webkit-details-marker { display: none; }
+.tab-more-caret { font-size: var(--fs-12); color: var(--muted); }
+.tab-more-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; min-width: 280px; }
+.tab-more-item { display: grid; grid-template-columns: 16px 1fr; gap: var(--space-2); align-items: start; padding-block: var(--space-2); }
+.tab-more-check { color: var(--accent); font-weight: 600; }
+.tab-more-text { display: grid; gap: 2px; }
+.tab-more-text small { color: var(--muted); font-size: var(--fs-12); font-weight: 400; }
+/* Compare with base (#550): sits at the right of the tab row on the resume and the letter. */
+.workspace-tabs-row .compare-toggle { margin-bottom: 6px; }
+.compare-toggle .count { margin-left: var(--space-1); color: var(--muted); }
+.checks-fit { padding-top: var(--space-4); border-top: 1px solid var(--line); }
+.checks-fit > h2 { margin: 0 0 var(--space-3); }
+.workspace-tabs .tab-more.is-active > summary { color: var(--ink); border-bottom-color: var(--ink); }

@@ -7,9 +7,9 @@ describe("job documents open inside the job page (#21)", () => {
   it("the posting is the job page's Posting tab (no second Job posting button, U82, U89); the evaluation opens in place (Application menu and fit ring, #329)", () => {
     expect(source).not.toContain(">Job posting</button>");
     expect(source).toContain(`onClick={() => openAppView("evaluation")}><FitRing`);
-    expect(source).toContain(`{ id: "evaluation", label: "Evaluation", tab: "application" as const, view: "evaluation" as const }`);
+    expect(source).toContain(`appView === "evaluation" ? "checks"`); // the evaluation opens as the Fit part of Checks and fit (#550)
     expect(source).not.toMatch(/onSelect\((?:jobDescription|evaluation)\.relativePath\)/);
-    expect(source).toContain(`...(jobDescription ? [{ id: "posting", label: "Posting", tab: "application" as const, view: "posting" as const }] : [])`);
+    expect(source).toContain(`...(jobDescription ? [{ id: "posting", label: "Posting", tab: "application" as const, view: "posting" as const, more:`);
   });
   it("the Files tab previews a file below its list, with a way to the full view", () => {
     const files = source.slice(source.indexOf("function FilesTab"), source.indexOf("function RolePanel"));

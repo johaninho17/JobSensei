@@ -43,7 +43,7 @@ import { applyMigration, healStrayPaths, planMigration, undoMigration } from "./
 import { applyWorkspaceTidy, planWorkspaceTidy, undoWorkspaceTidy } from "./tidy-files";
 import { framingLinesFor, keepFramingLine, revertFramingLine } from "./framing-choices";
 import { bankProvenLines } from "./proven-lines";
-import { resumeChangesFor } from "./resume-changes";
+import { letterChangesFor, resumeChangesFor } from "./resume-changes";
 import { readFieldEdits, saveFieldEdit } from "./field-edits";
 import { readJobOverrides, saveJobOverrides } from "./job-overrides";
 import { renameJobFolder } from "./job-rename";
@@ -56,6 +56,7 @@ import { invalidateSearchIndex, searchWorkspace } from "./search";
 import { getJobApplicationStatus, validateJobApplication } from "./application-validation";
 import { computeReadiness } from "./setup-readiness";
 import { CONTEXT_EXTENSIONS, importContextFiles, type ContextKind } from "./context-import";
+import { addJobFiles } from "./job-files";
 import { createCandidateProfile, readCandidateProfile, updateCandidateProfileDetails, updateCandidateProfilePreferences, updateCandidateProfileSources } from "./candidate-profile";
 import { compactStyleRules, profileInstructionLines } from "./evidence-snapshot";
 import { loadCanonicalResumeBaseline } from "./canonical-resume";
@@ -375,6 +376,17 @@ ipcMain.handle("context:import-paths", async (_event, paths: unknown, kind: unkn
   if (!Array.isArray(paths) || paths.length > 50 || paths.some((path) => typeof path !== "string" || !path)) throw new Error("Choose up to 50 files.");
   return importContextFiles(requireWorkspace(), paths as string[], contextKind(kind));
 });
+// Files the user adds to one job (#548): a file dialog, or paths dropped on the job's Files tab.
+ipcMain.handle("jobs:add-files", async (_event, jobId: unknown, paths: unknown) => {
+  if (paths === null || paths === undefined) {
+    if (!mainWindow) throw new Error("The Sensei window is not ready.");
+    const result = await dialog.showOpenDialog(mainWindow, { title: "Add files to this job", properties: ["openFile", "multiSelections"], filters: [{ name: "Documents", extensions: CONTEXT_EXTENSIONS.map((extension) => extension.slice(1)) }] });
+    if (result.canceled || !result.filePaths.length) return { added: [], skipped: [] };
+    return addJobFiles(requireWorkspace(), jobId, result.filePaths);
+  }
+  if (!Array.isArray(paths) || paths.length > 50 || paths.some((path) => typeof path !== "string" || !path)) throw new Error("Choose up to 50 files.");
+  return addJobFiles(requireWorkspace(), jobId, paths as string[]);
+});
 ipcMain.handle("files:get-base-resume", async () => getBaseResume(requireWorkspace(), (await settingsStore.get()).baseResumePath));
 ipcMain.handle("files:pdf-freshness", async (_event, jobId: unknown) => {
   const workspace = requireWorkspace();
@@ -549,6 +561,7 @@ ipcMain.handle("jobs:validate-application", async (_event, jobId: string) => val
 // Keep or revert a line the framing setting flags (electron/framing-choices.ts, #97).
 ipcMain.handle("jobs:framing-lines", async (_event, jobId: string) => framingLinesFor(requireWorkspace(), String(jobId)));
 ipcMain.handle("jobs:resume-changes", async (_event, jobId: string) => resumeChangesFor(requireWorkspace(), String(jobId)));
+ipcMain.handle("jobs:letter-changes", async (_event, jobId: string) => letterChangesFor(requireWorkspace(), String(jobId)));
 ipcMain.handle("jobs:framing-choice", async (_event, input: { jobId?: unknown; text?: unknown; choice?: unknown }) => {
   const workspace = requireWorkspace();
   const jobId = String(input?.jobId ?? "");

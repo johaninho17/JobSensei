@@ -44,7 +44,6 @@ import { INTERVIEWS_VIEW_KEY, InterviewsHome } from "./InterviewsHome";
 import { leaveRequest, OPEN_JOB_REQUEST, readSaved, takeRequest, useScrollMemory, writeSaved, writeSession } from "./ui-state";
 import { useDismiss } from "./menu-dismiss";
 import { MockInterviewView } from "./MockInterviewView";
-import { readSideBySide, setSideBySide } from "./side-by-side";
 import { UNNAMED_CLIENT } from "../shared/posting-company";
 import { AddJobPanel, type AddJobPrefill } from "./AddJobPanel";
 
@@ -1150,13 +1149,6 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       keywords: `${action.group} ${action.prompt}${action.id === "team-panel-interview" ? " final panel executive panel" : ""}`,
       run: () => insertJobPrompt(action),
     })),
-    {
-      id: "toggle-side-by-side",
-      title: readSideBySide() ? "Hide the posting beside documents" : "Show the posting side by side",
-      subtitle: "Job page → Application: resume, cover letter, evaluation",
-      keywords: "posting job description side by side split compare resume letter",
-      run: () => setSideBySide(!readSideBySide()),
-    },
     {
       id: "toggle-files",
       title: leftPanelOpen ? "Collapse navigation" : "Expand navigation",

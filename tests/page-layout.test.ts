@@ -150,7 +150,7 @@ describe("Show less, reveal on demand: job page (U89, #184)", () => {
     const dashboard = page.slice(page.indexOf("export function JobWorkspaceDashboard"), page.indexOf("type ApplicationView"));
     expect(dashboard.match(/role="tablist"/g)).toHaveLength(1);
     expect(dashboard).not.toContain("<SubTabs<ApplicationView>");
-    for (const label of ['"Overview"', '"Resume"', '"Cover letter"', '"Posting"', '"Checks"', '"Files"']) expect(dashboard).toContain(`label: ${label}`);
+    for (const label of ['"Overview"', '"Resume"', '"Cover letter"', '"Posting"', '"Checks and fit"', '"Files"']) expect(dashboard).toContain(`label: ${label}`);
   });
 
   it("finished PDFs are a check on the button and a toast, not a sentence; PDF file actions live in its menu", async () => {
@@ -227,16 +227,19 @@ describe("Show less, reveal on demand: sidebar and saved messages (U89, #187)", 
   });
 });
 
-describe("Application documents in one dropdown tab (#222)", () => {
-  it("the job page has Overview, Application, Interview and Files; the documents are menu items", async () => {
+describe("Job tabs: plain tabs and one More menu (#547, #550; U195, U199)", () => {
+  it("documents are plain tabs; Checks and fit and the Posting sit in a More menu with a description each", async () => {
     const page = await readFile("src/renderer/JobWorkspace.tsx", "utf8");
-    // The dropdown tab lives in SubTabs.tsx (one owner, #239); the job page uses it for Application.
-    expect(page).toMatch(/<TabMenu key="application" id="job-tab-application" label="Application" itemIdPrefix="job-tab-"/);
-    const tabs = await readFile("src/renderer/SubTabs.tsx", "utf8");
-    expect(tabs).toMatch(/role="tab" id=\{id\}[^>]*aria-haspopup="menu"/);
-    expect(tabs).toMatch(/role="menuitem" id=\{`\$\{itemIdPrefix\}\$\{item\.id\}`\}/);
-    // Document tabs are never drawn as tabs of their own.
-    expect(page).toMatch(/tabItems\.filter\(\(item\) => item\.tab !== "application" && item\.id !== "overview"\)/);
+    expect(page).not.toContain("<TabMenu");
+    expect(page).toContain("...tabItems.filter((item) => !item.more).map(tabButton)");
+    expect(page).toContain('<JobMoreMenu key="more"');
+    expect(page).toMatch(/<summary role="tab" id="job-tab-more"[^>]*>More</);
+    expect(page).toContain('role="menuitemradio" aria-checked={active?.id === item.id}');
+  });
+  it("the resume and letter offer Compare with base, not the posting beside them", async () => {
+    const page = await readFile("src/renderer/JobWorkspace.tsx", "utf8");
+    expect(page).toContain('"Compare with base"');
+    expect(page).not.toMatch(/side-by-side|Posting side by side|WithPosting/);
   });
 });
 
@@ -339,5 +342,16 @@ describe("Job Search match card (#345)", () => {
     expect(actions).toContain('<button className="btn-primary" disabled={busy} onClick={() => void queue([item.id])}>Draft</button>');
     expect(actions).not.toMatch(/btn-link|btn-small/);
     expect(css).toMatch(/\.find-actions \.btn-primary, \.find-actions \.btn-quiet \{[^}]*min-height: 32px/);
+  });
+});
+
+describe("Application progress strip (#547, U196)", () => {
+  it("marks done steps and the first open one as now", async () => {
+    const { jobProgressSteps } = await import("../src/renderer/JobWorkspace");
+    const drafted = jobProgressSteps({ issues: 2, pdf: "none", status: "saved" });
+    expect(drafted.map((step) => step.state)).toEqual(["done", "now", "later", "later", "later"]);
+    expect(drafted[1]!.note).toBe("2 to look at");
+    const applied = jobProgressSteps({ issues: 0, pdf: "current", status: "applied" });
+    expect(applied.map((step) => step.state)).toEqual(["done", "done", "done", "done", "now"]);
   });
 });
