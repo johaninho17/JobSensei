@@ -757,11 +757,10 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 .setup-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; justify-content: flex-end; }
 @media (max-width: 760px) { .setup-row { grid-template-columns: minmax(0, 1fr); } .setup-actions { justify-content: flex-start; } }
 
-.context-add { display: grid; gap: var(--space-2); margin: var(--space-3) 0; padding: var(--space-3); border: 1px dashed var(--line-strong); border-radius: var(--radius-m); background: var(--raised); }
+.context-add { margin: var(--space-3) 0; }
 /* One drop zone (#349): the whole window takes a drop; page drop areas stay above it. */
 .drop-anywhere { position: fixed; inset: var(--space-2); z-index: 40; display: grid; place-items: center; border: 2px dashed var(--accent); border-radius: var(--radius-m); background: var(--hover); opacity: 0.92; pointer-events: none; }
 .drop-anywhere span { padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); background: var(--raised); font-size: var(--fs-13); color: var(--ink); }
-.context-add.is-over { border-color: var(--accent); background: var(--hover); }
 .context-add p { margin: 0; font-size: var(--fs-13); color: var(--muted); }
 .context-add .segmented { justify-self: start; }
 .context-add-actions { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); align-items: center; font-size: var(--fs-13); }
@@ -969,10 +968,8 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 .candidate-intake { display: grid; gap: var(--space-3); }
 .candidate-intake label small, .intake-label small { display: block; color: var(--muted); font-size: var(--fs-13); font-weight: 400; }
 .candidate-intake textarea { width: 100%; padding: var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-s); color: var(--ink); background: var(--canvas); font: inherit; resize: vertical; }
-.intake-drop { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px dashed var(--line-strong); border-radius: var(--radius-m); background: var(--raised); }
-.intake-drop.is-over { border-color: var(--accent); background: var(--hover); }
 .intake-label { font-weight: 600; }
-.intake-actions, .intake-file { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
+.intake-file { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
 .intake-files { margin: 0; padding-left: var(--space-4); }
 
 /* Candidates page: the recruiter's home when no candidate is open (recruiter plan R8) */
@@ -1273,6 +1270,8 @@ button.job-head-fit:focus-visible { outline: 2px solid var(--accent); outline-of
 .pdf-menu summary { width: auto; padding: 0 var(--space-3); border: 1px solid var(--line-strong); font: 600 var(--fs-13) var(--font-ui); }
 .pdf-menu summary.is-stale { border-color: var(--brass); color: var(--ink); }
 .document-meta .info-tip { margin-right: auto; }
+/* A document's actions (Edit, Save PDF, ⋯) form a toolbar above its sheet, at the sheet's right edge (#534). */
+.document-toolbar { justify-content: flex-end; padding: 0 0 var(--space-2); }
 
 /* Settings: tabs as a vertical list on the left, one line each (U82, #167). */
 .settings-modal { display: grid; grid-template-columns: 180px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "head head" "nav body" "foot foot"; }
@@ -1717,8 +1716,15 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .add-job-read { display: grid; gap: var(--space-2); }
 .add-job-read textarea { width: 100%; resize: vertical; font: var(--fs-13) var(--font-ui); }
 .add-job-read button { justify-self: start; }
-.drop-zone { display: grid; justify-items: center; gap: var(--space-3); padding: var(--space-6) var(--space-4); border: 1px dashed var(--line-strong); border-radius: var(--radius-m); color: var(--muted); text-align: center; }
-.drop-zone.is-dropping { border-color: var(--accent); background: var(--sunken); }
+/* One drop area (#532): wherever files are added, a dashed area says they can be dropped and offers the file picker. */
+.drop-area { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px dashed var(--line-strong); border-radius: var(--radius-m); background: var(--raised); }
+.drop-area.is-over { border-color: var(--accent); background: var(--hover); }
+.drop-area-line { display: grid; justify-items: center; gap: var(--space-1); padding: var(--space-4) var(--space-3); color: var(--muted); text-align: center; }
+.drop-area > * + .drop-area-line { padding-top: var(--space-3); border-top: 1px solid var(--line); }
+.drop-area-icon { font-size: var(--fs-22); line-height: 1; color: var(--accent); }
+.drop-area-text { color: var(--ink); font-size: var(--fs-13); }
+.drop-area-text strong { font-weight: 650; }
+.drop-area-types, .drop-area-hint { font-size: var(--fs-12); }
 .form-problem { margin: 0; color: var(--risk); }
 .add-job-draft { display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); }
 .add-job-draft-head { display: flex; justify-content: space-between; gap: var(--space-3); font-size: var(--fs-12); }
@@ -1759,4 +1765,6 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .jobs-board .job-card-heading p { font-size: var(--fs-13); }
 /* A document standing alone is as wide as its text (#520): the card ends where the measure does. */
 .doc-inline > .document { width: fit-content; max-width: 100%; }
+/* With the posting hidden, the document and its notes sit centred in the page (#533); the width stays the text's. */
+.doc-alone { width: fit-content; max-width: 100%; margin-inline: auto; }
 .posting-pane { max-width: calc(var(--measure) + 2 * var(--space-4)); }

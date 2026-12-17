@@ -53,6 +53,9 @@ Light is the default theme. Dark is neutral graphite with green accents, not dar
 - `segmented`: filters and view switches, with counts.
 - `tracker-pill` / `tracker-select` (Saved muted, Applied accent, Interviewing leaf, Offer solid accent, Rejected risk, Withdrawn dashed), `status-pill` for pipeline state, `fit-badge`: never color alone; the text carries the meaning.
 - Menus (#318): every dropdown, ⋯ menu, dropdown tab, and right-click menu is a `.menu` of `.menu-item` rows (34px, inset 12px, `is-danger` for destructive, `aria-current`/`aria-checked` bold), with `.menu-label`, `.menu-note`, `hr`, `.menu-group`, and `.menu-panel` for menus holding form controls (View, PDFs, Filters). The template block in `layout.css` is the only place menu spacing, borders, and backgrounds are set; context classes only position the menu (`tests/menu-template.test.ts`).
+- Menus close (#531): a click outside a menu or popover, or Escape, closes it and returns focus to its button. `src/renderer/menu-dismiss.ts` owns this: `<details>` menus need only a direct `.menu` (or `.info-tip-body`) child; a menu shown by state calls `useDismiss`. Never add your own outside-click listener (`tests/menu-dismiss.test.ts`).
+- Adding files (#532): use `DropArea` (`src/renderer/DropArea.tsx`): a dashed area with **Drop files here or Choose files** and the accepted types. Put a page's own controls (a kind switch, a paste box) inside it as children.
+- Documents (#533, #534): a document's actions (Edit, Save PDF, ⋯) are a toolbar above its sheet, never on it; a document standing alone is centred at its text width.
 - Interview card (`icard`): question in the UI font (15px, semibold), kind badge for non-questions, Say points as a short list, Proof in plain words (story and evidence IDs only in the tooltip), "Land on" with a leaf rule, "They may ask next" muted, "Careful" in risk color.
 
 ## Bento

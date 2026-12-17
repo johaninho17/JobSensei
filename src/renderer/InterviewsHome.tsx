@@ -17,6 +17,7 @@ import { PageHead } from "./BentoPrimitives";
 import { isArchived } from "../shared/tracker";
 import type { MockReview } from "../shared/mock-review";
 import { reviewTrend, type TrendInput } from "../shared/review-trend";
+import { DropArea } from "./DropArea";
 
 /** The Interviews page subtab, kept for the session; other pages write it to open a subtab. */
 export const INTERVIEWS_VIEW_KEY = "interviews:view";
@@ -292,7 +293,6 @@ function RecordingAdder({ jobs, onAdded }: { jobs: JobFolderSummary[]; onAdded: 
   // A half-pasted debrief, its kind and job stay until it is added (#452).
   const [kind, setKind] = useUiState<RecordingKind>("interviews:add-kind", "interview");
   const [jobId, setJobId] = useUiState("interviews:add-job", "");
-  const [over, setOver] = useState(false);
   const [pasted, setPasted] = useUiState("interviews:add-pasted", "");
   // Only jobs that are Interviewing can be linked (#248); a job already picked stays listed.
   const sorted = jobs.filter((job) => effectiveStatus(job) === "interviewing" || job.id === jobId).sort((a, b) => (a.company ?? a.name).localeCompare(b.company ?? b.name));
@@ -311,10 +311,8 @@ function RecordingAdder({ jobs, onAdded }: { jobs: JobFolderSummary[]; onAdded: 
       onAdded("Added your notes.");
     } catch (caught) { onAdded(messageOf(caught, "Couldn't add those notes.").replace(/^Error invoking remote method '[^']+': (Error: )?/, "")); }
   }
-  return <div className={`context-add${over ? " is-over" : ""}`} aria-label="Add recordings"
-    onDragOver={(event) => { if (event.dataTransfer.types.includes("Files")) { event.preventDefault(); setOver(true); } }}
-    onDragLeave={() => setOver(false)}
-    onDrop={(event) => { event.preventDefault(); setOver(false); const paths = [...event.dataTransfer.files].map((file) => window.sensei.files.pathForFile(file)).filter(Boolean); if (paths.length) void add(paths); }}>
+  return <DropArea label="Add recordings" className="context-add" types="Transcripts, captions, notes: text, Word, PDF or subtitles"
+    onFiles={(paths) => void add(paths)} onChoose={() => void add()}>
     <div className="segmented" role="group" aria-label="Kind of recording">
       <button aria-pressed={kind === "interview"} onClick={() => setKind("interview")}>Real interview</button>
       <button aria-pressed={kind === "practice"} onClick={() => setKind("practice")}>Practice interview</button>
@@ -326,8 +324,6 @@ function RecordingAdder({ jobs, onAdded }: { jobs: JobFolderSummary[]; onAdded: 
     </select></label></details>}
     <div className="context-add-actions">
       <button className="btn-primary" disabled={!pasted.trim()} onClick={() => void addPasted()}>Add notes</button>
-      <button className="btn-quiet" onClick={() => void add()}>Add files</button>
-      <span className="muted">or drop files here</span>
     </div>
-  </div>;
+  </DropArea>;
 }

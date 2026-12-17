@@ -14,6 +14,7 @@ import { waitForAgyReady } from "./agy-ready";
 import { modelName, taskForAction } from "../shared/agy-models";
 import { type PromptRequest, type QueueJob, formatRelativeDate, messageOf } from "./app-shared";
 import { savedStore } from "./ui-state";
+import { useDismiss } from "./menu-dismiss";
 
 function stripAnsi(raw: string): string {
   return raw
@@ -669,14 +670,7 @@ export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, se
 function JobActionsMenu({ actions, onInsert }: { actions: JobAction[]; onInsert: (action: JobAction) => void }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (event: globalThis.MouseEvent) => { if (!rootRef.current?.contains(event.target as Node)) setOpen(false); };
-    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
-    window.addEventListener("mousedown", close);
-    window.addEventListener("keydown", escape);
-    return () => { window.removeEventListener("mousedown", close); window.removeEventListener("keydown", escape); };
-  }, [open]);
+  useDismiss(rootRef, open, () => setOpen(false));
   function insert(action: JobAction) {
     onInsert(action);
     setOpen(false);

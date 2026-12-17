@@ -1,6 +1,7 @@
 // Tabs inside a page (Prep · Questions · Research · Files, Resume · Cover letter · …): one shared component so
 // every page's subtabs look and behave the same. Arrow keys move between tabs (WAI-ARIA tabs pattern).
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useDismiss } from "./menu-dismiss";
 
 /** `group` puts related tabs into one dropdown tab named after the open one (#239). */
 export type SubTab<T extends string> = { id: T; label: string; count?: number | null; disabled?: boolean; group?: string };
@@ -68,19 +69,17 @@ export function TabMenu<T extends MenuItem>({ id, label, itemIdPrefix, items, op
   useEffect(() => {
     if (!shown) return;
     ref.current?.querySelector<HTMLButtonElement>('[role="menuitem"][aria-current="page"], [role="menuitem"]')?.focus();
-    const outside = (event: MouseEvent) => { if (!ref.current?.contains(event.target as Node)) setShown(false); };
     const keys = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") { setShown(false); ref.current?.querySelector<HTMLButtonElement>('[role="tab"]')?.focus(); return; }
       if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
       const list = [...(ref.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])];
       const at = list.indexOf(document.activeElement as HTMLButtonElement);
       list[(at + (event.key === "ArrowDown" ? 1 : list.length - 1)) % list.length]?.focus();
       event.preventDefault();
     };
-    document.addEventListener("mousedown", outside);
     document.addEventListener("keydown", keys);
-    return () => { document.removeEventListener("mousedown", outside); document.removeEventListener("keydown", keys); };
+    return () => document.removeEventListener("keydown", keys);
   }, [shown]);
+  useDismiss(ref, shown, () => { setShown(false); if (ref.current?.contains(document.activeElement)) ref.current.querySelector<HTMLButtonElement>('[role="tab"]')?.focus(); });
   return <div className="tab-menu" ref={ref}>
     <button role="tab" id={id} aria-selected={open !== null} aria-haspopup="menu" aria-expanded={shown} className={open ? "is-active" : ""} onClick={() => setShown((value) => !value)}>{open ? open.label : label}<span className="tab-menu-caret" aria-hidden="true">▾</span></button>
     {shown && <div className="tab-menu-list jobs-more-menu menu" role="menu" aria-label={label}>{items.map((item) => <button key={item.id} role="menuitem" id={`${itemIdPrefix}${item.id}`} className="menu-item" aria-current={open?.id === item.id ? "page" : undefined} onClick={() => { setShown(false); onPick(item); }}>{item.label}{item.count ? <span className="subtabs-count"> {item.count}</span> : null}</button>)}</div>}

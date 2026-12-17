@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { setPdfsMarkApplied } from "../shared/tracker";
 import { installMenuPlacement } from "./menu-placement";
+import { installMenuDismiss } from "./menu-dismiss";
 import "@fontsource-variable/atkinson-hyperlegible-next";
 import "@fontsource-variable/newsreader";
 import "./tokens.css";
@@ -13,6 +14,8 @@ import "./layout.css";
 document.title = EDITION.productName;
 // Every dropdown opens where there is room, never under the sidebar or off the page (#482).
 installMenuPlacement();
+// Every menu and popover closes on a click outside it and on Escape (#531).
+installMenuDismiss();
 // Drafts count as applied only where the edition says so (a recruiter marks jobs applied).
 setPdfsMarkApplied(FEATURES.pdfsMarkApplied);
 // Development only: a test script can run a mock with a recorded answer (#255).

@@ -25,6 +25,9 @@ The app runs on a scratch copy of `examples/demo-workspace` (fictional), never o
 | `tab Posting` | a job tab or document (Overview, Interview, Files, Posting, Resume, Cover letter, Evaluation) |
 | `click <name>` | a button or link by its accessible name |
 | `read [selector]` | the page's visible text, or one element's |
+| `summary <label>` | open a `<details>` menu (PDFs, File details, …) |
+| `key <key>` / `click-at <x> <y>` | press a key; click a point (an empty spot closes menus) |
+| `open-menus` | list the open menus and popovers |
 | `shot <name>` | a screenshot in the out dir |
 
 Example: `npm run drive -- --out "$SCRATCH/drive" "add-posting $SCRATCH/posting.txt" "queue" "open-job 1" "tab Posting" "read .posting-view" "shot posting"`.

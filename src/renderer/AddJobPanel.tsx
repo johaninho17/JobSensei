@@ -7,6 +7,7 @@ import { looksLikePastedPosting } from "../shared/paste-limits";
 import type { JobFolderSummary, JobQueue, StagedReading } from "../shared/schemas";
 import { messageOf, type QueueJob } from "./app-shared";
 import { PostingSections } from "./PostingReading";
+import { DropArea } from "./DropArea";
 
 export type AddJobPrefill = { kind: "link"; urls: string[] } | { kind: "paste"; text: string; html?: string } | { kind: "file"; paths: string[] };
 type Way = "link" | "paste" | "file";
@@ -51,7 +52,6 @@ export function AddJobPanel({ jobs, queue, prefill, onClose, onSaveQueue, onQueu
   const [reading, setReading] = useState(false);
   const [adding, setAdding] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [dropping, setDropping] = useState(false);
   const companies = useId();
   const panelRef = useRef<HTMLElement>(null);
   const value = input.trim();
@@ -167,13 +167,9 @@ export function AddJobPanel({ jobs, queue, prefill, onClose, onSaveQueue, onQueu
             onChange={(event) => { setInput(event.target.value); setProblem(null); }}
             onPaste={(event) => { const html = event.clipboardData.getData("text/html"); pastedHtml.current = html ? { text: event.clipboardData.getData("text/plain"), html } : null; }} />
           <button className="btn-quiet" disabled={!value || reading}>{reading ? "Reading…" : allLinks && links.length > 1 ? `Read ${links.length} links` : "Read posting"}</button>
-        </form> : <div className={`drop-zone${dropping ? " is-dropping" : ""}`}
-          onDragOver={(event) => { event.preventDefault(); setDropping(true); }}
-          onDragLeave={() => setDropping(false)}
-          onDrop={(event) => { event.preventDefault(); setDropping(false); const paths = [...event.dataTransfer.files].map((file) => window.sensei.files.pathForFile(file)).filter(Boolean); if (paths.length) void readFiles(paths); }}>
-          <p>Drop a posting here: PDF, Word, web page or text.</p>
-          <button className="btn-quiet" disabled={reading} onClick={() => void window.sensei.jobs.choosePostingFile().then((path) => { if (path) void readFiles([path]); })}>{reading ? "Reading…" : "Choose file"}</button>
-        </div>}
+        </form> : <DropArea label="Add a posting file" types="PDF, Word, web page or text" chooseLabel="Choose file" busy={reading}
+          onFiles={(paths) => void readFiles(paths)}
+          onChoose={() => void window.sensei.jobs.choosePostingFile().then((path) => { if (path) void readFiles([path]); })} />}
         {problem && <p className="form-problem" role="alert">{problem}</p>}
 
         <datalist id={companies}>{companyNames.map((name) => <option key={name} value={name} />)}</datalist>

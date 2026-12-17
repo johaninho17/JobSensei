@@ -15,6 +15,10 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #417 | Finalize stops the run when a cover letter cites too little evidence for a career arc | FEAT-003 |  |
 | #439 | Recruiter Edition: Agy behavior and models in the recruiter's Settings | FEAT-010 |  |
 | #515 | Cover-letter grounding warnings on every model (34 of 41 bench issues) | FEAT-003 |  |
+| #527 | Posting title keeps the company name and PDF page header | FEAT-013 |  |
+| #528 | Location under a Location heading is not read | FEAT-013 |  |
+| #529 | Postings added from a PDF show as broken paragraphs on the Posting tab | FEAT-013 |  |
+| #531 | Menus and popovers close only when their own button is clicked again | FEAT-009 |  |
 
 ## P2
 
@@ -22,7 +26,9 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 |---|---|---|---|
 | #421 | A bold list item used as a section heading is read as a bullet | FEAT-013 |  |
 | #444 | Recruiter Edition writes resumes only, no cover letters | FEAT-010 |  |
-| #524 | Drive the built app with steps to prove a change works | FEAT-011 |  |
+| #532 | Adding files is hard to find: dropping is invisible and choosing a file is not offered everywhere | FEAT-002 |  |
+| #533 | A document standing alone sits at the left of a wide page after the Agy panel closes | FEAT-009 |  |
+| #534 | Save PDF, Edit and the file menu sit inside the document sheet | FEAT-002 |  |
 
 ## P3
 
@@ -31,4 +37,4 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #476 | A tailored letter can skip the company line | FEAT-003 |  |
 | #492 | Letter check flags the word AI as a posting product | FEAT-003 |  |
 
-9 open, 0 of them for later.
+15 open, 0 of them for later.

@@ -329,8 +329,8 @@ function MarkdownDocument({ preview, focusAnchor, exportHere, onExported, onDirt
     viewer?.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  return <article ref={articleRef} className={`document markdown-document markdown-workspace ${isQuestionBank ? "question-bank-document" : ""}`}>
-    <div className="document-meta">
+  // The document's actions sit above the sheet, not on it: the sheet holds only the document (#534).
+  return <><div className="document-meta document-toolbar">
       {/* Saved is a toast, not a label that stays (U89); unsaved changes and a locked source stay visible. */}
       {(dirty || !editable) && <span className={`edit-status ${dirty ? "is-dirty" : ""}`}>{dirty ? "Unsaved changes" : "Source locked"}</span>}
       <span className="markdown-actions">
@@ -345,6 +345,7 @@ function MarkdownDocument({ preview, focusAnchor, exportHere, onExported, onDirt
         <details className="jobs-more doc-more"><summary aria-label="File details" title="File details">⋯</summary><div className="jobs-more-menu menu"><p className="menu-note">{preview.relativePath}</p><p className="menu-note">{formatBytes(new Blob([draft]).size)} · {new Date(expectedModifiedAt).toLocaleDateString()}{editable ? "" : " · source file, read only"}</p></div></details>
       </span>
     </div>
+  <article ref={articleRef} className={`document markdown-document markdown-workspace ${isQuestionBank ? "question-bank-document" : ""}`}>
     {message && <p className={`editor-message ${state === "error" ? "is-error" : ""}`} role="status">{message}</p>}
     {mode === "view" && isQuestionBank && <QuestionBankToolbar value={questionFilter} onChange={setQuestionFilter} questions={questions} currentQuestionId={currentQuestionId} onJump={jumpToQuestion} onStep={stepQuestion} />}
     {mode === "edit"
@@ -353,7 +354,7 @@ function MarkdownDocument({ preview, focusAnchor, exportHere, onExported, onDirt
         ? <EvaluationDocument markdown={visibleMarkdown} />
         : <div className={isQuestionBank ? "question-bank-content" : undefined} dangerouslySetInnerHTML={{ __html: markdownHtml(visibleMarkdown, questions) }} />}
     {isQuestionBank && backButtonPosition && createPortal(<button className="question-back-top" style={backButtonPosition} onClick={backToTop} aria-label="Back to top of question bank">↑ Top</button>, document.body)}
-  </article>;
+  </article></>;
 }
 
 function EvaluationDocument({ markdown }: { markdown: string }) {
