@@ -293,11 +293,11 @@ describe("recruiter defaults every candidate inherits (plan Q2, 2026-11-11)", ()
     const dir = await root();
     await ensureRecruiterRoot(dir);
     const entry = await addCandidate(dir, "Alex Morgan", { suffix: "7k2f" });
-    const saved = await saveRecruiterSettings(dir, { recruiterName: "Jordan Lee", agency: "", defaults: { coverLetters: true, tailorSummary: true, pdfTextSize: "auto" } });
+    const saved = await saveRecruiterSettings(dir, { recruiterName: "Jordan Lee", agency: "", defaults: { tailorSummary: true, pdfTextSize: "auto" } });
     expect(saved.agency).toBeNull();
     expect(saved.recruiterName).toBe("Jordan Lee");
     // Read from the copy inside the candidate's folder (Agy's sandbox can't reach the recruiter folder; found live).
-    expect(await recruiterDefaultsFor(await candidatePath(dir, entry.id))).toEqual({ coverLetters: true, tailorSummary: true, pdfTextSize: "auto" });
+    expect(await recruiterDefaultsFor(await candidatePath(dir, entry.id))).toEqual({ tailorSummary: true, pdfTextSize: "auto" });
     const { recruiterInstructionsFor } = await import("../electron/recruiter-defaults");
     await saveRecruiterSettings(dir, { agyInstructions: ["Use US spelling."] });
     expect(await recruiterInstructionsFor(await candidatePath(dir, entry.id))).toEqual(["Use US spelling."]);
@@ -308,14 +308,8 @@ describe("recruiter defaults every candidate inherits (plan Q2, 2026-11-11)", ()
     await expect(saveRecruiterSettings(dir, { defaults: { pdfTextSize: "huge" } })).rejects.toThrow();
   });
 
-  it("cover letters and the resume summary follow the recruiter's default unless the candidate chose", async () => {
-    const { coverLetterPlanFor } = await import("../src/shared/cover-letter-policy");
+  it("the resume summary follows the recruiter's default unless the candidate chose", async () => {
     const { summaryIsEditable } = await import("../electron/canonical-resume");
-    const profile = (enabled: boolean | null) => ({ identity: { fullName: "Alex Morgan" }, career: { transitionSummary: "Moving into sales.", narrativePillars: {} }, preferences: { coverLetter: { enabled, narrativePillars: { turningPoints: "a", workingStyle: "b" } } } });
-    const facts = { hasVoice: true, careerFiles: 3, optIn: true };
-    expect(coverLetterPlanFor(profile(null), facts).off).toBe(true);
-    expect(coverLetterPlanFor(profile(null), { ...facts, recruiterDefault: true }).write).toBe(true);
-    expect(coverLetterPlanFor(profile(false), { ...facts, recruiterDefault: true }).off).toBe(true);
     const baseline = { summaryHeadingLine: "**SUMMARY**" } as never;
     const withSummary = (includeSummary: boolean | null) => ({ preferences: { resume: { includeSummary } } });
     expect(summaryIsEditable(baseline, withSummary(null))).toBe(false);

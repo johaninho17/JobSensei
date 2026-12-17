@@ -4,6 +4,7 @@
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { COVER_LETTERS_DIR, baseLetterParagraphs } from "../src/shared/base-cover-letter";
+import { coverLetterPlanFor } from "../src/shared/cover-letter-policy";
 import { featuresFor } from "../src/shared/edition";
 import { currentEdition } from "./edition";
 import { LETTER_STYLE_LABELS, letterStyleSetup } from "../src/shared/letter-styles";
@@ -29,7 +30,7 @@ export type BaseLetterStatus = "present" | "off" | "needed";
 export async function baseLetterStatus(workspace: string, profile?: CandidateProfile | null): Promise<BaseLetterStatus> {
   const current = profile === undefined ? await readCandidateProfile(workspace).catch(() => null) : profile;
   if (!current) return "off";
-  const letters = current.preferences.coverLetter.enabled ?? !featuresFor(currentEdition()).coverLetterOptIn;
+  const letters = coverLetterPlanFor(current, { lettersInEdition: featuresFor(currentEdition()).coverLetters }).write;
   if (!letters || current.preferences.coverLetter.baseLetter === "none") return "off";
   return (await readBaseCoverLetter(workspace, current)) ? "present" : "needed";
 }
