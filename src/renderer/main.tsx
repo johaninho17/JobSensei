@@ -5,7 +5,6 @@ import { setPdfsMarkApplied } from "../shared/tracker";
 import { installMenuPlacement } from "./menu-placement";
 import { installMenuDismiss } from "./menu-dismiss";
 import "@fontsource-variable/atkinson-hyperlegible-next";
-import "@fontsource-variable/newsreader";
 import "./tokens.css";
 import "./styles.css";
 import "./layout.css";

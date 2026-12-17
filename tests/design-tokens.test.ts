@@ -53,3 +53,21 @@ describe("design tokens own width (#520)", () => {
     expect(offenders.map(({ file, selector, value }) => `${file}: ${selector} → ${value}`)).toEqual([]);
   });
 });
+
+describe("one sans and one button family (#541, U193)", () => {
+  it("loads no serif and points titles at the UI font", async () => {
+    const { readFile } = await import("node:fs/promises");
+    const tokens = await readFile("src/renderer/tokens.css", "utf8");
+    const main = await readFile("src/renderer/main.tsx", "utf8");
+    expect(tokens).toContain("--font-display: var(--font-ui);");
+    expect(`${tokens}${main}`).not.toMatch(/newsreader/i);
+  });
+  it("styles buttons only with the btn-* family, never a one-off class", async () => {
+    const { readFile, readdir } = await import("node:fs/promises");
+    const names = (await readdir("src/renderer")).filter((name) => /\.(tsx|css)$/.test(name));
+    for (const name of names) {
+      const text = await readFile(`src/renderer/${name}`, "utf8");
+      expect(text, name).not.toMatch(/\b(secondary-btn|primary-action-btn|mini-button)\b/);
+    }
+  });
+});

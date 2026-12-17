@@ -46,7 +46,8 @@
   --term-risk: #ec9483;
 
   --font-ui: "Atkinson Hyperlegible Next Variable", "Atkinson Hyperlegible Next", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Newsreader Variable", "Newsreader", ui-serif, Georgia, serif;
+  /* One sans everywhere (#541, U193 replaces U2's serif titles): --font-display is kept as a name so title rules read clearly. */
+  --font-display: var(--font-ui);
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
   /* Type scale: 1.25 ratio on a 15px base. */
@@ -104,11 +105,11 @@ body { background: var(--canvas); }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
 
-/* Base type. Titles and question text use the display serif; labels are sentence case, never all caps. */
-h1, h2, h3 { font-family: var(--font-display); font-weight: 560; letter-spacing: -.005em; line-height: 1.2; text-wrap: balance; }
-h1 { font-size: var(--fs-35); }
-h2 { font-size: var(--fs-22); }
-h3 { font-size: var(--fs-18); }
+/* Base type (#541): one sans, weight 600, a short scale. Labels are sentence case, never all caps. */
+h1, h2, h3 { font-family: var(--font-display); font-weight: 600; letter-spacing: -.01em; line-height: 1.25; text-wrap: balance; }
+h1 { font-size: var(--fs-28); }
+h2 { font-size: var(--fs-18); }
+h3 { font-size: var(--fs-15); }
 p, li { text-wrap: pretty; }
 code, pre, kbd, samp { font-family: var(--font-mono); }
 .tabular, td, .count { font-variant-numeric: tabular-nums; }
