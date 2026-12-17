@@ -20,6 +20,7 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #529 | Postings added from a PDF show as broken paragraphs on the Posting tab | FEAT-013 |  |
 | #531 | Menus and popovers close only when their own button is clicked again | FEAT-009 |  |
 | #536 | Dragging a PDF into an application is hidden inside the PDFs menu | FEAT-002 |  |
+| #546 | npm run drive with the Recruiter Edition opens the real recruiter folder, not the demo copy | FEAT-011 |  |
 
 ## P2
 
@@ -41,4 +42,4 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #476 | A tailored letter can skip the company line | FEAT-003 |  |
 | #492 | Letter check flags the word AI as a posting product | FEAT-003 |  |
 
-19 open, 0 of them for later.
+20 open, 0 of them for later.

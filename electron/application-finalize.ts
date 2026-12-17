@@ -226,9 +226,7 @@ function materializeBundle(
     return mapping.claimType === "candidate" ? { ...mapping, claimType: "framed" as const } : mapping;
   });
   const arcClaims = coverClaims.filter((mapping) => mapping.claimType === "framed" && mapping.evidenceIds.length);
-  const careerArc = arcClaims.filter((mapping, index, all) =>
-    index === 0 || mapping.evidenceIds.some((id) => !all.slice(0, index).some((prior) => prior.evidenceIds.includes(id))))
-    .slice(0, 3)
+  const careerArc = careerArcClaims(arcClaims)
     .map((mapping) => ({
       stage: rows.get(mapping.evidenceIds[0])?.claim ?? mapping.publicText,
       timeline: mapping.timeline === "current" || mapping.timeline === "transition" ? mapping.timeline : "prior" as const,
@@ -543,4 +541,21 @@ if (require.main === module) {
         process.exitCode = 1;
       });
   }
+}
+
+/**
+ * The letter's career arc: up to three story sentences with no evidence in common, in letter order. A letter told
+ * oldest first reaches the current job late, so the last stage is the first sentence about current work when the
+ * letter has one; otherwise the arc is its first three distinct sentences.
+ */
+export function careerArcClaims<Claim extends { evidenceIds: string[]; timeline: string | null }>(claims: Claim[]): Claim[] {
+  const shares = (a: Claim, b: Claim) => a.evidenceIds.some((id) => b.evidenceIds.includes(id));
+  const latest = claims.find((claim) => claim.timeline === "current" || claim.timeline === "transition");
+  const picked: Claim[] = [];
+  for (const claim of claims) {
+    if (picked.length >= (latest ? 2 : 3)) break;
+    if (claim === latest || (latest && shares(claim, latest)) || picked.some((other) => shares(claim, other))) continue;
+    picked.push(claim);
+  }
+  return latest ? [...picked, latest] : picked;
 }

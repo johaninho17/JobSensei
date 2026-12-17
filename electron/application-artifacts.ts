@@ -298,8 +298,8 @@ function validateClaimMapping(mapping: ResumeAuditJson["claimMappings"][number],
   if (mapping.claimType === "non-factual") {
     if (artifactType === "resume") throw new Error("This line differs from the base resume but cites no evidence row.");
     if (mapping.evidenceIds.length || mapping.sourcePaths.length) throw new Error("Non-factual text cannot cite career evidence.");
-    if (!/^(?:I|My|Throughout|Over|As|What|Having|With|In|Thank|Looking|This|That)\b/i.test(stripMarkdown(mapping.publicText))) {
-      throw new Error("Only a clearly personal application, motivation, or closing sentence may be classified as non-factual.");
+    if (!personalSentence(mapping.publicText)) {
+      throw new Error("Only a clearly personal application, motivation, or closing sentence may be classified as non-factual: it speaks in the first person (or thanks the reader) and states no number.");
     }
     return;
   }
@@ -312,7 +312,7 @@ function validateClaimMapping(mapping: ResumeAuditJson["claimMappings"][number],
     if (claimType === "employer" && candidateSignal(mapping.publicText, options.snapshot)) {
       throw new ClaimValidationError("A sentence about the candidate cannot be classified as an employer claim.", claimExplanation(mapping.publicText, claimType, mapping.evidenceIds, options.snapshot));
     }
-    if (claimType === "framed" && !candidateSignal(mapping.publicText, options.snapshot)) {
+    if (claimType === "framed" && !candidateSignal(mapping.publicText, options.snapshot, { teamVoice: true })) {
       throw new Error("A candidate claim must identify the candidate or a documented career stage.");
     }
   }
@@ -492,6 +492,8 @@ function groundingVocabulary(evidenceIds: string[], snapshot: EvidenceSnapshot):
 }
 
 function termSupported(term: string, vocabulary: { text: string; tokens: Set<string> }): boolean {
+  // "45M+" and "over 45M" say the same thing: a plus after a number is wording, not a different figure.
+  if (/\d[A-Za-z]*\+$/.test(term)) return termSupported(term.slice(0, -1), vocabulary);
   const normalized = normalizeResumeText(term);
   if (normalized && vocabulary.text.includes(normalized)) return true;
   const words = termTokens(term.replace(/[-/]/g, " ")).filter((token) => !GENERIC_TERM_WORDS.has(token));
@@ -633,12 +635,26 @@ function validateArcStageSupport(stage: string, publicText: string, evidenceIds:
   }
 }
 
-function candidateSignal(publicText: string, snapshot: EvidenceSnapshot): boolean {
-  if (/\b(?:I|my|me)\b/i.test(stripMarkdown(publicText))) return true;
+/**
+ * Whether a sentence is about the candidate: it says I, my, or me, or names one of the candidate's projects. With
+ * teamVoice (story sentences only), "we", "us", "our", and the candidate's own employers count too: "helped us sustain
+ * 99.99% uptime" is the candidate's team. The employer-claim check keeps the narrow test, so a sentence about the
+ * target company that says "our" is not mistaken for one about the candidate.
+ */
+function candidateSignal(publicText: string, snapshot: EvidenceSnapshot, { teamVoice = false } = {}): boolean {
+  const plainText = stripMarkdown(publicText);
+  if (/\b(?:I|my|me)\b/i.test(plainText)) return true;
+  if (teamVoice && /\b(?:we|us|our)\b/i.test(plainText)) return true;
   const lower = publicText.toLowerCase();
-  return snapshot.evidenceRows
-    .filter((row) => row.evidenceId !== `job:${snapshot.jobId}:original-jd`)
-    .some((row) => row.project.length >= 3 && lower.includes(row.project.toLowerCase()));
+  const candidateRows = snapshot.evidenceRows.filter((row) => row.evidenceId !== `job:${snapshot.jobId}:original-jd`);
+  if (teamVoice && candidateRows.some((row) => (row.employer?.length ?? 0) >= 3 && lower.includes(row.employer!.toLowerCase()))) return true;
+  return candidateRows.some((row) => row.project.length >= 3 && lower.includes(row.project.toLowerCase()));
+}
+
+/** A sentence with no evidence: first person or thanks, and no number (a number is a fact and needs a row). */
+function personalSentence(publicText: string): boolean {
+  const plainText = stripMarkdown(publicText);
+  return /\b(?:I|I'm|I've|I'd|my|me|myself)\b|^(?:Thank|Looking forward)\b/i.test(plainText) && !/\d/.test(plainText);
 }
 
 function meaningfulTokens(value: string): Set<string> {

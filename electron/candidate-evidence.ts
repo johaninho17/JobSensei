@@ -18,14 +18,35 @@ export const isBaseResumeRow = (evidenceId: string) => evidenceId.startsWith(BAS
 export const baseEarnsFitCredit = () => featuresFor(currentEdition()).candidateFilesEligible;
 export const noFitCredit = (evidenceId: string) => isBaseResumeRow(evidenceId) && !baseEarnsFitCredit();
 
-function recency(value: string): Pick<EvidenceSnapshotRow, "startYear" | "endYear" | "isOngoing" | "recencyBand"> {
+/**
+ * The one date rule for every evidence row (ledger T9): a row is ongoing when its dates say so (Present, ongoing,
+ * current, now); otherwise it is recent when it ended this year or last, and earlier work before that.
+ */
+export function recency(value: string, currentYear = new Date().getFullYear()): Pick<EvidenceSnapshotRow, "startYear" | "endYear" | "isOngoing" | "recencyBand"> {
   const years = [...value.matchAll(/\b(?:19|20)\d{2}\b/g)].map((match) => Number(match[0]));
   const isOngoing = /\bpresent\b|\bcurrent\b|\bongoing\b|\bnow\b/i.test(value);
-  const currentYear = new Date().getFullYear();
   const startYear = years[0] ?? null;
   const endYear = isOngoing ? currentYear : years.at(-1) ?? null;
   const recencyBand = isOngoing ? "current" : endYear !== null && endYear >= currentYear - 1 ? "recent" : endYear !== null ? "foundation" : "unknown";
   return { startYear, endYear, isOngoing, recencyBand };
+}
+
+const employerKey = (value: string | null | undefined) => (value ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+
+/**
+ * Work still held (ledger T9). Career files often date a role still held as "2021-2026" rather than "2021-Present".
+ * The base resume owns chronology, so a row at an employer the base resume dates as ongoing, whose range runs to this
+ * year, is current work too. A finished project there (ended before this year) stays earlier work, and so does every
+ * row at any other employer. A candidate between jobs has no ongoing base role, so nothing changes for them.
+ */
+export function withCurrentRole<Row extends Pick<EvidenceSnapshotRow, "employer" | "endYear" | "isOngoing" | "recencyBand">>(
+  row: Row,
+  roles: Array<{ name: string; dateRange?: string | null }>,
+  currentYear = new Date().getFullYear(),
+): Row {
+  if (row.isOngoing || row.endYear !== currentYear || !row.employer) return row;
+  const held = roles.some((role) => employerKey(role.name) === employerKey(row.employer) && recency(role.dateRange ?? "", currentYear).isOngoing);
+  return held ? { ...row, isOngoing: true, recencyBand: "current" } : row;
 }
 
 const plain = (value: string) => value.replace(/\\([\\().,+-])/g, "$1").replace(/\[([^\]]+)]\([^)]*\)/g, "$1").replace(/[*_`#]/g, "").replace(/\s+/g, " ").trim();

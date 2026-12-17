@@ -47,7 +47,7 @@ import { FETCHED_FORM_PATH, FETCHED_JD_PATH, readFetchedJobDescription } from ".
 import { samePosting } from "../src/shared/posting-identity";
 import { EARLIER_POSTING_FILE } from "./job-identity";
 import { APPLICATION_FORM_FILE } from "./posting-clean";
-import { BASE_ROW_PREFIX, FILE_ROW_PREFIX, baseEarnsFitCredit, baseResumeRows, candidateFileRows, noFitCredit } from "./candidate-evidence";
+import { BASE_ROW_PREFIX, FILE_ROW_PREFIX, baseEarnsFitCredit, baseResumeRows, candidateFileRows, noFitCredit, recency, withCurrentRole } from "./candidate-evidence";
 import { currentEdition } from "./edition";
 import { featuresFor } from "../src/shared/edition";
 import { effectiveBehavior, framingInstruction, settingScore } from "../src/shared/agy-behavior";
@@ -119,22 +119,6 @@ function eligibilityFor(classification: EvidenceSnapshotRow["classification"], p
   if (candidateFilesEligible) return "eligible";
   if (classification === "corroboration-required" || /corroborat|historical support|date reconciliation/i.test(publicUse)) return "corroboration-required";
   return /eligible|public|allowed/i.test(publicUse) ? "eligible" : "corroboration-required";
-}
-
-function recencyFor(value: string): Pick<EvidenceSnapshotRow, "startYear" | "endYear" | "isOngoing" | "recencyBand"> {
-  const years = [...value.matchAll(/\b(?:19|20)\d{2}\b/g)].map((match) => Number(match[0]));
-  const isOngoing = /\bpresent\b|\bongoing\b/i.test(value);
-  const startYear = years[0] ?? null;
-  const endYear = isOngoing ? new Date().getFullYear() : years.at(-1) ?? null;
-  const currentYear = new Date().getFullYear();
-  const recencyBand = isOngoing
-    ? "current"
-    : endYear !== null && endYear >= currentYear - 1
-      ? "recent"
-      : endYear !== null
-        ? "foundation"
-        : "unknown";
-  return { startYear, endYear, isOngoing, recencyBand };
 }
 
 function normalizedName(value: string): string {
@@ -752,7 +736,7 @@ export function evidenceRows(markdown: string, sourcePath: string, sourceFamily:
       rows.set(evidenceId, {
         evidenceId,
         year,
-        ...recencyFor(year),
+        ...recency(year),
         project: value(["project", "project or employer"]),
         employer: null,
         claim: value(["explicit claim"]),
@@ -945,7 +929,7 @@ export async function createEvidenceSnapshot(workspacePath: string, jobId: strin
       rows.push({
         evidenceId: `job:${jobId}:original-jd`,
         year: "",
-        ...recencyFor(""),
+        ...recency(""),
         project: jobId,
         employer: null,
         claim: text,
@@ -964,10 +948,11 @@ export async function createEvidenceSnapshot(workspacePath: string, jobId: strin
   const manifestHash = contextManifestHash(manifest);
   const canonicalEmployers = canonicalResult.canonicalResume?.employers.map((employer) => employer.name) ?? [];
   const currentEmployerStartYear = Number(/\b(?:19|20)\d{2}\b/.exec(canonicalResult.canonicalResume?.employers[0]?.dateRange ?? "")?.[0]) || null;
-  const normalizedRows = rows.map((row) => ({
+  const canonicalRoles = canonicalResult.canonicalResume?.employers ?? [];
+  const normalizedRows = rows.map((row) => withCurrentRole({
     ...row,
     employer: row.evidenceId.startsWith(BASE_ROW_PREFIX) || row.evidenceId.startsWith(FILE_ROW_PREFIX) ? row.employer ?? null : row.evidenceId.startsWith("job:") || noEmployerPaths.has(row.sourcePath) ? null : inferEmployer(row, canonicalEmployers, candidateProfile, currentEmployerStartYear),
-  })).sort((a, b) => a.evidenceId.localeCompare(b.evidenceId));
+  }, canonicalRoles)).sort((a, b) => a.evidenceId.localeCompare(b.evidenceId));
   // The best eligible row for each of the posting's requirements is always routed, so the run can cite
   // the closest real evidence even for a gap.
   // Base-resume rows stand in for a requirement only where they earn fit credit (noFitCredit owns the rule).
