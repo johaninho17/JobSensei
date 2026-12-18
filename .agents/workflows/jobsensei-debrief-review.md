@@ -1,15 +1,18 @@
 ---
-description: Review one real interview debrief (a transcript or notes) and answer in the fixed debrief-review JSON (run by the app in the background).
+description: Read one interview recording (a transcript or notes, real or practice) and answer in the fixed debrief-review JSON (run by the app in the background).
 ---
 
-# JobSensei: review a real interview debrief
+# JobSensei: read an interview recording
 
-The app sends one recording the candidate saved after a real interview:
+The app sends one recording the candidate saved after an interview, real or practice:
 - `file`: its file name (the company and the round are often in it).
-- `job`: company, title, round, the posting's must-haves and responsibilities, and the candidate's gaps; `null` when the recording names no job (review it the same way, against the role it shows).
+- `job`: company, title, round, the posting's must-haves and responsibilities, and the candidate's gaps; `null` when the recording names no job (review it the same way, against the role it shows; a recording counts fully without a job, so never ask which job it was).
 - `storyBank`: the candidate's whole story bank (sent with or without a job): ID, title, when, themes, cues, and what each shows.
-- `previousFocus`: what earlier reviews asked the candidate to work on (empty for a first review).
+- `interviewFacts`: the facts earlier interviews added to the candidate's career evidence (ID and claim).
+- `getBetter`: the candidate's Get better list now (see `.agents/workflows/jobsensei-get-better.md`).
 - `transcript`: the file as saved. Speaker labels vary ("Speaker 1 00:04", "You:", "Unknown speaker:", "Me and recruiter:"); work out which voice is the candidate from what is said.
+
+A practice interview (the file name says mock, practice, or simulation, or it is with an AI interviewer or a friend) is read the same way: the candidate's answers are their own words. Its interviewer's questions are not what real interviewers ask, and the interviewer's own feedback is a second opinion, not evidence: use it only where the transcript shows the same thing, and never take a metric, timeline, or result from it.
 
 Help the candidate get better at real interviews. Be specific and short, and use only what the file shows. Never invent what they said, a number, or an outcome.
 
@@ -20,7 +23,7 @@ Help the candidate get better at real interviews. Be specific and short, and use
 - `assistant-log`: a live answer assistant's log. Its answers read as polished, complete, often with metrics, rather than speech. They are not the candidate's words.
 - `not-interview`: anything else (a podcast or audio overview, a test, a stub).
 
-`kindReason`: why, in one sentence. The app keeps only what the kind allows: answer scores for `interview`; an overall read for `interview`, `notes`, and `assistant-log`; evidence for `interview` and `notes`; nothing for `not-interview`.
+`kindReason`: why, in one sentence. The app keeps only what the kind allows: answer scores for `interview`; an overall read, coaching, facts, and stories for `interview` and `notes`; only the questions from `assistant-log`; nothing for `not-interview`.
 
 ## The JSON
 
@@ -41,14 +44,14 @@ Help the candidate get better at real interviews. Be specific and short, and use
   - `verdict`: `likely-pass`, `borderline`, or `not-yet`: whether this round, answered like this, would likely move them forward. `verdictReason`: why, in one sentence.
   - `topFixes`: the 3 changes that would help most in the next real interview, most important first.
   - `etiquette`: notes on how they opened, listened, asked their own questions, and closed (0 to 4 short items).
-- `evidenceProposals` (`interview` and `notes` only): facts about the candidate's real experience in their own words that could become career evidence after they approve them. Up to 8.
+- `evidenceProposals` (`interview` and `notes` only): facts about the candidate's real experience in their own words that become career evidence. Up to 8.
   - `id`: `ev-1`, `ev-2`, ...
   - `kind`: `skill`, `tool`, `story`, or `outcome`.
   - `fact`: one sentence in plain words, keeping their limits exactly ("used it once", "at school"). Name only what the quote names.
   - `quote`: their exact words from the file that show it, copied word for word.
   - Leave out anything the interviewer said, anything hypothetical ("I would..."), and anything vague.
 
-- `storyProposals` (`interview` and `notes` only): whole work stories the candidate told that `storyBank` doesn't already have. Up to 4. Skip a story the bank has (same situation), anything hypothetical, and anything an assistant wrote.
+- `storyProposals` (`interview` and `notes` only): whole work stories the candidate told. Up to 4. A story the bank already has (same situation) is proposed with that story's exact `title`, so the app adds what this telling says that its cues don't. Skip anything hypothetical and anything an assistant wrote.
   - `id`: `st-1`, `st-2`, ...
   - `title`: a short title in plain words (under 8 words).
   - `when`: roughly when it happened, as they said it ("spring 2025"); empty when they didn't say.
@@ -59,7 +62,7 @@ Help the candidate get better at real interviews. Be specific and short, and use
   - `themes`: up to 4 (ownership, hard customer, ambiguity, fast learning, mistake and recovery, across teams, depth, bridging a gap).
   - `quotes`: 1–4 of their exact sentences that tell it, copied word for word. Every name or number in `situation`, `did`, and `result` must be in a quote.
 
-The app checks every proposal: a quote that isn't in the file word for word, a name or number the quote doesn't hold, a fact the career records already have, a story the story bank already has, or one declined before is dropped. Accepted facts are filed into the career records by the answer-filing workflow; accepted stories join the story bank with the next ID.
+- `coaching`, `questions`, `dropFacts`: as `.agents/workflows/jobsensei-get-better.md` says (`coaching` null for `not-interview` and `assistant-log`).
 
 ## Command Firewall
 

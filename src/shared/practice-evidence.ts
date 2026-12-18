@@ -1,7 +1,7 @@
 // Whether practice (mock) interviews count as career evidence: the candidate's own choice (Settings → Truth and privacy,
 // `truth.practiceInterviewsAsEvidence`, on by default). When off, the snapshot leaves out rows whose source is a practice
-// interview, Agy is told so, and the content update proposes no story rows from practice interviews. A mock
-// interviewer's feedback is never evidence either way (.agents/workflows/jobsensei-interview-review.md step 6).
+// interview, Agy is told so, and a practice recording files no stories or facts (electron/debrief-review.ts). A mock
+// interviewer's feedback is never evidence either way (.agents/workflows/jobsensei-debrief-review.md).
 
 /** A row recorded from a practice interview: its source locator names a mock, practice, or simulated interview. */
 export function fromPracticeInterview(row: { sourceLocator: string }): boolean {

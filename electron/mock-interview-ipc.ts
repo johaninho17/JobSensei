@@ -7,8 +7,8 @@ import { join } from "node:path";
 import type { FeatureContext } from "./feature-context";
 import { GENERAL_JOB_ID, MOCK_API_VERSION, MOCK_MODEL, buildSystemInstruction, mockLiveConfig, type MockSessionStart } from "../src/shared/mock-interview";
 import { buildMockBrief, deleteMock, listMocks, mockPrep, mockRounds, saveMock } from "./mock-interview";
-import { decideEvidence, MOCK_REVIEW_JSON_SCHEMA, readReview, reviewMock, unreviewedMocks } from "./mock-review";
-import { buildGeneralMockBrief, generalMockRoles, generalMockRounds, refreshInterviewBank } from "./interview-bank";
+import { decideEvidence, undoMock, MOCK_REVIEW_JSON_SCHEMA, readReview, reviewMock, unreviewedMocks } from "./mock-review";
+import { buildGeneralMockBrief, generalMockRoles, generalMockRounds } from "./general-mock";
 import { headlessAgy } from "./question-agent";
 import { resolveAgyExecutable } from "./terminal";
 
@@ -66,8 +66,6 @@ export function registerMockInterviewIpc(ctx: FeatureContext): void {
       try {
         const workspace = ctx.requireWorkspace();
         await reviewMock(workspace, file, headlessAgy({ task: "reviews", agyPath, agyHome: await ctx.agyHomeFor(workspace), cwd: workspace, timeoutSeconds: 300, jsonSchema: MOCK_REVIEW_JSON_SCHEMA }));
-        // The interview bank (#357) learns from every review.
-        await refreshInterviewBank(workspace).catch((error) => console.error("Interview bank refresh failed:", error));
       } catch (error) {
         console.error("Mock review failed:", error);
         // Say why (#284): a timeout, Agy's own error, or a reply the review couldn't read.
@@ -100,8 +98,6 @@ export function registerMockInterviewIpc(ctx: FeatureContext): void {
   ipcMain.handle("mock:rounds", async (_event, jobId: unknown) => jobId === GENERAL_JOB_ID ? generalMockRounds(ctx.requireWorkspace()) : mockRounds(ctx.requireWorkspace(), String(jobId)));
   ipcMain.handle("mock:roles", async () => generalMockRoles(ctx.requireWorkspace()));
   ipcMain.handle("mock:list", async () => listMocks(ctx.requireWorkspace()));
-  // Rebuilt on read: cheap, and written only when something new came in (#357).
-  ipcMain.handle("mock:bank", async () => refreshInterviewBank(ctx.requireWorkspace()));
   ipcMain.handle("mock:prep", async (_event, jobId: unknown, roundId: unknown) => mockPrep(ctx.requireWorkspace(), String(jobId), String(roundId)));
   ipcMain.handle("mock:delete", async (_event, file: unknown) => {
     await deleteMock(ctx.requireWorkspace(), String(file), (path) => shell.trashItem(path));
@@ -110,7 +106,7 @@ export function registerMockInterviewIpc(ctx: FeatureContext): void {
   });
   ipcMain.handle("mock:save", async (_event, session: unknown) => {
     const file = await saveMock(ctx.requireWorkspace(), session);
-    // The transcript is a new practice recording: the Interviews badge and "Learn from new recordings" pick it up.
+    // The transcript is saved under debrief/mocks; its mock review (not the recording reader) covers it.
     ctx.mainWindow()?.webContents.send("workspace:changed", ["debrief/mocks"]);
     review(file);
     return file;
@@ -126,6 +122,11 @@ export function registerMockInterviewIpc(ctx: FeatureContext): void {
     return out;
   });
   ipcMain.handle("mock:review", async (_event, file: unknown) => { review(String(file)); });
+  // Undo puts back what one mock's review changed (U204).
+  ipcMain.handle("mock:undo", async (_event, file: unknown) => {
+    await undoMock(ctx.requireWorkspace(), String(file));
+    changed();
+  });
   ipcMain.handle("mock:decide-evidence", async (_event, file: unknown, id: unknown, accept: unknown) => {
     const result = await decideEvidence(ctx.requireWorkspace(), String(file), String(id), accept === true);
     if (result.queued) void import("./profile-questions-ipc.js").then((module) => module.requestAnswerFiling()).catch(() => undefined);

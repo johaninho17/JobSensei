@@ -6,7 +6,7 @@ import { z } from "zod";
 
 export const AGY_INPUT_KEYS = [
   "baseResume", "otherResumes", "linkedin", "careerContext", "baseCoverLetter", "voiceProfile", "denylist",
-  "outsideWork", "storyBank", "interviewVoice", "interviewBank", "answerBank", "bulletBank",
+  "outsideWork", "storyBank", "getBetter", "answerBank", "bulletBank",
 ] as const;
 export type AgyInputKey = (typeof AGY_INPUT_KEYS)[number];
 
@@ -20,8 +20,7 @@ export const AGY_INPUT_LABEL: Record<AgyInputKey, { label: string; unit: string 
   denylist: { label: "Never say", unit: "rules" },
   outsideWork: { label: "Outside work", unit: "notes" },
   storyBank: { label: "Story bank", unit: "stories" },
-  interviewVoice: { label: "Interview voice", unit: "notes" },
-  interviewBank: { label: "Interview bank", unit: "questions" },
+  getBetter: { label: "Get better", unit: "points" },
   answerBank: { label: "Saved answers", unit: "answers" },
   bulletBank: { label: "Reusable bullets", unit: "bullets" },
 };

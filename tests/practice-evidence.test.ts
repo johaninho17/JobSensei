@@ -5,7 +5,6 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildContextManifest } from "../electron/context";
 import { createEvidenceSnapshot, profileInstructionLines } from "../electron/evidence-snapshot";
-import { startUpdate } from "../electron/content-refresh";
 import { PRACTICE_NOT_EVIDENCE_LINE, fromPracticeInterview } from "../src/shared/practice-evidence";
 import { candidateProfileSchema } from "../src/shared/schemas";
 
@@ -42,19 +41,5 @@ describe("practice interviews as career evidence (#18)", () => {
     const profile = (practice: boolean) => candidateProfileSchema.parse(JSON.parse(profileJson(practice)));
     expect(profileInstructionLines(profile(false))).toContain(PRACTICE_NOT_EVIDENCE_LINE);
     expect(profileInstructionLines(profile(true))).not.toContain(PRACTICE_NOT_EVIDENCE_LINE);
-  });
-  it("the content update proposes no story rows from practice interviews when off", async () => {
-    const root = await workspace(false);
-    await mkdir(join(root, "debrief", "mock-interviews"), { recursive: true });
-    await writeFile(join(root, "debrief", "mock-interviews", "mock-1.md"), "Interviewer: ...\n");
-    const recordings = [{ path: "debrief/mock-interviews/mock-1.md", size: 16, state: "new" as const, duplicateOf: null, jobId: null }];
-    const brief = () => readFile(join(root, ".sensei/content-update.md"), "utf8");
-    await startUpdate(root, recordings, {}, new Date(), false);
-    expect(await brief()).toMatch(/propose no interview-story rows/);
-    // A practice interview belongs to no job: Agy is never asked which job it was.
-    expect(await brief()).toMatch(/\(practice interview, no job/);
-    expect(await brief()).not.toMatch(/ask me which job/);
-    await startUpdate(root, recordings, {}, new Date(), true);
-    expect(await brief()).not.toMatch(/propose no interview-story rows/);
   });
 });

@@ -1,4 +1,4 @@
-// Parsers for the candidate's interview banks (profile/story_bank.md, profile/interview_voice.md). Shared so the
+// Parsers for the candidate's story bank (profile/story_bank.md) and the old interview voice file. Shared so the
 // application pipeline (cover letters, answers, #382) and interview prep read them the same way.
 export const EVIDENCE_ID_PATTERN = /\b[a-z][a-z0-9-]*(?::[a-z0-9][a-z0-9.+-]*){2,}\b/gi;
 
@@ -88,12 +88,14 @@ function bulletsUnder(markdown: string, heading: RegExp): string[] {
   return items;
 }
 
-/** Interview voice format (`data/profile/interview_voice.md`): `## Delivery fixes`, `## Phrases I use`, `## How I structure answers`. */
+/** The old interview voice file (`profile/interview_voice.md`, before U204): read once to start the Get better list. */
 export function parseInterviewVoice(markdown: string): InterviewVoice {
   return {
-    deliveryFixes: bulletsUnder(markdown, /delivery fixes/i).slice(0, 5),
-    phrases: bulletsUnder(markdown, /phrases/i).slice(0, 12),
-    structure: bulletsUnder(markdown, /structure/i).slice(0, 4),
+    // Every line: each section holds a set number of lines (VOICE_CAPS) and is kept current by updates and the tidy
+    // (U203), so the newest lessons are never cut off by a reader taking the first few.
+    deliveryFixes: bulletsUnder(markdown, /delivery fixes/i),
+    phrases: bulletsUnder(markdown, /phrases/i),
+    structure: bulletsUnder(markdown, /structure/i),
   };
 }
 

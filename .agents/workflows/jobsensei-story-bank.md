@@ -6,7 +6,7 @@ Edit the candidate's personal story bank at `profile/story_bank.md` (workspace-r
 
 ## Steps
 
-1. Read `profile/candidate.json`, the selected structured context (including `context/structured/interview-stories.md` when it exists), and `profile/interview_voice.md` if present. Do not read job folders or transcripts.
+1. Read `profile/candidate.json`, the selected structured context (including `context/structured/interview-stories.md` when it exists), and `profile/get_better.json` if present (its `keepDoing` phrases are the candidate's own words). Do not read job folders or transcripts.
 2. When starting a bank, choose stories from different experiences that together cover these themes: ownership, a hard customer or stakeholder, ambiguity, fast learning, a mistake and recovery, working across teams, technical or functional depth, and bridging a skill gap. Each story covers 2–3 themes; no theme should rest on a single story.
 3. Write each story exactly in this format (the app parses it):
 
@@ -22,7 +22,7 @@ Edit the candidate's personal story bank at `profile/story_bank.md` (workspace-r
 A `- When: <roughly when>` line after the title is optional; the app writes it for stories from interviews.
 
 4. Cues tell the story in order: the first cue says what the experience was, with who (described, not named) and roughly when ("spring 2026, a research client wanted…"); the middle cues say what the candidate did; the last cue says how it ended. Use the times of the evidence rows (timing rule in the career-evidence skill). A reader must know which experience it is from the first cue alone.
-5. Every story needs at least one real evidence ID. Never invent a detail, metric, client, or outcome; keep the candidate's own qualifiers in the framing limit. Write cues in the candidate's own words (`interview_voice.md` phrases), never full sentences.
+5. Every story needs at least one real evidence ID. Never invent a detail, metric, client, or outcome; keep the candidate's own qualifiers in the framing limit. Write cues in the candidate's own words (the `keepDoing` phrases in `get_better.json`), never full sentences.
 6. Keep the user's edits: change or merge stories only where the user asked, and never renumber existing IDs (a merged story keeps the lower ID; the other is removed).
 7. Show the user the list of story titles and stop.
 

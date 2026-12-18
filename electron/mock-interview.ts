@@ -1,7 +1,7 @@
 // Mock interviews (#257): the interviewer's brief and the saved sessions. No electron import, so it can be tested.
 // The brief holds only what a real interviewer would have: never the candidate's prepared answers, career story,
 // logistics, role memory, or evidence rows. Sessions are saved to debrief/mocks (data/debrief/mocks in the default
-// layout) as JSON, with a Markdown transcript rendered from it for "Learn from new recordings".
+// layout) as JSON, with a Markdown transcript rendered from it for reading.
 import { mkdir, readFile, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { MOCKS_DIR, mockFileBase, mockSessionSchema, renderMockMarkdown, type MockBrief, type MockSession } from "../src/shared/mock-interview";

@@ -11,7 +11,8 @@
 //   queue                   after add-posting: press Add to queue (title and company must be filled)
 //   open-job <n|text>       open the nth job (1-based) or the first whose row contains the text
 //   tab <name>              a job tab or document: Overview, Interview, Files, Posting, Resume, Cover letter, Evaluation
-//   click <name>            click the button or link with this accessible name
+//   click <name>            click the button, link, or tab with this accessible name
+//   fill <label> <file>    type a file's text into the field with this accessible name (e.g. a pasted transcript)
 //   read [selector]         print the visible text of the page (or of the selector), up to 3,000 characters
 //   summary <label>         open a <details> menu by its summary label or text, e.g. "summary PDFs"
 //   key <key>               press a key, e.g. "key Escape"
@@ -122,8 +123,9 @@ try {
       await page.locator("#job-tab-more").click(); await settle(300);
       await page.locator(".tab-more-item").filter({ has: page.locator("strong", { hasText: new RegExp(`^${name}`) }) }).first().click(); await settle(800);
     },
-    // A button, link, or a row of an open menu (view switch groups use menuitemradio, #551).
-    click: async (name) => { await page.getByRole("button", { name }).or(page.getByRole("link", { name })).or(page.getByRole("menuitemradio", { name })).first().click(); await settle(); },
+    // A button, link, tab, or a row of an open menu (view switch groups use menuitemradio, #551).
+    click: async (name) => { await page.getByRole("button", { name }).or(page.getByRole("link", { name })).or(page.getByRole("tab", { name })).or(page.getByRole("menuitemradio", { name })).first().click(); await settle(); },
+    fill: async (text) => { const words = text.split(" "); const file = words.pop(); await page.getByLabel(words.join(" ")).first().fill(await readFile(resolve(file), "utf8")); await settle(300); },
     read: async (selector) => { const text = await page.locator(selector || "main, .app-main, body").first().innerText(); console.log(text.replace(/\n{3,}/g, "\n\n").slice(0, 3000).replace(/^/gm, "  | ")); },
     // Menus (#531): open a <details> menu by its summary's label or text, press a key, click a point, list what is open.
     summary: async (name) => { await page.locator(`summary[aria-label^="${name}"], summary:has-text("${name}")`).first().click(); await settle(300); },

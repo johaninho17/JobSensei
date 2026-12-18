@@ -6,7 +6,8 @@ import { denylistHits, denylistPromptLines, type DenylistRule } from "../src/sha
 // question whether to answer, skip, or give notes, and answers by question kind; the answers are checked here before
 // they are saved. Owner of the answer rules (application-questions.ts only drops form fields and plain logistics).
 import { readStoryFields } from "../src/shared/profile-fields";
-import { interviewBankSchema, INTERVIEW_BANK_PATH } from "../src/shared/interview-bank";
+import { spokenPhrases } from "../src/shared/get-better";
+import { readGetBetter } from "./get-better-read";
 import { fencePosting, POSTING_DATA_RULE } from "../src/shared/prompt-fence";
 import { agyCompactEnv, recordHeadlessConversation } from "./agy-home";
 import { readCandidateProfile } from "./candidate-profile";
@@ -29,7 +30,7 @@ export type { QuestionAnswer, QuestionsState };
 import { countWords, validateNamedTermSupport } from "./application-artifacts";
 import { BANNED_PHRASES } from "./evidence-snapshot";
 import { postingBody } from "./fit-scoring";
-import { parseInterviewVoice, parseStoryBank, type Story } from "./interview-context";
+import { parseStoryBank, type Story } from "./interview-context";
 import { writeJsonAtomic, writeTextAtomic, readTextFile } from "./persistence";
 import { assertInsideWorkspace, workspaceFile } from "./workspace";
 
@@ -50,7 +51,7 @@ const ROW_RESULT = /\b(?:so (?:the|that|they|their|our)|result\w*|led to|reduc\w
 
 
 type EvidenceRow = { evidenceId: string; claim: string; scope?: string; employer?: string | null; timeline?: string; eligibility?: string };
-export type PromptInput = { company: string | null; title: string | null; questions: ApplicationQuestion[]; evidenceRows: EvidenceRow[]; styleRules: string[]; stories: Story[]; phrases: string[]; /** What the candidate does outside work (#385); empty means personal questions get notes. */ interests?: string; /** The candidate's never-say rules (#403). */ denylist?: DenylistRule[]; posting?: string; coverLetter?: string; /** The candidate's base cover letter (#405): their own reasons and voice, for motivation questions. */ baseLetter?: string[]; /** How the candidate structures spoken answers (`interview_voice.md`, U173). */ structure?: string[]; /** Which stories recent applications used (U174): a fact, not a ranking. */ storyUsage?: string | null; /** Questions with a saved answer from another job (#162, U173): question ID → that answer, a starting point. */ earlier?: Record<string, string> };
+export type PromptInput = { company: string | null; title: string | null; questions: ApplicationQuestion[]; evidenceRows: EvidenceRow[]; styleRules: string[]; stories: Story[]; phrases: string[]; /** What the candidate does outside work (#385); empty means personal questions get notes. */ interests?: string; /** The candidate's never-say rules (#403). */ denylist?: DenylistRule[]; posting?: string; coverLetter?: string; /** The candidate's base cover letter (#405): their own reasons and voice, for motivation questions. */ baseLetter?: string[]; /** How the candidate structures spoken answers (Get better keep-doing lines, U204). */ structure?: string[]; /** Which stories recent applications used (U174): a fact, not a ranking. */ storyUsage?: string | null; /** Questions with a saved answer from another job (#162, U173): question ID → that answer, a starting point. */ earlier?: Record<string, string> };
 
 const ANSWER_SCHEMA = JSON.stringify({
   type: "object",
@@ -691,11 +692,11 @@ export class QuestionAgent {
     await this.save(jobId, { ...state, status: "answering", message: null });
     const paths = this.paths(jobId);
     try {
-      const [contextRaw, snapshotRaw, storyBank, voice, posting, letter] = await Promise.all([
+      const [contextRaw, snapshotRaw, storyBank, getBetterList, posting, letter] = await Promise.all([
         read(join(paths.job, ".sensei", "application_context.json")),
         read(join(paths.job, ".sensei", "evidence_snapshot.json")),
         read(workspaceFile(paths.workspace, "profile/story_bank.md")),
-        read(workspaceFile(paths.workspace, "profile/interview_voice.md")),
+        readGetBetter(paths.workspace).catch(() => null),
         read(join(paths.job, "original_jd.md")),
         read(join(paths.job, "cover_letter.md")),
       ]);
@@ -725,9 +726,8 @@ export class QuestionAgent {
       const evidenceRows = context.evidenceRows ?? [];
       const profile = await this.profile();
       const interests = readStoryFields(profile).interests;
-      const voiceProfile = parseInterviewVoice(voice);
       const baseLetter = (await readBaseCoverLetter(paths.workspace, profile).catch(() => null))?.paragraphs ?? [];
-      const input: PromptInput = { interests, company: context.job?.company ?? null, title: context.job?.title ?? null, questions: pending, evidenceRows, styleRules: context.styleRules ?? [], denylist: snapshot?.denylistRules ?? [], stories, phrases: [...voiceProfile.phrases, ...await bankPhrases(paths.workspace)], structure: voiceProfile.structure, storyUsage: await storyUsage(paths.workspace), posting, coverLetter: letterBody(letter), baseLetter, earlier };
+      const input: PromptInput = { interests, company: context.job?.company ?? null, title: context.job?.title ?? null, questions: pending, evidenceRows, styleRules: context.styleRules ?? [], denylist: snapshot?.denylistRules ?? [], stories, phrases: spokenPhrases(getBetterList), structure: (getBetterList?.keepDoing ?? []).filter((entry) => !entry.phrase).map((entry) => entry.line), storyUsage: await storyUsage(paths.workspace), posting, coverLetter: letterBody(letter), baseLetter, earlier };
       const runner = await this.options.runner();
       const reply = await runner(buildQuestionPrompt(input), { conversationId: state.conversationId });
       const evidenceIds = new Set([...evidenceRows.map((row) => row.evidenceId), ...(snapshot?.evidenceRows ?? []).map((row) => row.evidenceId)]);
@@ -754,12 +754,3 @@ export class QuestionAgent {
   }
 }
 
-/** What the candidate's interview bank says to keep saying (#383): their strongest spoken lines, for answers too. */
-async function bankPhrases(workspace: string): Promise<string[]> {
-  const raw = await read(workspaceFile(workspace, INTERVIEW_BANK_PATH));
-  try {
-    return interviewBankSchema.safeParse(raw ? JSON.parse(raw) : null).data?.keepSaying.map((point) => point.text) ?? [];
-  } catch {
-    return [];
-  }
-}

@@ -1,12 +1,12 @@
-// What counts as a recording waiting to be imported into interview content (Interviews → Your content). One rule for the
-// Interviews badge, the Your content list, the update, and Today, so they always show the same number.
+// What a recording is (interview, practice, notes), how long, and where an added one goes. The app reads every recording
+// on its own (U203: electron/debrief-review.ts).
 
 export type RecordingState = "new" | "changed" | "imported" | "duplicate" | "skipped";
 
 export type RecordingType = "interview" | "practice" | "notes";
 
 /** Under this many words a recording is likely too short to learn from (a test session, a stub): it folds under the list
- * and never counts in the badge; Learn still reads it unless the user skips it (U134, #287). */
+ * and isn't read (U134, #287). */
 export const SHORT_RECORDING_WORDS = 300;
 
 const TURN = /^\s*(?:[-*]\s+)?\**(Speaker \d+|[A-Z][\w'.-]*(?: [\w'.-]+){0,2})\**\s*(?:\(?\d{1,2}:\d{2}(?::\d{2})?\)?\s*$|\**:\**\s)/;
@@ -30,58 +30,11 @@ export function recordingKind(path: string, text: string): RecordingType {
 
 export const wordCount = (text: string): number => (text.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? []).length;
 
-/** Waiting recordings long enough to learn from, and the short ones that fold (U134). */
-export function splitWaiting<T extends { state: RecordingState; words: number }>(recordings: T[]): { worth: T[]; short: T[] } {
-  const waiting = waitingToImport(recordings);
-  return { worth: waiting.filter((recording) => recording.words >= SHORT_RECORDING_WORDS), short: waiting.filter((recording) => recording.words < SHORT_RECORDING_WORDS) };
-}
-
-/** The Interviews badge (U134): waiting recordings worth reading that were added after the user last looked at them.
- * Never looked: after the last import, so a backlog read long ago doesn't read as new. */
-export function newSinceSeen<T extends { state: RecordingState; words: number; addedAt: string }>(recordings: T[], seenAt: string | null): T[] {
-  return splitWaiting(recordings).worth.filter((recording) => !seenAt || recording.addedAt > seenAt);
-}
-
-/** New files and fuller versions of ones imported before; duplicates and skipped files never wait. */
-export function waitingToImport<T extends { state: RecordingState }>(recordings: T[]): T[] {
-  return recordings.filter((recording) => recording.state === "new" || recording.state === "changed");
-}
-
-/** Where a recording's content went in an update (#17), counted per content area. */
+/** Where an old Learn update put a recording's content (#17), kept in the recordings ledger for history. */
 export type UsedIn = { area: "Story bank" | "Interview voice" | "Role memory" | "Interview stories"; count: number };
 
-export function contentArea(file: string): UsedIn["area"] | null {
-  const path = file.replace(/\\/g, "/");
-  if (/(^|\/)story[_-]bank\.md$/.test(path)) return "Story bank";
-  if (/(^|\/)interview[_-]voice\.md$/.test(path)) return "Interview voice";
-  if (/(^|\/)(?:debrief\/interview-memory|interviews\/memory)\//.test(path)) return "Role memory";
-  if (/(^|\/)interview-stories\.md$/.test(path)) return "Interview stories";
-  return null;
-}
-
-/**
- * What each recording of an update was used for, from Agy's change list. A change names its recording in `from`; a
- * change without one belongs to the only recording when there is one, else to every recording of the update (shared).
- */
-export function usageByRecording(recordings: string[], changes: Array<{ file: string; from?: string }>, toLogical: (path: string) => string = (path) => path): Record<string, { usedIn: UsedIn[]; shared: boolean }> {
-  const out: Record<string, { counts: Map<UsedIn["area"], number>; shared: boolean }> = Object.fromEntries(recordings.map((path) => [path, { counts: new Map(), shared: false }]));
-  for (const change of changes) {
-    const area = contentArea(change.file);
-    if (!area) continue;
-    const from = change.from ? toLogical(change.from.replace(/\\/g, "/")) : null;
-    const owners = from && out[from] ? [from] : recordings.length === 1 ? recordings : recordings;
-    const shared = !(from && out[from]) && recordings.length > 1;
-    for (const owner of owners) { out[owner]!.counts.set(area, (out[owner]!.counts.get(area) ?? 0) + 1); if (shared) out[owner]!.shared = true; }
-  }
-  return Object.fromEntries(Object.entries(out).map(([path, value]) => [path, { usedIn: [...value.counts].map(([area, count]) => ({ area, count })), shared: value.shared }]));
-}
-
-export function usedInText(usedIn: UsedIn[]): string {
-  return usedIn.length ? usedIn.map((entry) => `${entry.area} (${entry.count})`).join(", ") : "Nothing taken from it";
-}
-
 /** Kinds of recording a user adds in Interviews → Your content. Practice interviews go to their own folder, which the
- * review workflow treats as practice (.agents/workflows/jobsensei-interview-review.md step 6). */
+ * review treats as practice (.agents/workflows/jobsensei-debrief-review.md). */
 export type RecordingKind = "interview" | "practice";
 
 /** Where an added recording goes: always `debrief/` itself, no subfolders (#244). The file's name links it to its job. */

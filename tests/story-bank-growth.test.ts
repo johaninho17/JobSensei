@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { decideAllDebrief, decideDebriefStory, notYetReviewed, readDebriefReview, reviewDebrief, undoDebriefStory } from "../electron/debrief-review";
+import { notYetReviewed, readDebriefReview, reviewDebrief, undoRecording } from "../electron/debrief-review";
 import { buildQuestionPrompt } from "../electron/question-agent";
 import { storyUsage } from "../electron/story-usage";
 import { checkStories, storyProposalSchema } from "../src/shared/mock-review";
@@ -59,47 +59,43 @@ describe("story proposals", () => {
     expect(checkStories([storyProposalSchema.parse(proposal)], { candidateText: TRANSCRIPT, stories, declined: new Set() }).kept).toHaveLength(1);
   });
 
-  it("drops one whose quote isn't in the file, one that names what the quotes don't, and a duplicate of a story the bank has", () => {
-    const { kept, dropped } = checkStories([
+  it("drops one whose quote isn't in the file and one that names what the quotes don't; a story the bank has is told again (U203)", () => {
+    const { kept, dropped, updates } = checkStories([
       storyProposalSchema.parse({ ...proposal, id: "st-1", quotes: ["I rebuilt the whole ward roster."] }),
       storyProposalSchema.parse({ ...proposal, id: "st-2", did: "I made a sheet in Epic and walked every nurse through it." }),
       storyProposalSchema.parse({ ...proposal, id: "st-3" }),
     ], { candidateText: TRANSCRIPT, stories: [...stories, { title: "Handover sheet for allergy notes", cues: ["night shift missed allergy notes"] }], declined: new Set() });
     expect(kept).toEqual([]);
-    expect(dropped.map((item) => item.reason)).toEqual(["a quote isn't in the file word for word", "\"epic\" isn't in the quotes", "your story bank already has this story"]);
+    expect(dropped.map((item) => item.reason)).toEqual(["a quote isn't in the file word for word", "\"epic\" isn't in the quotes"]);
+    expect(updates.map((item) => [item.proposal.id, item.story.title])).toEqual([["st-3", "Handover sheet for allergy notes"]]);
   });
 });
 
 describe("from a review to the story bank", () => {
-  it("sends the whole story bank with no job, adds an accepted story as S10 with Shows and an evidence row, and Undo takes it out", async () => {
+  it("sends the whole story bank with no job, adds a new story as S10 with Shows and an evidence row on its own, and Undo takes it out", async () => {
     const { root } = await workspace();
     const prompts: string[] = [];
-    await reviewDebrief(root, "debrief/riverside-ward-manager.md", [], runner({ kind: "interview", kindReason: "Turns.", answers: [], overall, evidenceProposals: [], storyProposals: [proposal] }, prompts));
+    const reply = { kind: "interview", kindReason: "Turns.", answers: [], overall, evidenceProposals: [], storyProposals: [proposal] };
+    await reviewDebrief(root, "debrief/riverside-ward-manager.md", [], runner(reply, prompts));
     expect(prompts[0]).toContain("\"id\": \"S9\"");
-    const review = await readDebriefReview(root, "debrief/riverside-ward-manager.md");
-    expect(review!.stories).toMatchObject([{ id: "st-1", status: "open", addedAs: null }]);
-
-    expect(await decideDebriefStory(root, "debrief/riverside-ward-manager.md", "st-1", true)).toEqual({ storyId: "S10" });
+    expect((await readDebriefReview(root, "debrief/riverside-ward-manager.md"))!.stories).toMatchObject([{ id: "st-1", status: "accepted" }]);
     const bank = await readFile(join(root, "profile", "story_bank.md"), "utf8");
-    const added = parseStoryBank(bank).find((story) => story.id === "S10");
-    expect(added).toMatchObject({ title: "Handover sheet for allergy notes", when: "2024", shows: "I fix the cause, then make it easy for everyone to follow.", evidenceIds: ["context:interview-stories:handover-sheet-for-allergy-notes"] });
+    expect(parseStoryBank(bank).find((story) => story.id === "S10")).toMatchObject({ title: "Handover sheet for allergy notes", when: "2024", shows: "I fix the cause, then make it easy for everyone to follow.", evidenceIds: ["context:interview-stories:handover-sheet-for-allergy-notes"] });
     expect(parseStoryBank(bank)).toHaveLength(10);
     expect(await readFile(join(root, "context", "structured", "interview-stories.md"), "utf8")).toMatch(/\| context:interview-stories:handover-sheet-for-allergy-notes \| 2024 \|/);
-    expect((await readDebriefReview(root, "debrief/riverside-ward-manager.md"))!.stories[0]).toMatchObject({ status: "accepted", addedAs: "S10" });
 
-    await undoDebriefStory(root, "debrief/riverside-ward-manager.md", "st-1");
+    await undoRecording(root, "debrief/riverside-ward-manager.md");
     expect(parseStoryBank(await readFile(join(root, "profile", "story_bank.md"), "utf8"))).toHaveLength(9);
-    expect(await readFile(join(root, "context", "structured", "interview-stories.md"), "utf8")).not.toContain("handover-sheet");
-    expect((await readDebriefReview(root, "debrief/riverside-ward-manager.md"))!.stories[0]).toMatchObject({ status: "open", addedAs: null });
+    // The record didn't exist before this recording, so Undo leaves none.
+    await expect(readFile(join(root, "context", "structured", "interview-stories.md"), "utf8")).rejects.toThrow();
 
-    // Decline all: the story is declined and not proposed again.
-    await decideAllDebrief(root, "debrief/riverside-ward-manager.md", false);
+    // Read again (the file changed), the story comes back: Undo takes back one reading, not the story for good.
     await writeFile(join(root, "debrief", "riverside-ward-manager.md"), `${TRANSCRIPT}\n`);
-    await reviewDebrief(root, "debrief/riverside-ward-manager.md", [], runner({ kind: "interview", kindReason: "Turns.", answers: [], overall, evidenceProposals: [], storyProposals: [proposal] }));
-    expect((await readDebriefReview(root, "debrief/riverside-ward-manager.md"))!.stories).toEqual([]);
+    await reviewDebrief(root, "debrief/riverside-ward-manager.md", [], runner(reply));
+    expect(parseStoryBank(await readFile(join(root, "profile", "story_bank.md"), "utf8"))).toHaveLength(10);
   });
 
-  it("the catch-up lists only recordings not yet reviewed, oldest first", async () => {
+  it("lists every recording not yet read, oldest first, with no date limit (U203)", async () => {
     const { root, write } = await workspace();
     await write("debrief/harbor-clinic-panel.md", TRANSCRIPT);
     await reviewDebrief(root, "debrief/riverside-ward-manager.md", [], runner({ kind: "interview", kindReason: "Turns.", answers: [], overall, evidenceProposals: [], storyProposals: [] }));

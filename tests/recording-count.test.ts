@@ -1,10 +1,10 @@
-// The Interviews badge counts only what's new; rows show date and kind; short files fold (U134, #287). Fictional data.
+// What a recording is, its date, words, and kind (U134, #287). Fictional data.
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { LEDGER_FILE, markRecordingsSeen, recordingsSeenAt, scanRecordings } from "../electron/content-refresh";
-import { SHORT_RECORDING_WORDS, newSinceSeen, recordingKind, splitWaiting, wordCount } from "../src/shared/recordings";
+import { SHORT_RECORDING_WORDS, recordingKind, wordCount } from "../src/shared/recordings";
 
 const made: string[] = [];
 afterEach(async () => { await Promise.all(made.splice(0).map((path) => rm(path, { recursive: true, force: true }))); });
@@ -22,18 +22,7 @@ describe("what a recording is", () => {
   });
 });
 
-describe("the badge and the list", () => {
-  const item = (path: string, addedAt: string, size: number, state: "new" | "imported" = "new") => ({ path, addedAt, words: size, state });
-  it("counts only recordings worth reading that were added after the list was last opened", () => {
-    const list = [item("old.md", "2026-07-30T10:00:00Z", 900), item("short.md", "2026-12-01T09:00:00Z", 40), item("today.md", "2026-12-01T10:00:00Z", 2000), item("read.md", "2026-12-01T11:00:00Z", 2000, "imported")];
-    expect(newSinceSeen(list, "2026-11-17T00:00:00Z").map((recording) => recording.path)).toEqual(["today.md"]);
-    expect(newSinceSeen(list, null).map((recording) => recording.path)).toEqual(["old.md", "today.md"]);
-    const { worth, short } = splitWaiting(list);
-    expect(worth.map((recording) => recording.path)).toEqual(["old.md", "today.md"]);
-    expect(short.map((recording) => recording.path)).toEqual(["short.md"]);
-    expect(SHORT_RECORDING_WORDS).toBe(300);
-  });
-
+describe("the scan", () => {
   it("the scan gives each recording its date, words, and kind; seen time falls back to the last import, then is remembered", async () => {
     const root = await mkdtemp(join(tmpdir(), "sensei-rec-")); made.push(root);
     await mkdir(join(root, "debrief"), { recursive: true });

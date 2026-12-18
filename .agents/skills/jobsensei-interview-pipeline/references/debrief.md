@@ -1,7 +1,7 @@
 # Debrief mode
 
-Each recording already gets its own review from the app (answer scores, what worked, delivery, stories to add). This
-mode covers the round, and only what those reviews don't.
+Each recording already gets its own review from the app (answer scores, coaching in the Get better list, facts and
+stories, the questions asked). This mode covers the round, and only what those reviews don't.
 
 1. Link raw sources under `data/debrief/` (files named `<company>-<stage>…`). Never copy, edit, or move them.
 2. Write `<round>/debrief_analysis.json`:
@@ -14,4 +14,3 @@ mode covers the round, and only what those reviews don't.
    - `nextRoundChanges`: what to do differently next round (at most 5)
    A field the recordings don't support stays `null` or empty. Never write filler such as "TBD" or "N/A", and never ask.
 3. Run `sensei interview:check <job-id> <round-id> --debrief` once. It checks the file, marks the round debriefed, and adds the reported rounds to the job's known process. Fix only what it reports.
-4. Update only the matching role-memory record per `interview-memory-contract.md`.

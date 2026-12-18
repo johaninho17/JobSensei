@@ -288,7 +288,7 @@ export function SetupHome({ readiness, profile, onProfileSaved, onRefresh, onAct
     : <AppPage className="setup-home" title="Setup" status={status}>{body}</AppPage>;
 }
 
-type ContextView = "setup" | "sources" | "notes" | "resumes" | "jobs" | "stories" | "voice";
+type ContextView = "setup" | "sources" | "notes" | "resumes" | "jobs" | "stories";
 
 /** Career context: subtabs for sources, resumes, job files, and the profile's story bank and interview voice. */
 /**
@@ -318,7 +318,7 @@ export function ContextHome({ notice, setup, sources, notes, resumes, jobFiles, 
       label="Career context sections"
       value={view}
       onChange={setView}
-      views={[...(setup ? [{ id: "setup" as const, label: "Setup" }] : []), { id: "sources" as const, label: "Sources", group: "Career files" }, ...(notes ? [{ id: "notes" as const, label: "Recruiter notes", group: "Career files" }] : []), { id: "resumes" as const, label: "Resumes", group: "Career files" }, { id: "jobs" as const, label: "Job files", group: "Career files" }, ...(FEATURES.interviewProfile ? [{ id: "stories" as const, label: "Story bank", group: "Interview" }, { id: "voice" as const, label: "Interview voice", group: "Interview" }] : [])]}
+      views={[...(setup ? [{ id: "setup" as const, label: "Setup" }] : []), { id: "sources" as const, label: "Sources", group: "Career files" }, ...(notes ? [{ id: "notes" as const, label: "Recruiter notes", group: "Career files" }] : []), { id: "resumes" as const, label: "Resumes", group: "Career files" }, { id: "jobs" as const, label: "Job files", group: "Career files" }, ...(FEATURES.interviewProfile ? [{ id: "stories" as const, label: "Story bank", group: "Interview" }] : [])]}
     />}>
     {notice}
       {view === "setup" && setup}
@@ -327,6 +327,5 @@ export function ContextHome({ notice, setup, sources, notes, resumes, jobFiles, 
       {view === "resumes" && resumes}
       {view === "jobs" && jobFiles}
       {FEATURES.interviewProfile && view === "stories" && <DocInline path="profile/story_bank.md" label="story bank (it is made on your first interview prep)" />}
-      {FEATURES.interviewProfile && view === "voice" && <DocInline path="profile/interview_voice.md" label="interview voice (it is made when you import an interview)" />}
   </AppPage>;
 }

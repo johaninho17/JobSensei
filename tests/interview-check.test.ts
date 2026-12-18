@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { buildCoverLetterBrief } from "../electron/evidence-snapshot";
 import { extractResponsibilityItems } from "../electron/fit-scoring";
 import { checkInterviewRound, moneyAmounts } from "../electron/interview-check";
-import { buildInterviewContext, parseInterviewVoice, parseStoryBank, questionBankUsage } from "../electron/interview-context";
+import { buildInterviewContext, parseStoryBank, questionBankUsage } from "../electron/interview-context";
+import { parseInterviewVoice } from "../src/shared/story-bank";
 import { BANNED_PHRASES } from "../electron/evidence-snapshot";
 
 const temps: string[] = [];
@@ -150,7 +151,7 @@ describe("interview:context", () => {
     expect(context.job.requirementsToMatch.length).toBeGreaterThan(0);
   });
 
-  it("gives the run the JD's work, the candidate's gaps, stories, voice, memory, and blank logistics as null", async () => {
+  it("gives the run the JD's work, the candidate's gaps, stories, Get better, questions asked, and blank logistics as null", async () => {
     const { root } = await workspace();
     const { context } = await buildInterviewContext(root, JOB, "recruiter");
     expect(context.roundId).toBe("01-recruiter-screen");
@@ -159,9 +160,12 @@ describe("interview:context", () => {
     expect(context.job.requirementsToMatch).toEqual(context.job.requiredItems);
     expect(context.gaps.map((gap) => gap.requirement)).toEqual(["Experience with Kubernetes"]);
     expect(context.storyBank.stories.map((story) => story.id)).toEqual(["S1", "S2"]);
-    expect(context.voice.deliveryFixes).toHaveLength(2);
+    // Get better (U204), started from the old voice file and role memory: what to work on, and the questions asked.
+    expect(context.getBetter.workOn).toHaveLength(2);
+    expect(context).not.toHaveProperty("voice");
+    expect(context).not.toHaveProperty("roleMemory");
     expect(context.logistics).toMatchObject({ location: "Portland, OR", compensation: null, workAuthorization: null });
-    expect(context.roleMemory?.patterns).toContain("Why are you leaving");
+    expect(context.questionsAsked.map((entry: { question: string }) => entry.question)).toContain("Why are you leaving?");
     expect(context.rules.bannedPhrases).toBe(BANNED_PHRASES);
     expect(Array.isArray(context.careerStory)).toBe(true);
   });

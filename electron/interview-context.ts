@@ -11,12 +11,12 @@ import { readActiveContextManifest } from "./context";
 import { bestEvidenceForRequirement, parseMustHaves } from "./fit-scoring";
 import { writeJsonAtomic, readTextFile } from "./persistence";
 import { toDisk } from "../src/shared/workspace-layout";
-import { previousFocus, weakQuestions, mockReviewSchema } from "../src/shared/mock-review";
-import { MOCKS_DIR, mockSessionSchema } from "../src/shared/mock-interview";
 
 import { assertInsideWorkspace, layoutVersion, workspaceFile } from "./workspace";
-import { EVIDENCE_ID_PATTERN, parseInterviewVoice, parseStoryBank, type InterviewVoice, type Story } from "../src/shared/story-bank";
-export { EVIDENCE_ID_PATTERN, parseInterviewVoice, parseStoryBank, type InterviewVoice, type Story };
+import { activeCoaching } from "../src/shared/get-better";
+import { getBetter } from "./get-better-read";
+import { EVIDENCE_ID_PATTERN, parseStoryBank, type Story } from "../src/shared/story-bank";
+export { EVIDENCE_ID_PATTERN, parseStoryBank, type Story };
 
 /** The four canonical rounds and their question limits. Single owner for round IDs and bounds. */
 export const INTERVIEW_STAGES = {
@@ -28,8 +28,6 @@ export const INTERVIEW_STAGES = {
 export type CanonicalInterviewStage = keyof typeof INTERVIEW_STAGES;
 
 export const STORY_BANK_PATH = "profile/story_bank.md";
-export const INTERVIEW_VOICE_PATH = "profile/interview_voice.md";
-export const INTERVIEW_MEMORY_ROOT = "debrief/interview-memory";
 export const STORY_ID_PATTERN = /\bS\d+\b/g;
 
 export function normalizeInterviewStage(value: string): CanonicalInterviewStage {
@@ -129,17 +127,6 @@ async function newestContextChange(workspace: string): Promise<number> {
   return Math.max(0, ...times);
 }
 
-/** Reads the matching generalized role memory (see interview-memory-contract.md). */
-async function roleMemoryFor(workspace: string, title: string): Promise<{ family: string; path: string; patterns: string } | null> {
-  const index = await readJsonFile<{ roles?: Array<{ family?: string; aliases?: string[]; path?: string }> }>(workspace, `${INTERVIEW_MEMORY_ROOT}/role-index.json`);
-  const normalized = ` ${title.toLowerCase().replace(/[^a-z0-9]+/g, " ")} `;
-  const match = (index?.roles ?? []).find((role) => [role.family ?? "", ...(role.aliases ?? [])]
-    .some((alias) => alias.trim() && normalized.includes(` ${alias.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `)));
-  if (!match?.path) return null;
-  const patterns = await readText(workspace, match.path);
-  return patterns ? { family: match.family ?? "", path: toDisk(match.path, layoutVersion(workspace)), patterns: patterns.slice(0, 6000) } : null;
-}
-
 /**
  * Company research for this round: this job's own file, or a recent one (under 60 days) from another job at the same
  * company, whose company, news, and process sections Agy reuses (the pipeline skill owns how). Role sections are
@@ -173,21 +160,6 @@ export async function companyResearchFor(workspace: string, jobId: string, compa
 }
 
 /** The interview context, read only: nothing is written (the mock interview's brief uses it, #257). */
-/** The last 3 mock reviews for a job: their top fixes and weak questions (reviews only, never transcripts). */
-async function mockFocusFor(workspace: string, jobId: string): Promise<{ topFixes: string[]; weakQuestions: string[] }> {
-  const dir = workspaceFile(workspace, MOCKS_DIR);
-  const reviews = [];
-  for (const name of (await readdir(dir).catch(() => [] as string[])).filter((entry) => entry.endsWith("-review.json"))) {
-    // Read from where the workspace's layout keeps debrief/mocks (workspaceFile), like the mocks themselves.
-    const json = (file: string) => readTextFile(join(dir, file)).then((text) => JSON.parse(text) as unknown).catch(() => null);
-    const review = mockReviewSchema.safeParse(await json(name));
-    const session = mockSessionSchema.safeParse(await json(name.replace(/-review\.json$/, ".json")));
-    if (review.success && session.success && session.data.jobId === jobId) reviews.push(review.data);
-  }
-  const recent = reviews.sort((a, b) => b.reviewedAt.localeCompare(a.reviewedAt)).slice(0, 3);
-  return { topFixes: previousFocus(recent), weakQuestions: weakQuestions(recent) };
-}
-
 export async function interviewContextData(workspacePath: string, jobId: string, stageInput: string, now = new Date()) {
   if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(jobId)) throw new Error("Job identifier is invalid.");
   const workspace = resolve(workspacePath);
@@ -225,7 +197,7 @@ export async function interviewContextData(workspacePath: string, jobId: string,
   const profileRaw = await readJsonFile<unknown>(workspace, "profile/candidate.json");
   const profile: CandidateProfile | null = profileRaw ? candidateProfileSchema.safeParse(profileRaw).data ?? null : null;
   const stories = parseStoryBank(await readText(workspace, STORY_BANK_PATH));
-  const voice = parseInterviewVoice(await readText(workspace, INTERVIEW_VOICE_PATH));
+  const list = await getBetter(workspace, now);
 
   const interviewsRoot = `${jobRoot}/interviews`;
   const entries = await readdir(assertInsideWorkspace(workspace, join(workspace, interviewsRoot)), { withFileTypes: true }).catch(() => []);
@@ -258,7 +230,12 @@ export async function interviewContextData(workspacePath: string, jobId: string,
     provenLines: (await provenLinesFor(workspace, selected, (id) => allRows.find((row) => row.evidenceId === id)?.employer ?? null))
       .map(({ text, evidenceIds, employer }) => ({ text, evidenceIds, employer })),
     storyBank: { path: toDisk(STORY_BANK_PATH, layoutVersion(workspace)), exists: stories.length > 0, stories, /** Which stories recent applications used (U174): a fact, not a ranking. */ usage: await storyUsage(workspace) },
-    voice: { path: toDisk(INTERVIEW_VOICE_PATH, layoutVersion(workspace)), ...voice },
+    /** The candidate's Get better list (U204): what to work on (from every interview and mock), what to keep doing, and their own phrases. */
+    getBetter: {
+      workOn: activeCoaching(list).map((item) => ({ better: item.better, how: item.how, status: item.status })),
+      keepDoing: list.keepDoing.filter((entry) => !entry.phrase).map((entry) => entry.line),
+      phrases: list.keepDoing.filter((entry) => entry.phrase).map((entry) => entry.line),
+    },
     /** The candidate's written voice (#405): the same compact rules the resume, letter, and answers follow. */
     styleRules: compactStyleRules(await readTextFile(workspaceFile(workspace, APPLICATION_VOICE_PROFILE_PATH)).catch(() => ""), profile),
     /** Answers the candidate already approved on applications (#405): their own wording for questions interviews repeat. */
@@ -266,9 +243,8 @@ export async function interviewContextData(workspacePath: string, jobId: string,
     /** Career direction, story, working style, and values from Settings: the substance behind motivation questions. */
     careerStory: narrativeStoryLines(profile),
     logistics: logisticsLines(profile?.preferences.interview),
-    roleMemory: await roleMemoryFor(workspace, title),
-    /** What recent mock interviews for this job say to work on (#271): their top fixes and the questions answered weakly. */
-    mockFocus: await mockFocusFor(workspace, jobId),
+    /** The questions interviews ask the candidate most (U204), for any role and round. */
+    questionsAsked: list.questions.slice(0, 20).map((entry) => ({ question: entry.question, times: entry.times })),
     priorRounds,
     companyResearch: await companyResearchFor(workspace, jobId, job.company ?? null, now),
     rules: {

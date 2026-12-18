@@ -16,7 +16,6 @@ const GONE: Array<[string, string]> = [
   ["InterviewsHome.tsx", "What each update took from a recording."],
   ["App.tsx", "Check each one, then tick it below"],
   ["App.tsx", "Add a job's files when you want Agy to use them"],
-  ["TunePanel.tsx", "Its suggestions show up here when it's done."],
 ];
 
 describe("no help paragraphs (#202)", () => {

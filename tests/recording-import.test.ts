@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { importRecordings } from "../electron/recording-import";
 import { scanRecordings } from "../electron/content-refresh";
-import { isRecordingPath, recordingFolder, waitingToImport } from "../src/shared/recordings";
+import { isRecordingPath, recordingFolder } from "../src/shared/recordings";
 
 async function setup() {
   const root = await mkdtemp(join(tmpdir(), "sensei-rec-"));
@@ -31,7 +31,7 @@ describe("adding recordings from the app (#16)", () => {
     // Named by company and stage, so the name alone links it to the job (#244).
     expect((await importRecordings(root, [transcript], "interview", "northstar-solutions-engineer")).added).toEqual(["debrief/northstar-recruiter.txt"]);
     expect((await importRecordings(root, [mock], "practice", null)).added).toEqual(["debrief/mock-1.md"]);
-    const waiting = waitingToImport(await scanRecordings(root, ["northstar-solutions-engineer"]));
+    const waiting = (await scanRecordings(root, ["northstar-solutions-engineer"])).filter((recording) => recording.state === "new");
     expect(waiting.map((recording) => [recording.path, recording.jobId])).toEqual([
       ["debrief/mock-1.md", null],
       ["debrief/northstar-recruiter.txt", "northstar-solutions-engineer"],
@@ -54,11 +54,5 @@ describe("adding recordings from the app (#16)", () => {
     expect(isRecordingPath("interviews/recordings/northstar/call.txt")).toBe(true);
     expect(isRecordingPath("debrief/interview-memory/solutions.md")).toBe(false);
     expect(isRecordingPath("jobs/northstar/original_jd.md")).toBe(false);
-  });
-});
-
-describe("recordings waiting to import (#9)", () => {
-  it("duplicates and skipped files never count as waiting", () => {
-    expect(waitingToImport([{ state: "new" }, { state: "changed" }, { state: "duplicate" }, { state: "skipped" }, { state: "imported" }] as const)).toHaveLength(2);
   });
 });

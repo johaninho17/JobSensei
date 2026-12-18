@@ -5,9 +5,10 @@ import { agyInputs, type AgyInputKey, type AgyInputs } from "../src/shared/agy-i
 import type { CandidateProfile } from "../src/shared/schemas";
 import { readAnswerBank } from "./answer-bank";
 import { readBulletBank } from "./bullet-bank";
-import { interviewBankSchema, INTERVIEW_BANK_PATH } from "../src/shared/interview-bank";
+import { GET_BETTER_PATH } from "../src/shared/get-better";
+import { readGetBetter } from "./get-better-read";
 import { readJson } from "./persistence";
-import { parseInterviewVoice, parseStoryBank } from "../src/shared/story-bank";
+import { parseStoryBank } from "../src/shared/story-bank";
 import { assertInsideWorkspace, workspaceFile } from "./workspace";
 import { readBaseCoverLetter } from "./base-cover-letter";
 
@@ -46,12 +47,11 @@ export async function buildAgyInputs(workspace: string, profile: CandidateProfil
   const denylist = sources?.denylistPath ?? "context/denylist.md";
   const roots = [...(sources?.structuredContextRoots ?? ["context/structured"]), ...(sources?.broadContextRoots ?? ["context/broad"])];
   const otherResumes = await Promise.all((sources?.secondaryResumePaths ?? []).map((path) => exists(workspace, path)));
-  const [storyText, voiceText, interviewVoiceText, denylistText, bank, answers, bullets, contextCounts] = await Promise.all([
-    text(workspace, "profile/story_bank.md"), text(workspace, voice), text(workspace, "profile/interview_voice.md"), text(workspace, denylist),
-    readJson<unknown>(workspaceFile(workspace, INTERVIEW_BANK_PATH)).then((raw) => interviewBankSchema.safeParse(raw).data ?? null, () => null), readAnswerBank(workspace).catch(() => null), readBulletBank(workspace).catch(() => null),
+  const [storyText, voiceText, denylistText, getBetter, answers, bullets, contextCounts] = await Promise.all([
+    text(workspace, "profile/story_bank.md"), text(workspace, voice), text(workspace, denylist),
+    readGetBetter(workspace).catch(() => null), readAnswerBank(workspace).catch(() => null), readBulletBank(workspace).catch(() => null),
     Promise.all(roots.map((root) => countFiles(workspace, root))),
   ]);
-  const interviewVoice = parseInterviewVoice(interviewVoiceText);
   const found: Partial<Record<AgyInputKey, { path: string | null; count: number }>> = {
     baseResume: { path: base, count: Number(await exists(workspace, base)) },
     otherResumes: { path: null, count: otherResumes.filter(Boolean).length },
@@ -62,8 +62,7 @@ export async function buildAgyInputs(workspace: string, profile: CandidateProfil
     denylist: { path: denylist, count: denylistText.split("\n").filter((line) => /^\s*[-*]\s+\S/.test(line)).length },
     outsideWork: { path: null, count: Number(Boolean(profile?.preferences.coverLetter.narrativePillars?.interests?.trim())) },
     storyBank: { path: "profile/story_bank.md", count: parseStoryBank(storyText).length },
-    interviewVoice: { path: "profile/interview_voice.md", count: interviewVoice.phrases.length + interviewVoice.deliveryFixes.length + interviewVoice.structure.length },
-    interviewBank: { path: "profile/interview_bank.json", count: bank?.questions.length ?? 0 },
+    getBetter: { path: GET_BETTER_PATH, count: (getBetter?.items.length ?? 0) + (getBetter?.keepDoing.length ?? 0) },
     answerBank: { path: "profile/answer_bank.json", count: answers?.answers.length ?? 0 },
     bulletBank: { path: "profile/bullet_bank.json", count: bullets?.bullets.length ?? 0 },
   };

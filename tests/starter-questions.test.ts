@@ -26,7 +26,7 @@ describe("starter questions (#120)", () => {
     expect(starterCount(starterCoverage(agyInputs({}), 0))).toBe(10);
     const some = agyInputs({ storyBank: { path: null, count: 6 }, careerContext: { path: null, count: 5 }, voiceProfile: { path: null, count: 1 } });
     expect(starterCount(starterCoverage(some, 2))).toBe(4);
-    const full = agyInputs({ storyBank: { path: null, count: 8 }, careerContext: { path: null, count: 9 }, voiceProfile: { path: null, count: 1 }, outsideWork: { path: null, count: 1 }, interviewVoice: { path: null, count: 4 } });
+    const full = agyInputs({ storyBank: { path: null, count: 8 }, careerContext: { path: null, count: 9 }, voiceProfile: { path: null, count: 1 }, outsideWork: { path: null, count: 1 }, getBetter: { path: null, count: 4 } });
     expect(starterCount(starterCoverage(full, 4))).toBe(0);
   });
 

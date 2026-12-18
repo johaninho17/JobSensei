@@ -1,18 +1,27 @@
 // Agy's review of a mock interview (#258). One background Agy call (rules: .agents/workflows/jobsensei-mock-review.md)
-// reads the session, the posting's must-haves, the story bank, pacing the app computed, and what earlier reviews asked
-// the candidate to work on; the app validates the reply, checks each evidence proposal, and saves the review next to
-// the mock. Evidence reaches the career records only after the candidate accepts it, through answer filing.
+// reads the session, the posting's must-haves, the story bank, pacing the app computed, and the Get better list; it
+// scores the answers and returns the list rewritten (U204). The app validates the reply, checks each fact, and saves
+// the review next to the mock. The list and the facts that pass are written on their own (electron/get-better.ts,
+// U203); facts only when the candidate counts practice as evidence. Undo puts the files back.
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { MOCKS_DIR, mockSessionSchema } from "../src/shared/mock-interview";
-import { checkEvidence, declineKey, MOCK_REVIEW_JSON_SCHEMA, mockReviewReplySchema, mockReviewSchema, mockScore, pacingFacts, previousFocus, type MockReview } from "../src/shared/mock-review";
+import { checkEvidence, declineKey, MOCK_REVIEW_JSON_SCHEMA, mockReviewReplySchema, mockReviewSchema, mockScore, pacingFacts, type MockReview } from "../src/shared/mock-review";
+import { coachingForAgy } from "../src/shared/get-better";
 import { questionBankSchema, QUESTION_BANK_JSON } from "../src/shared/question-bank";
 import { queueAnswer, recordFiles } from "./answer-filing";
 import { interviewContextData, normalizeInterviewStage, parseStoryBank, stageForRoundId, STORY_BANK_PATH } from "./interview-context";
 import type { AgyRunner } from "./question-agent";
 import { readJson, readTextFile, writeJsonAtomic } from "./persistence";
+import { INTERVIEW_STORIES_RECORD } from "./story-bank-write";
+import { parseAgyJson } from "../src/shared/agy-json";
 import { assertInsideWorkspace, workspaceFile } from "./workspace";
+import { practiceCountsAsEvidence } from "../src/shared/practice-evidence";
+import { readCandidateProfile } from "./candidate-profile";
+import { applyTranscript, undoTranscript } from "./get-better";
+import { getBetter } from "./get-better-read";
 
+const GET_BETTER_WORKFLOW = ".agents/workflows/jobsensei-get-better.md";
 const WORKFLOW = ".agents/workflows/jobsensei-mock-review.md";
 const DECLINED = "declined.json";
 export { MOCK_REVIEW_JSON_SCHEMA };
@@ -44,8 +53,8 @@ export async function reviewMock(workspace: string, mockFile: string, runner: Ag
   const session = mockSessionSchema.parse(await readJson<unknown>(join(dir(workspace), safeName(mockFile))));
   const stage = stageForRoundId(session.roundId) ?? normalizeInterviewStage(session.roundId.replace(/^\d+-/, ""));
   const { context } = await interviewContextData(workspace, session.jobId, stage).catch(() => ({ context: null }));
-  const earlier = (await readReviews(workspace)).filter((review) => review.mockFile !== mockFile);
   // The prep card behind each bank question: what the candidate planned to say, so the review can name what they left out.
+  const list = await getBetter(workspace, now);
   const bank = questionBankSchema.safeParse(await readJson<unknown>(workspaceFile(workspace, `jobs/${session.jobId}/interviews/${session.roundId}/${QUESTION_BANK_JSON}`)));
   const brief = {
     job: { company: session.company, title: session.title, round: session.roundLabel, mustHaves: context?.job.requiredItems ?? [], responsibilities: context?.job.responsibilities ?? [], gaps: context?.gaps.map((gap) => gap.requirement) ?? [] },
@@ -53,22 +62,29 @@ export async function reviewMock(workspace: string, mockFile: string, runner: Ag
     storyBank: (context?.storyBank.stories ?? parseStoryBank(await readTextFile(workspaceFile(workspace, STORY_BANK_PATH)).catch(() => ""))).map((story) => ({ id: story.id, title: story.title, themes: story.themes, cues: story.cues })),
     prepCards: bank.success ? bank.data.primary.map((card) => ({ question: card.question, say: card.say, landOn: card.landOn })) : [],
     pacing: pacingFacts(session),
-    previousFocus: previousFocus(earlier),
+    /** The Get better list as it is now (U204): Agy returns it rewritten after this mock. */
+    getBetter: coachingForAgy(list),
     candidateInstructions: session.instructions,
     transcript: session.turns.map((turn) => ({ speaker: turn.speaker, text: turn.text })),
   };
-  const prompt = [`Follow ${WORKFLOW}. Read nothing else and run no commands; reply with JSON only.`, "", JSON.stringify(brief, null, 1)].join("\n");
-  const reply = mockReviewReplySchema.parse(JSON.parse((await runner(prompt, { conversationId: null })).response.replace(/^```(?:json)?\s*|\s*```$/g, "")));
-  const records = (await recordFiles(workspace)).flatMap((file) => file.rows);
-  const { kept, dropped } = checkEvidence(reply.evidenceProposals, {
-    candidateText: session.turns.filter((turn) => turn.speaker === "candidate").map((turn) => turn.text).join(" "),
-    recordRows: records,
-    declined: await declined(workspace),
-  });
+  const prompt = [`Follow ${WORKFLOW} and ${GET_BETTER_WORKFLOW}. Read nothing else and run no commands; reply with JSON only.`, "", JSON.stringify(brief, null, 1)].join("\n");
+  const reply = mockReviewReplySchema.parse(parseAgyJson((await runner(prompt, { conversationId: null })).response));
+  // The interview stories record is left out: a fact it already has updates its row there (fileFacts, U203).
+  const records = (await recordFiles(workspace)).filter((file) => file.path !== INTERVIEW_STORIES_RECORD).flatMap((file) => file.rows);
+  const candidateText = session.turns.filter((turn) => turn.speaker === "candidate").map((turn) => turn.text).join(" ");
+  const { kept, dropped } = checkEvidence(reply.evidenceProposals, { candidateText, recordRows: records, declined: await declined(workspace) });
+  const counts = practiceCountsAsEvidence(await readCandidateProfile(workspace).catch(() => null));
+  const facts = counts ? kept : [];
+  const date = now.toISOString().slice(0, 10);
+  const applied = await applyTranscript(workspace, {
+    text: candidateText, source: { path: `${MOCKS_DIR}/${mockFile.replace(/\.json$/, ".md")}`, label: `Mock · ${session.roundLabel}`, date, what: "Mock interview" },
+    coaching: reply.coaching, shown: list.items.map((item) => item.id), questions: [], facts, dropFacts: [], stories: [], storyUpdates: [],
+  }, now);
   const review = mockReviewSchema.parse({
     schemaVersion: 1, mockFile, reviewedAt: now.toISOString(), score: mockScore(reply.answers),
-    answers: reply.answers, overall: reply.overall, progress: brief.previousFocus.length ? reply.progress : [],
-    evidence: kept.map((item) => ({ ...item, status: "open" })), dropped,
+    answers: reply.answers, overall: reply.overall,
+    evidence: facts.map((item) => ({ ...item, status: "accepted" })), dropped: [...dropped, ...applied.refused.map((reason, index) => ({ id: `coaching-${index + 1}`, reason }))],
+    update: { id: applied.id, summary: applied.summary },
   });
   await writeJsonAtomic(join(dir(workspace), reviewName(mockFile)), review);
   return review;
@@ -81,7 +97,7 @@ export async function unreviewedMocks(workspace: string): Promise<string[]> {
 }
 
 /**
- * The candidate's pick for one evidence proposal. Accept puts the fact in the answer-filing queue, where Agy updates the
+ * For reviews made before U203, whose facts still wait: the candidate's pick for one evidence proposal. Accept puts the fact in the answer-filing queue, where Agy updates the
  * career row that already covers it or adds one when none does (update first, fixed JSON; electron/answer-filing.ts).
  * Decline is remembered so the same fact is never proposed again.
  */
@@ -100,6 +116,14 @@ export async function decideEvidence(workspace: string, mockFile: string, id: st
   const next = { ...review, evidence: review.evidence.map((candidate) => candidate.id === id ? { ...candidate, status: accept ? "accepted" as const : "declined" as const } : candidate) };
   await writeJsonAtomic(join(dir(workspace), reviewName(mockFile)), next);
   return { queued: accept };
+}
+
+/** Undo: puts back what one mock's review changed. */
+export async function undoMock(workspace: string, mockFile: string, now = new Date()): Promise<void> {
+  const review = await readReview(workspace, mockFile);
+  if (!review?.update || review.update.undone) throw new Error("That mock changed nothing to undo.");
+  await undoTranscript(workspace, review.update.id, now);
+  await writeJsonAtomic(join(dir(workspace), reviewName(mockFile)), { ...review, update: { ...review.update, undone: true } });
 }
 
 export async function mockFileExists(workspace: string, mockFile: string): Promise<boolean> {

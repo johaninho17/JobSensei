@@ -69,7 +69,7 @@ export type StarterQuestion = (typeof STARTER_QUESTIONS)[number];
 
 /**
  * How full the candidate's sources are, 0 to 1: stories (6 is full), career files (5 is full), the four career story
- * fields, Outside work, their voice profile, and their interview voice, weighted the same.
+ * fields, Outside work, their voice profile, and their Get better list, weighted the same.
  */
 export function starterCoverage(inputs: AgyInputs, storyFieldsFilled: number): number {
   const count = (key: string) => inputs.sources.find((source) => source.key === key)?.count ?? 0;
@@ -79,7 +79,7 @@ export function starterCoverage(inputs: AgyInputs, storyFieldsFilled: number): n
     Math.min(storyFieldsFilled / 4, 1),
     Math.min(count("outsideWork"), 1),
     Math.min(count("voiceProfile"), 1),
-    Math.min(count("interviewVoice"), 1),
+    Math.min(count("getBetter"), 1),
   ];
   return parts.reduce((sum, part) => sum + part, 0) / parts.length;
 }

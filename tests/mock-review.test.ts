@@ -3,9 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { saveMock } from "../electron/mock-interview";
-import { decideEvidence, reviewMock } from "../electron/mock-review";
-import { fileAnswers } from "../electron/answer-filing";
-import { readAnswerInbox } from "../electron/answer-filing";
+import { readReview, reviewMock, undoMock } from "../electron/mock-review";
+import { readGetBetter } from "../electron/get-better-read";
 import { checkEvidence, mockScore, namedTerms, pacingFacts, previousFocus, weakQuestions } from "../src/shared/mock-review";
 import type { MockSession } from "../src/shared/mock-interview";
 
@@ -67,13 +66,13 @@ describe("review checks", () => {
 });
 
 describe("reviewing a saved mock", () => {
-  it("saves a checked review, files accepted evidence through answer filing, and remembers a decline", async () => {
+  it("saves a checked review, writes the facts and Get better on its own (U204), and Undo takes the whole mock back", async () => {
     const root = await workspace();
     const file = await saveMock(root, session([turn("interviewer", "Tell me about a hard support problem.", 0, 3), turn("candidate", SAID, 4, 30)]));
     const reply = {
       answers: [{ question: "A hard support problem", scores: { structure: 4, specifics: 3, relevance: 5 }, worked: "Clear problem and fix.", improve: "Say the result first.", didntSay: ["The runbook cut repeat tickets"], nextTime: "Lead with the fix and the result", bestStory: "S2", missedKeywords: ["customer discovery"], delivery: "About 60 words per minute; one filler." }],
       overall: { verdict: "borderline", verdictReason: "Solid example, thin on results.", topFixes: ["Lead with the result"], etiquette: ["Ask a question at the end."] },
-      progress: [{ item: "ignored on a first mock", status: "same", quote: "" }],
+      coaching: { items: [{ id: null, better: "Lead with the result", how: "Say what changed first.", quote: "I cut the backlog in half", status: "new" }], keepDoing: [] },
       evidenceProposals: [
         { id: "ev-1", kind: "tool", fact: "Wrote SQL queries at Northwind to find failed webhook retries.", quote: "at Northwind I wrote SQL queries to find failed webhook retries" },
         { id: "ev-2", kind: "outcome", fact: "Cut the support team's backlog in half.", quote: "I cut the backlog in half for the support team" },
@@ -83,24 +82,31 @@ describe("reviewing a saved mock", () => {
     const review = await reviewMock(root, file, async (text) => { prompt = text; return { response: JSON.stringify(reply), conversationId: null }; });
     expect(prompt).toContain(".agents/workflows/jobsensei-mock-review.md");
     expect(prompt).toContain('"wordsPerMinute"');
-    expect(review.progress).toEqual([]);
     expect(review.score).toBe(4);
     expect(review.overall.verdict).toBe("borderline");
     expect(review.evidence.map((item) => item.id)).toEqual(["ev-1", "ev-2"]);
     expect(JSON.parse(await readFile(join(root, "debrief/mocks", file.replace(".json", "-review.json")), "utf8")).overall.topFixes).toEqual(["Lead with the result"]);
 
-    await decideEvidence(root, file, "ev-1", true);
-    expect((await readAnswerInbox(root)).map((answer) => answer.answer)).toEqual(["Wrote SQL queries at Northwind to find failed webhook retries."]);
-    await decideEvidence(root, file, "ev-2", false);
-    await expect(decideEvidence(root, file, "ev-2", true)).rejects.toThrow(/already decided/);
+    expect(review.evidence.map((item) => item.status)).toEqual(["accepted", "accepted"]);
+    const stories = await readFile(join(root, "context/structured/interview-stories.md"), "utf8");
+    expect(stories).toContain("Wrote SQL queries at Northwind to find failed webhook retries.");
+    expect(stories).toContain("Cut the support team's backlog in half.");
+    expect((await readGetBetter(root))!.items).toMatchObject([{ id: "c1", better: "Lead with the result", status: "new" }]);
 
-    // A second mock: progress against the first review, and the declined fact never comes back.
+    // A second mock: Agy sees the list with its IDs and marks the item improving; the same list, not a second one.
     const second = await saveMock(root, session([turn("interviewer", "Another one?", 0, 2), turn("candidate", SAID, 3, 20)]));
     let secondPrompt = "";
-    const next = await reviewMock(root, second, async (text) => { secondPrompt = text; return { response: JSON.stringify({ ...reply, progress: [{ item: "Lead with the result", status: "improved", quote: "I cut the backlog in half" }] }), conversationId: null }; });
-    expect(secondPrompt).toContain("Lead with the result");
-    expect(next.progress).toEqual([{ item: "Lead with the result", status: "improved", quote: "I cut the backlog in half" }]);
-    expect(next.dropped.find((item) => item.id === "ev-2")?.reason).toBe("declined before");
+    const next = await reviewMock(root, second, async (text) => { secondPrompt = text; return { response: JSON.stringify({ ...reply, evidenceProposals: [], coaching: { items: [{ id: "c1", better: "Lead with the result", how: "Say what changed first.", quote: "", status: "improving" }], keepDoing: [] } }), conversationId: null }; });
+    expect(secondPrompt).toContain('"id": "c1"');
+    expect((await readGetBetter(root))!.items).toMatchObject([{ id: "c1", status: "improving" }]);
+    // Undo goes newest first: the first mock can't be undone while the second's changes stand.
+    await expect(undoMock(root, file)).rejects.toThrow("Undo that one first");
+    await undoMock(root, second);
+    await undoMock(root, file);
+    expect(await readGetBetter(root)).toBeNull();
+    expect(await readFile(join(root, "context/structured/interview-stories.md"), "utf8").catch(() => "")).not.toContain("backlog in half");
+    expect((await readReview(root, file))!.update!.undone).toBe(true);
+    expect(next.update!.undone).toBe(false);
   });
 
   it("rejects a reply that isn't in the review shape", async () => {
@@ -117,20 +123,24 @@ describe("review v2 and mock evidence in the records (#264)", () => {
     expect(weakQuestions([{ answers: [answer("Tell me about yourself", 4, 4, 4), answer("A conflict", 2, 3, 2), answer("Why us", 3, 3, 3)] as never }])).toEqual(["A conflict", "Why us"]);
   });
 
-  it("files accepted mock evidence as a row in the record's own format, with the mock as its source", async () => {
+  it("files mock facts as rows in the record's own format, with the mock as their source, and none when practice isn't evidence", async () => {
     const root = await workspace();
     const file = await saveMock(root, session([turn("interviewer", "Tell me about a hard support problem.", 0, 3), turn("candidate", SAID, 4, 30)]));
-    const reply = { answers: [], overall: { verdict: "not-yet", verdictReason: "Short.", topFixes: ["More detail"], etiquette: [] }, progress: [], evidenceProposals: [{ id: "ev-1", kind: "tool", fact: "Wrote SQL queries at Northwind to find failed webhook retries.", quote: "at Northwind I wrote SQL queries to find failed webhook retries" }] };
+    const reply = { answers: [], overall: { verdict: "not-yet", verdictReason: "Short.", topFixes: ["More detail"], etiquette: [] }, coaching: null, evidenceProposals: [{ id: "ev-1", kind: "tool", fact: "Wrote SQL queries at Northwind to find failed webhook retries.", quote: "at Northwind I wrote SQL queries to find failed webhook retries" }] };
     await reviewMock(root, file, async () => ({ response: JSON.stringify(reply), conversationId: null }));
-    await decideEvidence(root, file, "ev-1", true);
-    // Agy's filing reply (fixed FILING_SCHEMA JSON): add a row to the Northwind record.
-    const [pending] = await readAnswerInbox(root);
-    await fileAnswers(root, async () => ({ response: JSON.stringify({ filings: [{ answerId: pending!.id, action: "add", file: "context/structured/northwind.md", evidenceId: "context:northwind:sql-webhook-retries", year: "2021", project: "Support", claim: "Wrote SQL queries to find failed webhook retries", scope: "Support data checks", publicUse: "eligible" }], skipped: [] }), conversationId: null }));
-    const text = await readFile(join(root, "context/structured/northwind.md"), "utf8");
+    const text = await readFile(join(root, "context/structured/interview-stories.md"), "utf8");
     const header = text.split("\n").find((line) => line.startsWith("| Evidence ID"))!;
-    const row = text.split("\n").find((line) => line.startsWith("| context:northwind:sql-webhook-retries"))!;
+    const row = text.split("\n").find((line) => line.includes("Wrote SQL queries at Northwind"))!;
     expect(row.split("|").length).toBe(header.split("|").length);
     expect(row).toContain(`Mock interview ${new Date().toISOString().slice(0, 10)} (debrief/mocks/${file.replace(".json", ".md")})`);
+
+    const off = await workspace();
+    await mkdir(join(off, "profile"), { recursive: true });
+    await writeFile(join(off, "profile/candidate.json"), JSON.stringify({ schemaVersion: 1, identity: { fullName: "Alex Morgan", artifactPrefix: "Alex_Morgan" }, sources: { baseResumePath: "resumes/base.md" }, career: {}, preferences: { resume: {}, coverLetter: {} }, truth: { practiceInterviewsAsEvidence: false }, updatedAt: "2026-11-10T00:00:00.000Z" }));
+    const offFile = await saveMock(off, session([turn("interviewer", "Tell me about a hard support problem.", 0, 3), turn("candidate", SAID, 4, 30)]));
+    const offReview = await reviewMock(off, offFile, async () => ({ response: JSON.stringify(reply), conversationId: null }));
+    expect(offReview.evidence).toEqual([]);
+    await expect(readFile(join(off, "context/structured/interview-stories.md"), "utf8")).rejects.toThrow();
   });
 });
 
@@ -164,18 +174,21 @@ describe("question cards learn from mocks (#269)", () => {
 });
 
 describe("interview prep builds on mock reviews (#271)", () => {
-  it("the interview context carries the job's mock focus, and the pipeline skill says to target it without replacing anything", async () => {
+  it("the interview context carries Get better from mocks (U204), and the pipeline skill says to target it without replacing anything", async () => {
     const { interviewContextData } = await import("../electron/interview-context");
     const root = await workspace();
     const file = await saveMock(root, session([turn("interviewer", "Why Northwind?", 0, 2), turn("candidate", SAID, 3, 20)]));
     const answer = (question: string, value: number) => ({ question, scores: { structure: value, specifics: value, relevance: value }, worked: "w", improve: "Say the result first", didntSay: [], nextTime: "n", bestStory: null, missedKeywords: [], delivery: "d" });
-    const reply = { answers: [answer("Why Northwind", 2), answer("A hard support problem", 4)], overall: { verdict: "borderline", verdictReason: "r", topFixes: ["Name why this company"], etiquette: [] }, progress: [], evidenceProposals: [] };
+    const reply = { answers: [answer("Why Northwind", 2), answer("A hard support problem", 4)], overall: { verdict: "borderline", verdictReason: "r", topFixes: ["Name why this company"], etiquette: [] }, evidenceProposals: [],
+      coaching: { items: [{ id: null, better: "Name why this company", how: "One reason from their product.", quote: SAID.slice(0, 30), status: "new" }], keepDoing: [] } };
     await reviewMock(root, file, async () => ({ response: JSON.stringify(reply), conversationId: null }));
     const { context } = await interviewContextData(root, "northwind-se", "hiring_manager");
-    expect(context.mockFocus).toEqual({ topFixes: ["Name why this company", "Say the result first"], weakQuestions: ["Why Northwind"] });
+    expect(context.getBetter.workOn).toEqual([{ better: "Name why this company", how: "One reason from their product.", status: "new" }]);
+    expect(context).not.toHaveProperty("mockFocus");
     const { readFileSync } = await import("node:fs");
     const skill = readFileSync(".agents/skills/jobsensei-interview-pipeline/SKILL.md", "utf8");
-    expect(skill).toContain("When the context's `mockFocus` has items");
+    expect(skill).toContain("When `getBetter.workOn` has items");
+    expect(skill).not.toMatch(/mockFocus|roleMemory|voice\.phrases|voice\.deliveryFixes/);
     expect(skill).toContain("it never replaces it");
   });
 });
@@ -186,7 +199,6 @@ describe("reviews tolerate small differences in Agy's reply (#284)", () => {
     const reply = mockReviewReplySchema.parse({
       answers: [{ question: "Q", scores: { structure: 4.6, specifics: "2", relevance: 9 }, worked: "w", improve: "i", didntSay: ["a", "b", "c", "d"], nextTime: "n", bestStory: "story 3", missedKeywords: ["1", "2", "3", "4", "5", "6", "7"], delivery: "d" }],
       overall: { verdict: "Likely pass", verdictReason: "r", topFixes: ["1", "2", "3", "4"], etiquette: [] },
-      progress: [{ item: "x", status: "Improved", quote: "" }],
       evidenceProposals: [{ id: "ev-1", kind: "Skill", fact: "f", quote: "q" }],
     });
     expect(reply.answers[0]!.scores).toEqual({ structure: 5, specifics: 2, relevance: 5 });
@@ -195,7 +207,8 @@ describe("reviews tolerate small differences in Agy's reply (#284)", () => {
     expect(reply.answers[0]!.bestStory).toBeNull();
     expect(reply.overall.verdict).toBe("likely-pass");
     expect(reply.overall.topFixes).toHaveLength(3);
-    expect(reply.progress[0]!.status).toBe("improved");
+    // No coaching in the reply is no change to Get better, not a failed review.
+    expect(reply.coaching).toBeNull();
     expect(reply.evidenceProposals[0]!.kind).toBe("skill");
   });
 

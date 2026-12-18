@@ -3,7 +3,7 @@ import { OverviewView } from "./OverviewView";
 import { ContentNotice } from "./ContentNotice";
 import { ConfirmHost, askConfirm, confirmDiscard } from "./confirm";
 import { goTarget, neighborJob, statusKeyAction } from "../shared/shortcuts";
-import { isRecordingPath, newSinceSeen, splitWaiting } from "../shared/recordings";
+import { isRecordingPath } from "../shared/recordings";
 import { activeInterviews } from "../shared/interview-progress";
 import { createPortal } from "react-dom";
 import { TRACKER_STATUSES, type JobQueue, type JobTrackerUpdate, type RunStatus, type ApplicationStatus, type CandidateProfile, type ContextManifest, type FilePreview, type FileTreeNode, type InterviewOverview, type JobFolderSummary, type SearchResult, type Settings, type WorkspaceSummary } from "../shared/schemas";
@@ -504,16 +504,11 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   }
   useEffect(() => { if (knownContext === null && contextFiles.length) markContextReviewed(); }, [knownContext === null, contextFiles.length]);
   const [storyBankPath, setStoryBankPath] = useState<string | null>(null);
-  // Recordings in debrief/ the app hasn't imported yet (electron/content-refresh.ts), for the Interviews badge.
   // The badge counts recordings added since the list was last opened; the tab counts all worth reading (U134).
-  const [newRecordings, setNewRecordings] = useState(0);
-  const [unreadRecordings, setUnreadRecordings] = useState(0);
   // Job Search runs in the main process; the app hears its progress and result on every page.
   const [searchStatus, setSearchStatus] = useState<SearchStatus>({ running: false, source: null, progress: null, startedAt: null });
   const [searchNew, setSearchNew] = useState(0);
   const searchFinishedRef = useRef<(run: SearchRun | null) => void>(() => undefined);
-  const loadRecordings = () => window.sensei.content.recordings().then(({ recordings, seenAt }) => { setNewRecordings(newSinceSeen(recordings, seenAt).length); setUnreadRecordings(splitWaiting(recordings).worth.length); }).catch(() => undefined);
-  useEffect(() => { if (FEATURES.contentRefresh && workspace.status === "ready") void loadRecordings(); }, [workspace.status, tree]);
   // Setup readiness follows the workspace, profile, settings, and files; while a required step is missing it is
   // checked again every 15 seconds (for example, Agy finishing its sign-in in the panel).
   useEffect(() => { if (workspace.status === "ready") void loadReadiness(); }, [workspace, candidateProfile, resumeSettings, tree, settingsModalOpen]);
@@ -650,7 +645,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
 
   useEffect(() => { void refresh(); }, []);
   useEffect(() => {
-    return window.sensei.workspace.onChanged((paths) => { void refresh(true, paths); if (FEATURES.contentRefresh && paths.some(isRecordingPath)) void loadRecordings(); });
+    return window.sensei.workspace.onChanged((paths) => { void refresh(true, paths); });
   }, [selectionInitialized, selectedCareerPaths, selectedJobFiles]);
 
   useEffect(() => {
@@ -1220,7 +1215,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
         <li className="side-has-sub"><button aria-current={activePage === "jobs-home" ? "page" : undefined} onClick={() => showPage("jobs-home")}><NavIcon name="jobs" /><span className="side-label">Jobs</span>{/* Hidden at 0, so "Jobs 0" never sits above "Active 1" (#224). */}{liveApplicationCount(jobs) > 0 && <span className="side-count" title={`${liveApplicationCount(jobs)} live applications: applied, interviewing, or offer`} aria-label={`${liveApplicationCount(jobs)} live applications`}>{liveApplicationCount(jobs)}</span>}</button><button className="side-sub-toggle" aria-label={sideJobsOpen ? "Hide job views" : "Show job views"} aria-expanded={sideJobsOpen} aria-controls="side-jobs-views" onClick={toggleSideJobs}><span aria-hidden="true">{sideJobsOpen ? "▾" : "▸"}</span></button>
           {sideJobsOpen && <ul id="side-jobs-views" className="side-sub">{sideJobViews.map((view) => <li key={view.id}><button aria-current={activePage === "jobs-home" && (jobsStatusGroup ?? "active") === view.id ? "page" : undefined} onClick={() => { setJobsStatusGroup(view.id); void showPage("jobs-home"); }}><span className="side-label">{view.label}</span></button></li>)}</ul>}</li>
         {FEATURES.jobSearch && <li><button aria-current={activePage === "search-home" ? "page" : undefined} onClick={() => showPage("search-home")}><NavIcon name="search" /><span className="side-label">Job Search</span>{searchStatus.running ? <span className="side-due" title={searchProgressText(searchStatus)}>Searching…</span> : searchNew > 0 && <span className="side-count" title={`${searchNew} new match${searchNew === 1 ? "" : "es"}`}>{searchNew}</span>}</button></li>}
-        {FEATURES.interviews && <li className={FEATURES.mockInterview ? "side-has-sub" : undefined}><button aria-current={activePage === "interviews-home" ? "page" : undefined} onClick={() => showPage("interviews-home")}><NavIcon name="interviews" /><span className="side-label">Interviews</span>{activeInterviewCount > 0 && <span className="side-count" title={`${activeInterviewCount} active interview process${activeInterviewCount === 1 ? "" : "es"}`}>{activeInterviewCount}</span>}{newRecordings > 0 && <span className="side-due" title={`${newRecordings} recording${newRecordings === 1 ? "" : "s"} added since you last looked`}>{newRecordings} new</span>}</button>{FEATURES.mockInterview && <><button className="side-sub-toggle" aria-label={sideInterviewsOpen ? "Hide interview views" : "Show interview views"} aria-expanded={sideInterviewsOpen} aria-controls="side-interviews-views" onClick={toggleSideInterviews}><span aria-hidden="true">{sideInterviewsOpen ? "▾" : "▸"}</span></button>
+        {FEATURES.interviews && <li className={FEATURES.mockInterview ? "side-has-sub" : undefined}><button aria-current={activePage === "interviews-home" ? "page" : undefined} onClick={() => showPage("interviews-home")}><NavIcon name="interviews" /><span className="side-label">Interviews</span>{activeInterviewCount > 0 && <span className="side-count" title={`${activeInterviewCount} active interview process${activeInterviewCount === 1 ? "" : "es"}`}>{activeInterviewCount}</span>}</button>{FEATURES.mockInterview && <><button className="side-sub-toggle" aria-label={sideInterviewsOpen ? "Hide interview views" : "Show interview views"} aria-expanded={sideInterviewsOpen} aria-controls="side-interviews-views" onClick={toggleSideInterviews}><span aria-hidden="true">{sideInterviewsOpen ? "▾" : "▸"}</span></button>
           {sideInterviewsOpen && <ul id="side-interviews-views" className="side-sub"><li><button aria-current={activePage === "mock-home" ? "page" : undefined} onClick={openMockInterview}><span className="side-label">Mock Interview</span></button></li></ul>}</>}</li>}
         {/* One Profile item: Setup and Career context are one page with tabs (U78). */}
         <li><button aria-current={activePage === "setup-home" || (!FEATURES.candidates && activePage === "context-home") ? "page" : undefined} onClick={() => showPage("setup-home")}><NavIcon name="setup" />{FEATURES.candidates ? "Profile" : <span className="side-label">Profile</span>}{!FEATURES.candidates && FEATURES.newFilesNotice && newContextFiles.length > 0 && <span className="side-due" title={`${newContextFiles.length} new career file${newContextFiles.length === 1 ? "" : "s"} to review`}>{newContextFiles.length} new</span>}{readiness && (FEATURES.candidates ? <span className={readiness.ready ? "side-count" : "side-due"}>{readiness.ready ? "Ready" : "Needs a resume"}</span> : <span className={readiness.ready ? "side-count" : "side-due"} title={readiness.ready ? "Everything required is done" : "A required step is missing"}>{readiness.done} of {readiness.total}</span>)}</button></li>
@@ -1274,7 +1269,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
         </> : currentLocation.kind === "job" && viewedJob ? <JobWorkspaceDashboard evaluationRequest={evaluationRequest} onOpenJobs={() => void showPage("jobs-home")} job={viewedJob} status={applicationStatus} applicationLoading={applicationLoading} overview={interviewOverview} interviewLoading={interviewLoading} jobTree={jobTree} jobActions={jobActions} onStatus={setApplicationStatus} onSelect={selectFile} activeTab={currentLocation.tab} activeRoundId={currentLocation.roundId} onNavigate={openJobView} onInsertPrompt={insertJobPrompt} onUpdateTracker={(update) => updateTracker(viewedJob.id, update)} onJobChanged={(next) => { setJobs((current) => current.map((job) => job.id === next.id ? next : job)); showToast(`${next.company ?? displayJobName(next.name)}: details saved`); }} onJobRenamed={(oldId, next) => { setJobs((current) => current.map((job) => job.id === oldId ? next : job)); openJobView(next.id, currentLocation.tab); showToast(next.id === oldId ? "The folder already matches" : `Renamed to ${next.id}`); }} />
           : FEATURES.jobSearch && currentLocation.kind === "search-home" ? <JobSearchView key={currentLocation.focus ?? ""} ranking={effectiveBehavior(candidateProfile?.preferences.agy).search} status={searchStatus} focusId={currentLocation.focus} onQueueFound={(id, auto) => queueJob({ kind: "found", id, auto }, !auto)} onQueueSaved={(jobId) => queueJob({ kind: "saved", jobId }, true)} onOpenJob={openJob} onToast={showToast} />
           : FEATURES.mockInterview && currentLocation.kind === "mock-home" ? <MockInterviewView jobs={jobs.filter((job) => effectiveStatus(job) === "interviewing" && !isArchived(job)).sort((a, b) => Date.parse(b.modifiedAt) - Date.parse(a.modifiedAt))} onToast={showToast} onOpenFile={(path) => void selectFile(path)} />
-          : FEATURES.interviews && currentLocation.kind === "interviews-home" ? <InterviewsHome jobs={interviewingJobs} allJobs={jobs} unreadRecordings={unreadRecordings} onRecordingsChanged={() => void loadRecordings()} onSendPrompt={insertJobPrompt} onOpenFile={(path) => void selectFile(path)} onOpen={(jobId, roundId) => openJobView(jobId, "interview", roundId)} />
+          : FEATURES.interviews && currentLocation.kind === "interviews-home" ? <InterviewsHome jobs={interviewingJobs} allJobs={jobs} onSendPrompt={insertJobPrompt} onOpenFile={(path) => void selectFile(path)} onOpen={(jobId, roundId) => openJobView(jobId, "interview", roundId)} />
           : FEATURES.candidates && currentLocation.kind === "postings-home" ? <PostingsView activeId={candidates?.activeId ?? null} onToast={showToast} onActive={async (pasteId, label, url) => {
             const item = newQueueItem({ kind: "paste", label }, new Date(), false);
             item.id = pasteId;
@@ -1291,14 +1286,14 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
             if (candidateId === candidates?.activeId) { showPage("jobs-home"); return; }
             void window.sensei.candidates.switchTo(candidateId).then(() => window.location.reload(), (caught) => setError(messageOf(caught, "Couldn't open that candidate.")));
           }} />
-          : FEATURES.overview && currentLocation.kind === "overview-home" ? <OverviewView jobs={jobs} unreadRecordings={unreadRecordings} onOpenJobs={showJobsHome} onOpenInterviews={() => showPage("interviews-home")} />
+          : FEATURES.overview && currentLocation.kind === "overview-home" ? <OverviewView jobs={jobs} onOpenJobs={showJobsHome} onOpenInterviews={() => showPage("interviews-home")} />
           : currentLocation.kind === "docs-home" ? <DocsView />
           : FEATURES.agyPage && currentLocation.kind === "agy-home" ? <AgyView busyLabel={busyJobLabel} onRun={runAgyAction} onOpenActivity={(open) => { if (open.jobId) openJobView(open.jobId, open.tab ?? "overview", open.roundId); else if (open.page) void showPage(open.page); }} onShowAgy={() => setRightPanelOpen(true)} saved={agyBehaviorSchema.parse(candidateProfile?.preferences.agy ?? {})} onSaveBehavior={async (agy) => {
             if (!candidateProfile) throw new Error("No profile yet.");
             setCandidateProfile(await window.sensei.profile.updatePreferences({ ...candidateProfile.preferences, agy }));
           }} context={{
             features: { interviews: FEATURES.interviews, contentRefresh: FEATURES.contentRefresh, jobSearch: FEATURES.jobSearch },
-            newRecordings: unreadRecordings, searchRunning: searchStatus.running, agyBusy: Boolean(busyJobLabel),
+            searchRunning: searchStatus.running, agyBusy: Boolean(busyJobLabel),
           }} />
           : FEATURES.candidates && (currentLocation.kind === "setup-home" || currentLocation.kind === "context-home") ? <ProfilePage key={currentLocation.kind}
             name={candidateProfile?.identity.fullName ?? candidates?.candidates.find((candidate) => candidate.id === candidates.activeId)?.displayName ?? "Candidate"}
