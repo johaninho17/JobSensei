@@ -9,10 +9,10 @@ import { markRecordingsSeen, scanRecordings, skipRecordings } from "./content-re
 import type { FeatureContext } from "./feature-context";
 import { DEBRIEF_REVIEW_JSON_SCHEMA, reviewableDebrief, type DebriefReview } from "../src/shared/debrief-review";
 import { SHORT_RECORDING_WORDS } from "../src/shared/recordings";
-import { notYetReviewed, readDebriefReview, reviewDebrief, reviewIsCurrent, undoRecording } from "./debrief-review";
+import { readDebriefReview, reviewIsCurrent, undoRecording } from "./debrief-review";
 import { headlessAgy } from "./question-agent";
 import { draftRunning } from "./run-status";
-import { createReviewQueue } from "./review-queue";
+import { createRecordingReader } from "./review-queue";
 import { getBetter } from "./get-better-read";
 import { resolveAgyExecutable } from "./terminal";
 
@@ -22,14 +22,16 @@ export function registerContentIpc(ctx: FeatureContext): void {
   // it starts, when recordings are added, and when the debrief folder changes. Leaving the page doesn't stop them (U44).
   // A failed review (Agy out of time, out of quota) waits for the next app start or the user's Try again.
   const changed = () => ctx.mainWindow()?.webContents.send("debrief-reviews:changed");
-  const queue = createReviewQueue({
+  const workspaceOrNull = () => { try { return ctx.requireWorkspace(); } catch { return null; } };
+  const reader = createRecordingReader({
     changed,
-    draftRunning: () => draftRunning(ctx.requireWorkspace()),
-    review: async (path) => {
-      const workspace = ctx.requireWorkspace();
+    workspace: workspaceOrNull,
+    jobNames: () => ctx.jobNames(),
+    draftRunning: (workspace) => draftRunning(workspace),
+    runner: async (workspace) => {
       const agyPath = resolveAgyExecutable();
       if (!agyPath) throw new Error("Agy isn't available, so it wasn't reviewed.");
-      await reviewDebrief(workspace, path, await ctx.jobNames(), headlessAgy({ task: "reviews", agyPath, agyHome: await ctx.agyHomeFor(workspace), cwd: workspace, timeoutSeconds: 420, jsonSchema: DEBRIEF_REVIEW_JSON_SCHEMA }));
+      return headlessAgy({ task: "reviews", agyPath, agyHome: await ctx.agyHomeFor(workspace), cwd: workspace, timeoutSeconds: 420, jsonSchema: DEBRIEF_REVIEW_JSON_SCHEMA });
     },
     failure: (error) => {
       console.error("Debrief review failed:", error);
@@ -38,14 +40,12 @@ export function registerContentIpc(ctx: FeatureContext): void {
       return `The review didn't finish (${/print_timeout|didn't finish in time/i.test(reason) ? "Agy ran out of time" : /JSON|Unexpected token|invalid_type|ZodError|expected/i.test(reason) ? "Agy's reply wasn't in the review format" : reason.slice(0, 120)}). Try again.`;
     },
   });
+  const queue = reader.queue;
   const enqueue = (path: string) => queue.enqueue(path);
   // Queues every recording not yet read, with no date limit; a failed one waits (see above).
   const sweep = async (): Promise<void> => {
-    let workspace: string;
-    try { workspace = ctx.requireWorkspace(); } catch { return; }
-    watchFolder(workspace);
-    const recordings = await scanRecordings(workspace, Object.keys(await ctx.jobNames()));
-    for (const path of await notYetReviewed(workspace, recordings, SHORT_RECORDING_WORDS)) if (queue.state(path) !== "failed") enqueue(path);
+    const workspace = await reader.sweep();
+    if (workspace) watchFolder(workspace);
   };
   let watched: { workspace: string; watcher: FSWatcher } | null = null;
   let settle: ReturnType<typeof setTimeout> | undefined;

@@ -1,6 +1,10 @@
 // The recording review queue (U203): one review at a time, oldest first, never during a running draft. A path is
 // claimed before the first await, so sweeps that arrive together (start, page load, folder watch) never review the
 // same recording twice or two at once; a second run would overwrite the record of what the first one filed.
+import { scanRecordings } from "./content-refresh";
+import { notYetReviewed, reviewDebrief } from "./debrief-review";
+import type { AgyRunner } from "./question-agent";
+import { SHORT_RECORDING_WORDS } from "../src/shared/recordings";
 
 export interface ReviewQueue {
   enqueue(path: string): void;
@@ -44,4 +48,40 @@ export function createReviewQueue(options: {
     state(path) { return reviewing === path ? "reviewing" : queue.includes(path) ? "queued" : failed.has(path) ? "failed" : null; },
     failedMessage(path) { return failed.get(path) ?? null; },
   };
+}
+
+/**
+ * The recordings reader (U203): finds every recording with no review of the file as it is now, with no date limit,
+ * and queues it. `electron/content-ipc.ts` calls `sweep` on start, on add, and on a change in `debrief/`; tests call
+ * it with a fake Agy reply. Returns the workspace it swept, or null when none is open.
+ */
+export function createRecordingReader(options: {
+  workspace: () => string | null;
+  jobNames: () => Promise<Record<string, string>>;
+  /** Agy for one review; throws when Agy isn't available. */
+  runner: (workspace: string) => Promise<AgyRunner>;
+  draftRunning: (workspace: string) => Promise<boolean>;
+  failure: (error: unknown) => string;
+  changed?: () => void;
+  waitMs?: number;
+}): { queue: ReviewQueue; sweep: () => Promise<string | null> } {
+  const queue = createReviewQueue({
+    changed: options.changed,
+    waitMs: options.waitMs,
+    failure: options.failure,
+    draftRunning: async () => { const workspace = options.workspace(); return workspace ? options.draftRunning(workspace) : true; },
+    review: async (path) => {
+      const workspace = options.workspace();
+      if (!workspace) throw new Error("No workspace is open.");
+      await reviewDebrief(workspace, path, await options.jobNames(), await options.runner(workspace));
+    },
+  });
+  const sweep = async (): Promise<string | null> => {
+    const workspace = options.workspace();
+    if (!workspace) return null;
+    const recordings = await scanRecordings(workspace, Object.keys(await options.jobNames()));
+    for (const path of await notYetReviewed(workspace, recordings, SHORT_RECORDING_WORDS)) if (queue.state(path) !== "failed") queue.enqueue(path);
+    return workspace;
+  };
+  return { queue, sweep };
 }
