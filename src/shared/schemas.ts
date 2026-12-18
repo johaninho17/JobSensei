@@ -1726,7 +1726,9 @@ export interface SenseiApi {
     /** Files with a new version waiting because they were edited by hand (#113): keys under `interviews/`, e.g. `01-recruiter-screen/prep.md`. */
     pendingDocs(jobId: string, roundId: string): Promise<string[]>;
     /** Prep, research, and questions as data when their Markdown is the app's own (#307); null where edited by hand. */
-    docData(jobId: string, roundId: string): Promise<{ prep: import("./interview-docs").Prep | null; research: import("./interview-docs").Research | null; bank: import("./question-bank").QuestionBank | null; debrief: import("./interview-docs").DebriefAnalysis | null }>;
+    docData(jobId: string, roundId: string): Promise<import("./interview-docs").InterviewDocData>;
+    /** Runs the round's check again (`interview:check`), which re-renders its files from Agy's JSON (#553). */
+    checkRound(jobId: string, roundId: string): Promise<{ status: "passed" | "passed_with_warnings" | "failed" }>;
     /** Replace the edited file with the new version, or keep it and drop the new version. */
     resolveDoc(jobId: string, key: string, choice: "replace" | "keep"): Promise<void>;
     openWorkspaceWindow(jobId: string, roundId: string): Promise<void>;

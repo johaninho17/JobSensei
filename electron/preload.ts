@@ -215,6 +215,7 @@ const api: SenseiApi = {
     refreshDashboard: (jobId) => ipcRenderer.invoke("interviews:refresh-dashboard", jobId),
     pendingDocs: (jobId, roundId) => ipcRenderer.invoke("interviews:pending-docs", { jobId, roundId }),
     docData: (jobId, roundId) => ipcRenderer.invoke("interviews:doc-data", { jobId, roundId }),
+    checkRound: (jobId, roundId) => ipcRenderer.invoke("interviews:check-round", { jobId, roundId }),
     resolveDoc: (jobId, key, choice) => ipcRenderer.invoke("interviews:resolve-doc", { jobId, key, choice }),
     openWorkspaceWindow: (jobId, roundId) => ipcRenderer.invoke("interviews:open-workspace-window", { jobId, roundId }),
   },

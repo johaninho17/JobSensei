@@ -62,7 +62,7 @@ export const researchSchema = z.object({
     fit: z.enum(["met", "learnable", "gap"]),
     evidence: optionalLine,
     cue: line,
-  }).refine((value) => value.fit !== "met" || Boolean(value.evidence), { message: "\"met\" needs a story or evidence ID" })).min(1),
+  }).refine((value) => value.fit !== "met" || Boolean(value.evidence), { message: "\"met\" needs a story or evidence ID" })),
   wordsToKnow: z.array(z.object({ term: line, definition: line, link: optionalLine })).max(10).default([]),
   /** The posted range word for word, or "Not posted". */
   pay: line,
@@ -73,6 +73,27 @@ export const researchSchema = z.object({
 });
 export type Research = z.infer<typeof researchSchema>;
 export type ResearchInput = z.input<typeof researchSchema>;
+
+/** A round's files as data for the round page (#307), plus why the job's research fails its check, when it does (#553). */
+export type InterviewDocData = {
+  prep: Prep | null;
+  research: Research | null;
+  bank: import("./question-bank").QuestionBank | null;
+  debrief: DebriefAnalysis | null;
+  researchProblems: string[];
+};
+
+/** Said in place of the requirement table when the posting lists no required items (#553). */
+export const NO_REQUIREMENTS_LINE = "This posting lists no requirements.";
+
+/**
+ * Research problems the schema can't see because they depend on the posting (#553, ledger U140): `requirementMatch`
+ * may be empty only when the posting lists no required items. The check and the page data both call this.
+ */
+export function researchPostingProblems(research: Pick<Research, "requirementMatch">, requiredItems: readonly string[]): string[] {
+  if (research.requirementMatch.length || !requiredItems.length) return [];
+  return [`requirementMatch is empty, but the posting lists ${requiredItems.length} required item(s); add one row for each`];
+}
 
 const withIds = (text: string, ids: string[]) => ids.length ? `${text} (${ids.join(", ")})` : text;
 
@@ -107,8 +128,12 @@ function factLine(value: z.infer<typeof fact>): string {
 export function renderResearch(research: Research, company: string): string {
   const out: string[] = [`# ${company}: company research`, ""];
   out.push("## The role decoded", "", ...research.roleDecoded.map(factLine), "");
-  out.push("## Requirement match", "", "| Requirement | Fit | Your evidence | How to say it |", "| --- | --- | --- | --- |");
-  for (const row of research.requirementMatch) out.push(`| ${[row.requirement, row.fit, row.evidence ?? "", row.cue].map((value) => value.replace(/\|/g, "/")).join(" | ")} |`);
+  out.push("## Requirement match", "");
+  if (!research.requirementMatch.length) out.push(NO_REQUIREMENTS_LINE);
+  else {
+    out.push("| Requirement | Fit | Your evidence | How to say it |", "| --- | --- | --- | --- |");
+    for (const row of research.requirementMatch) out.push(`| ${[row.requirement, row.fit, row.evidence ?? "", row.cue].map((value) => value.replace(/\|/g, "/")).join(" | ")} |`);
+  }
   out.push("");
   if (research.wordsToKnow.length) out.push("## Words to know", "", ...research.wordsToKnow.map((word) => `- **${word.term}**: ${word.definition}${word.link ? ` (${word.link})` : ""}`), "");
   out.push("## Pay", "", research.pay, "");
