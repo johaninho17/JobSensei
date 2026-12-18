@@ -13,7 +13,7 @@ import { useUiState, writeSession } from "./ui-state";
 import { MockInterviewView } from "./MockInterviewView";
 import { toast } from "./app-shared";
 import { cardScores, type MockReview } from "../shared/mock-review";
-import { DebriefReviewBlock, useDebriefReviews, type DebriefReviewMap } from "./DebriefReview";
+import { RecordingStatus, useDebriefReviews, type DebriefReviewMap } from "./DebriefReview";
 
 /** A round's tabs (#268): research is the job's, shown once from the header; files sit in a small menu. */
 type RoundView = "prep" | "research" | "questions" | "mock" | "debrief";
@@ -357,7 +357,7 @@ function RoundDebrief({ job, round, debrief, onOpenFile }: { job: JobFolderSumma
   const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason)).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
   async function addNotes() {
     setProblem("");
-    try { await window.sensei.content.importRecordingText(text, "interview", job.id, round.id); setText(""); toast("Debrief saved. Learn from new recordings will read it."); }
+    try { await window.sensei.content.importRecordingText(text, "interview", job.id, round.id); setText(""); toast("Debrief saved. The app reads it next and files what it adds."); }
     catch (reason) { setProblem(errorText(reason)); }
   }
   async function addFiles() {
@@ -405,6 +405,6 @@ export function JobDebriefs({ job, round, onOpenFile }: { job: JobFolderSummary;
   const sorted = [...paths].sort((a, b) => Number(thisRound(b)) - Number(thisRound(a)) || b.localeCompare(a));
   return <section className="iv-section job-debriefs" aria-labelledby={`debriefs-${job.id}`}>
     <h3 id={`debriefs-${job.id}`}>Debriefs for this job</h3>
-    <ul>{sorted.map((path) => <li key={path}><span className="job-debrief-name"><button className="btn-link" onClick={() => onOpenFile(path)}>{path.split("/").pop()}</button>{thisRound(path) && <span className="doc-state">This round</span>}</span><DebriefReviewBlock path={path} entry={reviews[path]} /></li>)}</ul>
+    <ul>{sorted.map((path) => <li key={path}><span className="job-debrief-name"><button className="btn-link" onClick={() => onOpenFile(path)}>{path.split("/").pop()}</button>{thisRound(path) && <span className="doc-state">This round</span>}</span><RecordingStatus path={path} entry={reviews[path]} /></li>)}</ul>
   </section>;
 }

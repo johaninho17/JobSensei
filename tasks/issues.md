@@ -19,6 +19,10 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #531 | Menus and popovers close only when their own button is clicked again | FEAT-009 |  |
 | #536 | Dragging a PDF into an application is hidden inside the PDFs menu | FEAT-002 |  |
 | #546 | npm run drive with the Recruiter Edition opens the real recruiter folder, not the demo copy | FEAT-011 |  |
+| #551 | Every page on shared templates, from the approved mocks | FEAT-009 |  |
+| #553 | Company research fails when the posting lists no requirements | FEAT-005 |  |
+| #554 | Application answers ramble past the question | FEAT-003 |  |
+| #558 | Recordings are read and filed automatically, with Undo | FEAT-005 |  |
 
 ## P2
 
@@ -33,5 +37,6 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #547 | Job page: plain tabs and an application progress strip | FEAT-002 |  |
 | #548 | A job's Files tab has no way to add a file | FEAT-002 |  |
 | #550 | Job page: a More menu, Checks and fit as one page, and Compare with base on the resume and letter | FEAT-002 |  |
+| #552 | Job Search: Agy's company search times out with the watched list in its prompt | FEAT-004 |  |
 
-17 open, 0 of them for later.
+22 open, 0 of them for later.

@@ -11,8 +11,6 @@ export type Features = {
   applicationQuestions: boolean;
   /** Interview content refresh from new recordings (debrief folder). */
   contentRefresh: boolean;
-  /** Learn from new recordings: Agy suggests updates to interview content; the user picks what to apply (U76; career, story bank, and voice areas removed in #199). */
-  tune: boolean;
   /** Interviews → Learnings. */
   learnings: boolean;
   /** Story bank and interview voice. */
@@ -42,8 +40,8 @@ export type Features = {
 };
 
 const FEATURES: Record<Edition, Features> = {
-  solo: { interviews: true, applicationQuestions: true, contentRefresh: true, tune: true, learnings: true, interviewProfile: true, newFilesNotice: true, jobSearch: true, candidates: false, candidateFilesEligible: false, coverLetters: true, profileQuestions: true, dataAnalysis: true, mockInterview: true, pdfsMarkApplied: true, agyPage: true, overview: true },
-  recruiter: { interviews: false, applicationQuestions: false, contentRefresh: false, tune: false, learnings: false, interviewProfile: false, newFilesNotice: false, jobSearch: false, candidates: true, candidateFilesEligible: true, coverLetters: false, profileQuestions: false, dataAnalysis: false, mockInterview: false, pdfsMarkApplied: false, agyPage: false, overview: false },
+  solo: { interviews: true, applicationQuestions: true, contentRefresh: true, learnings: true, interviewProfile: true, newFilesNotice: true, jobSearch: true, candidates: false, candidateFilesEligible: false, coverLetters: true, profileQuestions: true, dataAnalysis: true, mockInterview: true, pdfsMarkApplied: true, agyPage: true, overview: true },
+  recruiter: { interviews: false, applicationQuestions: false, contentRefresh: false, learnings: false, interviewProfile: false, newFilesNotice: false, jobSearch: false, candidates: true, candidateFilesEligible: true, coverLetters: false, profileQuestions: false, dataAnalysis: false, mockInterview: false, pdfsMarkApplied: false, agyPage: false, overview: false },
 };
 
 export type EditionInfo = {
@@ -84,9 +82,8 @@ export const FEATURE_AGENT_ENTRIES: Record<string, keyof Features> = {
   "skills/jobsensei-interview-pipeline": "interviews",
   "skills/jobsensei-technical-challenge": "interviews",
   "workflows/jobsensei-challenge.md": "interviews",
-  "workflows/jobsensei-interview-review.md": "contentRefresh",
   "workflows/jobsensei-debrief-review.md": "contentRefresh",
-  "workflows/jobsensei-tune.md": "tune",
+  "workflows/jobsensei-get-better.md": "contentRefresh",
   "workflows/jobsensei-story-bank.md": "interviewProfile",
   "workflows/jobsensei-file-answers.md": "profileQuestions",
   "workflows/jobsensei-data-analysis.md": "dataAnalysis",
@@ -115,9 +112,6 @@ export const FEATURE_MODULES: Record<string, keyof Features> = {
   "content-refresh": "contentRefresh",
   "story-bank-write": "contentRefresh",
   "content-waiting": "contentRefresh",
-  "tune-ipc": "tune",
-  "tune-runner": "tune",
-  "tune-apply": "tune",
   "profile-questions-ipc": "profileQuestions",
   "profile-questions": "profileQuestions",
   "answer-filing": "profileQuestions",
@@ -127,8 +121,10 @@ export const FEATURE_MODULES: Record<string, keyof Features> = {
   "gemini-key": "mockInterview",
   "mock-interview": "mockInterview",
   "mock-review": "mockInterview",
-  "interview-bank": "mockInterview",
+  "general-mock": "mockInterview",
   "debrief-review": "contentRefresh",
+  "get-better": "contentRefresh",
+  "review-queue": "contentRefresh",
   "search-ipc": "jobSearch",
   "job-search": "jobSearch",
   "job-search-runner": "jobSearch",

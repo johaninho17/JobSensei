@@ -33,7 +33,7 @@ Each candidate's Agy history (its conversations and memory) is kept in the app's
 <!-- feature:interviews -->
 | `jobs/<job>/interviews/` | Interview prep for that job, one folder per round | Agy, when you ask for prep |
 | `profile/story_bank.md` | Your stories for interviews | Agy drafts it once; you edit |
-| `profile/interview_voice.md` | How you speak, and the delivery fixes you're working on | Updated from your recordings |
+| `profile/get_better.json` | What to work on in interviews, what to keep doing, and the questions you get asked | Updated from your recordings and mocks |
 | `debrief/` | Interview recordings, transcripts and practice interviews, in one folder, named by company and stage | You add files |
 <!-- /feature -->
 <!-- feature:!candidates -->

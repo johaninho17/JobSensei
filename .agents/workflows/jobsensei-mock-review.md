@@ -9,7 +9,7 @@ The app sends one mock interview the candidate just did with an AI interviewer:
 - `storyBank`: the candidate's stories: ID, title, themes, and cues.
 - `prepCards`: for questions from the round's question bank, what the candidate planned to say (`say`) and land on (`landOn`).
 - `pacing`: for each answer, the seconds, words, words per minute, and filler words. The app counted them; use these numbers and don't count again.
-- `previousFocus`: what earlier reviews asked the candidate to work on (empty for a first mock).
+- `getBetter`: the candidate's Get better list now (see `.agents/workflows/jobsensei-get-better.md`).
 - `candidateInstructions`: what the candidate asked the interviewer to do, if anything.
 - `transcript`: who said what.
 
@@ -33,12 +33,12 @@ Help the candidate get better. Be specific and short, judge against this job and
 - `overall.verdict`: `likely-pass`, `borderline`, or `not-yet`: whether this round, answered like this, would likely move them forward. `overall.verdictReason`: why, in one sentence.
 - `overall.topFixes`: the 3 changes that would help most across the whole mock, most important first. These are "how to pass this round".
 - `overall.etiquette`: notes on how they opened, listened, asked their own questions, and closed (0 to 4 short items).
-- `progress`: only when `previousFocus` has items. For each item, `status` is `improved`, `same`, or `worse` in this mock, with a short `quote` from the candidate that shows it.
-- `evidenceProposals`: facts about the candidate's real experience that came up in their own answers and could become career evidence after they approve them. Up to 8.
+- `coaching`: the Get better list rewritten after this mock, as `.agents/workflows/jobsensei-get-better.md` says (mark an item `improving` or `done` when this mock shows it).
+- `evidenceProposals`: facts about the candidate's real experience that came up in their own answers and become career evidence. Up to 8.
   - `id`: `ev-1`, `ev-2`, ...
   - `kind`: `skill`, `tool`, `story`, or `outcome`.
   - `fact`: one sentence in plain words, keeping their limits exactly ("used it once", "at school"). Name only what the quote names.
   - `quote`: their exact words from the transcript that show it, copied word for word.
   - Leave out anything that sounds like practice or a hypothetical ("I would..."), and anything vague.
 
-The app checks every proposal: a quote that isn't the candidate's own words, a name or number the quote doesn't hold, a fact the career records already have, or one they declined before is dropped. Accepted facts are filed into the career records by the answer-filing workflow, which updates the row that already covers them first.
+The app checks every proposal: a quote that isn't the candidate's own words, a name or number the quote doesn't hold, or a fact the career records already have is dropped. It writes the list and the facts on its own (no facts when the candidate doesn't count practice as evidence); the candidate can undo a mock's changes.

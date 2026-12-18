@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { COACHING_JSON_SCHEMA, coachingReplySchema } from "./get-better";
+import { questionSimilarity } from "./similarity";
 import type { MockSession } from "./mock-interview";
 import type { Story } from "./story-bank";
 
@@ -79,8 +81,9 @@ export type StoryItem = z.infer<typeof storyItemSchema>;
 export const mockReviewReplySchema = z.object({
   answers: z.array(reviewAnswerSchema).transform((answers) => answers.slice(0, 12)),
   overall: reviewOverallSchema,
-  progress: z.array(z.object({ item: line, status: label(["improved", "same", "worse"] as const, "same"), quote: text.default("") })).transform((items) => items.slice(0, 8)).default([]),
   evidenceProposals: evidenceProposalsSchema,
+  /** The Get better list, rewritten after this mock (U204). */
+  coaching: coachingReplySchema.catch(null),
 });
 export type MockReviewReply = z.infer<typeof mockReviewReplySchema>;
 
@@ -88,7 +91,7 @@ export const evidenceItemSchema = z.object({
   id: z.string(), kind: z.enum(["skill", "tool", "story", "outcome"]), fact: z.string(), quote: z.string(),
   status: z.enum(["open", "accepted", "declined"]).default("open"),
 });
-export const mockReviewSchema = mockReviewReplySchema.omit({ evidenceProposals: true }).extend({
+export const mockReviewSchema = mockReviewReplySchema.omit({ evidenceProposals: true, coaching: true }).extend({
   schemaVersion: z.literal(1),
   mockFile: z.string(),
   /** The average of every answer's three scores (1–5), computed by the app. */
@@ -97,13 +100,15 @@ export const mockReviewSchema = mockReviewReplySchema.omit({ evidenceProposals: 
   evidence: z.array(evidenceItemSchema).default([]),
   /** Proposals the checks dropped, with why (kept for checking, never shown as choices). */
   dropped: z.array(z.object({ id: z.string(), reason: z.string() })).default([]),
+  /** What the mock changed, in one line, and the ID Undo uses (U204); null on reviews from before. Older reviews keep Accept/Decline. */
+  update: z.object({ id: z.string(), summary: z.string(), undone: z.boolean().default(false) }).nullable().default(null),
 });
 export type MockReview = z.infer<typeof mockReviewSchema>;
 
 /** The JSON schema handed to `agy -p`. */
 export const MOCK_REVIEW_JSON_SCHEMA = JSON.stringify({
   type: "object",
-  required: ["answers", "overall", "progress", "evidenceProposals"],
+  required: ["answers", "overall", "evidenceProposals", "coaching"],
   properties: {
     answers: { type: "array", items: { type: "object", required: ["question", "scores", "worked", "improve", "didntSay", "nextTime", "bestStory", "missedKeywords", "delivery"], properties: {
       question: { type: "string" },
@@ -111,8 +116,8 @@ export const MOCK_REVIEW_JSON_SCHEMA = JSON.stringify({
       worked: { type: "string" }, improve: { type: "string" }, didntSay: { type: "array", items: { type: "string" } }, nextTime: { type: "string" },
       bestStory: { type: ["string", "null"] }, missedKeywords: { type: "array", items: { type: "string" } }, delivery: { type: "string" } } } },
     overall: { type: "object", required: ["verdict", "verdictReason", "topFixes", "etiquette"], properties: { verdict: { type: "string", enum: [...VERDICTS] }, verdictReason: { type: "string" }, topFixes: { type: "array", items: { type: "string" } }, etiquette: { type: "array", items: { type: "string" } } } },
-    progress: { type: "array", items: { type: "object", required: ["item", "status", "quote"], properties: { item: { type: "string" }, status: { type: "string", enum: ["improved", "same", "worse"] }, quote: { type: "string" } } } },
     evidenceProposals: { type: "array", items: { type: "object", required: ["id", "kind", "fact", "quote"], properties: { id: { type: "string" }, kind: { type: "string", enum: ["skill", "tool", "story", "outcome"] }, fact: { type: "string" }, quote: { type: "string" } } } },
+    coaching: COACHING_JSON_SCHEMA,
   },
 });
 
@@ -194,9 +199,11 @@ export const storyDeclineKey = (title: string) => `story ${declineKey(title)}`;
  * and the result name nothing the quotes don't (T1); a story the bank already has (same title, or as alike as
  * SAME_STORY_AT), one declined before, or a repeat of another proposal is dropped.
  */
-export function checkStories(proposals: StoryProposal[], input: { candidateText: string; stories: Array<Pick<Story, "title" | "cues">>; declined: Set<string> }) {
+export function checkStories<T extends Pick<Story, "title" | "cues">>(proposals: StoryProposal[], input: { candidateText: string; stories: T[]; declined: Set<string> }) {
   const said = normal(input.candidateText);
   const kept: StoryProposal[] = [];
+  /** A story the bank already has, told again: what this telling adds goes to that story (U203). */
+  const updates: Array<{ proposal: StoryProposal; story: T }> = [];
   const dropped: Array<{ id: string; reason: string }> = [];
   for (const proposal of proposals) {
     const drop = (reason: string) => dropped.push({ id: proposal.id, reason });
@@ -205,11 +212,12 @@ export function checkStories(proposals: StoryProposal[], input: { candidateText:
     const invented = namedTerms([proposal.situation, proposal.did, proposal.result ?? ""].join(" ")).find((term) => !quotes.includes(normal(term)));
     if (invented) { drop(`"${invented}" isn't in the quotes`); continue; }
     if (input.declined.has(storyDeclineKey(proposal.title))) { drop("declined before"); continue; }
-    if (input.stories.some((story) => normal(story.title) === normal(proposal.title) || storyLikeness(proposal, story) >= SAME_STORY_AT)) { drop("your story bank already has this story"); continue; }
+    const twin = input.stories.find((story) => normal(story.title) === normal(proposal.title) || storyLikeness(proposal, story) >= SAME_STORY_AT);
+    if (twin) { updates.push({ proposal, story: twin }); continue; }
     if (kept.some((other) => storyLikeness(proposal, { title: other.title, cues: [other.situation] }) >= SAME_STORY_AT)) { drop("same as another proposal"); continue; }
     kept.push(proposal);
   }
-  return { kept, dropped };
+  return { kept, dropped, updates };
 }
 
 /** An answer's score: the average of its three scores. */
@@ -226,15 +234,7 @@ export function weakQuestions(reviews: Array<Pick<MockReview, "answers">>, limit
   return [...new Set(scored.map((entry) => entry.question))].slice(0, limit);
 }
 
-const words = (value: string) => new Set(value.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter((word) => word.length > 2));
-/** How alike two questions are (shared words over all words), 0–1. Reviews shorten questions, so exact text rarely matches. */
-export function questionSimilarity(a: string, b: string): number {
-  const left = words(a);
-  const right = words(b);
-  if (!left.size || !right.size) return 0;
-  const shared = [...left].filter((word) => right.has(word)).length;
-  return shared / new Set([...left, ...right]).size;
-}
+export { questionSimilarity };
 
 /**
  * The latest mock score for each question card (#269): the newest review's answer whose question is most like the

@@ -288,7 +288,7 @@ export function SetupHome({ readiness, profile, onProfileSaved, onRefresh, onAct
   </section>;
 }
 
-type ContextView = "setup" | "sources" | "notes" | "resumes" | "jobs" | "stories" | "voice";
+type ContextView = "setup" | "sources" | "notes" | "resumes" | "jobs" | "stories";
 
 /** Career context: subtabs for sources, resumes, job files, and the profile's story bank and interview voice. */
 /**
@@ -322,7 +322,7 @@ export function ContextHome({ notice, setup, sources, notes, resumes, jobFiles, 
       value={view}
       onChange={setView}
       // Setup · Career files ▾ · Interview ▾ (#239).
-      tabs={[...(setup ? [{ id: "setup" as const, label: "Setup" }] : []), { id: "sources", label: "Sources", group: "Career files" }, ...(notes ? [{ id: "notes" as const, label: "Recruiter notes", group: "Career files" }] : []), { id: "resumes", label: "Resumes", group: "Career files" }, { id: "jobs", label: "Job files", group: "Career files" }, ...(FEATURES.interviewProfile ? [{ id: "stories" as const, label: "Story bank", group: "Interview" }, { id: "voice" as const, label: "Interview voice", group: "Interview" }] : [])]}
+      tabs={[...(setup ? [{ id: "setup" as const, label: "Setup" }] : []), { id: "sources", label: "Sources", group: "Career files" }, ...(notes ? [{ id: "notes" as const, label: "Recruiter notes", group: "Career files" }] : []), { id: "resumes", label: "Resumes", group: "Career files" }, { id: "jobs", label: "Job files", group: "Career files" }, ...(FEATURES.interviewProfile ? [{ id: "stories" as const, label: "Story bank", group: "Interview" }] : [])]}
     />
     <SubTabPanel idPrefix="ctx" value={view}>
       {view === "setup" && setup}
@@ -331,7 +331,6 @@ export function ContextHome({ notice, setup, sources, notes, resumes, jobFiles, 
       {view === "resumes" && resumes}
       {view === "jobs" && jobFiles}
       {FEATURES.interviewProfile && view === "stories" && <DocInline path="profile/story_bank.md" label="story bank (it is made on your first interview prep)" />}
-      {FEATURES.interviewProfile && view === "voice" && <DocInline path="profile/interview_voice.md" label="interview voice (it is made when you import an interview)" />}
     </SubTabPanel>
   </section>;
 }

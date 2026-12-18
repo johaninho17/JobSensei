@@ -147,7 +147,7 @@ const MOCK_END_LINE: Record<MockSession["endedBy"], string> = {
   error: "Stopped: the connection to Gemini failed.",
 };
 
-/** The transcript in the same shape as the other mocks in debrief, so "Learn from new recordings" reads it the same way. */
+/** The transcript in the same shape as the other mocks in debrief, so it reads the same way. */
 export function renderMockMarkdown(session: MockSession): string {
   const minutes = Math.max(1, Math.round((Date.parse(session.endedAt) - Date.parse(session.startedAt)) / 60_000));
   return [

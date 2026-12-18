@@ -16,8 +16,6 @@ export type AgyAction = { id: string; group: AgyActionGroup; label: string; what
 
 export type AgyActionContext = {
   features: { interviews: boolean; contentRefresh: boolean; jobSearch: boolean };
-  /** Recordings and practice interviews not yet read into the story bank, voice, and role memory. */
-  newRecordings: number;
   searchRunning: boolean;
   /** Agy is drafting or running something, so the conversation is not cleared under it. */
   agyBusy?: boolean;
@@ -32,14 +30,8 @@ export function buildAgyActions(context: AgyActionContext): AgyAction[] {
 
   if (features.interviews && features.contentRefresh) {
     actions.push({
-      id: "recordings", group: "Interviews",
-      label: context.newRecordings ? `Read ${plural(context.newRecordings, "recording")} not read yet` : "Read new recordings and practice interviews",
-      what: "Opens Your content, where Agy reads the recordings and practice interviews you added and suggest updates to your story bank, interview voice, and role memory. You pick which ones to apply.",
-      where: "In the app", run: { kind: "app", call: "open-recordings" },
-    });
-    actions.push({
       id: "story-bank", group: "Interviews", label: "Edit or merge stories in the story bank",
-      what: "Agy edits or merges the stories you name, or starts a story bank from your checked career files when you have none. New stories come from your interview reviews.",
+      what: "Agy edits or merges the stories you name, or starts a story bank from your checked career files when you have none. New stories come from your recordings, which the app reads on its own.",
       where: "Agy panel", run: { kind: "prompt", text: "Edit my story bank" },
     });
   }

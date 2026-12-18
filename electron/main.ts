@@ -815,7 +815,6 @@ async function registerFeatureIpc(): Promise<void> {
   // A base letter for a candidate who has none (#469): the regular app only, as the Recruiter Edition writes no letters.
   if (features.applicationQuestions) (await import("./base-letter-ipc.js")).registerBaseLetterIpc(featureContext);
   if (features.contentRefresh) (await import("./content-ipc.js")).registerContentIpc(featureContext);
-  if (features.tune) (await import("./tune-ipc.js")).registerTuneIpc(featureContext);
   if (features.jobSearch) (await import("./search-ipc.js")).registerSearchIpc(featureContext);
   if (features.profileQuestions) (await import("./profile-questions-ipc.js")).registerProfileQuestionsIpc(featureContext);
   if (features.dataAnalysis) (await import("./data-analysis-ipc.js")).registerDataAnalysisIpc(featureContext);

@@ -54,8 +54,8 @@ import { effectiveBehavior, framingInstruction, settingScore } from "../src/shar
 import { coverLetterPlanFor } from "../src/shared/cover-letter-policy";
 import { buildAgyInputs } from "./agy-inputs";
 import { readBaseCoverLetter } from "./base-cover-letter";
-import { parseInterviewVoice, parseStoryBank } from "../src/shared/story-bank";
-import { interviewBankSchema, INTERVIEW_BANK_PATH } from "../src/shared/interview-bank";
+import { parseStoryBank } from "../src/shared/story-bank";
+import { spokenPhrases } from "../src/shared/get-better";
 
 const MANIFEST_PATH = ".sensei/active-context.json";
 const DENYLIST_PATH = "context/denylist.md";
@@ -481,7 +481,7 @@ export const BANNED_PHRASES: readonly string[] = [
   "In today's fast-paced",
 ];
 
-/** What the candidate already wrote or said, for the letter (#383): their base letter and interview banks. */
+/** What the candidate already wrote or said, for the letter (#383): their base letter, story bank, and spoken phrases. */
 export interface CoverLetterSources {
   baseLetter?: string[];
   stories?: { id: string; title: string; cues: string[]; evidenceIds: string[] }[];
@@ -557,7 +557,7 @@ export function buildCoverLetterBrief(
   // eight unranked stories next to a letter that already fits left nothing to bring forward.
   const jobStory = baseLetterGiven ? (sources.story !== undefined ? sources.story : storyForJob(sources.stories ?? [], sources.jobEvidenceIds ?? [], jobDescription)) : null;
   const stories = baseLetterGiven ? [] : (sources.stories ?? []).slice(0, 8);
-  // The same phrase from the voice file and the interview bank ("…" quoted or not) is listed once.
+  // A phrase quoted or not ("…") is listed once.
   const phraseKey = (phrase: string) => phrase.replace(/["“”'‘’]/g, "").trim().toLowerCase();
   const spokenPhrases = (sources.spokenPhrases ?? []).filter((phrase, index, all) => all.findIndex((other) => phraseKey(other) === phraseKey(phrase)) === index).slice(0, 12);
   const baseLetter = sources.baseLetter?.length ? sources.baseLetter : null;
@@ -620,20 +620,19 @@ export function buildCoverLetterBrief(
  */
 async function coverLetterSources(workspace: string, profile: CandidateProfile | null, snapshot: EvidenceSnapshot): Promise<CoverLetterSources> {
   const read = (path: string) => readFile(assertInsideWorkspace(workspace, join(workspace, path)), "utf8").catch(() => "");
-  const [base, storyText, voiceText, bankRaw] = await Promise.all([
-    readBaseCoverLetter(workspace, profile), read("profile/story_bank.md"), read("profile/interview_voice.md"),
-    // A missing bank is built here, so drafts see it without the Mock page being opened first (#424).
-    read(INTERVIEW_BANK_PATH).then(async (text) => (text ? JSON.parse(text) : await import("./interview-bank.js").then((module) => module.refreshInterviewBank(workspace)).catch(() => null))).catch(() => null),
+  const [base, storyText, getBetter] = await Promise.all([
+    readBaseCoverLetter(workspace, profile), read("profile/story_bank.md"),
+    // Started from older interview files here when missing, so drafts see it without the Interviews page being opened (#424).
+    import("./get-better-read.js").then((module) => module.getBetter(workspace)).catch(() => null),
   ]);
   const known = new Set(snapshot.evidenceRows.map((row) => row.evidenceId));
   const stories = parseStoryBank(storyText)
     .map((story) => ({ id: story.id, title: story.title, cues: story.cues, evidenceIds: story.evidenceIds.filter((id) => known.has(id)) }))
     .filter((story) => story.evidenceIds.length);
-  const bank = interviewBankSchema.safeParse(bankRaw).data;
   return {
     baseLetter: base?.paragraphs,
     stories,
-    spokenPhrases: [...parseInterviewVoice(voiceText).phrases, ...(bank?.keepSaying.map((point) => point.text) ?? [])],
+    spokenPhrases: spokenPhrases(getBetter),
   };
 }
 

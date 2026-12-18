@@ -11,7 +11,7 @@ import { LearningsView } from "./InterviewsHome";
 
 const pct = (value: number | null) => value === null ? "—" : `${Math.round(value * 100)}%`;
 
-export function OverviewView({ jobs, unreadRecordings, onOpenJobs, onOpenInterviews }: { jobs: JobFolderSummary[]; unreadRecordings: number; onOpenJobs: () => void; onOpenInterviews: () => void }) {
+export function OverviewView({ jobs, onOpenJobs, onOpenInterviews }: { jobs: JobFolderSummary[]; onOpenJobs: () => void; onOpenInterviews: () => void }) {
   const view = useMemo(() => computeOverview(jobs), [jobs]);
   const learn = useMemo(() => computeLearnings(jobs), [jobs]);
   const layout = overviewLayout(view, learn);
@@ -20,7 +20,6 @@ export function OverviewView({ jobs, unreadRecordings, onOpenJobs, onOpenIntervi
   const needs = [
     view.readyToSend > 0 && { text: `${view.readyToSend} ready to send`, action: "Open jobs", go: onOpenJobs },
     view.stale > 0 && { text: `${view.stale} applied over 30 days ago with no news`, action: "Review", go: onOpenJobs },
-    FEATURES.interviews && unreadRecordings > 0 && { text: `${unreadRecordings} new recording${unreadRecordings === 1 ? "" : "s"}`, action: "Open", go: onOpenInterviews },
   ].filter((item): item is { text: string; action: string; go: () => void } => Boolean(item));
   const peak = Math.max(1, ...view.months.map((month) => month.applied));
   const tasks = (usage?.tasks ?? []).filter((task) => task.runs > 0).sort((a, b) => b.runs - a.runs);

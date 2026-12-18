@@ -1,9 +1,10 @@
-// Every real debrief gets a review like a mock (U134, #288). Fictional candidate and company.
+// Every recording gets a review like a mock (U134, #288) and feeds Get better and the interview facts on its own (U203, U204). Fictional candidate and company.
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { autoReviewFrom, decideDebriefEvidence, DEBRIEF_REVIEWS_DIR, readDebriefReview, reviewDebrief, reviewIsCurrent } from "../electron/debrief-review";
+import { DEBRIEF_REVIEWS_DIR, readDebriefReview, reviewDebrief, reviewIsCurrent, undoRecording } from "../electron/debrief-review";
+import { readGetBetter } from "../electron/get-better-read";
 import { debriefReviewReplySchema, reviewableDebrief, settleDebriefReview } from "../src/shared/debrief-review";
 import { includedAgentEntry, featuresFor } from "../src/shared/edition";
 
@@ -29,13 +30,21 @@ describe("what each kind keeps", () => {
     expect(settleDebriefReview(reply("notes"))).toMatchObject({ answers: [], evidenceProposals: [{ id: "ev-1" }] });
     expect(settleDebriefReview(reply("assistant-log"))).toMatchObject({ answers: [], evidenceProposals: [] });
     expect(settleDebriefReview(reply("not-interview"))).toMatchObject({ answers: [], overall: null, evidenceProposals: [] });
+    // Get better (U204): an assistant's log keeps only the interviewer's questions; not an interview keeps nothing.
+    const kept = (kind: string) => settleDebriefReview(debriefReviewReplySchema.parse({ kind, kindReason: "Why.", answers: [], overall, evidenceProposals: [],
+      coaching: { items: [{ id: null, better: "Lead with the result", how: "Say it first.", quote: "q", status: "new" }], keepDoing: [] },
+      questions: ["Why this team and not another?"], dropFacts: ["context:interview-stories:old-fact", "context:work:not-ours"] }));
+    expect(kept("assistant-log")).toMatchObject({ coaching: null, questions: ["Why this team and not another?"], dropFacts: [] });
+    expect(kept("notes")).toMatchObject({ questions: ["Why this team and not another?"], dropFacts: ["context:interview-stories:old-fact"] });
+    expect(kept("notes").coaching?.items).toHaveLength(1);
+    expect(kept("not-interview")).toMatchObject({ coaching: null, questions: [], dropFacts: [] });
     expect(debriefReviewReplySchema.parse({ kind: "weird", kindReason: "x", answers: [], overall: { verdict: "borderline", verdictReason: "x", topFixes: [] }, evidenceProposals: [] })).toMatchObject({ kind: "notes", overall: null });
   });
 
-  it("reviews practice, short, skipped, and mock files never", () => {
+  it("reads practice transcripts too (U203); short, skipped, and in-app mock files never", () => {
     const base = { path: "debrief/northwind-recruiter.md", kind: "interview" as const, words: 2000, state: "new" };
     expect(reviewableDebrief(base, 300)).toBe(true);
-    expect(reviewableDebrief({ ...base, kind: "practice" }, 300)).toBe(false);
+    expect(reviewableDebrief({ ...base, kind: "practice" }, 300)).toBe(true);
     expect(reviewableDebrief({ ...base, words: 120 }, 300)).toBe(false);
     expect(reviewableDebrief({ ...base, state: "skipped" }, 300)).toBe(false);
     expect(reviewableDebrief({ ...base, path: "debrief/mocks/mock-x.md" }, 300)).toBe(false);
@@ -43,7 +52,7 @@ describe("what each kind keeps", () => {
 });
 
 describe("a debrief review", () => {
-  it("is saved under .sensei, scored by the app, with evidence checked against the file; a changed file needs a new review", async () => {
+  it("is saved under .sensei, scored by the app, with evidence checked against the file and filed with no click; a changed file needs a new review", async () => {
     const root = await workspace();
     const prompts: string[] = [];
     const review = await reviewDebrief(root, "debrief/northwind-recruiter.md", [], runner({ kind: "interview", kindReason: "Turns between two people.", answers: [answer], overall, evidenceProposals: [
@@ -52,7 +61,8 @@ describe("a debrief review", () => {
     ] }, prompts), new Date("2026-12-01T10:00:00Z"));
     expect(prompts[0]).toContain(".agents/workflows/jobsensei-debrief-review.md");
     expect(prompts[0]).toContain(SAID);
-    expect(review).toMatchObject({ kind: "interview", score: 4, evidence: [{ id: "ev-1", status: "open" }], dropped: [{ id: "ev-2" }] });
+    expect(review).toMatchObject({ kind: "interview", score: 4, evidence: [{ id: "ev-1", status: "accepted" }], dropped: [{ id: "ev-2" }], update: { summary: "Facts: 1 added", undone: false } });
+    expect(await readFile(join(root, "context/structured/interview-stories.md"), "utf8")).toContain("Wrote SQL queries to find failed webhook retries.");
     expect(JSON.parse(await readFile(join(root, DEBRIEF_REVIEWS_DIR, "northwind-recruiter.md.json"), "utf8")).path).toBe("debrief/northwind-recruiter.md");
     expect(await reviewIsCurrent(root, "debrief/northwind-recruiter.md")).toBe(true);
     await writeFile(join(root, "debrief", "northwind-recruiter.md"), `${TRANSCRIPT}\nYou:\nOne more thing.`);
@@ -60,19 +70,26 @@ describe("a debrief review", () => {
     await expect(reviewDebrief(root, "../outside.md", [], runner({}))).rejects.toThrow("Not a recording.");
   });
 
-  it("declining evidence is remembered; automatic reviews start from the first time they're asked about", async () => {
+  it("Undo takes the whole recording back; a new reading of a changed file can add it again", async () => {
     const root = await workspace();
-    await reviewDebrief(root, "debrief/northwind-recruiter.md", [], runner({ kind: "notes", kindReason: "One block.", answers: [answer], overall, evidenceProposals: [{ id: "ev-1", kind: "skill", fact: "Wrote SQL queries to find failed webhook retries.", quote: "wrote SQL queries to find failed webhook retries" }] }));
+    const reply = { kind: "notes", kindReason: "One block.", answers: [answer], overall, evidenceProposals: [{ id: "ev-1", kind: "skill", fact: "Wrote SQL queries to find failed webhook retries.", quote: "wrote SQL queries to find failed webhook retries" }],
+      coaching: { items: [{ id: null, better: "State the result", how: "End on what changed.", quote: "wrote SQL queries", status: "new" }], keepDoing: [] }, questions: ["Tell me about a hard support problem."] };
+    await reviewDebrief(root, "debrief/northwind-recruiter.md", [], runner(reply));
     expect((await readDebriefReview(root, "debrief/northwind-recruiter.md"))!.answers).toEqual([]);
-    await decideDebriefEvidence(root, "debrief/northwind-recruiter.md", "ev-1", false);
-    expect((await readDebriefReview(root, "debrief/northwind-recruiter.md"))!.evidence[0]!.status).toBe("declined");
-    await expect(decideDebriefEvidence(root, "debrief/northwind-recruiter.md", "ev-1", true)).rejects.toThrow("already decided");
-    const first = await autoReviewFrom(root, new Date("2026-12-01T09:00:00Z"));
-    expect(await autoReviewFrom(root, new Date("2026-12-05T09:00:00Z"))).toBe(first);
+    expect((await readGetBetter(root))!.items.map((item) => item.better)).toEqual(["State the result"]);
+    await undoRecording(root, "debrief/northwind-recruiter.md");
+    expect(await readGetBetter(root)).toBeNull();
+    await expect(readFile(join(root, "context/structured/interview-stories.md"), "utf8")).rejects.toThrow();
+    expect((await readDebriefReview(root, "debrief/northwind-recruiter.md"))!.update!.undone).toBe(true);
+    await writeFile(join(root, "debrief", "northwind-recruiter.md"), `${TRANSCRIPT}\n`);
+    const again = await reviewDebrief(root, "debrief/northwind-recruiter.md", [], runner(reply));
+    expect(again.update?.undone).toBe(false);
+    expect(await readFile(join(root, "context/structured/interview-stories.md"), "utf8")).toContain("failed webhook retries.");
   });
 
   it("ships with the content-refresh feature", () => {
     expect(includedAgentEntry(featuresFor("solo"), "workflows/jobsensei-debrief-review.md")).toBe(true);
     expect(includedAgentEntry({ ...featuresFor("solo"), contentRefresh: false }, "workflows/jobsensei-debrief-review.md")).toBe(false);
+    expect(includedAgentEntry({ ...featuresFor("solo"), contentRefresh: false }, "workflows/jobsensei-get-better.md")).toBe(false);
   });
 });

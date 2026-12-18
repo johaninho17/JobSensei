@@ -3,7 +3,7 @@ import { AGY_ACTION_GROUPS, buildAgyActions, type AgyActionContext } from "../sr
 
 const context = (patch: Partial<AgyActionContext> = {}): AgyActionContext => ({
   features: { interviews: true, contentRefresh: true, jobSearch: true },
-  newRecordings: 0, searchRunning: false, ...patch,
+  searchRunning: false, ...patch,
 });
 
 describe("Agy page actions", () => {
@@ -13,10 +13,11 @@ describe("Agy page actions", () => {
   });
 
   it("says where each action runs and gives every action a description", () => {
-    const actions = buildAgyActions(context({ newRecordings: 3 }));
+    const actions = buildAgyActions(context());
     expect(new Set(actions.map((action) => action.group))).toEqual(new Set(AGY_ACTION_GROUPS));
     for (const action of actions) { expect(action.what.length).toBeGreaterThan(10); expect(["Agy panel", "Background", "In the app"]).toContain(action.where); }
-    expect(actions.find((action) => action.id === "recordings")!.label).toBe("Read 3 recordings not read yet");
+    // Recordings are read on their own (U203), so there is no action to read them.
+    expect(actions.some((action) => action.id === "recordings")).toBe(false);
     expect(actions.find((action) => action.id === "search-watched")).toMatchObject({ where: "Background", run: { kind: "app", call: "search-watched" } });
     // No action opens the Console: models and quota are set in place, conversations open in the app (#110).
     expect(actions.filter((action) => action.group === "Agy").map((action) => action.run)).toEqual([{ kind: "app", call: "open-conversations" }, { kind: "app", call: "new-conversation" }]);

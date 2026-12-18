@@ -1,17 +1,16 @@
 // Interviews → Mock Interview (#257): pick a job and round, add instructions if you want, and talk with a Gemini
 // interviewer. The call lives on this page (src/renderer/mock/live-call.ts); every ending saves the session to
-// debrief/mocks, where Agy reviews it (#258) and "Learn from new recordings" reads its transcript.
+// debrief/mocks, where Agy reviews it (#258).
+import { GetBetterView, UpdateLine } from "./GetBetter";
 import { useEffect, useRef, useState } from "react";
 import type { JobFolderSummary } from "../shared/schemas";
 import { GENERAL_JOB_ID, MOCK_MODEL, type MockSession, type MockTurn } from "../shared/mock-interview";
-import { BANK_ROUND_STAGE } from "../shared/interview-bank";
 import { answerScore, weakQuestions, type MockReview } from "../shared/mock-review";
 import { LiveCall, MicSource, RecordedSource } from "./mock/live-call";
 import { PageHead } from "./BentoPrimitives";
 import { askConfirm } from "./confirm";
 import { markdownHtml, sanitizeHtml } from "./markdown";
 import { PrepFocus, PrepPanels, QuestionList, ResearchPanels } from "./InterviewDocs";
-import { GeneralPrep } from "./GeneralPrep";
 import { SubTabPanel, SubTabs } from "./SubTabs";
 import { flag, useUiState } from "./ui-state";
 
@@ -35,7 +34,7 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
   const [roundId, setRoundId] = useState("");
   const [instructions, setInstructions] = useState("");
   const [phase, setPhase] = useState<"setup" | "connecting" | "live" | "saving">("setup");
-  /** The page's tabs (#358): Practice (a mock) and General prep (the interview bank, for any interview). */
+  /** The page's tabs (#358): Practice (a mock) and Get better (the coaching list from every interview and mock, U204). */
   const [tab, setTab] = useUiState<"practice" | "general">("mock:tab", "practice");
   const [turns, setTurns] = useState<MockTurn[]>([]);
   const [draft, setDraft] = useState("");
@@ -154,9 +153,9 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
   const shownMocks = fixed ? mocks.filter((mock) => mock.session.jobId === fixed.jobId && (!fixed.roundId || mock.session.roundId === fixed.roundId)) : mocks;
   return <section className={`${fixed ? "mock-embedded" : "jobs-home"} mock-page${prepOpen ? " has-prep" : ""}`}>
     {!fixed && <PageHead title="Mock interview" />}
-    {!fixed && <SubTabs<"practice" | "general"> idPrefix="mockhome" label="Mock interview" value={tab} onChange={setTab} tabs={[{ id: "practice", label: "Practice" }, { id: "general", label: "General prep" }]} />}
+    {!fixed && <SubTabs<"practice" | "general"> idPrefix="mockhome" label="Mock interview" value={tab} onChange={setTab} tabs={[{ id: "practice", label: "Practice" }, { id: "general", label: "Get better" }]} />}
     {!fixed && tab === "general" && phase === "setup" ? <SubTabPanel idPrefix="mockhome" value="general">
-      <GeneralPrep onOpenFile={onOpenFile} onPractice={(question, bankRound) => { const id = BANK_ROUND_STAGE[bankRound]; pendingRound.current = id; pickedGeneral.current = true; setTab("practice"); setJobId(GENERAL_JOB_ID); setRoundId(id); void start({ jobId: GENERAL_JOB_ID, roundId: id, role, instructions: practiceInstructions(question) }); }} />
+      <GetBetterView />
     </SubTabPanel> : <>
     {prepOpen && jobId && !general && roundId && <MockPrepPanel jobId={jobId} roundId={roundId} onClose={() => setPrepOpen(false)} />}
     {phase === "setup" || phase === "saving" ? <section className="context-block mock-setup" aria-label="Start a mock interview">
@@ -221,16 +220,16 @@ export const practiceInstructions = (question: string) => `Ask exactly this ques
 const scoreClass = (value: number) => value >= 4 ? "is-good" : value >= 3 ? "is-mid" : "is-low";
 const VERDICT: Record<MockReview["overall"]["verdict"], { label: string; tone: string }> = { "likely-pass": { label: "Likely pass", tone: "is-good" }, borderline: { label: "Borderline", tone: "is-mid" }, "not-yet": { label: "Not yet", tone: "is-low" } };
 
-/** Agy's review of one mock (#258, #264): the verdict and score, how to pass, progress, evidence to approve, then each answer as its own card. */
+/** Agy's review of one mock (#258, #264): what it changed in Get better (with Undo), then the review itself. */
 function MockReviewView({ file, review, onToast, onPractice }: { file: string; review: MockReview; onToast: (message: string) => void; onPractice: ((question: string) => void) | null }) {
-  return <ReviewView review={review} onToast={onToast} onPractice={onPractice} onDecide={(id, accept) => window.sensei.mock.decideEvidence(file, id, accept)} />;
+  return <>
+    {review.update && <UpdateLine update={review.update} onUndo={() => window.sensei.mock.undo(file)} />}
+    <ReviewView review={review} onToast={onToast} onPractice={onPractice} onDecide={(id, accept) => window.sensei.mock.decideEvidence(file, id, accept)} />
+  </>;
 }
 
 /** The same review view for a mock and a real debrief (U134): both have a score, an overall read, answers, and evidence. */
-export function ReviewView({ review, onToast, onPractice, onDecide, passTitle = "How to pass this round" }: { review: Pick<MockReview, "score" | "answers" | "evidence"> & { overall: MockReview["overall"]; progress?: MockReview["progress"] }; onToast: (message: string) => void; onPractice: ((question: string) => void) | null; onDecide: (id: string, accept: boolean) => Promise<unknown>; passTitle?: string }) {
-  const progress = review.progress ?? [];
-  const better = progress.filter((item) => item.status === "improved");
-  const still = progress.filter((item) => item.status !== "improved");
+export function ReviewView({ review, onToast, onPractice, onDecide, passTitle = "How to pass this round" }: { review: Pick<MockReview, "score" | "answers" | "evidence"> & { overall: MockReview["overall"] }; onToast: (message: string) => void; onPractice: ((question: string) => void) | null; onDecide: (id: string, accept: boolean) => Promise<unknown>; passTitle?: string }) {
   const open = review.evidence.filter((item) => item.status === "open");
   const verdict = VERDICT[review.overall.verdict];
   async function decide(id: string, accept: boolean) {
@@ -265,10 +264,6 @@ export function ReviewView({ review, onToast, onPractice, onDecide, passTitle = 
         {onPractice && <button className="btn-link" onClick={() => onPractice(answer.question)}>Practice this again</button>}
       </details></li>)}</ul>
     </section>}
-    {(better.length > 0 || still.length > 0) && <details className="review-more"><summary>Progress since earlier reviews</summary>
-      {better.length > 0 && <><h3>Getting better at</h3><ul>{better.map((item) => <li key={item.item}>{item.item}</li>)}</ul></>}
-      {still.length > 0 && <><h3>Still working on</h3><ul>{still.map((item) => <li key={item.item}>{item.item}{item.status === "worse" ? " (slipped)" : ""}</li>)}</ul></>}
-    </details>}
     {open.length > 0 && <details className="review-more" open><summary>Add to your evidence? <span className="muted">{open.length}</span></summary><ul className="mock-evidence">{open.map((item) => <li key={item.id}>
       <p>{item.fact}</p><q>{item.quote}</q>
       <div className="mock-evidence-actions"><button className="btn-quiet btn-small" onClick={() => void decide(item.id, true)}>Accept</button><button className="btn-link" onClick={() => void decide(item.id, false)}>Decline</button></div>

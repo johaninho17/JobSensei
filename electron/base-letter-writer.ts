@@ -9,7 +9,9 @@ import { featuresFor } from "../src/shared/edition";
 import { currentEdition } from "./edition";
 import { LETTER_STYLE_LABELS, letterStyleSetup } from "../src/shared/letter-styles";
 import { DEFAULT_COVER_LETTER_LENGTH, type CandidateProfile } from "../src/shared/schemas";
-import { parseInterviewVoice, parseStoryBank } from "../src/shared/story-bank";
+import { parseStoryBank } from "../src/shared/story-bank";
+import { spokenPhrases } from "../src/shared/get-better";
+import { readGetBetter } from "./get-better-read";
 import { readBaseCoverLetter } from "./base-cover-letter";
 import { readCandidateProfile, updateCandidateProfilePreferences } from "./candidate-profile";
 import type { AgyRunner } from "./question-agent";
@@ -105,8 +107,8 @@ async function jobCompanies(workspace: string): Promise<string[]> {
 
 export async function baseLetterInput(workspace: string, profile: CandidateProfile): Promise<BaseLetterInput> {
   const read = (path: string) => readFile(assertInsideWorkspace(workspace, join(workspace, path)), "utf8").catch(() => "");
-  const [voiceProfile, voiceText, storyText] = await Promise.all([
-    read(profile.sources.applicationVoicePath ?? APPLICATION_VOICE), read("profile/interview_voice.md"), read("profile/story_bank.md"),
+  const [voiceProfile, getBetter, storyText] = await Promise.all([
+    read(profile.sources.applicationVoicePath ?? APPLICATION_VOICE), readGetBetter(workspace).catch(() => null), read("profile/story_bank.md"),
   ]);
   const letter = profile.preferences.coverLetter;
   const own = letter.narrativePillars ?? {};
@@ -118,7 +120,7 @@ export async function baseLetterInput(workspace: string, profile: CandidateProfi
     pillars: (["turningPoints", "workingStyle", "personalValues"] as const).map((key) => own[key] || old[key] || ""),
     voiceGuidance: letter.voiceGuidance ?? [],
     voiceProfile,
-    phrases: parseInterviewVoice(voiceText).phrases,
+    phrases: spokenPhrases(getBetter),
     stories: parseStoryBank(storyText).map((story) => ({ title: story.title, cues: story.cues })),
     style: LETTER_STYLE_LABELS[style],
     styleRules: letterStyleSetup(style, letter.styleSetups).body,

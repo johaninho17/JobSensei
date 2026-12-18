@@ -1,33 +1,41 @@
 // Agy's review of one real interview debrief (#288, decision U134), like a mock review (electron/mock-review.ts): one
 // background Agy call (rules: .agents/workflows/jobsensei-debrief-review.md) reads the transcript or notes, the job's
-// must-haves and the story bank when the recording names a job, and what earlier reviews asked the candidate to work
-// on. The app keeps only what the file's kind allows, checks each evidence and story proposal (U174), and saves the review in
-// .sensei/debrief-reviews/ (never beside the recording, so the recordings folder stays the user's).
+// must-haves, the story bank, the interview stories record, and the Get better list. It scores the answers and returns
+// the list rewritten, the questions asked, and the facts and stories to add, update, or drop. The app keeps only what
+// the file's kind allows, checks every fact and story (U174, T1), saves the review in .sensei/debrief-reviews/ (never
+// beside the recording, so the recordings folder stays the user's), and writes the changes on its own
+// (electron/get-better.ts, U203, U204). Undo puts the files back.
 import { createHash } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { debriefReviewReplySchema, debriefReviewSchema, reviewableDebrief, settleDebriefReview, type DebriefReview } from "../src/shared/debrief-review";
-import { checkEvidence, checkStories, declineKey, mockScore, previousFocus, storyDeclineKey } from "../src/shared/mock-review";
-import { parseStoryBank } from "../src/shared/story-bank";
-import { addStoryToBank, removeStoryFromBank, STORY_BANK_FILE } from "./story-bank-write";
-import { RECORDING_TEXT, isRecordingPath, stageOf } from "../src/shared/recordings";
-import { queueAnswer, recordFiles } from "./answer-filing";
+import { debriefReviewReplySchema, debriefReviewSchema, reviewableDebrief, settleDebriefReview, type DebriefReview, type DebriefReviewReply } from "../src/shared/debrief-review";
+import { coachingForAgy } from "../src/shared/get-better";
+import { checkEvidence, checkStories, mockScore } from "../src/shared/mock-review";
+import { practiceCountsAsEvidence } from "../src/shared/practice-evidence";
+import { parseStoryBank, type Story } from "../src/shared/story-bank";
+import { RECORDING_TEXT, isPracticeRecording, isRecordingPath, stageOf } from "../src/shared/recordings";
+import { parseAgyJson } from "../src/shared/agy-json";
+import { recordFiles } from "./answer-filing";
+import { readCandidateProfile } from "./candidate-profile";
 import { matchJob } from "./content-refresh";
+import { applyTranscript, interviewFacts, recordingDate, undoTranscript } from "./get-better";
+import { getBetter } from "./get-better-read";
 import { interviewContextData, normalizeInterviewStage } from "./interview-context";
 import { readJson, readTextFile, writeJsonAtomic } from "./persistence";
 import type { AgyRunner } from "./question-agent";
+import { INTERVIEW_STORIES_RECORD, STORY_BANK_FILE } from "./story-bank-write";
 import { assertInsideWorkspace, workspaceFile } from "./workspace";
 
+const GET_BETTER_WORKFLOW = ".agents/workflows/jobsensei-get-better.md";
 const WORKFLOW = ".agents/workflows/jobsensei-debrief-review.md";
 export const DEBRIEF_REVIEWS_DIR = ".sensei/debrief-reviews";
-const SETTINGS = "settings.json";
-const DECLINED = "declined.json";
 /** A transcript longer than this is cut for the review (about 15,000 words). */
 const MAX_CHARS = 90_000;
 
 const dir = (workspace: string) => assertInsideWorkspace(workspace, workspaceFile(workspace, DEBRIEF_REVIEWS_DIR));
 const reviewName = (path: string) => `${path.replace(/^debrief\//, "").replace(/[\\/]/g, "__")}.json`;
 const sha = (data: Buffer | string) => createHash("sha256").update(data).digest("hex");
+const readText = (workspace: string, file: string) => readTextFile(workspaceFile(workspace, file)).catch(() => "");
 function safePath(path: string): string {
   if (!isRecordingPath(path) || path.split("/").includes("..") || !RECORDING_TEXT.test(path)) throw new Error("Not a recording.");
   return path;
@@ -40,59 +48,73 @@ export async function readDebriefReview(workspace: string, path: string): Promis
 
 export async function allDebriefReviews(workspace: string): Promise<DebriefReview[]> {
   const out: DebriefReview[] = [];
-  for (const name of (await readdir(dir(workspace)).catch(() => [] as string[])).filter((entry) => entry.endsWith(".json") && entry !== SETTINGS && entry !== DECLINED)) {
+  for (const name of (await readdir(dir(workspace)).catch(() => [] as string[])).filter((entry) => entry.endsWith(".json") && entry !== "declined.json" && entry !== "settings.json")) {
     const parsed = debriefReviewSchema.safeParse(await readJson<unknown>(join(dir(workspace), name)));
     if (parsed.success) out.push(parsed.data);
   }
   return out;
 }
 
-/**
- * When automatic reviews started (U134): recordings added after it are reviewed on their own; older ones wait for the
- * user's Review click, so turning this on never spends a backlog of Agy runs at once.
- */
-export async function autoReviewFrom(workspace: string, now = new Date()): Promise<string> {
-  const file = join(dir(workspace), SETTINGS);
-  const saved = await readJson<{ autoFrom?: unknown }>(file);
-  if (typeof saved?.autoFrom === "string") return saved.autoFrom;
-  await writeJsonAtomic(file, { autoFrom: now.toISOString() });
-  return now.toISOString();
-}
+/** Reviews one recording, checks every proposal, and files what passed (U203). `jobs` maps job IDs to their titles. */
+/** The round for the job context; a recording that names no known round ("interview") reads as a recruiter screen. */
+const knownStage = (stage: string | null | undefined) => { try { return normalizeInterviewStage(stage ?? "recruiter"); } catch { return normalizeInterviewStage("recruiter"); } };
 
-async function declined(workspace: string): Promise<Set<string>> {
-  const value = await readJson<{ keys?: unknown }>(join(dir(workspace), DECLINED));
-  return new Set(Array.isArray(value?.keys) ? value.keys.filter((key): key is string => typeof key === "string") : []);
-}
-
-export async function reviewDebrief(workspace: string, path: string, jobIds: string[], runner: AgyRunner, now = new Date()): Promise<DebriefReview> {
+export async function reviewDebrief(workspace: string, path: string, jobs: Record<string, string>, runner: AgyRunner, now = new Date()): Promise<DebriefReview> {
   const data = await readFile(workspaceFile(workspace, safePath(path)));
   const text = data.toString("utf8");
-  const jobId = matchJob(path, jobIds);
+  const jobId = matchJob(path, Object.keys(jobs));
   const stage = stageOf(path.split("/").pop() ?? "");
-  const { context } = jobId ? await interviewContextData(workspace, jobId, normalizeInterviewStage(stage ?? "recruiter")).catch(() => ({ context: null })) : { context: null };
-  const earlier = (await allDebriefReviews(workspace)).filter((review) => review.path !== path && review.overall);
+  const { context } = jobId ? await interviewContextData(workspace, jobId, knownStage(stage)).catch(() => ({ context: null })) : { context: null };
+  const jobTitle = context?.job.title ?? (jobId ? jobs[jobId] ?? null : null);
   // The whole story bank, with or without a job (U174): Agy names the best story and proposes only stories it lacks.
-  const stories = parseStoryBank(await readTextFile(workspaceFile(workspace, STORY_BANK_FILE)).catch(() => ""));
+  const stories = parseStoryBank(await readText(workspace, STORY_BANK_FILE));
+  const list = await getBetter(workspace, now);
   const brief = {
     file: path.split("/").pop(),
     job: context ? { company: context.job.company, title: context.job.title, round: stage, mustHaves: context.job.requiredItems, responsibilities: context.job.responsibilities, gaps: context.gaps.map((gap) => gap.requirement) } : null,
     storyBank: stories.map((story) => ({ id: story.id, title: story.title, ...(story.when ? { when: story.when } : {}), themes: story.themes, cues: story.cues, ...(story.shows ? { shows: story.shows } : {}) })),
-    previousFocus: previousFocus(earlier.map((review) => ({ overall: review.overall!, answers: review.answers, reviewedAt: review.reviewedAt }))),
+    /** What interviews already said about the candidate's work (U204): update or drop these before adding. */
+    interviewFacts: await interviewFacts(workspace),
+    /** The Get better list as it is now (U204): Agy returns it rewritten. */
+    getBetter: coachingForAgy(list),
     transcript: text.length > MAX_CHARS ? `${text.slice(0, MAX_CHARS)}\n[cut: the rest of the file is not shown]` : text,
   };
-  const prompt = [`Follow ${WORKFLOW}. Read nothing else and run no commands; reply with JSON only.`, "", JSON.stringify(brief, null, 1)].join("\n");
-  const reply = settleDebriefReview(debriefReviewReplySchema.parse(JSON.parse((await runner(prompt, { conversationId: null })).response.replace(/^```(?:json)?\s*|\s*```$/g, ""))));
-  const records = (await recordFiles(workspace)).flatMap((file) => file.rows);
+  const prompt = [`Follow ${WORKFLOW} and ${GET_BETTER_WORKFLOW}. Read nothing else and run no commands; reply with JSON only.`, "", JSON.stringify(brief, null, 1)].join("\n");
+  const reply = settleDebriefReview(debriefReviewReplySchema.parse(parseAgyJson((await runner(prompt, { conversationId: null })).response)));
+  const practiceIsEvidence = practiceCountsAsEvidence(await readCandidateProfile(workspace).catch(() => null));
+  return saveAndFile(workspace, { path, data, jobTitle, company: context?.job.company ?? null, reply, stories, now, practiceIsEvidence, shown: list.items.map((item) => item.id) });
+}
+
+/** The checks and the writing after Agy's reply (its own function so tests run it without Agy). */
+export async function saveAndFile(workspace: string, input: { path: string; data: Buffer; jobTitle: string | null; company: string | null; reply: DebriefReviewReply; stories: Story[]; now: Date; practiceIsEvidence?: boolean; shown?: string[] }): Promise<DebriefReview> {
+  const { path, data, now } = input;
+  let reply = input.reply;
+  const text = data.toString("utf8");
+  // Practice (#18): a practice interviewer's questions aren't what real interviews ask, so none are kept; stories and
+  // facts from practice only when the candidate counts practice as evidence (Settings → Truth and privacy).
+  if (isPracticeRecording(path)) reply = { ...reply, questions: [], ...(input.practiceIsEvidence !== false ? {} : { evidenceProposals: [], storyProposals: [], dropFacts: [] }) };
+  // The interview stories record is left out: a fact it already has updates its row there (fileFacts).
+  const records = (await recordFiles(workspace)).filter((file) => file.path !== INTERVIEW_STORIES_RECORD).flatMap((file) => file.rows);
   // A debrief has no reliable speaker split, so a quote must at least be in the file, word for word (T1 checks still apply).
-  const declinedKeys = await declined(workspace);
-  const { kept, dropped } = checkEvidence(reply.evidenceProposals, { candidateText: text, recordRows: records, declined: declinedKeys });
-  const storyCheck = checkStories(reply.storyProposals, { candidateText: text, stories, declined: declinedKeys });
+  const facts = checkEvidence(reply.evidenceProposals, { candidateText: text, recordRows: records, declined: new Set() });
+  const storyCheck = checkStories(reply.storyProposals, { candidateText: text, stories: input.stories, declined: new Set() });
+  const date = await recordingDate(workspace, path, now.toISOString());
+  const stage = stageOf(path.split("/").pop() ?? "");
+  // "hiring-manager-summary" reads "Hiring manager summary".
+  const said = stage?.replace(/-/g, " ") ?? null;
+  const label = [input.company, said && said[0]!.toUpperCase() + said.slice(1)].filter(Boolean).join(" · ") || path.split("/").pop()!.replace(/\.[a-z0-9]+$/i, "");
+  const applied = await applyTranscript(workspace, {
+    text, source: { path, label, date, what: "Interview debrief" }, coaching: reply.coaching, shown: input.shown ?? (await getBetter(workspace, now)).items.map((item) => item.id), questions: reply.questions,
+    facts: facts.kept, dropFacts: reply.dropFacts, stories: storyCheck.kept, storyUpdates: storyCheck.updates,
+  }, now);
   const review = debriefReviewSchema.parse({
-    schemaVersion: 1, path, hash: sha(data), reviewedAt: now.toISOString(), kind: reply.kind, kindReason: reply.kindReason,
+    schemaVersion: 3, path, hash: sha(data), reviewedAt: now.toISOString(), kind: reply.kind, kindReason: reply.kindReason,
     score: mockScore(reply.answers), answers: reply.answers, overall: reply.overall,
-    evidence: kept.map((item) => ({ ...item, status: "open" })), stories: storyCheck.kept.map((item) => ({ ...item, status: "open", addedAs: null })), dropped: [...dropped, ...storyCheck.dropped],
+    evidence: facts.kept.map((item) => ({ ...item, status: "accepted" })), stories: storyCheck.kept.map((item) => ({ ...item, status: "accepted", addedAs: null })),
+    dropped: [...facts.dropped, ...storyCheck.dropped, ...applied.refused.map((reason, index) => ({ id: `coaching-${index + 1}`, reason }))],
+    update: { id: applied.id, summary: applied.summary },
   });
-  await writeJsonAtomic(join(dir(workspace), reviewName(path)), review);
+  await saveReview(workspace, review);
   return review;
 }
 
@@ -104,67 +126,17 @@ export async function reviewIsCurrent(workspace: string, path: string): Promise<
   return Boolean(data && sha(data) === review.hash);
 }
 
-/** Accept files the fact through answer filing (update the row that covers it first); Decline is remembered. */
-export async function decideDebriefEvidence(workspace: string, path: string, id: string, accept: boolean, now = new Date()): Promise<{ queued: boolean }> {
-  const review = await readDebriefReview(workspace, path);
-  const item = review?.evidence.find((candidate) => candidate.id === id && candidate.status === "open");
-  if (!review || !item) throw new Error("That item was already decided.");
-  if (accept) {
-    await queueAnswer(workspace, { subject: item.kind, question: `From your interview (${path.split("/").pop()}): is this true?`, answer: item.fact, source: `Interview debrief ${review.reviewedAt.slice(0, 10)} (${path})` }, now);
-  } else {
-    const keys = await declined(workspace);
-    keys.add(declineKey(item.fact));
-    await writeJsonAtomic(join(dir(workspace), DECLINED), { keys: [...keys].sort() });
-  }
-  await writeJsonAtomic(join(dir(workspace), reviewName(path)), { ...review, evidence: review.evidence.map((candidate) => candidate.id === id ? { ...candidate, status: accept ? "accepted" : "declined" } : candidate) });
-  return { queued: accept };
-}
-
 const saveReview = (workspace: string, review: DebriefReview) => writeJsonAtomic(join(dir(workspace), reviewName(review.path)), review);
-const remember = async (workspace: string, key: string) => {
-  const keys = await declined(workspace);
-  keys.add(key);
-  await writeJsonAtomic(join(dir(workspace), DECLINED), { keys: [...keys].sort() });
-};
 
-/** Add to story bank (the next S number, with an evidence row) or Not this, remembered (U174). */
-export async function decideDebriefStory(workspace: string, path: string, id: string, accept: boolean, now = new Date()): Promise<{ storyId: string | null }> {
+/** Undo: puts back what one recording changed. The review stays, so the recording isn't read again. */
+export async function undoRecording(workspace: string, path: string, now = new Date()): Promise<void> {
   const review = await readDebriefReview(workspace, path);
-  const item = review?.stories.find((candidate) => candidate.id === id && candidate.status === "open");
-  if (!review || !item) throw new Error("That story was already decided.");
-  let storyId: string | null = null;
-  if (accept) storyId = (await addStoryToBank(workspace, item, { path, date: review.reviewedAt.slice(0, 10) }, now)).storyId;
-  else await remember(workspace, storyDeclineKey(item.title));
-  const fresh = (await readDebriefReview(workspace, path)) ?? review;
-  await saveReview(workspace, { ...fresh, stories: fresh.stories.map((candidate) => candidate.id === id ? { ...candidate, status: accept ? "accepted" : "declined", addedAs: storyId } : candidate) });
-  return { storyId };
+  if (!review?.update || review.update.undone) throw new Error("That recording changed nothing to undo.");
+  await undoTranscript(workspace, review.update.id, now);
+  await saveReview(workspace, { ...review, update: { ...review.update, undone: true } });
 }
 
-/** Undo an added story: its section and evidence row come out, and it is open again. */
-export async function undoDebriefStory(workspace: string, path: string, id: string, now = new Date()): Promise<void> {
-  const review = await readDebriefReview(workspace, path);
-  const item = review?.stories.find((candidate) => candidate.id === id && candidate.status === "accepted" && candidate.addedAs);
-  if (!review || !item) throw new Error("That story isn't in your story bank.");
-  const bank = parseStoryBank(await readTextFile(workspaceFile(workspace, STORY_BANK_FILE)).catch(() => ""));
-  await removeStoryFromBank(workspace, item.addedAs!, bank.find((story) => story.id === item.addedAs)?.evidenceIds[0] ?? null, now);
-  await saveReview(workspace, { ...review, stories: review.stories.map((candidate) => candidate.id === id ? { ...candidate, status: "open", addedAs: null } : candidate) });
-}
-
-/** Accept all / Decline all on one recording: every open fact and story, in order. */
-export async function decideAllDebrief(workspace: string, path: string, accept: boolean, now = new Date()): Promise<{ facts: number; stories: number }> {
-  const review = await readDebriefReview(workspace, path);
-  if (!review) throw new Error("That recording has no review.");
-  const facts = review.evidence.filter((item) => item.status === "open");
-  const stories = review.stories.filter((item) => item.status === "open");
-  for (const item of facts) await decideDebriefEvidence(workspace, path, item.id, accept, now);
-  for (const item of stories) await decideDebriefStory(workspace, path, item.id, accept, now);
-  return { facts: facts.length, stories: stories.length };
-}
-
-/**
- * The catch-up (U174): every reviewable recording without a review of the file as it is now, oldest first. Only the
- * user's "Review all not-yet-reviewed recordings" asks for it; nothing runs it on its own (U169).
- */
+/** Every reviewable recording with no review of the file as it is now, oldest first (U203: no date limit). */
 export async function notYetReviewed(workspace: string, recordings: Array<{ path: string; kind: "interview" | "practice" | "notes"; words: number; state: string; addedAt?: string }>, minWords: number): Promise<string[]> {
   const out: Array<{ path: string; addedAt: string }> = [];
   for (const recording of recordings) {

@@ -3,7 +3,7 @@
 // record so the story has evidence. Undo takes both out again. Owner of story-bank writes from the app.
 import { stat } from "node:fs/promises";
 import { formatStory, nextStoryId, parseStoryBank, type Story } from "../src/shared/story-bank";
-import type { StoryProposal } from "../src/shared/mock-review";
+import { questionSimilarity, type StoryProposal } from "../src/shared/mock-review";
 import { RECORD_TABLE_HEADER, writeRecordRow } from "./answer-filing";
 import { backupContentFile } from "./content-refresh";
 import { readTextFile, writeTextAtomic } from "./persistence";
@@ -17,7 +17,7 @@ const read = (workspace: string, file: string) => readTextFile(workspaceFile(wor
 const slug = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").split("-").slice(0, 6).join("-") || "story";
 
 /** The interview-stories record, created with the standard table when the candidate has none yet. */
-async function ensureRecord(workspace: string): Promise<void> {
+export async function ensureInterviewStoriesRecord(workspace: string): Promise<void> {
   if (await stat(workspaceFile(workspace, INTERVIEW_STORIES_RECORD)).catch(() => null)) return;
   await withWriteLock(CAREER_LOCK, () => writeTextAtomic(workspaceFile(workspace, INTERVIEW_STORIES_RECORD), [
     "# Evidence: Work stories I told in interviews",
@@ -44,7 +44,7 @@ export function storyFromProposal(proposal: StoryProposal, id: string, evidenceI
 
 /** Adds an accepted story: an evidence row, then the story-bank section with the next free ID. Returns that ID and the row's ID. */
 export async function addStoryToBank(workspace: string, proposal: StoryProposal, source: { path: string; date: string }, now = new Date()): Promise<{ storyId: string; evidenceId: string }> {
-  await ensureRecord(workspace);
+  await ensureInterviewStoriesRecord(workspace);
   const year = /\b(?:19|20)\d{2}\b/.exec(proposal.when)?.[0] ?? String(now.getUTCFullYear());
   const evidenceId = await writeRecordRow(workspace, INTERVIEW_STORIES_RECORD, "add", {
     evidenceId: `context:interview-stories:${slug(proposal.title)}`, year, project: proposal.title,
@@ -74,3 +74,44 @@ export async function removeStoryFromBank(workspace: string, storyId: string, ev
   });
   if (evidenceId) await writeRecordRow(workspace, INTERVIEW_STORIES_RECORD, "remove", { evidenceId, year: "", project: "", claim: "", scope: "", locator: "", publicUse: "" }, now).catch(() => null);
 }
+
+/** Most cues a story keeps: a story told again adds what is new until then (U203). */
+export const STORY_CUE_CAP = 6;
+
+/**
+ * A story told again (U203): the cues this telling adds that the story doesn't have yet join its Cues line, in place, so
+ * nothing else the candidate wrote in the story changes. Returns the old and new Cues line for Undo, or null when the
+ * telling added nothing.
+ */
+export async function addCuesToStory(workspace: string, storyId: string, cues: string[], now = new Date()): Promise<{ before: string; after: string } | null> {
+  return withWriteLock(CAREER_LOCK, async () => {
+    const bank = await read(workspace, STORY_BANK_FILE);
+    const story = parseStoryBank(bank).find((item) => item.id === storyId);
+    if (!story) return null;
+    const fresh = cues.map((cue) => cue.replace(/\s+/g, " ").trim()).filter((cue) => cue && !story.cues.some((old) => questionSimilarity(old, cue) >= 0.5));
+    const room = STORY_CUE_CAP - story.cues.length;
+    if (!fresh.length || room <= 0) return null;
+    const lines = bank.replaceAll("\r\n", "\n").split("\n");
+    const start = lines.findIndex((line) => new RegExp(`^##\\s+${storyId}\\b`).test(line));
+    const end = lines.findIndex((line, index) => index > start && /^##\s/.test(line));
+    const at = lines.findIndex((line, index) => index > start && (end < 0 || index < end) && /^\s*[-*]\s+\*{0,2}Cues\*{0,2}\s*:/i.test(line));
+    if (at < 0) return null;
+    const before = lines[at]!;
+    const after = `${before.replace(/\s*$/, "")} · ${fresh.slice(0, room).join(" · ")}`;
+    lines[at] = after;
+    await backupContentFile(workspace, STORY_BANK_FILE, now);
+    await writeTextAtomic(workspaceFile(workspace, STORY_BANK_FILE), lines.join("\n"));
+    return { before, after };
+  });
+}
+
+/** Undo for `addCuesToStory`: the story's Cues line back as it was. */
+export async function restoreStoryCues(workspace: string, after: string, before: string, now = new Date()): Promise<void> {
+  await withWriteLock(CAREER_LOCK, async () => {
+    const bank = await read(workspace, STORY_BANK_FILE);
+    if (!bank.includes(after)) return;
+    await backupContentFile(workspace, STORY_BANK_FILE, now);
+    await writeTextAtomic(workspaceFile(workspace, STORY_BANK_FILE), bank.replace(after, before));
+  });
+}
+

@@ -1,6 +1,5 @@
 import { agyInputsSchema, type AgyInputs } from "./agy-inputs";
 import { LETTER_STYLES, letterStyleSetupsSchema } from "./letter-styles";
-import type { TuneArea, TuneSuggestion } from "./tune-schemas";
 import { z } from "zod";
 import { agyEvaluationSchema, evaluationViewSchema } from "./evaluation";
 import { agyBehaviorSchema, settingsScoreSchema } from "./agy-behavior";
@@ -887,7 +886,7 @@ export const applicationCoverLetterBriefSchema = z.object({
   stories: z.array(z.object({ id: z.string(), title: z.string(), cues: z.array(z.string()), evidenceIds: z.array(z.string()) })).optional(),
   /** With a base letter, the one story the app picked for this job (#429). */
   storyForThisJob: z.object({ id: z.string(), title: z.string(), cues: z.array(z.string()), evidenceIds: z.array(z.string()) }).optional(),
-  /** Phrases the candidate says in interviews (interview voice, interview bank). */
+  /** Phrases the candidate says in interviews (Keep doing in Get better, U204). */
   spokenPhrases: z.array(z.string().min(1)).optional(),
   introContract: z.array(z.string().min(1)).min(1).optional(),
   requiredElements: z.array(z.string().min(1)).min(1),
@@ -1487,39 +1486,21 @@ export interface SenseiApi {
     onChanged(callback: () => void): () => void;
   };
   /** Interview content refresh: recordings the app has seen, and the update Agy runs on only the new ones. */
-  /** Tune (ledger U76): Agy suggests, the app applies what the user picks. Regular app only. */
-  tune: {
-    status(): Promise<Array<{ area: TuneArea; changed: number; waitingForAgy: boolean; suggestionsReady: boolean; banked: number }>>;
-    /** Returns the one-line prompt to send to Agy. */
-    start(area: TuneArea): Promise<string>;
-    collect(area: TuneArea): Promise<{ shown: TuneSuggestion[]; banked: number; added: number; problems: string[] }>;
-    view(area: TuneArea): Promise<{ shown: TuneSuggestion[]; banked: number }>;
-    apply(area: TuneArea, apply: string[], decline: string[]): Promise<{ applied: string[]; skipped: Array<{ id: string; reason: string }>; declined: string[] }>;
-    undo(): Promise<{ restored: number }>;
-    cancel(area: TuneArea): Promise<void>;
-  };
   content: {
-    recordings(): Promise<{ recordings: RecordingInfo[]; pending: { startedAt: string; recordings: Array<{ path: string }> } | null; /** When the list was last opened (U134). */ seenAt: string | null }>;
-    /** The recordings list was opened: the badge stops counting what is there now (U134). */
+    recordings(): Promise<{ recordings: RecordingInfo[] }>;
+    /** The recordings list was opened (kept for the list's "new" marks). */
     markSeen(): Promise<void>;
-    /** Recordings, career files, and review findings waiting to be read or accepted (#424). */
+    /** Career files waiting to be read (#424); recordings are read on their own (U203). */
     waiting(): Promise<import("./content-waiting").ContentWaiting>;
-    /** Real-debrief reviews (U134, #288), keyed by recording path. */
+    /** Each reviewable recording's reading (U203), keyed by recording path. */
     debriefReviews(): Promise<Record<string, { review: import("./debrief-review").DebriefReview | null; state: "done" | "queued" | "reviewing" | "failed" | "none"; message: string | null }>>;
+    /** Read one recording again (Try again). */
     reviewDebrief(path: string): Promise<void>;
-    decideDebriefEvidence(path: string, id: string, accept: boolean): Promise<{ queued: boolean }>;
-    /** A story from a review: added to the story bank with the next S number, or declined (U174). */
-    decideDebriefStory(path: string, id: string, accept: boolean): Promise<{ storyId: string | null }>;
-    undoDebriefStory(path: string, id: string): Promise<void>;
-    /** Accept all / Decline all on one recording: its open facts and stories. */
-    decideDebriefAll(path: string, accept: boolean): Promise<{ facts: number; stories: number }>;
-    /** The user-started catch-up: queue every recording not yet reviewed; and how far it is. */
-    reviewAllDebriefs(): Promise<{ queued: number }>;
-    catchUp(): Promise<{ total: number; done: number } | null>;
+    /** Puts back what one recording changed (U204). */
+    undoRecording(path: string): Promise<void>;
+    /** The Get better list (U204): coaching, keep doing, and the questions interviews ask. */
+    getBetter(): Promise<import("./get-better").GetBetter>;
     onDebriefReviewsChanged(callback: () => void): () => void;
-    reviewUpdate(): Promise<ContentReviewInfo>;
-    finishUpdate(keepOld: string[]): Promise<{ restored: number }>;
-    undoUpdate(): Promise<void>;
     skip(paths: string[]): Promise<void>;
     /** Adds recordings or practice-interview transcripts (copies) to the job's recording folder. */
     addRecordings(kind: "interview" | "practice", jobId: string | null): Promise<ContextImportResult>;
@@ -1568,9 +1549,7 @@ export interface SenseiApi {
     /** Moves a mock, its transcript, and its review to the Trash. */
     remove(file: string): Promise<void>;
     list(): Promise<Array<{ file: string; session: import("./mock-interview").MockSession }>>;
-    /** The interview bank (#357): questions seen in every interview, talking points, and stories; rebuilt on read. */
-    bank(): Promise<import("./interview-bank").InterviewBank>;
-    /** Roles to suggest for a mock with no company: role-memory families, then the profile's preferred ones. */
+    /** Roles to suggest for a mock with no company: the profile's preferred role families. */
     roles(): Promise<string[]>;
     /** Saves a finished (or stopped) mock to debrief/mocks; returns the JSON's file name. */
     save(session: import("./mock-interview").MockSession): Promise<string>;
@@ -1579,6 +1558,8 @@ export interface SenseiApi {
     review(file: string): Promise<void>;
     /** Accept files the fact through answer filing (update first); decline is remembered. */
     decideEvidence(file: string, id: string, accept: boolean): Promise<{ queued: boolean }>;
+    /** Puts back what one mock's review changed (U204). */
+    undo(file: string): Promise<void>;
     onChanged(callback: () => void): () => void;
     /** Development only: recorded answers (16 kHz PCM) used in place of the mic, one per question, or null. */
     devAudio(): Promise<Uint8Array[] | null>;
