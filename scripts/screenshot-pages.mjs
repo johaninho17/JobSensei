@@ -29,11 +29,11 @@ try {
   const open = async (name) => {
     await page.locator(".app-sidebar button", { hasText: name.startsWith("Job") && name !== "Job Search" ? "Jobs" : name }).first().click();
     await page.waitForTimeout(700);
-    if (name === "Job" || name === "Job posting" || name === "Job resume" || name === "Job checks") { await page.locator(".jobs-table tbody tr, .job-card").first().click(); await page.waitForTimeout(800); }
-    // The documents sit in one dropdown tab (#222): open it, then pick the document.
-    const pickDoc = async (label) => { await page.locator("#job-tab-application").click(); await page.waitForTimeout(300); await page.getByRole("menuitem", { name: label, exact: true }).first().click(); await page.waitForTimeout(800); };
+    if (name === "Job" || name === "Job posting" || name === "Job resume" || name === "Job checks") { await page.locator(".job-row, .job-card").first().dblclick({ position: { x: 24, y: 12 } }); await page.waitForTimeout(800); }
+    // A job tab by name; pages you look up sit in the More menu (#550, U199), like drive-app's tab step.
+    const pickDoc = async (label) => { const direct = page.getByRole("tab", { name: label, exact: true }); if (await direct.count()) { await direct.first().click(); await page.waitForTimeout(800); return; } await page.locator("#job-tab-more").click(); await page.waitForTimeout(300); await page.locator(".tab-more-item").filter({ has: page.locator("strong", { hasText: new RegExp(`^${label}`) }) }).first().click(); await page.waitForTimeout(800); };
     if (name === "Job posting") await pickDoc("Posting");
-    if (name === "Job checks") { await page.locator(".check-chip").first().click(); await page.waitForTimeout(800); await page.locator(".check-group > summary").first().click().catch(() => undefined); await page.waitForTimeout(300); }
+    if (name === "Job checks") { await pickDoc("Checks and fit"); await page.locator(".check-group > summary").first().click().catch(() => undefined); await page.waitForTimeout(300); }
     if (name === "Job resume") await pickDoc("Resume");
   };
   const toggle = page.locator(".topbar-toggle");

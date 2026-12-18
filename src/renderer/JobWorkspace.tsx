@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatElapsed } from "../shared/duration";
 import { FitRing } from "./BentoPrimitives";
+import { CompanyMark, DetailColumns, Panel, PropertyList } from "./Templates";
 import { jobSettingsScore, settingsScoreLabel } from "../shared/agy-behavior";
 import { DEFAULT_PDF_TEXT_SIZE, INTERVIEW_ROUNDS, OUTCOME_RESULTS, TRACKER_STATUSES, type InterviewEvent, type InterviewRoundKind, type JobOutcome, type JobTrackerUpdate, type TrackerStatus, type ApplicationStatus, type ApplicationValidationReport, type FilePreview, type FileTreeNode, type InterviewOverview, type JobFolderSummary, type PdfTextSize, type QuestionsState, type FramingLine, type ApplicationQuestion, type QuestionAnswer } from "../shared/schemas";
 import { factExample, factLabel, isBlankFact } from "../shared/profile-answers";
@@ -20,7 +21,7 @@ import { readSession, useUiState, writeSession } from "./ui-state";
 import { ReviewPanel } from "./Review";
 import type { BulletChange, ResumeChanges } from "../shared/resume-changes";
 import { TagEditor } from "./JobOrganize";
-import { type JobWorkspaceTab, TrackerPill, displayJobName, fileNodes, findNode, formatJobDate, formatRelativeDate, messageOf, plural, toast } from "./app-shared";
+import { type JobWorkspaceTab, FitBadge, TrackerPill, displayJobName, fileNodes, findNode, formatJobDate, formatRelativeDate, messageOf, plural, toast } from "./app-shared";
 import { DocumentView, PdfChip, PdfTextSizeSelect, documentsChanged, pdfsCreated, saveDocumentPdf, usePdfFreshness } from "./Documents";
 import { askConfirm } from "./confirm";
 import { CATEGORY_LABELS, CLASSIFICATION_LABELS, type EvaluationView } from "../shared/evaluation";
@@ -132,6 +133,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
         {/* Breadcrumb, title, and the one primary action on the title's line (#225; Attune reference). */}
         <nav className="job-head-crumbs" aria-label="Breadcrumb">{onOpenJobs ? <button className="btn-link" onClick={onOpenJobs}>Jobs</button> : <span>Jobs</span>}<span aria-hidden="true">/</span><span className="job-head-company">{job.company ?? displayJobName(job.name)}</span></nav>
         <div className="job-head-title">
+          <CompanyMark name={job.company ?? displayJobName(job.name)} size="l" />
           <h1>{job.title ?? "Role not recorded"}</h1>
             {/* The next step is a split button at the right of the title line: the page's one primary action (#221, #225). */}
             {next && trackerStatus !== "rejected" && trackerStatus !== "withdrawn" && <span className="next-split job-head-action" role="group" aria-label="Next step">
@@ -218,7 +220,20 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
         {view === "resume" && (comparing && resumeChanges ? <ChangesView changes={resumeChanges} base="resume" /> : <DocAlone><FramingLines jobId={job.id} artifact="resume" onReverted={() => setDocVersion((value) => value + 1)} /><DocInline key={docVersion} path={resumeMarkdown?.relativePath ?? null} label="resume" /></DocAlone>)}
         {view === "letter" && (letterSkipped ? <p className="muted doc-skipped">No cover letter: {letterSkipped}</p> : comparing && letterChanges ? <ChangesView changes={letterChanges} base="cover letter" /> : <DocAlone><FramingLines jobId={job.id} artifact="cover-letter" onReverted={() => undefined} /><DocInline path={coverLetterMarkdown?.relativePath ?? null} label="cover letter" /></DocAlone>)}
         {FEATURES.applicationQuestions && view === "questions" && <QuestionsPanel jobId={job.id} />}
-        {view === "posting" && <PostingView path={jobDescription?.relativePath ?? null} />}
+        {/* The posting with the facts rail beside it (#551, mock C): fit and must-haves while you read. */}
+        {view === "posting" && <DetailColumns main={<PostingView path={jobDescription?.relativePath ?? null} />} rail={<>
+          <Panel title="Fit" action={job.rating !== null && (status?.evaluation || evaluation) ? <button className="btn-link" onClick={() => openAppView("evaluation")}>Open</button> : undefined}>
+            {job.rating === null ? <p className="muted">Not rated yet.</p> : <p className="peek-fit"><FitBadge rating={job.rating} gate={jobSettingsScore(job.settingsScore).behavior.fit.gate} /> <span className="muted">{job.ratingConfidence ? `${job.ratingConfidence[0]!.toUpperCase()}${job.ratingConfidence.slice(1)} confidence` : "Rated"}</span></p>}
+            {job.mustHaves.length > 0 && <ul className="peek-musts">{job.mustHaves.map((item) => <li key={item.requirement} className={`is-${item.status}`}><span className="peek-must-state">{item.status === "met" ? "Met" : item.status === "learnable" ? "Learnable" : "Blocker"}</span>{item.requirement}</li>)}</ul>}
+          </Panel>
+          <Panel title="Details"><PropertyList rows={[
+            { label: "Company", value: job.company ?? displayJobName(job.name) },
+            { label: "Location", value: job.location },
+            { label: "Work setup", value: job.role?.workMode ? job.role.workMode.charAt(0).toUpperCase() + job.role.workMode.slice(1) : null },
+            { label: "Pay", value: job.role?.pay ?? null },
+            { label: "Added", value: formatJobDate(job.createdAt) },
+          ]} /></Panel>
+        </>} />}
         {/* Checks and fit (#550, U200): one page, what the last check found, then the evaluation. */}
         {view === "checks" && <div className="dashboard-stack checks-and-fit">
           <ApplicationHealth job={job} files={applicationFiles} status={status} loading={applicationLoading} onStatus={onStatus} />

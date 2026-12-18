@@ -9,7 +9,8 @@ import { jobsToCsv } from "../shared/jobs-csv";
 import { STALE_DAYS, TRACKER_LABELS, effectiveStatus, liveApplicationCount, readyToSend, statusLabel, reachedInterview, staleApplications, isArchived } from "../shared/tracker";
 import { type Readiness } from "../shared/readiness";
 import { CompanyStrip, JobFilters, SavedViews, storeJobViews, storedJobViews } from "./JobOrganize";
-import { FitRing, PageHead } from "./BentoPrimitives";
+import { FitRing } from "./BentoPrimitives";
+import { AppPage, CompanyMark, GroupHead, PeekPanel, PeekSection, ViewSwitch } from "./Templates";
 import { GROUPINGS, NO_FACETS, countWithin, facetChips, jobDotOf, settingsSortKey, groupJobs, matchesFacets, type Grouping, type JobFacets, type JobView } from "../shared/job-organize";
 import { FitBadge, type JobWorkspaceTab, type QueueJob, displayJobName, formatJobDate, messageOf, plural, saveFavoriteJobIds, storedFavoriteJobIds } from "./app-shared";
 import { useDismiss } from "./menu-dismiss";
@@ -50,8 +51,8 @@ function DataHealthPanel({ jobs, onOpenJob, onClose }: { jobs: JobFolderSummary[
 type JobsFilter = "all" | "active" | "interviewing" | "review" | "favorites";
 type JobsView = "list" | "board";
 /** Which optional columns the list shows (#518, Display → Show). */
-type JobFields = { location: boolean; interview: boolean; added: boolean };
-const ALL_FIELDS: JobFields = { location: true, interview: true, added: true };
+type JobFields = { location: boolean; added: boolean };
+const ALL_FIELDS: JobFields = { location: true, added: true };
 const SORTS = ["added", "company", "role", "fit", "status", "settings"] as const;
 type JobsSort = (typeof SORTS)[number];
 export type JobsTab = "active" | "ready" | "interviewing" | "offer" | "reached" | "applied" | "saved" | "archived" | "all";
@@ -103,11 +104,12 @@ export function JobsHome({ jobs, onOrderChange, onOpenJob, onOpenJobView, onOpen
   const [favorites, setFavorites] = useState<Set<string>>(storedFavoriteJobIds);
   const [facets, setFacets] = useUiState<JobFacets>("jobs:facets", NO_FACETS);
   const [views, setViews] = useState<JobView[]>(storedJobViews);
-  const [group, setGroup] = useUiState<Grouping>("sensei-jobs-group", "none", { saved: oneOf(GROUPINGS) });
+  const [group, setGroup] = useUiState<Grouping>("sensei-jobs-group", "status", { saved: oneOf(GROUPINGS) });
   const [sort, setSort] = useUiState<JobsSort>("sensei-jobs-sort", "added", { saved: oneOf(SORTS) });
   // List is the default (#518): with 100+ jobs a grid of cards can't be scanned. Board groups by status.
   const [view, setView] = useUiState<JobsView>("sensei-jobs-view", "list", { saved: oneOf(["list", "board"] as const) });
   const [fields, setFields] = useUiState<JobFields>("jobs:fields", ALL_FIELDS);
+  const [boardOpen, setBoardOpen] = useState<Set<string>>(new Set());
   useEffect(() => { saveFavoriteJobIds(favorites); }, [favorites]);
   function toggleFavorite(jobId: string) {
     setFavorites((current) => {
@@ -195,84 +197,119 @@ export function JobsHome({ jobs, onOrderChange, onOpenJob, onOpenJobView, onOpen
   const menuHandlers = (job: JobFolderSummary): JobMenuHandlers => ({ onOpen: () => onOpenJob(job.id), onOpenEvaluation: () => onOpenEvaluation(job.id), onOpenInterview: job.interviewRoundLabel ? () => onOpenJobView(job.id, "interview") : null, onMoveToTrash: () => onMoveToTrash(job.id), onSetStatus: (status) => void onUpdateTracker(job.id, { status }), onArchive: (archive) => void archiveJob(job, archive) });
   const filterLabels: Record<JobsFilter, string> = { all: "All", active: "Active", interviewing: "Interviewing", review: "Needs review", favorites: "Favorites" };
   const name = (job: JobFolderSummary) => job.company ?? displayJobName(job.name);
-  const showInterview = FEATURES.interviews && fields.interview;
+  // Peek (#551, mock A): a click shows the job at the right; a double-click, Enter, or Open job opens it.
+  const [peekId, setPeekId] = useUiState<string | null>("jobs:peek", null);
+  const peekJob = peekId ? visibleJobs.find((job) => job.id === peekId) ?? null : null;
+  const rowClick = (job: JobFolderSummary, event: MouseEvent | React.KeyboardEvent) => { if (selecting || event.metaKey || event.ctrlKey) toggleSelected(job.id, event as { shiftKey?: boolean }); else setPeekId(job.id); };
+  const statusSelect = (job: JobFolderSummary) => <span className={`tracker-select row-status is-${readyToSend(job) ? "saved" : effectiveStatus(job)}`} onClick={(event) => event.stopPropagation()}><select value={effectiveStatus(job)} aria-label={`Status of ${name(job)}, ${job.title ?? "role"}`} onChange={(event) => void onUpdateTracker(job.id, { status: event.target.value as TrackerStatus })}>{TRACKER_STATUSES.map((status) => <option key={status} value={status}>{status === effectiveStatus(job) ? statusLabel(job) : TRACKER_LABELS[status]}</option>)}</select></span>;
   // A sortable column header: click sorts by it (the Display menu's Sort shows the same choice).
-  const sortHead = (key: JobsSort, label: string, className?: string) => <th scope="col" className={className} aria-sort={sort === key ? (key === "added" || key === "fit" ? "descending" : "ascending") : undefined}><button className="th-sort" onClick={() => setSort(key)}>{label}{sort === key ? <span aria-hidden="true"> {key === "added" || key === "fit" ? "↓" : "↑"}</span> : null}</button></th>;
-  const rowClick = (job: JobFolderSummary, event: MouseEvent | React.KeyboardEvent) => { if (selecting || event.metaKey || event.ctrlKey) toggleSelected(job.id, event as { shiftKey?: boolean }); else onOpenJob(job.id); };
-  const renderList = (list: JobFolderSummary[]) => <div className="jobs-table-wrap"><table className="jobs-table"><thead><tr>
-      {selecting && <th scope="col"><span className="sr-only">Selected</span></th>}
-      {sortHead("fit", "Fit", "col-fit")}{sortHead("role", "Role")}
-      {fields.location && <th scope="col">Location</th>}
-      {sortHead("status", "Status")}
-      {showInterview && <th scope="col">Interview</th>}
-      {fields.added && sortHead("added", "Added", "col-added")}
-      <th scope="col"><span className="sr-only">Favorite and actions</span></th>
-    </tr></thead><tbody>{list.map((job) => <tr key={job.id} tabIndex={0} className={selected.has(job.id) ? "is-selected" : undefined} aria-selected={selecting ? selected.has(job.id) : undefined}
-      onClick={(event) => rowClick(job, event)} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); rowClick(job, event); } }}>
-      {selecting && <td><input type="checkbox" className="job-select" checked={selected.has(job.id)} aria-label={`Select ${name(job)}, ${job.title ?? "role"}`} onClick={(event) => event.stopPropagation()} onChange={(event) => toggleSelected(job.id, { shiftKey: (event.nativeEvent as globalThis.MouseEvent).shiftKey })} /></td>}
-      <td className="col-fit"><FitBadge rating={job.rating} gate={jobSettingsScore(job.settingsScore).behavior.fit.gate} /></td>
-      <td className="jobs-role"><span className="job-initial" aria-hidden="true">{name(job).trim().charAt(0).toUpperCase()}</span><span className="jobs-role-text"><strong>{job.title ?? <span className="muted">Role not recorded</span>}</strong><span className="muted">{name(job)}</span></span></td>
-      {fields.location && <td className="jobs-location">{job.location ?? <span className="muted">Not stated</span>}</td>}
-      {/* Status changes in the row (#518); the choice is the same as the job page's and the ⋯ menu's. */}
-      <td onClick={(event) => event.stopPropagation()}><span className={`tracker-select row-status is-${readyToSend(job) ? "saved" : effectiveStatus(job)}`}><select value={effectiveStatus(job)} aria-label={`Status of ${name(job)}, ${job.title ?? "role"}`} onChange={(event) => void onUpdateTracker(job.id, { status: event.target.value as TrackerStatus })}>{TRACKER_STATUSES.map((status) => <option key={status} value={status}>{status === effectiveStatus(job) ? statusLabel(job) : TRACKER_LABELS[status]}</option>)}</select></span></td>
-      {/* Prep shows only where it matters: on a job that is interviewing (#518). */}
-      {showInterview && <td>{effectiveStatus(job) === "interviewing" && job.interviewRoundLabel ? <button className="btn-link" onClick={(event) => { event.stopPropagation(); onOpenJobView(job.id, "interview"); }}>{job.interviewRoundLabel}</button> : null}</td>}
-      {fields.added && <td className="tabular muted col-added">{formatJobDate(job.createdAt)}</td>}
-      <td className="jobs-row-actions"><button className={`job-favorite ${favorites.has(job.id) ? "is-favorite" : ""}`} aria-pressed={favorites.has(job.id)} aria-label={`Favorite ${name(job)}, ${job.title ?? "role"}`} onClick={(event) => { event.stopPropagation(); toggleFavorite(job.id); }}>{favorites.has(job.id) ? "★" : "☆"}</button><JobMenuButton job={job} handlers={menuHandlers(job)} /></td>
-    </tr>)}</tbody></table></div>;
-  // Board (#518): a column per status with its count, plain cards. The status order is the tracker's.
+  const sortHead = (key: JobsSort, label: string) => <span role="columnheader" aria-sort={sort === key ? (key === "added" || key === "fit" ? "descending" : "ascending") : undefined}><button className="th-sort" onClick={() => setSort(key)}>{label}{sort === key ? <span aria-hidden="true"> {key === "added" || key === "fit" ? "↓" : "↑"}</span> : null}</button></span>;
+  // List (#518, #551): Role and Company are their own columns; interview prep lives on the job page, not in the list.
+  const columns = ["fit", "role", "company", fields.location ? "location" : "", "status", fields.added ? "added" : "", "actions"].filter(Boolean);
+  // Wide and narrow grids (#551): a narrow page drops Location and Added (layout.css reads the two variables).
+  const grid = { "--job-grid": jobGrid(columns, selecting), "--job-grid-narrow": jobGrid(columns.filter((column) => column !== "location" && column !== "added"), selecting) } as React.CSSProperties;
+  const listHead = <div className="job-list-head" role="row" style={grid}>
+    {selecting && <span role="columnheader"><span className="sr-only">Selected</span></span>}
+    {sortHead("fit", "Fit")}{sortHead("role", "Role")}{sortHead("company", "Company")}
+    {fields.location && <span role="columnheader" className="job-col-wide">Location</span>}
+    {sortHead("status", "Status")}
+    {fields.added && <span className="job-col-wide">{sortHead("added", "Added")}</span>}
+    <span role="columnheader"><span className="sr-only">Favorite and actions</span></span>
+  </div>;
+  const renderRows = (list: JobFolderSummary[]) => list.map((job) => <div key={job.id} role="row" tabIndex={0} className={`job-row${selected.has(job.id) ? " is-selected" : ""}${peekId === job.id ? " is-peeked" : ""}`} aria-selected={selecting ? selected.has(job.id) : peekId === job.id} style={grid}
+      onClick={(event) => rowClick(job, event)} onDoubleClick={() => onOpenJob(job.id)}
+      onKeyDown={(event) => { if (event.target !== event.currentTarget) return; if (event.key === "Enter") { event.preventDefault(); onOpenJob(job.id); } else if (event.key === " ") { event.preventDefault(); rowClick(job, event); } }}>
+      {selecting && <span role="cell"><input type="checkbox" className="job-select" checked={selected.has(job.id)} aria-label={`Select ${name(job)}, ${job.title ?? "role"}`} onClick={(event) => event.stopPropagation()} onChange={(event) => toggleSelected(job.id, { shiftKey: (event.nativeEvent as globalThis.MouseEvent).shiftKey })} /></span>}
+      <span role="cell"><FitBadge rating={job.rating} gate={jobSettingsScore(job.settingsScore).behavior.fit.gate} /></span>
+      <span role="cell" className="job-row-role">{job.title ?? <span className="muted">Role not recorded</span>}</span>
+      <span role="cell" className="job-row-company"><CompanyMark name={name(job)} /><span>{name(job)}</span></span>
+      {fields.location && <span role="cell" className="job-row-muted job-col-wide">{job.location ?? "Not stated"}</span>}
+      <span role="cell">{statusSelect(job)}</span>
+      {fields.added && <span role="cell" className="job-row-muted tabular job-col-wide">{formatJobDate(job.createdAt)}</span>}
+      <span role="cell" className="jobs-row-actions"><button className={`job-favorite ${favorites.has(job.id) ? "is-favorite" : ""}`} aria-pressed={favorites.has(job.id)} aria-label={`Favorite ${name(job)}, ${job.title ?? "role"}`} onClick={(event) => { event.stopPropagation(); toggleFavorite(job.id); }}>{favorites.has(job.id) ? "★" : "☆"}</button><JobMenuButton job={job} handlers={menuHandlers(job)} /></span>
+    </div>);
+  const renderList = (groups: Array<{ key: string; label: string; jobs: JobFolderSummary[]; action?: React.ReactNode }>) => <div className="job-list" role="table" aria-label="Jobs">
+    {listHead}
+    {groups.map((entry) => <div key={entry.key} role="rowgroup" aria-label={entry.label || undefined}>
+      {entry.label && <GroupHead label={entry.label} count={entry.jobs.length} action={entry.action} />}
+      {renderRows(entry.jobs)}
+    </div>)}
+  </div>;
+  // Board (#518, mock B): a column per status with its count; a long column shows its first cards and "Show N more".
   const boardStatuses = (list: JobFolderSummary[]) => TRACKER_STATUSES.filter((status) => list.some((job) => effectiveStatus(job) === status) || (ACTIVE_STATUSES.includes(status) && tab !== "archived"));
-  const renderBoard = (list: JobFolderSummary[]) => <div className="jobs-board" style={{ gridTemplateColumns: `repeat(${boardStatuses(list).length}, minmax(200px, 1fr))` }}>{boardStatuses(list).map((status) => {
+  const renderBoard = (list: JobFolderSummary[]) => <div className="jobs-board" style={{ gridTemplateColumns: `repeat(${boardStatuses(list).length}, minmax(220px, 1fr))` }}>{boardStatuses(list).map((status) => {
     const column = list.filter((job) => effectiveStatus(job) === status);
+    const shown = boardOpen.has(status) ? column : column.slice(0, BOARD_FIRST);
     return <section key={status} className="jobs-board-column" aria-label={`${TRACKER_LABELS[status]}, ${plural(column.length, "job")}`}>
-      <header className="jobs-board-head"><strong>{TRACKER_LABELS[status]}</strong> <span>{column.length}</span></header>
-      <div className="jobs-board-cards">{column.map((job) => <JobCard key={job.id} job={job} favorite={favorites.has(job.id)} onToggleFavorite={() => toggleFavorite(job.id)} handlers={menuHandlers(job)} selecting={selecting} selected={selected.has(job.id)} onSelect={(event) => toggleSelected(job.id, event as { shiftKey?: boolean })} />)}</div>
+      <header className="jobs-board-head"><strong>{TRACKER_LABELS[status]}</strong> <span className="tabular">{column.length}</span></header>
+      <div className="jobs-board-cards">{shown.map((job) => <JobCard key={job.id} job={job} favorite={favorites.has(job.id)} onToggleFavorite={() => toggleFavorite(job.id)} handlers={menuHandlers(job)} selecting={selecting} selected={selected.has(job.id)} onSelect={(event) => toggleSelected(job.id, event as { shiftKey?: boolean })} />)}
+        {column.length > shown.length && <button className="btn-link jobs-board-more" onClick={() => setBoardOpen(new Set([...boardOpen, status]))}>Show {column.length - shown.length} more</button>}
+      </div>
     </section>;
   })}</div>;
-  const renderJobs = (list: JobFolderSummary[]) => view === "board" ? renderBoard(list) : renderList(list);
-  return <section className="jobs-home">
-    {/* Short page header (U79): title, the status view as a menu (also in the sidebar), one main action. */}
-    <PageHead title="Jobs" status={jobsHeadCount(jobs, visibleJobs.length)} action={FEATURES.candidates
-      ? <button className="btn-primary" aria-expanded={addOpen} aria-controls="job-queue" onClick={() => { setFocusAdd(!addOpen); setAddOpen(!addOpen); }}>{addOpen ? "Close" : "Add jobs"}</button>
-      // The add-job panel is the one way a posting becomes a job (#516, U183); the Recruiter Edition keeps its Postings flow.
-      : <button className="btn-primary" aria-haspopup="dialog" onClick={onAddJob}>Add job</button>}>
-      <label className="jobs-status-pick"><span className="sr-only">Jobs by status</span><select value={tab} onChange={(event) => setStatusGroup(event.target.value)} aria-label="Jobs by status">{tabCounts.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.label} ({candidate.count})</option>)}</select></label>
-    </PageHead>
-    <JobQueueBox open={FEATURES.candidates && addOpen} focus={focusAdd} queue={queue} jobs={jobs} agyReady={agyReady} onOpenAgy={onOpenAgy} onSave={onSaveQueue} onQueueJob={onQueueJob} onOpenJob={onOpenJob} />
-    {setup}
-    <div className="jobs-view">
+  // The status views in the header (mock A): the four main ones, plus the one picked in the sidebar when it is another.
+  const headViews = tabCounts.filter((candidate) => MAIN_TABS.includes(candidate.id) || candidate.id === tab);
+  const groups = tab === "archived"
+    ? [{ key: "reached", label: "Reached interviews", jobs: visibleJobs.filter(reachedInterview) }, { key: "no-interview", label: "No interview", jobs: visibleJobs.filter((job) => !reachedInterview(job)) }].filter((entry) => entry.jobs.length)
+    : groupJobs(visibleJobs, group).map((entry) => ({ ...entry, action: group === "company" && entry.jobs.length > 1 ? <button className="btn-link" onClick={() => setFacets({ ...facets, company: entry.label })}>View company</button> : undefined }));
+  const toolbar = <>
+    <label className="workspace-search"><span aria-hidden="true">⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search jobs…" aria-label="Search jobs" /></label>
+    {(["review", "favorites"] as JobsFilter[]).filter((value) => filterCounts[value] > 0 || filter === value).map((value) => <button key={value} className="filter-toggle" aria-pressed={filter === value} onClick={() => setFilter(filter === value ? "all" : value)}>{filterLabels[value]}<span>{filterCounts[value]}</span></button>)}
+    <JobFilters jobs={jobs.filter((job) => inTab(job, tab))} facets={facets} onChange={setFacets} />
+    {facetChips(facets).length > 0 && <div className="filter-chips" aria-label="Filters on">{facetChips(facets).map((chip) => <button key={chip.key} className="filter-chip" onClick={() => setFacets(chip.without)} aria-label={`Remove filter: ${chip.label}`}>{chip.label}<span aria-hidden="true"> ✕</span></button>)}<button className="btn-link" onClick={() => setFacets(NO_FACETS)}>Clear all</button></div>}
+    <span className="toolbar-spacer" />
     <SavedViews views={views} current={{ tab, query, facets, group, sort }} onChange={(next) => { setViews(next); storeJobViews(next); }}
       onApply={(saved) => { setStatusGroup(saved.tab); setQuery(saved.query); setFacets(saved.facets); setGroup(saved.group); if ((SORTS as readonly string[]).includes(saved.sort)) setSort(saved.sort as JobsSort); setFilter("all"); }} />
-    <div className="jobs-toolbar">
-      <label className="workspace-search"><span aria-hidden="true">⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search jobs…" aria-label="Search jobs" /></label>
-      {(["review", "favorites"] as JobsFilter[]).filter((value) => filterCounts[value] > 0 || filter === value).map((value) => <button key={value} className="filter-toggle" aria-pressed={filter === value} onClick={() => setFilter(filter === value ? "all" : value)}>{filterLabels[value]}<span>{filterCounts[value]}</span></button>)}
-      {/* Display (#518, the Linear way): how jobs are shown. Filters (beside it) choose which jobs. */}
-      <details className="jobs-more jobs-view-menu">
-        <summary>Display</summary>
-        <div className="jobs-more-menu menu menu-panel">
-          <div className="jobs-sort"><span>Layout</span><div className="segmented jobs-view-layout" role="group" aria-label="Layout">{(["list", "board"] as JobsView[]).map((value) => <button key={value} aria-pressed={view === value} onClick={() => setView(value)}>{value === "list" ? "List" : "Board"}</button>)}</div></div>
-          <label className="jobs-sort"><span>Sort</span><select value={sort} onChange={(event) => setSort(event.target.value as JobsSort)} aria-label="Sort jobs"><option value="added">Recently added</option><option value="fit">Best fit</option><option value="status">Status</option><option value="company">Company A-Z</option><option value="role">Role A-Z</option><option value="settings">Agy settings (boldest first)</option></select></label>
-          {view === "list" && <label className="jobs-sort"><span>Group</span><select value={group} onChange={(event) => setGroup(event.target.value as Grouping)} aria-label="Group jobs"><option value="none">No groups</option><option value="status">Status</option><option value="company">Company</option><option value="role">Kind of role</option><option value="work">Work setup</option></select></label>}
-          {view === "list" && <fieldset className="jobs-sort jobs-fields"><legend>Show</legend>
-            <label><input type="checkbox" checked={fields.location} onChange={(event) => setFields({ ...fields, location: event.target.checked })} /> Location</label>
-            {FEATURES.interviews && <label><input type="checkbox" checked={fields.interview} onChange={(event) => setFields({ ...fields, interview: event.target.checked })} /> Interview</label>}
-            <label><input type="checkbox" checked={fields.added} onChange={(event) => setFields({ ...fields, added: event.target.checked })} /> Added</label>
-          </fieldset>}
-        </div>
-      </details>
-      <JobFilters jobs={jobs.filter((job) => inTab(job, tab))} facets={facets} onChange={setFacets} />
-      <details className="jobs-more">
-        <summary aria-label="More job actions">⋯</summary>
-        <div className="jobs-more-menu menu">
-          <button className="menu-item" title="Select several jobs to change their status at once (or Cmd/Ctrl-click a job)" onClick={(event) => { (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); if (selecting) exitSelect(); else setSelecting(true); }}>{selecting ? "Done selecting" : "Select jobs"}</button>
-          <button className="menu-item" disabled={!visibleJobs.length} title="Export the jobs shown to a spreadsheet" onClick={() => void window.sensei.jobs.exportCsv(jobsToCsv(visibleJobs, CSV_COLUMNS)).then((path) => setExported(path ? `Saved ${visibleJobs.length} job${visibleJobs.length === 1 ? "" : "s"} to ${path.split(/[\\/]/).pop()}` : "")).catch(() => setExported("Export failed."))}>Export these jobs to CSV</button>
-          <button className="menu-item" onClick={(event) => { (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); setHealthOpen(true); }}>Data health</button>
-          {stale.length > 0 && <button className="menu-item" disabled={closing} onClick={() => void closeStale()}>{closing ? "Closing…" : `Mark ${stale.length} with no reply for ${STALE_DAYS}+ days as rejected`}</button>}
-        </div>
-      </details>
-    </div>
-    {facetChips(facets).length > 0 && <div className="filter-chips" aria-label="Filters on">{facetChips(facets).map((chip) => <button key={chip.key} className="filter-chip" onClick={() => setFacets(chip.without)} aria-label={`Remove filter: ${chip.label}`}>{chip.label}<span aria-hidden="true"> ✕</span></button>)}<button className="btn-link" onClick={() => setFacets(NO_FACETS)}>Clear all</button></div>}
-    {facets.company && <CompanyStrip jobs={jobs} company={facets.company} onOpenJob={(jobId, view) => view ? onOpenJobView(jobId, view) : onOpenJob(jobId)} onClear={() => setFacets({ ...facets, company: null })} />}
+    {/* Display (#518, the Linear way): how jobs are shown. Filters (beside it) choose which jobs. */}
+    <details className="jobs-more jobs-view-menu">
+      <summary>Display</summary>
+      <div className="jobs-more-menu menu menu-panel">
+        <div className="jobs-sort"><span>Layout</span><div className="segmented jobs-view-layout" role="group" aria-label="Layout">{(["list", "board"] as JobsView[]).map((value) => <button key={value} aria-pressed={view === value} onClick={() => setView(value)}>{value === "list" ? "List" : "Board"}</button>)}</div></div>
+        <label className="jobs-sort"><span>Sort</span><select value={sort} onChange={(event) => setSort(event.target.value as JobsSort)} aria-label="Sort jobs"><option value="added">Recently added</option><option value="fit">Best fit</option><option value="status">Status</option><option value="company">Company A-Z</option><option value="role">Role A-Z</option><option value="settings">Agy settings (boldest first)</option></select></label>
+        {view === "list" && <label className="jobs-sort"><span>Group</span><select value={group} onChange={(event) => setGroup(event.target.value as Grouping)} aria-label="Group jobs"><option value="none">No groups</option><option value="status">Status</option><option value="company">Company</option><option value="role">Kind of role</option><option value="work">Work setup</option></select></label>}
+        {view === "list" && <fieldset className="jobs-sort jobs-fields"><legend>Show</legend>
+          <label><input type="checkbox" checked={fields.location} onChange={(event) => setFields({ ...fields, location: event.target.checked })} /> Location</label>
+          <label><input type="checkbox" checked={fields.added} onChange={(event) => setFields({ ...fields, added: event.target.checked })} /> Added</label>
+        </fieldset>}
+      </div>
+    </details>
+    <details className="jobs-more">
+      <summary aria-label="More job actions">⋯</summary>
+      <div className="jobs-more-menu menu">
+        <button className="menu-item" title="Select several jobs to change their status at once (or Cmd/Ctrl-click a job)" onClick={(event) => { (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); if (selecting) exitSelect(); else setSelecting(true); }}>{selecting ? "Done selecting" : "Select jobs"}</button>
+        <button className="menu-item" disabled={!visibleJobs.length} title="Export the jobs shown to a spreadsheet" onClick={() => void window.sensei.jobs.exportCsv(jobsToCsv(visibleJobs, CSV_COLUMNS)).then((path) => setExported(path ? `Saved ${visibleJobs.length} job${visibleJobs.length === 1 ? "" : "s"} to ${path.split(/[\\/]/).pop()}` : "")).catch(() => setExported("Export failed."))}>Export these jobs to CSV</button>
+        <button className="menu-item" onClick={(event) => { (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); setHealthOpen(true); }}>Data health</button>
+        {stale.length > 0 && <button className="menu-item" disabled={closing} onClick={() => void closeStale()}>{closing ? "Closing…" : `Mark ${stale.length} with no reply for ${STALE_DAYS}+ days as rejected`}</button>}
+      </div>
+    </details>
+  </>;
+  const peek = peekJob && view === "list" ? <PeekPanel label={`${name(peekJob)}, ${peekJob.title ?? "role"}`} onClose={() => setPeekId(null)}>
+    <PeekSection>
+      <CompanyMark name={name(peekJob)} size="l" />
+      <h2 className="peek-title">{peekJob.title ?? "Role not recorded"}</h2>
+      <p className="muted">{name(peekJob)}</p>
+      <div className="fact-chips">{[peekJob.location, peekJob.role?.workMode ? peekJob.role.workMode.charAt(0).toUpperCase() + peekJob.role.workMode.slice(1) : null, peekJob.role?.pay, `Added ${formatJobDate(peekJob.createdAt)}`].filter((fact): fact is string => Boolean(fact)).map((fact) => <span key={fact}>{fact}</span>)}</div>
+      <div className="peek-actions"><button className="btn-primary" onClick={() => onOpenJob(peekJob.id)}>Open job</button>{statusSelect(peekJob)}</div>
+    </PeekSection>
+    <PeekSection title="Fit">
+      <p className="peek-fit"><FitBadge rating={peekJob.rating} gate={jobSettingsScore(peekJob.settingsScore).behavior.fit.gate} /> <span className="muted">{peekJob.rating === null ? "Not rated yet" : peekJob.rating >= jobSettingsScore(peekJob.settingsScore).behavior.fit.gate ? "At or above your bar" : "Below your bar"}</span></p>
+      {peekJob.mustHaves.length > 0 && <ul className="peek-musts">{peekJob.mustHaves.map((item) => <li key={item.requirement} className={`is-${item.status}`}><span className="peek-must-state">{item.status === "met" ? "Met" : item.status === "learnable" ? "Learnable" : "Blocker"}</span>{item.requirement}</li>)}</ul>}
+      <button className="btn-link" onClick={() => onOpenEvaluation(peekJob.id)}>Open checks and fit</button>
+    </PeekSection>
+    {FEATURES.interviews && effectiveStatus(peekJob) === "interviewing" && peekJob.interviewRoundLabel && <PeekSection title="Interview">
+      <button className="btn-link" onClick={() => onOpenJobView(peekJob.id, "interview")}>{peekJob.interviewRoundLabel}</button>
+    </PeekSection>}
+  </PeekPanel> : null;
+  return <AppPage className="jobs-home" title="Jobs" titleId="jobs-title" status={jobsHeadCount(jobs, visibleJobs.length)}
+    views={<ViewSwitch label="Jobs by status" views={headViews} value={tab} onChange={(id) => setStatusGroup(id)} />}
+    actions={FEATURES.candidates
+      ? <button className="btn-primary" aria-expanded={addOpen} aria-controls="job-queue" onClick={() => { setFocusAdd(!addOpen); setAddOpen(!addOpen); }}>{addOpen ? "Close" : "Add jobs"}</button>
+      // The add-job panel is the one way a posting becomes a job (#516, U183); the Recruiter Edition keeps its Postings flow.
+      : <button className="btn-primary" aria-haspopup="dialog" onClick={onAddJob}>Add job</button>}
+    toolbar={toolbar} aside={peek}>
+    <JobQueueBox open={FEATURES.candidates && addOpen} focus={focusAdd} queue={queue} jobs={jobs} agyReady={agyReady} onOpenAgy={onOpenAgy} onSave={onSaveQueue} onQueueJob={onQueueJob} onOpenJob={onOpenJob} />
+    {setup}
+    {facets.company && <CompanyStrip jobs={jobs} company={facets.company} onOpenJob={(jobId, jobView) => jobView ? onOpenJobView(jobId, jobView) : onOpenJob(jobId)} onClear={() => setFacets({ ...facets, company: null })} />}
     {exported && <p className="export-note" role="status">{exported}</p>}
     {selecting && <div className="select-bar" role="toolbar" aria-label="Selected jobs">
       <strong aria-live="polite">{selected.size ? `${plural(selected.size, "job")} selected` : "Click jobs to select them"}</strong>
@@ -285,18 +322,18 @@ export function JobsHome({ jobs, onOrderChange, onOpenJob, onOpenJobView, onOpen
       </span>
     </div>}
     {healthOpen && <DataHealthPanel jobs={jobs} onOpenJob={onOpenJob} onClose={() => setHealthOpen(false)} />}
-    {!visibleJobs.length ? <div className="dashboard-empty"><h2>No jobs match this view</h2><p>Clear the search or pick another tab.</p></div>
-      : tab === "archived" ? <>
-        <section className="jobs-group" aria-labelledby="archived-reached"><h2 id="archived-reached">Reached interviews <span>{visibleJobs.filter(reachedInterview).length}</span></h2>{visibleJobs.some(reachedInterview) ? renderJobs(visibleJobs.filter(reachedInterview)) : <p className="muted">None yet.</p>}</section>
-        <details className="jobs-group"><summary><h2>No interview <span>{visibleJobs.filter((job) => !reachedInterview(job)).length}</span></h2></summary>{renderJobs(visibleJobs.filter((job) => !reachedInterview(job)))}</details>
-      </>
-      : group === "none" || view === "board" ? renderJobs(visibleJobs)
-      : groupJobs(visibleJobs, group).map((entry) => <section key={entry.key} className="jobs-group jobs-group-by" aria-label={entry.label}>
-          <h2>{entry.label} <span>{entry.jobs.length}</span>{group === "company" && entry.jobs.length > 1 && <button className="btn-link" onClick={() => setFacets({ ...facets, company: entry.label })}>View company</button>}</h2>
-          {renderJobs(entry.jobs)}
-        </section>)}
-    </div>
-  </section>;
+    {!visibleJobs.length ? <p className="empty-line">No jobs match this view. <button className="btn-link" onClick={() => { setQuery(""); setFacets(NO_FACETS); setFilter("all"); }}>Clear search and filters</button></p>
+      : view === "board" ? renderBoard(visibleJobs)
+      : renderList(groups)}
+  </AppPage>;
+}
+
+const MAIN_TABS: JobsTab[] = ["active", "interviewing", "archived", "all"];
+const BOARD_FIRST = 8;
+const COLUMN_WIDTHS: Record<string, string> = { fit: "52px", role: "minmax(140px, 2.2fr)", company: "minmax(110px, 1.3fr)", location: "minmax(0, 1fr)", status: "136px", added: "72px", actions: "64px" };
+/** The list's columns, the same for the header row and every job row. */
+function jobGrid(columns: string[], selecting: boolean): string {
+  return [...(selecting ? ["28px"] : []), ...columns.map((column) => COLUMN_WIDTHS[column]!)].join(" ");
 }
 
 /** One job count (#518, U98): the page header names the same number the sidebar shows, live applications, and how many
@@ -464,7 +501,7 @@ function JobCard({ job, favorite, onToggleFavorite, handlers, selecting = false,
   return <article className={`job-card${selecting ? " is-selecting" : ""}${selected ? " is-selected" : ""}`} aria-selected={selecting ? selected : undefined} tabIndex={0} aria-label={`${name}, ${job.title ?? "role"}`} onClick={onCardClick} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); if (selecting) onSelect?.(event); else onOpen(); } }} onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); setMenu({ x: event.clientX, y: event.clientY }); }}>
     <div className="job-card-heading">
       {selecting ? <input type="checkbox" className="job-select" checked={selected} aria-label={`Select ${name}, ${job.title ?? "role"}`} onClick={(event) => event.stopPropagation()} onChange={(event) => onSelect?.(event as unknown as MouseEvent)} /> : <FitRing rating={job.rating} size={40} />}
-      <div><h2>{name}</h2><p>{job.title ?? "Role not recorded"}</p></div>
+      <div><h2>{job.title ?? "Role not recorded"}</h2><p>{name}</p></div>
       <span className="job-card-badges">
         <button className={`job-favorite ${favorite ? "is-favorite" : ""}`} aria-label={`${favorite ? "Remove" : "Add"} ${name} ${favorite ? "from" : "to"} favorites`} aria-pressed={favorite} title={favorite ? "Remove from favorites" : "Add to favorites"} onClick={(event) => { event.stopPropagation(); onToggleFavorite(); }}>{favorite ? "★" : "☆"}</button>
         <JobMenuButton job={job} handlers={handlers} />

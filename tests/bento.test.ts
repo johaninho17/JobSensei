@@ -40,8 +40,9 @@ describe("Bento tokens (#125)", () => {
     });
   }
 
-  it("defines the card shadows and specular edge in both themes, and leaves --canvas and --raised as they were", () => {
-    for (const block of [darkBlock, lightBlock]) for (const name of ["--shadow-card", "--shadow-card-hover", "--specular-edge", "--raised-nested"]) expect(block).toContain(`${name}:`);
+  it("panels are flat (#551): the card shadow tokens are defined once, as no shadow, and --canvas and --raised stay as they were", () => {
+    for (const name of ["--shadow-card", "--shadow-card-hover", "--specular-edge"]) expect(darkBlock).toContain(`${name}: 0 0 #0000;`);
+    for (const block of [darkBlock, lightBlock]) expect(block).toContain("--raised-nested:");
     expect(dark["--canvas"]).toBe("#181c1a");
     expect(light["--canvas"]).toBe("#f6f7f5");
     expect(light["--raised"]).toBe("#ffffff");
