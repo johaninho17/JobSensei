@@ -23,7 +23,7 @@ describe("Profile page (U78)", () => {
     expect(app).toContain("setup={setupHomeBlock}");
     expect(app).toContain("const setupHomeBlock = <SetupHome embedded ");
     expect(context).toContain('...(setup ? [{ id: "setup" as const, label: "Setup" }] : [])');
-    expect(context).toContain('<PageHead title={setup ? "Profile" : "Career context"}');
+    expect(context).toContain('<AppPage className="context-home" title={setup ? "Profile" : "Career context"}');
   });
 });
 
@@ -31,7 +31,7 @@ describe("Jobs header and sidebar views (U79, #156)", () => {
   it("statuses move to the sidebar and a header menu; Add jobs is a header button; Sort and Group sit in View", async () => {
     const [jobs, app] = await Promise.all(["src/renderer/JobsHome.tsx", "src/renderer/App.tsx"].map((path) => readFile(path, "utf8")));
     expect(jobs).not.toContain("<SubTabs");
-    expect(jobs).toContain('<PageHead title="Jobs"');
+    expect(jobs).toContain('<AppPage className="jobs-home" title="Jobs"');
     // Add job opens the add-job panel (#516); the Recruiter Edition keeps its Add jobs box.
     expect(jobs).toContain('onClick={onAddJob}>Add job</button>');
     expect(jobs).toContain('{addOpen ? "Close" : "Add jobs"}');
@@ -56,7 +56,7 @@ describe("The job page, compact (U79, #157)", () => {
     // #221: the next step is a split button in the header's line, not a band.
     expect(head).toContain('className="next-split job-head-action"');
     // #225: the next step is the one primary action, on the title's line, under a breadcrumb.
-    expect(head).toMatch(/<div className="job-head-title">\s*<h1>[\s\S]*next-split job-head-action/);
+    expect(head).toMatch(/<div className="job-head-title">\s*<CompanyMark [^>]*\/>\s*<h1>[\s\S]*next-split job-head-action/);
     expect(head).toContain('className="job-head-crumbs"');
     expect(head).toContain("check-chip");
     expect(page).not.toContain('className="review-line"');
@@ -68,11 +68,11 @@ describe("The job page, compact (U79, #157)", () => {
 });
 
 describe("One page header (U82, #165)", () => {
-  it("every page uses PageHead, and no page keeps a help paragraph under its title", async () => {
+  it("every page uses the AppPage template (#551, U202), and no page keeps a help paragraph under its title", async () => {
     const { readdir } = await import("node:fs/promises");
-    const files = (await readdir("src/renderer")).filter((file) => file.endsWith(".tsx") && file !== "BentoPrimitives.tsx");
+    const files = (await readdir("src/renderer")).filter((file) => file.endsWith(".tsx"));
     for (const file of files) expect(await readFile(`src/renderer/${file}`, "utf8"), file).not.toContain('className="page-head');
-    for (const file of ["JobsHome", "JobSearchView", "InterviewsHome", "SetupAndContext", "AgyView", "DocsView", "Pipeline", "Postings", "Reports", "Candidates", "CandidateProfile"]) expect(await readFile(`src/renderer/${file}.tsx`, "utf8"), file).toContain("<PageHead");
+    for (const file of ["JobsHome", "JobSearchView", "InterviewsHome", "SetupAndContext", "AgyView", "DocsView", "OverviewView", "MockInterviewView", "Pipeline", "Postings", "Reports", "Candidates", "CandidateProfile"]) expect(await readFile(`src/renderer/${file}.tsx`, "utf8"), file).toContain("<AppPage");
     expect(await readFile("src/renderer/layout.css", "utf8")).not.toContain(".page-head p {");
   });
 
@@ -257,7 +257,7 @@ describe("Overview and Checks say it once (#223)", () => {
 describe("Jobs page: one View menu, and sidebar counts that agree (#224)", () => {
   it("layout sits in View, Select in the more menu, and the sidebar hides a zero Jobs count", async () => {
     const jobs = await readFile("src/renderer/JobsHome.tsx", "utf8");
-    const toolbar = jobs.slice(jobs.indexOf('<div className="jobs-toolbar">'), jobs.indexOf("{facets.company && <CompanyStrip"));
+    const toolbar = jobs.slice(jobs.indexOf("const toolbar = <>"), jobs.indexOf("{facets.company && <CompanyStrip"));
     const view = toolbar.slice(toolbar.indexOf('jobs-view-menu'), toolbar.indexOf("</details>"));
     expect(view).toContain('aria-label="Layout"');
     expect(toolbar).not.toMatch(/className="filter-toggle" aria-pressed=\{selecting\}/);

@@ -3,9 +3,9 @@
 
 /* ---------- Buttons ---------- */
 .btn-primary, .btn-quiet, .btn-link { font: inherit; cursor: pointer; }
-.btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 36px; padding: 0 var(--space-4); border: 1px solid var(--accent); border-radius: var(--radius-s); color: var(--on-accent); background: var(--accent); font-weight: 600; }
+.btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 32px; padding: 0 var(--space-3); border: 1px solid var(--accent); border-radius: var(--radius-s); color: var(--on-accent); background: var(--accent); font-weight: 600; }
 .btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
-.btn-quiet { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 36px; padding: 0 var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-s); color: var(--ink); background: var(--raised); }
+.btn-quiet { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 32px; padding: 0 var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-s); color: var(--ink); background: var(--raised); }
 .btn-quiet:hover:not(:disabled) { background: var(--hover); }
 .btn-link { padding: 0; border: 0; color: var(--accent); background: none; text-align: left; text-decoration: none; text-underline-offset: 3px; }
 .btn-link:hover:not(:disabled), .btn-link:focus-visible { text-decoration: underline; }
@@ -13,7 +13,7 @@
 
 /* Form controls, one look everywhere. :where() keeps zero specificity, so any component's own class still wins. */
 :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([type="hidden"]), select, textarea) {
-  box-sizing: border-box; min-height: 36px; padding: 7px 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-s);
+  box-sizing: border-box; min-height: 32px; padding: 5px 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-s);
   color: var(--ink); background: var(--raised); font: inherit; font-size: var(--fs-13); line-height: 1.4;
   transition: border-color .12s ease, box-shadow .12s ease;
 }
@@ -51,24 +51,24 @@
 .segmented button:hover:not([aria-pressed="true"]) { color: var(--ink); }
 
 /* ---------- Shell ---------- */
-.shell { --sidebar-user-w: 236px; --sidebar-w: var(--sidebar-user-w); position: relative; display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr) var(--right-resizer-width) var(--right-panel-width); width: 100%; height: 100%; min-height: 0; overflow: hidden; background: var(--canvas); }
+.shell { --sidebar-user-w: 212px; --sidebar-w: var(--sidebar-user-w); position: relative; display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr) var(--right-resizer-width) var(--right-panel-width); width: 100%; height: 100%; min-height: 0; overflow: hidden; background: var(--canvas); }
 .shell.is-sidebar-closed { --sidebar-w: 0px; }
 .shell.is-sidebar-closed .app-sidebar { visibility: hidden; }
-.shell-main { display: grid; grid-template-rows: 52px minmax(0, 1fr); min-width: 0; min-height: 0; }
-.shell .viewer-panel { min-height: 0; overflow: auto; padding: var(--space-5) clamp(16px, 2.5vw, 36px) var(--space-6); }
+.shell-main { display: grid; grid-template-rows: 48px minmax(0, 1fr); min-width: 0; min-height: 0; }
+.shell .viewer-panel { min-height: 0; overflow: auto; padding: var(--space-4) var(--space-5) var(--space-6); }
 .shell .terminal-panel, .shell .panel-resizer { min-height: 0; }
 
-.app-sidebar { display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; min-height: 0; overflow: auto; padding: var(--space-3) var(--space-3) var(--space-4); border-right: 1px solid var(--line); background: var(--sunken); }
-.app-sidebar .wordmark { display: inline-flex; align-items: center; gap: var(--space-2); align-self: flex-start; padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--radius-s); color: var(--ink); background: none; font: 560 var(--fs-22)/1.2 var(--font-display); cursor: pointer; }
-.wordmark-mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius-s); color: var(--on-accent); background: var(--accent); font: 700 var(--fs-15)/1 var(--font-ui); }
+.app-sidebar { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; min-height: 0; overflow: auto; padding: var(--space-3) var(--space-2) var(--space-4); border-right: 1px solid var(--line); background: var(--sunken); }
+.app-sidebar .wordmark { display: inline-flex; align-items: center; gap: var(--space-2); align-self: flex-start; padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--radius-s); color: var(--ink); background: none; font: 650 var(--fs-15)/1.2 var(--font-display); cursor: pointer; }
+.wordmark-mark { display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--radius-s); color: var(--on-accent); background: var(--accent); font: 700 var(--fs-15)/1 var(--font-ui); }
 /* Edition name in small print under the app name, and its short badge where space is short (src/shared/edition.ts). */
 .wordmark-name { display: inline-flex; flex-direction: column; line-height: 1.1; text-align: left; }
 .wordmark-edition { color: var(--muted); font: 600 var(--fs-12)/1.2 var(--font-ui); letter-spacing: 0.02em; }
 .edition-badge { margin-left: var(--space-1); padding: 0 var(--space-1); border: 1px solid var(--line-strong); border-radius: var(--radius-s); color: var(--muted); font: 700 var(--fs-12)/1.4 var(--font-ui); }
 .side-nav { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.side-nav button, .side-foot button { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 38px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-s); color: var(--ink); background: none; font: 500 var(--fs-15) var(--font-ui); text-align: left; cursor: pointer; }
+.side-nav button, .side-foot button { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 32px; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-s); color: var(--muted); background: none; font: 500 var(--fs-14) var(--font-ui); text-align: left; cursor: pointer; }
 .side-nav button:hover, .side-foot button:hover:not(:disabled), .side-recent button:hover { background: var(--hover); }
-.side-nav button[aria-current="page"] { background: var(--raised); box-shadow: inset 3px 0 0 var(--accent), var(--shadow-s); font-weight: 650; }
+.side-nav button[aria-current="page"] { color: var(--ink); background: var(--raised); box-shadow: 0 0 0 1px var(--line); font-weight: 600; }
 .nav-icon { flex: 0 0 auto; color: var(--muted); }
 .side-nav button[aria-current="page"] .nav-icon { color: var(--accent); }
 /* Labels shrink with an ellipsis so counts never overlap at the narrowest width (#12). */
@@ -118,8 +118,6 @@
 .standalone-topbar .theme-toggle { margin-left: auto; }
 
 /* ---------- Pages ---------- */
-.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-5); margin-bottom: var(--space-5); }
-.page-head h1 { margin: 0; font-size: var(--fs-35); }
 .jobs-home { min-width: 0; }
 .jobs-toolbar { position: sticky; top: calc(var(--space-6) * -1); z-index: 12; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); padding: var(--space-3) 0; background: var(--canvas); }
 .jobs-table-wrap { border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); }
@@ -146,7 +144,7 @@
 .job-head-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
 .job-head-title h1 { margin: 0; }
 .job-head-action { margin-left: auto; }
-.job-head h1 { margin: 2px 0 var(--space-2); font-size: var(--fs-28); }
+.job-head h1 { margin: 2px 0 var(--space-2); font-size: var(--fs-22); }
 .job-head-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); color: var(--muted); font-size: var(--fs-13); }
 .job-head-meta strong { color: var(--ink); font-size: var(--fs-15); }
 .job-edited { color: var(--brass); }
@@ -166,9 +164,6 @@
 .next-step-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 /* Panels keep their own height (no stretching to the tallest one). */
 .overview-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); align-items: start; gap: var(--space-3); }
-.overview-panel { display: grid; align-content: start; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); }
-.overview-panel h2 { margin: 0; font-size: var(--fs-18); }
-.overview-panel h3 { margin: var(--space-2) 0 0; color: var(--muted); font: 600 var(--fs-13) var(--font-ui); }
 .fit-score { margin: 0; color: var(--muted); }
 .fit-score strong { color: var(--ink); font: 560 var(--fs-28)/1 var(--font-display); }
 .tick-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-13); }
@@ -242,9 +237,6 @@
 .doc-list li, .round-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .doc-state, .round-state { color: var(--muted); font-size: var(--fs-12); }
 .doc-state.is-ready, .round-state.is-prep_ready, .round-state.is-completed, .round-state.is-debriefed { color: var(--leaf); }
-.context-block { display: grid; gap: var(--space-2); margin-bottom: var(--space-6); }
-.context-block h2 { margin: 0; font-size: var(--fs-22); }
-.context-block > p { max-width: var(--measure); margin: 0; color: var(--muted); }
 .context-tree { padding: var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); }
 .viewer-subtitle { margin: 2px 0 0; color: var(--muted); }
 
@@ -428,7 +420,7 @@
 @container (max-width: 820px) { .jobs-table .col-added { display: none; } .jobs-table .jobs-role { min-width: 180px; } }
 
 /* Overflow guards: long evidence IDs, URLs, and titles wrap instead of spilling out of panels and cards. */
-.overview-panel, .icard, .job-card, .app-check, .next-step, .setup-check, .interview-row, .run-status { min-width: 0; overflow-wrap: anywhere; }
+.icard, .job-card, .app-check, .next-step, .setup-check, .interview-row, .run-status { min-width: 0; overflow-wrap: anywhere; }
 .overview-grid > *, .iv-qlayout > *, .job-card-grid > * { min-width: 0; }
 .tracker-dates { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 .tracker-dates input, .tracker-notes textarea { min-width: 0; max-width: 100%; box-sizing: border-box; }
@@ -516,9 +508,6 @@
 .subtabs-panel:focus-visible { outline: none; }
 
 /* Interview round: flat sections (heading + hairline), a question rail, research with an index. */
-.iv-section { display: grid; gap: var(--space-2); padding: var(--space-4) 0; border-bottom: 1px solid var(--line); }
-.iv-section:last-child { border-bottom: 0; }
-.iv-section h3 { margin: 0; font: 650 var(--fs-15) var(--font-ui); }
 .iv-prep { max-width: var(--measure); }
 .iv-keystrip { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; counter-reset: key; }
 .iv-keystrip li { counter-increment: key; padding: var(--space-3); border-left: 3px solid var(--brass); background: var(--brass-tint); font-size: var(--fs-13); line-height: 1.45; }
@@ -552,7 +541,6 @@
 /* Flat sections (C1): a heading and a hairline instead of a bordered box. Boxes stay for job cards,
    the next-step callout, and warnings. */
 .overview-grid { gap: var(--space-5); }
-.overview-panel h2 { font: 650 var(--fs-15) var(--font-ui); }
 
 /* Documents shown in place on the Application tab. */
 .doc-inline { padding-top: var(--space-3); }
@@ -672,7 +660,6 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 /* Overview on one screen: two columns (Role + Tracking | Fit + Interviews), compact sections, details folded. */
 .overview-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: var(--space-5); }
 .overview-col { display: grid; align-content: start; gap: var(--space-3); min-width: 0; }
-.overview-col .overview-panel { gap: 6px; }
 .overview-col .fit-score strong { font-size: var(--fs-22); }
 .must-line { margin: 0; font-size: var(--fs-13); }
 .must-group.is-gap summary { color: var(--brass); }
@@ -784,16 +771,18 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 .content-replaced li { display: grid; gap: 2px; margin-bottom: var(--space-2); }
 
 /* Job Search (src/renderer/JobSearchView.tsx) */
-.job-search .page-head > .btn-primary { flex: none; }
-.find-list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
-.find-row { display: grid; grid-template-columns: auto 1fr auto; gap: var(--space-3); align-items: center; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); }
+.find-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.find-row { display: grid; grid-template-columns: auto 1fr auto; gap: var(--space-3); align-items: center; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); }
+.find-list > .find-row:last-child { border-bottom: 0; }
+.find-below > summary { list-style: none; cursor: pointer; }
+.find-below > summary::-webkit-details-marker { display: none; }
 .find-row:has(> input[type="checkbox"]) { grid-template-columns: auto auto 1fr; cursor: pointer; }
-.find-row.is-selected { border-color: var(--line-strong); box-shadow: inset 3px 0 0 var(--accent); }
+.find-row.is-selected { box-shadow: inset 3px 0 0 var(--accent); }
 .find-main { min-width: 0; }
 /* A match's title opens it (Job Search: the posting; Today: the match in Job Search). */
 .find-title { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
 .find-title:hover { text-decoration: underline; text-underline-offset: 2px; }
-.find-row.is-focused { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.find-row.is-focused { box-shadow: inset 3px 0 0 var(--accent); background: var(--hover); }
 .find-main p { margin: var(--space-1) 0 0; }
 .find-facts { color: var(--muted); font-size: var(--fs-13); }
 .find-tags { display: flex; flex-wrap: wrap; gap: var(--space-1); }
@@ -835,8 +824,6 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 
 /* Today (src/renderer/TodayView.tsx): two quiet columns of collapsible sections. */
 /* Today in Bento (U77, #126): each Section sits in its own card; the hero is the one brass element. */
-.bento-card > .section { margin: 0; }
-.bento-card > .section > .section-body { padding-left: 0; }
 .btn-small { min-height: 30px; padding: 0 var(--space-3); font-size: var(--fs-12); }
 
 /* Search settings: groups of options as toggle pills. */
@@ -907,7 +894,7 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 .candidate-menu .menu-item small { color: var(--muted); }
 .candidate-add { display: grid; gap: var(--space-3); padding: var(--space-2); }
 .candidate-add label { display: grid; gap: var(--space-1); font-size: var(--fs-13); }
-.candidate-add input { min-height: 36px; padding: 0 var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-s); color: var(--ink); background: var(--canvas); font: var(--fs-15) var(--font-ui); }
+.candidate-add input { min-height: 32px; padding: 0 var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-s); color: var(--ink); background: var(--canvas); font: var(--fs-15) var(--font-ui); }
 .candidate-start { display: grid; gap: var(--space-5); align-content: start; max-width: var(--form-max); min-height: 100vh; margin: 0 auto; padding: var(--space-7) var(--space-5); background: var(--canvas); }
 .candidate-start header { display: grid; gap: var(--space-2); }
 .candidate-start h1 { margin: 0; font: 560 var(--fs-28)/1.2 var(--font-display); }
@@ -1093,6 +1080,7 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 .agy-quota { display: grid; grid-template-columns: max-content minmax(80px, 1fr) max-content; align-items: center; gap: var(--space-2) var(--space-3); margin: 0 0 var(--space-3); padding: 0; list-style: none; font: var(--fs-13) var(--font-ui); color: var(--ink); }
 .agy-quota li { display: contents; }
 .agy-quota meter { width: 100%; height: 8px; }
+@container app-page (max-width: 560px) { .agy-quota { grid-template-columns: minmax(0, 1fr); } }
 .agy-usage-table { width: 100%; border-collapse: collapse; margin-bottom: var(--space-3); font: var(--fs-13) var(--font-ui); }
 .agy-usage-table th, .agy-usage-table td { padding: var(--space-2) var(--space-3) var(--space-2) 0; border-bottom: 1px solid var(--line); text-align: left; }
 .agy-usage-table th { color: var(--muted); font-weight: 600; }
@@ -1127,14 +1115,10 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 .behavior-slider { display: grid; gap: 2px; max-width: 460px; }
 .behavior-slider small { font-size: var(--fs-12); }
 
-/* Bento (ledger U77 Today pilot, U78 every page). Shared surfaces: every card-like template gets the same raised card
-   (shadow, specular edge, radius). This block is the only place the card shadows are used. The Today grid follows the
-   page's own width (@container), so opening the Agy panel steps it 4 → 2 → 1 without side scroll. */
-.bento-page { container: bento / inline-size; }
-.bento { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--card-gap); align-items: start; }
-.bento-card { display: grid; gap: var(--space-2); min-width: 0; padding: var(--card-pad) var(--card-pad-x); }
-.bento-card, .job-card, .jobs-table-wrap, .add-job, .overview-panel, .icard, .find-row, .job-head, .section, .iv-section, .context-block, .pipeline-table, .document:not(.challenge-practice), .bento-surface { border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); box-shadow: var(--specular-edge), var(--shadow-card); transition: box-shadow .15s ease, border-color .15s ease; }
-.bento-card:has(button:hover, a:hover), .job-card:hover, .job-card:focus-within, .icard.is-open { box-shadow: var(--specular-edge), var(--shadow-card-hover); }
+/* Shared surfaces (U78; flat since #551, U202): every card-like piece gets the same hairline border, radius and raised
+   background. This block is the only place the card shadow tokens are used, and those tokens are no shadow. */
+.job-card, .jobs-table-wrap, .add-job, .icard, .job-head, .section, .pipeline-table, .document:not(.challenge-practice) { border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); box-shadow: var(--specular-edge), var(--shadow-card); transition: box-shadow .15s ease, border-color .15s ease; }
+.job-card:hover, .job-card:focus-within, .icard.is-open { box-shadow: var(--specular-edge), var(--shadow-card-hover); border-color: var(--line-strong); }
 .job-card:hover, .job-card:focus-within { transform: none; }
 /* Compact job card (U79): one heading row and one meta line; a status dot instead of a coloured edge. */
 .job-card-grid { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--card-gap); }
@@ -1158,32 +1142,15 @@ button.job-head-fit { padding: 0; border: 0; border-radius: 50%; background: non
 button.job-head-fit:hover { box-shadow: 0 0 0 3px var(--leaf-tint); }
 button.job-head-fit:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .document:not(.challenge-practice) { padding: var(--space-5) clamp(16px, 4vw, 48px); }
-.overview-panel { padding: var(--card-pad) var(--card-pad-x); }
 .document { min-width: 0; overflow-wrap: anywhere; }
 .find-fit { display: grid; justify-items: center; gap: 2px; }
 /* Flat sections become cards (U78); a section already inside a card stays flat. */
-.section, .iv-section, .context-block { margin: 0 0 var(--card-gap); padding: var(--card-pad) var(--card-pad-x); }
-.iv-section:last-child { border-bottom: 1px solid var(--line); }
-.bento-card > .section, .bento-card .iv-section, .tune-panel .iv-section { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.section { margin: 0 0 var(--card-gap); padding: var(--card-pad) var(--card-pad-x); }
+.tune-panel.panel { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .subtabs, .workspace-tabs-row { min-width: 0; }
 .subtabs-list, .workspace-tabs { min-width: 0; overflow-x: auto; scrollbar-width: none; }
 /* The top row fills its width with however many cards it has (hero and KPIs depend on the edition and the day). */
-.bento-row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--card-gap); }
-.bento-row > .bento-card { flex: 1 1 200px; }
-.bento-row > .is-hero { flex: 2 1 380px; }
-.bento-card.span-2 { grid-column: span 2; }
-.bento-card.span-3 { grid-column: span 3; }
-.bento-card.span-4 { grid-column: 1 / -1; }
 /* One coloured edge per screen (U79): the brass "Do this next" hero. */
-.bento-card.is-hero { border-left: 4px solid var(--brass); border-radius: 0 var(--radius-m) var(--radius-m) 0; }
-.bento-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
-.bento-card-head h2 { margin: 0; font-size: var(--fs-18); }
-.bento-eyebrow { margin: 0; color: var(--brass); font-size: var(--fs-13); font-weight: 650; }
-.bento-card .bento-nested { padding: var(--space-3); border-radius: var(--radius-s); background: var(--raised-nested); }
-.bento-kpi { align-content: start; }
-.bento-kpi-value { margin: 0; font: 600 var(--fs-35) / 1 var(--font-ui); }
-.bento-kpi-label { margin: 0; color: var(--muted); font-size: var(--fs-13); }
-.bento-kpi .btn-link { justify-self: start; }
 .fit-ring { position: relative; display: inline-grid; flex: none; place-items: center; }
 .fit-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .fit-ring circle { fill: none; stroke-width: 4; }
@@ -1192,15 +1159,6 @@ button.job-head-fit:focus-visible { outline: 2px solid var(--accent); outline-of
 .fit-ring.band-high .fit-ring-value { stroke: var(--leaf); }
 .fit-ring.band-low .fit-ring-value { stroke: var(--risk); }
 .fit-ring-number { font-size: var(--fs-12); font-weight: 650; }
-@container bento (max-width: 900px) {
-  .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .bento-card.span-3, .bento-card.span-4 { grid-column: 1 / -1; }
-}
-@container bento (max-width: 520px) {
-  .bento { grid-template-columns: minmax(0, 1fr); }
-  .bento-card.span-2 { grid-column: auto; }
-}
-@media (prefers-reduced-motion: reduce) { .bento-card { transition: none; } }
 /* Setup rows stack on a narrow page (the Agy panel open), instead of pushing the page sideways. */
 .setup-home { container: setup / inline-size; }
 @container setup (max-width: 560px) { .setup-row { grid-template-columns: minmax(0, 1fr); } }
@@ -1213,9 +1171,6 @@ button.job-head-fit:focus-visible { outline: 2px solid var(--accent); outline-of
 .left-out ul { margin: var(--space-1) 0 0; padding-left: var(--space-4); list-style: none; }
 .left-out-items { display: grid; gap: 2px; overflow-wrap: anywhere; }
 /* Short page header and Jobs views in the sidebar (U79, #156). */
-.page-head-compact { align-items: center; gap: var(--space-3); margin-bottom: var(--card-gap); }
-.page-head-compact h1 { font-size: var(--fs-28); }
-.page-head-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-3); min-width: 0; }
 .jobs-status-pick select { min-height: 32px; padding: 0 var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-s); color: var(--ink); background: var(--raised); font: 600 var(--fs-15) var(--font-ui); cursor: pointer; }
 .side-nav li.side-has-sub { position: relative; }
 .side-nav li.side-has-sub > button:first-child { padding-right: 36px; }
@@ -1228,22 +1183,13 @@ button.job-head-fit:focus-visible { outline: 2px solid var(--accent); outline-of
 .setup-banner-close:hover { color: var(--ink); }
 .jobs-view-menu summary { width: auto; padding: 0 var(--space-3); border: 1px solid var(--line); font-size: var(--fs-13); font-weight: 600; }
 .jobs-view-menu .jobs-sort { justify-content: space-between; }
-.page-head-compact > .btn-primary { flex: none; white-space: nowrap; }
 /* Job page header card holds the next step and the check line (U79, #157). */
 .job-head > .next-bar { flex: 1 1 100%; }
 .job-head > .next-bar { margin: 0; }
 .job-head h1 { font-size: var(--fs-22); }
 /* Today (U79, #157): short KPI tiles stacked beside the hero, one tabbed card for the lists, one-line insights. */
-.kpi-stack { display: grid; flex: 1 1 260px; gap: var(--card-gap); align-content: start; }
-.kpi-stack.is-row { display: flex; flex-wrap: wrap; }
-.kpi-stack.is-row > .bento-kpi { flex: 1 1 200px; }
-.bento-kpi { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-3); padding-block: var(--space-2); }
-.bento-kpi .bento-kpi-value { font-size: var(--fs-28); }
-.bento-kpi .btn-link { justify-self: end; font-size: var(--fs-13); white-space: nowrap; }
 .activity-chips { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-bottom: var(--space-2); }
 /* One page header (U82, #165): status line and a "?" tip instead of a help paragraph. */
-.page-head-status { color: var(--muted); font-size: var(--fs-13); }
-.page-head-action { display: flex; flex-wrap: wrap; gap: var(--space-2); flex: none; }
 .info-tip { position: relative; align-self: center; }
 .info-tip > summary { display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--line-strong); border-radius: 50%; color: var(--muted); font: 650 var(--fs-12) var(--font-ui); list-style: none; cursor: pointer; }
 .info-tip > summary::-webkit-details-marker { display: none; }
@@ -1251,7 +1197,7 @@ button.job-head-fit:focus-visible { outline: 2px solid var(--accent); outline-of
 .info-tip-body { position: absolute; left: 0; top: calc(100% + 6px); z-index: 30; width: min(360px, 80vw); padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-m); color: var(--ink); background: var(--raised); box-shadow: var(--shadow-s); font-size: var(--fs-13); line-height: 1.5; }
 .info-tip-body p { margin: 0 0 var(--space-2); }
 .info-tip-body p:last-child { margin-bottom: 0; }
-.page-head-status > * + *::before { content: "·"; margin: 0 var(--space-2); color: var(--line-strong); }
+.app-page-status > * + *::before { content: "·"; margin: 0 var(--space-2); color: var(--line-strong); }
 /* Job header menu, one PDFs control, quiet document meta (U82, #166). */
 .job-head-more summary { width: 30px; height: 30px; }
 .pdf-menu summary { width: auto; padding: 0 var(--space-3); border: 1px solid var(--line-strong); font: 600 var(--fs-13) var(--font-ui); }
@@ -1441,8 +1387,8 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .mock-prep-tabs button { padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--muted); font-size: var(--fs-13); cursor: pointer; }
 .mock-prep-tabs button[aria-selected="true"] { background: var(--brass-tint); color: var(--ink); font-weight: 600; }
 /* Prep panels inside the mock's prep card sit flat, divided by a rule, not as cards in a card (#320). */
-.mock-prep .ivd-panel.overview-panel { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
-.mock-prep .ivd-panel.overview-panel + .ivd-panel { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--line); border-radius: 0; }
+.mock-prep .ivd-panel.panel { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.mock-prep .ivd-panel.panel + .ivd-panel { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--line); border-radius: 0; }
 .mock-prep .ivd-panel h2 { font: 650 var(--fs-13) var(--font-ui); }
 .mock-delete { font-size: var(--fs-12); color: var(--muted); }
 /* Mock review v2 (#264): verdict and scores in colour, one card per answer, coloured edges for worked / improve / didn't say. */
@@ -1482,10 +1428,8 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .icard-toggle .mock-score { margin-left: auto; }
 .icard-actions { display: flex; gap: var(--space-3); flex-wrap: wrap; }
 /* Interviews home (#270): one card per interview process, its next round, mock scores, and one next action. */
-.process-cards { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
-.process-card { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--card-pad); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); }
-.process-card.is-closed { opacity: 0.75; }
-.process-main { flex: 1; display: grid; grid-template-columns: minmax(180px, 1.4fr) minmax(140px, 1fr) auto auto; align-items: center; gap: var(--space-3); border: 0; background: none; text-align: left; cursor: pointer; color: inherit; font: inherit; padding: 0; }
+.process-row.is-closed { opacity: 0.75; }
+.process-main { flex: 1; display: grid; grid-template-columns: minmax(180px, 1.4fr) minmax(140px, 1fr) auto auto; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border: 0; background: none; text-align: left; cursor: pointer; color: inherit; font: inherit; }
 .process-title, .process-round { display: grid; }
 .process-title span, .process-round span { color: var(--muted); font-size: var(--fs-13); }
 .process-mock { display: flex; gap: var(--space-2); align-items: center; font-size: var(--fs-12); }
@@ -1669,10 +1613,6 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 /* Overview page (#490). */
 .ov-page { display: grid; gap: var(--card-gap); }
 .ov-needs { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); padding: var(--space-2) var(--space-3); border-left: 3px solid var(--brass); border-radius: var(--radius-m); background: var(--raised); font-size: var(--fs-13); }
-.ov-kpi { gap: 2px; }
-.ov-kpi-value { margin: 0; font: 600 var(--fs-28)/1.1 var(--font-display); color: var(--ink); }
-.ov-kpi-label { margin: 0; color: var(--ink); font-size: var(--fs-13); }
-.ov-kpi-sub { margin: 0; color: var(--muted); font-size: var(--fs-12); }
 .ov-chart { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-2); align-items: end; }
 .ov-chart-col { display: grid; gap: var(--space-1); justify-items: center; }
 .ov-chart-bars { display: flex; align-items: flex-end; gap: 3px; height: 120px; width: 100%; justify-content: center; }
@@ -1689,7 +1629,7 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .ov-quota li { display: grid; grid-template-columns: minmax(0, 1fr) 90px auto; align-items: center; gap: var(--space-2); }
 .ov-meter { height: 6px; border-radius: 3px; background: var(--sunken); overflow: hidden; }
 .ov-meter > span { display: block; height: 100%; background: var(--accent); }
-@container bento (max-width: 640px) { .ov-agy { grid-template-columns: 1fr; } }
+@container app-page (max-width: 640px) { .ov-agy { grid-template-columns: 1fr; } }
 
 /* The posting drawn from its reading (#501). */
 .posting-section h3 { margin: var(--space-5) 0 var(--space-2); font-size: var(--fs-15); }
@@ -1780,7 +1720,7 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .job-progress li.is-done .job-progress-label { color: var(--leaf); }
 .job-progress li.is-later .job-progress-label { color: var(--muted); }
 .job-progress-note { color: var(--muted); font-size: var(--fs-12); }
-@media (max-width: 760px) { .job-progress { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container app-page (max-width: 760px) { .job-progress { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* The job page's More menu (#550, U199): one tab, a menu of the pages you look up, each with what it holds. */
 .tab-more { position: relative; }
@@ -1798,3 +1738,128 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .checks-fit { padding-top: var(--space-4); border-top: 1px solid var(--line); }
 .checks-fit > h2 { margin: 0 0 var(--space-3); }
 .workspace-tabs .tab-more.is-active > summary { color: var(--ink); border-bottom-color: var(--ink); }
+
+/* templates start (#551, U202): the page frame and the pieces every page is built from (src/renderer/Templates.tsx).
+   Pages only place these; they don't restyle them. */
+/* The job page is the detail page frame: it answers the same width queries as AppPage. */
+.job-page { container: app-page / inline-size; }
+.app-page { container: app-page / inline-size; display: flex; flex-direction: column; min-width: 0; min-height: 100%; }
+.app-page-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding-bottom: var(--space-3); }
+.app-page-head h1 { margin: 0; font-size: var(--fs-22); }
+.app-page-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); margin-left: auto; }
+.app-page-status { color: var(--muted); font-size: var(--fs-13); }
+.app-page-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding-bottom: var(--space-3); border-bottom: 1px solid var(--line); }
+.app-page-body { position: relative; display: flex; flex: 1; gap: 0; min-width: 0; min-height: 0; }
+.app-page-main { flex: 1; min-width: 0; }
+.app-page-toolbar + .app-page-body > .app-page-main { padding-top: var(--space-3); }
+.app-page.has-aside .app-page-main { padding-right: var(--space-4); }
+.view-switch { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: var(--radius-s); background: var(--sunken); }
+.view-switch > button, .view-switch-group > button { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 var(--space-3); border: 0; border-radius: 4px; color: var(--muted); background: none; font: 500 var(--fs-13) var(--font-ui); cursor: pointer; }
+.view-switch button span { color: var(--muted); font-weight: 400; }
+.view-switch > button[aria-pressed="true"], .view-switch-group > button[aria-pressed="true"] { color: var(--ink); background: var(--raised); box-shadow: 0 0 0 1px var(--line); font-weight: 600; }
+.view-switch > button:hover:not([aria-pressed="true"]), .view-switch-group > button:hover:not([aria-pressed="true"]) { color: var(--ink); }
+.view-switch-group { position: relative; display: inline-flex; }
+.view-switch-caret { margin-left: 2px; font-size: var(--fs-12); }
+.view-switch .view-switch-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; min-width: 200px; }
+.group-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: var(--space-2); padding: 6px var(--space-4); border-bottom: 1px solid var(--line); background: var(--sunken); color: var(--muted); font: 600 var(--fs-13) var(--font-ui); }
+.group-head .group-count { font-weight: 400; }
+.group-head .group-action { margin-left: auto; }
+.panel { display: grid; align-content: start; gap: var(--space-2); min-width: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); overflow-wrap: anywhere; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.panel-head h2, .panel > h2 { margin: 0; color: var(--muted); font: 600 var(--fs-13) var(--font-ui); letter-spacing: 0; }
+.panel h3 { margin: var(--space-2) 0 0; color: var(--muted); font: 600 var(--fs-13) var(--font-ui); }
+.property-list { display: grid; gap: 0; margin: 0; }
+.property-row { display: grid; grid-template-columns: minmax(96px, 34%) minmax(0, 1fr); gap: var(--space-3); padding: 5px 0; font-size: var(--fs-13); }
+.property-row dt { color: var(--muted); }
+.property-row dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.fact-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: var(--space-2) 0 0; padding: 0; list-style: none; }
+.fact-chips > * { padding: 1px var(--space-2); border-radius: var(--radius-pill); background: var(--sunken); color: var(--muted); font-size: var(--fs-12); white-space: nowrap; }
+.stat { display: grid; gap: 2px; padding: var(--space-3) var(--space-4); text-align: left; font: inherit; color: var(--ink); }
+.stat.is-button { cursor: pointer; }
+.stat.is-button:hover { border-color: var(--line-strong); }
+.stat-label, .stat-note { color: var(--muted); font-size: var(--fs-13); }
+.stat-value { font: 650 var(--fs-28)/1.1 var(--font-ui); }
+.settings-row { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); }
+.settings-row:last-child { border-bottom: 0; }
+.settings-row-text { display: grid; gap: 1px; min-width: 0; }
+.settings-row-text strong, .settings-row-text label { font-weight: 600; }
+.settings-row-text span { color: var(--muted); font-size: var(--fs-13); }
+.settings-row-control { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; flex: none; }
+.section-nav { display: grid; align-content: start; gap: 1px; width: var(--nav-w); flex: none; }
+.section-nav button { display: block; width: 100%; min-height: 30px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-s); color: var(--muted); background: none; font: 500 var(--fs-13) var(--font-ui); text-align: left; cursor: pointer; }
+.section-nav button:hover { background: var(--hover); color: var(--ink); }
+.section-nav button[aria-current="page"] { color: var(--ink); background: var(--raised); box-shadow: 0 0 0 1px var(--line); font-weight: 600; }
+.section-nav-group { margin: var(--space-3) 0 var(--space-1); padding: 0 var(--space-3); color: var(--muted); font: 600 var(--fs-12) var(--font-ui); }
+.detail-columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-items: start; }
+.detail-columns.has-rail { grid-template-columns: minmax(0, 1fr) var(--rail-w); }
+.detail-rail { display: grid; gap: var(--space-3); position: sticky; top: 0; }
+.peek-panel { position: sticky; top: calc(var(--space-4) * -1); align-self: flex-start; flex: none; width: var(--peek-w); max-height: calc(100vh - 140px); overflow: auto; margin-top: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); }
+.peek-close { position: absolute; top: var(--space-2); right: var(--space-2); }
+.peek-section { padding: var(--space-4); border-bottom: 1px solid var(--line); }
+.peek-section:last-child { border-bottom: 0; }
+.peek-section h3 { margin: 0 0 var(--space-2); color: var(--muted); font: 600 var(--fs-13) var(--font-ui); }
+.peek-title { margin: 0 0 var(--space-1); padding-right: var(--space-5); font-size: var(--fs-18); }
+.peek-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+.company-mark { display: inline-grid; flex: none; place-items: center; width: 22px; height: 22px; border-radius: 5px; color: var(--on-accent); font: 700 var(--fs-12)/1 var(--font-ui); }
+.company-mark.is-l { width: 40px; height: 40px; border-radius: 9px; font-size: var(--fs-18); }
+.company-mark.tone-0 { background: var(--mark-0); } .company-mark.tone-1 { background: var(--mark-1); } .company-mark.tone-2 { background: var(--mark-2); }
+.company-mark.tone-3 { background: var(--mark-3); } .company-mark.tone-4 { background: var(--mark-4); } .company-mark.tone-5 { background: var(--mark-5); }
+.panel-grid { display: grid; gap: var(--space-3); margin-bottom: var(--space-3); }
+.panel-grid.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.panel-grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.panel { margin: 0 0 var(--space-3); }
+.panel-grid > .panel, .detail-rail > .panel, .overview-col > .panel, .panel .panel, .peek-panel .panel { margin: 0; }
+.panel > :first-child { margin-top: 0; }
+.panel > :last-child { margin-bottom: 0; }
+.panel > p { max-width: var(--measure); }
+.row-list { margin: 0 0 var(--space-3); padding: 0; list-style: none; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); overflow: clip; }
+.list-row { display: flex; align-items: center; gap: var(--space-3); min-height: 44px; padding: 0 var(--space-4); border-bottom: 1px solid var(--line); }
+.list-row:last-child { border-bottom: 0; }
+.list-row:hover { background: var(--hover); }
+@container app-page (max-width: 900px) { .panel-grid.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container app-page (max-width: 640px) { .panel-grid.cols-4, .panel-grid.cols-2 { grid-template-columns: minmax(0, 1fr); } }
+/* Short of room, the peek floats over the list instead of squeezing it, and the list drops its optional columns. */
+@container app-page (max-width: 1080px) {
+  .app-page.has-aside .app-page-main { padding-right: 0; }
+  .peek-panel { position: absolute; z-index: 20; top: 0; right: 0; box-shadow: var(--shadow); }
+}
+@container app-page (max-width: 980px) { .detail-columns.has-rail { grid-template-columns: minmax(0, 1fr); } }
+/* Jobs list (#551, mock A): a header row, sticky status groups, one row per job. Role and Company are their own
+   columns; the same grid for the header and every row comes from JobsHome's jobGrid. */
+.job-list { border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); overflow: clip; }
+.job-list-head, .job-row { display: grid; grid-template-columns: var(--job-grid); align-items: center; gap: var(--space-3); padding: 0 var(--space-4); }
+.job-list-head { min-height: 32px; border-bottom: 1px solid var(--line); color: var(--muted); font: 600 var(--fs-12) var(--font-ui); }
+.job-row { min-height: 40px; border-bottom: 1px solid var(--line); cursor: default; }
+.job-row:last-child { border-bottom: 0; }
+.job-row:hover { background: var(--hover); }
+.job-row.is-peeked, .job-row.is-selected { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.job-row:focus-visible { outline: 2px solid var(--brass); outline-offset: -2px; }
+.job-row > * { min-width: 0; }
+.peek-fit { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-2); }
+.peek-musts { display: grid; gap: var(--space-1); margin: 0 0 var(--space-3); padding: 0; list-style: none; font-size: var(--fs-13); }
+.peek-musts li { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: var(--space-2); }
+.peek-must-state { font-weight: 600; }
+.peek-musts .is-met .peek-must-state { color: var(--leaf); }
+.peek-musts .is-learnable .peek-must-state { color: var(--brass); }
+.peek-musts .is-blocker .peek-must-state { color: var(--risk); }
+.job-row-role { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.job-row-company { display: flex; align-items: center; gap: var(--space-2); }
+.job-row-company > span:last-child, .job-row-muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.job-row-muted { color: var(--muted); font-size: var(--fs-13); }
+.job-row .jobs-row-actions { display: flex; justify-content: flex-end; gap: 2px; }
+.toolbar-spacer { flex: 1; }
+.jobs-board-more { justify-self: start; font-size: var(--fs-13); }
+@container app-page (max-width: 820px) {
+  .job-list-head, .job-row { grid-template-columns: var(--job-grid-narrow); }
+  .job-col-wide { display: none; }
+}
+@container app-page (max-width: 520px) {
+  .job-list-head, .job-row { grid-template-columns: var(--job-grid-tiny); }
+  .job-col-mid { display: none; }
+}
+.app-page-toolbar .workspace-search { flex: 0 1 300px; min-height: 30px; padding: 0 var(--space-2); }
+.app-page-toolbar .workspace-search input { min-height: 28px; padding: 0; font-size: var(--fs-13); }
+.app-page-toolbar .workspace-search span { font-size: var(--fs-15); }
+.job-row .tracker-select select { min-height: 26px; padding-block: 1px; font-size: var(--fs-12); }
+.group-head { background: color-mix(in srgb, var(--sunken) 60%, var(--raised)); }
+/* templates end */

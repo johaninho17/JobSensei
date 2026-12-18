@@ -14,7 +14,7 @@ describe("Interviews home", () => {
     expect(home).not.toMatch(/label: "Learnings"/);
   });
   it("shows each process's next round, mock scores, and one next action", () => {
-    for (const text of ["process-card", "Prepare first round", "Mock interview", '"Debrief"', "mockScores"]) expect(home).toContain(text);
+    for (const text of ["process-row", "Prepare first round", "Mock interview", '"Debrief"', "mockScores"]) expect(home).toContain(text);
   });
   it("counts current interviews without prep as processes", () => {
     expect(home).toContain('effectiveStatus(job) === "interviewing" && !isArchived(job)');

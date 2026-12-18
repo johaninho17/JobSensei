@@ -12,8 +12,7 @@ import { AgyConversations } from "./AgyConversations";
 import { Section } from "./Section";
 import { AgyModels } from "./AgyModels";
 import { AgyBehaviorSettings } from "./AgyBehaviorSettings";
-import { SubTabs, SubTabPanel } from "./SubTabs";
-import { PageHead } from "./BentoPrimitives";
+import { AppPage, ViewSwitch } from "./Templates";
 import { readSaved, writeSaved } from "./ui-state";
 
 type AgyTab = "actions" | "activity" | "behavior" | "conversations" | "memory" | "how";
@@ -30,11 +29,8 @@ export function AgyView({ context, saved, onSaveBehavior, busyLabel, onRun: runI
   // "Open an earlier conversation" is this page's own tab; everything else runs through the app (#110).
   const onRun = (action: AgyAction) => { if (action.run.kind === "app" && action.run.call === "open-conversations") selectTab("conversations"); else runInApp(action); };
   const selectTab = (next: AgyTab) => { setTab(next); writeSaved("sensei-agy-tab", next); };
-  return <section className="agy-home">
-    <PageHead title="Agy" tip="Everything Agy can do for you, in one place: actions you can send, what it did, how it behaves, your conversations, and what it remembers. Actions run in the Agy panel unless the row says Background or In the app; open a row to see exactly what it sends." />
-    <SubTabs<AgyTab> idPrefix="agy" label="Agy sections" value={tab} tabs={TABS}
-      onChange={selectTab} />
-    <SubTabPanel idPrefix="agy" value={tab}>
+  return <AppPage className="agy-home" title="Agy" tip="Everything Agy can do for you, in one place: actions you can send, what it did, how it behaves, your conversations, and what it remembers. Actions run in the Agy panel unless the row says Background or In the app; open a row to see exactly what it sends."
+    views={<ViewSwitch<AgyTab> label="Agy sections" value={tab} views={TABS} onChange={selectTab} />}>
       {tab === "actions" && <>
         {busyLabel && <p className="agy-busy" role="status">Agy is working on {busyLabel}. A request sent now waits its turn or asks before interrupting.</p>}
         {AGY_ACTION_GROUPS.map((group) => {
@@ -58,8 +54,7 @@ export function AgyView({ context, saved, onSaveBehavior, busyLabel, onRun: runI
       {tab === "memory" && <AgyMemory />}
       {tab === "conversations" && <AgyConversations onOpened={onShowAgy} />}
       {tab === "how" && <DocArticle text={howAgy} label="How it works sections" />}
-    </SubTabPanel>
-  </section>;
+  </AppPage>;
 }
 
 const RESULT_LABEL: Record<AgyActivity["result"], string> = { running: "Running", passed: "Done", warnings: "Done, with things to check", failed: "Failed" };

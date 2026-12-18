@@ -90,7 +90,8 @@ describe("recordings are read and filed with no click (#558)", () => {
     // The sweep the app runs on start, on add, and on a change in debrief/: no click.
     await reader.sweep();
     await new Promise((resolve) => setTimeout(resolve, 30));
-    expect(reader.queue.state(RECORDING)).toBe("queued");
+    // Waiting: queued, or claimed while the queue looks again whether the draft is still running.
+    expect(["queued", "reviewing"]).toContain(reader.queue.state(RECORDING));
     expect(prompts).toEqual([]);
     // Nothing is written during a draft (the scan's own ledger aside, which records only what files exist).
     const during = await snapshot(root);

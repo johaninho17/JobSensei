@@ -109,9 +109,9 @@ try {
     queue: async () => { await page.getByRole("button", { name: /Add (to queue|\d+ jobs to the queue)/ }).click(); await settle(800); },
     "open-job": async (which) => {
       await sidebar("Jobs");
-      const rows = page.locator(".jobs-table tbody tr, .job-card");
+      const rows = page.locator(".job-row, .job-card");
       const target = /^\d+$/.test(which) ? rows.nth(Number(which) - 1) : rows.filter({ hasText: which }).first();
-      await target.click(); await settle(800);
+      await target.dblclick({ position: { x: 24, y: 12 } }); await settle(800);
     },
     tab: async (name) => {
       const direct = page.getByRole("tab", { name, exact: true });
@@ -119,10 +119,12 @@ try {
       // A tab with a count beside its name ("Interview 1", "Files 11").
       const counted = page.getByRole("tab", { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\d+$`) });
       if (await counted.count()) { await counted.first().click(); await settle(); return; }
-      await page.locator("#job-tab-application").click(); await settle(300);
-      await page.getByRole("menuitem", { name, exact: true }).first().click(); await settle(800);
+      // Pages you look up sit in the job page's More menu (#550, U199).
+      await page.locator("#job-tab-more").click(); await settle(300);
+      await page.locator(".tab-more-item").filter({ has: page.locator("strong", { hasText: new RegExp(`^${name}`) }) }).first().click(); await settle(800);
     },
-    click: async (name) => { await page.getByRole("button", { name }).or(page.getByRole("link", { name })).or(page.getByRole("tab", { name })).first().click(); await settle(); },
+    // A button, link, tab, or a row of an open menu (view switch groups use menuitemradio, #551).
+    click: async (name) => { await page.getByRole("button", { name }).or(page.getByRole("link", { name })).or(page.getByRole("tab", { name })).or(page.getByRole("menuitemradio", { name })).first().click(); await settle(); },
     fill: async (text) => { const words = text.split(" "); const file = words.pop(); await page.getByLabel(words.join(" ")).first().fill(await readFile(resolve(file), "utf8")); await settle(300); },
     read: async (selector) => { const text = await page.locator(selector || "main, .app-main, body").first().innerText(); console.log(text.replace(/\n{3,}/g, "\n\n").slice(0, 3000).replace(/^/gm, "  | ")); },
     // Menus (#531): open a <details> menu by its summary's label or text, press a key, click a point, list what is open.

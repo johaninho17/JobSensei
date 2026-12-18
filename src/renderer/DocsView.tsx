@@ -7,7 +7,7 @@ import howAgy from "../../docs/app/how-agy-uses-it.md?raw";
 import agyCommands from "../../docs/app/agy-commands.md?raw";
 import troubleshooting from "../../docs/app/troubleshooting.md?raw";
 import { DocArticle } from "./DocArticle";
-import { PageHead } from "./BentoPrimitives";
+import { AppPage } from "./Templates";
 import { readSaved, writeSaved } from "./ui-state";
 
 const PAGES = [
@@ -26,9 +26,8 @@ const remembered = (): DocsPage => {
 export function DocsView() {
   const [tab, setTab] = useState<DocsPage>(remembered);
   const page = PAGES.find((candidate) => candidate.id === tab)!;
-  return <section className="docs-home">
-    <PageHead title="Docs" tip="How to get the best from JobSensei, and how Agy uses what you give it." />
+  return <AppPage className="docs-home" title="Docs" tip="How to get the best from JobSensei, and how Agy uses what you give it.">
     <DocArticle<DocsPage> key={tab} text={page.text} label="Docs pages" pages={PAGES} current={tab}
       onPage={(next) => { setTab(next); writeSaved("sensei-docs-tab", next); }} />
-  </section>;
+  </AppPage>;
 }

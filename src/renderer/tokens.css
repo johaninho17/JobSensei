@@ -31,9 +31,10 @@
   --shadow-s: 0 1px 2px rgba(0, 0, 0, .14);
   /* Bento cards on Today only (U77, #125): a soft lift, a light top edge, and a nested surface one step off --raised. */
   --raised-nested: #2a312d;
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 18px rgba(0, 0, 0, .24);
-  --shadow-card-hover: 0 2px 4px rgba(0, 0, 0, .34), 0 12px 28px rgba(0, 0, 0, .3);
-  --specular-edge: inset 0 1px 0 rgba(255, 255, 255, .06);
+  /* Flat panels (#551): cards are a hairline border on --raised, no lift. Kept as tokens so one place can bring depth back. */
+  --shadow-card: 0 0 #0000;
+  --shadow-card-hover: 0 0 #0000;
+  --specular-edge: 0 0 #0000;
 
   /* The terminal stays dark in both themes. */
   --term-bg: #0e1913;
@@ -53,6 +54,8 @@
   /* Type scale: 1.25 ratio on a 15px base. */
   --fs-12: 12px;
   --fs-13: 13px;
+  /* Body size (#551): the approved mocks read at 14px; 15px stays for reading text in documents. */
+  --fs-14: 14px;
   --fs-15: 15px;
   --fs-18: 18px;
   --fs-22: 22px;
@@ -68,8 +71,19 @@
   --space-7: 48px;
   /* Density (U79): every card and page gap reads these, so the whole app tightens in one place. */
   --card-pad: var(--space-4);
-  --card-pad-x: 20px;
+  --card-pad-x: var(--space-4);
   --card-gap: var(--space-3);
+
+  /* Company marks (#551): six muted hues so rows scan by company; the name is always written beside it. */
+  --mark-0: #3a6ea5;
+  --mark-1: #7a4fa0;
+  --mark-2: #b0603a;
+  --mark-3: #2f7d63;
+  --mark-4: #8a6d1c;
+  --mark-5: #a23b5b;
+  --peek-w: 380px;
+  --rail-w: 340px;
+  --nav-w: 220px;
 
   --radius-s: 6px;
   --radius-m: 10px;
@@ -93,12 +107,9 @@
   --shadow: 0 1px 2px rgba(21, 39, 30, .08), 0 8px 24px rgba(21, 39, 30, .08);
   --shadow-s: 0 1px 2px rgba(21, 39, 30, .1);
   --raised-nested: #f2f4f1;
-  --shadow-card: 0 1px 2px rgba(21, 39, 30, .05), 0 2px 8px rgba(21, 39, 30, .04);
-  --shadow-card-hover: 0 2px 4px rgba(21, 39, 30, .08), 0 10px 24px rgba(21, 39, 30, .11);
-  --specular-edge: inset 0 1px 0 rgba(255, 255, 255, .9);
 }
 
-:root { color: var(--ink); background: var(--canvas); font-family: var(--font-ui); font-size: var(--fs-15); line-height: 1.5; font-synthesis: none; -webkit-font-smoothing: antialiased; }
+:root { color: var(--ink); background: var(--canvas); font-family: var(--font-ui); font-size: var(--fs-14); line-height: 1.45; font-synthesis: none; -webkit-font-smoothing: antialiased; }
 body { background: var(--canvas); }
 :focus-visible { outline: none; box-shadow: var(--focus); }
 @media (prefers-reduced-motion: reduce) {
@@ -107,7 +118,7 @@ body { background: var(--canvas); }
 
 /* Base type (#541): one sans, weight 600, a short scale. Labels are sentence case, never all caps. */
 h1, h2, h3 { font-family: var(--font-display); font-weight: 600; letter-spacing: -.01em; line-height: 1.25; text-wrap: balance; }
-h1 { font-size: var(--fs-28); }
+h1 { font-size: var(--fs-22); }
 h2 { font-size: var(--fs-18); }
 h3 { font-size: var(--fs-15); }
 p, li { text-wrap: pretty; }

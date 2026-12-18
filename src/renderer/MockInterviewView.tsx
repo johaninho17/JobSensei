@@ -7,11 +7,10 @@ import type { JobFolderSummary } from "../shared/schemas";
 import { GENERAL_JOB_ID, MOCK_MODEL, type MockSession, type MockTurn } from "../shared/mock-interview";
 import { answerScore, weakQuestions, type MockReview } from "../shared/mock-review";
 import { LiveCall, MicSource, RecordedSource } from "./mock/live-call";
-import { PageHead } from "./BentoPrimitives";
+import { AppPage, ViewSwitch } from "./Templates";
 import { askConfirm } from "./confirm";
 import { markdownHtml, sanitizeHtml } from "./markdown";
 import { PrepFocus, PrepPanels, QuestionList, ResearchPanels } from "./InterviewDocs";
-import { SubTabPanel, SubTabs } from "./SubTabs";
 import { flag, useUiState } from "./ui-state";
 
 const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason)).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
@@ -151,14 +150,12 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
   }
 
   const shownMocks = fixed ? mocks.filter((mock) => mock.session.jobId === fixed.jobId && (!fixed.roundId || mock.session.roundId === fixed.roundId)) : mocks;
-  return <section className={`${fixed ? "mock-embedded" : "jobs-home"} mock-page${prepOpen ? " has-prep" : ""}`}>
-    {!fixed && <PageHead title="Mock interview" />}
-    {!fixed && <SubTabs<"practice" | "general"> idPrefix="mockhome" label="Mock interview" value={tab} onChange={setTab} tabs={[{ id: "practice", label: "Practice" }, { id: "general", label: "Get better" }]} />}
-    {!fixed && tab === "general" && phase === "setup" ? <SubTabPanel idPrefix="mockhome" value="general">
+  const body = <>
+    {!fixed && tab === "general" && phase === "setup" ? <div className="mock-general">
       <GetBetterView />
-    </SubTabPanel> : <>
+    </div> : <>
     {prepOpen && jobId && !general && roundId && <MockPrepPanel jobId={jobId} roundId={roundId} onClose={() => setPrepOpen(false)} />}
-    {phase === "setup" || phase === "saving" ? <section className="context-block mock-setup" aria-label="Start a mock interview">
+    {phase === "setup" || phase === "saving" ? <section className="panel mock-setup" aria-label="Start a mock interview">
       {!jobs.length && fixed ? <p className="muted">Jobs you are interviewing for appear here.</p> : <>
         {!(fixed?.roundId) && <div className="mock-pickers">
           {!fixed && <label className="search-field"><span>Job</span><select value={jobId} onChange={(event) => { pickedGeneral.current = event.target.value === GENERAL_JOB_ID; setJobId(event.target.value); }}>
@@ -183,7 +180,7 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
       </>}
       {problem && <p className="inline-error" role="alert">{problem}</p>}
     </section>
-    : <section className="context-block mock-live" aria-label="Mock interview in progress">
+    : <section className="panel mock-live" aria-label="Mock interview in progress">
       <div className="mock-live-head">
         <strong>{[general ? role || "General" : job?.company, round?.label].filter(Boolean).join(" · ")}</strong>
         {phase === "live" && <span className="mock-mic" role="status" aria-live="polite"><span className="mock-mic-bar" aria-hidden="true"><span style={{ transform: `scaleX(${muted ? 0 : Math.max(0.04, level)})` }} /></span>{muted ? "Muted" : level > 0.08 ? "Hearing you" : "Listening…"}</span>}
@@ -198,7 +195,7 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
         {draft && <p className="mock-turn is-candidate is-draft"><span>You</span>{draft}</p>}
       </div>}
     </section>}
-    {shownMocks.length > 0 && <section className="context-block mock-history" aria-labelledby="mock-history-title">
+    {shownMocks.length > 0 && <section className="panel mock-history" aria-labelledby="mock-history-title">
       <h2 id="mock-history-title">Past mocks</h2>
       {scored.length > 1 && <p className="mock-trend" aria-label="Your scores for this job, oldest first">{scored.map((value, index) => <span key={index} className={`mock-score ${scoreClass(value)}`}>{value.toFixed(1)}</span>)}</p>}
       <ul>{shownMocks.map(({ file, session }) => <li key={file}>
@@ -211,7 +208,11 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
       </li>)}</ul>
     </section>}
     </>}
-  </section>;
+  </>;
+  const classes = `mock-page${prepOpen ? " has-prep" : ""}`;
+  return fixed ? <section className={`mock-embedded ${classes}`}>{body}</section>
+    : <AppPage className={classes} title="Mock interview"
+      views={<ViewSwitch<"practice" | "general"> label="Mock interview" value={tab} onChange={setTab} views={[{ id: "practice", label: "Practice" }, { id: "general", label: "Get better" }]} />}>{body}</AppPage>;
 }
 
 /** A one-question mock: ask it, push once if the answer is vague, then close. */

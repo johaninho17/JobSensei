@@ -10,7 +10,7 @@ import { RecruiterSettingsDialog } from "./RecruiterSettings";
 import { PostingsView } from "./Postings";
 import { ReportsView } from "./Reports";
 import { daysAgo, reportText, shortlistText, type Proposal, type ReportRow } from "../shared/recruiter-insight";
-import { PageHead } from "./BentoPrimitives";
+import { AppPage } from "./Templates";
 import { leaveRequest, OPEN_JOB_REQUEST, readSaved, useUiState } from "./ui-state";
 import { DropArea } from "./DropArea";
 
@@ -110,8 +110,7 @@ function CandidatesHome({ state }: { state: CandidatesState }) {
     {view === "postings" && <section className="candidates-page"><PostingsView activeId={null} onToast={(text) => setToast(text)} />{toast && <p className="muted" role="status">{toast}</p>}</section>}
     {view === "reports" && <section className="candidates-page"><ReportsView initial={state} /></section>}
     {view === "pipeline" && <section className="candidates-page"><PipelineView activeId={null} onOpenJob={openJob} onOpenCandidate={open} onToast={(text) => setToast(text)} />{toast && <p className="muted" role="status">{toast}</p>}</section>}
-    {view === "candidates" && <section className="candidates-page">
-      <PageHead title="Candidates" titleId="candidates-title" status={listed.length ? `${listed.length} candidate${listed.length === 1 ? "" : "s"}` : "No candidates yet"} tip="Open a candidate to add jobs and review tailored resumes." action={<button className="btn-primary" onClick={() => setAdding(true)}>Add candidate</button>} />
+    {view === "candidates" && <AppPage className="candidates-page" title="Candidates" titleId="candidates-title" status={listed.length ? `${listed.length} candidate${listed.length === 1 ? "" : "s"}` : "No candidates yet"} tip="Open a candidate to add jobs and review tailored resumes." actions={<button className="btn-primary" onClick={() => setAdding(true)}>Add candidate</button>}>
       {error && <p className="inline-error" role="alert">{error}</p>}
       <table className="pipeline-table candidates-table">
         <thead><tr><th scope="col">Candidate</th><th scope="col">Status</th><th scope="col">Resume</th><th scope="col">Jobs</th><th scope="col">To approve</th><th scope="col">Ready to send</th><th scope="col">This week</th><th scope="col">Responses</th><th scope="col">Waiting</th><th scope="col">Last opened</th></tr></thead>
@@ -132,7 +131,7 @@ function CandidatesHome({ state }: { state: CandidatesState }) {
         </tbody>
       </table>
       {archived.length > 0 && <ArchivedList candidates={archived} />}
-    </section>}
+    </AppPage>}
     {adding && <div className="search-overlay" role="presentation" onKeyDown={(event) => { if (event.key === "Escape") setAdding(false); }}>
       <div className="company-dialog intake-dialog" role="dialog" aria-modal="true" aria-labelledby="intake-home-title"><h2 id="intake-home-title">Add a candidate</h2><AddCandidateForm autoFocus onCancel={() => setAdding(false)} /></div>
     </div>}
@@ -224,7 +223,7 @@ export function RecruiterNotes({ name, onSaved }: { name: string | null; onSaved
     try { const path = await window.sensei.candidates.saveNotes(notes); setSaved(notes); onSaved(path); } catch (caught) { setError(message(caught)); } finally { setBusy(false); }
   }
   const who = name ?? "the candidate";
-  return <section className="context-block recruiter-notes" aria-labelledby="recruiter-notes-title">
+  return <section className="panel recruiter-notes" aria-labelledby="recruiter-notes-title">
     <h2 id="recruiter-notes-title">Recruiter notes</h2>
     <p>What you learned asking {who} questions: tools they use, work they did, results they told you about. Agy uses every line as evidence for {who}'s resume, as written, and never adds to it. One fact per line works best; name the employer when it belongs to one job.</p>
     {notes === null && !error ? <p className="muted">Loading…</p> : <>

@@ -8,13 +8,12 @@ import { effectiveStatus } from "../shared/tracker";
 import { STAGE_LABELS, type Learnings } from "../shared/learnings";
 import type { OverviewLayout } from "../shared/overview";
 import { type JobAction } from "./job-actions";
-import { SubTabPanel, SubTabs } from "./SubTabs";
 import { Section } from "./Section";
 import { useUiState } from "./ui-state";
 import { openRoundView } from "./InterviewView";
 import { interviewIsPast, nextInterviewStep } from "../shared/interview-progress";
 import { TrackerPill, displayJobName, messageOf, plural } from "./app-shared";
-import { PageHead } from "./BentoPrimitives";
+import { AppPage, ViewSwitch } from "./Templates";
 import { isArchived } from "../shared/tracker";
 import type { MockReview } from "../shared/mock-review";
 import { reviewTrend, type TrendInput } from "../shared/review-trend";
@@ -66,11 +65,11 @@ export function InterviewsHome({ jobs, allJobs, onSendPrompt, onOpen, onOpenFile
     return { label: "Open prep", run: open("questions") };
   };
   const renderRows = (list: typeof rows) => <>
-    {list.length > 0 && <ul className="process-cards">{list.map(({ job, overview, round }) => {
+    {list.length > 0 && <ul className="row-list process-list">{list.map(({ job, overview, round }) => {
       const scores = mockScores[job.id] ?? [];
       const latest = scores.at(-1);
       const action = nextAction(job, round);
-      return <li key={job.id} className={`process-card ${interviewIsPast(job) ? "is-closed" : ""}`}>
+      return <li key={job.id} className={`list-row process-row ${interviewIsPast(job) ? "is-closed" : ""}`}>
         <button className="process-main" onClick={() => onOpen(job.id, round?.id)}>
           <span className="process-title"><strong>{job.company ?? displayJobName(job.name)}</strong><span>{job.title ?? "Role not recorded"}</span></span>
           <span className="process-round"><strong>{round?.label ?? "No rounds yet"}</strong><span>{round ? (round.scheduledDate ?? (round.status === "prep_ready" ? "Prep ready" : round.status.replace("_", " "))) : "Prepare the first one"}</span></span>
@@ -82,25 +81,20 @@ export function InterviewsHome({ jobs, allJobs, onSendPrompt, onOpen, onOpenFile
     })}</ul>}
     {!list.length && <p className="doc-inline-empty">Nothing here.</p>}
   </>;
-  return <section className="jobs-home">
-    <PageHead title="Interviews" status={rows.filter((row) => !closed(row.job)).length ? `${rows.filter((row) => !closed(row.job)).length} in progress` : null} tip="One card per interview process: its next round, your mock scores, and the next thing to do." />
+  const current = rows.filter((row) => !closed(row.job)).length;
+  return <AppPage className="interviews-home" title="Interviews" tip="One row per interview process: its next round, your mock scores, and the next thing to do."
+    views={<ViewSwitch<InterviewsView> label="Interviews" value={view} onChange={setView}
+      views={[{ id: "active", label: "Current", count: current }, { id: "past", label: "Past", count: rows.length - current }, { id: "better", label: "Get better" }, { id: "learned", label: "Recordings" }]} />}>
     <ContentNotice onOpenRecordings={view === "learned" ? undefined : () => setView("learned")} />
-    <SubTabs<InterviewsView>
-      idPrefix="ivhome"
-      label="Interviews"
-      value={view}
-      onChange={setView}
-      tabs={[{ id: "active", label: "Current", count: rows.filter((row) => !closed(row.job)).length }, { id: "past", label: "Past", count: rows.filter((row) => closed(row.job)).length }, { id: "better", label: "Get better" }, { id: "learned", label: "Recordings" }]}
-    />
-    <SubTabPanel idPrefix="ivhome" value={view}>
+    <div className="interviews-body">
       {view === "active" && renderRows(rows.filter((row) => !closed(row.job)))}
       {view === "past" && renderRows(rows.filter((row) => closed(row.job)))}
       {view === "better" && <GetBetterView />}
       {view === "learned" && <div className="learned">
         <YourContent jobs={allJobs} onOpenFile={onOpenFile} />
       </div>}
-    </SubTabPanel>
-  </section>;
+    </div>
+  </AppPage>;
 }
 
 const VERDICT_LABEL: Record<string, string> = { "likely-pass": "Likely pass", borderline: "Borderline", "not-yet": "Not yet" };
@@ -200,12 +194,12 @@ function YourContent({ jobs, onOpenFile }: { jobs: JobFolderSummary[]; onOpenFil
   const working = Object.values(reviews).filter((entry) => entry.state === "queued" || entry.state === "reviewing" || entry.state === "none").length;
   const why = (recording: RecordingInfo) => recording.state === "skipped" ? "Skipped" : recording.words < SHORT_RECORDING_WORDS ? `Too short to read (${recording.words} words)` : null;
   return <div className="your-content">
-    <section className="iv-section">
+    <section className="panel">
       <h3>Add a recording</h3>
       <RecordingAdder jobs={jobs} onAdded={(text) => { setMessage(text); void load(); }} />
       {message && <p role="status" className="export-note">{message}</p>}
     </section>
-    <section className="iv-section">
+    <section className="panel">
       <h3>Recordings{recordings.length ? <span className="muted"> {recordings.length}</span> : null}</h3>
       {working > 0 && <p className="muted" role="status">Reading {plural(working, "recording")}, one at a time.</p>}
       {recordings.length ? <ul className="recording-list">{recordings.map((recording) => <li key={recording.path}>

@@ -2,14 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { LogisticsForm, PrivateNamesField, StoryFieldsForm, VoiceFileField } from "./ProfileFields";
 import { type CandidateProfile, type WorkspaceSummary, type InterviewLogistics } from "../shared/schemas";
 import { type Readiness, type ReadinessItem } from "../shared/readiness";
-import { SubTabPanel, SubTabs } from "./SubTabs";
 import { PrivacyDialog } from "./Privacy";
 import { Section } from "./Section";
 import { WorkspaceFolders } from "./WorkspaceFolders";
 import { logisticsUpdate, parseNames, readLogistics, readStoryFields, storyUpdate, type StoryFields } from "../shared/profile-fields";
 import { messageOf } from "./app-shared";
 import { DocInline } from "./JobWorkspace";
-import { PageHead } from "./BentoPrimitives";
+import { AppPage, ViewSwitch } from "./Templates";
 import { useUiState } from "./ui-state";
 import { DropArea } from "./DropArea";
 
@@ -275,17 +274,18 @@ export function SetupHome({ readiness, profile, onProfileSaved, onRefresh, onAct
     </span>
     {editing === item.action && <div className="setup-row-editor"><SetupEditor action={item.action} profile={profile} onSaved={(next) => { onProfileSaved(next); onRefresh(); }} onClose={() => setEditing(null)} /></div>}
   </li>;
-  return <section className="setup-home">
-    {/* Embedded in Profile this is a one-line status, not a second page header (U82). */}
-    {(() => { const status = <>{FEATURES.candidates ? (readiness.ready ? "Ready for jobs." : "Add the base resume to start tailoring.") : readiness.ready ? "Ready. The recommended steps make drafts and prep better." : "Finish the required steps so JobSensei can send jobs to Agy."} <button className="btn-link" onClick={onRefresh}>Check again</button></>;
-      return embedded || FEATURES.candidates ? <p className="setup-status">{status}</p> : <PageHead title="Setup" status={status} />; })()}
+  const status = <>{FEATURES.candidates ? (readiness.ready ? "Ready for jobs." : "Add the base resume to start tailoring.") : readiness.ready ? "Ready. The recommended steps make drafts and prep better." : "Finish the required steps so JobSensei can send jobs to Agy."} <button className="btn-link" onClick={onRefresh}>Check again</button></>;
+  const body = <>
     {(["required", "recommended"] as const).map((level) => { const items = readiness.items.filter((item) => item.level === level); const done = items.filter((item) => item.state === "done").length; return <Section key={level} id={`setup-${level}`} title={level === "required" ? "Required" : "Recommended"} count={`${done} of ${items.length}`} defaultOpen={done < items.length}>
       {/* To-dos first, one line each; done steps fold into one line (#240). */}
       {items.some((item) => item.state !== "done") && <ol className="setup-list">{items.filter((item) => item.state !== "done").map(row)}</ol>}
       {done > 0 && <details className="setup-done-group"><summary>{done} done</summary><ol className="setup-list">{items.filter((item) => item.state === "done").map(row)}</ol></details>}
     </Section>; })}
     <WorkspaceFolders onToast={onToast} onChanged={onRefresh} />
-  </section>;
+  </>;
+  // Embedded in Profile this is a one-line status, not a second page header (U82).
+  return embedded || FEATURES.candidates ? <section className="setup-home"><p className="setup-status">{status}</p>{body}</section>
+    : <AppPage className="setup-home" title="Setup" status={status}>{body}</AppPage>;
 }
 
 type ContextView = "setup" | "sources" | "notes" | "resumes" | "jobs" | "stories";
@@ -313,24 +313,19 @@ export function ContextAdder({ onAdd, onReveal }: { onAdd: (kind: "structured" |
 export function ContextHome({ notice, setup, sources, notes, resumes, jobFiles, startView, onOpen }: { notice: React.ReactNode; /** Setup as the Profile page's first tab (U78: Setup and Career context are one page). */ setup?: React.ReactNode; /** A tab to switch to when another page asks (Setup in the sidebar). */ startView?: "setup" | null; sources: React.ReactNode; notes: React.ReactNode; resumes: React.ReactNode; jobFiles: React.ReactNode; onOpen: (path: string) => void }) {
   const [view, setView] = useUiState<ContextView>("profile:view", startView === "setup" && setup ? "setup" : "sources");
   useEffect(() => { if (startView === "setup" && setup) setView(startView); }, [startView, setup !== undefined]);
-  return <section className="jobs-home context-home">
-    <PageHead title={setup ? "Profile" : "Career context"} tip={FEATURES.candidates ? "The candidate's resume, files, and your notes: what Agy may use when tailoring. Files are only read, never changed." : setup ? "Your setup and the sources Agy treats as facts about you. Source files are only read, never changed." : "The sources Agy treats as facts about you. Source files are only read, never changed."} />
-    {notice}
-    <SubTabs<ContextView>
-      idPrefix="ctx"
+  return <AppPage className="context-home" title={setup ? "Profile" : "Career context"} tip={FEATURES.candidates ? "The candidate's resume, files, and your notes: what Agy may use when tailoring. Files are only read, never changed." : setup ? "Your setup and the sources Agy treats as facts about you. Source files are only read, never changed." : "The sources Agy treats as facts about you. Source files are only read, never changed."}
+    views={<ViewSwitch<ContextView>
       label="Career context sections"
       value={view}
       onChange={setView}
-      // Setup · Career files ▾ · Interview ▾ (#239).
-      tabs={[...(setup ? [{ id: "setup" as const, label: "Setup" }] : []), { id: "sources", label: "Sources", group: "Career files" }, ...(notes ? [{ id: "notes" as const, label: "Recruiter notes", group: "Career files" }] : []), { id: "resumes", label: "Resumes", group: "Career files" }, { id: "jobs", label: "Job files", group: "Career files" }, ...(FEATURES.interviewProfile ? [{ id: "stories" as const, label: "Story bank", group: "Interview" }] : [])]}
-    />
-    <SubTabPanel idPrefix="ctx" value={view}>
+      views={[...(setup ? [{ id: "setup" as const, label: "Setup" }] : []), { id: "sources" as const, label: "Sources", group: "Career files" }, ...(notes ? [{ id: "notes" as const, label: "Recruiter notes", group: "Career files" }] : []), { id: "resumes" as const, label: "Resumes", group: "Career files" }, { id: "jobs" as const, label: "Job files", group: "Career files" }, ...(FEATURES.interviewProfile ? [{ id: "stories" as const, label: "Story bank", group: "Interview" }] : [])]}
+    />}>
+    {notice}
       {view === "setup" && setup}
       {view === "sources" && sources}
       {view === "notes" && notes}
       {view === "resumes" && resumes}
       {view === "jobs" && jobFiles}
       {FEATURES.interviewProfile && view === "stories" && <DocInline path="profile/story_bank.md" label="story bank (it is made on your first interview prep)" />}
-    </SubTabPanel>
-  </section>;
+  </AppPage>;
 }
