@@ -1,6 +1,7 @@
 // Job Search page: search settings, Run now, and the inbox of found postings ranked by quick fit.
 // Agy only finds links; the app opened, saved, and rated every posting shown here (electron/job-search.ts).
-import { FitRing, InfoTip, PageHead } from "./BentoPrimitives";
+import { FitRing, InfoTip } from "./BentoPrimitives";
+import { AppPage, GroupHead, ViewSwitch } from "./Templates";
 import { askConfirm } from "./confirm";
 import { focusLocation, locationLine, workModeOf } from "../shared/posting-fields";
 import { normalPayText } from "../shared/pay";
@@ -8,7 +9,6 @@ import { useEffect, useMemo, useState } from "react";
 import {
   DEFAULT_JOB_SEARCH_SETTINGS, SEARCH_BOARDS, SEARCH_LEVELS, SKIPPED_BOARDS, WORK_SETUPS, DEFAULT_RANKING, QUIET_DAYS, effectiveFit, rankInbox, searchProgressText, shortDay, type RankingWeights,
   type InboxItem, type JobSearchSettings, type JobSearchState, type ScheduleInfo, type SearchRun, type SearchStatus, type WatchedSuggestion, areasFor, quietCompanies, repeatsAgyFailure, searchLooksFor } from "../shared/job-search";
-import { SubTabs } from "./SubTabs";
 import { oneOf, useUiState } from "./ui-state";
 import { Section } from "./Section";
 import { draftFound, foundError, foundRowId, saveFound } from "./found-actions";
@@ -230,31 +230,32 @@ export function JobSearchView({ ranking = DEFAULT_RANKING, status, focusId, onQu
   }
 
   const visibleNew = live.filter((item) => item.status === "new").map((item) => item.id);
-  return <section className="jobs-home job-search">
-    <PageHead title="Job Search"
-      status={<>{running ? <strong role="status">{searchProgressText(status)} You can leave this page.</strong>
-        : lastRun && lastRun.status !== "running" ? <span title={runSummary(lastRun, state?.runs)}>{`Last ${lastRun.source === "watched" ? "check" : "search"} ${new Date(lastRun.startedAt).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}: ${lastRun.status === "failed" ? "didn't finish" : `${lastRun.added} new`}`}</span> : null}
-        {settings && <ScheduleStatus settings={settings} onTurnOn={() => void turnOnSchedule()} />}</>}
-      tip={<><p>Agy searches the job boards with your settings; the app opens every link, drops closed and old postings, and rates each one against your files.</p><p>A search uses one Agy run; checking watched companies and rating postings use none.</p></>}
-      action={<>
-        {(settings?.watched.length ?? 0) > 0 && <button className="btn-quiet" disabled={running || !settings?.titles.length} onClick={() => void runNow("watched")}>Check watched companies</button>}
-        <button className="btn-primary" disabled={running || !settings?.titles.length} title={settings?.titles.length ? undefined : "Add at least one job title in Search settings"} onClick={() => void runNow("search")}>{running ? "Searching…" : "Run now"}</button>
-      </>} />
-    {error && <p className="inline-error" role="alert">{error}</p>}
-    <SubTabs idPrefix="job-search" label="Job Search" value={tab} onChange={setTab} tabs={[
-      // Two dropdown tabs (#239): the found jobs, and the search itself.
+  return <AppPage className="job-search" title="Job Search"
+    views={<ViewSwitch<Tab> label="Job Search" value={tab} onChange={setTab} views={[
+      // Two grouped segments (#239): the found jobs, and the search itself.
       { id: "matches", label: "Matches", count: newCount || null, group: "Matches" },
       { id: "drafting", label: "Sent for drafts", count: drafting.length || null, group: "Matches" },
       { id: "saved", label: "Saved", count: savedItems.length || null, group: "Matches" },
       { id: "dismissed", label: "Dismissed", count: dismissedItems.length || null, group: "Matches" },
       { id: "settings", label: "Search settings", group: "Search" },
       { id: "runs", label: "Runs", count: state?.runs.length || null, group: "Search" },
-    ]} actions={tab === "dismissed" && dismissedItems.length > 0 ? <button className="btn-quiet" disabled={busy} onClick={() => void removeAllDismissed()}>Remove all</button> : tab === "matches" && live.length > 0 ? <>
+    ]} />}
+    status={<>{running ? <strong role="status">{searchProgressText(status)} You can leave this page.</strong>
+      : lastRun && lastRun.status !== "running" ? <span title={runSummary(lastRun, state?.runs)}>{`Last ${lastRun.source === "watched" ? "check" : "search"} ${new Date(lastRun.startedAt).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}: ${lastRun.status === "failed" ? "didn't finish" : `${lastRun.added} new`}`}</span> : null}
+      {settings && <ScheduleStatus settings={settings} onTurnOn={() => void turnOnSchedule()} />}</>}
+    tip={<><p>Agy searches the job boards with your settings; the app opens every link, drops closed and old postings, and rates each one against your files.</p><p>A search uses one Agy run; checking watched companies and rating postings use none.</p></>}
+    actions={<>
+      {(settings?.watched.length ?? 0) > 0 && <button className="btn-quiet" disabled={running || !settings?.titles.length} onClick={() => void runNow("watched")}>Check watched companies</button>}
+      <button className="btn-primary" disabled={running || !settings?.titles.length} title={settings?.titles.length ? undefined : "Add at least one job title in Search settings"} onClick={() => void runNow("search")}>{running ? "Searching…" : "Run now"}</button>
+    </>}
+    toolbar={tab === "dismissed" && dismissedItems.length > 0 ? <><span className="toolbar-spacer" /><button className="btn-quiet" disabled={busy} onClick={() => void removeAllDismissed()}>Remove all</button></> : tab === "matches" && live.length > 0 ? <>
       <label className="muted find-sort">Sort <select value={sort} onChange={(event) => setSort(event.target.value as Sort)}><option value="fit">Fit</option><option value="newest">Newest</option><option value="company">Company</option></select></label>
+      <span className="toolbar-spacer" />
       <button className="btn-quiet" onClick={() => { setSelecting(!selecting); setSelected(new Set()); }}>{selecting ? "Done" : "Select"}</button>
-    </> : null} />
+    </> : undefined}>
+    {error && <p className="inline-error" role="alert">{error}</p>}
 
-    {tab === "matches" && <div role="tabpanel" aria-labelledby="job-search-tab-matches">
+    {tab === "matches" && <div>
       {selecting && <div className="select-bar" role="toolbar" aria-label="Selected matches">
         <strong aria-live="polite">{selected.size ? `${plural(selected.size, "job")} selected` : "Click jobs to select them"}</strong>
         <button className="btn-link" onClick={() => setSelected(new Set(visibleNew))}>Select all {visibleNew.length} new</button>
@@ -274,20 +275,22 @@ export function JobSearchView({ ranking = DEFAULT_RANKING, status, focusId, onQu
             <button className="btn-link" onClick={() => setTab("settings")}>Edit search</button></>
           : <>No search set up yet. <button className="btn-quiet" onClick={() => setTab("settings")}>Add job titles</button></>}
         </p> : <>
-        <section className="jobs-group" aria-labelledby="find-above"><h2 id="find-above">At or above your bar ({bar.toFixed(1)}) <span>{above.length}</span> <InfoTip label="About fit scores">Quick fit is the app's own check of your resume and checked work records against the posting's requirements (no quota). Scores marked Agy are its light rating of the requirements against a short card of your roles, skills, and story. The full rating runs when you draft an application.</InfoTip></h2>
-          {above.length ? <ul className="find-list">{above.map(renderItem)}</ul> : <p className="muted">Nothing above your bar in this search.</p>}</section>
-        {below.length > 0 && <details className="jobs-group"><summary><h2>Below your bar <span>{below.length}</span></h2></summary>
-          <ul className="find-list">{below.map(renderItem)}</ul></details>}
+        <div className="row-list">
+          <GroupHead label={`At or above your bar (${bar.toFixed(1)})`} count={above.length} action={<InfoTip label="About fit scores">Quick fit is the app's own check of your resume and checked work records against the posting's requirements (no quota). Scores marked Agy are its light rating of the requirements against a short card of your roles, skills, and story. The full rating runs when you draft an application.</InfoTip>} />
+          {above.length ? <ul className="find-list">{above.map(renderItem)}</ul> : <p className="list-row muted">Nothing above your bar in this search.</p>}
+          {below.length > 0 && <details className="find-below"><summary><GroupHead label="Below your bar" count={below.length} /></summary>
+            <ul className="find-list">{below.map(renderItem)}</ul></details>}
+        </div>
       </>}
     </div>}
 
-    {(tab === "drafting" || tab === "saved" || tab === "dismissed") && <div role="tabpanel" aria-labelledby={`job-search-tab-${tab}`}>
-      {(() => { const list = tab === "drafting" ? drafting : tab === "saved" ? savedItems : dismissedItems; return list.length ? <ul className="find-list">{list.map(renderItem)}</ul> : <p className="muted">Nothing here yet.</p>; })()}
+    {(tab === "drafting" || tab === "saved" || tab === "dismissed") && <div>
+      {(() => { const list = tab === "drafting" ? drafting : tab === "saved" ? savedItems : dismissedItems; return list.length ? <ul className="find-list row-list">{list.map(renderItem)}</ul> : <p className="empty-line">Nothing here yet.</p>; })()}
     </div>}
 
     {tab === "settings" && settings && <SearchSettingsForm settings={settings} items={state?.items ?? []} onSaved={(next) => { setSettings(next); onToast("Search settings saved."); }} />}
 
-    {tab === "runs" && <div role="tabpanel" aria-labelledby="job-search-tab-runs">
+    {tab === "runs" && <div>
       {!state?.runs.length ? <p className="muted">No searches yet.</p> : <ul className="find-runs">
         {[...state.runs].reverse().map((run) => <li key={run.id}>
           <strong>{new Date(run.startedAt).toLocaleString()}</strong>{run.scheduled && " · scheduled"}{run.status === "running" && " · running"}
@@ -296,7 +299,7 @@ export function JobSearchView({ ranking = DEFAULT_RANKING, status, focusId, onQu
         </li>)}
       </ul>}
     </div>}
-  </section>;
+  </AppPage>;
 }
 
 const listText = (values: string[]) => values.join(", ");

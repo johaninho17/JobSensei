@@ -228,13 +228,13 @@ export function InterviewView({ job, overview, loading, initialRoundId, standalo
 
     <SubTabPanel idPrefix="iv" value={view}>
       {view === "prep" && <div className="iv-prep">
-        {keyPoints.length > 0 && <section className="iv-section">
+        {keyPoints.length > 0 && <section className="panel">
           <h3>3 things to get across</h3>
           <ol className="iv-keystrip">{keyPoints.map((point) => { const { text, ids } = splitIds(point); return <li key={point} title={ids.join(", ") || undefined}>{text.replace(/[*_`]/g, "")}</li>; })}</ol>
         </section>}
-        {reminders.length > 0 && <section className="iv-section"><h3>Before you start</h3><ul className="iv-reminders">{reminders.map((item) => <li key={item}>{item.replace(/[*_`]/g, "")}</li>)}</ul></section>}
-        {data.prep ? <PrepPanels prep={data.prep} /> : otherPrep.map((section) => <section key={section.title} className="iv-section"><h3>{section.title}</h3><div className="iv-markdown" dangerouslySetInnerHTML={{ __html: markdownHtml(section.body, [], { readable: true }) }} /></section>)}
-        <section className="iv-section"><h3>Ready for this round</h3><ul className="iv-checklist">{checklist.map(([label, done]) => <li key={label} className={done ? "is-done" : ""}><span aria-hidden="true">{done ? "✓" : "○"}</span>{label}<span className="sr-only">{done ? " (done)" : " (not yet)"}</span></li>)}</ul></section>
+        {reminders.length > 0 && <section className="panel"><h3>Before you start</h3><ul className="iv-reminders">{reminders.map((item) => <li key={item}>{item.replace(/[*_`]/g, "")}</li>)}</ul></section>}
+        {data.prep ? <PrepPanels prep={data.prep} /> : otherPrep.map((section) => <section key={section.title} className="panel"><h3>{section.title}</h3><div className="iv-markdown" dangerouslySetInnerHTML={{ __html: markdownHtml(section.body, [], { readable: true }) }} /></section>)}
+        <section className="panel"><h3>Ready for this round</h3><ul className="iv-checklist">{checklist.map(([label, done]) => <li key={label} className={done ? "is-done" : ""}><span aria-hidden="true">{done ? "✓" : "○"}</span>{label}<span className="sr-only">{done ? " (done)" : " (not yet)"}</span></li>)}</ul></section>
       </div>}
 
       {view === "research" && !data.research && data.researchProblems.length > 0 && <div className="iv-pending iv-check-failed" role="status" title={data.researchProblems.join("\n")}>
@@ -243,7 +243,7 @@ export function InterviewView({ job, overview, loading, initialRoundId, standalo
       </div>}
       {view === "research" && (data.research ? <ResearchPanels jobId={job.id} research={data.research} /> : files.research ? <section className="iv-research" aria-label="Company research">
       {researchSections.length > 1 && <nav className="iv-research-index" aria-label="Research sections"><ol>{researchSections.map((section, index) => <li key={section.title}><a href={`#iv-research-${index}`} onClick={(event) => { event.preventDefault(); document.getElementById(`iv-research-${index}`)?.scrollIntoView({ block: "start" }); }}>{section.title}</a></li>)}</ol></nav>}
-      <div className="iv-research-body">{researchSections.map((section, index) => <section key={section.title} id={`iv-research-${index}`} className="iv-section"><h3>{section.title}</h3><div className="iv-markdown" dangerouslySetInnerHTML={{ __html: markdownHtml(section.body, [], { readable: true }) }} /></section>)}</div>
+      <div className="iv-research-body">{researchSections.map((section, index) => <section key={section.title} id={`iv-research-${index}`} className="panel"><h3>{section.title}</h3><div className="iv-markdown" dangerouslySetInnerHTML={{ __html: markdownHtml(section.body, [], { readable: true }) }} /></section>)}</div>
       </section> : data.researchProblems.length ? null : <p className="iv-empty">No company research yet. Use Update research to ask Agy for it.</p>)}
 
       {pendingDocs.map((key) => <div key={key} className="iv-pending" role="status">
@@ -416,7 +416,7 @@ export function JobDebriefs({ job, round, onOpenFile }: { job: JobFolderSummary;
   const roundWords = round ? ROUND_WORDS.find(([roundPattern]) => roundPattern.test(`${round.id} ${round.label}`))?.[1] ?? null : null;
   const thisRound = (path: string) => Boolean(roundWords?.test(path.split("/").pop() ?? ""));
   const sorted = [...paths].sort((a, b) => Number(thisRound(b)) - Number(thisRound(a)) || b.localeCompare(a));
-  return <section className="iv-section job-debriefs" aria-labelledby={`debriefs-${job.id}`}>
+  return <section className="panel job-debriefs" aria-labelledby={`debriefs-${job.id}`}>
     <h3 id={`debriefs-${job.id}`}>Debriefs for this job</h3>
     <ul>{sorted.map((path) => <li key={path}><span className="job-debrief-name"><button className="btn-link" onClick={() => onOpenFile(path)}>{path.split("/").pop()}</button>{thisRound(path) && <span className="doc-state">This round</span>}</span><DebriefReviewBlock path={path} entry={reviews[path]} /></li>)}</ul>
   </section>;

@@ -12,7 +12,7 @@ export function SavedAnswers({ onToast }: { onToast: (message: string) => void }
     setBank(await window.sensei.answerBank.remove(id));
     onToast("Saved answer removed.");
   }
-  return <section className="context-block saved-answers" aria-labelledby="saved-answers-title">
+  return <section className="panel saved-answers" aria-labelledby="saved-answers-title">
     <h2 id="saved-answers-title">Saved answers</h2>
     <ul className="pq-list">{bank.answers.map((saved) => <li key={saved.id} className="pq-item saved-answer">
       <details>

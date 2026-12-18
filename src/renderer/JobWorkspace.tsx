@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatElapsed } from "../shared/duration";
 import { FitRing } from "./BentoPrimitives";
+import { CompanyMark, DetailColumns, Panel, PropertyList } from "./Templates";
 import { jobSettingsScore, settingsScoreLabel } from "../shared/agy-behavior";
 import { DEFAULT_PDF_TEXT_SIZE, INTERVIEW_ROUNDS, OUTCOME_RESULTS, TRACKER_STATUSES, type InterviewEvent, type InterviewRoundKind, type JobOutcome, type JobTrackerUpdate, type TrackerStatus, type ApplicationStatus, type ApplicationValidationReport, type FilePreview, type FileTreeNode, type InterviewOverview, type JobFolderSummary, type PdfTextSize, type QuestionsState, type FramingLine, type ApplicationQuestion, type QuestionAnswer } from "../shared/schemas";
 import { factExample, factLabel, isBlankFact } from "../shared/profile-answers";
@@ -20,7 +21,7 @@ import { readSession, useUiState, writeSession } from "./ui-state";
 import { ReviewPanel } from "./Review";
 import type { BulletChange, ResumeChanges } from "../shared/resume-changes";
 import { TagEditor } from "./JobOrganize";
-import { type JobWorkspaceTab, TrackerPill, displayJobName, fileNodes, findNode, formatJobDate, formatRelativeDate, messageOf, plural, toast } from "./app-shared";
+import { type JobWorkspaceTab, FitBadge, TrackerPill, displayJobName, fileNodes, findNode, formatJobDate, formatRelativeDate, messageOf, plural, toast } from "./app-shared";
 import { DocumentView, PdfChip, PdfTextSizeSelect, documentsChanged, pdfsCreated, saveDocumentPdf, usePdfFreshness } from "./Documents";
 import { askConfirm } from "./confirm";
 import { CATEGORY_LABELS, CLASSIFICATION_LABELS, type EvaluationView } from "../shared/evaluation";
@@ -35,7 +36,7 @@ function TrackerPanel({ job, onUpdate }: { job: JobFolderSummary; onUpdate: (upd
   const applied = effectiveAppliedAt(job);
   const tagCount = tracker?.tags.length ?? 0;
   const summary = [applied ? `Applied ${formatJobDate(applied)}` : "No applied date", tagCount ? plural(tagCount, "tag") : null, tracker?.notes?.trim() ? "Notes" : null].filter(Boolean).join(" · ");
-  return <section className="overview-panel tracker-panel">
+  return <section className="panel tracker-panel">
     <details className="tracker-fold">
       <summary><h2>Tracking</h2><span className="muted">{summary}</span></summary>
       <div className="tracker-dates">
@@ -132,6 +133,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
         {/* Breadcrumb, title, and the one primary action on the title's line (#225; Attune reference). */}
         <nav className="job-head-crumbs" aria-label="Breadcrumb">{onOpenJobs ? <button className="btn-link" onClick={onOpenJobs}>Jobs</button> : <span>Jobs</span>}<span aria-hidden="true">/</span><span className="job-head-company">{job.company ?? displayJobName(job.name)}</span></nav>
         <div className="job-head-title">
+          <CompanyMark name={job.company ?? displayJobName(job.name)} size="l" />
           <h1>{job.title ?? "Role not recorded"}</h1>
             {/* The next step is a split button at the right of the title line: the page's one primary action (#221, #225). */}
             {next && trackerStatus !== "rejected" && trackerStatus !== "withdrawn" && <span className="next-split job-head-action" role="group" aria-label="Next step">
@@ -192,7 +194,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
           <RolePanel job={job} />
         </div>
         <div className="overview-col">
-          <section className="overview-panel">
+          <section className="panel">
             <h2>Fit</h2>
             {job.rating === null ? <p className="muted">Not rated yet. Ask Agy to evaluate this job.</p> : <>
               {/* The score itself is the header's fit ring (U79); this card explains it. */}
@@ -204,7 +206,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
             </>}
           </section>
           {/* Shown once there are rounds; the Interview tab has the empty state (#223). */}
-          {FEATURES.interviews && (interviewLoading || rounds.length > 0) && <section className="overview-panel">
+          {FEATURES.interviews && (interviewLoading || rounds.length > 0) && <section className="panel">
             <h2>Interviews</h2>
             {interviewLoading ? <p className="muted">Reading rounds…</p> : rounds.length ? <ol className="round-list">{rounds.map((round) => <li key={round.id}><button className="btn-link" onClick={() => navigateRound(round.id)}>{round.label}</button><span className={`round-state is-${round.status}`}>{round.scheduledDate ?? round.status.replace("_", " ")}</span></li>)}</ol> : <p className="muted">No rounds yet.</p>}
           </section>}
@@ -218,7 +220,20 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
         {view === "resume" && (comparing && resumeChanges ? <ChangesView changes={resumeChanges} base="resume" /> : <DocAlone><FramingLines jobId={job.id} artifact="resume" onReverted={() => setDocVersion((value) => value + 1)} /><DocInline key={docVersion} path={resumeMarkdown?.relativePath ?? null} label="resume" /></DocAlone>)}
         {view === "letter" && (letterSkipped ? <p className="muted doc-skipped">No cover letter: {letterSkipped}</p> : comparing && letterChanges ? <ChangesView changes={letterChanges} base="cover letter" /> : <DocAlone><FramingLines jobId={job.id} artifact="cover-letter" onReverted={() => undefined} /><DocInline path={coverLetterMarkdown?.relativePath ?? null} label="cover letter" /></DocAlone>)}
         {FEATURES.applicationQuestions && view === "questions" && <QuestionsPanel jobId={job.id} />}
-        {view === "posting" && <PostingView path={jobDescription?.relativePath ?? null} />}
+        {/* The posting with the facts rail beside it (#551, mock C): fit and must-haves while you read. */}
+        {view === "posting" && <DetailColumns main={<PostingView path={jobDescription?.relativePath ?? null} />} rail={<>
+          <Panel title="Fit" action={job.rating !== null && (status?.evaluation || evaluation) ? <button className="btn-link" onClick={() => openAppView("evaluation")}>Open</button> : undefined}>
+            {job.rating === null ? <p className="muted">Not rated yet.</p> : <p className="peek-fit"><FitBadge rating={job.rating} gate={jobSettingsScore(job.settingsScore).behavior.fit.gate} /> <span className="muted">{job.ratingConfidence ? `${job.ratingConfidence[0]!.toUpperCase()}${job.ratingConfidence.slice(1)} confidence` : "Rated"}</span></p>}
+            {job.mustHaves.length > 0 && <ul className="peek-musts">{job.mustHaves.map((item) => <li key={item.requirement} className={`is-${item.status}`}><span className="peek-must-state">{item.status === "met" ? "Met" : item.status === "learnable" ? "Learnable" : "Blocker"}</span>{item.requirement}</li>)}</ul>}
+          </Panel>
+          <Panel title="Details"><PropertyList rows={[
+            { label: "Company", value: job.company ?? displayJobName(job.name) },
+            { label: "Location", value: job.location },
+            { label: "Work setup", value: job.role?.workMode ? job.role.workMode.charAt(0).toUpperCase() + job.role.workMode.slice(1) : null },
+            { label: "Pay", value: job.role?.pay ?? null },
+            { label: "Added", value: formatJobDate(job.createdAt) },
+          ]} /></Panel>
+        </>} />}
         {/* Checks and fit (#550, U200): one page, what the last check found, then the evaluation. */}
         {view === "checks" && <div className="dashboard-stack checks-and-fit">
           <ApplicationHealth job={job} files={applicationFiles} status={status} loading={applicationLoading} onStatus={onStatus} />
@@ -453,10 +468,10 @@ function FilesTab({ jobId, files, onSelect }: { jobId: string; files: FileTreeNo
       tabs={(["application", "interview", "other"] as const).map((id) => ({ id, label: id === "application" ? "Application" : id === "interview" ? "Interview" : "Other", count: files.filter((file) => group(file) === id).length }))}
     />
     <SubTabPanel idPrefix="files" value={view}>
-      <section className="context-block"><ArtifactTable files={shown} onSelect={setOpenPath} empty="No files in this group." /></section>
+      <section className="panel"><ArtifactTable files={shown} onSelect={setOpenPath} empty="No files in this group." /></section>
       {/* Add files to this job (#548): they land in its files folder, listed under Other. */}
       <DropArea label="Add files to this job" onFiles={(paths) => void addFiles(paths)} onChoose={() => void addFiles()} busy={adding} types="PDF, Word, Markdown or text: notes, the offer, emails you saved" />
-      {open && <section className="context-block files-preview" aria-label="File preview">
+      {open && <section className="panel files-preview" aria-label="File preview">
         <div className="files-preview-head"><strong>{open.split("/").pop()}</strong><span><button className="btn-link" onClick={() => onSelect(open)}>Open full view</button> <button className="btn-link" onClick={() => setOpenPath(null)}>Close</button></span></div>
         <DocInline path={open} label="file" />
       </section>}
@@ -484,7 +499,7 @@ function RolePanel({ job }: { job: JobFolderSummary }) {
     ["Tools", role.tools.length ? role.tools.slice(0, 8).join(", ") : null],
     ["Posting", role.source ? <a href={role.source} title={role.source}>{role.source.replace(/^https?:\/\/(www\.)?/, "").split("/")[0]}</a> : null],
   ] as Array<[string, React.ReactNode]>).filter((entry) => Boolean(entry[1]));
-  return <section className="overview-panel role-panel">
+  return <section className="panel role-panel">
     <h2>Role</h2>
     {role.company && <p className="role-company">{role.company}</p>}
     {points.length > 0 && <ul className="role-points">{points.slice(0, 2).map((point) => <li key={point}>{point}</li>)}</ul>}
@@ -628,12 +643,12 @@ function EvaluationPanel({ jobId, view }: { jobId: string; view: EvaluationView 
   const { edits, save } = useFieldEdits(jobId);
   const lines = [["Strength", "topStrength", view.topStrength], ["Main gap", "mainGap", view.mainGap], ["Recommendation", "recommendation", view.recommendation]] as const;
   return <div className="eval">
-    <section className="overview-panel eval-head">
+    <section className="panel eval-head">
       <p className="eval-score"><strong className="tabular">{view.score.toFixed(1)}</strong><span className="muted"> / 5</span></p>
       <p className="eval-meta">{view.confidence[0]!.toUpperCase()}{view.confidence.slice(1)} confidence · {gateLine(view.gateStatus)}{view.learnablePenalty > 0 ? ` · −${view.learnablePenalty.toFixed(2)} for things to learn` : ""}</p>
       <dl className="eval-lines">{lines.map(([label, key, text]) => <div key={key}><dt>{label}</dt><dd><EditableLine label={label} fieldKey={`evaluation.${key}`} agy={text} edits={edits} onSave={save} multiline /></dd></div>)}</dl>
     </section>
-    <section className="overview-panel">
+    <section className="panel">
       <h2>Requirements</h2>
       <ul className="eval-rows">{view.requirements.map((row, index) => <li key={`${index}-${row.requirement}`}>
         <span className="eval-req">{row.requirement}</span>
@@ -641,7 +656,7 @@ function EvaluationPanel({ jobId, view }: { jobId: string; view: EvaluationView 
         <span className={`eval-chip is-${MATCH_TONE[row.classification] ?? "gap"}`} title={row.hasEvidence ? "Backed by your records" : "No record cited"}>{CLASSIFICATION_LABELS[row.classification] ?? row.classification}</span>
       </li>)}</ul>
     </section>
-    {view.mustHaves.length > 0 && <section className="overview-panel">
+    {view.mustHaves.length > 0 && <section className="panel">
       <h2>Must-haves</h2>
       <ul className="eval-rows">{view.mustHaves.map((row, index) => <li key={`${index}-${row.requirement}`}>
         <span className="eval-req">{row.requirement}{row.note && <span className="eval-note muted">{row.note}</span>}</span>

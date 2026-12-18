@@ -217,7 +217,7 @@ describe("design system (Phase 3)", () => {
     expect(app).toContain('className={`tracker-select is-${trackerStatus}`}');
     // Status views (Active by default) as sidebar sub-items and the header menu (U79); Archived splits jobs that reached interviews.
     expect(app).toMatch(/export const JOB_TABS[\s\S]*id: "active"[\s\S]*id: "archived"/);
-    expect(app).toContain('aria-label="Jobs by status"');
+    expect(app).toContain('label="Jobs by status"');
     expect(app).toContain("Reached interviews");
     expect(app).toMatch(/function JobMenu[\s\S]*TRACKER_STATUSES\.map[\s\S]*role="menuitemradio"[\s\S]*handlers\.onSetStatus\(status\)/);
     expect(app).toContain('useUiState<JobsView>("sensei-jobs-view", "list", { saved: oneOf(["list", "board"] as const) })');

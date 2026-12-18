@@ -5,7 +5,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { LibraryEntry, LibraryPosting } from "../shared/candidate-match";
 import { newQueueItem } from "../shared/job-queue";
 import { WhoIsThisFor } from "./Candidates";
-import { PageHead } from "./BentoPrimitives";
+import { AppPage } from "./Templates";
 
 const message = (caught: unknown) => (caught instanceof Error ? caught.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") : "Something went wrong.");
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
@@ -77,8 +77,7 @@ export function PostingsView({ activeId, onActive, onToast }: { activeId: string
     load();
   }
 
-  return <section className="jobs-home postings-page">
-    <PageHead title="Postings" tip="Add a posting once, then choose who it is for. Each candidate gets their own copy, tailored in their own folder." />
+  return <AppPage className="postings-page" title="Postings" tip="Add a posting once, then choose who it is for. Each candidate gets their own copy, tailored in their own folder.">
     <form className="postings-add" onSubmit={(event) => void add(event)}>
       <label htmlFor="postings-input">Job links (one per line) or a whole job description</label>
       <textarea id="postings-input" rows={3} value={input} onChange={(event) => setInput(event.target.value)} placeholder="https://jobs.example.com/…" />
@@ -106,5 +105,5 @@ export function PostingsView({ activeId, onActive, onToast }: { activeId: string
         <div className="company-dialog-actions"><button type="button" className="btn-quiet" onClick={() => { company.resolve(null); setCompany(null); }}>Skip</button><button className="btn-primary" disabled={!companyName.trim()}>Save</button></div>
       </form>
     </div>}
-  </section>;
+  </AppPage>;
 }

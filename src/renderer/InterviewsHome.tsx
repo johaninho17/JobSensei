@@ -7,14 +7,13 @@ import { effectiveStatus } from "../shared/tracker";
 import { STAGE_LABELS, type Learnings } from "../shared/learnings";
 import type { OverviewLayout } from "../shared/overview";
 import { type JobAction } from "./job-actions";
-import { SubTabPanel, SubTabs } from "./SubTabs";
 import { Section } from "./Section";
 import { useUiState } from "./ui-state";
 import { openRoundView } from "./InterviewView";
 import { TunePanel } from "./TunePanel";
 import { interviewIsPast, nextInterviewStep } from "../shared/interview-progress";
 import { TrackerPill, displayJobName, messageOf, plural } from "./app-shared";
-import { PageHead } from "./BentoPrimitives";
+import { AppPage, ViewSwitch } from "./Templates";
 import { isArchived } from "../shared/tracker";
 import type { MockReview } from "../shared/mock-review";
 import { reviewTrend, type TrendInput } from "../shared/review-trend";
@@ -66,11 +65,11 @@ export function InterviewsHome({ jobs, allJobs, unreadRecordings, onRecordingsCh
     return { label: "Open prep", run: open("questions") };
   };
   const renderRows = (list: typeof rows) => <>
-    {list.length > 0 && <ul className="process-cards">{list.map(({ job, overview, round }) => {
+    {list.length > 0 && <ul className="row-list process-list">{list.map(({ job, overview, round }) => {
       const scores = mockScores[job.id] ?? [];
       const latest = scores.at(-1);
       const action = nextAction(job, round);
-      return <li key={job.id} className={`process-card ${interviewIsPast(job) ? "is-closed" : ""}`}>
+      return <li key={job.id} className={`list-row process-row ${interviewIsPast(job) ? "is-closed" : ""}`}>
         <button className="process-main" onClick={() => onOpen(job.id, round?.id)}>
           <span className="process-title"><strong>{job.company ?? displayJobName(job.name)}</strong><span>{job.title ?? "Role not recorded"}</span></span>
           <span className="process-round"><strong>{round?.label ?? "No rounds yet"}</strong><span>{round ? (round.scheduledDate ?? (round.status === "prep_ready" ? "Prep ready" : round.status.replace("_", " "))) : "Prepare the first one"}</span></span>
@@ -82,24 +81,19 @@ export function InterviewsHome({ jobs, allJobs, unreadRecordings, onRecordingsCh
     })}</ul>}
     {!list.length && <p className="doc-inline-empty">Nothing here.</p>}
   </>;
-  return <section className="jobs-home">
-    <PageHead title="Interviews" status={rows.filter((row) => !closed(row.job)).length ? `${rows.filter((row) => !closed(row.job)).length} in progress` : null} tip="One card per interview process: its next round, your mock scores, and the next thing to do." />
+  const current = rows.filter((row) => !closed(row.job)).length;
+  return <AppPage className="interviews-home" title="Interviews" tip="One row per interview process: its next round, your mock scores, and the next thing to do."
+    views={<ViewSwitch<"active" | "past" | "learned"> label="Interviews" value={view} onChange={setView}
+      views={[{ id: "active", label: "Current", count: current }, { id: "past", label: "Past", count: rows.length - current }, { id: "learned", label: "What you've learned", count: unreadRecordings || null }]} />}>
     <ContentNotice onOpenRecordings={view === "learned" ? undefined : () => setView("learned")} />
-    <SubTabs<"active" | "past" | "learned">
-      idPrefix="ivhome"
-      label="Interviews"
-      value={view}
-      onChange={setView}
-      tabs={[{ id: "active", label: "Current", count: rows.filter((row) => !closed(row.job)).length }, { id: "past", label: "Past", count: rows.filter((row) => closed(row.job)).length }, { id: "learned", label: "What you've learned", count: unreadRecordings || null }]}
-    />
-    <SubTabPanel idPrefix="ivhome" value={view}>
+    <div className="interviews-body">
       {view === "active" && renderRows(rows.filter((row) => !closed(row.job)))}
       {view === "past" && renderRows(rows.filter((row) => closed(row.job)))}
       {view === "learned" && <div className="learned">
         <YourContent jobs={allJobs} onSendPrompt={onSendPrompt} onChanged={onRecordingsChanged} onOpenFile={onOpenFile} />
       </div>}
-    </SubTabPanel>
-  </section>;
+    </div>
+  </AppPage>;
 }
 
 const VERDICT_LABEL: Record<string, string> = { "likely-pass": "Likely pass", borderline: "Borderline", "not-yet": "Not yet" };
@@ -222,7 +216,7 @@ function YourContent({ jobs, onSendPrompt, onChanged, onOpenFile }: { jobs: JobF
   const undo = () => run(async () => { await window.sensei.content.undoUpdate(); setReview(null); setMessage("The update was undone; your content is back as it was."); }, "Couldn't undo the update.");
   const snippet = (text: string) => text.replace(/^#+\s*|^\s*[-*]\s+|^\|\s*/gm, "").replace(/\s+/g, " ").slice(0, 140);
   return <div className="your-content">
-    <section className="iv-section">
+    <section className="panel">
       <h3>Not read yet{worth.length ? <span className="muted"> {worth.length}</span> : null}</h3>
       {FEATURES.contentRefresh && <ReviewAllButton reviews={debriefReviews} />}
       {data?.pending ? <div className="onboarding-result" role="status">
@@ -254,7 +248,7 @@ function YourContent({ jobs, onSendPrompt, onChanged, onOpenFile }: { jobs: JobF
       {message && <p role="status" className="export-note">{message}</p>}
     </section>
     {!data?.pending && <TunePanel key={[...worth, ...short].map((recording) => recording.path).join("|")} area="interviews" title="Learn from new recordings" what="Agy suggests updates to your story bank, interview voice, role memory, and interview stories. You pick what to apply." onSendPrompt={onSendPrompt} onOpenFile={onOpenFile} onApplied={() => { void load(); onChanged(); }} />}
-    {review && <section className="iv-section content-review" aria-label="What the update changed">
+    {review && <section className="panel content-review" aria-label="What the update changed">
       <h3>What the update changed</h3>
       {!review.changeListFound && <p className="learn-note">Agy didn't write its change list, so anything removed or shortened will be put back.</p>}
       <p>{plural(review.added.length, "addition")} · {plural(review.upgraded.length, "upgrade")} · {plural(review.replaced.length, "replacement")}{review.lost.length ? ` · ${plural(review.lost.length, "item")} removed without a replacement (will be put back)` : ""}</p>
@@ -267,7 +261,7 @@ function YourContent({ jobs, onSendPrompt, onChanged, onOpenFile }: { jobs: JobF
       {review.lost.length > 0 && <details open><summary>Removed without a replacement (will be put back)</summary><ul>{review.lost.map(({ before }) => <li key={before.file + before.key}>{snippet(before.text)} <small className="muted">{before.file}</small></li>)}</ul></details>}
       <div className="onboarding-actions"><button className="btn-primary" disabled={busy} onClick={() => void finish()}>Save the update</button><button className="btn-quiet" disabled={busy} onClick={() => void undo()}>Undo everything</button></div>
     </section>}
-    {imported.length > 0 && <section className="iv-section">
+    {imported.length > 0 && <section className="panel">
       <details>
         <summary><h3 className="inline-heading">Imported recordings</h3> <span className="muted">{plural(imported.length, "recording")}</span></summary>
         <ul className="recording-list">{imported.slice(0, 30).map((recording) => <li key={recording.path}>
@@ -277,7 +271,7 @@ function YourContent({ jobs, onSendPrompt, onChanged, onOpenFile }: { jobs: JobF
         </li>)}</ul>
       </details>
     </section>}
-    <section className="iv-section">
+    <section className="panel">
       <h3>What Agy uses for interview prep</h3>
       <ul className="recording-list">{CONTENT_SOURCES.map((source) => <li key={source.path}>
         <span className="setup-state">{source.path.endsWith(".md") ? "File" : "Folder"}</span>

@@ -7,7 +7,7 @@ import type { RecruiterDefaults } from "../shared/candidates";
 import { instructionLines, type CandidateProfile } from "../shared/schemas";
 import { instructionProblem } from "./RecruiterSettings";
 import { SubTabPanel, SubTabs } from "./SubTabs";
-import { PageHead } from "./BentoPrimitives";
+import { AppPage } from "./Templates";
 
 export type ProfileTab = "overview" | "resume" | "files" | "resumes" | "notes" | "settings";
 
@@ -22,8 +22,7 @@ export function ProfilePage({ name, initial, overview, resume, files, resumes, n
   settings: ReactNode;
 }) {
   const [tab, setTab] = useState<ProfileTab>(initial);
-  return <section className="jobs-home candidate-profile">
-    <PageHead title={name} tip="Their resume, files, and your notes: what Agy may use when tailoring for them. Files are only read, never changed." />
+  return <AppPage className="candidate-profile" title={name} tip="Their resume, files, and your notes: what Agy may use when tailoring for them. Files are only read, never changed.">
     <SubTabs<ProfileTab>
       idPrefix="profile"
       label="Candidate profile sections"
@@ -39,12 +38,12 @@ export function ProfilePage({ name, initial, overview, resume, files, resumes, n
       {tab === "notes" && notes}
       {tab === "settings" && settings}
     </SubTabPanel>
-  </section>;
+  </AppPage>;
 }
 
 /** The base resume as written, with what JobSensei read from it and a way to replace it. */
 export function BaseResumeTab({ path, read, viewer, onReplace }: { path: string | null; read: string[]; viewer: ReactNode; onReplace: () => void }) {
-  return <section className="context-block base-resume-tab">
+  return <section className="panel base-resume-tab">
     <div className="base-resume-head">
       <h2>Base resume</h2>
       <button className="btn-quiet" onClick={onReplace}>{path ? "Replace resume" : "Choose resume"}</button>
@@ -92,7 +91,7 @@ export function CandidateSettingsTab({ profile, onSaved }: { profile: CandidateP
       toast("Saved.");
     } catch (caught) { setError(caught instanceof Error ? caught.message : "Couldn't save."); setState("ready"); }
   }
-  return <section className="context-block candidate-settings">
+  return <section className="panel candidate-settings">
     <h2>For {profile.identity.fullName || "this candidate"}</h2>
     <p className="muted">Anything left on "Your default" follows Settings → Defaults for every candidate.</p>
     <label><span>Tailor the resume summary {preview?.baseResumeHasSummary === false && <small>(their base resume has no summary, so this has no effect)</small>}</span><select value={summary} onChange={(event) => { setSummary(event.target.value as Choice); setState("ready"); }}>

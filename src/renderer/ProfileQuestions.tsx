@@ -14,7 +14,7 @@ export function ProfileQuestions({ onToast }: { onToast: (message: string) => vo
     onToast(added ? `${added} new ${added === 1 ? "question" : "questions"}.` : "Nothing more to ask right now.");
     load();
   }
-  return <section className="context-block profile-questions" aria-labelledby="profile-questions-title">
+  return <section className="panel profile-questions" aria-labelledby="profile-questions-title">
     <h2 id="profile-questions-title">Questions for you</h2>
     {view.askMore > 0 && <button className="btn-quiet btn-small pq-more" onClick={() => void askMore()}>Ask me {view.askMore} more</button>}
     {view.questions.length > 0 && <ul className="pq-list">{view.questions.map((question) => <QuestionRow key={question.id} question={question} onDone={(message) => { onToast(message); load(); }} />)}</ul>}

@@ -6,7 +6,7 @@ import { formatElapsed } from "../shared/duration";
 import { computeLearnings } from "../shared/learnings";
 import { computeOverview, overviewLayout } from "../shared/overview";
 import type { AgyUsageView, JobFolderSummary } from "../shared/schemas";
-import { BentoCard, PageHead } from "./BentoPrimitives";
+import { AppPage, Panel, PanelGrid, Stat } from "./Templates";
 import { LearningsView } from "./InterviewsHome";
 
 const pct = (value: number | null) => value === null ? "—" : `${Math.round(value * 100)}%`;
@@ -25,22 +25,20 @@ export function OverviewView({ jobs, unreadRecordings, onOpenJobs, onOpenIntervi
   const peak = Math.max(1, ...view.months.map((month) => month.applied));
   const tasks = (usage?.tasks ?? []).filter((task) => task.runs > 0).sort((a, b) => b.runs - a.runs);
 
-  return <section className="bento-page ov-page">
-    <PageHead title="Overview" status={layout.empty ? undefined : `${view.applied} applied · ${view.interviewed} reached an interview`} />
+  return <AppPage className="ov-page" title="Overview" status={layout.empty ? undefined : `${view.applied} applied · ${view.interviewed} reached an interview`}>
     {needs.length > 0 && <div className="ov-needs" role="status" aria-label="Needs you">
       {needs.map((item) => <span key={item.text} className="ov-need">{item.text} <button className="btn-link" onClick={item.go}>{item.action}</button></span>)}
     </div>}
     {/* Nothing applied yet: one line and one action, no cards of zeros (U191). The needs line already offers Jobs. */}
     {layout.empty && <p className="empty-line">Nothing applied yet.{needs.length === 0 && <button className="btn-quiet" onClick={onOpenJobs}>Go to Jobs</button>}</p>}
-    <div className="bento">
-      {!layout.empty && <>
-      <BentoCard className="ov-kpi"><p className="ov-kpi-value tabular">{view.appliedThisMonth}</p><p className="ov-kpi-label">Applied this month</p><p className="ov-kpi-sub">{view.appliedLastMonth} last month</p></BentoCard>
-      <BentoCard className="ov-kpi"><p className="ov-kpi-value tabular">{pct(view.rateRecent)}</p><p className="ov-kpi-label">Reached an interview, last 3 months</p><p className="ov-kpi-sub">{pct(view.rateEarlier)} before that</p></BentoCard>
-      <BentoCard className="ov-kpi"><p className="ov-kpi-value tabular">{view.active}</p><p className="ov-kpi-label">Live applications</p><p className="ov-kpi-sub">{view.interviewingNow} interviewing now</p></BentoCard>
-      <BentoCard className="ov-kpi"><p className="ov-kpi-value tabular">{view.interviewed}</p><p className="ov-kpi-label">Reached an interview, all time</p><p className="ov-kpi-sub">{pct(view.applied ? view.interviewed / view.applied : null)} of {view.applied}</p></BentoCard>
-
-      </>}
-      {layout.chart && <BentoCard title="Applications and interviews by month" span={2}>
+    {!layout.empty && <PanelGrid columns={4}>
+      <Stat label="Applied this month" value={view.appliedThisMonth} note={`${view.appliedLastMonth} last month`} />
+      <Stat label="Reached an interview, last 3 months" value={pct(view.rateRecent)} note={`${pct(view.rateEarlier)} before that`} />
+      <Stat label="Live applications" value={view.active} note={`${view.interviewingNow} interviewing now`} />
+      <Stat label="Reached an interview, all time" value={view.interviewed} note={`${pct(view.applied ? view.interviewed / view.applied : null)} of ${view.applied}`} />
+    </PanelGrid>}
+    {(layout.chart || layout.byFit) && <PanelGrid columns={2}>
+      {layout.chart && <Panel title="Applications and interviews by month">
         <div className="ov-chart" role="table" aria-label="Applied and reached an interview, by the month applied">
           {view.months.map((month) => <div key={month.month} className="ov-chart-col" role="row">
             <div className="ov-chart-bars" aria-hidden="true">
@@ -52,23 +50,23 @@ export function OverviewView({ jobs, unreadRecordings, onOpenJobs, onOpenIntervi
           </div>)}
         </div>
         <p className="ov-legend"><span className="ov-dot is-applied" />Applied <span className="ov-dot is-interviewed" />Reached an interview (by month applied)</p>
-      </BentoCard>}
+      </Panel>}
 
-      {layout.byFit && <BentoCard title="What reaches interviews" span={2}>
+      {layout.byFit && <Panel title="What reaches interviews">
         <table className="learn-table"><thead><tr><th>Fit</th><th>Applied</th><th>Interview</th></tr></thead>
           <tbody>{view.byFit.map((row) => <tr key={row.label}><td>{row.label}</td><td className="tabular">{row.applied}</td><td className="tabular">{row.interviewed} · {pct(row.applied ? row.interviewed / row.applied : null)}</td></tr>)}</tbody>
         </table>
-      </BentoCard>}
+      </Panel>}
+    </PanelGrid>}
 
-      {usage && <BentoCard title="Agy" span={4}>
-        <div className="ov-agy">
-          <ul className="ov-quota">{usage.limits.map((limit) => <li key={`${limit.pool}-${limit.window}`}><span>{poolLabel(limit.pool)}, {limit.window === "weekly" ? "this week" : "5 hours"}</span><span className="ov-meter" aria-hidden="true"><span style={{ width: `${Math.max(0, Math.min(100, limit.remaining))}%` }} /></span><span className="tabular">{limit.remaining}% left</span></li>)}</ul>
-          {tasks.length > 0 && <table className="learn-table"><thead><tr><th>Task</th><th>Runs</th><th>Average time</th></tr></thead>
-            <tbody>{tasks.map((task) => <tr key={task.task}><td>{TASK_DEFAULTS[task.task].label}</td><td className="tabular">{task.runs}{task.failed ? ` · ${task.failed} failed` : ""}</td><td className="tabular">{task.runs ? formatElapsed(task.seconds / task.runs) : "—"}</td></tr>)}</tbody>
-          </table>}
-        </div>
-      </BentoCard>}
-    </div>
+    {usage && <Panel title="Agy">
+      <div className="ov-agy">
+        <ul className="ov-quota">{usage.limits.map((limit) => <li key={`${limit.pool}-${limit.window}`}><span>{poolLabel(limit.pool)}, {limit.window === "weekly" ? "this week" : "5 hours"}</span><span className="ov-meter" aria-hidden="true"><span style={{ width: `${Math.max(0, Math.min(100, limit.remaining))}%` }} /></span><span className="tabular">{limit.remaining}% left</span></li>)}</ul>
+        {tasks.length > 0 && <table className="learn-table"><thead><tr><th>Task</th><th>Runs</th><th>Average time</th></tr></thead>
+          <tbody>{tasks.map((task) => <tr key={task.task}><td>{TASK_DEFAULTS[task.task].label}</td><td className="tabular">{task.runs}{task.failed ? ` · ${task.failed} failed` : ""}</td><td className="tabular">{task.runs ? formatElapsed(task.seconds / task.runs) : "—"}</td></tr>)}</tbody>
+        </table>}
+      </div>
+    </Panel>}
     {FEATURES.learnings && <LearningsView learn={learn} layout={layout} />}
-  </section>;
+  </AppPage>;
 }

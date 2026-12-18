@@ -69,7 +69,7 @@ export function TunePanel({ area, title, what, onSendPrompt, onOpenFile, onAppli
   const toggle = (id: string, on: boolean) => setChecked((current) => { const next = new Set(current); if (on) next.add(id); else next.delete(id); return next; });
 
   const changed = status?.changed ?? 0;
-  return <section className="iv-section tune-panel" aria-label={title}>
+  return <section className="panel tune-panel" aria-label={title}>
     <h3>{title}</h3>
     <p className="learn-note">{what}</p>
     {status?.waitingForAgy ? <div className="onboarding-result" role="status">
