@@ -1,6 +1,8 @@
 // Drive the built app with steps to prove a change works (#524; adapted from pstack's create-verification-skill, MIT).
-// Runs on a scratch copy of the fictional demo workspace, never on data/. Prints what each step read, then any console
-// errors; exits 1 when a step fails or the page logged an error.
+// Runs on a scratch copy of the fictional demo workspace, never on data/ or the user's real folders. With
+// JOBSENSEI_EDITION=recruiter the scratch folder is a recruiter root whose one candidate is the demo workspace (#546).
+// Prints what each step read, then any console errors; exits 1 when a step fails, the page logged an error, or the app
+// opened a folder outside the scratch dir.
 // Usage: npm run build && npm run drive -- [--out <dir>] "<step>" "<step>" ...
 // Steps:
 //   width <px>              window width (height 1000)
@@ -18,9 +20,9 @@
 //   open-menus              list the menus and popovers that are open
 //   put <path> <file>       copy a fictional fixture file into the scratch workspace at <path>
 //   shot <name>             screenshot to <out>/<name>.png
-import { cp, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { _electron } from "playwright-core";
 
@@ -31,21 +33,57 @@ if (!args.length) { console.error("Give steps, e.g. npm run drive -- \"page Jobs
 
 const root = process.cwd();
 const require = createRequire(import.meta.url);
-const scratch = await mkdtemp(join(tmpdir(), "sensei-drive-"));
+const scratch = await realpath(await mkdtemp(join(tmpdir(), "sensei-drive-")));
 const workspace = join(scratch, "workspace");
-await cp(join(root, "examples", "demo-workspace"), workspace, { recursive: true });
+const userData = join(scratch, "user-data");
+const demo = join(root, "examples", "demo-workspace");
+const { EDITION_MARKER, parseEdition } = require(join(root, "dist-electron", "src", "shared", "edition.js"));
+const edition = parseEdition(process.env.JOBSENSEI_EDITION);
+if (edition === "recruiter") await seedRecruiterRoot(workspace);
+else await cp(demo, workspace, { recursive: true });
 await mkdir(out, { recursive: true });
 const app = await _electron.launch({
   executablePath: require("electron"),
   args: [join(root, "dist-electron", "electron", "main.js")],
-  env: { ...process.env, SENSEI_WORKSPACE: workspace, SENSEI_USER_DATA: join(scratch, "user-data") },
+  env: { ...process.env, SENSEI_WORKSPACE: workspace, SENSEI_USER_DATA: userData },
 });
+// The main process says why it refused a folder; keep its output to report that when the run stops.
+const mainLog = [];
+app.process().stdout?.on("data", (chunk) => mainLog.push(String(chunk)));
+app.process().stderr?.on("data", (chunk) => mainLog.push(String(chunk)));
 
+/** A recruiter root in scratch: the roster names one fictional candidate, whose folder is the demo workspace. */
+async function seedRecruiterRoot(folder) {
+  const { CANDIDATES_DIR, RECRUITER_SETTINGS_PATH, ROSTER_PATH, candidateIdFor, recruiterSettingsSchema, rosterSchema } = require(join(root, "dist-electron", "src", "shared", "candidates.js"));
+  const id = candidateIdFor("Alex Morgan", "demo");
+  const now = new Date().toISOString();
+  await cp(demo, join(folder, CANDIDATES_DIR, id), { recursive: true });
+  const write = async (path, value) => { await mkdir(dirname(join(folder, path)), { recursive: true }); await writeFile(join(folder, path), JSON.stringify(value, null, 2)); };
+  await write(EDITION_MARKER, { edition: "recruiter", createdAt: now });
+  await write(ROSTER_PATH, rosterSchema.parse({ schemaVersion: 1, candidates: [{ id, displayName: "Alex Morgan", status: "active", createdAt: now }], updatedAt: now }));
+  await write(RECRUITER_SETTINGS_PATH, recruiterSettingsSchema.parse({ schemaVersion: 1, recruiterName: "Sam Rivera", agency: "Northwind Talent", activeCandidateId: id, updatedAt: now }));
+}
+
+/** The folder the app saved as its workspace; it must sit inside scratch, since anything else is the user's real data. */
+async function openedFolder() {
+  const saved = await readFile(join(userData, "settings.json"), "utf8").then((raw) => JSON.parse(raw).workspacePath, () => null);
+  const rel = typeof saved === "string" ? relative(scratch, resolve(saved)) : "..";
+  return { saved, inside: rel !== "" && !rel.startsWith("..") && !isAbsolute(rel), rel };
+}
+
+class FolderEscape extends Error {}
 const errors = [];
 let failed = false;
 try {
   const page = await app.firstWindow();
   await page.waitForLoadState("domcontentloaded");
+  // The app saves its workspace before it opens the window, so this is the folder it opened (#546).
+  const opened = await openedFolder();
+  if (!opened.inside) {
+    const why = mainLog.join("").split("\n").filter((line) => /folder|startup/i.test(line)).slice(0, 3).join(" | ");
+    throw new FolderEscape(`the app opened ${opened.saved ?? "no folder"}, not the scratch copy ${workspace}.${why ? ` Main process: ${why}` : ""}`);
+  }
+  console.log(`Folder: ${opened.rel} in scratch (${edition} edition)`);
   page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
   page.on("pageerror", (error) => errors.push(String(error)));
   const settle = (ms = 500) => page.waitForTimeout(ms);
@@ -116,6 +154,10 @@ try {
     if (!run) { console.log(`  unknown step "${verb}"; steps: ${Object.keys(steps).join(", ")}`); failed = true; break; }
     try { await run(rest.join(" ")); } catch (error) { console.log(`  FAILED: ${String(error?.message ?? error).split("\n")[0]}`); failed = true; break; }
   }
+} catch (error) {
+  if (!(error instanceof FolderEscape)) throw error;
+  console.log(`STOPPED: ${error.message}`);
+  failed = true;
 } finally {
   await app.close();
   await rm(scratch, { recursive: true, force: true }).catch(() => undefined);

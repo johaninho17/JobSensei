@@ -40,11 +40,14 @@ export async function folderEdition(folder: string): Promise<Edition | null> {
 /**
  * Returns the folder this edition should open: the chosen one when it is this edition's (or new), otherwise the
  * edition's own default folder, so one edition never opens or changes the other's data. Stamps the marker.
+ * A null fallback (a folder named by SENSEI_WORKSPACE: drive, smoke, test runs) throws instead of opening the default
+ * folder, so a scratch run can never reach the user's real workspace (#546).
  */
-export async function prepareEditionFolder(chosen: string, edition: Edition, fallback: string): Promise<string> {
+export async function prepareEditionFolder(chosen: string, edition: Edition, fallback: string | null): Promise<string> {
   const owner = await folderEdition(chosen);
   const message = owner ? folderMismatchMessage(edition, owner) : null;
-  const folder = message ? fallback : chosen;
+  if (message && fallback === null) throw new Error(`${message} (${chosen}); not opening another folder.`);
+  const folder = message && fallback !== null ? fallback : chosen;
   if (message) console.warn(`${message} (${chosen}); opening ${folder} instead.`);
   if (message && (await folderEdition(folder)) && (await folderEdition(folder)) !== edition) throw new Error(message);
   await mkdir(join(folder, ".sensei"), { recursive: true });
