@@ -109,6 +109,14 @@ describe("folders belong to one edition", () => {
     expect(await folderEdition(soloFolder)).toBe("solo");
   });
 
+  it("refuses another edition's folder instead of falling back when no fallback is allowed (#546)", async () => {
+    const soloFolder = await temp("sensei-solo-");
+    await mkdir(join(soloFolder, "jobs"), { recursive: true });
+    await expect(prepareEditionFolder(soloFolder, "recruiter", null)).rejects.toThrow("not opening another folder");
+    expect(await stat(join(soloFolder, ".sensei", "edition.json")).then(() => true, () => false)).toBe(false);
+    expect(await prepareEditionFolder(soloFolder, "solo", null)).toBe(soloFolder);
+  });
+
   it("treats an empty folder as free for either edition", async () => {
     expect(await folderEdition(await temp("sensei-empty-"))).toBeNull();
     expect(folderMismatchMessage("recruiter", "solo")).toBe("This folder belongs to JobSensei. Open it there, or choose another folder.");
