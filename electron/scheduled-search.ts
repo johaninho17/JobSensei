@@ -2,7 +2,7 @@
 // opens or the computer wakes and the day's search hasn't run (src/shared/job-search.ts `dailyRunDue` decides).
 // Watched companies always; Agy's web search on the days the user chose; a run whose Agy part failed is retried once.
 import { effectiveBehavior } from "../src/shared/agy-behavior";
-import { autoDraftPicks, dailyRunDue, scheduledAgyToday, type SearchRun } from "../src/shared/job-search";
+import { autoDraftPicks, dailyRunDue, repeatsAgyFailure, scheduledAgyToday, type SearchRun } from "../src/shared/job-search";
 import { reachedInterview } from "../src/shared/tracker";
 import { pruneHeadlessConversations } from "./agy-home";
 import { FILING_SCHEMA, fileAnswers, readAnswerInbox } from "./answer-filing";
@@ -12,7 +12,7 @@ import { RATING_SCHEMA, SEARCH_SCHEMA, SEARCH_TIMEOUT_SECONDS, jobsForSearch, re
 import { headlessAgy } from "./question-agent";
 import { resolveAgyExecutable } from "./terminal";
 
-export type ScheduledOutcome = { ran: false; reason: string } | { ran: true; run: SearchRun; picks: number };
+export type ScheduledOutcome = { ran: false; reason: string } | { ran: true; run: SearchRun; picks: number; repeatedFailure: boolean };
 
 export async function runScheduledSearch(deps: {
   workspace: string;
@@ -73,7 +73,8 @@ export async function runScheduledSearch(deps: {
         .then((result) => log(`answers filed: ${result.filed.length}, skipped: ${result.skipped.length}`)).catch((error) => log(`answer filing error: ${error instanceof Error ? error.message : String(error)}`));
     }
     if (agyHome) await pruneHeadlessConversations(agyHome).catch(() => undefined);
-    return { ran: true, run, picks: picks.length };
+    // The same Agy failure as the last search is told once (#552).
+    return { ran: true, run, picks: picks.length, repeatedFailure: repeatsAgyFailure(run, state.runs) };
   } finally {
     await releaseSearchLock(workspace);
   }

@@ -20,7 +20,7 @@ import type { ApplicationQuestion, CandidateProfile, EvidenceSnapshot, QuestionA
 import { skipAnswer, withProfileAnswers, yourAnswer } from "../src/shared/profile-answers";
 import { WORDS_PER_SENTENCE, fetchApplicationForm, parsePastedQuestions, writtenQuestions, type FormField } from "./application-questions";
 import { APPLICATION_FORM_FILE, formQuestionLines } from "./posting-clean";
-import { answerSections, contentWordsOf, findSaved, isFactual, isPlaceholder, tooClose, type SavedAnswer } from "../src/shared/answer-bank";
+import { answerSections, contentWordsOf, findSaved, isFactual, isPlaceholder, questionKey, tooClose, type SavedAnswer } from "../src/shared/answer-bank";
 import { postingRecordFor } from "./posting-record";
 import { storyUsage } from "./story-usage";
 import { readAnswerBank, saveToAnswerBank } from "./answer-bank";
@@ -35,8 +35,6 @@ import { assertInsideWorkspace, workspaceFile } from "./workspace";
 
 export const ANSWERS_FILE = "application_answers.md";
 export const QUESTIONS_STATE_FILE = ".sensei/application_questions.json";
-/** Used when a question gives no limit. */
-export const DEFAULT_WORDS = { min: 80, max: 130 } as const;
 /** How much of the posting (without its application form) goes into the prompt. */
 const POSTING_CHARS = 7000;
 /** A sentence longer than this is flagged: answers are read fast and should be easy to say out loud. */
@@ -79,10 +77,33 @@ const ANSWER_SCHEMA = JSON.stringify({
   },
 });
 
-/** The length line for one question. */
+/** The length line for one question: only a limit the form states; otherwise no target and no minimum (U201). */
 function lengthLine(question: ApplicationQuestion): string {
   if (question.sentenceLimit) return `at most ${question.sentenceLimit} sentence${question.sentenceLimit === 1 ? "" : "s"}, each under ${WORDS_PER_SENTENCE} words`;
-  return question.wordLimit ? `at most ${question.wordLimit} words` : `${DEFAULT_WORDS.min}–${DEFAULT_WORDS.max} words`;
+  return question.wordLimit ? `at most ${question.wordLimit} words, and shorter when the question needs less` : "as short as the question needs (no minimum)";
+}
+
+/** A question about why this company or role (U201: may carry one line of the candidate's own voice). */
+const MOTIVATION_ASKED = /\bwhy\b|\binterest(?:ed|s|ing)?\b|\bexcit\w*|\bdraws? you\b|\battract\w*|\bmotivat\w*|\bmission\b|\bappeal\w*/i;
+/** An open "anything else?" question. */
+const ANYTHING_ELSE = /\banything else\b|\bis there anything\b|\badditional (?:information|comments?|details?|notes?)\b|\banything (?:more|further)\b/i;
+
+/** Persona lines and phrases reach only motivation and "anything else" questions (U201). */
+export function voiceAllowed(label: string): boolean {
+  return MOTIVATION_ASKED.test(label) || ANYTHING_ELSE.test(label);
+}
+
+/** A style rule written for cover letters (openings, closings, sign-offs): never for form answers. */
+const LETTER_ONLY = /\b(?:closing|opening|sign[- ]?off|cover letter|letters?)\b/i;
+
+/**
+ * The candidate's style rules split for answers (U201): "Avoid" lines hold for every answer; letter-only rules are
+ * dropped; the rest (career story, persona, values, voice) are persona lines, offered only where `voiceAllowed`.
+ */
+export function answerStyle(styleRules: string[]): { avoid: string[]; persona: string[] } {
+  const avoid = styleRules.filter((rule) => /^\s*(?:avoid|never)\b/i.test(rule));
+  const persona = styleRules.filter((rule) => !avoid.includes(rule) && !LETTER_ONLY.test(rule));
+  return { avoid, persona };
 }
 
 /** The whole prompt: everything Agy needs, no file paths, no tools. */
@@ -91,9 +112,12 @@ export function buildQuestionPrompt(input: PromptInput): string {
   const rows = input.evidenceRows.filter((row) => row.eligibility !== "excluded" && row.eligibility !== "blocked")
     .map((row) => `- ${row.evidenceId}: ${row.claim}${row.scope ? ` (Scope: ${row.scope})` : ""}${row.employer ? ` [${row.employer}${row.timeline ? `, ${row.timeline}` : ""}]` : ""}`);
   const stories = input.stories.map((story) => `- ${story.id} · ${story.title}${story.when ? ` (${story.when})` : ""}: ${story.cues.join(" · ")}.${story.themes.length ? ` Themes: ${story.themes.join(", ")}.` : ""}${story.shows ? ` Shows: ${story.shows}.` : ""} Evidence: ${story.evidenceIds.join(", ")}. Limit: ${story.framingLimit}`);
+  const style = answerStyle(input.styleRules);
+  const voiced = input.questions.some((question) => voiceAllowed(question.label));
   const questions = input.questions.map((question) => [
     `- ${question.id}: ${question.label}`,
     `  Length: ${lengthLine(question)}.`,
+    ...(voiced && voiceAllowed(question.label) ? ["  Voice: may use at most one of the candidate's own lines below, only if it fits."] : []),
     ...(question.force ? ["  The candidate asked for this one: answer it (decision \"answer\")."] : []),
     ...(input.earlier?.[question.id] ? [`  The candidate's earlier answer to a similar question, written for another job: "${input.earlier[question.id]!.replace(/\s+/g, " ")}" A starting point: keep what still fits and the candidate's reasons, pick the story that fits this job, and rewrite it in this job's terms. Never paste it or reuse its sentences.`] : []),
     ...(question.writeYourself ? ["  The employer asks the candidate to write this one themselves: decision \"notes\", text null, and 3–4 short notes (facts and stories to use), never a drafted answer."] : []),
@@ -103,7 +127,7 @@ export function buildQuestionPrompt(input: PromptInput): string {
     `You are helping the candidate with the written questions on their application for ${role}. Reply with JSON only, matching the schema. Do not read files, run commands, or browse.`,
     "",
     "## 0. Answer the question",
-    "- The first sentence answers the question that was asked, in its own words. Every sentence after it helps answer it.",
+    "- The first sentence answers the question that was asked, in its own words. Every sentence after it helps answer it; cut any sentence that doesn't. A yes/no question starts with yes or no.",
     "- Give only the detail the question needs. No tool lists, team sizes, or dates unless the question asks for them. Plain words; technical detail only when the question is technical.",
     "",
     "## 1. Decide, for each question",
@@ -122,7 +146,8 @@ export function buildQuestionPrompt(input: PromptInput): string {
     "- Variety: outside a set, use a different story for each answer that tells one, wherever another real story fits.",
     "",
     "## 3. Length and style",
-    "- Follow each question's length line exactly. A sentence limit means that many sentences, each one short.",
+    "- Follow each question's length line. A stated limit is a ceiling, never a target; with none, stop once the question is answered. A sentence limit means at most that many sentences, each one short.",
+    "- No sign-off or pleasantries (\"thank you for your time\", \"I'd welcome a conversation\"): this is a form, not a letter.",
     "- First person. Plain, warm, direct paragraphs (no bullets, headings, or quotation marks). One idea per sentence. Lead with the point.",
     "- No corporate or AI filler: never \"successfully\", \"stakeholders\", \"seamless\", \"leveraged\", \"spearheaded\", \"orchestrated\", \"robust\", \"actionable\", \"passionate\".",
     "- Write about the candidate and their work only. Never mention evidence, records, files, or what is or isn't on file.",
@@ -135,8 +160,8 @@ export function buildQuestionPrompt(input: PromptInput): string {
     "- Client and partner companies are described by industry, never named.",
     "- Notes (for write-yourself questions) point only to real facts and stories below.",
     "- List the evidence IDs and story IDs each answer uses.",
-    ...(input.styleRules.length ? ["", "## The candidate: career story, values, and voice", ...input.styleRules.map((rule) => `- ${rule}`)] : []),
-    ...(input.phrases.length ? ["", "## Phrases the candidate uses (use their words; never empty lines like \"I'm a bridge between teams\" without real work behind them)", ...input.phrases.map((phrase) => `- ${phrase}`)] : []),
+    ...style.avoid.map((rule) => `- ${rule}`),
+    ...(voiced && (style.persona.length || input.phrases.length) ? ["", "## The candidate's own lines: career story, values, and phrases (only for questions marked \"Voice\"; at most one per answer; never the same line in two answers; never anywhere else)", ...style.persona.map((rule) => `- ${rule}`), ...input.phrases.map((phrase) => `- ${phrase}`)] : []),
     ...(input.structure?.length ? ["", "## How the candidate structures answers", ...input.structure.map((line) => `- ${line}`)] : []),
     ...(input.interests?.trim() ? ["", "## Outside work (the candidate's own words)", input.interests.trim()] : []),
     "",
@@ -220,6 +245,82 @@ export function answersInFirstSentence(question: string, text: string, company: 
   return asked.some((word) => first.has(word));
 }
 
+/**
+ * Issues that send an answer back to Agy once (U201). Each issue starts with its label, so the runner can tell them
+ * from warnings that only show.
+ */
+export const SEND_BACK = { OFF_TOPIC: "Off the question:", REPEATED_LINE: "Repeats", SIGN_OFF: "Ends with a sign-off" } as const;
+const sendsBack = (issue: string) => Object.values(SEND_BACK).some((label) => issue.startsWith(label));
+
+/** A closing pleasantry: right in a letter, wrong in a form answer. */
+const SIGN_OFF = /\b(?:thanks?(?: you)? (?:so much )?for (?:your|the) (?:time|consideration|reading)|i(?:'d|’d| would) (?:welcome|love|appreciate) (?:a|the) (?:conversation|chance|opportunity)|(?:i )?look(?:ing)? forward to (?:hearing|speaking|talking|connecting|discussing)|hope to hear from you)\b/i;
+
+/** Words that carry no topic, on top of the answer bank's filler: a sentence sharing only these shares no content. */
+const NO_TOPIC = new Set(["when", "will", "they", "their", "them", "so", "if", "then", "than", "but", "not", "no", "yes", "all", "any", "each", "every", "from", "into", "out", "up", "also", "just", "more", "most", "very", "there", "here", "which", "who", "where", "why", "been", "being", "were", "im", "ive", "its", "own", "one", "both", "while", "after", "before", "through", "over", "under", "between", "these", "those", "such", "other", "some", "only", "same", "too", "again", "even", "make", "made", "get", "got", "like", "want", "way", "well", "really", "always", "much", "many", "things", "thing", "s", "t", "m", "re", "ve", "d", "ll", "something", "anything", "else", "know", "keep", "sure", "work", "working", "worked", "help", "helps", "helping", "helped", "team", "teams", "people"]);
+
+/** A text's topic words, stemmed. */
+function topicStems(text: string, company: string | null): Set<string> {
+  return new Set([...contentWordsOf(text, company)].filter((word) => !NO_TOPIC.has(word) && !/^\d+$/.test(word)).map(stem));
+}
+
+/** Sentences with fewer topic words than this aren't judged (a short "That matters to me." carries the point along). */
+const TOPIC_MIN = 3;
+
+/** A sentence saying what the candidate would bring: the second half of a why-us answer (U173), so on its question. */
+const WOULD_BRING = /\b(?:i(?:'d|’d| would| will| can)? (?:bring|offer|contribute|add)|what i(?:'d|’d| would) bring)\b/i;
+
+/**
+ * OFF_TOPIC (U201): the sentences after the first that share no topic word with the question or with the answer's own
+ * point (its first sentence). In a why-us answer, a sentence on what the candidate would bring keeps to the question.
+ * Empty when every sentence keeps to the question.
+ */
+export function offTopicSentences(question: string, text: string, company: string | null = null, motivation = false): string[] {
+  const [first, ...rest] = sentences(text);
+  if (!first) return [];
+  const topic = new Set([...topicStems(question, company), ...topicStems(first, company)]);
+  return rest.filter((sentence) => {
+    if (motivation && WOULD_BRING.test(sentence)) return false;
+    const words = topicStems(sentence, company);
+    return words.size >= TOPIC_MIN && ![...words].some((word) => topic.has(word));
+  });
+}
+
+/** How long a repeated phrase is, in words. */
+const LINE_WORDS = 4;
+
+/**
+ * REPEATED_LINE (U201): the first run of four words two answers share that carries at least two topic words
+ * ("bridge the gap between"), in the later answer's own words. Null when they share none.
+ */
+export function sharedLine(text: string, other: string, company: string | null = null): string | null {
+  const words = (value: string) => questionKey(value, company).split(" ").filter(Boolean);
+  const grams = (list: string[]) => list.slice(0, Math.max(0, list.length - LINE_WORDS + 1)).map((_, index) => list.slice(index, index + LINE_WORDS));
+  const key = (gram: string[]) => gram.map(stem).join(" ");
+  const seen = new Set(grams(words(other)).map(key));
+  const topical = (gram: string[]) => gram.filter((word) => contentWordsOf(word).size && !NO_TOPIC.has(word)).length >= 2;
+  return grams(words(text)).find((gram) => topical(gram) && seen.has(key(gram)))?.join(" ") ?? null;
+}
+
+/** The questions whose answers a check sends back once (U201), with what to fix. */
+export function sentBack(questions: ApplicationQuestion[], answers: QuestionAnswer[]): Array<{ question: ApplicationQuestion; answer: QuestionAnswer; issues: string[] }> {
+  return answers.flatMap((answer) => {
+    const question = questions.find((candidate) => candidate.id === answer.id);
+    const issues = answer.issues.filter(sendsBack);
+    return question && answer.text && issues.length ? [{ question, answer, issues }] : [];
+  });
+}
+
+/** The prompt that sends answers back once: the same rules, only these questions, each with its first draft and what to fix. */
+export function buildFixPrompt(input: PromptInput, flagged: ReturnType<typeof sentBack>): string {
+  return [
+    buildQuestionPrompt({ ...input, questions: flagged.map((item) => item.question) }),
+    "",
+    "## Your first answers to these questions, sent back",
+    "Rewrite each one to fix what is listed. Cut what is off the question; never add new material to make up length. Keep the same decision and kind.",
+    ...flagged.flatMap((item) => [`- ${item.question.id}: "${item.answer.text!.replace(/\s+/g, " ")}"`, ...item.issues.map((issue) => `  Fix: ${issue}`)]),
+  ].join("\n");
+}
+
 /** How many of the posting's tool and product terms an answer names. */
 function postingTermsIn(text: string, terms: string[]): string[] {
   const lower = ` ${text.toLowerCase().replace(/[^a-z0-9+#.]+/g, " ")} `;
@@ -250,8 +351,7 @@ export function checkAnswers(questions: ApplicationQuestion[], answers: ReplyAns
     if (decision === "answer" && !text) issues.push("No answer came back for this question.");
     if (decision === "skip" && !answer.reason && !answer.text) issues.push("No answer came back for this question.");
     const words = text ? countWords(text) : 0;
-    const limit = question.wordLimit ?? DEFAULT_WORDS.max + 40;
-    if (text && words > limit) issues.push(`${words} words; the limit is ${question.wordLimit ?? `about ${DEFAULT_WORDS.max}`}.`);
+    if (text && question.wordLimit && words > question.wordLimit) issues.push(`${words} words; the limit is ${question.wordLimit}.`);
     if (text) {
       const parts = sentences(text);
       if (question.sentenceLimit && parts.length > question.sentenceLimit) issues.push(`${parts.length} sentences; the question asks for at most ${question.sentenceLimit}.`);
@@ -268,6 +368,18 @@ export function checkAnswers(questions: ApplicationQuestion[], answers: ReplyAns
     const set = sets.get(question.id) ?? question.id;
     const inSet = [...sets].filter(([id, root]) => root === set && id !== question.id).map(([id]) => id);
     if (text && answer.kind !== "personal" && !answer.continues && !answersInFirstSentence(question.label, text, context.company ?? null)) issues.push("Doesn't answer the question in its first sentence.");
+    // U201: every sentence keeps to the question, no line twice in a job, no letter sign-off.
+    const offTopic = text && answer.kind !== "personal" ? offTopicSentences(question.label, text, context.company ?? null, answer.kind === "motivation") : [];
+    if (offTopic.length) issues.push(`${SEND_BACK.OFF_TOPIC} ${offTopic.map((sentence) => `"${sentence}"`).join(" ")} ${offTopic.length === 1 ? "isn't" : "aren't"} about the question; cut ${offTopic.length === 1 ? "it" : "them"}.`);
+    if (text) {
+      const before = [...earlierRuns, ...ordered.slice(0, ordered.findIndex((candidate) => candidate.id === question.id))];
+      for (const other of before) {
+        const line = other.text ? sharedLine(text, other.text, context.company ?? null) : null;
+        if (line) { issues.push(`${SEND_BACK.REPEATED_LINE} "${line}" from ${other.id}; say it once in this job.`); break; }
+      }
+    }
+    const signOff = text ? SIGN_OFF.exec(text)?.[0] : undefined;
+    if (signOff) issues.push(`${SEND_BACK.SIGN_OFF} ("${signOff}"); a form answer ends on its point.`);
     const exampleAsked = [question.id, ...inSet].some((id) => ASKS_EXAMPLE.test(id === question.id ? question.label : labelOf(id)));
     if (text && answer.kind !== "personal" && !exampleAsked && DATED.test(text)) issues.push("Tells a dated event; answer how you work instead.");
     if (text && answer.kind === "motivation") {
@@ -615,14 +727,27 @@ export class QuestionAgent {
       const interests = readStoryFields(profile).interests;
       const voiceProfile = parseInterviewVoice(voice);
       const baseLetter = (await readBaseCoverLetter(paths.workspace, profile).catch(() => null))?.paragraphs ?? [];
-      const prompt = buildQuestionPrompt({ interests, company: context.job?.company ?? null, title: context.job?.title ?? null, questions: pending, evidenceRows, styleRules: context.styleRules ?? [], denylist: snapshot?.denylistRules ?? [], stories, phrases: [...voiceProfile.phrases, ...await bankPhrases(paths.workspace)], structure: voiceProfile.structure, storyUsage: await storyUsage(paths.workspace), posting, coverLetter: letterBody(letter), baseLetter, earlier });
+      const input: PromptInput = { interests, company: context.job?.company ?? null, title: context.job?.title ?? null, questions: pending, evidenceRows, styleRules: context.styleRules ?? [], denylist: snapshot?.denylistRules ?? [], stories, phrases: [...voiceProfile.phrases, ...await bankPhrases(paths.workspace)], structure: voiceProfile.structure, storyUsage: await storyUsage(paths.workspace), posting, coverLetter: letterBody(letter), baseLetter, earlier };
       const runner = await this.options.runner();
-      const reply = await runner(prompt, { conversationId: state.conversationId });
+      const reply = await runner(buildQuestionPrompt(input), { conversationId: state.conversationId });
       const evidenceIds = new Set([...evidenceRows.map((row) => row.evidenceId), ...(snapshot?.evidenceRows ?? []).map((row) => row.evidenceId)]);
       const rows = new Map([...(snapshot?.evidenceRows ?? []), ...evidenceRows].map((row) => [row.evidenceId, `${row.claim} ${row.scope ?? ""}`] as const));
-      const checked = checkAnswers(pending, parseAnswerReply(reply.response), { evidenceIds, stories, snapshot, rows, earlier, interests, company, others, postingTerms: posting.trim() ? postingRecordFor(posting).tools.map((tool) => tool.name) : [] });
+      const checkContext: CheckContext = { evidenceIds, stories, snapshot, rows, earlier, interests, company, others, postingTerms: posting.trim() ? postingRecordFor(posting).tools.map((tool) => tool.name) : [] };
+      const replies = parseAnswerReply(reply.response);
+      let checked = checkAnswers(pending, replies, checkContext);
+      let conversationId = reply.conversationId ?? state.conversationId;
+      // U201: an answer off the question, repeating a line, or signing off goes back to Agy once; what comes back is kept.
+      const flagged = sentBack(pending, checked);
+      if (flagged.length) {
+        try {
+          const fix = await runner(buildFixPrompt(input, flagged), { conversationId });
+          conversationId = fix.conversationId ?? conversationId;
+          const fixed = new Map(parseAnswerReply(fix.response).filter((answer) => flagged.some((item) => item.question.id === answer.id) && answer.text).map((answer) => [answer.id, answer]));
+          checked = checkAnswers(pending, replies.map((answer) => fixed.get(answer.id) ?? answer), checkContext);
+        } catch { /* the first answers stand, with their warnings */ }
+      }
       const answers = [...others.filter((answer) => !pending.some((question) => question.id === answer.id)), ...fromBank, ...checked];
-      await this.save(jobId, { ...state, status: "done", answers, conversationId: reply.conversationId ?? state.conversationId, finishedAt: new Date(this.now()).toISOString(), durationSeconds: Math.round((this.now() - started) / 1000) });
+      await this.save(jobId, { ...state, status: "done", answers, conversationId, finishedAt: new Date(this.now()).toISOString(), durationSeconds: Math.round((this.now() - started) / 1000) });
     } catch (error) {
       await this.save(jobId, { ...state, status: "failed", message: error instanceof Error ? error.message : String(error), finishedAt: new Date(this.now()).toISOString(), durationSeconds: Math.round((this.now() - started) / 1000) });
     }
