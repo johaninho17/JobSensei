@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import type { CandidateEntry, CandidatesState } from "../shared/candidates";
 import { ApprovalDialog, ReportDialog } from "./Candidates";
-import { PageHead } from "./BentoPrimitives";
+import { AppPage } from "./Templates";
 
 const message = (caught: unknown) => (caught instanceof Error ? caught.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") : "Something went wrong.");
 
@@ -16,8 +16,7 @@ export function ReportsView({ initial }: { initial?: CandidatesState | null }) {
   const load = () => void window.sensei.candidates.state().then(setState, (caught) => setError(message(caught)));
   useEffect(load, []);
   const listed = (state?.candidates ?? []).filter((candidate) => candidate.status !== "archived");
-  return <section className="jobs-home reports-page">
-    <PageHead title="Reports" tip="What you've sent for each candidate, the replies, and jobs waiting for their approval. Reports are copied or saved by you; nothing is sent from the app." />
+  return <AppPage className="reports-page" title="Reports" tip="What you've sent for each candidate, the replies, and jobs waiting for their approval. Reports are copied or saved by you; nothing is sent from the app.">
     {error && <p className="inline-error" role="alert">{error}</p>}
     {!state && !error && <p className="muted">Reading candidates…</p>}
     {state && <table className="pipeline-table reports-table">
@@ -37,5 +36,5 @@ export function ReportsView({ initial }: { initial?: CandidatesState | null }) {
     </table>}
     {approving && <ApprovalDialog candidate={approving} onClose={() => { setApproving(null); load(); }} />}
     {reporting && <ReportDialog candidate={reporting} target={state?.overview?.[reporting.id]?.weeklyTarget ?? null} onClose={() => setReporting(null)} />}
-  </section>;
+  </AppPage>;
 }

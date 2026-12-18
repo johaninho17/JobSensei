@@ -206,13 +206,13 @@ export function JobsHome({ jobs, onOrderChange, onOpenJob, onOpenJobView, onOpen
   const sortHead = (key: JobsSort, label: string) => <span role="columnheader" aria-sort={sort === key ? (key === "added" || key === "fit" ? "descending" : "ascending") : undefined}><button className="th-sort" onClick={() => setSort(key)}>{label}{sort === key ? <span aria-hidden="true"> {key === "added" || key === "fit" ? "↓" : "↑"}</span> : null}</button></span>;
   // List (#518, #551): Role and Company are their own columns; interview prep lives on the job page, not in the list.
   const columns = ["fit", "role", "company", fields.location ? "location" : "", "status", fields.added ? "added" : "", "actions"].filter(Boolean);
-  // Wide and narrow grids (#551): a narrow page drops Location and Added (layout.css reads the two variables).
-  const grid = { "--job-grid": jobGrid(columns, selecting), "--job-grid-narrow": jobGrid(columns.filter((column) => column !== "location" && column !== "added"), selecting) } as React.CSSProperties;
+  // Wide, narrow and tiny grids (#551): a narrow page drops Location and Added, a tiny one Status too (the peek shows it).
+  const grid = { "--job-grid": jobGrid(columns, selecting), "--job-grid-narrow": jobGrid(columns.filter((column) => column !== "location" && column !== "added"), selecting), "--job-grid-tiny": jobGrid(columns.filter((column) => column !== "location" && column !== "added" && column !== "status"), selecting) } as React.CSSProperties;
   const listHead = <div className="job-list-head" role="row" style={grid}>
     {selecting && <span role="columnheader"><span className="sr-only">Selected</span></span>}
     {sortHead("fit", "Fit")}{sortHead("role", "Role")}{sortHead("company", "Company")}
     {fields.location && <span role="columnheader" className="job-col-wide">Location</span>}
-    {sortHead("status", "Status")}
+    <span className="job-col-mid">{sortHead("status", "Status")}</span>
     {fields.added && <span className="job-col-wide">{sortHead("added", "Added")}</span>}
     <span role="columnheader"><span className="sr-only">Favorite and actions</span></span>
   </div>;
@@ -224,7 +224,7 @@ export function JobsHome({ jobs, onOrderChange, onOpenJob, onOpenJobView, onOpen
       <span role="cell" className="job-row-role">{job.title ?? <span className="muted">Role not recorded</span>}</span>
       <span role="cell" className="job-row-company"><CompanyMark name={name(job)} /><span>{name(job)}</span></span>
       {fields.location && <span role="cell" className="job-row-muted job-col-wide">{job.location ?? "Not stated"}</span>}
-      <span role="cell">{statusSelect(job)}</span>
+      <span role="cell" className="job-col-mid">{statusSelect(job)}</span>
       {fields.added && <span role="cell" className="job-row-muted tabular job-col-wide">{formatJobDate(job.createdAt)}</span>}
       <span role="cell" className="jobs-row-actions"><button className={`job-favorite ${favorites.has(job.id) ? "is-favorite" : ""}`} aria-pressed={favorites.has(job.id)} aria-label={`Favorite ${name(job)}, ${job.title ?? "role"}`} onClick={(event) => { event.stopPropagation(); toggleFavorite(job.id); }}>{favorites.has(job.id) ? "★" : "☆"}</button><JobMenuButton job={job} handlers={menuHandlers(job)} /></span>
     </div>);
@@ -330,7 +330,7 @@ export function JobsHome({ jobs, onOrderChange, onOpenJob, onOpenJobView, onOpen
 
 const MAIN_TABS: JobsTab[] = ["active", "interviewing", "archived", "all"];
 const BOARD_FIRST = 8;
-const COLUMN_WIDTHS: Record<string, string> = { fit: "52px", role: "minmax(140px, 2.2fr)", company: "minmax(110px, 1.3fr)", location: "minmax(0, 1fr)", status: "136px", added: "72px", actions: "64px" };
+const COLUMN_WIDTHS: Record<string, string> = { fit: "52px", role: "minmax(96px, 2.2fr)", company: "minmax(0, 1.3fr)", location: "minmax(0, 1fr)", status: "136px", added: "72px", actions: "64px" };
 /** The list's columns, the same for the header row and every job row. */
 function jobGrid(columns: string[], selecting: boolean): string {
   return [...(selecting ? ["28px"] : []), ...columns.map((column) => COLUMN_WIDTHS[column]!)].join(" ");

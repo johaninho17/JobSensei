@@ -23,7 +23,7 @@ describe("Profile page (U78)", () => {
     expect(app).toContain("setup={setupHomeBlock}");
     expect(app).toContain("const setupHomeBlock = <SetupHome embedded ");
     expect(context).toContain('...(setup ? [{ id: "setup" as const, label: "Setup" }] : [])');
-    expect(context).toContain('<PageHead title={setup ? "Profile" : "Career context"}');
+    expect(context).toContain('<AppPage className="context-home" title={setup ? "Profile" : "Career context"}');
   });
 });
 
@@ -68,11 +68,11 @@ describe("The job page, compact (U79, #157)", () => {
 });
 
 describe("One page header (U82, #165)", () => {
-  it("every page uses PageHead or the AppPage template (#551), and no page keeps a help paragraph under its title", async () => {
+  it("every page uses the AppPage template (#551, U202), and no page keeps a help paragraph under its title", async () => {
     const { readdir } = await import("node:fs/promises");
-    const files = (await readdir("src/renderer")).filter((file) => file.endsWith(".tsx") && file !== "BentoPrimitives.tsx");
+    const files = (await readdir("src/renderer")).filter((file) => file.endsWith(".tsx"));
     for (const file of files) expect(await readFile(`src/renderer/${file}`, "utf8"), file).not.toContain('className="page-head');
-    for (const file of ["JobsHome", "JobSearchView", "InterviewsHome", "SetupAndContext", "AgyView", "DocsView", "Pipeline", "Postings", "Reports", "Candidates", "CandidateProfile"]) expect(await readFile(`src/renderer/${file}.tsx`, "utf8"), file).toMatch(/<PageHead|<AppPage/);
+    for (const file of ["JobsHome", "JobSearchView", "InterviewsHome", "SetupAndContext", "AgyView", "DocsView", "OverviewView", "MockInterviewView", "Pipeline", "Postings", "Reports", "Candidates", "CandidateProfile"]) expect(await readFile(`src/renderer/${file}.tsx`, "utf8"), file).toContain("<AppPage");
     expect(await readFile("src/renderer/layout.css", "utf8")).not.toContain(".page-head p {");
   });
 

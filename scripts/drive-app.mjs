@@ -122,7 +122,8 @@ try {
       await page.locator("#job-tab-more").click(); await settle(300);
       await page.locator(".tab-more-item").filter({ has: page.locator("strong", { hasText: new RegExp(`^${name}`) }) }).first().click(); await settle(800);
     },
-    click: async (name) => { await page.getByRole("button", { name }).or(page.getByRole("link", { name })).first().click(); await settle(); },
+    // A button, link, or a row of an open menu (view switch groups use menuitemradio, #551).
+    click: async (name) => { await page.getByRole("button", { name }).or(page.getByRole("link", { name })).or(page.getByRole("menuitemradio", { name })).first().click(); await settle(); },
     read: async (selector) => { const text = await page.locator(selector || "main, .app-main, body").first().innerText(); console.log(text.replace(/\n{3,}/g, "\n\n").slice(0, 3000).replace(/^/gm, "  | ")); },
     // Menus (#531): open a <details> menu by its summary's label or text, press a key, click a point, list what is open.
     summary: async (name) => { await page.locator(`summary[aria-label^="${name}"], summary:has-text("${name}")`).first().click(); await settle(300); },

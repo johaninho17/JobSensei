@@ -36,7 +36,7 @@ function TrackerPanel({ job, onUpdate }: { job: JobFolderSummary; onUpdate: (upd
   const applied = effectiveAppliedAt(job);
   const tagCount = tracker?.tags.length ?? 0;
   const summary = [applied ? `Applied ${formatJobDate(applied)}` : "No applied date", tagCount ? plural(tagCount, "tag") : null, tracker?.notes?.trim() ? "Notes" : null].filter(Boolean).join(" · ");
-  return <section className="overview-panel tracker-panel">
+  return <section className="panel tracker-panel">
     <details className="tracker-fold">
       <summary><h2>Tracking</h2><span className="muted">{summary}</span></summary>
       <div className="tracker-dates">
@@ -194,7 +194,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
           <RolePanel job={job} />
         </div>
         <div className="overview-col">
-          <section className="overview-panel">
+          <section className="panel">
             <h2>Fit</h2>
             {job.rating === null ? <p className="muted">Not rated yet. Ask Agy to evaluate this job.</p> : <>
               {/* The score itself is the header's fit ring (U79); this card explains it. */}
@@ -206,7 +206,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
             </>}
           </section>
           {/* Shown once there are rounds; the Interview tab has the empty state (#223). */}
-          {FEATURES.interviews && (interviewLoading || rounds.length > 0) && <section className="overview-panel">
+          {FEATURES.interviews && (interviewLoading || rounds.length > 0) && <section className="panel">
             <h2>Interviews</h2>
             {interviewLoading ? <p className="muted">Reading rounds…</p> : rounds.length ? <ol className="round-list">{rounds.map((round) => <li key={round.id}><button className="btn-link" onClick={() => navigateRound(round.id)}>{round.label}</button><span className={`round-state is-${round.status}`}>{round.scheduledDate ?? round.status.replace("_", " ")}</span></li>)}</ol> : <p className="muted">No rounds yet.</p>}
           </section>}
@@ -468,10 +468,10 @@ function FilesTab({ jobId, files, onSelect }: { jobId: string; files: FileTreeNo
       tabs={(["application", "interview", "other"] as const).map((id) => ({ id, label: id === "application" ? "Application" : id === "interview" ? "Interview" : "Other", count: files.filter((file) => group(file) === id).length }))}
     />
     <SubTabPanel idPrefix="files" value={view}>
-      <section className="context-block"><ArtifactTable files={shown} onSelect={setOpenPath} empty="No files in this group." /></section>
+      <section className="panel"><ArtifactTable files={shown} onSelect={setOpenPath} empty="No files in this group." /></section>
       {/* Add files to this job (#548): they land in its files folder, listed under Other. */}
       <DropArea label="Add files to this job" onFiles={(paths) => void addFiles(paths)} onChoose={() => void addFiles()} busy={adding} types="PDF, Word, Markdown or text: notes, the offer, emails you saved" />
-      {open && <section className="context-block files-preview" aria-label="File preview">
+      {open && <section className="panel files-preview" aria-label="File preview">
         <div className="files-preview-head"><strong>{open.split("/").pop()}</strong><span><button className="btn-link" onClick={() => onSelect(open)}>Open full view</button> <button className="btn-link" onClick={() => setOpenPath(null)}>Close</button></span></div>
         <DocInline path={open} label="file" />
       </section>}
@@ -499,7 +499,7 @@ function RolePanel({ job }: { job: JobFolderSummary }) {
     ["Tools", role.tools.length ? role.tools.slice(0, 8).join(", ") : null],
     ["Posting", role.source ? <a href={role.source} title={role.source}>{role.source.replace(/^https?:\/\/(www\.)?/, "").split("/")[0]}</a> : null],
   ] as Array<[string, React.ReactNode]>).filter((entry) => Boolean(entry[1]));
-  return <section className="overview-panel role-panel">
+  return <section className="panel role-panel">
     <h2>Role</h2>
     {role.company && <p className="role-company">{role.company}</p>}
     {points.length > 0 && <ul className="role-points">{points.slice(0, 2).map((point) => <li key={point}>{point}</li>)}</ul>}
@@ -643,12 +643,12 @@ function EvaluationPanel({ jobId, view }: { jobId: string; view: EvaluationView 
   const { edits, save } = useFieldEdits(jobId);
   const lines = [["Strength", "topStrength", view.topStrength], ["Main gap", "mainGap", view.mainGap], ["Recommendation", "recommendation", view.recommendation]] as const;
   return <div className="eval">
-    <section className="overview-panel eval-head">
+    <section className="panel eval-head">
       <p className="eval-score"><strong className="tabular">{view.score.toFixed(1)}</strong><span className="muted"> / 5</span></p>
       <p className="eval-meta">{view.confidence[0]!.toUpperCase()}{view.confidence.slice(1)} confidence · {gateLine(view.gateStatus)}{view.learnablePenalty > 0 ? ` · −${view.learnablePenalty.toFixed(2)} for things to learn` : ""}</p>
       <dl className="eval-lines">{lines.map(([label, key, text]) => <div key={key}><dt>{label}</dt><dd><EditableLine label={label} fieldKey={`evaluation.${key}`} agy={text} edits={edits} onSave={save} multiline /></dd></div>)}</dl>
     </section>
-    <section className="overview-panel">
+    <section className="panel">
       <h2>Requirements</h2>
       <ul className="eval-rows">{view.requirements.map((row, index) => <li key={`${index}-${row.requirement}`}>
         <span className="eval-req">{row.requirement}</span>
@@ -656,7 +656,7 @@ function EvaluationPanel({ jobId, view }: { jobId: string; view: EvaluationView 
         <span className={`eval-chip is-${MATCH_TONE[row.classification] ?? "gap"}`} title={row.hasEvidence ? "Backed by your records" : "No record cited"}>{CLASSIFICATION_LABELS[row.classification] ?? row.classification}</span>
       </li>)}</ul>
     </section>
-    {view.mustHaves.length > 0 && <section className="overview-panel">
+    {view.mustHaves.length > 0 && <section className="panel">
       <h2>Must-haves</h2>
       <ul className="eval-rows">{view.mustHaves.map((row, index) => <li key={`${index}-${row.requirement}`}>
         <span className="eval-req">{row.requirement}{row.note && <span className="eval-note muted">{row.note}</span>}</span>

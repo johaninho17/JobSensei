@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { BentoCard, FitRing, Kpi, fitRingBand } from "../src/renderer/BentoPrimitives";
+import { FitRing, fitRingBand } from "../src/renderer/BentoPrimitives";
 
 const renderer = (name: string) => readFileSync(join(__dirname, "..", "src", "renderer", name), "utf8");
 const tokens = renderer("tokens.css");
@@ -49,41 +49,19 @@ describe("Bento tokens (#125)", () => {
   });
 });
 
-describe("Bento layout (#125)", () => {
-  it("steps 4 → 2 → 1 columns by the page's width, not the window's", () => {
-    expect(layout).toMatch(/\.bento-page \{ container: bento \/ inline-size; \}/);
-    expect(layout).toMatch(/\.bento \{[^}]*repeat\(4, minmax\(0, 1fr\)\)/);
-    expect(layout).toMatch(/@container bento \(max-width: 900px\) \{\s*\.bento \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
-    expect(layout).toMatch(/@container bento \(max-width: 520px\) \{\s*\.bento \{ grid-template-columns: minmax\(0, 1fr\)/);
-  });
-
-  it("one shared surfaces block owns the card shadows, and covers every card template (U78)", () => {
+describe("Shared surfaces (U78, #551)", () => {
+  it("one shared surfaces block owns the card shadow tokens, and the old bento grid is gone", () => {
     const users = [...`${layout}\n${renderer("styles.css")}`.matchAll(/([^{}]+)\{[^}]*var\(--(?:shadow-card|specular-edge)/g)].map((match) => match[1]!.trim());
     expect(users).toHaveLength(2);
-    for (const template of [".bento-card", ".job-card", ".jobs-table-wrap", ".add-job", ".overview-panel", ".icard", ".find-row", ".job-head", ".section", ".iv-section", ".context-block", ".pipeline-table", ".document:not(.challenge-practice)", ".bento-surface"]) expect(users[0]).toContain(template);
+    for (const template of [".job-card", ".add-job", ".icard", ".job-head", ".section", ".pipeline-table", ".document:not(.challenge-practice)"]) expect(users[0]).toContain(template);
     // Help articles sit on the canvas, not on a card (#316, U140 rule 3).
     expect(users[0]).not.toMatch(/docs-page|doc-article/);
+    expect(layout).not.toMatch(/\.bento[\w-]*\s*[{,.]/);
   });
 });
 
 describe("Bento primitives (#125)", () => {
   const html = (element: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(element);
-
-  it("the hero has the brass edge and its title as the brass label", () => {
-    const hero = html(createElement(BentoCard, { title: "Do this next", tone: "hero", children: "x" }));
-    expect(hero).toContain('class="bento-card is-hero"');
-    expect(hero).toContain('<p class="bento-eyebrow">Do this next</p>');
-    const plain = html(createElement(BentoCard, { title: "Due", span: 2, children: "x" }));
-    expect(plain).toContain('class="bento-card span-2"');
-    expect(plain).toContain("<h2>Due</h2>");
-  });
-
-  it("a KPI shows its number, label, and one action", () => {
-    const kpi = html(createElement(Kpi, { value: 3, label: "Interviews this week", actionLabel: "Open interviews", onAction: () => undefined }));
-    expect(kpi).toContain(">3</p>");
-    expect(kpi).toContain("Interviews this week");
-    expect(kpi.match(/<button/g)).toHaveLength(1);
-  });
 
   it("the fit ring uses the job bands and always says the fit in words", () => {
     expect([4.5, 3.2, 2, null].map(fitRingBand)).toEqual(["high", "mid", "low", "unrated"]);

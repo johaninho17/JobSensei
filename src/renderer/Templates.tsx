@@ -2,10 +2,13 @@
 // Styles live in layout.css between "templates start" and "templates end"; values come from tokens.css.
 // The approved mocks are dev-notes/mocks/ui-directions-2026-12-17.html (private): A list, B board, C detail page,
 // E side panel, F–M the other pages on the same pieces.
-import type { ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { InfoTip } from "./BentoPrimitives";
+import { useDismiss } from "./menu-dismiss";
 
-export type ViewOption<T extends string> = { id: T; label: string; count?: number | null };
+/** `group` puts related views into one segment with a menu, named after the open one (#239, U113): a row keeps to
+ * about four segments. */
+export type ViewOption<T extends string> = { id: T; label: string; count?: number | null; group?: string };
 
 /** Segmented view switch in a page header (Active · Interviewing · Archived). Counts are muted, never the only label. */
 export function ViewSwitch<T extends string>({ label, views, value, onChange }: {
@@ -14,10 +17,24 @@ export function ViewSwitch<T extends string>({ label, views, value, onChange }: 
   value: T;
   onChange: (id: T) => void;
 }) {
+  const count = (view: ViewOption<T>) => view.count !== undefined && view.count !== null && <span className="tabular">{view.count}</span>;
   return <div className="view-switch" role="group" aria-label={label}>
-    {views.map((view) => <button key={view.id} type="button" aria-pressed={view.id === value} onClick={() => onChange(view.id)}>
-      {view.label}{view.count !== undefined && view.count !== null && <span className="tabular">{view.count}</span>}
-    </button>)}
+    {views.map((view, index) => {
+      if (!view.group) return <button key={view.id} type="button" aria-pressed={view.id === value} onClick={() => onChange(view.id)}>{view.label}{count(view)}</button>;
+      if (views.findIndex((other) => other.group === view.group) !== index) return null;
+      return <ViewGroup key={`group-${view.group}`} label={view.group} items={views.filter((other) => other.group === view.group)} value={value} onChange={onChange} count={count} />;
+    })}
+  </div>;
+}
+
+function ViewGroup<T extends string>({ label, items, value, onChange, count }: { label: string; items: ViewOption<T>[]; value: T; onChange: (id: T) => void; count: (view: ViewOption<T>) => ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useDismiss(ref, open, () => setOpen(false));
+  const current = items.find((item) => item.id === value);
+  return <div className="view-switch-group" ref={ref}>
+    <button type="button" aria-pressed={Boolean(current)} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>{current ? current.label : label}<span aria-hidden="true" className="view-switch-caret">▾</span></button>
+    {open && <div className="menu view-switch-menu" role="menu" aria-label={label}>{items.map((item) => <button key={item.id} type="button" role="menuitemradio" aria-checked={item.id === value} className="menu-item" onClick={() => { setOpen(false); onChange(item.id); }}>{item.label}{count(item)}</button>)}</div>}
   </div>;
 }
 
@@ -67,6 +84,11 @@ export function Panel({ title, action, className, id, children }: { title?: stri
     {(title || action) && <header className="panel-head">{title && <h2>{title}</h2>}{action}</header>}
     {children}
   </section>;
+}
+
+/** Panels side by side that fill the page's width: 4 or 2 across, stepping down as the page narrows. */
+export function PanelGrid({ columns = 2, children }: { columns?: 2 | 4; children: ReactNode }) {
+  return <div className={`panel-grid cols-${columns}`}>{children}</div>;
 }
 
 /** Facts as label/value lines (job details, profile basics, the properties column). Empty values say so in words. */
