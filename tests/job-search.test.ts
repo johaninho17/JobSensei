@@ -324,13 +324,13 @@ describe("job search: places, companies, and board postings", () => {
   });
 
   it("puts every search field the user wrote into Agy's prompt", () => {
-    const prompt = buildSearchPrompt({ ...settings, titles: ["Partner Engineer"], locations: ["Denver"], includeKeywords: ["APIs"], excludeKeywords: ["commission only"], skipCompanies: ["Acme"], extraSites: ["jobs.example.com"], skipSites: ["badboard.com"], resultsPerRun: 12 }, [], new Date("2026-11-10T00:00:00Z"), ["Northstar Labs"]);
-    for (const text of ["Partner Engineer", "Denver", "APIs", "commission only", "Acme", "jobs.example.com", "badboard.com", "12 companies", "Northstar Labs", "welcometothejungle.com"]) expect(prompt).toContain(text);
+    const prompt = buildSearchPrompt({ ...settings, titles: ["Partner Engineer"], locations: ["Denver"], includeKeywords: ["APIs"], excludeKeywords: ["commission only"], skipCompanies: ["Acme"], extraSites: ["jobs.example.com"], skipSites: ["badboard.com"], resultsPerRun: 12 }, [], new Date("2026-11-10T00:00:00Z"));
+    for (const text of ["Partner Engineer", "Denver", "APIs", "commission only", "Acme", "jobs.example.com", "badboard.com", "12 companies", "welcometothejungle.com"]) expect(prompt).toContain(text);
   });
 
-  it("reads companies Agy names from their own boards, builds postings from board data, and watches them", async () => {
+  it("reads companies Agy names from their own boards, builds postings from board data, and watches them when asked", async () => {
     const workspace = await mkdtemp(join(tmpdir(), "sensei-search-"));
-    await saveSearchSettings(workspace, settingsBay);
+    await saveSearchSettings(workspace, { ...settingsBay, watchFoundCompanies: true });
     const pageLoads: string[] = [];
     const fetcher = (async (url: string | URL) => {
       const target = String(url);
@@ -348,7 +348,7 @@ describe("job search: places, companies, and board postings", () => {
     expect(run.leftOutItems["company not on a readable board"]).toEqual([{ title: null, company: "Elsewhere", url: "https://elsewhere.example.com/careers" }]);
     expect(state.items[0]).toMatchObject({ url: "https://jobs.ashbyhq.com/northstar/se-1", company: "Northstar Labs", postedAt: "2026-11-05" });
     expect(pageLoads.filter((url) => url.includes("jobs.ashbyhq.com/northstar/se-1"))).toEqual([]);
-    expect((await readSearchSettings(workspace, null)).watched).toEqual([{ board: "ashby", slug: "northstar", name: "Northstar Labs", source: "search" }]);
+    expect((await readSearchSettings(workspace, null)).watched).toEqual([{ board: "ashby", slug: "northstar", name: "Northstar Labs", source: "search", addedAt: "2026-11-10T12:00:00.000Z" }]);
   });
 
   it("watches the companies of the user's jobs and stops at the per-run limit, newest first", async () => {

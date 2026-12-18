@@ -10,7 +10,7 @@ import { pruneHeadlessConversations, recordHeadlessConversation } from "../elect
 import { legacyHeadlessConversations } from "../electron/agy-cleanup";
 import { extractJobDescription, postingFromBoard } from "../electron/jd-fetch";
 import { ashbyPay, leverPay } from "../electron/job-boards";
-import { KNOWN_COMPANIES_MAX, MAX_WEB_SEARCHES, SEARCH_SCHEMA, buildSearchPrompt, findBoardByName, slugGuesses, parseSearchResult, readSearchSettings, runSearch, saveSearchSettings } from "../electron/job-search";
+import { MAX_WEB_SEARCHES, SEARCH_SCHEMA, buildSearchPrompt, findBoardByName, slugGuesses, parseSearchResult, readSearchSettings, runSearch, saveSearchSettings } from "../electron/job-search";
 import { cleanPosting } from "../electron/posting-clean";
 import { parsePay } from "../electron/posting-record";
 import { headlessAgy } from "../electron/question-agent";
@@ -32,16 +32,18 @@ describe("Agy's companies resolve to readable boards", () => {
     expect(reply.jobs).toEqual([expect.objectContaining({ url: "https://jobs.ashbyhq.com/northstar/abc-123", company: "Northstar Labs" })]);
   });
 
-  it("tells Agy its search budget, every known company, and to keep a link for every company", async () => {
+  it("tells Agy its search budget and to keep a link for every company, and never lists watched companies", async () => {
     const workspace = await mkdtemp(join(tmpdir(), "sensei-reliable-"));
-    const settings = { ...(await readSearchSettings(workspace, null)), titles: ["Solutions Engineer"] };
-    const known = Array.from({ length: 300 }, (_value, index) => `Company ${index}`);
-    const prompt = buildSearchPrompt(settings, [], new Date("2026-11-11T12:00:00Z"), known);
+    // 279 watched companies, as on a real workspace whose search timed out in 20 of 47 runs with them in the prompt (#552).
+    const watched = Array.from({ length: 279 }, (_value, index) => ({ board: "ashby" as const, slug: `watched-co-${index}`, name: `Watched Co ${index}`, source: "search" as const, addedAt: null }));
+    const settings = { ...(await readSearchSettings(workspace, null)), titles: ["Solutions Engineer"], watched };
+    const prompt = buildSearchPrompt(settings, [], new Date("2026-11-11T12:00:00Z"));
     expect(prompt).toContain(`at most ${MAX_WEB_SEARCHES} web searches`);
     // Agy's web search only gives redirect links; refusing them made it drop companies (2026-11-11), so it keeps them.
     expect(prompt).toContain("even a redirect (the app follows redirects)");
-    expect(prompt).toMatch(new RegExp(`Company ${KNOWN_COMPANIES_MAX - 1}(?!\\d)`));
-    expect(prompt).not.toMatch(new RegExp(`Company ${KNOWN_COMPANIES_MAX}(?!\\d)`));
+    // The app drops companies it already reads after Agy answers; Agy's prompt carries no company list.
+    expect(prompt).not.toMatch(/Watched Co|watched-co|Already known/);
+    expect(prompt.length).toBeLessThan(4000);
   });
 
   it("resolves a redirect company link, skips companies already watched, and leaves old board postings out without marking them seen", async () => {
