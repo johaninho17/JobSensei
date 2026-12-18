@@ -255,6 +255,18 @@ const READINESS_STATE: Record<ReadinessItem["state"], string> = { done: "Done", 
 const ACTION_LABEL: Partial<Record<ReadinessItem["action"], string>> = { profile: "Open Settings", resume: "Choose resume", agy: "Open Agy", context: "Open Career context", story: "Open Settings", logistics: "Open Settings", "private-names": "Open Settings", "other-resumes": "Add a resume", voice: "Open Settings" };
 
 /** Setup: what JobSensei needs (required) and what makes it better (recommended), each with how to do it in the app. */
+/**
+ * The one status line above the Setup checklist (#566). `ready` lets jobs be added while Agy is installed but not
+ * signed in (the queue waits for it), so "Ready" alone would contradict an Agy row still to do: that case names it.
+ */
+export function setupStatus(readiness: Readiness, recruiter: boolean): string {
+  if (recruiter) return readiness.ready ? "Ready for jobs." : "Add the base resume to start tailoring.";
+  if (!readiness.ready) return "Finish the required steps so JobSensei can send jobs to Agy.";
+  const agy = readiness.items.find((item) => item.id === "agy");
+  if (agy && agy.state !== "done") return "You can add jobs. Sign in to Agy to draft them.";
+  return "Ready. The recommended steps make drafts and prep better.";
+}
+
 export function SetupHome({ readiness, profile, onProfileSaved, onRefresh, onAction, onReveal, onAddLinkedin, onToast, embedded = false }: { onToast: (message: string) => void; /** Shown as a tab of the Profile page (U78): no page title of its own. */ embedded?: boolean; readiness: Readiness | null; profile: CandidateProfile | null; onProfileSaved: (profile: CandidateProfile | null) => void; onRefresh: () => void; onAction: (action: ReadinessItem["action"]) => void; onReveal: (path: string) => void; onAddLinkedin: () => void }) {
   useEffect(() => { onRefresh(); }, []);
   const [editing, setEditing] = useState<ReadinessItem["action"] | null>(null);
@@ -274,7 +286,7 @@ export function SetupHome({ readiness, profile, onProfileSaved, onRefresh, onAct
     </span>
     {editing === item.action && <div className="setup-row-editor"><SetupEditor action={item.action} profile={profile} onSaved={(next) => { onProfileSaved(next); onRefresh(); }} onClose={() => setEditing(null)} /></div>}
   </li>;
-  const status = <>{FEATURES.candidates ? (readiness.ready ? "Ready for jobs." : "Add the base resume to start tailoring.") : readiness.ready ? "Ready. The recommended steps make drafts and prep better." : "Finish the required steps so JobSensei can send jobs to Agy."} <button className="btn-link" onClick={onRefresh}>Check again</button></>;
+  const status = <>{setupStatus(readiness, FEATURES.candidates)} <button className="btn-link" onClick={onRefresh}>Check again</button></>;
   const body = <>
     {(["required", "recommended"] as const).map((level) => { const items = readiness.items.filter((item) => item.level === level); const done = items.filter((item) => item.state === "done").length; return <Section key={level} id={`setup-${level}`} title={level === "required" ? "Required" : "Recommended"} count={`${done} of ${items.length}`} defaultOpen={done < items.length}>
       {/* To-dos first, one line each; done steps fold into one line (#240). */}
@@ -288,7 +300,7 @@ export function SetupHome({ readiness, profile, onProfileSaved, onRefresh, onAct
     : <AppPage className="setup-home" title="Setup" status={status}>{body}</AppPage>;
 }
 
-type ContextView = "setup" | "sources" | "notes" | "resumes" | "jobs" | "stories";
+export type ContextView = "setup" | "sources" | "findings" | "answers" | "notes" | "resumes" | "jobs" | "stories";
 
 /** Career context: subtabs for sources, resumes, job files, and the profile's story bank and interview voice. */
 /**
@@ -310,7 +322,7 @@ export function ContextAdder({ onAdd, onReveal }: { onAdd: (kind: "structured" |
   </DropArea>;
 }
 
-export function ContextHome({ notice, setup, sources, notes, resumes, jobFiles, startView, onOpen }: { notice: React.ReactNode; /** Setup as the Profile page's first tab (U78: Setup and Career context are one page). */ setup?: React.ReactNode; /** A tab to switch to when another page asks (Setup in the sidebar). */ startView?: "setup" | null; sources: React.ReactNode; notes: React.ReactNode; resumes: React.ReactNode; jobFiles: React.ReactNode; onOpen: (path: string) => void }) {
+export function ContextHome({ notice, setup, sources, findings, savedAnswers, notes, resumes, jobFiles, startView, onOpen }: { /** Questions and one line per list, shown under the Setup checklist only (#566); `show` opens another tab. */ notice: (show: (view: ContextView) => void) => React.ReactNode; /** Data findings and saved answers, each its own tab (#566): never listed in full on Setup. */ findings?: React.ReactNode; savedAnswers?: React.ReactNode; /** Setup as the Profile page's first tab (U78: Setup and Career context are one page). */ setup?: React.ReactNode; /** A tab to switch to when another page asks (Setup in the sidebar). */ startView?: "setup" | null; sources: React.ReactNode; notes: React.ReactNode; resumes: React.ReactNode; jobFiles: React.ReactNode; onOpen: (path: string) => void }) {
   const [view, setView] = useUiState<ContextView>("profile:view", startView === "setup" && setup ? "setup" : "sources");
   useEffect(() => { if (startView === "setup" && setup) setView(startView); }, [startView, setup !== undefined]);
   return <AppPage className="context-home" title={setup ? "Profile" : "Career context"} tip={FEATURES.candidates ? "The candidate's resume, files, and your notes: what Agy may use when tailoring. Files are only read, never changed." : setup ? "Your setup and the sources Agy treats as facts about you. Source files are only read, never changed." : "The sources Agy treats as facts about you. Source files are only read, never changed."}
@@ -318,11 +330,14 @@ export function ContextHome({ notice, setup, sources, notes, resumes, jobFiles, 
       label="Career context sections"
       value={view}
       onChange={setView}
-      views={[...(setup ? [{ id: "setup" as const, label: "Setup" }] : []), { id: "sources" as const, label: "Sources", group: "Career files" }, ...(notes ? [{ id: "notes" as const, label: "Recruiter notes", group: "Career files" }] : []), { id: "resumes" as const, label: "Resumes", group: "Career files" }, { id: "jobs" as const, label: "Job files", group: "Career files" }, ...(FEATURES.interviewProfile ? [{ id: "stories" as const, label: "Story bank", group: "Interview" }] : [])]}
+      views={[...(setup ? [{ id: "setup" as const, label: "Setup" }] : []), { id: "sources" as const, label: "Sources", group: "Career files" }, ...(findings ? [{ id: "findings" as const, label: "Findings", group: "Your data" }] : []), ...(savedAnswers ? [{ id: "answers" as const, label: "Saved answers", group: "Your data" }] : []), ...(notes ? [{ id: "notes" as const, label: "Recruiter notes", group: "Career files" }] : []), { id: "resumes" as const, label: "Resumes", group: "Career files" }, { id: "jobs" as const, label: "Job files", group: "Career files" }, ...(FEATURES.interviewProfile ? [{ id: "stories" as const, label: "Story bank", group: "Interview" }] : [])]}
     />}>
-    {notice}
-      {view === "setup" && setup}
+      {/* Setup is the checklist first, then questions and one line per list (#566). Without a Setup tab the lines lead every tab. */}
+      {view === "setup" && setup && <>{setup}{notice(setView)}</>}
+      {!setup && notice(setView)}
       {view === "sources" && sources}
+      {view === "findings" && findings}
+      {view === "answers" && savedAnswers}
       {view === "notes" && notes}
       {view === "resumes" && resumes}
       {view === "jobs" && jobFiles}

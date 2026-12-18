@@ -1,16 +1,33 @@
 // Your data, on the Profile page (#200): findings about the career records, each one a choice. The app builds the brief
 // and checks Agy's findings (electron/data-analysis.ts); nothing changes without the user's pick.
 import { useEffect, useState } from "react";
-import type { AnalysisView, FixRow, StoredFinding } from "../shared/data-analysis";
+import { readableQuote, type AnalysisView, type FixRow, type StoredFinding } from "../shared/data-analysis";
 
 const KIND_LABEL: Record<StoredFinding["kind"], string> = { thin: "Thin", stale: "Out of date", conflict: "Conflict", duplicate: "Duplicate", import: "New file" };
 const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason)).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
 
-export function DataAnalysis({ onToast }: { onToast: (message: string) => void }) {
+function useAnalysis() {
   const [view, setView] = useState<AnalysisView | null>(null);
-  const [problem, setProblem] = useState("");
   const load = () => void window.sensei.analysis.get().then(setView).catch(() => setView(null));
   useEffect(() => { load(); return window.sensei.analysis.onChanged(load); }, []);
+  return [view, load] as const;
+}
+
+/**
+ * Your data as one line on Profile → Setup (#566): how many findings wait, and a button to the Findings tab.
+ * The list itself never prints on Setup.
+ */
+export function DataAnalysisLine({ onOpen }: { onOpen: () => void }) {
+  const [view] = useAnalysis();
+  if (!view) return null;
+  const open = view.findings.filter((finding) => finding.status === "open").length;
+  return <p className="empty-line data-analysis-line"><span><strong>Your data</strong> · {view.running ? "Checking your career records…" : view.error ? "The last check failed." : open ? `${open} ${open === 1 ? "finding" : "findings"} to review.` : view.ranAt ? "Nothing to fix." : "Not checked yet."}</span><button className="btn-quiet btn-small" onClick={onOpen}>{open ? "Review" : "Open"}</button></p>;
+}
+
+/** Your data in full, as its own Profile tab (#566). */
+export function DataAnalysis({ onToast }: { onToast: (message: string) => void }) {
+  const [view, load] = useAnalysis();
+  const [problem, setProblem] = useState("");
   if (!view) return null;
   const open = view.findings.filter((finding) => finding.status === "open");
   async function run() {
@@ -48,13 +65,13 @@ function FindingCard({ finding, onDone }: { finding: StoredFinding; onDone: (mes
   const { action } = finding.fix;
   return <li className="da-item">
     <p className="da-issue"><span className={`da-kind is-${finding.kind}`}>{KIND_LABEL[finding.kind]}</span>{finding.issue}</p>
-    <ul className="da-basis">{finding.basis.map((basis, index) => <li key={index}><q>{basis.quote}</q> <span className="muted">{basis.file.split("/").pop()}</span></li>)}</ul>
+    <ul className="da-basis">{finding.basis.map((basis, index) => <li key={index}><q>{readableQuote(basis.quote)}</q> <span className="muted">{basis.file.split("/").pop()}</span></li>)}</ul>
     {action === "ask" ? <p className="da-fix"><strong>Ask:</strong> {finding.fix.question}</p>
       : editing && row ? <div className="da-edit">
         {(["year", "project", "claim", "scope"] as const).map((field) => <label key={field} className="search-field"><span>{field[0]!.toUpperCase() + field.slice(1)}</span>
           {field === "claim" ? <textarea rows={3} value={row[field]} onChange={(event) => setRow({ ...row, [field]: event.target.value })} /> : <input value={row[field]} onChange={(event) => setRow({ ...row, [field]: event.target.value })} />}</label>)}
       </div>
-      : <p className="da-fix"><strong>{action === "update" ? "Update" : action === "add" ? "Add" : "Remove"}</strong> in {file}{action !== "remove" && row ? <>: {[row.year, row.project].filter(Boolean).join(" · ")}{row.year || row.project ? " — " : ""}{row.claim}</> : finding.rowId ? `: ${finding.rowId}` : ""}</p>}
+      : <p className="da-fix"><strong>{action === "update" ? "Update" : action === "add" ? "Add" : "Remove"}</strong> in {file}{action !== "remove" && row ? <>: {[row.year, row.project].filter(Boolean).join(" · ")}{row.year || row.project ? " — " : ""}{row.claim}</> : `: ${finding.subject}`}</p>}
     <div className="da-actions">
       {action === "ask" ? <button className="btn-quiet btn-small" disabled={busy} onClick={() => void decide("ask")}>Ask me</button>
         : editing ? <button className="btn-quiet btn-small" disabled={busy || !row?.claim.trim()} onClick={() => void decide("edit")}>Save</button>

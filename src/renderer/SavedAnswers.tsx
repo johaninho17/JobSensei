@@ -3,9 +3,23 @@
 import { useEffect, useState } from "react";
 import type { AnswerBank } from "../shared/answer-bank";
 
-export function SavedAnswers({ onToast }: { onToast: (message: string) => void }) {
+function useAnswerBank() {
   const [bank, setBank] = useState<AnswerBank | null>(null);
   useEffect(() => { void window.sensei.answerBank.list().then(setBank).catch(() => setBank(null)); }, []);
+  return [bank, setBank] as const;
+}
+
+/** Saved answers as one line on Profile → Setup (#566), with a button to their own tab. */
+export function SavedAnswersLine({ onOpen }: { onOpen: () => void }) {
+  const [bank] = useAnswerBank();
+  if (!bank) return null;
+  const count = bank.answers.length;
+  return <p className="empty-line saved-answers-line"><span><strong>Saved answers</strong> · {count ? `${count} saved, reused on later jobs.` : "Answers you copy or edit on a job are saved and reused on later jobs."}</span>{count > 0 && <button className="btn-quiet btn-small" onClick={onOpen}>Open</button>}</p>;
+}
+
+/** Saved answers in full, as their own Profile tab (#566). */
+export function SavedAnswers({ onToast }: { onToast: (message: string) => void }) {
+  const [bank, setBank] = useAnswerBank();
   if (!bank) return null;
   if (!bank.answers.length) return <p className="empty-line"><span><strong>Saved answers</strong> · Answers you copy or edit on a job are saved here and reused on later jobs.</span></p>;
   async function remove(id: string) {
