@@ -1,7 +1,7 @@
 import { companyKey, US_STATES as STATE_CODES } from "./posting-fields";
 import { DEFAULT_AGY_BEHAVIOR, type AgyBehavior } from "./agy-behavior";
 import { z } from "zod";
-import { BOARD_IDS } from "./boards";
+import { BOARD_IDS, boardKey, boardRef } from "./boards";
 
 /**
  * Job Search: the user's search settings, the boards Agy may search or must skip, and the inbox of found
@@ -71,11 +71,16 @@ export const jobSearchSettingsSchema = z.object({
     name: z.string().default(""),
     /** How it was added: by the user, from the user's jobs, or found by a search. */
     source: z.enum(["user", "jobs", "search"]).default("user"),
+    /** When it joined the list (set on save); null for companies watched before this was kept. */
+    addedAt: z.string().nullable().default(null),
   })).default([]),
   /** Companies of jobs the user adds are watched automatically. */
   autoWatch: z.boolean().default(true),
-  /** Companies Agy finds hiring for the titles are added to the watched list. */
-  watchFoundCompanies: z.boolean().default(true),
+  /**
+   * Companies Agy finds hiring for the titles are added to the watched list. Off by default (#552): on, the list grew
+   * to hundreds of companies, most never matching.
+   */
+  watchFoundCompanies: z.boolean().default(false),
   /** New matches added per run at most (the newest first); the rest wait for the next run. */
   maxNewPerRun: z.number().int().min(5).max(300).default(60),
   /** Companies the user never wants to see. */
@@ -219,6 +224,36 @@ export type SearchProgress = { phase: "watched" | "agy" | "checking" | "rating";
 export type SearchStatus = { running: boolean; source: "search" | "watched" | "rating" | null; progress: SearchProgress | null; startedAt: string | null; scheduled?: boolean };
 export type ScheduleInfo = { supported: boolean; installed: boolean; label: string; detail: string; platform: string };
 export type WatchedSuggestion = { board: typeof BOARD_IDS[number]; slug: string; name: string; jobs: number; interviewed: boolean };
+
+/**
+ * Whether a run's Agy failure is the same as the previous Agy search's (#552). Its message is shown once, on the first
+ * run of such a streak; later runs say only that Agy's part didn't finish again.
+ */
+export function repeatsAgyFailure(run: SearchRun, runs: SearchRun[]): boolean {
+  if (!run.agyFailed || !run.error) return false;
+  const index = runs.findIndex((candidate) => candidate.id === run.id);
+  const previous = runs.slice(0, index < 0 ? runs.length : index).filter((candidate) => candidate.source === "search" && candidate.status !== "running").at(-1);
+  return previous?.agyFailed === true && previous.error === run.error;
+}
+
+/** Days a watched company may go without a match before it shows as Quiet. */
+export const QUIET_DAYS = 30;
+
+/**
+ * Watched companies with no match found in the last `QUIET_DAYS` days (#552), shown as Quiet with one-click removal.
+ * A match is any found job (whatever its status) on the company's board or under its name. A company added less than
+ * `QUIET_DAYS` ago is never quiet; one with no added date was watched before dates were kept and counts as old enough.
+ */
+export function quietCompanies(watched: JobSearchSettings["watched"], items: Pick<InboxItem, "url" | "company" | "foundAt">[], now = new Date()): JobSearchSettings["watched"] {
+  const since = now.getTime() - QUIET_DAYS * 86_400_000;
+  const recent = items.filter((item) => Date.parse(item.foundAt) >= since);
+  const boards = new Set(recent.map((item) => boardRef(item.url)).filter((ref) => ref !== null).map((ref) => boardKey(ref)));
+  const names = new Set(recent.map((item) => item.company?.trim().toLowerCase()).filter(Boolean));
+  return watched.filter((company) => {
+    if (company.addedAt && Date.parse(company.addedAt) > since) return false;
+    return !boards.has(boardKey(company)) && !names.has((company.name || company.slug).trim().toLowerCase());
+  });
+}
 
 /** The start of the current daily window: the most recent occurrence of the set time (today's, or yesterday's if it hasn't come yet). */
 export function windowStart(after: string, now = new Date()): Date {
