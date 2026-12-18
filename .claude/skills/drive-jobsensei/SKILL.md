@@ -13,7 +13,7 @@ Adapted from the `create-verification-skill` idea in pstack (MIT license). A cha
 npm run build && npm run drive -- --out <scratch-dir> "<step>" "<step>" ...
 ```
 
-The app runs on a scratch copy of `examples/demo-workspace` (fictional), never on `data/`. Steps run in order; each prints what it read. The run ends with any console errors and exits 1 when a step fails or the page logged an error.
+The app runs on a scratch copy of `examples/demo-workspace` (fictional), never on `data/`. With `JOBSENSEI_EDITION=recruiter` (on both `build` and `drive`), the scratch copy is a recruiter root whose one candidate is the demo workspace. The run first prints the folder the app opened; if that folder is outside the scratch dir, it stops and exits 1. Steps run in order; each prints what it read. The run ends with any console errors and exits 1 when a step fails or the page logged an error.
 
 | Step | Does |
 |---|---|
@@ -29,6 +29,7 @@ The app runs on a scratch copy of `examples/demo-workspace` (fictional), never o
 | `key <key>` / `click-at <x> <y>` | press a key; click a point (an empty spot closes menus) |
 | `open-menus` | list the open menus and popovers |
 | `wait <ms>` | wait for slow work (making a PDF) |
+| `put <workspace-path> <file>` | copy a fictional fixture into the scratch workspace (before the step that reads it) |
 | `shot <name>` | a screenshot in the out dir |
 
 Example: `npm run drive -- --out "$SCRATCH/drive" "add-posting $SCRATCH/posting.txt" "queue" "open-job 1" "tab Posting" "read .posting-view" "shot posting"`.

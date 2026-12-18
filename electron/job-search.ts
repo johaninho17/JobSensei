@@ -84,8 +84,13 @@ export async function readSearchSettings(workspace: string, profile: CandidatePr
   };
 }
 
-export async function saveSearchSettings(workspace: string, input: unknown): Promise<JobSearchSettings> {
-  const settings = jobSearchSettingsSchema.parse(input);
+export async function saveSearchSettings(workspace: string, input: unknown, now: Date = new Date()): Promise<JobSearchSettings> {
+  const parsed = jobSearchSettingsSchema.parse(input);
+  // A company new to the watched list gets the day it was added, so the Quiet rule gives it 30 days (#552).
+  // Companies watched before this date was kept stay without one and count as watched long enough.
+  const before = jobSearchSettingsSchema.safeParse(await readJson<unknown>(path(workspace, SETTINGS_FILE)));
+  const known = new Set((before.success ? before.data.watched : []).map((company) => boardKey(company)));
+  const settings = { ...parsed, watched: parsed.watched.map((company) => company.addedAt || known.has(boardKey(company)) ? company : { ...company, addedAt: now.toISOString() }) };
   await writeJsonAtomic(path(workspace, SETTINGS_FILE), settings);
   return settings;
 }
@@ -109,10 +114,11 @@ export const SEARCH_TIMEOUT_SECONDS = 330;
 
 /** Agy's web search budget per run: each search adds about 15 seconds and the run has a few minutes. */
 export const MAX_WEB_SEARCHES = 5;
-/** Every watched company fits (names only); above this the prompt grows without helping. */
-export const KNOWN_COMPANIES_MAX = 250;
-
-export function buildSearchPrompt(settings: JobSearchSettings, recent: string[], today: Date = new Date(), knownCompanies: string[] = []): string {
+/**
+ * Agy is never told which companies are watched (#552): a list of hundreds of names made its search time out, and the
+ * app drops companies it already reads after Agy answers ("already watched" in `runSearch`).
+ */
+export function buildSearchPrompt(settings: JobSearchSettings, recent: string[], today: Date = new Date()): string {
   const boards = SEARCH_BOARDS.filter((board) => !settings.boardsOff.includes(board.id));
   const list = (items: string[], empty: string) => items.length ? items.join("; ") : empty;
   return [
@@ -128,7 +134,6 @@ export function buildSearchPrompt(settings: JobSearchSettings, recent: string[],
     settings.excludeKeywords.length ? `- Leave out roles about: ${settings.excludeKeywords.join(", ")}` : "",
     settings.excludeTitleWords.length ? `- Leave out roles whose title includes: ${settings.excludeTitleWords.join(", ")}` : "",
     settings.skipCompanies.length ? `- Never these companies: ${settings.skipCompanies.join(", ")}` : "",
-    knownCompanies.length ? `- Already known (the app checks these itself), find others: ${knownCompanies.slice(0, KNOWN_COMPANIES_MAX).join(", ")}` : "",
     "",
     "Where to look:",
     `- Search these sources (site: searches work well): ${boards.map((board) => `${board.name} (${board.domain})`).join(", ")}${settings.extraSites.length ? `; also: ${settings.extraSites.join(", ")}` : ""}.`,
@@ -424,7 +429,7 @@ export async function runSearch(deps: SearchDeps): Promise<{ state: JobSearchSta
     return fresh.length;
   };
   // Companies of the user's own jobs join the watched list (the setting is on by default and editable).
-  if (settings.autoWatch && deps.jobCompanies?.length) await addWatched(deps.jobCompanies.map((company) => ({ board: company.board, slug: company.slug, name: company.name, source: "jobs" as const })));
+  if (settings.autoWatch && deps.jobCompanies?.length) await addWatched(deps.jobCompanies.map((company) => ({ board: company.board, slug: company.slug, name: company.name, source: "jobs" as const, addedAt: now().toISOString() })));
 
   const candidates: Candidate[] = [];
   const fromBoard = (ref: BoardRef, job: BoardJob, name: string | undefined, source: Candidate["source"]) => {
@@ -460,7 +465,7 @@ export async function runSearch(deps: SearchDeps): Promise<{ state: JobSearchSta
     deps.onProgress?.({ phase: "agy", checked: 0, total: 0 });
     const recent = state.items.slice(-30).map((item) => [item.company, item.title].filter(Boolean).join(" — ")).filter(Boolean);
     try {
-      const reply = parseSearchResult((await deps.runner(buildSearchPrompt(settings, recent, now(), settings.watched.map((company) => company.name || company.slug)), { conversationId: null })).response);
+      const reply = parseSearchResult((await deps.runner(buildSearchPrompt(settings, recent, now()), { conversationId: null })).response);
       const found: JobSearchSettings["watched"] = [];
       for (const company of reply.companies) {
         // Agy's link (search redirects resolved), else the company's board found by its name on Ashby, Greenhouse, Lever.
@@ -472,7 +477,7 @@ export async function runSearch(deps: SearchDeps): Promise<{ state: JobSearchSta
         const jobs = await boardJobs(ref);
         if (!jobs) { skip("company board not found", companyExample); continue; }
         companiesFound += 1;
-        if (!watchedKeys().has(boardKey(ref))) found.push({ ...ref, name: company.name, source: "search" });
+        if (!watchedKeys().has(boardKey(ref))) found.push({ ...ref, name: company.name, source: "search", addedAt: now().toISOString() });
         for (const job of jobs) fromBoard(ref, job, company.name, "search");
       }
       // Companies Agy found are kept, so later searches (and free checks) read them without Agy.
