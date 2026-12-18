@@ -930,7 +930,9 @@ app.whenReady().then(async () => {
   try {
     await registerFeatureIpc();
     settingsStore = new SettingsStore(app.getPath("userData"));
-    const chosen = await prepareEditionFolder(await resolveInitialWorkspacePath(settingsStore), edition, join(app.getPath("documents"), EDITION_INFO[edition].defaultFolder));
+    // A folder named by SENSEI_WORKSPACE (drive, smoke, test runs) never falls back to the real default folder (#546).
+    const fallback = process.env.SENSEI_WORKSPACE ? null : join(app.getPath("documents"), EDITION_INFO[edition].defaultFolder);
+    const chosen = await prepareEditionFolder(await resolveInitialWorkspacePath(settingsStore), edition, fallback);
     if (features.candidates) {
       // Recruiter Edition: the chosen folder holds the candidate list; the workspace is the active candidate's folder.
       recruiterRoot = chosen;

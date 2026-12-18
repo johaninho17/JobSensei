@@ -5,8 +5,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboa
 import type { InterviewOverview, InterviewRound, JobFolderSummary } from "../shared/schemas";
 import { cardsFromBank, listItems, markdownSections, moveOpen, openOnly, parseInterviewCards, splitIds, toggleCard, storyTitles, type CardKind, type InterviewCard } from "./interview-cards";
 import { DebriefPanels, PrepPanels, ResearchPanels } from "./InterviewDocs";
-import type { DebriefAnalysis, Prep, Research } from "../shared/interview-docs";
-import type { QuestionBank } from "../shared/question-bank";
+import type { DebriefAnalysis, InterviewDocData } from "../shared/interview-docs";
 import { markdownHtml } from "./markdown";
 import { SubTabPanel, SubTabs } from "./SubTabs";
 import { useUiState, writeSession } from "./ui-state";
@@ -35,6 +34,7 @@ async function readText(relativePath: string | null): Promise<string> {
 }
 
 /** What each file waiting for Replace / Keep mine is called on the round page. */
+const NO_DOC_DATA: InterviewDocData = { prep: null, research: null, bank: null, debrief: null, researchProblems: [] };
 const PENDING_LABELS: Record<string, string> = { "question_bank.md": "questions", "prep.md": "prep notes", "company_research.md": "company research" };
 
 export function InterviewView({ job, overview, loading, initialRoundId, standalone = false, onRoundChange, onOpenFile, onInsertPrompt }: {
@@ -59,7 +59,9 @@ export function InterviewView({ job, overview, loading, initialRoundId, standalo
   // Kept per job for the session; another page can open a round on a given tab (openRoundView).
   const [view, setView] = useUiState<RoundView>(`job:${job.id}:round-view`, "questions");
   /** The same files as data (#307), when their Markdown is the app's own; the page draws these first. */
-  const [data, setData] = useState<{ prep: Prep | null; research: Research | null; bank: QuestionBank | null; debrief: DebriefAnalysis | null }>({ prep: null, research: null, bank: null, debrief: null });
+  const [data, setData] = useState<InterviewDocData>(NO_DOC_DATA);
+  /** "Check again" on research that failed its check (#553): runs the round's check, then reloads. */
+  const [checking, setChecking] = useState(false);
   /** This round's mock reviews (#269): each card shows its latest mock score. */
   const [roundReviews, setRoundReviews] = useState<Array<Pick<MockReview, "reviewedAt" | "answers">>>([]);
   const [weakFirst, setWeakFirst] = useState(false);
@@ -76,7 +78,7 @@ export function InterviewView({ job, overview, loading, initialRoundId, standalo
     setFilesLoading(true);
     setOpen(new Set());
     void Promise.all([readText(round?.artifactPaths.prep ?? null), readText(round?.artifactPaths.questionBank ?? null), readText(round?.artifactPaths.research ?? null), readText("profile/story_bank.md"), round ? window.sensei.interviews.docData(job.id, round.id).catch(() => null) : Promise.resolve(null)])
-      .then(([prep, bank, research, stories, docs]) => { if (!cancelled) { setFiles({ prep, bank, research, stories: storyTitles(stories) }); setData(docs ?? { prep: null, research: null, bank: null, debrief: null }); } })
+      .then(([prep, bank, research, stories, docs]) => { if (!cancelled) { setFiles({ prep, bank, research, stories: storyTitles(stories) }); setData(docs ?? NO_DOC_DATA); } })
       .finally(() => { if (!cancelled) setFilesLoading(false); });
     return () => { cancelled = true; };
   }, [round?.id, round?.artifactPaths.prep, round?.artifactPaths.questionBank, round?.artifactPaths.research, reload]);
@@ -86,6 +88,13 @@ export function InterviewView({ job, overview, loading, initialRoundId, standalo
     if (round) void window.sensei.interviews.pendingDocs(job.id, round.id).then((pending) => { if (!cancelled) setPendingDocs(pending); }).catch(() => undefined);
     return () => { cancelled = true; };
   }, [job.id, round?.id, reload]);
+  async function checkAgain() {
+    if (!round) return;
+    setChecking(true);
+    await window.sensei.interviews.checkRound(job.id, round.id).catch(() => undefined);
+    setChecking(false);
+    setReload((value) => value + 1);
+  }
   async function resolveDoc(key: string, choice: "replace" | "keep") {
     await window.sensei.interviews.resolveDoc(job.id, key, choice).catch(() => undefined);
     setReload((value) => value + 1);
@@ -204,7 +213,7 @@ export function InterviewView({ job, overview, loading, initialRoundId, standalo
       onChange={setView}
       tabs={[
         { id: "prep", label: "Prep", disabled: !files.prep && !data.prep },
-        { id: "research", label: "Research", disabled: !files.research && !data.research },
+        { id: "research", label: "Research", disabled: !files.research && !data.research && !data.researchProblems.length },
         { id: "questions", label: "Questions", count: cards.length || null },
         ...(FEATURES.mockInterview ? [{ id: "mock" as const, label: "Mock" }] : []),
         { id: "debrief", label: "Debrief" },
@@ -228,10 +237,14 @@ export function InterviewView({ job, overview, loading, initialRoundId, standalo
         <section className="iv-section"><h3>Ready for this round</h3><ul className="iv-checklist">{checklist.map(([label, done]) => <li key={label} className={done ? "is-done" : ""}><span aria-hidden="true">{done ? "✓" : "○"}</span>{label}<span className="sr-only">{done ? " (done)" : " (not yet)"}</span></li>)}</ul></section>
       </div>}
 
+      {view === "research" && !data.research && data.researchProblems.length > 0 && <div className="iv-pending iv-check-failed" role="status" title={data.researchProblems.join("\n")}>
+        <p>The company research didn't pass its check, so it isn't shown.</p>
+        <button className="btn-quiet" disabled={checking} onClick={() => void checkAgain()}>{checking ? "Checking…" : "Check again"}</button>
+      </div>}
       {view === "research" && (data.research ? <ResearchPanels jobId={job.id} research={data.research} /> : files.research ? <section className="iv-research" aria-label="Company research">
       {researchSections.length > 1 && <nav className="iv-research-index" aria-label="Research sections"><ol>{researchSections.map((section, index) => <li key={section.title}><a href={`#iv-research-${index}`} onClick={(event) => { event.preventDefault(); document.getElementById(`iv-research-${index}`)?.scrollIntoView({ block: "start" }); }}>{section.title}</a></li>)}</ol></nav>}
       <div className="iv-research-body">{researchSections.map((section, index) => <section key={section.title} id={`iv-research-${index}`} className="iv-section"><h3>{section.title}</h3><div className="iv-markdown" dangerouslySetInnerHTML={{ __html: markdownHtml(section.body, [], { readable: true }) }} /></section>)}</div>
-      </section> : <p className="iv-empty">No company research yet. Use Update research to ask Agy for it.</p>)}
+      </section> : data.researchProblems.length ? null : <p className="iv-empty">No company research yet. Use Update research to ask Agy for it.</p>)}
 
       {pendingDocs.map((key) => <div key={key} className="iv-pending" role="status">
         <p><strong>Agy wrote a new version of the {PENDING_LABELS[key.split("/").pop() ?? ""] ?? key}.</strong> You had edited it by hand, so it wasn't replaced.</p>

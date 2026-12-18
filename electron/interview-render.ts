@@ -7,9 +7,10 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, rename, rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import type { z } from "zod";
-import { DEBRIEF_JSON, PREP_JSON, RESEARCH_JSON, debriefAnalysisSchema, prepSchema, renderDebrief, renderPrep, renderResearch, researchSchema, type DebriefAnalysis, type Prep, type Research } from "../src/shared/interview-docs";
+import { DEBRIEF_JSON, PREP_JSON, RESEARCH_JSON, debriefAnalysisSchema, prepSchema, renderDebrief, renderPrep, renderResearch, researchPostingProblems, researchSchema, type DebriefAnalysis, type InterviewDocData, type Prep, type Research } from "../src/shared/interview-docs";
 import { QUESTION_BANK_JSON, questionBankProblems, questionBankSchema, renderQuestionBank, type QuestionBank } from "../src/shared/question-bank";
 import { assertInsideWorkspace } from "./layout";
+import { postingRecordFor } from "./posting-record";
 import { readJson, writeJsonAtomic, writeTextAtomic } from "./persistence";
 
 const RENDERED_FILE = "interviews/.sensei/rendered.json";
@@ -38,6 +39,23 @@ function jobFolder(workspacePath: string, jobId: string): string {
   return assertInsideWorkspace(workspacePath, join(resolve(workspacePath), "jobs", jobId));
 }
 
+/** Problems that depend on the job's posting, not the JSON alone (#553): research's requirement match. */
+async function postingProblems(job: string, doc: RenderedDoc, value: unknown): Promise<string[]> {
+  if (doc !== "research") return [];
+  const posting = await readFile(join(job, "original_jd.md"), "utf8").catch(() => "");
+  return researchPostingProblems(value as Research, posting.trim() ? postingRecordFor(posting).requiredItems : []);
+}
+
+/** A JSON file checked against its schema and the posting: the data, or why it fails. */
+async function checkedDoc(job: string, doc: RenderedDoc, raw: string, file: string): Promise<{ data: unknown; problems: string[] }> {
+  let value: unknown;
+  try { value = JSON.parse(raw); } catch { return { data: null, problems: [`${file} is not valid JSON.`] }; }
+  const parsed = DOCS[doc].schema.safeParse(value);
+  if (!parsed.success) return { data: null, problems: questionBankProblems(parsed.error) };
+  const problems = await postingProblems(job, doc, parsed.data);
+  return problems.length ? { data: null, problems } : { data: parsed.data, problems: [] };
+}
+
 async function readRendered(job: string): Promise<Record<string, string>> {
   return await readJson<Record<string, string>>(join(job, RENDERED_FILE)) ?? {};
 }
@@ -50,11 +68,9 @@ export async function renderInterviewDoc(workspacePath: string, jobId: string, r
     const spec = DOCS[doc];
     const raw = await readFile(join(job, "interviews", spec.json(roundId)), "utf8").catch(() => null);
     if (raw === null) return { kind: "none" };
-    let value: unknown;
-    try { value = JSON.parse(raw); } catch { return { kind: "invalid", problems: [`${spec.json(roundId).split("/").pop()} is not valid JSON.`] }; }
-    const parsed = spec.schema.safeParse(value);
-    if (!parsed.success) return { kind: "invalid", problems: questionBankProblems(parsed.error) };
-    const markdown = spec.render(parsed.data as never, title);
+    const checked = await checkedDoc(job, doc, raw, spec.json(roundId).split("/").pop()!);
+    if (checked.problems.length) return { kind: "invalid", problems: checked.problems };
+    const markdown = spec.render(checked.data as never, title);
     const key = spec.key(roundId);
     const target = join(job, "interviews", key);
     const current = await readFile(target, "utf8").catch(() => null);
@@ -78,23 +94,24 @@ export async function renderInterviewDoc(workspacePath: string, jobId: string, r
  * A round's prep, the job's research, and the round's questions as data, for the round page to draw (#307, U140).
  * A file comes back only when its Markdown is still the one the app wrote from that JSON (or there is none) and no new
  * version waits; a file the user edited by hand returns null, so the page keeps showing their Markdown.
+ * `researchProblems` says why the job's research JSON fails its check (#553), so the page can say so instead of nothing.
  */
-export async function interviewDocData(workspacePath: string, jobId: string, roundId: string): Promise<{ prep: Prep | null; research: Research | null; bank: QuestionBank | null; debrief: DebriefAnalysis | null }> {
+export async function interviewDocData(workspacePath: string, jobId: string, roundId: string): Promise<InterviewDocData> {
   if (!SAFE_ID.test(roundId)) throw new Error("The round ID is invalid.");
   const job = jobFolder(workspacePath, jobId);
   const rendered = await readRendered(job);
-  const load = async (doc: RenderedDoc): Promise<unknown> => {
+  const load = async (doc: RenderedDoc): Promise<{ data: unknown; problems: string[] }> => {
     const spec = DOCS[doc];
     const key = spec.key(roundId);
     const raw = await readFile(join(job, "interviews", spec.json(roundId)), "utf8").catch(() => null);
-    if (raw === null) return null;
-    if (await readFile(join(job, PENDING_DIR, key), "utf8").then(() => true, () => false)) return null;
+    if (raw === null) return { data: null, problems: [] };
+    if (await readFile(join(job, PENDING_DIR, key), "utf8").then(() => true, () => false)) return { data: null, problems: [] };
     const current = await readFile(join(job, "interviews", key), "utf8").catch(() => null);
-    if (current !== null && rendered[key] !== sha(current)) return null;
-    try { const parsed = spec.schema.safeParse(JSON.parse(raw)); return parsed.success ? parsed.data : null; } catch { return null; }
+    if (current !== null && rendered[key] !== sha(current)) return { data: null, problems: [] };
+    return checkedDoc(job, doc, raw, spec.json(roundId).split("/").pop()!);
   };
   const [prep, research, bank, debrief] = await Promise.all([load("prep"), load("research"), load("question_bank"), load("debrief")]);
-  return { prep: prep as Prep | null, research: research as Research | null, bank: bank as QuestionBank | null, debrief: debrief as DebriefAnalysis | null };
+  return { prep: prep.data as Prep | null, research: research.data as Research | null, bank: bank.data as QuestionBank | null, debrief: debrief.data as DebriefAnalysis | null, researchProblems: research.problems };
 }
 
 /** The files with a new version waiting for the user's choice on this round (keys under `interviews/`). */
