@@ -72,6 +72,19 @@ export type AnalysisView = {
 
 const normal = (value: string) => value.toLowerCase().replace(/\s+/g, " ").trim();
 
+/**
+ * A quote as a person reads it (#566). Career records are Markdown tables, so a quote is often a stored row:
+ * `| context:acme:2023:api | 2023 | Acme | Built the API |`. The cells are joined with a middle dot, and empty cells,
+ * separator cells and row IDs (colon-separated slugs) are left out. Any other quote is returned as written.
+ */
+export function readableQuote(quote: string): string {
+  const text = quote.trim();
+  if ((text.match(/\|/g) ?? []).length < 2) return text;
+  const cells = text.replace(/^\|/, "").replace(/\|$/, "").split("|").map((cell) => cell.trim())
+    .filter((cell) => cell && !/^:?-{2,}:?$/.test(cell) && !/^[a-z][\w-]*(?::[\w.-]+){2,}$/i.test(cell));
+  return cells.join(" · ") || text;
+}
+
 /** Remembers a refusal: the same kind of finding about the same subject in the same file and row never comes back. */
 export function findingKey(finding: Pick<Finding, "kind" | "file" | "rowId" | "subject">): string {
   return [finding.kind, finding.file, finding.rowId ?? "-", normal(finding.subject)].join("|");

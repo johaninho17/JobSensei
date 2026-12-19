@@ -25,8 +25,8 @@ import { PipelineView } from "./Pipeline";
 import { type CandidatesState } from "../shared/candidates";
 import { JobSearchView } from "./JobSearchView";
 import { ProfileQuestions } from "./ProfileQuestions";
-import { DataAnalysis } from "./DataAnalysis";
-import { SavedAnswers } from "./SavedAnswers";
+import { DataAnalysis, DataAnalysisLine } from "./DataAnalysis";
+import { SavedAnswers, SavedAnswersLine } from "./SavedAnswers";
 import { DocsView } from "./DocsView";
 import { AgyView } from "./AgyView";
 import { agyBehaviorSchema, clearBeforeJob, effectiveBehavior } from "../shared/agy-behavior";
@@ -1310,13 +1310,15 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
             startView={currentLocation.kind === "setup-home" ? "setup" : null}
             onOpen={(path) => void selectFile(path)}
             notes={recruiterNotesBlock}
-            notice={<>{FEATURES.contentRefresh && <ContentNotice onOpenRecordings={() => { writeSession(INTERVIEWS_VIEW_KEY, "learned"); showPage("interviews-home"); }} />}{FEATURES.profileQuestions && <ProfileQuestions onToast={showToast} />}{FEATURES.dataAnalysis && <DataAnalysis onToast={showToast} />}{FEATURES.applicationQuestions && <SavedAnswers onToast={showToast} />}{FEATURES.newFilesNotice && newContextFiles.length > 0 && <section className="panel new-files" aria-labelledby="new-files-title">
+            notice={(show) => <>{FEATURES.contentRefresh && <ContentNotice onOpenRecordings={() => { writeSession(INTERVIEWS_VIEW_KEY, "learned"); showPage("interviews-home"); }} />}{FEATURES.profileQuestions && <ProfileQuestions onToast={showToast} />}{FEATURES.dataAnalysis && <DataAnalysisLine onOpen={() => show("findings")} />}{FEATURES.applicationQuestions && <SavedAnswersLine onOpen={() => show("answers")} />}{FEATURES.newFilesNotice && newContextFiles.length > 0 && <section className="panel new-files" aria-labelledby="new-files-title">
               <h2 id="new-files-title">New since you last looked</h2>
               <ul>{newContextFiles.map((path) => <li key={path}><button className="btn-link" onClick={() => void selectFile(path)}>{path.replace(/^context\//, "")}</button>{selectedCareerPaths.includes(path) ? <span className="doc-state is-ready">Used by Agy</span> : <span className="doc-state">Not used yet</span>}</li>)}</ul>
               <button className="btn-quiet" onClick={markContextReviewed}>Mark as reviewed</button>
             </section>}</>}
             resumes={contextResumesBlock}
             sources={contextSourcesBlock}
+            findings={FEATURES.dataAnalysis ? <DataAnalysis onToast={showToast} /> : undefined}
+            savedAnswers={FEATURES.applicationQuestions ? <SavedAnswers onToast={showToast} /> : undefined}
             jobFiles={<section className="panel"><h2>Job files in context</h2><button className="btn-link" onClick={() => { setSelectedJobFiles([]); void updateContext(selectedCareerPaths, []); }} disabled={!selectedJobFiles.length}>Clear job files ({selectedJobFiles.length})</button><div className="context-tree">{jobTree.length ? jobTree.map((node) => <TreeNode key={node.relativePath} node={node} selectedPath={selectedPath} baseResume={baseResume} onSelect={selectFile} selectedPaths={selectedJobFiles} onTogglePath={togglePath} onDelete={deletePath} revealPath={treeRevealPath} />) : <p className="empty-small">No job folders yet.</p>}</div></section>}
           />
           : <JobsHome jobs={jobs} onOrderChange={(ids) => { jobOrder.current = ids; }} onOpenJob={openJob} onOpenJobView={openJobView} onOpenEvaluation={(jobId) => { setEvaluationRequest({ jobId, at: Date.now() }); openJobView(jobId, "application"); }} onMoveToTrash={(jobId) => deletePath(`jobs/${jobId}`)} onUpdateTracker={updateTracker} onToast={showToast} statusGroup={jobsStatusGroup} onStatusGroup={setJobsStatusGroup} queue={jobQueue} agyReady={agyReady} onOpenAgy={() => setRightPanelOpen(true)} onSaveQueue={(next) => void saveQueue(next)} onQueueJob={queueJob} onAddJob={() => openAddJob(null)} setup={<SetupLine readiness={readiness} onOpen={() => showPage("setup-home")} />} />}

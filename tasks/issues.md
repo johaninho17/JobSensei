@@ -14,7 +14,7 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 |---|---|---|---|
 | #515 | Cover-letter grounding warnings on every model (34 of 41 bench issues) | FEAT-003 |  |
 | #551 | Every page on shared templates, from the approved mocks | FEAT-009 |  |
-| #558 | Recordings are read and filed automatically, with Undo | FEAT-005 |  |
+| #566 | Profile: Setup shows the checklist first and one line per list | FEAT-008 |  |
 
 ## P2
 
@@ -23,6 +23,8 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #559 | Fewer Agy conversations without spending more quota | FEAT-006 |  |
 | #561 | Settings as a page with a section list | FEAT-009 |  |
 | #563 | Job Search, Interviews, round, Profile and Overview content from the approved mocks | FEAT-009 |  |
+| #567 | Settings hold preferences only; the five early voice knobs are removed | FEAT-008 |  |
+| #568 | Saved answers keep form option labels and sub-prompts as questions | FEAT-003 |  |
 
 ## P3
 
@@ -30,4 +32,4 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 |---|---|---|---|
 | #562 | Agy page as a chat with run cards | FEAT-012 |  |
 
-8 open, 0 of them for later.
+10 open, 0 of them for later.
