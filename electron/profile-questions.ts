@@ -45,7 +45,7 @@ async function interviewDates(workspace: string, jobs: JobFolderSummary[]): Prom
 
 /**
  * Adds questions for new real gaps (never one already asked, answered, or removed) and returns the open ones with recent
- * answers. Asks nothing when the user turned questions off (Settings → Interactive clarifying questions).
+ * answers. Asks nothing when the user turned questions off (the old Settings choice "never", still honored after #567 removed it).
  */
 export async function refreshQuestions(workspace: string, input: { jobs: JobFolderSummary[]; profile: CandidateProfile | null; now?: Date }): Promise<QuestionsView> {
   const now = input.now ?? new Date();

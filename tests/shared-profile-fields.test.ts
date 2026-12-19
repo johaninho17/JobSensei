@@ -10,12 +10,16 @@ const setup = readFileSync("src/renderer/SetupAndContext.tsx", "utf8");
 const settings = readFileSync("src/renderer/SettingsModal.tsx", "utf8");
 
 describe("one form per profile field (#22)", () => {
-  it("Setup and Settings both use the shared story, logistics, private-names, and voice fields", () => {
-    for (const component of ["<StoryFieldsForm", "<LogisticsForm", "<PrivateNamesField", "<VoiceFileField"]) {
+  it("Setup and Settings both use the shared logistics, private-names, and voice fields", () => {
+    for (const component of ["<LogisticsForm", "<PrivateNamesField", "<VoiceFileField"]) {
       expect(setup, `Setup ${component}`).toContain(component);
       expect(settings, `Settings ${component}`).toContain(component);
     }
     expect(settings).toContain("<IdentityForm");
+  });
+  it("the career story is edited on Profile only (#567): it is the candidate's data, not a preference", () => {
+    expect(setup).toContain("<StoryFieldsForm");
+    expect(settings).not.toContain("<StoryFieldsForm");
   });
   it("no page keeps its own copy of the field wording", () => {
     for (const old of ["Separate names with commas", "1. Career transitions and turning points", "const LOGISTICS_FIELDS", "Names to keep private</span>", "Why you made your key moves"]) {

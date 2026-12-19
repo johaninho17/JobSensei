@@ -44,15 +44,11 @@ export const candidateEducationSchema = z.object({
   details: z.array(z.string()).default([]),
 });
 
-export const voicePresetSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  tagline: z.string(),
-  description: z.string(),
-  toneGuidance: z.string(),
-});
-export type VoicePreset = z.infer<typeof voicePresetSchema>;
-
+/**
+ * Old voice knobs (#567, ledger U206): still parsed so older profiles load, but Settings no longer shows them and
+ * nothing reads tonePreset, antiSlopStrictness, or narrativeDepth. customGuidance is moved into the voice file once
+ * (moveCustomGuidanceToVoice). interactiveQuestions "never" still hides Questions for you for a user who chose it.
+ */
 export const voiceSettingsSchema = z.object({
   tonePreset: z.string().default("direct_outcomes"),
   customGuidance: z.string().default(""),
