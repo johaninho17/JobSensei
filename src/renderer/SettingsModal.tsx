@@ -1,22 +1,21 @@
-import { logisticsUpdate, parseNames, readLogistics, readStoryFields, storyUpdate } from "../shared/profile-fields";
+import { logisticsUpdate, parseNames, readLogistics } from "../shared/profile-fields";
 import { pickBaseLetter } from "../shared/base-cover-letter";
 import { DEFAULT_LETTER_STYLE_SETUPS, LETTER_STYLES, LETTER_STYLE_LABELS, letterStyleSetupSchema, type LetterStyle, type LetterStyleSetup, type LetterStyleSetups } from "../shared/letter-styles";
-import { agyInputLine, type AgyInputs } from "../shared/agy-inputs";
-import { IdentityForm, LogisticsForm, PrivateNamesField, StoryFieldsForm, VoiceFileField, type IdentityValues } from "./ProfileFields";
+import { IdentityForm, LogisticsForm, PrivateNamesField, VoiceFileField, type IdentityValues } from "./ProfileFields";
 import { BackupSetting } from "./BackupSetting";
 import { BrowserSetting } from "./BrowserSetting";
 import { GeminiKeySetting } from "./GeminiKeySetting";
 import { PrivacyAndTerms } from "./Privacy";
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { EMPTY_INTERVIEW_LOGISTICS, type BulletBank, type BulletBankItem, type CandidateProfile, type InterviewLogistics, type Settings, type VoiceSettings } from "../shared/schemas";
-import { deriveVoicePresets } from "../shared/voice-presets";
+import { EMPTY_INTERVIEW_LOGISTICS, type CandidateProfile, type InterviewLogistics, type Settings } from "../shared/schemas";
 import { InfoTip } from "./BentoPrimitives";
 
-type SettingsTab = "voice" | "story" | "truth" | "interview" | "resume" | "bullets" | "identity" | "preview" | "privacy";
+type SettingsTab = "voice" | "truth" | "interview" | "resume" | "identity" | "privacy";
 // Interview prep settings exist only where the edition has interviews (src/shared/edition.ts).
-const SETTINGS_TABS: SettingsTab[] = ["voice", "story", "truth", ...(FEATURES.interviews ? ["interview" as const] : []), "resume", "bullets", "identity", "preview"];
+// Settings hold preferences only (#567, ledger U206): career data is on Profile, What Agy sees is on the Agy page.
+const SETTINGS_TABS: SettingsTab[] = ["voice", "truth", ...(FEATURES.interviews ? ["interview" as const] : []), "resume", "identity", "privacy"];
 
-type ProfilePreview = { styleRules: string[]; instructions: string[]; baseResumeHasSummary: boolean | null; interviewLogistics: string[]; storyBankPath: string | null; inputs: AgyInputs };
+type ProfilePreview = { baseResumeHasSummary: boolean | null; storyBankPath: string | null };
 
 
 export function SettingsModal({
@@ -39,18 +38,8 @@ export function SettingsModal({
 }) {
   // The Recruiter Edition keeps only candidate details, tailoring, what Agy sees, and privacy (recruiter plan R8).
   const [activeTab, setActiveTab] = useState<SettingsTab>(FEATURES.candidates ? "identity" : "voice");
-  const derivedPresets = deriveVoicePresets(profile);
-  const [voice, setVoice] = useState<VoiceSettings>({
-    tonePreset: "direct_outcomes",
-    customGuidance: "",
-    antiSlopStrictness: "aggressive",
-    interactiveQuestions: "on_gaps",
-    narrativeDepth: "journey_first",
-  });
   const [includeSummary, setIncludeSummary] = useState(false);
 
-  // Narrative Pillars (Human Career Story)
-  const [turningPoints, setTurningPoints] = useState("");
   // Cover letter length and style: each candidate's own (defaults 200–280, Career story).
   const [letterFocus, setLetterFocus] = useState<LetterStyle>("career-story");
   // Edited style rules (#423): only styles that differ from their defaults are saved.
@@ -71,10 +60,6 @@ export function SettingsModal({
     if (result.error) { setBaseLetterError(result.error); return; }
     if (result.path) { setLetterFiles((files) => [...new Set([...files, result.path!])].sort()); setBaseLetter(result.path); }
   }
-  const [workingStyle, setWorkingStyle] = useState("");
-  const [personalValues, setPersonalValues] = useState("");
-  const [interests, setInterests] = useState("");
-  const [transitionSummary, setTransitionSummary] = useState("");
   const [confidentialNamesText, setConfidentialNamesText] = useState("");
   const [boundariesText, setBoundariesText] = useState("");
   const [practiceEvidence, setPracticeEvidence] = useState(true);
@@ -85,10 +70,6 @@ export function SettingsModal({
   const [preview, setPreview] = useState<ProfilePreview | null>(null);
   const [logistics, setLogistics] = useState<InterviewLogistics>(EMPTY_INTERVIEW_LOGISTICS);
 
-  // Bullet Bank state
-  const [bulletBank, setBulletBank] = useState<BulletBank | null>(null);
-  const [newBulletText, setNewBulletText] = useState("");
-  const [newBulletEmployer, setNewBulletEmployer] = useState("");
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
@@ -104,38 +85,14 @@ export function SettingsModal({
   useEffect(() => {
     if (!open) return;
     if (profile?.preferences) {
-      const existingVoice = profile.preferences.voice;
-      const initialPreset = existingVoice?.tonePreset && (
-        derivedPresets.some((p) => p.id === existingVoice.tonePreset) ||
-        ["solutions_consultant", "pragmatic_engineer", "conversational_storyteller", "direct_outcomes", "strategic_partner", "narrative_storyteller"].includes(existingVoice.tonePreset)
-      ) ? existingVoice.tonePreset : (derivedPresets[0]?.id ?? "direct_outcomes");
-
-      setVoice(existingVoice ? {
-        ...existingVoice,
-        tonePreset: initialPreset,
-        customGuidance: existingVoice.customGuidance ?? "",
-      } : {
-        tonePreset: initialPreset,
-        customGuidance: "",
-        antiSlopStrictness: "aggressive",
-        interactiveQuestions: "on_gaps",
-        narrativeDepth: "journey_first",
-      });
       setIncludeSummary(profile.preferences.resume.includeSummary ?? false);
 
-      // The same reading and saving as the Setup page (src/shared/profile-fields.ts owns both).
-      const story = readStoryFields(profile);
-      setTurningPoints(story.turningPoints);
-      setLetterFocus(profile.preferences.coverLetter?.focus ?? "career-story");
+          setLetterFocus(profile.preferences.coverLetter?.focus ?? "career-story");
       setStyleSetups(profile.preferences.coverLetter?.styleSetups ?? {});
       setLetterMin(profile.preferences.coverLetter?.length?.min ?? 200);
       setLetterMax(profile.preferences.coverLetter?.length?.max ?? 280);
       setBaseLetter(profile.preferences.coverLetter?.baseLetter ?? "");
       void window.sensei.profile.letterFiles().then(setLetterFiles).catch(() => setLetterFiles([]));
-      setWorkingStyle(story.workingStyle);
-      setPersonalValues(story.personalValues);
-      setInterests(story.interests);
-      setTransitionSummary(story.transitionSummary);
       setConfidentialNamesText((profile.truth?.confidentialNames ?? []).join(", "));
       setBoundariesText((profile.truth?.boundaries ?? []).join("\n"));
       setPracticeEvidence(profile.truth?.practiceInterviewsAsEvidence !== false);
@@ -145,9 +102,6 @@ export function SettingsModal({
     }
     void window.sensei.profile.preview().then(setPreview).catch(() => setPreview(null));
     setSaveSuccess(false);
-
-    // Load bullet bank
-    void window.sensei.bulletBank.get().then(setBulletBank);
   }, [open, profile]);
 
   if (!open) return null;
@@ -168,7 +122,6 @@ export function SettingsModal({
     try {
       const updated = await window.sensei.profile.updatePreferences({
         ...profile.preferences,
-        voice,
         resume: {
           ...profile.preferences.resume,
           includeSummary,
@@ -179,12 +132,10 @@ export function SettingsModal({
           styleSetups: savedStyleSetups(styleSetups),
           length: { min: Math.min(letterMin, letterMax - 20), max: Math.max(letterMax, letterMin + 20) },
           baseLetter: baseLetter || null,
-          narrativePillars: storyUpdate({ transitionSummary, turningPoints, workingStyle, personalValues, interests }).narrativePillars,
         },
       });
       if (voiceFile !== null && voiceFile.trim() && voiceFile !== voiceLoaded.current) { await window.sensei.profile.saveVoice(voiceFile); voiceLoaded.current = voiceFile; }
       const withDetails = await window.sensei.profile.updateDetails({
-        transitionSummary: transitionSummary.trim(),
         confidentialNames: parseNames(confidentialNamesText),
         boundaries: boundariesText.split("\n").map((line) => line.trim()).filter(Boolean),
         practiceInterviewsAsEvidence: practiceEvidence,
@@ -200,39 +151,6 @@ export function SettingsModal({
     }
   };
 
-  const handleAddBullet = async () => {
-    if (!bulletBank || !newBulletText.trim() || !newBulletEmployer.trim()) return;
-    const newItem: BulletBankItem = {
-      id: `bullet-${Date.now()}`,
-      employerName: newBulletEmployer.trim(),
-      text: newBulletText.trim(),
-      evidenceIds: [],
-      metrics: [],
-      tags: [],
-      updatedAt: new Date().toISOString(),
-    };
-    const nextBank: BulletBank = {
-      ...bulletBank,
-      bullets: [newItem, ...bulletBank.bullets],
-      updatedAt: new Date().toISOString(),
-    };
-    const saved = await window.sensei.bulletBank.save(nextBank);
-    setBulletBank(saved);
-    setNewBulletText("");
-  };
-
-  const handleDeleteBullet = async (id: string) => {
-    if (!bulletBank) return;
-    const nextBank: BulletBank = {
-      ...bulletBank,
-      bullets: bulletBank.bullets.filter((b) => b.id !== id),
-      updatedAt: new Date().toISOString(),
-    };
-    const saved = await window.sensei.bulletBank.save(nextBank);
-    setBulletBank(saved);
-  };
-
-  const activeBullets = bulletBank?.bullets ?? [];
 
   return (
     <div className="settings-overlay" onClick={onClose}>
@@ -254,19 +172,7 @@ export function SettingsModal({
             className={activeTab === "voice" ? "is-active" : ""}
             onClick={() => setActiveTab("voice")}
           >
-            Tone and voice
-          </button>
-          )}
-          {!FEATURES.candidates && (          <button
-            role="tab"
-            id="settings-tab-story"
-            aria-controls="settings-panel"
-            tabIndex={activeTab === "story" ? 0 : -1}
-            aria-selected={activeTab === "story"}
-            className={activeTab === "story" ? "is-active" : ""}
-            onClick={() => setActiveTab("story")}
-          >
-            Career story and pillars
+            Writing
           </button>
           )}
           {!FEATURES.candidates && (          <button
@@ -305,18 +211,6 @@ export function SettingsModal({
           >
             Resume tailoring
           </button>
-          {!FEATURES.candidates && (          <button
-            role="tab"
-            id="settings-tab-bullets"
-            aria-controls="settings-panel"
-            tabIndex={activeTab === "bullets" ? 0 : -1}
-            aria-selected={activeTab === "bullets"}
-            className={activeTab === "bullets" ? "is-active" : ""}
-            onClick={() => setActiveTab("bullets")}
-          >
-            Reusable bullet bank
-          </button>
-          )}
           <button
             role="tab"
             id="settings-tab-identity"
@@ -327,18 +221,6 @@ export function SettingsModal({
             onClick={() => setActiveTab("identity")}
           >
             {FEATURES.candidates ? "Candidate details" : "Identity and sources"}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            id="settings-tab-preview"
-            aria-controls="settings-panel"
-            tabIndex={activeTab === "preview" ? 0 : -1}
-            aria-selected={activeTab === "preview"}
-            className={activeTab === "preview" ? "is-active" : ""}
-            onClick={() => setActiveTab("preview")}
-          >
-            What Agy sees
           </button>
           <button
             type="button"
@@ -357,138 +239,10 @@ export function SettingsModal({
         <div className="settings-body" role="tabpanel" id="settings-panel" aria-labelledby={`settings-tab-${activeTab}`}>
           {!FEATURES.candidates && activeTab === "voice" && (
             <div className="settings-section">
-              <div className="settings-group">
-                {/* One dropdown with the chosen preset's one-line summary (#243). */}
-                <h3 className="settings-group-title" id="settings-tone-and-positioning-presets">Tone preset <InfoTip label="About tone presets"><p>Made from your profile and field. Sets the voice of cover letters, interview prep, and summaries.</p></InfoTip></h3>
-                <select className="settings-select" aria-labelledby="settings-tone-and-positioning-presets" value={derivedPresets.some((preset) => preset.id === voice.tonePreset) ? voice.tonePreset : ""} onChange={(event) => setVoice({ ...voice, tonePreset: event.target.value as typeof voice.tonePreset })}>
-                  {!derivedPresets.some((preset) => preset.id === voice.tonePreset) && <option value="" disabled>Choose a preset</option>}
-                  {derivedPresets.map((preset) => <option key={preset.id} value={preset.id}>{preset.name}</option>)}
-                </select>
-                {(() => { const chosen = derivedPresets.find((preset) => preset.id === voice.tonePreset); return chosen ? <p className="settings-preset-line">{chosen.tagline}</p> : null; })()}
-              </div>
-
               {voiceFile !== null && <div className="settings-group">
                 <h3 className="settings-group-title" id="settings-writing-voice">Your writing voice</h3>
                 <VoiceFileField path={voicePath} value={voiceFile} onChange={setVoiceFile} />
               </div>}
-
-              <div className="settings-group">
-                <h3 className="settings-group-title" id="settings-custom-voice-and-tone-guidance-optional">Custom voice and tone guidance (optional) <InfoTip label="About custom voice and tone guidance (optional)"><p>Provide your own voice instructions to customize drafts further (e.g., "Keep sentences punchy and conversational; emphasize commercial deal sizes; avoid jargon").</p></InfoTip></h3>
-                
-                <textarea aria-labelledby="settings-custom-voice-and-tone-guidance-optional"
-                  className="settings-textarea"
-                  rows={3}
-                  value={voice.customGuidance ?? ""}
-                  onChange={(e) => setVoice({ ...voice, customGuidance: e.target.value })}
-                  placeholder="e.g. Speak candidly, emphasize measurable business impact, and use plain spoken English."
-                  style={{
-                    width: "100%",
-                    background: "var(--raised)",
-                    color: "var(--ink)",
-                    border: "1px solid var(--line)",
-                    borderRadius: "6px",
-                    padding: "8px 12px",
-                    fontSize: "0.85rem",
-                    fontFamily: "inherit",
-                    resize: "vertical",
-                  }}
-                />
-              </div>
-
-              <div className="settings-group">
-                <h3 className="settings-group-title" id="settings-anti-ai-slop-filter">Anti-AI slop filter <InfoTip label="About anti-ai slop filter"><p>Enforces strict bans on machine clichés (delve, leverage, tapestry, realm, pivotal, rule-of-three corporate lists).</p></InfoTip></h3>
-                
-                <div className="settings-radio-row">
-                  <label className="settings-radio-label">
-                    <input aria-labelledby="settings-anti-ai-slop-filter"
-                      type="radio"
-                      name="slopStrictness"
-                      checked={voice.antiSlopStrictness === "aggressive"}
-                      onChange={() => setVoice({ ...voice, antiSlopStrictness: "aggressive" })}
-                    />
-                    <span><strong>Aggressive (Recommended)</strong> — Strips all known LLM clichés and enforces natural human phrasing</span>
-                  </label>
-                  <label className="settings-radio-label">
-                    <input
-                      type="radio"
-                      name="slopStrictness"
-                      checked={voice.antiSlopStrictness === "standard"}
-                      onChange={() => setVoice({ ...voice, antiSlopStrictness: "standard" })}
-                    />
-                    <span><strong>Standard</strong> — Bans obvious corporate buzzwords only</span>
-                  </label>
-                </div>
-              </div>
-
-              <div className="settings-group">
-                <h3 className="settings-group-title" id="settings-cover-letter-narrative-depth">Cover letter narrative depth <InfoTip label="About cover letter narrative depth"><p>Determine whether the cover letter is a human journey or technical proof points.</p></InfoTip></h3>
-                
-                <div className="settings-radio-row">
-                  <label className="settings-radio-label">
-                    <input aria-labelledby="settings-cover-letter-narrative-depth"
-                      type="radio"
-                      name="narrativeDepth"
-                      checked={voice.narrativeDepth === "journey_first"}
-                      onChange={() => setVoice({ ...voice, narrativeDepth: "journey_first" })}
-                    />
-                    <span><strong>Narrative Journey-First (Recommended)</strong> — 3-Act Arc (Hook, Trajectory & Motivation, Standout Proof Point). Never a mini-resume.</span>
-                  </label>
-                  <label className="settings-radio-label">
-                    <input
-                      type="radio"
-                      name="narrativeDepth"
-                      checked={voice.narrativeDepth === "balanced"}
-                      onChange={() => setVoice({ ...voice, narrativeDepth: "balanced" })}
-                    />
-                    <span><strong>Balanced</strong> — Equal weighting between career evolution and technical implementation</span>
-                  </label>
-                </div>
-              </div>
-
-              <div className="settings-group">
-                <h3 className="settings-group-title" id="settings-interactive-clarifying-questions">Interactive clarifying questions <InfoTip label="About interactive clarifying questions"><p>When a job introduces adjacent tech domains (e.g. checkout, fintech, compliance), should JobSensei prompt you with multiple-choice questions?</p></InfoTip></h3>
-                
-                <div className="settings-radio-row">
-                  <label className="settings-radio-label">
-                    <input aria-labelledby="settings-interactive-clarifying-questions"
-                      type="radio"
-                      name="interactiveQuestions"
-                      checked={voice.interactiveQuestions === "on_gaps"}
-                      onChange={() => setVoice({ ...voice, interactiveQuestions: "on_gaps" })}
-                    />
-                    <span><strong>Ask on Domain Gaps (Recommended)</strong> — Prompts 1–2 strategic questions when adjacent skills appear</span>
-                  </label>
-                  <label className="settings-radio-label">
-                    <input
-                      type="radio"
-                      name="interactiveQuestions"
-                      checked={voice.interactiveQuestions === "always"}
-                      onChange={() => setVoice({ ...voice, interactiveQuestions: "always" })}
-                    />
-                    <span><strong>Always Ask</strong> — Prompts alignment questions for every new application</span>
-                  </label>
-                  <label className="settings-radio-label">
-                    <input
-                      type="radio"
-                      name="interactiveQuestions"
-                      checked={voice.interactiveQuestions === "never"}
-                      onChange={() => setVoice({ ...voice, interactiveQuestions: "never" })}
-                    />
-                    <span><strong>Silent (Auto-pilot)</strong> — Never prompts; uses existing records automatically</span>
-                  </label>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {!FEATURES.candidates && activeTab === "story" && (
-            <div className="settings-section">
-              <div className="settings-group">
-                <h3 className="settings-group-title" id="settings-career-story-and-narrative-pillars">Career story and narrative pillars <InfoTip label="About career story and narrative pillars"><p>
-                  JobSensei uses your authentic human journey instead of parroting job descriptions. These three questions define your career transitions, problem-solving ethos, and person-fit across all cover letters and interviews.
-                </p></InfoTip></h3>
-                
-              </div>
 
               <div className="settings-group">
                 <h3 className="settings-group-title" id="settings-cover-letter-shape">Cover letter <InfoTip label="About cover letter"><p>
@@ -516,10 +270,6 @@ export function SettingsModal({
                 {baseLetterError && <p className="inline-error">{baseLetterError}</p>}
               </div>
 
-              <div className="settings-group">
-                <h3 className="settings-group-title" id="settings-career-story">Career story</h3>
-                <StoryFieldsForm values={{ transitionSummary, turningPoints, workingStyle, personalValues, interests }} onChange={(next) => { setTransitionSummary(next.transitionSummary); setTurningPoints(next.turningPoints); setWorkingStyle(next.workingStyle); setPersonalValues(next.personalValues); setInterests(next.interests); }} />
-              </div>
             </div>
           )}
 
@@ -574,29 +324,6 @@ export function SettingsModal({
           )}
 
           {activeTab === "privacy" && <div className="settings-section"><BrowserSetting />{!FEATURES.candidates && <BackupSetting />}<PrivacyAndTerms /></div>}
-          {activeTab === "preview" && (
-            <div className="settings-section">
-              <div className="settings-group">
-                <h3 className="settings-group-title" id="settings-what-agy-sees">What Agy sees <InfoTip label="About what agy sees"><p>
-                  Exactly what your saved settings and voice profile give Agy on the next application. Save to refresh.
-                </p></InfoTip></h3>
-                
-                {preview ? (
-                  <>
-                    <strong>Your sources</strong>
-                    <ul className="settings-preview-list">{preview.inputs.sources.map((source) => <li key={source.key} className={source.status === "empty" ? "empty-small" : undefined}>{agyInputLine(source)}</li>)}</ul>
-                    <strong>Voice & story</strong>
-                    {preview.styleRules.length ? <ul className="settings-preview-list">{preview.styleRules.map((rule) => <li key={rule}>{rule}</li>)}</ul> : <p className="empty-small">Nothing yet. Fill in Voice and Career Story.</p>}
-                    <strong>Rules for every application</strong>
-                    <ul className="settings-preview-list">{preview.instructions.map((rule) => <li key={rule}>{rule}</li>)}</ul>
-                    <strong>Interview logistics</strong>
-                    <ul className="settings-preview-list">{preview.interviewLogistics.map((line) => <li key={line}>{line}</li>)}</ul>
-                  </>
-                ) : <p className="empty-small">Preview unavailable.</p>}
-              </div>
-            </div>
-          )}
-
           {activeTab === "resume" && (
             <div className="settings-section">
               <div className="settings-group">
@@ -619,59 +346,6 @@ export function SettingsModal({
               </div>
 
               <p className="settings-group-desc">Length and bullets follow your base resume: each job keeps its number of bullets, and the resume keeps its number of pages.</p>
-            </div>
-          )}
-
-          {!FEATURES.candidates && activeTab === "bullets" && (
-            <div className="settings-section">
-              <div className="settings-group">
-                <h3 className="settings-group-title" id="settings-reusable-bullets">Reusable bullets <InfoTip label="About reusable bullets"><p>
-                  Verified bullets saved here are reused when a job asks for the same work, so proven wording stays the same.
-                </p></InfoTip></h3>
-
-                <div className="add-bullet-card">
-                  <h4>Add a verified bullet</h4>
-                  <div className="add-bullet-inputs">
-                    <input
-                      type="text"
-                      placeholder="Employer (e.g. Acme Corp, Meridian)"
-                      value={newBulletEmployer}
-                      onChange={(e) => setNewBulletEmployer(e.target.value)}
-                    />
-                    <textarea
-                      placeholder="A bullet from your resume that you can back up"
-                      rows={3}
-                      value={newBulletText}
-                      onChange={(e) => setNewBulletText(e.target.value)}
-                    />
-                    <button type="button" className="btn-primary btn-small" onClick={() => void handleAddBullet()}>Add bullet</button>
-                  </div>
-                </div>
-
-                <div className="bullet-bank-list">
-                  <h4>Saved bullets ({activeBullets.length})</h4>
-                  {activeBullets.length === 0 ? (
-                    <p className="empty-small">No saved bullets yet.</p>
-                  ) : (
-                    activeBullets.map((bullet) => (
-                      <div key={bullet.id} className="bullet-bank-item">
-                        <div className="bullet-item-content">
-                          <strong>{bullet.employerName}</strong>
-                          <p>{bullet.text}</p>
-                        </div>
-                        <button
-                          type="button"
-                          className="bullet-delete-btn"
-                          aria-label="Delete bullet"
-                          onClick={() => void handleDeleteBullet(bullet.id)}
-                        >
-                          ✕
-                        </button>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
             </div>
           )}
 

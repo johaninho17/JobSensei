@@ -332,7 +332,7 @@ function postingTermsIn(text: string, terms: string[]): string[] {
 const denylistOf = (context: CheckContext): DenylistRule[] => context.snapshot?.denylistRules ?? [];
 
 /** What a personal question gets when the candidate hasn't said what they do outside work (#385). */
-export const PERSONAL_NOTES = ["Add a line or two about what you do outside work in Settings → Career story → Outside work, then answer again.", "A hobby, something you're learning, or what you do on a weekend is enough."];
+export const PERSONAL_NOTES = ["Add a line or two about what you do outside work in Profile → Setup → Career story → Outside work, then answer again.", "A hobby, something you're learning, or what you do on a weekend is enough."];
 
 /** The checks every answer passes before it is shown; a failed check is a warning on that answer. */
 export function checkAnswers(questions: ApplicationQuestion[], answers: ReplyAnswer[], context: CheckContext): QuestionAnswer[] {

@@ -2,17 +2,16 @@ import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { buildCoverLetterBrief, compactStyleRules, profileInstructionLines } from "../electron/evidence-snapshot";
+import { JOURNEY_FRAMING_LINE, compactStyleRules, profileInstructionLines } from "../electron/evidence-snapshot";
 import { composeCanonicalResume, loadCanonicalResumeBaseline, summaryIsEditable } from "../electron/canonical-resume";
 import { jobDescriptionEchoes } from "../electron/application-validation";
-import { deriveVoicePresets } from "../src/shared/voice-presets";
 import { DEFAULT_PDF_TEXT_SIZE, pdfExportRequestSchema } from "../src/shared/schemas";
 import type { CandidateProfile } from "../src/shared/schemas";
 
 const temps: string[] = [];
 afterEach(async () => { await Promise.all(temps.splice(0).map((dir) => rm(dir, { recursive: true, force: true }))); });
 
-function profile(overrides: { career?: Partial<CandidateProfile["career"]>; truth?: Partial<CandidateProfile["truth"]>; includeSummary?: boolean; antiSlop?: "aggressive" | "standard" } = {}): CandidateProfile {
+function profile(overrides: { career?: Partial<CandidateProfile["career"]>; truth?: Partial<CandidateProfile["truth"]>; includeSummary?: boolean; antiSlop?: "aggressive" | "standard"; focus?: "career-story" | "technical" } = {}): CandidateProfile {
   return {
     schemaVersion: 1,
     identity: { fullName: "Alex Morgan", artifactPrefix: "Alex_Morgan", email: "alex@example.com", phone: null, location: null, links: [] },
@@ -21,7 +20,7 @@ function profile(overrides: { career?: Partial<CandidateProfile["career"]>; trut
     preferences: {
       resume: { includeSummary: overrides.includeSummary ?? false, totalExperienceBullets: { min: 10, max: 14 }, currentEmployerBullets: { min: 6, max: 8 } },
       coverLetter: {
-        storyGuidance: [], voiceGuidance: [],
+        storyGuidance: [], voiceGuidance: [], focus: overrides.focus ?? "career-story",
         narrativePillars: { turningPoints: "Moved from analytics into customer-facing work.", workingStyle: "Stays calm and writes things down when systems break.", personalValues: "Honest timelines." },
       },
       voice: { tonePreset: "direct_outcomes", customGuidance: "Keep it plain.", antiSlopStrictness: overrides.antiSlop ?? "aggressive", interactiveQuestions: "on_gaps", narrativeDepth: "journey_first" },
@@ -32,36 +31,31 @@ function profile(overrides: { career?: Partial<CandidateProfile["career"]>; trut
 }
 
 describe("Settings reach Agy", () => {
-  it("sends the story, career direction, tone, and custom guidance as style rules", () => {
+  it("sends the story and career direction as style rules, and none of the removed voice knobs (#567)", () => {
     const rules = compactStyleRules("", profile({ career: { transitionSummary: "Analyst moving into solutions work." } }));
     expect(rules).toEqual(expect.arrayContaining([
       "My career direction: Analyst moving into solutions work.",
       "My career story: Moved from analytics into customer-facing work.",
       "How I work: Stays calm and writes things down when systems break.",
       "What I value: Honest timelines.",
-      "Custom Tone Guidance: Keep it plain.",
     ]));
-    expect(rules.some((rule) => rule.startsWith("Tone & Positioning Style:"))).toBe(true);
+    // The fixture still carries a tone preset and custom guidance, as an older profile would: neither reaches Agy.
+    expect(rules.some((rule) => rule.startsWith("Tone & Positioning Style:"))).toBe(false);
+    expect(rules.some((rule) => rule.startsWith("Custom Tone Guidance:"))).toBe(false);
   });
 
-  it("sends truth boundaries, confidential names, and anti-slop strictness as instructions", () => {
+  it("frames letters by the candidate's journey unless the letter style is Technical", () => {
+    expect(compactStyleRules("", profile())).toContain(JOURNEY_FRAMING_LINE);
+    expect(compactStyleRules("", profile({ focus: "technical" }))).not.toContain(JOURNEY_FRAMING_LINE);
+  });
+
+  it("sends truth boundaries and confidential names, and always the strict filler ban", () => {
     const strict = profileInstructionLines(profile({ truth: { boundaries: ["Never claim people management."], confidentialNames: ["Northwind"] } }));
     expect(strict.join("\n")).toContain("Never claim people management.");
     expect(strict.join("\n")).toContain("Northwind");
     expect(strict.join("\n")).toContain("Avoid AI filler");
-    const relaxed = profileInstructionLines(profile({ antiSlop: "standard" }));
-    expect(relaxed.join("\n")).not.toContain("Avoid AI filler");
-  });
-
-  it("no tone preset tells Agy to use a phrase the cover-letter brief bans", () => {
-    const banned = buildCoverLetterBrief("# Analyst\n\nCompany: Northstar Labs", null, null).prohibitedPatterns.map((pattern) => pattern.toLowerCase());
-    const families = [[], ["Sales", "Business Development"], ["Product Management"], ["Human Resources"], ["Finance"], ["Software Engineering"], ["Customer Success"], ["Operations"]];
-    for (const preferredRoleFamilies of families) {
-      for (const preset of deriveVoicePresets(profile({ career: { preferredRoleFamilies } }))) {
-        const guidance = preset.toneGuidance.toLowerCase();
-        expect(banned.filter((pattern) => guidance.includes(pattern)), `${preset.id}`).toEqual([]);
-      }
-    }
+    // An older profile saved with the "standard" filter still gets the strict one.
+    expect(profileInstructionLines(profile({ antiSlop: "standard" })).join("\n")).toContain("Avoid AI filler");
   });
 });
 
@@ -140,13 +134,13 @@ describe("the recruiter's instructions reach Agy (Recruiter Edition plan Q3, 202
     expect(profileInstructionLines(profile()).some((line) => line.includes("recruiter's instructions"))).toBe(false);
   });
 
-  it("keeps instruction lists small and leaves the regular app's tone presets out of the Recruiter Edition", async () => {
+  it("keeps instruction lists small and leaves the journey framing out of the Recruiter Edition", async () => {
     const { agyInstructionsSchema, instructionLines } = await import("../src/shared/schemas");
     expect(instructionLines("- Use US spelling.\n\n• Keep bullets short.\n")).toEqual(["Use US spelling.", "Keep bullets short."]);
     expect(agyInstructionsSchema.safeParse(Array.from({ length: 13 }, (_, i) => `Line ${i}`)).success).toBe(false);
     expect(agyInstructionsSchema.safeParse(["x".repeat(301)]).success).toBe(false);
     const solo = compactStyleRules("", profile());
-    expect(solo.some((rule) => rule.startsWith("Tone & Positioning Style"))).toBe(true);
+    expect(solo).toContain(JOURNEY_FRAMING_LINE);
     const previous = process.env.JOBSENSEI_EDITION;
     process.env.JOBSENSEI_EDITION = "recruiter";
     try {

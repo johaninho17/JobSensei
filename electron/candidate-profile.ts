@@ -1,5 +1,5 @@
-import { delimiter, join, resolve, sep } from "node:path";
-import { stat } from "node:fs/promises";
+import { delimiter, dirname, join, resolve, sep } from "node:path";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import type { CandidateProfile, CandidateProfileCreate, InterviewLogistics, Settings } from "../src/shared/schemas";
 import { EMPTY_INTERVIEW_LOGISTICS, candidateProfileCreateSchema, candidateProfileSchema } from "../src/shared/schemas";
 import { readJson, writeJsonAtomic } from "./persistence";
@@ -23,6 +23,36 @@ export async function readCandidateProfile(workspacePath: string): Promise<Candi
   // candidate's own. Every reader of preferences.agy (snapshot, finalize, models, usage) gets it through here.
   const recruiter = await recruiterBehaviorFor(workspacePath);
   return recruiter ? { ...parsed.data, preferences: { ...parsed.data.preferences, agy: recruiter } } : parsed.data;
+}
+
+/** The heading custom tone guidance is moved under in the voice file (#567). */
+export const MOVED_GUIDANCE_HEADING = "## My own guidance (moved from Settings)";
+
+/**
+ * Settings no longer has "Custom voice and tone guidance" (#567, ledger U206). Text a user typed there is appended
+ * once to their writing-voice file, which Agy already reads, and then cleared from the profile, so nothing is lost
+ * and it is never added twice. Returns the voice file's path when it moved something.
+ */
+export async function moveCustomGuidanceToVoice(workspacePath: string): Promise<string | null> {
+  const raw = await readJson<unknown>(join(workspacePath, candidateProfileRelativePath));
+  const parsed = candidateProfileSchema.safeParse(raw);
+  if (!parsed.success) return null;
+  const guidance = parsed.data.preferences.voice.customGuidance.trim();
+  if (!guidance) return null;
+  const relativePath = parsed.data.sources.applicationVoicePath ?? "context/application_voice_profile.md";
+  if (!/^context\/[^/]+\.md$/.test(relativePath)) return null;
+  const path = safeWorkspacePath(workspacePath, relativePath);
+  const current = await readFile(path, "utf8").catch(() => "");
+  if (!current.includes(guidance)) {
+    await mkdir(dirname(path), { recursive: true });
+    const before = current.trimEnd();
+    await writeFile(path, `${before ? `${before}\n\n` : ""}${MOVED_GUIDANCE_HEADING}\n\n${guidance}\n`, "utf8");
+  }
+  await writeJsonAtomic(join(workspacePath, candidateProfileRelativePath), {
+    ...parsed.data,
+    preferences: { ...parsed.data.preferences, voice: { ...parsed.data.preferences.voice, customGuidance: "" } },
+  });
+  return relativePath;
 }
 
 export async function createCandidateProfile(

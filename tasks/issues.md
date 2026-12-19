@@ -14,7 +14,6 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 |---|---|---|---|
 | #515 | Cover-letter grounding warnings on every model (34 of 41 bench issues) | FEAT-003 |  |
 | #551 | Every page on shared templates, from the approved mocks | FEAT-009 |  |
-| #566 | Profile: Setup shows the checklist first and one line per list | FEAT-008 |  |
 
 ## P2
 
@@ -32,4 +31,4 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 |---|---|---|---|
 | #562 | Agy page as a chat with run cards | FEAT-012 |  |
 
-10 open, 0 of them for later.
+9 open, 0 of them for later.
