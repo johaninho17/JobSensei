@@ -57,7 +57,7 @@ import { getJobApplicationStatus, validateJobApplication } from "./application-v
 import { computeReadiness } from "./setup-readiness";
 import { CONTEXT_EXTENSIONS, importContextFiles, type ContextKind } from "./context-import";
 import { addJobFiles } from "./job-files";
-import { createCandidateProfile, moveCustomGuidanceToVoice, readCandidateProfile, updateCandidateProfileDetails, updateCandidateProfilePreferences, updateCandidateProfileSources } from "./candidate-profile";
+import { createCandidateProfile, migrateRemovedVoiceKnobs, readCandidateProfile, updateCandidateProfileDetails, updateCandidateProfilePreferences, updateCandidateProfileSources } from "./candidate-profile";
 import { compactStyleRules, profileInstructionLines } from "./evidence-snapshot";
 import { loadCanonicalResumeBaseline } from "./canonical-resume";
 import { buildAgyInputs } from "./agy-inputs";
@@ -251,10 +251,10 @@ ipcMain.handle("workspace:rescan", async () => {
   invalidateSearchIndex(requireWorkspace());
   return summarizeWorkspace(requireWorkspace(), getRepositoryRoot(), await settingsStore.get());
 });
-// Custom tone guidance left from before #567 moves into the voice file the first time the profile is read.
+// Choices left in the voice knobs removed by #567 are carried over the first time the profile is read.
 ipcMain.handle("profile:get", async () => {
   const workspace = requireWorkspace();
-  await moveCustomGuidanceToVoice(workspace).catch(() => null);
+  await migrateRemovedVoiceKnobs(workspace).catch(() => null);
   return readCandidateProfile(workspace);
 });
 ipcMain.handle("profile:create", async (_event, input) => createCandidateProfile(requireWorkspace(), input, await settingsStore.get()));
