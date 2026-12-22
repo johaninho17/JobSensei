@@ -14,7 +14,7 @@ Default mode is **evaluation only**: no file edits until the user approves a fix
   ```bash
   diff -rq .agents/skills data/.agents/skills; diff -q AGENTS.md data/AGENTS.md
   ```
-  If they differ and the run came from the in-app terminal, the stale workspace copy is a suspect.
+  The app syncs them at launch and before each terminal start, so a difference usually means the app has not restarted since the edit, or runs from another checkout. The app also rewrites folder names and removes edition markers in the workspace copy; those differences are expected.
 
 ## 2. Read what the model saw
 Read `.sensei/application_context.json` for that job: `instructions`, `coverLetterBrief`, `styleRules`, `resumePlan`, `evidenceRows`, `resumeTemplate`. Most "it ignored the skill" problems are this payload contradicting the skill.

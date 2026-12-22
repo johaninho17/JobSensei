@@ -5,7 +5,7 @@
 - **Claude Code builds JobSensei.** You edit the Electron app, its tests, and the instructions the app gives its runtime agent.
 - **Agy (Antigravity CLI) runs JobSensei.** It drafts applications and interview prep from inside the app's embedded terminal.
 
-`AGENTS.md`, `.agents/rules/`, `.agents/workflows/`, and the app skills under `.agents/skills/` are **the app's runtime contract for Agy**. To you they are product source code: read them, edit them, and keep them coherent. Do not follow them as your own instructions. Their run-mode limits ("do not inspect implementation code", "one snapshot, then stop", "no subagents") constrain Agy during a routine application, not you while building. Do not run the application or interview pipelines yourself unless the user asks you to test one.
+`AGENTS.md`, `.agents/workflows/`, and the app skills under `.agents/skills/` are **the app's runtime contract for Agy**. To you they are product source code: read them, edit them, and keep them coherent. Do not follow them as your own instructions. Their run-mode limits ("do not inspect implementation code", "one snapshot, then stop", "no subagents") constrain Agy during a routine application, not you while building. Do not run the application or interview pipelines yourself unless the user asks you to test one.
 
 ## Repository map
 
@@ -45,7 +45,7 @@ Commands: `npm run typecheck`, `npm test`, `npm run build`, `npm run dev`. Set `
 1. **Check the decisions ledger first.** `dev-notes/decisions.md` (private) records every product decision and where it is enforced; `CLAUDE.local.md` loads only its short index. Read just the rows whose IDs touch the change, never the whole file. If a requested change conflicts with an entry, say so before making it. Add new decisions in the same session.
 2. **"Eval only" means no edits.** Read, diagnose, and report.
 3. **Plan, then wait.** For anything beyond a small fix, propose the plan and wait for an explicit go-ahead.
-4. **One rule, one owner.** Before changing a behavior, find every copy of it: `AGENTS.md`, `.agents/rules`, skill files, skill references, snapshot instructions and briefs in `electron/evidence-snapshot.ts`, validator messages, `PRODUCT_FLOWS.md`, and the profile schema. Keep exactly one owner and delete or point the rest to it. Never leave an old version beside a new one; that is how this project regresses.
+4. **One rule, one owner.** Before changing a behavior, find every copy of it: `AGENTS.md`, workflows, skill files, skill references, snapshot instructions and briefs in `electron/evidence-snapshot.ts`, validator messages, `PRODUCT_FLOWS.md`, and the profile schema. Keep exactly one owner and delete or point the rest to it. Never leave an old version beside a new one; that is how this project regresses.
 5. **Fix causes, not outputs.** When an Agy output is wrong, trace it to the skill text, the snapshot data the model saw, the user's data, or the validator. Fix the pipeline, then regenerate. Don't hand-patch generated job files.
 6. **Make corrections stick.** Fix a correction at the highest level that holds it (structure, types, a test, a written rule last) and prove the check fails on the real past mistake: the `make-it-stick` skill owns how.
 7. **Verify in a fresh context.** Your own conversation biases your judgment of a run. Prove behavior with tests and with a pipeline run on the demo workspace, in a fresh session where practical.
@@ -58,6 +58,10 @@ Commands: `npm run typecheck`, `npm test`, `npm run build`, `npm run dev`. Set `
     - A bug or idea found mid-task that doesn't block the task becomes a new issue (`npm run issues:new -- …`), not a side fix.
     - Finishing an issue: update its feature in `tasks/features.md`, read the open issues it blocks or correlates with and correct any that your change made stale, regenerate the index, all in the same PR.
     - Issue text is candidate-neutral like every tracked file. Tasks about the user's own data go in the ledger, not in issues.
+11. **Keep sessions short.** Every request resends the whole conversation, so a long session uses more quota and loses detail each time it is summarized.
+    - One task per session. When a task is finished and the next one doesn't build on it, or this conversation has already been summarized once and the current task is done, say so and offer a fresh session. Don't wait to be asked.
+    - Give the new session a short brief: goal, files, decisions made, what is left, what is unverified.
+    - The user decides. Never drop unfinished work to switch, and never split one small task across sessions: each new session has its own start-up cost.
 
 ## Data handling
 
