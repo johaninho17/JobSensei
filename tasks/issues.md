@@ -14,7 +14,6 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 |---|---|---|---|
 | #515 | Cover-letter grounding warnings on every model (34 of 41 bench issues) | FEAT-003 |  |
 | #551 | Every page on shared templates, from the approved mocks | FEAT-009 |  |
-| #566 | Profile: Setup shows the checklist first and one line per list | FEAT-008 |  |
 
 ## P2
 
@@ -25,6 +24,8 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #563 | Job Search, Interviews, round, Profile and Overview content from the approved mocks | FEAT-009 |  |
 | #567 | Settings hold preferences only; the five early voice knobs are removed | FEAT-008 |  |
 | #568 | Saved answers keep form option labels and sub-prompts as questions | FEAT-003 |  |
+| #571 | Builder instructions describe an app that has moved on | FEAT-011 |  |
+| #572 | Agy's drafting rules contradict each other | FEAT-003 | yes |
 
 ## P3
 
@@ -32,4 +33,4 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 |---|---|---|---|
 | #562 | Agy page as a chat with run cards | FEAT-012 |  |
 
-10 open, 0 of them for later.
+11 open, 0 of them for later.

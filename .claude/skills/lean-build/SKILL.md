@@ -36,5 +36,5 @@ From Anthropic's skill-authoring guidance:
 - A precise `description` decides when the skill loads; a vague one loads it when it isn't needed.
 
 ## Sessions
-- One bounded task per session. Long sessions get summarized; start fresh between unrelated phases.
+- When to start a fresh session: `CLAUDE.md` rule 11 (owner).
 - Subagents only when the user asks.
