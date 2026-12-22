@@ -12,11 +12,11 @@ JobSensei is an Electron desktop app. Agy, an external CLI agent, does all AI ge
 | Layer | Lives in | Audience |
 |---|---|---|
 | App code | `electron/`, `src/`, `tests/` | Claude (builder) |
-| Agy runtime contract | `AGENTS.md`, `.agents/rules/`, `.agents/workflows/`, `.agents/skills/` | Agy at run time; Claude edits it as source |
+| Agy runtime contract | `AGENTS.md`, `.agents/workflows/`, `.agents/skills/` | Agy at run time; Claude edits it as source |
 | Builder instructions | `CLAUDE.md`, `.claude/skills/` | Claude only; never shipped to users |
 | User workspace | `data/` (dev) or `~/Documents/JobSensei` (packaged) | Private; gitignored |
 
-**Where Agy actually reads its skills.** The terminal starts in the workspace root (`electron/main.ts`, `terminal:start`). `electron/workspace-init.ts` seeds `<workspace>/.agents/skills` and `<workspace>/AGENTS.md` from the repo (or packaged resources), **only when they don't already exist**. A repo-side skill edit may therefore never reach in-app Agy runs. Always check which copy the run used (see `diagnose-agy-run`).
+**Where Agy actually reads its skills.** The terminal starts in the workspace root (`electron/main.ts`, `terminal:start`). `syncWorkspaceAgentFiles` in `electron/workspace-init.ts` makes `<workspace>/.agents/` and `<workspace>/AGENTS.md` match the app's copy (the repo in dev, packaged resources otherwise) at launch and before each terminal start, and backs up any file it replaces. A skill edit therefore reaches Agy at the next launch or terminal start of an app built from that checkout, not in a terminal that is already open.
 
 ## Application pipeline (pasted JD → drafts)
 

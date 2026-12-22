@@ -34,7 +34,7 @@ Read [references/feature-workflow.md](references/feature-workflow.md) for layer 
 - Implement the requested feature, not nearby roadmap items.
 - No new abstraction without a second real consumer.
 - Don't swap libraries or architecture without evidence and an explicit decision.
-- AI generation stays with Agy and is always user-triggered; the app itself calls no hosted AI provider.
+- AI work goes through Agy, except spoken mock interviews, which use Gemini Live with the user's own key. Nothing runs in the background unless a recorded decision allows it (for example, reading recordings, with Undo).
 - Keep existing job folders readable (backward compatibility).
 
 Report the outcome, the tests run, the visual checks done, and any remaining limitation. Don't claim completion if a layer is stubbed or unverified.

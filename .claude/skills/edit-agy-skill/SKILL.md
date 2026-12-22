@@ -1,6 +1,6 @@
 ---
 name: edit-agy-skill
-description: Safe procedure for changing how Agy behaves in JobSensei. Covers AGENTS.md, .agents/rules, .agents/workflows, .agents/skills, and the model-facing instructions generated in electron/evidence-snapshot.ts. Use whenever a product behavior (cover letters, resume tailoring, scoring, interview prep) must change or a regression must be fixed so it stays fixed.
+description: Safe procedure for changing how Agy behaves in JobSensei. Covers AGENTS.md, .agents/workflows, .agents/skills, and the model-facing instructions generated in electron/evidence-snapshot.ts. Use whenever a product behavior (cover letters, resume tailoring, scoring, interview prep) must change or a regression must be fixed so it stays fixed.
 ---
 
 # Changing Agy's behavior without causing regressions
@@ -33,7 +33,7 @@ Always include `electron/evidence-snapshot.ts` (the `instructions` array, `build
 Add or update a Vitest test that fails if the behavior regresses. For example: the brief has no `roleProblems`; the prohibited list keeps a given phrase; a skill no longer contains a removed instruction. Use fictional fixtures (Alex Morgan / Northstar Labs).
 
 ## 6. Make sure Agy actually receives it
-In-app Agy reads `<workspace>/.agents/skills` and `<workspace>/AGENTS.md`, which `electron/workspace-init.ts` seeds only once. Until that sync is fixed, tell the user exactly which copy needs refreshing; never assume a repo edit is live.
+In-app Agy reads the workspace's copy, which the app syncs at launch and before each terminal start (`jobsensei-architecture` explains how). An open terminal, or an app running from another checkout, still has the old text: tell the user to restart Agy, and to run the app from the checkout that has the edit.
 
 ## 7. Verify in a fresh context
 Run `npm run typecheck` and `npm test`. For behavior changes, run the pipeline on the demo workspace (`npm run demo:seed`) or a user-approved job, from a session that hasn't seen this conversation. Compare the output against the decision, not against your expectations.
