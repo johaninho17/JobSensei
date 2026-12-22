@@ -26,6 +26,7 @@ import { type CandidatesState } from "../shared/candidates";
 import { JobSearchView } from "./JobSearchView";
 import { ProfileQuestions } from "./ProfileQuestions";
 import { DataAnalysis, DataAnalysisLine } from "./DataAnalysis";
+import { BulletBankPanel } from "./BulletBankPanel";
 import { SavedAnswers, SavedAnswersLine } from "./SavedAnswers";
 import { DocsView } from "./DocsView";
 import { AgyView } from "./AgyView";
@@ -1319,6 +1320,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
             sources={contextSourcesBlock}
             findings={FEATURES.dataAnalysis ? <DataAnalysis onToast={showToast} /> : undefined}
             savedAnswers={FEATURES.applicationQuestions ? <SavedAnswers onToast={showToast} /> : undefined}
+            bullets={FEATURES.candidates ? undefined : <BulletBankPanel onToast={showToast} />}
             jobFiles={<section className="panel"><h2>Job files in context</h2><button className="btn-link" onClick={() => { setSelectedJobFiles([]); void updateContext(selectedCareerPaths, []); }} disabled={!selectedJobFiles.length}>Clear job files ({selectedJobFiles.length})</button><div className="context-tree">{jobTree.length ? jobTree.map((node) => <TreeNode key={node.relativePath} node={node} selectedPath={selectedPath} baseResume={baseResume} onSelect={selectFile} selectedPaths={selectedJobFiles} onTogglePath={togglePath} onDelete={deletePath} revealPath={treeRevealPath} />) : <p className="empty-small">No job folders yet.</p>}</div></section>}
           />
           : <JobsHome jobs={jobs} onOrderChange={(ids) => { jobOrder.current = ids; }} onOpenJob={openJob} onOpenJobView={openJobView} onOpenEvaluation={(jobId) => { setEvaluationRequest({ jobId, at: Date.now() }); openJobView(jobId, "application"); }} onMoveToTrash={(jobId) => deletePath(`jobs/${jobId}`)} onUpdateTracker={updateTracker} onToast={showToast} statusGroup={jobsStatusGroup} onStatusGroup={setJobsStatusGroup} queue={jobQueue} agyReady={agyReady} onOpenAgy={() => setRightPanelOpen(true)} onSaveQueue={(next) => void saveQueue(next)} onQueueJob={queueJob} onAddJob={() => openAddJob(null)} setup={<SetupLine readiness={readiness} onOpen={() => showPage("setup-home")} />} />}

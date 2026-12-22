@@ -1,10 +1,11 @@
 // Questions for new users (#120): up to 10 at the start, chosen by what's missing, fewer as the sources fill,
 // "Ask me more" for another batch, never one twice; answers go to answer filing. Fictional candidate data only.
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { readAnswerInbox } from "../electron/answer-filing";
+import { candidateProfileSchema } from "../src/shared/schemas";
 import { answerQuestion, askMoreQuestions, refreshQuestions, removeQuestion } from "../electron/profile-questions";
 import { agyInputs } from "../src/shared/agy-inputs";
 import { STARTER_QUESTIONS, pickStarterQuestions, starterCount, starterCoverage } from "../src/shared/starter-questions";
@@ -43,12 +44,12 @@ describe("starter questions (#120)", () => {
     expect(second.some((question) => first.some((earlier) => earlier.id === question.id))).toBe(false);
   });
 
-  it("asks nothing when the user turned questions off", async () => {
+  it("still asks a user whose old Settings choice was \"never\" (#567: that choice has no control left to undo it)", async () => {
     const root = await empty();
-    const profile = { preferences: { voice: { interactiveQuestions: "never" }, interview: {}, coverLetter: {} }, career: {}, sources: {} } as never;
+    const demo = candidateProfileSchema.parse(JSON.parse(await readFile("examples/demo-workspace/profile/candidate.json", "utf8")));
+    const profile = { ...demo, preferences: { ...demo.preferences, voice: { ...demo.preferences.voice, interactiveQuestions: "never" as const } } };
     const view = await refreshQuestions(root, { jobs: [], profile });
-    expect(view.questions).toEqual([]);
-    expect(view.askMore).toBe(0);
+    expect(view.questions.length).toBeGreaterThan(0);
   });
 
   it("the bank works for any field and a full story bank asks one story", () => {

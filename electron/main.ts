@@ -57,7 +57,7 @@ import { getJobApplicationStatus, validateJobApplication } from "./application-v
 import { computeReadiness } from "./setup-readiness";
 import { CONTEXT_EXTENSIONS, importContextFiles, type ContextKind } from "./context-import";
 import { addJobFiles } from "./job-files";
-import { createCandidateProfile, readCandidateProfile, updateCandidateProfileDetails, updateCandidateProfilePreferences, updateCandidateProfileSources } from "./candidate-profile";
+import { createCandidateProfile, migrateRemovedVoiceKnobs, readCandidateProfile, updateCandidateProfileDetails, updateCandidateProfilePreferences, updateCandidateProfileSources } from "./candidate-profile";
 import { compactStyleRules, profileInstructionLines } from "./evidence-snapshot";
 import { loadCanonicalResumeBaseline } from "./canonical-resume";
 import { buildAgyInputs } from "./agy-inputs";
@@ -251,7 +251,12 @@ ipcMain.handle("workspace:rescan", async () => {
   invalidateSearchIndex(requireWorkspace());
   return summarizeWorkspace(requireWorkspace(), getRepositoryRoot(), await settingsStore.get());
 });
-ipcMain.handle("profile:get", async () => readCandidateProfile(requireWorkspace()));
+// Choices left in the voice knobs removed by #567 are carried over the first time the profile is read.
+ipcMain.handle("profile:get", async () => {
+  const workspace = requireWorkspace();
+  await migrateRemovedVoiceKnobs(workspace).catch(() => null);
+  return readCandidateProfile(workspace);
+});
 ipcMain.handle("profile:create", async (_event, input) => createCandidateProfile(requireWorkspace(), input, await settingsStore.get()));
 ipcMain.handle("profile:update-preferences", async (_event, preferences) => updateCandidateProfilePreferences(requireWorkspace(), preferences));
 ipcMain.handle("profile:update-details", async (_event, details) => updateCandidateProfileDetails(requireWorkspace(), {

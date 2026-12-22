@@ -45,14 +45,12 @@ async function interviewDates(workspace: string, jobs: JobFolderSummary[]): Prom
 
 /**
  * Adds questions for new real gaps (never one already asked, answered, or removed) and returns the open ones with recent
- * answers. Asks nothing when the user turned questions off (Settings → Interactive clarifying questions).
+ * answers. The old Settings choice "never" is not read (#567): it had no control left to undo it, and each question has Skip.
  */
 export async function refreshQuestions(workspace: string, input: { jobs: JobFolderSummary[]; profile: CandidateProfile | null; now?: Date }): Promise<QuestionsView> {
   const now = input.now ?? new Date();
   let questions = await readQuestions(workspace);
-  if (input.profile?.preferences.voice.interactiveQuestions === "never") {
-    questions = [];
-  } else {
+  {
     const [search, settings, dates, vocab] = await Promise.all([
       readSearchState(workspace), readSearchSettings(workspace, input.profile), interviewDates(workspace, input.jobs), loadVocabulary(workspace, input.profile),
     ]);
@@ -79,7 +77,7 @@ export async function refreshQuestions(workspace: string, input: { jobs: JobFold
     .sort((a, b) => b.answeredAt.localeCompare(a.answeredAt)).slice(0, 6)
     .map(({ id, subject, status, filedTo, note, answeredAt }) => ({ id, subject, status, filedTo, note, answeredAt }));
   const openStarter = questions.some((question) => question.kind === "starter" && question.status === "open");
-  const askMore = input.profile?.preferences.voice.interactiveQuestions === "never" || openStarter ? 0 : (await starterBatch(workspace, input.profile, questions)).length;
+  const askMore = openStarter ? 0 : (await starterBatch(workspace, input.profile, questions)).length;
   return { questions: questions.filter((question) => question.status === "open"), answers, askMore };
 }
 

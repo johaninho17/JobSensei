@@ -12,12 +12,13 @@ import { AgyConversations } from "./AgyConversations";
 import { Section } from "./Section";
 import { AgyModels } from "./AgyModels";
 import { AgyBehaviorSettings } from "./AgyBehaviorSettings";
+import { WhatAgySees } from "./WhatAgySees";
 import { AppPage, ViewSwitch } from "./Templates";
 import { readSaved, writeSaved } from "./ui-state";
 
-type AgyTab = "actions" | "activity" | "behavior" | "conversations" | "memory" | "how";
-/** Actions · Behavior ▾ (Behavior, Memory) · History ▾ (Activity, Conversations) · How it works (#239). */
-const TABS: Array<{ id: AgyTab; label: string; group?: string }> = [{ id: "actions", label: "Actions" }, { id: "behavior", label: "Behavior", group: "Behavior" }, { id: "memory", label: "Memory", group: "Behavior" }, { id: "activity", label: "Activity", group: "History" }, { id: "conversations", label: "Conversations", group: "History" }, { id: "how", label: "How it works" }];
+type AgyTab = "actions" | "activity" | "behavior" | "conversations" | "memory" | "how" | "sees";
+/** Actions · Behavior ▾ (Behavior, Memory) · History ▾ (Activity, Conversations) · How it works ▾ (How it works, What Agy sees; #239, #567). */
+const TABS: Array<{ id: AgyTab; label: string; group?: string }> = [{ id: "actions", label: "Actions" }, { id: "behavior", label: "Behavior", group: "Behavior" }, { id: "memory", label: "Memory", group: "Behavior" }, { id: "activity", label: "Activity", group: "History" }, { id: "conversations", label: "Conversations", group: "History" }, { id: "how", label: "How it works", group: "How it works" }, { id: "sees", label: "What Agy sees", group: "How it works" }];
 
 const remembered = (): AgyTab => {
   try { const value = readSaved("sensei-agy-tab"); return TABS.some((tab) => tab.id === value) ? value as AgyTab : "actions"; } catch { return "actions"; }
@@ -54,6 +55,7 @@ export function AgyView({ context, saved, onSaveBehavior, busyLabel, onRun: runI
       {tab === "memory" && <AgyMemory />}
       {tab === "conversations" && <AgyConversations onOpened={onShowAgy} />}
       {tab === "how" && <DocArticle text={howAgy} label="How it works sections" />}
+      {tab === "sees" && <WhatAgySees />}
   </AppPage>;
 }
 

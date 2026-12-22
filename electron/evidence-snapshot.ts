@@ -40,7 +40,6 @@ import { companyArgument, recordJobCompany } from "./job-company";
 import { parseJobDescriptionMetadata, resolveJobDescriptionPath } from "./job-description";
 import { readCandidateProfile } from "./candidate-profile";
 import { buildContextManifest, readActiveContextManifest } from "./context";
-import { deriveVoicePresets } from "../src/shared/voice-presets";
 import { readBulletBank } from "./bullet-bank";
 import { provenForRequirement, provenLinesFor } from "./proven-lines";
 import { FETCHED_FORM_PATH, FETCHED_JD_PATH, readFetchedJobDescription } from "./jd-fetch";
@@ -656,7 +655,6 @@ export function profileInstructionLines(profile?: CandidateProfile | null, write
   const forCandidate = profile?.preferences.agyInstructions ?? [];
   const boundaries = (profile?.truth.boundaries ?? []).map((line) => line.trim()).filter(Boolean);
   const confidentialNames = profile?.truth.confidentialNames ?? [];
-  const relaxed = profile?.preferences.voice.antiSlopStrictness === "standard";
   const letter = profile?.preferences?.coverLetter;
   return [
     ...(writeLetter && letter?.length ? [`Cover letters: ${letter.length.min}–${letter.length.max} words, ${LETTER_STYLE_LABELS[letter.focus ?? "career-story"]} style; coverLetterBrief has the full structure.`] : []),
@@ -665,15 +663,17 @@ export function profileInstructionLines(profile?: CandidateProfile | null, write
     confidentialNames.length
       ? `Never name these clients or partners in the resume or cover letter; describe them by industry instead (naming the industry is fine): ${confidentialNames.join(", ")}.`
       : "Never name clients or partners in the resume or cover letter; describe them by industry instead (naming the industry is fine).",
-    relaxed
-      ? "Avoid the banned phrases in coverLetterBrief.prohibitedPatterns; otherwise ordinary professional wording is fine."
-      : "Avoid AI filler (delve, leverage, utilize, empower, enhance, showcase, facilitate, unlock, propel, pivotal, robust, tapestry, realm, synergy, beacon, intersection) unless styleRules list a phrase as the candidate's own.",
+    // Always strict (#567): the "standard" filter setting was removed with the other voice knobs.
+    "Avoid AI filler (delve, leverage, utilize, empower, enhance, showcase, facilitate, unlock, propel, pivotal, robust, tapestry, realm, synergy, beacon, intersection) unless styleRules list a phrase as the candidate's own.",
     // Recruiter Edition (plan Q3, owner of this rule): the recruiter's instructions, for every candidate and for this
     // one. The candidate's win over the recruiter's; neither may break the truth and evidence rules above.
     ...(recruiterInstructions.length ? [`The recruiter's instructions for every candidate (follow them unless this candidate's instructions say otherwise; never against the evidence rules): ${recruiterInstructions.join(" | ")}`] : []),
     ...(forCandidate.length ? [`The recruiter's instructions for this candidate (they win over the instructions for every candidate; never against the evidence rules): ${forCandidate.join(" | ")}`] : []),
   ];
 }
+
+/** Sent with every regular-edition style rule set unless the letter style is Technical (#567). */
+export const JOURNEY_FRAMING_LINE = "Narrative Framing: Prioritize candidate journey, deliberate transitions, and problem-solving ownership over technical tool inventories.";
 
 export function compactStyleRules(markdown: string, profile?: CandidateProfile | null): string[] {
   const documentRules = markdown.split(/\r?\n/)
@@ -682,29 +682,15 @@ export function compactStyleRules(markdown: string, profile?: CandidateProfile |
     .filter((line) => !/^source|^updated|^purpose|^application voice profile$/i.test(line))
     .slice(0, 14);
 
-  // The Recruiter Edition never shows the regular app's tone presets, so they aren't sent either (plan Q3); the
-  // recruiter's own instructions take their place (profileInstructionLines).
-  const voice = featuresFor(currentEdition()).candidates ? undefined : profile?.preferences.voice;
-  const activePresetGuidance: string[] = [];
-  if (voice?.tonePreset) {
-    const presets = deriveVoicePresets(profile ?? null);
-    const active = presets.find((p) => p.id === voice.tonePreset);
-    if (active?.toneGuidance) {
-      activePresetGuidance.push(`Tone & Positioning Style: ${active.toneGuidance}`);
-    }
-  }
-  if (voice?.customGuidance?.trim()) {
-    activePresetGuidance.push(`Custom Tone Guidance: ${voice.customGuidance.trim()}`);
-  }
-  if (voice?.narrativeDepth === "journey_first") {
-    activePresetGuidance.push("Narrative Framing: Prioritize candidate journey, deliberate transitions, and problem-solving ownership over technical tool inventories.");
-  } else if (voice?.narrativeDepth === "technical_proof") {
-    activePresetGuidance.push("Technical Grounding: Prioritize concrete systems architecture, data models, and technical proof points.");
-  }
+  // The voice knobs are gone (#567, ledger U206): the voice file carries tone, and the letter style carries structure.
+  // One framing line stays for every regular-edition candidate, except with the Technical letter style, which asks
+  // for the opposite. The Recruiter Edition never sent it (plan Q3).
+  const framing = !featuresFor(currentEdition()).candidates && profile?.preferences.coverLetter?.focus !== "technical"
+    ? [JOURNEY_FRAMING_LINE] : [];
 
   return [...new Set([
     ...narrativeStoryLines(profile),
-    ...activePresetGuidance,
+    ...framing,
     ...(profile?.preferences.coverLetter.voiceGuidance ?? []),
     ...(profile?.preferences.coverLetter.storyGuidance ?? []),
     ...documentRules,
