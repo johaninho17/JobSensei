@@ -6,7 +6,7 @@
 // beside the recording, so the recordings folder stays the user's), and writes the changes on its own
 // (electron/get-better.ts, U203, U204). Undo puts the files back.
 import { createHash } from "node:crypto";
-import { readFile, readdir } from "node:fs/promises";
+import { readFile, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { debriefReviewReplySchema, debriefReviewSchema, reviewableDebrief, settleDebriefReview, type DebriefReview, type DebriefReviewReply } from "../src/shared/debrief-review";
 import { coachingForAgy } from "../src/shared/get-better";
@@ -23,6 +23,7 @@ import { getBetter } from "./get-better-read";
 import { interviewContextData, normalizeInterviewStage } from "./interview-context";
 import { readJson, readTextFile, writeJsonAtomic } from "./persistence";
 import type { AgyRunner } from "./question-agent";
+import { whenNoDraftRuns } from "./run-status";
 import { INTERVIEW_STORIES_RECORD, STORY_BANK_FILE } from "./story-bank-write";
 import { assertInsideWorkspace, workspaceFile } from "./workspace";
 
@@ -59,7 +60,7 @@ export async function allDebriefReviews(workspace: string): Promise<DebriefRevie
 /** The round for the job context; a recording that names no known round ("interview") reads as a recruiter screen. */
 const knownStage = (stage: string | null | undefined) => { try { return normalizeInterviewStage(stage ?? "recruiter"); } catch { return normalizeInterviewStage("recruiter"); } };
 
-export async function reviewDebrief(workspace: string, path: string, jobs: Record<string, string>, runner: AgyRunner, now = new Date()): Promise<DebriefReview> {
+export async function reviewDebrief(workspace: string, path: string, jobs: Record<string, string>, runner: AgyRunner, now = new Date(), holdCheckMs?: number): Promise<DebriefReview> {
   const data = await readFile(workspaceFile(workspace, safePath(path)));
   const text = data.toString("utf8");
   const jobId = matchJob(path, Object.keys(jobs));
@@ -81,8 +82,12 @@ export async function reviewDebrief(workspace: string, path: string, jobs: Recor
   };
   const prompt = [`Follow ${WORKFLOW} and ${GET_BETTER_WORKFLOW}. Read nothing else and run no commands; reply with JSON only.`, "", JSON.stringify(brief, null, 1)].join("\n");
   const reply = settleDebriefReview(debriefReviewReplySchema.parse(parseAgyJson((await runner(prompt, { conversationId: null })).response)));
+  // A draft may have started while Agy read; the reply is held until it is done (#575). What the user changed in the
+  // meantime counts: a deleted recording files nothing, and stories are checked against the bank as it is now.
+  await whenNoDraftRuns(workspace, holdCheckMs);
+  if (!(await stat(workspaceFile(workspace, path)).catch(() => null))) throw new Error("The recording was deleted before it was filed.");
   const practiceIsEvidence = practiceCountsAsEvidence(await readCandidateProfile(workspace).catch(() => null));
-  return saveAndFile(workspace, { path, data, jobTitle, company: context?.job.company ?? null, reply, stories, now, practiceIsEvidence, shown: list.items.map((item) => item.id) });
+  return saveAndFile(workspace, { path, data, jobTitle, company: context?.job.company ?? null, reply, stories: parseStoryBank(await readText(workspace, STORY_BANK_FILE)), now, practiceIsEvidence, shown: list.items.map((item) => item.id) });
 }
 
 /** The checks and the writing after Agy's reply (its own function so tests run it without Agy). */

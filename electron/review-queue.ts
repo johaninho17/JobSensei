@@ -73,7 +73,7 @@ export function createRecordingReader(options: {
     review: async (path) => {
       const workspace = options.workspace();
       if (!workspace) throw new Error("No workspace is open.");
-      await reviewDebrief(workspace, path, await options.jobNames(), await options.runner(workspace));
+      await reviewDebrief(workspace, path, await options.jobNames(), await options.runner(workspace), new Date(), options.waitMs);
     },
   });
   const sweep = async (): Promise<string | null> => {

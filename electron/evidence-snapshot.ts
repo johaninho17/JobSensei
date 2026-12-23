@@ -74,17 +74,47 @@ function sha256(value: string | Buffer): string {
  * sha256, so rewriting the selection (starting Agy, opening a job, a README beside the records) never counts; a
  * career file, the posting, or a policy file edited mid-run does. Files added to the selection later don't make a
  * draft stale either: the draft only used what it pinned.
+ *
+ * With `cited`, the evidence IDs the draft actually used, a changed career record counts only when one of its cited
+ * rows changed in any way (`rowFingerprints`), is gone, or can't be read: rows added to the file, or edits to rows the
+ * draft never cited, leave the draft current (2026-12-19; finalize too since #575). Without `cited` (a draft that
+ * recorded no IDs) every changed file counts, and so does a career file with no evidence table.
  */
-export async function changedSnapshotSources(workspacePath: string, snapshot: Pick<EvidenceSnapshot, "sourceFiles">): Promise<string[]> {
+export async function changedSnapshotSources(workspacePath: string, snapshot: Pick<EvidenceSnapshot, "sourceFiles"> & { evidenceRows?: EvidenceSnapshot["evidenceRows"] }, cited?: ReadonlySet<string> | null): Promise<string[]> {
   const workspace = resolve(workspacePath);
   const empty = sha256("");
   const changed: string[] = [];
+  const byRows = Boolean(cited?.size && snapshot.evidenceRows?.length);
   for (const source of snapshot.sourceFiles) {
     const content = await readFile(assertInsideWorkspace(workspace, join(workspace, source.path))).catch(() => null);
     // The denylist and voice profile are read as empty when missing, so a still-missing one is unchanged.
-    if ((content ? sha256(content) : empty) !== source.sha256) changed.push(source.path);
+    if ((content ? sha256(content) : empty) === source.sha256) continue;
+    const rows = byRows && source.sourceRole === "structured" ? snapshot.evidenceRows!.filter((row) => row.sourcePath === source.path) : [];
+    // A record whose table had no usable row yet (the first recording's facts arrive mid-draft) is judged by rows too.
+    const hadTable = byRows && source.sourceRole === "structured" && /^\|\s*Evidence ID\s*\|/im.test(source.contextText ?? "");
+    if ((!rows.length && !hadTable) || !content) { changed.push(source.path); continue; }
+    const before = rowFingerprints(source.contextText ?? "", source.path);
+    const now = rowFingerprints(content.toString("utf8"), source.path);
+    const same = (id: string) => before.has(id) && before.get(id) === now.get(id);
+    if (rows.some((row) => cited!.has(row.evidenceId) && !same(row.evidenceId))) changed.push(source.path);
   }
   return changed;
+}
+
+/**
+ * Everything a record says about each of its rows, as one comparable text per evidence ID: every column of the row,
+ * known to the app or not, what the app reads from it (with the file-wide confidence, role and locator it falls back
+ * on), and whether the file belongs to no employer. Comparing whole rows means a column that starts to matter later
+ * is already compared. The old and new text go through the same reader, so only a real edit differs.
+ */
+function rowFingerprints(markdown: string, sourcePath: string): Map<string, string> {
+  const noEmployer = declaresNoEmployer(markdown);
+  return new Map(readEvidenceTable(markdown, sourcePath, null).map(({ columns, row }) => [row.evidenceId, JSON.stringify([columns, row, noEmployer])]));
+}
+
+/** Context files that declare `- employer: none` (personal or academic projects) are never attributed to an employer. */
+function declaresNoEmployer(markdown: string): boolean {
+  return /^\s*[-*]\s*employer:\s*none\b/im.test(markdown);
 }
 
 function parseTable(lineBlock: string): string[][] {
@@ -701,9 +731,14 @@ export function compactStyleRules(markdown: string, profile?: CandidateProfile |
 const resumeReferenceText = documentText;
 
 export function evidenceRows(markdown: string, sourcePath: string, sourceFamily: string | null, candidateFilesEligible = false): EvidenceSnapshotRow[] {
+  return readEvidenceTable(markdown, sourcePath, sourceFamily, candidateFilesEligible).map(({ row }) => row);
+}
+
+/** Each evidence row as the app reads it, beside its own columns as written (sorted, blanks left out). */
+function readEvidenceTable(markdown: string, sourcePath: string, sourceFamily: string | null, candidateFilesEligible = false): Array<{ columns: string[][]; row: EvidenceSnapshotRow }> {
   const sourceRole = metadataValue(markdown, "source_role");
   const defaultConfidence = metadataValue(markdown, "confidence");
-  const rows = new Map<string, EvidenceSnapshotRow>();
+  const rows = new Map<string, { columns: string[][]; row: EvidenceSnapshotRow }>();
   for (const block of tableBlocks(markdown)) {
     const lines = block.split("\n").filter((line) => /^\s*\|.*\|\s*$/.test(line));
     const headers = lines[0]?.trim().slice(1, -1).split("|").map((value) => value.trim().toLowerCase()) ?? [];
@@ -718,7 +753,7 @@ export function evidenceRows(markdown: string, sourcePath: string, sourceFamily:
       const publicUse = value(["public use"]) || "corroboration required";
       const classification = classifyEvidence(confidence, publicUse, sourceRole);
       const year = value(["year"]);
-      rows.set(evidenceId, {
+      const row: EvidenceSnapshotRow = {
         evidenceId,
         year,
         ...recency(year),
@@ -732,10 +767,12 @@ export function evidenceRows(markdown: string, sourcePath: string, sourceFamily:
         confidence,
         classification,
         eligibility: eligibilityFor(classification, publicUse, candidateFilesEligible),
-      });
+      };
+      const columns = headers.map((header, index) => [header, cells[index] ?? ""]).filter(([, cell]) => cell).sort(([a], [b]) => a.localeCompare(b));
+      rows.set(evidenceId, { columns, row });
     }
   }
-  return [...rows.values()].filter((row) => row.claim);
+  return [...rows.values()].filter(({ row }) => row.claim);
 }
 
 function denylistRules(markdown: string): EvidenceSnapshot["denylistRules"] {
@@ -884,7 +921,6 @@ export async function createEvidenceSnapshot(workspacePath: string, jobId: strin
     })
   );
 
-  // Context files that declare `- employer: none` (personal or academic projects) are never attributed to an employer.
   const noEmployerPaths = new Set<string>();
   for (const { relativePath, content } of fileContents) {
     if (!content) continue;
@@ -908,7 +944,7 @@ export async function createEvidenceSnapshot(workspacePath: string, jobId: strin
     if (candidateFilesEligible && text && !tableRows.length && (role === "structured" || role === "broad" || role === "secondary-resume" || role === "linkedin")) {
       rows.push(...candidateFileRows(text, relativePath, manifestSource?.sourceFamily ?? null, canonicalResult.canonicalResume?.employers ?? []));
     }
-    if (role === "structured" && text && /^\s*[-*]\s*employer:\s*none\b/im.test(text)) noEmployerPaths.add(relativePath);
+    if (role === "structured" && text && declaresNoEmployer(text)) noEmployerPaths.add(relativePath);
     if (role === "job-description" && text) {
       jobDescriptionText = text;
       rows.push({
