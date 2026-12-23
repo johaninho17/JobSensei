@@ -1256,6 +1256,8 @@ export const applicationStatusSchema = z.object({
   templateIntegrity: z.enum(["passed", "failed", "unavailable", "not_checked"]).default("not_checked"),
   snapshotConsistent: z.boolean(),
   manifestCurrent: z.boolean(),
+  /** Career files whose change made the draft stale, as workspace paths (U207: the stale notice names them). */
+  changedSources: z.array(z.string()).default([]),
   publicResumePath: z.string().nullable(),
   resumeBulletCount: z.number().int().nonnegative().nullable(),
   currentEmployerBulletCount: z.number().int().nonnegative().nullable(),
@@ -1496,6 +1498,8 @@ export interface SenseiApi {
     undoRecording(path: string): Promise<void>;
     /** The Get better list (U204): coaching, keep doing, and the questions interviews ask. */
     getBetter(): Promise<import("./get-better").GetBetter>;
+    /** Story titles by code ("S6"), from the story bank, for showing beside the codes Get better cites (U207). */
+    storyTitles(): Promise<Record<string, string>>;
     onDebriefReviewsChanged(callback: () => void): () => void;
     skip(paths: string[]): Promise<void>;
     /** Adds recordings or practice-interview transcripts (copies) to the job's recording folder. */
@@ -1692,6 +1696,8 @@ export interface SenseiApi {
     stageLink(url: string, id: string): Promise<{ company: string | null; title: string | null; suggestedJobId: string | null; via?: string | null }>;
     /** Stages a saved job's own posting for the queue, so its drafts land in that job's folder. */
     stageSaved(jobId: string, id: string): Promise<{ company: string | null; title: string | null; suggestedJobId: string | null }>;
+    /** Saves a staged posting as a job without drafting (Add job → Save job); `alreadySaved` when the posting was already a job. */
+    saveStaged(id: string): Promise<{ jobId: string; alreadySaved: boolean }>;
     /** The company the user named for a saved paste that names none. */
     setStagedCompany(id: string, company: string): Promise<{ company: string | null; title: string | null; suggestedJobId: string | null; via?: string | null }>;
   };
@@ -1767,6 +1773,8 @@ export interface SenseiApi {
     resize(input: { cols: number; rows: number }): Promise<void>;
     restart(): Promise<{ cwd: string; agyStarted?: boolean }>;
     status(): Promise<{ running: boolean; agy: boolean; startedAt: number | null; lastOutputAt: number | null; screen: "ready" | "blocked" | "unknown"; recentOutput: string; quotaAt: number | null }>;
+    /** The terminal's visible rows as drawn, so Agy's screen is read from what the user sees (U207). */
+    reportScreen(drawn: string): Promise<void>;
     stop(): Promise<void>;
     /** Agy page → Memory: Agy's memory items in this workspace's Agy home, newest first. */
     memory(): Promise<Array<{ id: string; bytes: number; updatedAt: string }>>;

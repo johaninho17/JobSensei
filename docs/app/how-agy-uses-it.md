@@ -68,7 +68,7 @@ These run without the Agy panel open, and keep going when you switch pages. The 
 <!-- feature:!candidates -->
 | What | When it runs | Uses Agy |
 |---|---|---|
-| Application drafts | Each job you add, one at a time, when it reaches the front of the queue. "Run automatically" pauses the queue | Yes, in the Agy panel's conversation |
+| Application drafts | Each job you add, one at a time, when it reaches the front of the queue. "Pause the queue" on the Jobs page holds them | Yes, in the Agy panel's conversation |
 <!-- /feature -->
 <!-- feature:candidates -->
 | What | When it runs | Uses Agy |
@@ -99,7 +99,7 @@ Nothing here sends your files anywhere except to Agy for the task named, and eac
 ## What never uses Agy
 
 <!-- feature:!candidates -->
-Reading job boards, checking whether postings closed, quick fit scores, Setup checks, Learnings, and counting the content not read yet (recordings, career files, review findings) are the app's own work, with no AI.
+Reading job boards, checking whether postings closed, quick fit scores, Setup checks, Learnings, and counting the content not read yet (career files, mock findings to approve) are the app's own work, with no AI.
 <!-- /feature -->
 <!-- feature:candidates -->
 Reading postings, suggesting which candidates a posting fits, the Review screen, Mark applied, the Pipeline, and Reports are the app's own work, with no AI.

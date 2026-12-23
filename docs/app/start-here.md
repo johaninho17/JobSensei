@@ -11,9 +11,9 @@ JobSensei tailors applications from your own files: your base resume, your caree
 
 ## What makes it much better
 
-- **Work records** (Career context → Add files). Add what you have in any form: notes, an old resume, a PDF or Word file. Agy reads each new file and suggests short facts from it on Profile → Your data; the ones you accept are what drafts are built from.
+- **Work records** (Profile → Sources → Add files). Add what you have in any form: notes, an old resume, a PDF or Word file. Agy reads each new file and suggests short facts from it on Profile → Your data; the ones you accept are what drafts are built from.
 - **When things happened.** Say which work belongs to your current role and which was earlier (a role change inside the same company counts). Drafts and interview answers then tell your current work as "now" and the rest in order.
-- **Other resumes and your LinkedIn export** (Career context → Resumes). They confirm dates and older roles.
+- **Other resumes and your LinkedIn export** (Profile → Resumes). They confirm dates and older roles.
 - **A writing voice** (Setup). A few lines on how you write; letters and answers then sound like you.
 - **Names to keep private** (Setup). Clients and partners are described, never named, in anything you send.
 <!-- /feature -->
@@ -36,8 +36,8 @@ JobSensei Recruiter Edition tailors resumes for your candidates from their own f
 - **Resumes only.** The Recruiter Edition writes no cover letters: you send the client the resume and your own note.
 <!-- /feature -->
 <!-- feature:interviews -->
-- **A story bank** (Career context → Story bank). Six to eight real stories, each opening with what happened and ending with how it turned out. Interview prep picks from these.
-- **Recordings of interviews and practice interviews** (your `debrief` folder, then Interviews → Your content). They teach the app how you speak, which questions you find hard, and new stories.
+- **A story bank** (Profile → Story bank). Six to eight real stories, each opening with what happened and ending with how it turned out. Interview prep picks from these.
+- **Recordings of interviews and practice interviews** (your `debrief` folder, then Interviews → Recordings). They teach the app how you speak, which questions you find hard, and new stories.
 <!-- /feature -->
 
 ## A good routine
@@ -45,7 +45,7 @@ JobSensei Recruiter Edition tailors resumes for your candidates from their own f
 <!-- feature:!candidates -->
 1. Add a job (a link or the pasted posting). Agy drafts the resume and a cover letter and rates your fit.
 2. Read the drafts on the job page, edit if needed, and export PDFs.
-3. Keep the status current (Applied, Interviewing, Offer, Closed) so the app learns what works.
+3. Keep the status current (Applied, Interviewing, Offer, Rejected, Withdrawn) so the app learns what works.
 <!-- /feature -->
 <!-- feature:candidates -->
 1. Add postings on **Postings** and choose the candidates each one is for, or add a job inside a candidate's **Jobs** to tailor it for them alone.

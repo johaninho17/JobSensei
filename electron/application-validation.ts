@@ -396,6 +396,7 @@ export async function getJobApplicationStatus(workspacePath: string, jobId: stri
     templateIntegrity,
     snapshotConsistent,
     manifestCurrent,
+    changedSources: loaded.changedSources,
     publicResumePath: loaded.resumeName ? `jobs/${jobId}/${loaded.resumeName}` : null,
     resumeBulletCount: stats.bulletCount,
     currentEmployerBulletCount: stats.currentEmployerBulletCount,

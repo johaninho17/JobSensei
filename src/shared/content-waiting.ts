@@ -13,11 +13,11 @@ export const NO_CONTENT_WAITING: ContentWaiting = { careerFiles: 0, findings: 0 
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
-/** One line naming what waits, or null when nothing does: "9 career files and 6 review findings". */
+/** One line naming what waits, or null when nothing does: "9 career files and 6 mock findings to approve". */
 export function contentWaitingLine(waiting: ContentWaiting): string | null {
   const parts = [
     waiting.careerFiles ? plural(waiting.careerFiles, "career file") : null,
-    waiting.findings ? plural(waiting.findings, "review finding") : null,
+    waiting.findings ? `${plural(waiting.findings, "mock finding")} to approve` : null,
   ].filter((part): part is string => Boolean(part));
   if (!parts.length) return null;
   return parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;

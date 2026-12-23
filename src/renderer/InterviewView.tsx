@@ -1,5 +1,6 @@
 // One interview view for a job: round stepper, question cards, prep sidebar, and live mode.
 // Content comes from the round's files (prep.md, question_bank.md, research) and profile/story_bank.md.
+import { effectiveStatus } from "../shared/tracker";
 import { roundDone } from "../shared/interview-progress";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { InterviewOverview, InterviewRound, JobFolderSummary } from "../shared/schemas";
@@ -172,10 +173,12 @@ export function InterviewView({ job, overview, loading, initialRoundId, standalo
   const jobRef = `(job: ${job.id})`;
   const company = job.company ?? job.name;
   if (!round) {
+    // The same rule as the progress strip's Interview step (U207): before an invite, preparing is offered, not urged.
+    const invited = ["interviewing", "offer"].includes(effectiveStatus(job)) || Boolean(job.tracker?.interviews?.length);
     return <section className="iv-empty-state">
       {/* One line and its actions (#223, #324); the mock form opens on demand. What preparing writes is in Docs. */}
-      <div className="empty-line"><span>No interview rounds yet.</span>
-        {onInsertPrompt && <button className="btn-primary" onClick={() => onInsertPrompt(`Prepare ${company} ${job.title ?? ""} recruiter interview ${jobRef}`.replace(/\s+/g, " "), "Prepare recruiter interview")}>Prepare recruiter round</button>}
+      <div className="empty-line"><span>{invited ? "No interview rounds yet." : "No interview rounds yet. Prepare once you're invited."}</span>
+        {onInsertPrompt && <button className={invited ? "btn-primary" : "btn-quiet"} onClick={() => onInsertPrompt(`Prepare ${company} ${job.title ?? ""} recruiter interview ${jobRef}`.replace(/\s+/g, " "), "Prepare recruiter interview")}>Prepare recruiter round</button>}
         {FEATURES.mockInterview && <button className="btn-quiet" aria-expanded={mockOpen} onClick={() => setMockOpen(!mockOpen)}>{mockOpen ? "Hide mock" : "Practice a mock"}</button>}
       </div>
       {/* A mock works before any prep (#268): the interviewer writes its own questions for the stage you pick. */}
@@ -214,15 +217,15 @@ export function InterviewView({ job, overview, loading, initialRoundId, standalo
       tabs={[
         { id: "prep", label: "Prep", disabled: !files.prep && !data.prep },
         { id: "research", label: "Research", disabled: !files.research && !data.research && !data.researchProblems.length },
-        { id: "questions", label: "Questions", count: cards.length || null },
-        ...(FEATURES.mockInterview ? [{ id: "mock" as const, label: "Mock" }] : []),
+        { id: "questions", label: "Round questions", count: cards.length || null },
+        ...(FEATURES.mockInterview ? [{ id: "mock" as const, label: "Mock interview" }] : []),
         { id: "debrief", label: "Debrief" },
       ]}
       actions={<>
         {roundFiles.length > 0 && <details className="iv-files-menu"><summary className="btn-quiet">Files</summary><div className="menu" role="menu">{roundFiles.map(([label, path]) => <button key={label} role="menuitem" className="menu-item" onClick={() => onOpenFile(path)}>{label}</button>)}</div></details>}
         {(view === "prep" || view === "research" || view === "questions") && <>{onInsertPrompt && <button className="btn-quiet" onClick={() => onInsertPrompt(`Refresh ${company} ${job.title ?? ""} ${round.label} interview prep with current research ${jobRef}`.replace(/\s+/g, " "), "Update research")}>Update research</button>}
         {!standalone && <button className="btn-quiet" onClick={() => void window.sensei.interviews.openWorkspaceWindow(job.id, round.id)}>Open in window</button>}
-        <button className="btn-primary" disabled={!liveCards.length} onClick={() => setLiveIndex(0)} title="Shortcut: L">Start live mode</button></>}
+        <button className="btn-primary" disabled={!liveCards.length} onClick={() => setLiveIndex(0)} title="For a real call: your cue cards, one question at a time. Shortcut: L">Start live mode</button></>}
       </>}
     />
 

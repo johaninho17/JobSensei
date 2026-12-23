@@ -5,6 +5,7 @@ import { TASK_DEFAULTS, poolLabel } from "../shared/agy-models";
 import { formatElapsed } from "../shared/duration";
 import { computeLearnings } from "../shared/learnings";
 import { computeOverview, overviewLayout } from "../shared/overview";
+import { draftedLabel } from "../shared/tracker";
 import type { AgyUsageView, JobFolderSummary } from "../shared/schemas";
 import { AppPage, Panel, PanelGrid, Stat } from "./Templates";
 import { LearningsView } from "./InterviewsHome";
@@ -18,7 +19,8 @@ export function OverviewView({ jobs, onOpenJobs, onOpenInterviews }: { jobs: Job
   const [usage, setUsage] = useState<AgyUsageView | null>(null);
   useEffect(() => { void window.sensei.terminal.usage?.().then(setUsage).catch(() => undefined); }, []);
   const needs = [
-    view.readyToSend > 0 && { text: `${view.readyToSend} ready to send`, action: "Open jobs", go: onOpenJobs },
+    // Drafted is not checked: the count matches the Drafted view it opens, and never claims the drafts are ready (U207).
+    view.readyToSend > 0 && { text: `${view.readyToSend} ${draftedLabel() === "Drafted" ? "drafted, not sent" : "ready to send"}`, action: "Open jobs", go: onOpenJobs },
     view.stale > 0 && { text: `${view.stale} applied over 30 days ago with no news`, action: "Review", go: onOpenJobs },
   ].filter((item): item is { text: string; action: string; go: () => void } => Boolean(item));
   const peak = Math.max(1, ...view.months.map((month) => month.applied));

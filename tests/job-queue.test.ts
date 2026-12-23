@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { readJobQueue, saveJobQueue } from "../electron/job-queue";
-import { advanceQueue, afterQuotaHit, agyReadiness, classifyAgyScreen, newQueueItem, promptForItem, quotaHitOnRunning } from "../src/shared/job-queue";
+import { advanceQueue, afterQuotaHit, agyReadiness, classifyAgyScreen, newQueueItem, nextAgyScreen, promptForItem, quotaHitOnRunning } from "../src/shared/job-queue";
 import { isAgyQuotaNotice } from "../src/shared/agy-models";
 import type { JobQueue, RunStatus } from "../src/shared/schemas";
 
@@ -68,6 +68,12 @@ describe("job queue", () => {
     // A sandbox-bypass approval waits for the user even with the status line drawn below it.
     expect(classifyAgyScreen("Confirm the command is safe to run outside of the sandbox with full network and disk access. Gemini 4 Argon · medium")).toBe("blocked");
     expect(classifyAgyScreen("Reason: outside workspace Allow access to this file? > 1. Yes, allow access esc to cancelGemini 4 Argon · medium")).toBe("blocked");
+    // U207: Agy's first-run colour picker with an "auto ·" model status line read as ready, so the queue could type into it.
+    expect(classifyAgyScreen("Welcome to Antigravity CLI!\nChoose your color scheme:\n> terminal\n[Next]   ↑/↓ Navigate · enter Confirm\n auto · Gemini Hydrogen · medium")).toBe("blocked");
+    expect(classifyAgyScreen("> ? for shortcuts auto · Gemini Hydrogen · medium")).toBe("ready");
+    // A resize redraws the status line in pieces after the picker's hint: still the open picker.
+    expect(classifyAgyScreen("Choose your color scheme:\n> terminal\n[Next]   ↑/↓ Navigate · enter Confirm\nGemini Hydrogen · medium\nauto · \na\nuto · Hydrogen · medium")).toBe("blocked");
+    expect(classifyAgyScreen("Welcome to the Antigravity CLI. You are currently not signed in.\nSelect login method:\n> 1. Continue with Google\n↑/↓ Navigate · enter Select")).toBe("blocked");
     // The main process remembers "ready" even though the recent output no longer contains the status line.
     expect(agyReadiness({ running: true, agy: true, startedAt: now - 60_000, lastOutputAt: now - 20_000, recentOutput: "(Google AI Pro)", screen: "ready" }, now)).toBe(true);
     expect(agyReadiness({ running: true, agy: true, startedAt: now - 60_000, lastOutputAt: now - 20_000, recentOutput: "(Google AI Pro)", screen: "blocked" }, now)).toBe(false);
@@ -165,5 +171,40 @@ describe("quota on a queued run (#430)", () => {
     const again = afterQuotaHit({ ...retried, items: retried.items.map((entry, index) => index === 0 ? { ...entry, status: "running" as const, sentAt: sent } : entry) }, true, now);
     expect(again.items[0]).toMatchObject({ status: "needs_attention", reason: expect.stringContaining("again") });
     expect(afterQuotaHit(queue, false, now).items[0]).toMatchObject({ status: "needs_attention", reason: expect.stringContaining("no other model") });
+  });
+});
+
+// U207: the screen state as output arrives, the way the terminal keeps it: Chat's banner and the queue both read it.
+describe("Agy's screen state over a run", () => {
+  const feed = (chunks: string[]) => {
+    let tail = "";
+    let screen: "ready" | "blocked" | "unknown" = "unknown";
+    return chunks.map((chunk) => { tail = (tail + chunk).slice(-2000); screen = nextAgyScreen(screen, tail); return screen; });
+  };
+
+  it("goes blocked on an approval, stays blocked through partial redraws, and clears once Agy works and is back at its prompt", () => {
+    expect(feed([
+      "> ? for shortcuts Gemini 4 Argon · medium",
+      "Reason: outside workspace Allow access to this file? > 1. Yes, allow access esc to cancel",
+      "\u28ef",
+      "1",
+      `${"Reading the posting and the evidence snapshot. ".repeat(16)}Gemini 4 Argon · medium \u28ef Generating...`,
+      "> ? for shortcuts Gemini 4 Argon · medium",
+    ])).toEqual(["ready", "blocked", "blocked", "blocked", "ready", "ready"]);
+  });
+
+  it("clears an answered approval as soon as Agy's prompt comes back, even after little output", () => {
+    expect(feed([
+      "Allow access to this file? > 1. Yes, allow access esc to cancel Gemini 4 Argon · medium",
+      "\n> ? for shortcuts Gemini 4 Argon · medium",
+    ])).toEqual(["blocked", "ready"]);
+  });
+
+  it("clears an answered picker once Agy's prompt comes back", () => {
+    expect(feed([
+      "Choose your color scheme:\n> terminal\n[Next]   ↑/↓ Navigate · enter Confirm\nauto · Gemini Hydrogen · medium",
+      "uto · Hydrogen · medium",
+      "\n> ? for shortcuts auto · Gemini Hydrogen · medium",
+    ])).toEqual(["blocked", "blocked", "ready"]);
   });
 });

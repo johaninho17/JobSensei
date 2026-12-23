@@ -11,7 +11,7 @@ import { type JobAction } from "./job-actions";
 import { Section } from "./Section";
 import { useUiState } from "./ui-state";
 import { openRoundView } from "./InterviewView";
-import { interviewIsPast, nextInterviewStep } from "../shared/interview-progress";
+import { activeInterviews, interviewIsPast, nextInterviewStep } from "../shared/interview-progress";
 import { TrackerPill, displayJobName, messageOf, plural } from "./app-shared";
 import { AppPage, ViewSwitch } from "./Templates";
 import { isArchived } from "../shared/tracker";
@@ -23,7 +23,7 @@ import { DropArea } from "./DropArea";
 export const INTERVIEWS_VIEW_KEY = "interviews:view";
 type InterviewsView = "active" | "past" | "better" | "learned";
 
-export function InterviewsHome({ jobs, allJobs, onSendPrompt, onOpen, onOpenFile }: { jobs: JobFolderSummary[]; allJobs: JobFolderSummary[]; onSendPrompt: (action: Pick<JobAction, "prompt" | "label">) => void; onOpen: (jobId: string, roundId?: string) => void; onOpenFile: (path: string) => void }) {
+export function InterviewsHome({ jobs, allJobs, onSendPrompt, onOpen, onOpenFile, onOpenMock }: { jobs: JobFolderSummary[]; allJobs: JobFolderSummary[]; onSendPrompt: (action: Pick<JobAction, "prompt" | "label">) => void; onOpen: (jobId: string, roundId?: string) => void; onOpenFile: (path: string) => void; /** Mock Interview, where mock findings are approved. */ onOpenMock?: () => void }) {
   // Current processes, past ones, Get better (U204), and recordings (#270). Kept for the session (#452); another page opens a
   // subtab by writing this key before it shows the page (the Agy page and the content notice open "learned").
   const [view, setView] = useUiState<InterviewsView>(INTERVIEWS_VIEW_KEY, "active");
@@ -55,7 +55,6 @@ export function InterviewsHome({ jobs, allJobs, onSendPrompt, onOpen, onOpenFile
       ?? overview?.rounds.find((candidate) => candidate.id === overview.currentRoundId) ?? overview?.rounds.at(-1) ?? null;
     return { job, overview, round };
   }).sort((a, b) => Number(interviewIsPast(a.job)) - Number(interviewIsPast(b.job)) || (a.round?.scheduledDate ?? "9999").localeCompare(b.round?.scheduledDate ?? "9999") || Date.parse(b.job.modifiedAt) - Date.parse(a.job.modifiedAt));
-  const closed = interviewIsPast;
   /** The one thing to do next for a process: prepare its first round, practice the round, or debrief it. */
   const nextAction = (job: JobFolderSummary, round: (typeof rows)[number]["round"]) => {
     if (!round) return { label: "Prepare first round", run: () => onSendPrompt({ prompt: `Prepare ${job.company ?? displayJobName(job.name)} ${job.title ?? ""} recruiter interview (job: ${job.id})`.replace(/\s+/g, " "), label: "Prepare recruiter interview" }) };
@@ -73,22 +72,24 @@ export function InterviewsHome({ jobs, allJobs, onSendPrompt, onOpen, onOpenFile
         <button className="process-main" onClick={() => onOpen(job.id, round?.id)}>
           <span className="process-title"><strong>{job.company ?? displayJobName(job.name)}</strong><span>{job.title ?? "Role not recorded"}</span></span>
           <span className="process-round"><strong>{round?.label ?? "No rounds yet"}</strong><span>{round ? (round.scheduledDate ?? (round.status === "prep_ready" ? "Prep ready" : round.status.replace("_", " "))) : "Prepare the first one"}</span></span>
-          <span className="interview-row-steps" aria-label={`${overview?.rounds.length ?? 0} rounds`}>{(overview?.rounds ?? []).map((candidate) => <i key={candidate.id} className={`is-${candidate.status} ${candidate.id === round?.id ? "is-current" : ""}`} />)}</span>
-          {latest !== undefined && <span className="process-mock" title={`Mock scores, oldest first: ${scores.map((value) => value.toFixed(1)).join(", ")}`}><span className={`mock-score ${latest >= 4 ? "is-good" : latest >= 3 ? "is-mid" : "is-low"}`}>{latest.toFixed(1)}</span>{scores.length > 1 && <span className="muted">{scores.slice(-4).map((value) => value.toFixed(1)).join(" → ")}</span>}</span>}
+          <span className="interview-row-steps" aria-label={`${overview?.rounds.length ?? 0} rounds`} title={`${plural(overview?.rounds.length ?? 0, "round")}: done, current, and still to come`}>{(overview?.rounds ?? []).map((candidate) => <i key={candidate.id} className={`is-${candidate.status} ${candidate.id === round?.id ? "is-current" : ""}`} />)}</span>
+          {latest !== undefined && <span className="process-mock" title={`Mock scores, oldest first: ${scores.map((value) => value.toFixed(1)).join(", ")}`}><span className={`mock-score ${latest >= 4 ? "is-good" : latest >= 3 ? "is-mid" : "is-low"}`}>Mock {latest.toFixed(1)}</span>{scores.length > 1 && <span className="muted">{scores.slice(-4).map((value) => value.toFixed(1)).join(" → ")}</span>}</span>}
         </button>
         {!interviewIsPast(job) && <button className="btn-quiet btn-small process-action" onClick={action.run}>{action.label}</button>}
       </li>;
     })}</ul>}
     {!list.length && <p className="doc-inline-empty">Nothing here.</p>}
   </>;
-  const current = rows.filter((row) => !closed(row.job)).length;
+  // Current and Past split by the rule the sidebar number counts with, so the two never disagree.
+  const isCurrent = (job: JobFolderSummary) => activeInterviews([job]).length === 1;
+  const current = rows.filter((row) => isCurrent(row.job)).length;
   return <AppPage className="interviews-home" title="Interviews" tip="One row per interview process: its next round, your mock scores, and the next thing to do."
     views={<ViewSwitch<InterviewsView> label="Interviews" value={view} onChange={setView}
       views={[{ id: "active", label: "Current", count: current }, { id: "past", label: "Past", count: rows.length - current }, { id: "better", label: "Get better" }, { id: "learned", label: "Recordings" }]} />}>
-    <ContentNotice onOpenRecordings={view === "learned" ? undefined : () => setView("learned")} />
+    <ContentNotice onOpenFindings={onOpenMock} />
     <div className="interviews-body">
-      {view === "active" && renderRows(rows.filter((row) => !closed(row.job)))}
-      {view === "past" && renderRows(rows.filter((row) => closed(row.job)))}
+      {view === "active" && renderRows(rows.filter((row) => isCurrent(row.job)))}
+      {view === "past" && renderRows(rows.filter((row) => !isCurrent(row.job)))}
       {view === "better" && <GetBetterView />}
       {view === "learned" && <div className="learned">
         <YourContent jobs={allJobs} onOpenFile={onOpenFile} />

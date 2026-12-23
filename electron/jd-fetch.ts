@@ -1,5 +1,5 @@
-import { jobIdFor } from "./job-identity";
-import { mkdir, readFile, readdir, rm, stat } from "node:fs/promises";
+import { EARLIER_POSTING_FILE, jobIdFor } from "./job-identity";
+import { mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { MIN_PASTED_POSTING_CHARS } from "../src/shared/paste-limits";
 import { normalCompany, normalTitle } from "../src/shared/posting-fields";
 import { postingTemplate } from "./posting-template";
@@ -7,10 +7,10 @@ import { formatPay, leverPay } from "../src/shared/pay";
 import { basename, join, resolve } from "node:path";
 import { writeJsonAtomic, writeTextAtomic } from "./persistence";
 import { parseJobDescriptionMetadata } from "./job-description";
-import { cleanPosting, postingUrl, splitPageTitle, titleJobSite } from "./posting-clean";
+import { APPLICATION_FORM_FILE, cleanPosting, postingUrl, splitPageTitle, titleJobSite } from "./posting-clean";
 import { agencyName, companyForJobId, isJobSiteName, jobSiteOf, withCompanyLine } from "../src/shared/posting-company";
 import { appFetch } from "./app-fetch";
-import { sectionKind } from "./posting-record";
+import { postingRecordFor, sectionKind, writePostingRecord } from "./posting-record";
 import { bambooPosting, personioJobs } from "./ats-feeds";
 
 /** Fetched postings are staged here until the job is accepted and a job folder exists. */
@@ -845,6 +845,28 @@ export async function stageSavedJob(workspacePath: string, jobId: unknown, id: s
   const meta = { url: metadata.url ?? "saved", fetchedAt: now.toISOString(), title: metadata.title, company: metadata.company, location: metadata.location, suggestedJobId: jobId };
   await stageCleanedPosting(workspacePath, id, markdown, meta);
   return meta;
+}
+
+/**
+ * Saves a staged posting as a job without drafting (Add job → Save job): the job's folder gets the posting, its
+ * reading, and any form split off it, as a draft run would, and stays Saved with no documents until the user drafts it
+ * (U63). The folder is the one the posting's confirmed company and title point to (`placed`), made only if it is new;
+ * `alreadySaved` says the posting was a job before, so nothing was added.
+ */
+export async function saveStagedJob(workspacePath: string, id: string): Promise<{ jobId: string; alreadySaved: boolean }> {
+  const { meta, markdown } = await readStagedPosting(workspacePath, id);
+  const jobId = meta.suggestedJobId;
+  if (!jobId) throw new Error("Enter a title and company before saving this job.");
+  const jobPath = join(resolve(workspacePath), "jobs", jobId);
+  const existing = await readFile(join(jobPath, "original_jd.md"), "utf8").catch(() => null);
+  if (existing !== null) return { jobId, alreadySaved: true };
+  await mkdir(join(jobPath, ".sensei"), { recursive: true });
+  await writeFile(join(jobPath, "original_jd.md"), markdown, { flag: "wx" });
+  await writePostingRecord(jobPath, postingRecordFor(markdown));
+  const form = await readFile(stagedPaths(workspacePath, id).form, "utf8").catch(() => null);
+  if (form) await writeTextAtomic(join(jobPath, APPLICATION_FORM_FILE), form);
+  if (meta.earlierJobId && meta.earlierJobId !== jobId) await writeTextAtomic(join(jobPath, EARLIER_POSTING_FILE), `${JSON.stringify({ jobId: meta.earlierJobId }, null, 2)}\n`);
+  return { jobId, alreadySaved: false };
 }
 
 /** Network errors (no route out of a sandbox, DNS, reset), as opposed to a page that couldn't be read. */

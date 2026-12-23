@@ -5,7 +5,7 @@ import { statSync } from "node:fs";
 import { execFile } from "node:child_process";
 import { delimiter, dirname, join, resolve } from "node:path";
 import type { ContextManifest } from "../src/shared/schemas";
-import { classifyAgyScreen, plainTerminalText } from "../src/shared/job-queue";
+import { nextAgyScreen, plainTerminalText } from "../src/shared/job-queue";
 import { isAgyQuotaNotice } from "../src/shared/agy-models";
 
 let ptyModule: typeof import("node-pty") | null = null;
@@ -100,6 +100,18 @@ export class TerminalSession {
   private quotaTail = "";
   private plainTail = "";
   private screen: "ready" | "blocked" | "unknown" = "unknown";
+  /** Whether the panel has reported the screen as drawn since Agy started; from then on that wins over raw output (U207). */
+  private drawnSeen = false;
+
+  /**
+   * The screen as the panel's terminal drew it (its visible rows, after every redraw): raw output can't be read reliably,
+   * because Agy redraws its status line in pieces when the panel resizes. Read once per redraw burst by the panel.
+   */
+  reportScreen(drawn: string): void {
+    if (!this.process) return;
+    this.drawnSeen = true;
+    this.screen = nextAgyScreen(this.screen, drawn);
+  }
 
   /** What the job queue needs to know before it sends a prompt (see agyReadiness). */
   status(): { running: boolean; agy: boolean; startedAt: number | null; lastOutputAt: number | null; screen: "ready" | "blocked" | "unknown"; recentOutput: string; quotaAt: number | null } {
@@ -170,6 +182,7 @@ export class TerminalSession {
     this.quotaTail = "";
     this.plainTail = "";
     this.screen = "unknown";
+    this.drawnSeen = false;
     this.process.onData((data) => {
       this.lastOutputAt = Date.now();
       this.recentOutput = (this.recentOutput + data).slice(-6000);
@@ -177,8 +190,9 @@ export class TerminalSession {
       this.plainTail = (this.plainTail + plainTerminalText(data)).slice(-2000);
       this.quotaTail = (this.quotaTail + plainTerminalText(data)).slice(-600);
       if (this.quotaAt === null && isAgyQuotaNotice(this.quotaTail)) this.quotaAt = Date.now();
-      const screen = classifyAgyScreen(this.plainTail);
-      if (screen !== "unknown") this.screen = screen; this.onDataCallback?.(data); });
+      // Until the panel reports the drawn screen (no panel yet, or the first redraw), raw output is the best reading.
+      if (!this.drawnSeen) this.screen = nextAgyScreen(this.screen, this.plainTail);
+      this.onDataCallback?.(data); });
     const ptyProcess = this.process;
     ptyProcess.onExit(({ exitCode }) => { if (this.process === ptyProcess) this.process = null; this.onExitCallback?.(exitCode); });
     for (const input of this.pendingInput.splice(0)) ptyProcess.write(input);

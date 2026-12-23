@@ -90,6 +90,31 @@ const READY_LINE = /(?:gemini|claude|gpt)[^\n·]{0,40}·\s*(?:low|medium|high|xh
 /** Agy redraws while it works, so this long without output means it is idle. */
 const IDLE_MS = 5000;
 
+/** How much output may follow an open picker's key hint (status-line redraws) before the picker counts as gone. */
+const PICKER_TAIL = 300;
+function lastMatchEnd(pattern: RegExp, text: string): number {
+  let end = -1;
+  for (const match of text.matchAll(pattern)) end = (match.index ?? 0) + match[0].length;
+  return end;
+}
+
+/** The terminal's visible rows as one text for `classifyAgyScreen`: trailing blank rows dropped (U207). */
+export function drawnScreenText(rows: string[]): string {
+  const kept = rows.map((row) => row.replace(/\s+$/, ""));
+  while (kept.length && !kept.at(-1)) kept.pop();
+  return kept.join("\n");
+}
+
+/**
+ * The screen state after new output (U207): output that shows neither a status line nor a known screen (a partial
+ * redraw, a spinner frame) keeps the last state, so a short chunk never flips it; a ready status line or a blocking
+ * screen replaces it.
+ */
+export function nextAgyScreen(previous: "ready" | "blocked" | "unknown", plainTail: string): "ready" | "blocked" | "unknown" {
+  const screen = classifyAgyScreen(plainTail);
+  return screen === "unknown" ? previous : screen;
+}
+
 function lastIndex(pattern: RegExp, text: string): number {
   let index = -1;
   for (const match of text.matchAll(pattern)) index = match.index ?? index;
@@ -106,15 +131,34 @@ export function plainTerminalText(output: string): string {
  * sign-in or trust screen ("ready"), a sign-in or trust screen ("blocked"), or neither ("unknown").
  */
 export function classifyAgyScreen(plainTail: string): "ready" | "blocked" | "unknown" {
-  // These screens keep the status line drawn below them, so a recent one wins over it.
-  if (/do you trust the contents|safe to run outside of the sandbox|do you want to proceed\?|allow access to this file\?/i.test(plainTail.slice(-700))) return "blocked";
-  // A picker that is still open (Agy's first-run colour scheme, a model menu) ends with its key hint and then the
-  // status line, drawn in the same redraw: the hint wins, so the queue never types a job into the picker.
-  if (/navigate · enter confirm\s*(?:(?:gemini|claude|gpt)[^\n·]{0,40}·\s*(?:low|medium|high|xhigh|max))?\s*$/i.test(plainTail)) return "blocked";
+  // These screens keep the status line drawn below them, so a recent one wins over it, until Agy's prompt comes back
+  // after it (the user answered, U207).
+  const approval = lastMatchEnd(/do you trust the contents|safe to run outside of the sandbox|do you want to proceed\?|allow access to this file\?/gi, plainTail);
+  if (approval >= 0 && plainTail.length - approval <= 700 && !/\? for shortcuts/i.test(plainTail.slice(approval))) return "blocked";
+  // A picker that is still open (Agy's first-run colour scheme, sign-in, a model menu) ends with its key hint, then the
+  // status line, which a resize redraws in pieces ("auto · / a / uto · Hydrogen · medium"). So the hint wins when it is
+  // near the end and Agy's prompt hasn't come back after it, whatever follows (U207): the queue never types into it.
+  const hint = lastMatchEnd(/navigate · enter (?:confirm|select)/gi, plainTail);
+  if (hint >= 0 && plainTail.length - hint <= PICKER_TAIL && !/\? for shortcuts/i.test(plainTail.slice(hint))) return "blocked";
   const ready = lastIndex(READY_LINE, plainTail);
   const blocked = lastIndex(BLOCKING, plainTail);
   if (ready < 0 && blocked < 0) return "unknown";
   return ready > blocked ? "ready" : "blocked";
+}
+
+/** Whether Agy waits on a screen of its own (sign-in, first-run picker, an approval), so the user must answer it there (U207). */
+export function agyWaitsOnScreen(state: { running: boolean; agy: boolean; screen?: "ready" | "blocked" | "unknown" }): boolean {
+  return state.running && state.agy && state.screen === "blocked";
+}
+
+/**
+ * What the Agy panel does about a screen Agy waits on (U207): told once per waiting screen, on Console, and cleared as
+ * soon as Agy stops waiting, so the note never outlives the question it explains.
+ */
+export function agyScreenStep(state: { waiting: boolean; told: boolean; view: "chat" | "console" }): { told: boolean; note: "show" | "clear" | "keep"; switchToConsole: boolean } {
+  if (!state.waiting) return { told: false, note: "clear", switchToConsole: false };
+  if (state.told) return { told: true, note: "keep", switchToConsole: false };
+  return { told: true, note: "show", switchToConsole: state.view === "chat" };
 }
 
 /**

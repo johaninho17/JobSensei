@@ -1,5 +1,6 @@
 import type { ApplicationStatus, InterviewOverview, InterviewStage, JobFolderSummary } from "../shared/schemas";
 import { nextInterviewStep } from "../shared/interview-progress";
+import { effectiveStatus, isArchived, readyToSend } from "../shared/tracker";
 
 export type JobActionGroup = "Recommended" | "Interview" | "Application";
 
@@ -58,17 +59,31 @@ export function buildJobActions(job: JobFolderSummary | null, interview: Intervi
 
   // A job with a posting and no drafts yet (saved for later): drafting it is the next step, through the queue.
   const neverDrafted = !job.hasApplicationMaterials;
-  if (neverDrafted && !interview?.rounds.length) add(DRAFT_ACTION_ID, "Draft application", `Draft the application for ${named}`, "Recommended", true);
+  // A rejected, withdrawn or archived job is over: nothing is recommended for it (U207). Its actions stay listed.
+  const closed = isArchived(job);
+  // A draft older than the career files it read (the check's "stale" state, U135) is drafted again through the same
+  // queue path as a first draft; the drafts land in the job's own folder (U207). It is the next step only while the job
+  // is Drafted: once it was sent, redrafting is listed below and never takes the place of interview prep.
+  const stale = !neverDrafted && !closed && application?.state === "stale";
+  if (stale && readyToSend(job)) add(DRAFT_ACTION_ID, "Draft again", `Draft the application for ${named} again`, "Recommended", true);
+  if (neverDrafted && !closed && !interview?.rounds.length) add(DRAFT_ACTION_ID, "Draft application", `Draft the application for ${named}`, "Recommended", true);
 
   // Interview prep, mocks, and debriefs exist only where interviews do (the Recruiter Edition stops at applying).
+  // Interview steps are recommended only once a job is in an interview process: Interviewing or Offer, or with rounds,
+  // a known process, or interviews recorded. A drafted or applied job has no Agy next step; its next step is the
+  // user's (make the PDF, apply), which the progress strip shows.
+  const inProcess = ["interviewing", "offer"].includes(effectiveStatus(job)) || Boolean(interview?.rounds.length || interview?.knownProcess.length || recorded.length);
   if (FEATURES.interviews) {
-    if (debriefRound) {
+    if (!inProcess || closed) {
+      // Nothing recommended here; the interview actions below stay listed for a user who got an invite.
+    } else if (debriefRound) {
       add("analyze-debrief", `Analyze ${company} debrief`, `${named} debrief`, "Recommended", true);
     } else if (nextRound?.stage === "technical_challenge" && !nextRound.artifactPaths.practiceLabs) {
       add("prepare-current-challenge", `Prepare ${company} technical challenge`, `${named} technical challenge`, "Recommended", true);
     } else if (nextRound) {
       const words = stageWords(nextRound.stage);
-      add("start-current-mock", `Practice ${words}`, `Start ${named} ${words} mock`, "Recommended", true);
+      // Named like the Mock interview tab it opens (U207): one name for the practice everywhere.
+      add("start-current-mock", `Mock interview: ${words.replace(/ interview$/, "")}`, `Start ${named} ${words} mock`, "Recommended", true);
     } else if (next.kind === "prepare") {
       const words = stageWords(next.stage);
       add("prepare-next-round", `Prepare ${words}`, `Prepare ${named} ${words}`, "Recommended", true);
@@ -86,6 +101,7 @@ export function buildJobActions(job: JobFolderSummary | null, interview: Intervi
   }
 
   if (neverDrafted) add(DRAFT_ACTION_ID, "Draft application", `Draft the application for ${named}`, "Application");
+  if (stale && !readyToSend(job)) add(DRAFT_ACTION_ID, "Draft again", `Draft the application for ${named} again`, "Application");
   if (application?.publicResumePath) add("review-resume", "Review tailored resume", `${named} resume`, "Application");
   add("review-cover-letter", "Review cover letter", `${named} cover letter`, "Application");
   add("evaluate-application", "Evaluate application", `Evaluate ${named} application`, "Application");

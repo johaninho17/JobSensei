@@ -24,7 +24,7 @@ import { activeCandidatePath, ensureRecruiterRoot, readRoster } from "./candidat
 import { watch, type FSWatcher } from "node:fs";
 import { updateJobTracker } from "./tracker";
 import { draftRunning, latestRun, stopRunningDraft } from "./run-status";
-import { readStagedPosting, setPageRenderer, setStagedCompany, setStagedFacts, stagePastedJobDescription, stageLinkJobDescription, stageSavedJob } from "./jd-fetch";
+import { readStagedPosting, saveStagedJob, setPageRenderer, setStagedCompany, setStagedFacts, stagePastedJobDescription, stageLinkJobDescription, stageSavedJob } from "./jd-fetch";
 import { renderPage } from "./page-render";
 import { readJobQueue, saveJobQueue } from "./job-queue";
 import { RunWatcher } from "./run-watcher";
@@ -474,6 +474,7 @@ ipcMain.handle("jobs:stage-posting-file", async (_event, path: unknown, id: unkn
 ipcMain.handle("jobs:stage-pasted-jd", async (_event, text: unknown, id: unknown, html: unknown) => stagePastedJobDescription(requireWorkspace(), text, String(id), new Date(), typeof html === "string" ? html : undefined));
 ipcMain.handle("jobs:set-staged-company", async (_event, id: unknown, company: unknown) => setStagedCompany(requireWorkspace(), String(id), String(company ?? "")));
 ipcMain.handle("jobs:stage-link", async (_event, url: unknown, id: unknown) => stageLinkJobDescription(requireWorkspace(), String(url), String(id)));
+ipcMain.handle("jobs:save-staged", async (_event, id: unknown) => saveStagedJob(requireWorkspace(), String(id)));
 // A saved job (posting only) goes to the queue; a Job Search match saved as that job moves to "Sent for drafts".
 ipcMain.handle("jobs:stage-saved", async (_event, jobId: unknown, id: unknown) => {
   const workspace = requireWorkspace();
@@ -633,6 +634,7 @@ ipcMain.handle("terminal:resize", async (_event, input: { cols: number; rows: nu
   return terminal.resize(input.cols, input.rows);
 });
 ipcMain.handle("terminal:status", async () => { const status = terminal.status(); void noteAgySignIn(status); return status; });
+ipcMain.handle("terminal:report-screen", async (_event, drawn: unknown) => { if (typeof drawn === "string") terminal.reportScreen(drawn.slice(-6000)); });
 
 // Agy runs with an app-owned home that needs one sign-in. The first time its ready screen is seen, that is
 // remembered (userData/agy-signed-in.json), so Setup can say "Agy is ready" even before Agy is started again.

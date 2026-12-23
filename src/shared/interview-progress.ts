@@ -1,5 +1,5 @@
 import type { InterviewRoundKind, InterviewStage, JobFolderSummary } from "./schemas";
-import { effectiveStatus } from "./tracker";
+import { effectiveStatus, isArchived } from "./tracker";
 
 /**
  * Where a job's interviews stand and what comes next, one owner for the job actions, the round stepper, and the
@@ -70,7 +70,11 @@ export function interviewIsPast(job: JobFolderSummary): boolean {
   return ["rejected", "withdrawn"].includes(effectiveStatus(job));
 }
 
-/** The Interviews page's Active list; the sidebar's Interviews number counts exactly these (#7). */
+/**
+ * The Interviews page's Current list; the sidebar's Interviews number counts exactly these (#7). A job is in it when it
+ * has interview prep, or when its status is Interviewing and its first round is still to prepare, and it is not
+ * rejected, withdrawn, or archived.
+ */
 export function activeInterviews(jobs: JobFolderSummary[]): JobFolderSummary[] {
-  return jobs.filter((job) => job.interviewRoundLabel && !interviewIsPast(job));
+  return jobs.filter((job) => !interviewIsPast(job) && (job.interviewRoundLabel ? true : effectiveStatus(job) === "interviewing" && !isArchived(job)));
 }

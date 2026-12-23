@@ -4,7 +4,7 @@ import type { AddJobPrefill } from "./AddJobPanel";
 import { formatElapsed } from "../shared/duration";
 import { markdownHtml, sanitizeHtml } from "./markdown";
 import { clearChatHistory, loadChatHistory, saveChatHistory, type ChatEntry, type PastedBlock } from "./chat-history";
-import { chatRunState } from "../shared/job-queue";
+import { agyScreenStep, agyWaitsOnScreen, chatRunState, drawnScreenText } from "../shared/job-queue";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { type RunStatus } from "../shared/schemas";
@@ -66,22 +66,33 @@ function RunStatusBar({ run, onOpen }: { run: RunStatus | null; onOpen: (run: Ru
   const duration = run.state === "running" ? formatElapsed(elapsed) : run.durationSeconds !== null ? formatElapsed(run.durationSeconds) : null;
   const when = run.state === "running" ? null : formatRelativeDate(run.at);
   const toCheck = run.issues.length;
+  // No count here (U207): the job's header owns the count from its latest check; this run's saved findings can be older.
   const line = <>
     <span className="run-dot" aria-hidden="true" />
+    {/* The workspace's latest run, whichever job is open, so a finished one says it is the last run (U207). */}
+    {!running && <span className="run-last">Last run ·</span>}
     <strong>{RUN_KIND_LABEL[run.kind]}</strong>
-    <span className="run-label">{run.label}</span>
-    {running ? <span className="run-when tabular">{duration}</span> : run.state === "passed" ? <span className="run-done" aria-label="Done">✓</span> : toCheck > 0 ? <span className={`run-count is-${run.state}`}>{toCheck} to {run.state === "failed" ? "fix" : "check"}</span> : null}
+    <span className="run-label" title={run.label}>{run.label}</span>
+    {running ? <span className="run-when tabular">{duration}</span> : run.state === "passed" ? <span className="run-done" aria-label="Done">✓</span> : toCheck > 0 ? <span className={`run-count is-${run.state}`}>{RUN_STATE_LABEL[run.state]}</span> : null}
   </>;
   // A running job is one live line; a finished one is one line that opens for details (U89). A failed run opens.
   if (running) return <section className="run-status is-running" aria-label="Latest run" aria-live="polite"><div className="run-status-line">{line}</div></section>;
   return <details className={`run-status is-${run.state}`} aria-label="Latest run" open={run.state === "failed"}>
     <summary className="run-status-line">{line}</summary>
-    <p className="run-status-meta">{[RUN_STATE_LABEL[run.state], duration, run.model ? modelName(run.model) : null, run.fitScore !== null ? `fit ${run.fitScore.toFixed(1)}` : null, run.gate, when].filter(Boolean).join(", ")}{run.jobId && run.kind !== "fetch" && <> · <button className="btn-link" onClick={() => onOpen(run)}>Open</button></>}</p>
+    <p className="run-status-meta">{[toCheck > 0 && run.state !== "passed" ? null : RUN_STATE_LABEL[run.state], duration, run.model ? modelName(run.model) : null, run.fitScore !== null ? `fit ${run.fitScore.toFixed(1)}` : null, run.gate, when].filter(Boolean).join(", ")}{run.jobId && run.kind !== "fetch" && <> · <button className="btn-link" onClick={() => onOpen(run)}>Open</button></>}</p>
     {toCheck > 0 && <ul className="run-issues">{run.issues.map((issue, index) => <li key={`${issue.code}-${index}`} className={`is-${issue.severity}`}>{issue.message}</li>)}</ul>}
   </details>;
 }
 
 type AgyPanelTask = NonNullable<PromptRequest["task"]>;
+
+/**
+ * Said when the panel switches to Console because Agy waits on its own screen (U207): what Agy is, why it asks, and
+ * which keys answer it. Agy's first run asks for a colour scheme and a sign-in; no Agy setting skips them.
+ */
+export const AGY_SCREEN_NOTE = "Agy, the AI that drafts your applications, needs you on its own screen: first-time setup, sign-in, or an approval. The screen may call itself Antigravity or Gemini. Use ↑ and ↓ to choose and Enter to confirm, then switch back to Chat.";
+/** Said on Chat while Agy still waits on its own screen (U207), so going back to Chat never hides that Agy is stuck. */
+export const AGY_WAITING_BANNER = "Agy needs you on its own screen before it can do anything.";
 
 export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, selectedCareerPaths, theme, visible, onClose, jobActions, promptRequest, onPromptHandled, onInsertPrompt, onOpenRun, onQueueJob, onAddJob, busyLabel }: { latestRun: RunStatus | null; onOpenRun: (run: RunStatus) => void; onQueueJob: QueueJob; /** Opens the add-job panel (#516); null in the Recruiter Edition, which queues from the chat. */ onAddJob: ((prefill: AddJobPrefill) => void) | null; busyLabel: string | null; cwd: string; /** The open workspace (or candidate) folder: one chat history each. */ historyKey: string; selectedJobFiles: string[]; selectedCareerPaths: string[]; theme: "dark" | "light"; visible: boolean; onClose: () => void; jobActions: JobAction[]; promptRequest: PromptRequest | null; onPromptHandled: (id: number) => void; onInsertPrompt: (action: JobAction) => void }) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -99,19 +110,24 @@ export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, se
   // Agy is waiting on one, the panel switches there and says why, so nobody answers a screen they can't see.
   const [consoleNote, setConsoleNote] = useState<string | null>(null);
   // Once per waiting screen: switching back to Chat while it waits keeps Chat.
-  const switchedForBlock = useRef(false);
+  const toldAboutScreen = useRef(false);
+  const [agyWaiting, setAgyWaiting] = useState(false);
+  // Polled in both views and at once, so Chat shows the banner whatever its history holds (U207).
   useEffect(() => {
-    if (viewMode !== "chat") return;
-    const timer = window.setInterval(() => {
+    const check = () => {
       void window.sensei.terminal.status().then((state) => {
-        if (!state.running || state.screen !== "blocked") { switchedForBlock.current = false; return; }
-        if (switchedForBlock.current) return;
-        switchedForBlock.current = true;
+        const waiting = agyWaitsOnScreen(state);
+        setAgyWaiting(waiting);
+        const step = agyScreenStep({ waiting, told: toldAboutScreen.current, view: viewMode });
+        toldAboutScreen.current = step.told;
+        if (step.note !== "keep") setConsoleNote(step.note === "show" ? AGY_SCREEN_NOTE : null);
+        if (!step.switchToConsole) return;
         setViewMode("console");
-        setConsoleNote("Agy is waiting for you on its own screen (setup, sign-in, or an approval). Answer it here, then switch back to Chat.");
         window.setTimeout(() => fitRef.current?.fit(), 60);
       }).catch(() => undefined);
-    }, 3000);
+    };
+    check();
+    const timer = window.setInterval(check, 3000);
     return () => window.clearInterval(timer);
   }, [viewMode]);
   const [chatInput, setChatInput] = useState("");
@@ -390,8 +406,18 @@ export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, se
     hostRef.current.addEventListener("click", focusTerminal);
     terminalRef.current = terminal;
     fitRef.current = fit;
+    // Agy's screen is read as drawn (U207): after a burst of output, the visible rows go to the main process, which the
+    // job queue and the "Agy needs you" banner both read. Raw output can't be read this way: redraws come in pieces.
+    let drawnTimer: number | null = null;
+    const reportDrawn = () => {
+      drawnTimer = null;
+      const buffer = terminal.buffer.active;
+      const rows: string[] = [];
+      for (let y = buffer.baseY; y < buffer.baseY + terminal.rows; y += 1) rows.push(buffer.getLine(y)?.translateToString(true) ?? "");
+      void window.sensei.terminal.reportScreen(drawnScreenText(rows)).catch(() => undefined);
+    };
     const removeData = window.sensei.terminal.onData((data) => {
-      terminal.write(data);
+      terminal.write(data, () => { if (drawnTimer === null) drawnTimer = window.setTimeout(reportDrawn, 250); });
       const clean = stripAnsi(data).trim();
       if (!clean) return;
 
@@ -450,7 +476,7 @@ export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, se
       terminal.write(`\r\n\x1b[31mAgy didn't start: ${problem}\x1b[0m\r\nUse Restart to try again. The app's log (Docs → Troubleshooting) has the details.\r\n`);
     });
     const initialResize = window.setTimeout(resize, 80);
-    return () => { terminalReadyRef.current = false; resizeObserver.disconnect(); window.removeEventListener("resize", resize); hostRef.current?.removeEventListener("click", focusTerminal); window.clearTimeout(initialResize); if (resizeFrame !== null) cancelAnimationFrame(resizeFrame); removeData(); removeExit(); void window.sensei.terminal.stop(); terminal.dispose(); terminalRef.current = null; fitRef.current = null; };
+    return () => { if (drawnTimer !== null) window.clearTimeout(drawnTimer); terminalReadyRef.current = false; resizeObserver.disconnect(); window.removeEventListener("resize", resize); hostRef.current?.removeEventListener("click", focusTerminal); window.clearTimeout(initialResize); if (resizeFrame !== null) cancelAnimationFrame(resizeFrame); removeData(); removeExit(); void window.sensei.terminal.stop(); terminal.dispose(); terminalRef.current = null; fitRef.current = null; };
   }, [cwd]);
 
   useEffect(() => { if (terminalRef.current) terminalRef.current.options.theme = terminalTheme(theme); }, [theme]);
@@ -545,6 +571,8 @@ export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, se
         </div>
       </div>
 
+      {/* Above the run card and the chat history, so a returning user sees it too (U207). */}
+      {viewMode === "chat" && agyWaiting && <p className="console-note chat-agy-waiting" role="status">{AGY_WAITING_BANNER} <button className="btn-link" onClick={() => { setViewMode("console"); setConsoleNote(AGY_SCREEN_NOTE); window.setTimeout(() => fitRef.current?.fit(), 60); }}>Open Agy's screen</button></p>}
       {visible && <RunStatusBar run={latestRun} onOpen={onOpenRun} />}
       <div className="terminal-body">
         {viewMode === "chat" ? (
@@ -605,10 +633,10 @@ export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, se
                   </button>
                 </div>
               )}
-              {jobActions.length > 0 && (
+              {jobActions.some((action) => action.recommended) && (
                 <div className="chat-quick-actions">
-                  {/* One suggestion: the next step. The rest are in Job Actions (U89). */}
-                  {jobActions.slice(0, 1).map((action) => (
+                  {/* One suggestion: the recommended next step, as on the job page (U207). The rest are in Job Actions (U89). */}
+                  {jobActions.filter((action) => action.recommended).slice(0, 1).map((action) => (
                     <button
                       key={action.id}
                       type="button"

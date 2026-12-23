@@ -50,6 +50,13 @@ describe("organizing jobs", () => {
     expect(groupJobs(jobs, "status").map((group) => group.key)).toEqual(["saved", "applied", "rejected"]);
   });
 
+  it("groups a drafted job under Drafted, the word its status chip says, never under Saved (U207)", () => {
+    const drafted = job("quill-drafted", { company: "Quill", title: "Support Analyst", status: "saved", hasApplicationMaterials: true });
+    const groups = groupJobs([...jobs, drafted], "status");
+    expect(groups.map((group) => `${group.label} ${group.jobs.length}`)).toEqual(["Saved 1", "Drafted 1", "Applied 2", "Rejected 1"]);
+    expect(companySummary([...jobs, drafted], "quill").statuses.map((entry) => entry.label).sort()).toEqual(["Drafted", "Saved"]);
+  });
+
   it("summarizes a company", () => {
     const summary = companySummary(jobs, "northstar labs");
     expect(summary.jobs).toBe(2);

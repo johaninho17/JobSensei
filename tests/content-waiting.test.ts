@@ -12,7 +12,7 @@ describe("content waiting to be read (#424)", () => {
   it("names what waits in one line, or nothing", () => {
     expect(contentWaitingLine(NO_CONTENT_WAITING)).toBeNull();
     expect(contentWaitingLine({ ...NO_CONTENT_WAITING, careerFiles: 1 })).toBe("1 career file");
-    expect(contentWaitingLine({ ...NO_CONTENT_WAITING, careerFiles: 2, findings: 1 })).toBe("2 career files and 1 review finding");
+    expect(contentWaitingLine({ ...NO_CONTENT_WAITING, careerFiles: 2, findings: 1 })).toBe("2 career files and 1 mock finding to approve");
   });
 
   it("counts career files without evidence rows, and never recordings: the app reads those on its own (U203)", async () => {
