@@ -8,7 +8,7 @@
 //   width <px>              window width (height 1000)
 //   page <name>             a sidebar page: Overview, Jobs, Job Search, Interviews, Profile, Agy, Docs
 //   add-posting <file>      Jobs → Add job → Paste the file's text → Read posting; prints the read fields and warnings
-//   queue                   after add-posting: press Add to queue (title and company must be filled)
+//   queue                   after add-posting: press Save and draft with Agy (title and company must be filled)
 //   open-job <n|text>       open the nth job (1-based) or the first whose row contains the text
 //   tab <name>              a job tab or document: Overview, Interview, Files, Posting, Resume, Cover letter, Evaluation
 //   click <name>            click the button, link, or tab with this accessible name
@@ -106,7 +106,7 @@ try {
       console.log(`  fields: ${fields.join(" | ")}`);
       console.log(`  warnings: ${JSON.stringify(await page.locator(".add-job-warnings li").allTextContents())}`);
     },
-    queue: async () => { await page.getByRole("button", { name: /Add (to queue|\d+ jobs to the queue)/ }).click(); await settle(800); },
+    queue: async () => { await page.getByRole("button", { name: /Save (and draft with Agy|\d+ jobs and draft with Agy)/ }).click(); await settle(800); },
     "open-job": async (which) => {
       await sidebar("Jobs");
       const rows = page.locator(".job-row, .job-card");
@@ -124,7 +124,7 @@ try {
       await page.locator(".tab-more-item").filter({ has: page.locator("strong", { hasText: new RegExp(`^${name}`) }) }).first().click(); await settle(800);
     },
     // A button, link, tab, or a row of an open menu (view switch groups use menuitemradio, #551).
-    click: async (name) => { await page.getByRole("button", { name }).or(page.getByRole("link", { name })).or(page.getByRole("tab", { name })).or(page.getByRole("menuitemradio", { name })).first().click(); await settle(); },
+    click: async (name) => { await page.getByRole("button", { name }).or(page.getByRole("link", { name })).or(page.getByRole("tab", { name })).or(page.getByRole("menuitemradio", { name })).or(page.getByRole("checkbox", { name })).first().click(); await settle(); },
     fill: async (text) => { const words = text.split(" "); const file = words.pop(); await page.getByLabel(words.join(" ")).first().fill(await readFile(resolve(file), "utf8")); await settle(300); },
     read: async (selector) => { const text = await page.locator(selector || "main, .app-main, body").first().innerText(); console.log(text.replace(/\n{3,}/g, "\n\n").slice(0, 3000).replace(/^/gm, "  | ")); },
     // Menus (#531): open a <details> menu by its summary's label or text, press a key, click a point, list what is open.

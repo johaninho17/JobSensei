@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { runModelFromEnv, taskForAction } from "../src/shared/agy-models";
+import { agyScreenStep } from "../src/shared/job-queue";
 import { TerminalSession } from "../electron/terminal";
 import { recordRunDuration } from "../electron/application-finalize";
 import { latestRun } from "../electron/run-status";
@@ -62,5 +63,87 @@ describe("runs record their model", () => {
     const rows = (await readFile(join(workspace, ".sensei", "usage.jsonl"), "utf8")).trim().split("\n").map((line) => JSON.parse(line));
     expect(rows).toEqual([expect.objectContaining({ task: "application", model: "gemini-4-neon-medium", source: "default", seconds: 65 })]);
     expect(await latestRun(workspace, Date.parse("2026-12-09T10:05:00Z"))).toMatchObject({ kind: "application", model: "gemini-4-neon-medium" });
+  });
+});
+
+// When the panel switches to Console for Agy's own screen (U207), the note says what Agy is and which keys answer it.
+describe("Agy screen note", () => {
+  it("names Agy's job and the keys", async () => {
+    const { AGY_SCREEN_NOTE } = await import("../src/renderer/TerminalPanel");
+    expect(AGY_SCREEN_NOTE).toMatch(/AI that drafts your applications/);
+    expect(AGY_SCREEN_NOTE).toMatch(/↑ and ↓/);
+    expect(AGY_SCREEN_NOTE).toMatch(/Enter/);
+    expect(AGY_SCREEN_NOTE).toMatch(/Antigravity or Gemini/);
+  });
+
+  // Going back to Chat while Agy still waits used to hide it; Chat now says so, with a way to Agy's screen.
+  it("keeps a banner on Chat while Agy waits on its own screen, above the run card and any history", () => {
+    const panel = readFileSync("src/renderer/TerminalPanel.tsx", "utf8");
+    expect(panel).toContain("const waiting = agyWaitsOnScreen(state);");
+    // A returning user has an old run card and chat history: the banner comes before both and depends on neither.
+    const banner = panel.indexOf('{viewMode === "chat" && agyWaiting && <p className="console-note chat-agy-waiting"');
+    expect(banner).toBeGreaterThan(0);
+    expect(banner).toBeLessThan(panel.indexOf("<RunStatusBar run={latestRun}"));
+    expect(banner).toBeLessThan(panel.indexOf('<div className="chat-stream"'));
+  });
+
+  it("counts Agy as waiting only on a blocking screen of its own", async () => {
+    const { agyWaitsOnScreen } = await import("../src/shared/job-queue");
+    expect(agyWaitsOnScreen({ running: true, agy: true, screen: "blocked" })).toBe(true);
+    expect(agyWaitsOnScreen({ running: true, agy: true, screen: "ready" })).toBe(false);
+    expect(agyWaitsOnScreen({ running: true, agy: true, screen: "unknown" })).toBe(false);
+    expect(agyWaitsOnScreen({ running: false, agy: true, screen: "blocked" })).toBe(false);
+  });
+});
+
+// U207: Agy's screen is read as the panel's terminal drew it, so the queue never types into a picker and the banner
+// clears once the user answers. Raw output can't be read reliably: redraws arrive in pieces.
+describe("Agy's screen read as drawn", () => {
+  const session = () => {
+    const terminal = new TerminalSession();
+    (terminal as unknown as { process: object }).process = {};
+    return terminal;
+  };
+  const screen = (terminal: TerminalSession) => terminal.status().screen;
+
+  it("reads the colour picker as blocked, and Agy's prompt as ready once it is answered", async () => {
+    const { drawnScreenText } = await import("../src/shared/job-queue");
+    const terminal = session();
+    terminal.reportScreen(drawnScreenText(["  Welcome to Antigravity CLI!", "  Choose your color scheme:", "  > terminal", "    light", "  [Next]   ↑/↓ Navigate · enter Confirm", "  auto · Gemini Hydrogen · medium", "", ""]));
+    expect(screen(terminal)).toBe("blocked");
+    terminal.reportScreen(drawnScreenText(["", ""]));
+    expect(screen(terminal)).toBe("blocked");
+    terminal.reportScreen(drawnScreenText(["  > ", "  ? for shortcuts", "  auto · Gemini Hydrogen · medium"]));
+    expect(screen(terminal)).toBe("ready");
+  });
+
+  it("goes blocked on an approval mid-draft and clears once Agy works again", () => {
+    const terminal = session();
+    terminal.reportScreen("Reading the posting.\nAllow access to this file?\n> 1. Yes, allow access\n  2. No\nesc to cancel\nGemini 4 Argon · medium");
+    expect(screen(terminal)).toBe("blocked");
+    terminal.reportScreen("Reading the posting.\nWriting the resume draft.\nGemini 4 Argon · medium ⣯ Generating...");
+    expect(screen(terminal)).toBe("ready");
+  });
+
+  it("lets the drawn screen win over raw output once the panel reports it, and the panel reports after each redraw", () => {
+    const source = readFileSync("electron/terminal.ts", "utf8");
+    expect(source).toContain("if (!this.drawnSeen) this.screen = nextAgyScreen(this.screen, this.plainTail);");
+    const panel = readFileSync("src/renderer/TerminalPanel.tsx", "utf8");
+    expect(panel).toContain("terminal.write(data, () => { if (drawnTimer === null) drawnTimer = window.setTimeout(reportDrawn, 250); });");
+    expect(panel).toContain("buffer.getLine(y)?.translateToString(true)");
+  });
+});
+
+// U207: the Console note explains the screen Agy waits on, so it goes when the user has answered it.
+describe("the note about Agy's own screen", () => {
+  it("shows once per waiting screen, and clears when Agy stops waiting", () => {
+    // Agy starts waiting while the user is on Chat: the panel switches to Console and says why.
+    expect(agyScreenStep({ waiting: true, told: false, view: "chat" })).toEqual({ told: true, note: "show", switchToConsole: true });
+    // Already on Console: the note shows, nothing switches.
+    expect(agyScreenStep({ waiting: true, told: false, view: "console" })).toEqual({ told: true, note: "show", switchToConsole: false });
+    // Still the same screen: a dismissed note stays dismissed, and going back to Chat stays on Chat.
+    expect(agyScreenStep({ waiting: true, told: true, view: "chat" })).toEqual({ told: true, note: "keep", switchToConsole: false });
+    // Answered: the note goes by itself, and the next waiting screen is explained again.
+    expect(agyScreenStep({ waiting: false, told: true, view: "console" })).toEqual({ told: false, note: "clear", switchToConsole: false });
   });
 });

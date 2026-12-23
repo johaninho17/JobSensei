@@ -141,8 +141,12 @@
 .job-head-crumbs .btn-link { padding: 0; color: var(--ink); font: inherit; }
 .job-head-company { margin: 0; color: var(--muted); }
 .job-head-text { flex: 1 1 100%; min-width: 0; }
-.job-head-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+.job-head-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-2); }
+/* The mark and the title are one unit: a long title wraps beside the mark, and only the button moves to the next line (U207). */
+.job-head-name { display: flex; flex: 1 1 20rem; align-items: center; gap: var(--space-4); min-width: 0; }
+.job-head-name > :first-child { flex: none; }
 .job-head-title h1 { margin: 0; }
+.job-head-name h1 { min-width: 0; overflow-wrap: anywhere; }
 .job-head-action { margin-left: auto; }
 .job-head h1 { margin: 2px 0 var(--space-2); font-size: var(--fs-22); }
 .job-head-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); color: var(--muted); font-size: var(--fs-13); }
@@ -332,8 +336,6 @@
 .live-reminder { margin: 0; color: var(--muted); text-align: center; }
 
 @media (max-width: 900px) {
-  .shell { --sidebar-w: 0px; }
-  .shell:not(.is-sidebar-closed) .app-sidebar { position: fixed; z-index: 40; top: 0; bottom: 0; left: 0; width: 260px; visibility: visible; box-shadow: var(--shadow); }
   .search-trigger kbd { display: none; }
   .icard-fields > div, .icard-fields.is-large > div { grid-template-columns: 1fr; gap: 2px; }
   .interview-row { grid-template-columns: 1fr; }
@@ -400,7 +402,11 @@
 /* ---------- Phase 6: run status, add a job, setup ---------- */
 .run-status { display: grid; gap: 2px; padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--line); background: var(--raised); font-size: var(--fs-13); }
 .run-status-line { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
-.run-label { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+/* The run kind never breaks inside a word ("Applicati / on") in a narrow panel; the job name shortens instead. */
+.run-status-line > strong, .run-last { flex: 0 0 auto; white-space: nowrap; overflow-wrap: normal; }
+.run-last { color: var(--muted); }
+/* The job name gives way first, then (in the narrowest panel) the result pill; both end in "…". */
+.run-label { flex: 0 1000 auto; min-width: 0; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
 .run-dot { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
 .run-status.is-running .run-dot { background: var(--brass); animation: run-pulse 1.2s ease-in-out infinite; }
 .run-status.is-passed .run-dot { background: var(--leaf); }
@@ -432,7 +438,8 @@
 /* Job queue */
 .job-queue { display: grid; gap: var(--space-2); margin-bottom: var(--space-4); }
 .job-queue .add-job { margin-bottom: 0; }
-.queue-auto { grid-column: 2 / -1; display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font-size: var(--fs-13); font-weight: 600; }
+.queue-switch { margin: 0; color: var(--muted); font-size: var(--fs-13); }
+.queue-switch strong { color: var(--ink); font-weight: 600; }
 .queue-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .queue-item { display: grid; grid-template-columns: 140px minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--raised); font-size: var(--fs-13); }
 .queue-url { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1239,10 +1246,9 @@ button.job-head-fit:focus-visible { outline: 2px solid var(--accent); outline-of
 /* Agy panel (U89, #186): a finished run is one line that opens; finished steps fold; Clear and Restart in ⋯. */
 summary.run-status-line { cursor: pointer; list-style: none; }
 summary.run-status-line::-webkit-details-marker { display: none; }
-.run-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .run-when, .run-done, .run-count { margin-left: auto; white-space: nowrap; }
 .run-done { color: var(--leaf); }
-.run-count { padding: 0 var(--space-2); border-radius: var(--radius-pill); background: var(--brass-tint); color: var(--ink); font-size: var(--fs-12); font-weight: 600; }
+.run-count { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 0 var(--space-2); border-radius: var(--radius-pill); background: var(--brass-tint); color: var(--ink); font-size: var(--fs-12); font-weight: 600; }
 .run-count.is-failed { background: var(--risk-tint); color: var(--risk); }
 .run-status-meta .btn-link { margin-left: 0; }
 .terminal-more summary { width: auto; min-height: 0; }
@@ -1434,6 +1440,13 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .process-title span, .process-round span { color: var(--muted); font-size: var(--fs-13); }
 .process-mock { display: flex; gap: var(--space-2); align-items: center; font-size: var(--fs-12); }
 .process-action { flex: none; }
+/* A narrow main column (Agy panel open on a small window): the job and its round stack, the action wraps under them, so no name or button is cut off (U207). */
+@container app-page (max-width: 700px) {
+  .process-list .process-row { flex-wrap: wrap; padding-block: var(--space-2) var(--space-3); }
+  .process-main { flex-basis: 100%; grid-template-columns: minmax(0, 1fr) auto; }
+  .process-main .process-round { grid-column: 1; }
+  .process-action { margin-left: auto; }
+}
 .learned { display: grid; gap: var(--space-5); }
 .job-debriefs ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-1); }
 .job-debriefs li { display: grid; gap: var(--space-1); padding: var(--space-2) 0; }
@@ -1649,7 +1662,10 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .side-panel-head, .side-panel-foot { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-5); border-bottom: 1px solid var(--line); }
 .side-panel-head h2 { flex: 1; margin: 0; font-size: var(--fs-18); }
 .side-panel-foot { flex-wrap: wrap; justify-content: flex-end; border-top: 1px solid var(--line); border-bottom: 0; }
-.side-panel-foot .queue-auto { margin-right: auto; }
+.side-panel-foot .add-job-paused { margin: 0 auto 0 0; }
+.add-job-actions { display: flex; gap: var(--space-2); }
+.check-band { margin: var(--space-3) 0 var(--space-1); font-size: var(--fs-13); font-weight: 600; color: var(--muted); }
+.app-check-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; justify-content: flex-end; }
 .side-panel-body { display: grid; align-content: start; gap: var(--space-4); padding: var(--space-4) var(--space-5); overflow-y: auto; }
 .add-job-read { display: grid; gap: var(--space-2); }
 .add-job-read textarea { width: 100%; resize: vertical; font: var(--fs-13) var(--font-ui); }

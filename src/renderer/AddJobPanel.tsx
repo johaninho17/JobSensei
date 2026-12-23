@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { newQueueItem } from "../shared/job-queue";
 import { looksLikePastedPosting } from "../shared/paste-limits";
 import type { JobFolderSummary, JobQueue, StagedReading } from "../shared/schemas";
-import { messageOf, type QueueJob } from "./app-shared";
+import { messageOf, plural, type QueueJob } from "./app-shared";
 import { PostingSections } from "./PostingReading";
 import { DropArea } from "./DropArea";
 
@@ -28,6 +28,19 @@ export function draftWarnings(fields: Fields, reading: StagedReading): string[] 
   return [...new Set(warnings)];
 }
 
+/** A posting that was already a job when it was saved. */
+export type ExistingJob = { jobId: string; label: string };
+
+/** The toast after Add job: it says where the jobs went and never says Agy will start when the queue is paused. */
+export function addedToast(count: number, ahead: number, how: "queued" | "saved", autoRun: boolean, existing: ExistingJob[] = []): string {
+  if (existing.length && !count) return `${existing.length === 1 ? `${existing[0]!.label} is` : `These ${existing.length} jobs are`} already in Jobs. Nothing was added.`;
+  if (existing.length) return `${addedToast(count, ahead, how, autoRun)} ${existing.length === 1 ? `${existing[0]!.label} was` : `${existing.length} were`} already there.`;
+  const jobs = count === 1 ? "Job" : `${count} jobs`;
+  if (how === "saved") return `${jobs} saved to Jobs. Not sent to Agy.`;
+  if (!autoRun) return `${jobs} saved to Jobs and waiting for Agy. The queue is paused; start it from Jobs.`;
+  return `${jobs} saved to Jobs and waiting for Agy. ${ahead ? `${plural(ahead, "job")} ahead.` : "Agy starts as soon as it is free."}`;
+}
+
 const fieldsOf = (reading: StagedReading): Fields => ({
   title: reading.meta.title ?? reading.reading.title ?? "",
   company: reading.meta.company ?? reading.reading.company ?? "",
@@ -36,21 +49,21 @@ const fieldsOf = (reading: StagedReading): Fields => ({
   pay: reading.reading.pay ?? "",
 });
 
-export function AddJobPanel({ jobs, queue, prefill, onClose, onSaveQueue, onQueueJob, onAdded }: {
+export function AddJobPanel({ jobs, queue, prefill, onClose, onQueueJob, onAdded }: {
   jobs: JobFolderSummary[];
   queue: JobQueue;
   prefill: AddJobPrefill | null;
   onClose: () => void;
-  onSaveQueue: (queue: JobQueue) => void;
   onQueueJob: QueueJob;
-  onAdded: (count: number, ahead: number) => void;
+  /** `saved`: the jobs were saved to Jobs without going to Agy; `queued`: they joined the queue. */
+  onAdded: (count: number, ahead: number, how: "queued" | "saved", existing: ExistingJob[]) => void;
 }) {
   const [way, setWay] = useState<Way>(prefill?.kind ?? "link");
   const [input, setInput] = useState(prefill?.kind === "link" ? prefill.urls.join("\n") : prefill?.kind === "paste" ? prefill.text : "");
   const pastedHtml = useRef<{ text: string; html: string } | null>(prefill?.kind === "paste" && prefill.html ? { text: prefill.text, html: prefill.html } : null);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [reading, setReading] = useState(false);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<"queue" | "save" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const companies = useId();
   const panelRef = useRef<HTMLElement>(null);
@@ -124,18 +137,25 @@ export function AddJobPanel({ jobs, queue, prefill, onClose, onSaveQueue, onQueu
   const setField = (draft: Draft, field: keyof Fields, text: string) => update(draft.id, { fields: { ...draft.fields, [field]: text } });
   const missing = drafts.filter((draft) => !draft.fields.title.trim() || !draft.fields.company.trim());
 
-  async function addAll() {
+  /** Queues every draft for Agy, or with `save` saves each as a job in Jobs (status Saved) without drafting it. */
+  async function addAll(save = false) {
     if (!drafts.length || missing.length || adding) return;
-    setAdding(true);
+    setAdding(save ? "save" : "queue");
     setProblem(null);
     let added = 0;
     let ahead = 0;
+    const existing: ExistingJob[] = [];
     try {
       for (const draft of drafts) {
         try {
           await window.sensei.jobs.setStagedFacts(draft.id, draft.fields);
-          ahead = await onQueueJob({ kind: "staged", id: draft.id, url: draft.url, company: draft.fields.company.trim(), title: draft.fields.title.trim() }, true);
-          added += 1;
+          // Queued jobs are saved too, so they show in Jobs at once as Saved while they wait for Agy (U207). They obey
+          // the queue's pause (not `manual`): a paused queue never sends them. The duplicate check runs before the save.
+          if (!save) ahead = await onQueueJob({ kind: "staged", id: draft.id, url: draft.url, company: draft.fields.company.trim(), title: draft.fields.title.trim() }, false);
+          const saved = await window.sensei.jobs.saveStaged(draft.id);
+          // Save job on a posting that is already a job adds nothing, so it says so (a queued one is drafted either way).
+          if (save && saved.alreadySaved) existing.push({ jobId: saved.jobId, label: `${draft.fields.company.trim()}, ${draft.fields.title.trim()}` });
+          else added += 1;
           setDrafts((current) => current.filter((candidate) => candidate.id !== draft.id));
         } catch (caught) {
           if (caught instanceof Error && caught.message.startsWith("Not added")) { setDrafts((current) => current.filter((candidate) => candidate.id !== draft.id)); continue; }
@@ -143,9 +163,9 @@ export function AddJobPanel({ jobs, queue, prefill, onClose, onSaveQueue, onQueu
           break;
         }
       }
-      if (added) onAdded(added, ahead);
+      if (added || existing.length) onAdded(added, ahead, save ? "saved" : "queued", existing);
     } finally {
-      setAdding(false);
+      setAdding(null);
     }
   }
 
@@ -155,7 +175,7 @@ export function AddJobPanel({ jobs, queue, prefill, onClose, onSaveQueue, onQueu
     <aside ref={panelRef} className="side-panel add-job-panel" role="dialog" aria-modal="true" aria-labelledby="add-job-title">
       <header className="side-panel-head">
         <h2 id="add-job-title">Add job</h2>
-        <button className="btn-quiet" onClick={onClose} disabled={adding} aria-label="Close Add job">✕</button>
+        <button className="btn-quiet" onClick={onClose} disabled={Boolean(adding)} aria-label="Close Add job">✕</button>
       </header>
       <div className="side-panel-body">
         <div className="segmented" role="tablist" aria-label="How to add the posting">
@@ -205,9 +225,13 @@ export function AddJobPanel({ jobs, queue, prefill, onClose, onSaveQueue, onQueu
         })}
       </div>
       <footer className="side-panel-foot">
-        <label className="queue-auto"><input type="checkbox" checked={queue.autoRun} onChange={(event) => onSaveQueue({ ...queue, autoRun: event.target.checked })} /> Run when Agy is free</label>
+        {/* Adding a job never changes the queue's pause: the switch lives on the Jobs page, where the queue is shown. */}
+        {!queue.autoRun && <p className="muted add-job-paused">The queue is paused. Drafts start when you start the queue from Jobs.</p>}
         {missing.length > 0 && <p className="muted">Enter a title and company for every job.</p>}
-        <button className="btn-primary" disabled={!drafts.length || missing.length > 0 || adding} onClick={() => void addAll()}>{adding ? "Adding…" : drafts.length > 1 ? `Add ${drafts.length} jobs to the queue` : "Add to queue"}</button>
+        <div className="add-job-actions">
+          <button className="btn-quiet" disabled={!drafts.length || missing.length > 0 || Boolean(adding)} onClick={() => void addAll(true)}>{adding === "save" ? "Saving…" : drafts.length > 1 ? `Save ${drafts.length} jobs` : "Save job"}</button>
+          <button className="btn-primary" disabled={!drafts.length || missing.length > 0 || Boolean(adding)} onClick={() => void addAll()}>{adding === "queue" ? "Adding…" : drafts.length > 1 ? `Save ${drafts.length} jobs and draft with Agy` : "Save and draft with Agy"}</button>
+        </div>
       </footer>
     </aside>
   </div>;

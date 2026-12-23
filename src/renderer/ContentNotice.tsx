@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { contentWaitingLine, NO_CONTENT_WAITING, type ContentWaiting } from "../shared/content-waiting";
 
-export function ContentNotice({ onOpenRecordings }: { onOpenRecordings?: () => void }) {
+/** `onOpenFindings` opens Mock Interview, where mock findings are approved (U207: it used to open Recordings). */
+export function ContentNotice({ onOpenFindings }: { onOpenFindings?: () => void }) {
   const [waiting, setWaiting] = useState<ContentWaiting>(NO_CONTENT_WAITING);
   const [reading, setReading] = useState(false);
   const load = () => void window.sensei.content.waiting().then(setWaiting).catch(() => undefined);
@@ -18,7 +19,7 @@ export function ContentNotice({ onOpenRecordings }: { onOpenRecordings?: () => v
   return <p className="empty-line content-notice" role="status">
     <span><strong>Waiting for you</strong> · {line}.{waiting.careerFiles > 0 ? " Drafts can't use career files until they're read." : ""}</span>
     <span className="content-notice-actions">
-      {waiting.findings > 0 && onOpenRecordings && <button className="btn-quiet btn-small" onClick={onOpenRecordings}>Open</button>}
+      {waiting.findings > 0 && onOpenFindings && <button className="btn-quiet btn-small" onClick={onOpenFindings}>Review</button>}
       {waiting.careerFiles > 0 && FEATURES.dataAnalysis && <button className="btn-quiet btn-small" disabled={reading} onClick={() => void readFiles()}>{reading ? "Reading…" : "Read career files"}</button>}
     </span>
   </p>;

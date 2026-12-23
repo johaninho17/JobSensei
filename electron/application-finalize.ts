@@ -35,7 +35,7 @@ import { changedSnapshotSources } from "./evidence-snapshot";
 import { mergeEvaluationAudit } from "./evaluation-audit";
 import { evaluationMarkdownFromAgy } from "../src/shared/evaluation";
 import { fitSettingsOf, gateStatusFor, normalizeEvaluationScore, scoreEvaluation } from "./fit-scoring";
-import { validateJobApplication } from "./application-validation";
+import { citedEvidenceIds, validateJobApplication } from "./application-validation";
 import { writeJsonAtomic, writeTextAtomic, readTextFile } from "./persistence";
 import { assertInsideWorkspace } from "./workspace";
 import { companyArgument, recordJobCompany } from "./job-company";
@@ -378,8 +378,8 @@ async function finalizeApplicationUnchecked(workspacePath: string, jobId: string
     throw new Error("The application draft does not identify the pinned canonical resume baseline.");
   }
   // Stale only when a file the draft read changed (U135): the selection being rewritten (an app restart, Agy starting)
-  // is not a change to the evidence.
-  const changedSources = await changedSnapshotSources(workspace, snapshot);
+  // is not a change to the evidence, and a career record counts only when a row the draft cites changed (#575).
+  const changedSources = await changedSnapshotSources(workspace, snapshot, await citedEvidenceIds(statePath, evidence));
   if (changedSources.length) {
     throw new Error(`${STOP_RUN} ${changedSources.slice(0, 3).join(", ")}${changedSources.length > 3 ? ` and ${changedSources.length - 3} more` : ""} changed after this draft started, so it may use old text. Use Draft application on this job in the app for a new run.`);
   }

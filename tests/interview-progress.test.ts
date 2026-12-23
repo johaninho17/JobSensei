@@ -34,6 +34,17 @@ describe("what comes next in interviews", () => {
     expect(main.label).toBe("Prepare hiring manager interview");
   });
 
+  // U207: the next step to practice a round uses the Mock interview tab's own name.
+  it("names a round to practice like the Mock interview tab", () => {
+    const job = { id: "northstar-se", company: "Northstar Labs", title: "Solutions Engineer", name: "northstar-se", tracker: { status: "interviewing", interviews: [{ round: "recruiter", date: "2026-11-04", note: "", source: "user" }] } } as never;
+    const interview = { currentRoundId: "02", knownProcess: [], rounds: [
+      { id: "01", stage: "recruiter_screen", status: "prep_ready", debriefSourcePaths: [], artifactPaths: {} },
+      { id: "02", stage: "hiring_manager", status: "prep_ready", debriefSourcePaths: [], artifactPaths: {} },
+    ] } as never;
+    const main = buildJobActions(job, interview, null).find((action) => action.recommended)!;
+    expect(main.label).toBe("Mock interview: hiring manager");
+  });
+
   it("makes drafting the next step for a saved job that has no drafts and no interview rounds", () => {
     const saved = { id: "northstar-se", company: "Northstar Labs", title: "Solutions Engineer", name: "northstar-se", tracker: null, hasApplicationMaterials: false } as never;
     const [first] = buildJobActions(saved, null, null);
@@ -42,11 +53,50 @@ describe("what comes next in interviews", () => {
   });
 });
 
+describe("stale drafts (U207)", () => {
+  it("recommends Draft again for a drafted job whose draft is stale, and nothing for a fresh one", () => {
+    const drafted = { id: "northstar-se", company: "Northstar Labs", title: "Solutions Engineer", name: "northstar-se", tracker: null, hasApplicationMaterials: true } as never;
+    const first = buildJobActions(drafted, null, { state: "stale" } as never).find((action) => action.recommended);
+    expect(first).toMatchObject({ id: DRAFT_ACTION_ID, label: "Draft again", jobId: "northstar-se" });
+    expect(buildJobActions(drafted, null, { state: "validated" } as never).some((action) => action.recommended)).toBe(false);
+    expect(buildJobActions({ ...(drafted as object), tracker: { status: "withdrawn" } } as never, null, { state: "stale" } as never).some((action) => action.recommended)).toBe(false);
+  });
+});
+
+describe("stale drafts of jobs already sent (U207)", () => {
+  const job = (status: string) => ({ id: "northstar-se", company: "Northstar Labs", title: "Solutions Engineer", name: "northstar-se", tracker: { status }, hasApplicationMaterials: true }) as never;
+  const stale = { state: "stale" } as never;
+  it("keeps interview prep as the next step for Interviewing and Offer, and recommends nothing for Applied", () => {
+    for (const status of ["interviewing", "offer"]) {
+      const recommended = buildJobActions(job(status), null, stale).filter((action) => action.recommended);
+      expect(recommended.map((action) => action.id), status).toEqual(["prepare-next-round"]);
+    }
+    expect(buildJobActions(job("applied"), null, stale).some((action) => action.recommended)).toBe(false);
+  });
+  it("still lists Draft again among the application actions", () => {
+    for (const status of ["applied", "interviewing", "offer"]) expect(buildJobActions(job(status), null, stale), status).toContainEqual(expect.objectContaining({ id: DRAFT_ACTION_ID, label: "Draft again", recommended: false }));
+    expect(buildJobActions(job("applied"), null, { state: "validated" } as never).some((action) => action.id === DRAFT_ACTION_ID)).toBe(false);
+  });
+});
+
+describe("closed jobs (U207)", () => {
+  it("recommends nothing for a withdrawn, rejected or archived job, even one with interview rounds", () => {
+    const interview = { currentRoundId: "01", knownProcess: [], rounds: [{ id: "01", stage: "recruiter_screen", status: "prep_ready", debriefSourcePaths: [], artifactPaths: {} }] } as never;
+    const base = { id: "northstar-se", company: "Northstar Labs", title: "Solutions Engineer", name: "northstar-se", hasApplicationMaterials: true };
+    for (const tracker of [{ status: "withdrawn" }, { status: "rejected" }, { status: "interviewing", archivedAt: "2026-12-01" }]) {
+      const actions = buildJobActions({ ...base, tracker } as never, interview, null);
+      expect(actions.some((action) => action.recommended)).toBe(false);
+      expect(actions.length).toBeGreaterThan(0);
+    }
+    expect(buildJobActions({ ...base, tracker: { status: "interviewing" } } as never, interview, null).some((action) => action.recommended)).toBe(true);
+  });
+});
+
 describe("Interviews count (#7)", () => {
-  it("the sidebar number counts the Active list only: prepared jobs not rejected or withdrawn", async () => {
+  it("the sidebar number counts the Current list: prepared jobs and interviewing jobs still to prepare, not rejected or withdrawn", async () => {
     const { activeInterviews } = await import("../src/shared/interview-progress");
     const job = (id: string, status: string | null, round: string | null) => ({ id, name: id, interviewRoundLabel: round, tracker: status ? { status, history: [], interviews: [] } : null, createdAt: "2026-11-01T00:00:00.000Z", modifiedAt: "2026-11-01T00:00:00.000Z" }) as unknown as import("../src/shared/schemas").JobFolderSummary;
     const jobs = [job("a", "interviewing", "Recruiter"), job("b", "rejected", "Hiring manager"), job("c", "withdrawn", "Recruiter"), job("d", "applied", "Recruiter"), job("e", "interviewing", null)];
-    expect(activeInterviews(jobs).map((entry) => entry.id)).toEqual(["a", "d"]);
+    expect(activeInterviews(jobs).map((entry) => entry.id)).toEqual(["a", "d", "e"]);
   });
 });

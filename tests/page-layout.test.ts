@@ -2,6 +2,7 @@
 // Today was removed (#193). Fictional data only.
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
+import { issueKind, staleCopy } from "../src/renderer/JobWorkspace";
 
 describe("job card status dot (U79)", () => {
   it("interviewing leaf, applied pine, a blocker while saved risk, otherwise none", async () => {
@@ -56,7 +57,7 @@ describe("The job page, compact (U79, #157)", () => {
     // #221: the next step is a split button in the header's line, not a band.
     expect(head).toContain('className="next-split job-head-action"');
     // #225: the next step is the one primary action, on the title's line, under a breadcrumb.
-    expect(head).toMatch(/<div className="job-head-title">\s*<CompanyMark [^>]*\/>\s*<h1>[\s\S]*next-split job-head-action/);
+    expect(head).toMatch(/<div className="job-head-title">\s*<div className="job-head-name">\s*<CompanyMark [^>]*\/>\s*<h1>[^\n]*<\/h1>\s*<\/div>[\s\S]*next-split job-head-action/);
     expect(head).toContain('className="job-head-crumbs"');
     expect(head).toContain("check-chip");
     expect(page).not.toContain('className="review-line"');
@@ -64,6 +65,33 @@ describe("The job page, compact (U79, #157)", () => {
     expect(page.match(/className="next-split[ "]/g)).toHaveLength(1);
     expect(page).not.toContain("job.rating.toFixed(1)}</strong> of 5");
     expect(page).not.toContain('className="fit-bar"');
+  });
+
+  it("the title stays beside the company mark, with or without a next step (#551)", async () => {
+    const css = await readFile("src/renderer/layout.css", "utf8");
+    const rule = css.match(/^\.job-head-title \{[^}]*\}/m)?.[0] ?? "";
+    expect(rule).toContain("display: flex");
+    // Spreading the row pushed the title to the far right when there was no button after it.
+    expect(rule).not.toMatch(/justify-content:\s*(space-|flex-end|end|right)/);
+    expect(css).toMatch(/^\.job-head-action \{ margin-left: auto; \}/m);
+    // A long title wraps beside the mark instead of dropping under it; only the button may move to the next line.
+    expect(css).toMatch(/^\.job-head-name \{ display: flex; flex: 1 1 20rem; [^}]*min-width: 0; \}/m);
+    expect(css).toMatch(/^\.job-head-name h1 \{ min-width: 0; overflow-wrap: anywhere; \}/m);
+  });
+});
+
+describe("Narrow windows (U207)", () => {
+  it("the page keeps its column at the app's smallest width: no rule takes the sidebar out of the grid", async () => {
+    const css = await readFile("src/renderer/layout.css", "utf8");
+    // The grid places children in order, so a fixed sidebar put the page in the sidebar's 0px column.
+    expect(css).not.toMatch(/\.app-sidebar \{[^}]*position: fixed/);
+    expect(css.match(/--sidebar-w: 0px/g)).toHaveLength(1);
+    // The Agy panel too: fixed at half height, it floated over its own empty column.
+    expect(await readFile("src/renderer/styles.css", "utf8")).not.toMatch(/\.terminal-panel[^{]*\{[^}]*position: fixed/);
+  });
+  it("a stacked interview row keeps space under its button", async () => {
+    const css = await readFile("src/renderer/layout.css", "utf8");
+    expect(css).toMatch(/\.process-list \.process-row \{ flex-wrap: wrap; padding-block: var\(--space-2\) var\(--space-3\); \}/);
   });
 });
 
@@ -183,7 +211,7 @@ describe("Show less, reveal on demand: Agy panel (U89, #186)", () => {
     expect(panel).not.toContain("chat-timer-badge");
     expect(panel).toContain('<details className="jobs-more terminal-more">');
     expect(panel).not.toContain('aria-label="Hide terminal panel" onClick={onClose}>Hide</button>');
-    expect(panel).toContain("jobActions.slice(0, 1)");
+    expect(panel).toContain("jobActions.filter((action) => action.recommended).slice(0, 1)");
   });
 });
 
@@ -192,7 +220,7 @@ describe("Show less, reveal on demand: documents (U89, #185)", () => {
     const page = await readFile("src/renderer/JobWorkspace.tsx", "utf8");
     const framing = page.slice(page.indexOf("function FramingLines"), page.indexOf("const STRETCH_LABEL"));
     expect(framing).toContain('<details className="framing-review"');
-    expect(framing).toContain("to review</span>");
+    expect(framing).toContain("past your framing setting</span>");
     expect(framing).not.toContain('<section className="framing-lines"');
   });
 
@@ -344,13 +372,47 @@ describe("Job Search match card (#345)", () => {
   });
 });
 
+describe("Fit card must-haves (U207)", () => {
+  it("counts each must-have once, so the parts add up to the total", async () => {
+    const { mustHaveLine } = await import("../src/renderer/JobWorkspace");
+    const statuses = ["met", "met", "met", "met", "learnable", "learnable", "learnable", "learnable"];
+    expect(mustHaveLine(statuses.map((status) => ({ status })))).toBe("4 of 8 met · 4 to learn");
+    expect(mustHaveLine([{ status: "met" }, { status: "blocker" }])).toBe("1 of 2 met · 1 blocker");
+  });
+});
+
 describe("Application progress strip (#547, U196)", () => {
   it("marks done steps and the first open one as now", async () => {
     const { jobProgressSteps } = await import("../src/renderer/JobWorkspace");
     const drafted = jobProgressSteps({ issues: 2, pdf: "none", status: "saved" });
     expect(drafted.map((step) => step.state)).toEqual(["done", "now", "later", "later", "later"]);
-    expect(drafted[1]!.note).toBe("2 to look at");
+    expect(drafted[1]!.note).toBe("2 to check");
+    // The header chip's words: a failed check says "to fix" in both places.
+    expect(jobProgressSteps({ issues: 3, errors: 3, pdf: "none", status: "saved" })[1]!.note).toBe("3 to fix");
+    // A warning is never counted as something to fix (U207): 1 error and 14 warnings read "1 to fix · 14 to check".
+    expect(jobProgressSteps({ issues: 15, errors: 1, pdf: "none", status: "saved" })[1]!.note).toBe("1 to fix · 14 to check");
     const applied = jobProgressSteps({ issues: 0, pdf: "current", status: "applied" });
     expect(applied.map((step) => step.state)).toEqual(["done", "done", "done", "done", "now"]);
+  });
+});
+
+// U207: the check groups name what is wrong, and the Overview count says drafted, not ready.
+describe("check group names and the Overview drafted count", () => {
+  it("names each draft-record finding by what is wrong, never a bare Draft files", () => {
+    expect(issueKind("MANIFEST_STALE")).toBe("Career files changed after drafting");
+    expect(issueKind("RUN_INPUT_MISMATCH")).toBe("This draft's records are out of step. Draft it again");
+    expect(issueKind("EVIDENCE_MAP_MISMATCH")).toBe("This draft's records are out of step. Draft it again");
+    expect(issueKind("EVIDENCE_MAP_INCOMPLETE")).toBe("Lines weren't checked against your evidence");
+    expect(issueKind("RESUME_GROUNDING_INVALID")).toBe("Lines your evidence doesn't clearly back");
+    expect(issueKind("RESUME_MISSING")).toBe("Missing or out-of-date document");
+    expect(issueKind("ATS_PDF_STALE")).toBe("PDF text for applicant systems");
+  });
+});
+
+describe("the stale notice names what changed (U207)", () => {
+  it("names the changed career files, and falls back when none are known", () => {
+    expect(staleCopy(["context/structured/career-evidence.md"])).toBe("career-evidence.md changed after this draft was written. Draft it again to use it.");
+    expect(staleCopy(["a/one.md", "b/two.md", "c/three.md", "d/four.md"])).toBe("one.md, two.md, three.md and 1 more changed after this draft was written. Draft it again to use them.");
+    expect(staleCopy([])).toBe("Your career files changed after this draft was written. Draft it again to use them.");
   });
 });

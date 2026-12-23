@@ -6,7 +6,7 @@ import { flag, oneOf, readSaved, useUiState, writeSaved } from "./ui-state";
 import { createPortal } from "react-dom";
 import { TRACKER_STATUSES, type JobQueue, type JobTrackerUpdate, type TrackerStatus, type JobFolderSummary } from "../shared/schemas";
 import { jobsToCsv } from "../shared/jobs-csv";
-import { STALE_DAYS, TRACKER_LABELS, effectiveStatus, liveApplicationCount, readyToSend, statusLabel, reachedInterview, staleApplications, isArchived } from "../shared/tracker";
+import { STALE_DAYS, STATUS_GROUPS, TRACKER_LABELS, effectiveStatus, statusGroupLabel, statusGroupOf, liveApplicationCount, readyToSend, statusLabel, reachedInterview, staleApplications, isArchived } from "../shared/tracker";
 import { type Readiness } from "../shared/readiness";
 import { CompanyStrip, JobFilters, SavedViews, storeJobViews, storedJobViews } from "./JobOrganize";
 import { FitRing } from "./BentoPrimitives";
@@ -67,7 +67,7 @@ export const JOB_TABS: Array<{ id: JobsTab; label: string; statuses: TrackerStat
   ...(FEATURES.interviews ? [{ id: "reached" as const, label: "Went to interview", statuses: null }] : []),
   { id: "applied", label: "Applied", statuses: ["applied"] },
   { id: "saved", label: "Saved", statuses: ["saved"] },
-  // Rejected, withdrawn, or archived by the user (#211): only here, never in another view or the Jobs count.
+  // Rejected, withdrawn, or archived by the user (#211): here and in All, never in another view or the Jobs count.
   { id: "archived", label: "Archived", statuses: null },
   { id: "all", label: "All", statuses: null },
 ];
@@ -75,6 +75,9 @@ const ACTIVE_STATUSES: TrackerStatus[] = ["saved", "applied", "interviewing", "o
 /** Whether a job belongs to a status view; the page and the sidebar both count with this. */
 export function inJobsTab(job: JobFolderSummary, value: JobsTab): boolean {
   if (value === "archived") return isArchived(job);
+  // All is every job, archived included: otherwise it always matched Active and read as a mistake. Archived jobs still
+  // never count toward the Jobs number (U98).
+  if (value === "all") return true;
   // Went to interview is history: a job that had interviews stays here after it is rejected or archived (#234).
   if (value === "reached") return reachedInterview(job);
   if (isArchived(job)) return false;
@@ -236,12 +239,13 @@ export function JobsHome({ jobs, onOrderChange, onOpenJob, onOpenJobView, onOpen
     </div>)}
   </div>;
   // Board (#518, mock B): a column per status with its count; a long column shows its first cards and "Show N more".
-  const boardStatuses = (list: JobFolderSummary[]) => TRACKER_STATUSES.filter((status) => list.some((job) => effectiveStatus(job) === status) || (ACTIVE_STATUSES.includes(status) && tab !== "archived"));
+  // Board columns are the list's status groups (U207): drafted jobs have their own column, never Saved's.
+  const boardStatuses = (list: JobFolderSummary[]) => STATUS_GROUPS.filter((status) => list.some((job) => statusGroupOf(job) === status) || ((ACTIVE_STATUSES as string[]).includes(status) && tab !== "archived"));
   const renderBoard = (list: JobFolderSummary[]) => <div className="jobs-board" style={{ gridTemplateColumns: `repeat(${boardStatuses(list).length}, minmax(220px, 1fr))` }}>{boardStatuses(list).map((status) => {
-    const column = list.filter((job) => effectiveStatus(job) === status);
+    const column = list.filter((job) => statusGroupOf(job) === status);
     const shown = boardOpen.has(status) ? column : column.slice(0, BOARD_FIRST);
-    return <section key={status} className="jobs-board-column" aria-label={`${TRACKER_LABELS[status]}, ${plural(column.length, "job")}`}>
-      <header className="jobs-board-head"><strong>{TRACKER_LABELS[status]}</strong> <span className="tabular">{column.length}</span></header>
+    return <section key={status} className="jobs-board-column" aria-label={`${statusGroupLabel(status)}, ${plural(column.length, "job")}`}>
+      <header className="jobs-board-head"><strong>{statusGroupLabel(status)}</strong> <span className="tabular">{column.length}</span></header>
       <div className="jobs-board-cards">{shown.map((job) => <JobCard key={job.id} job={job} favorite={favorites.has(job.id)} onToggleFavorite={() => toggleFavorite(job.id)} handlers={menuHandlers(job)} selecting={selecting} selected={selected.has(job.id)} onSelect={(event) => toggleSelected(job.id, event as { shiftKey?: boolean })} />)}
         {column.length > shown.length && <button className="btn-link jobs-board-more" onClick={() => setBoardOpen(new Set([...boardOpen, status]))}>Show {column.length - shown.length} more</button>}
       </div>
@@ -410,11 +414,13 @@ function JobQueueBox({ open, focus, queue, jobs, agyReady, onOpenAgy, onSave, on
   // Finished items leave the queue (the app prunes them); only waiting, running, and stuck items show.
   const visible = queue.items.filter((item) => item.status !== "done");
   const waiting = queue.items.filter((item) => item.status === "queued").length;
+  // Running but Agy isn't ready: the wait line says why, so the switch line doesn't say it again.
+  const waitsForAgy = queue.autoRun && waiting > 0 && !agyReady && !queue.items.some((item) => item.status === "running");
   const QUEUE_LIST = <>
     {visible.length > 0 && <ol className="queue-list" aria-label="Job queue">{visible.map((item) => {
       const job = item.jobId ? jobs.find((candidate) => candidate.id === item.jobId) : null;
       return <li key={item.id} className={`queue-item is-${item.status}`}>
-        <span className="queue-state">{QUEUE_LABEL[item.status]}</span>
+        <span className="queue-state">{item.status === "queued" && !queue.autoRun ? "Paused" : QUEUE_LABEL[item.status]}</span>
         <span className="queue-url">{job ? `${job.company ?? displayJobName(job.name)}, ${job.title ?? "role"}` : item.label ?? item.url ?? "Pasted job description"}{item.status === "needs_attention" && item.reason ? <span className="muted"> · {item.reason}</span> : null}</span>
         <span className="queue-actions">
           {item.status === "done" && job && <button className="btn-link" onClick={() => onOpenJob(job.id)}>Open job</button>}
@@ -433,11 +439,11 @@ function JobQueueBox({ open, focus, queue, jobs, agyReady, onOpenAgy, onSave, on
       <textarea id="add-job-url" autoFocus={focus} rows={!manyLinks && (isLink || !value) ? 1 : 4} value={input} onChange={(event) => { setInput(event.target.value); setProblem(null); }} onPaste={(event) => { const html = event.clipboardData.getData("text/html"); pastedHtml.current = html ? { text: event.clipboardData.getData("text/plain"), html } : null; }} placeholder="Paste a job link or description" aria-describedby="add-job-help" />
       <button className="btn-primary" disabled={!valid}>Add to queue</button>
       <p id="add-job-help">{problem ?? (duplicate ? "That link is already in the queue." : manyLinks ? `${links.length} links: each is added in turn.` : value && !isLink && !looksLikePastedPosting(value) ? "Paste the whole job description, or just its link." : FEATURES.candidates ? <>Agy tailors one job at a time for the candidate it's for: it reads the posting, rates the fit, and drafts the resume.</> : <>Agy runs one job at a time: it reads the posting, scores your fit, and drafts the resume and cover letter.</>)}</p>
-      <label className="queue-auto"><input type="checkbox" checked={queue.autoRun} onChange={(event) => onSave({ ...queue, autoRun: event.target.checked })} /> Run automatically when Agy is free</label>
     </form>}
     {QUEUE_LIST}
-    {queue.autoRun && waiting > 0 && !agyReady && !queue.items.some((item) => item.status === "running") && <p className="queue-wait">{waiting} waiting for Agy. The queue starts by itself once Agy is open and signed in. <button className="btn-link" onClick={onOpenAgy}>Open Agy</button></p>}
-    {!queue.autoRun && waiting > 0 && <button className="btn-quiet" onClick={() => onSave({ ...queue, autoRun: true })}>Start the queue ({waiting})</button>}
+    {waitsForAgy && <p className="queue-wait">{waiting} waiting for Agy. The queue starts by itself once Agy is open and signed in. <button className="btn-link" onClick={onOpenAgy}>Open Agy</button></p>}
+    {/* The queue's one pause switch, in both editions, beside the queue it controls (U207). Add job never changes it. */}
+    <p className="queue-switch"><strong>{queue.autoRun ? "Queue running" : "Queue paused"}</strong>{queue.autoRun ? (waitsForAgy ? " ·" : " · the next job goes to Agy when it is free.") : " · nothing goes to Agy until you start it."} <button className="btn-link" onClick={() => onSave({ ...queue, autoRun: !queue.autoRun })}>{queue.autoRun ? "Pause the queue" : waiting > 0 ? `Start the queue (${waiting})` : "Start the queue"}</button></p>
   </section>;
 }
 

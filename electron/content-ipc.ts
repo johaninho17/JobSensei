@@ -4,7 +4,7 @@ import { RECORDING_EXTENSIONS, importRecordingText, importRecordings } from "./r
 import type { RecordingKind } from "../src/shared/recordings";
 import { dialog, ipcMain } from "electron";
 import { watch, type FSWatcher } from "node:fs";
-import { workspaceFile } from "./workspace";
+import { assertInsideWorkspace, workspaceFile } from "./workspace";
 import { markRecordingsSeen, scanRecordings, skipRecordings } from "./content-refresh";
 import type { FeatureContext } from "./feature-context";
 import { DEBRIEF_REVIEW_JSON_SCHEMA, reviewableDebrief, type DebriefReview } from "../src/shared/debrief-review";
@@ -14,6 +14,9 @@ import { headlessAgy } from "./question-agent";
 import { draftRunning } from "./run-status";
 import { createRecordingReader } from "./review-queue";
 import { getBetter } from "./get-better-read";
+import { parseStoryBank } from "../src/shared/story-bank";
+import { readTextFile } from "./persistence";
+import { STORY_BANK_FILE } from "./story-bank-write";
 import { resolveAgyExecutable } from "./terminal";
 
 export function registerContentIpc(ctx: FeatureContext): void {
@@ -79,6 +82,12 @@ export function registerContentIpc(ctx: FeatureContext): void {
   });
   // The Get better list (U204), started from older interview files the first time.
   ipcMain.handle("content:get-better", async () => getBetter(ctx.requireWorkspace()));
+  // Story titles by code, so Get better can name the stories its items cite (U207, display only).
+  ipcMain.handle("content:story-titles", async () => {
+    const workspace = ctx.requireWorkspace();
+    const markdown = await readTextFile(assertInsideWorkspace(workspace, workspaceFile(workspace, STORY_BANK_FILE))).catch(() => "");
+    return Object.fromEntries(parseStoryBank(markdown).filter((story) => story.title).map((story) => [story.id, story.title]));
+  });
   // Try again on one recording (a failed review, or one Undo took back that the user wants read again).
   ipcMain.handle("content:review-debrief", async (_event, path: unknown) => { if (typeof path === "string") enqueue(path); });
   // Undo puts back what one recording changed (U204).

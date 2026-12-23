@@ -7,6 +7,7 @@ import { copyFile, mkdir, readFile, readdir, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { z } from "zod";
 import type { AgyRunner } from "./question-agent";
+import { whenNoDraftRuns } from "./run-status";
 import { readJson, writeJsonAtomic, writeTextAtomic } from "./persistence";
 import { assertInsideWorkspace, workspaceFile } from "./workspace";
 
@@ -163,15 +164,16 @@ export async function writeRecordRow(workspace: string, file: string, action: "u
 }
 
 /** Files every pending answer with one Agy call. Returns what happened to each. */
-export async function fileAnswers(workspace: string, runner: AgyRunner, now = new Date()): Promise<{ filed: FiledAnswer[]; skipped: FiledAnswer[] }> {
-  const answers = await readAnswerInbox(workspace);
-  const pending = answers.filter((answer) => answer.status === "pending");
+export async function fileAnswers(workspace: string, runner: AgyRunner, now = new Date(), holdCheckMs?: number): Promise<{ filed: FiledAnswer[]; skipped: FiledAnswer[] }> {
+  const pending = (await readAnswerInbox(workspace)).filter((answer) => answer.status === "pending");
   if (!pending.length) return { filed: [], skipped: [] };
   const files = await recordFiles(workspace);
   const reply = JSON.parse((await runner(buildFilingPrompt(pending, files), { conversationId: null })).response.replace(/^```(?:json)?\s*|\s*```$/g, "")) as {
     filings?: Array<{ answerId: string; action?: "update" | "add" | "remove"; file: string; evidenceId: string; year: string; project: string; claim: string; scope: string; publicUse: string }>;
     skipped?: Array<{ answerId: string; reason: string }>;
   };
+  // A draft may have started while Agy read; the answers stay pending until it is done (#575).
+  await whenNoDraftRuns(workspace, holdCheckMs);
   const known = new Set(files.map((file) => file.path));
   const updates = new Map<string, Partial<FiledAnswer>>();
   for (const filing of reply.filings ?? []) {
@@ -188,7 +190,8 @@ export async function fileAnswers(workspace: string, runner: AgyRunner, now = ne
   for (const skip of reply.skipped ?? []) {
     if (pending.some((answer) => answer.id === skip.answerId) && !updates.has(skip.answerId)) updates.set(skip.answerId, { status: "skipped", note: skip.reason, filedAt: now.toISOString() });
   }
-  const next = answers.map((answer) => ({ ...answer, ...(updates.get(answer.id) ?? {}) }));
+  // Read again, so an answer given since the filing started is kept.
+  const next = (await readAnswerInbox(workspace)).map((answer) => ({ ...answer, ...(updates.get(answer.id) ?? {}) }));
   await saveInbox(workspace, next);
   return { filed: next.filter((answer) => updates.get(answer.id)?.status === "filed"), skipped: next.filter((answer) => updates.get(answer.id)?.status === "skipped") };
 }

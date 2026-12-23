@@ -20,10 +20,10 @@ The app runs on a scratch copy of `examples/demo-workspace` (fictional), never o
 | `width 1920` | window width |
 | `page Jobs` | a sidebar page |
 | `add-posting <file>` | Add job → Paste → Read posting; prints the read fields and warnings |
-| `queue` | Add to queue (after `add-posting`) |
+| `queue` | Save and draft with Agy (after `add-posting`) |
 | `open-job 1` / `open-job <text>` | open a job from the Jobs list |
 | `tab Posting` | a job tab or document (Overview, Interview, Files, Posting, Resume, Cover letter, Evaluation) |
-| `click <name>` | a button or link by its accessible name |
+| `click <name>` | a button, link, tab, menu choice or checkbox by its accessible name |
 | `read [selector]` | the page's visible text, or one element's |
 | `summary <label>` | open a `<details>` menu (PDFs, File details, …) |
 | `key <key>` / `click-at <x> <y>` | press a key; click a point (an empty spot closes menus) |

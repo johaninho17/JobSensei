@@ -47,6 +47,18 @@ export function parseStoryBank(markdown: string): Story[] {
 }
 
 /** The next free story ID: one past the highest number in the bank. */
+/**
+ * Story codes in Agy's coaching text ("(S6)", "S1/S3") shown with each story's title (U207), for display only: the saved
+ * text is never changed. Only the shapes Agy writes are matched, so "AWS S3" stays as it is; a code with no story is
+ * left as written.
+ */
+export function withStoryTitles(text: string, titles: Record<string, string>): string {
+  const named = (id: string) => (titles[id] ? `${id} · ${titles[id]}` : id);
+  return text
+    .replace(/\((S\d+)\)/g, (_match, id: string) => `(${named(id)})`)
+    .replace(/\bS\d+(?:\/S\d+)+\b/g, (group) => group.split("/").map(named).join(" / "));
+}
+
 export function nextStoryId(stories: Array<Pick<Story, "id">>): string {
   return `S${Math.max(0, ...stories.map((story) => Number(story.id.slice(1)) || 0)) + 1}`;
 }

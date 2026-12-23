@@ -1,6 +1,6 @@
 // #558 (U203, U204): a recording in debrief/ is read and filed with no click, through the same reader the app runs
 // (`createRecordingReader`), with a fake Agy reply. Fictional candidate (Alex Morgan) and company (Northstar Labs).
-import { mkdir, mkdtemp, readFile, readdir, rm, utimes, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -136,5 +136,87 @@ describe("recordings are read and filed with no click (#558)", () => {
     await reader.sweep();
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(prompts).toHaveLength(1);
+  });
+
+  // #575: the check before a reading starts isn't enough; a reading takes over a minute, so a draft can start meanwhile.
+  function midRead(root: string, write: (path: string, content: string) => Promise<void>, during: () => Promise<void> = async () => undefined) {
+    const prompts: string[] = [];
+    const reader = createRecordingReader({
+      workspace: () => root,
+      jobNames: async () => ({ [JOB]: "Support Engineer" }),
+      runner: async () => async (prompt: string) => {
+        prompts.push(prompt);
+        await write(TIMING, JSON.stringify({ startedAt: new Date().toISOString() }));
+        await during();
+        return { response: JSON.stringify(reply) } as never;
+      },
+      draftRunning: (workspace) => draftRunning(workspace),
+      failure: (error) => String(error),
+      waitMs: 5,
+    });
+    return { reader, prompts };
+  }
+  const TIMING = `jobs/${JOB}/.sensei/run_timing.json`;
+  const pause = (ms = 40) => new Promise((resolve) => setTimeout(resolve, ms));
+  const finished = () => JSON.stringify({ startedAt: new Date(Date.now() - 60_000).toISOString(), finalizedAt: new Date().toISOString() });
+
+  it("a reading that finishes during a draft writes nothing until the draft is done, then files on top of what changed meanwhile", async () => {
+    const { root, write, read } = await workspace();
+    await write(TIMING, finished());
+    const { reader, prompts } = midRead(root, write);
+    await reader.sweep();
+    await settle(async () => prompts.length === 1);
+    await pause();
+    expect(await readDebriefReview(root, RECORDING)).toBeNull();
+    expect(await read("profile/story_bank.md")).toBe(BANK);
+    await expect(read("context/structured/interview-stories.md")).rejects.toThrow();
+    // The user adds the same story by hand while the reading waits: it is checked against the bank as it is now.
+    await write("profile/story_bank.md", BANK.replace("S9", "S12"));
+    await write(TIMING, finished());
+    await settle(async () => (await readDebriefReview(root, RECORDING)) !== null);
+    expect(prompts).toHaveLength(1);
+    expect(await read("context/structured/interview-stories.md")).toContain("Wrote SQL queries to find failed webhook retries.");
+    expect(parseStoryBank(await read("profile/story_bank.md")).find((story) => story.title === "Silent webhook failures")!.id).toBe("S13");
+  });
+
+  it("a draft that hangs holds the write only until it stops counting as running", async () => {
+    const { root, write } = await workspace();
+    await write(TIMING, finished());
+    // Started almost half an hour ago and never finished: it stops counting as running in a moment.
+    const { reader } = midRead(root, write, () => write(TIMING, JSON.stringify({ startedAt: new Date(Date.now() - 30 * 60_000 + 150).toISOString() })));
+    await reader.sweep();
+    await settle(async () => (await readDebriefReview(root, RECORDING)) !== null);
+    expect(await readDebriefReview(root, RECORDING)).not.toBeNull();
+  });
+
+  it("closing the app while a write waits loses nothing: the recording is still unread, so the next start reads it", async () => {
+    const { root, write } = await workspace();
+    await write(TIMING, finished());
+    const closed = midRead(root, write);
+    await closed.reader.sweep();
+    await settle(async () => closed.prompts.length === 1);
+    // The next start, with the draft over: a new reader finds the recording by itself.
+    const copy = await mkdtemp(join(tmpdir(), "sensei-auto-")); made.push(copy);
+    await cp(root, copy, { recursive: true });
+    await writeFile(join(copy, TIMING), finished());
+    const next = createRecordingReader({ workspace: () => copy, jobNames: async () => ({ [JOB]: "Support Engineer" }), runner: async () => async () => ({ response: JSON.stringify(reply) }) as never, draftRunning: (workspace) => draftRunning(workspace), failure: (error) => String(error), waitMs: 5 });
+    await next.sweep();
+    await settle(async () => (await readDebriefReview(copy, RECORDING)) !== null);
+    expect(await readDebriefReview(copy, RECORDING)).not.toBeNull();
+    // Let the first one finish so the test leaves nothing waiting.
+    await write(TIMING, finished());
+    await settle(async () => (await readDebriefReview(root, RECORDING)) !== null);
+  });
+
+  it("a recording deleted while its reading waits files nothing", async () => {
+    const { root, write, read } = await workspace();
+    await write(TIMING, finished());
+    const { reader, prompts } = midRead(root, write);
+    await reader.sweep();
+    await settle(async () => prompts.length === 1);
+    await rm(join(root, RECORDING));
+    await write(TIMING, finished());
+    await settle(async () => reader.queue.state(RECORDING) === "failed");
+    expect(await read("profile/story_bank.md")).toBe(BANK);
   });
 });

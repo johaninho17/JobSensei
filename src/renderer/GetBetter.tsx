@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import type { CoachingItem, GetBetter } from "../shared/get-better";
 import { Section } from "./Section";
+import { withStoryTitles } from "../shared/story-bank";
 
 const day = (iso: string | null) => {
   if (!iso) return null;
@@ -12,10 +13,10 @@ const day = (iso: string | null) => {
 };
 const STATUS: Record<CoachingItem["status"], string> = { new: "New", improving: "Improving", done: "Done" };
 
-function Item({ item }: { item: CoachingItem }) {
+function Item({ item, titles }: { item: CoachingItem; titles: Record<string, string> }) {
   return <li className="get-better-item">
-    <div className="get-better-head"><strong>{item.better}</strong><span className={`setup-state get-better-${item.status}`}>{STATUS[item.status]}</span></div>
-    {item.how && <p>{item.how}</p>}
+    <div className="get-better-head"><strong>{withStoryTitles(item.better, titles)}</strong><span className={`setup-state get-better-${item.status}`} title="Agy updates this as you improve, from your next recorded interviews and mocks">{STATUS[item.status]}</span></div>
+    {item.how && <p>{withStoryTitles(item.how, titles)}</p>}
     {item.moment && <p className="muted"><q>{item.moment.quote}</q> · {item.moment.from}{day(item.moment.date) ? `, ${day(item.moment.date)}` : ""}</p>}
   </li>;
 }
@@ -24,9 +25,11 @@ function Item({ item }: { item: CoachingItem }) {
 export function GetBetterView() {
   const [list, setList] = useState<GetBetter | null>(null);
   const [problem, setProblem] = useState("");
+  const [titles, setTitles] = useState<Record<string, string>>({});
   useEffect(() => {
     let cancelled = false;
-    const load = () => void window.sensei.content.getBetter().then((next) => { if (!cancelled) { setList(next); setProblem(""); } }).catch(() => { if (!cancelled) setProblem("Couldn't read your Get better list."); });
+    // Titles are read with the list: a review can add a story to the bank as it updates the list.
+    const load = () => void window.sensei.content.storyTitles().then((next) => { if (!cancelled) setTitles(next); }).catch(() => undefined).then(() => window.sensei.content.getBetter()).then((next) => { if (!cancelled) { setList(next); setProblem(""); } }).catch(() => { if (!cancelled) setProblem("Couldn't read your Get better list."); });
     load();
     const offRecordings = window.sensei.content.onDebriefReviewsChanged(load);
     const offMocks = window.sensei.mock.onChanged(load);
@@ -39,11 +42,11 @@ export function GetBetterView() {
   const done = list.items.filter((item) => item.status === "done");
   return <div className="learnings get-better">
     <Section id="get-better-work" title="Work on" count={active.length} defaultOpen={true}>
-      {active.length ? <ul className="get-better-list">{active.map((item) => <Item key={item.id} item={item} />)}</ul> : <p className="muted">Nothing to work on right now.</p>}
-      {done.length > 0 && <details className="review-more"><summary>Done <span className="muted">{done.length}</span></summary><ul className="get-better-list">{done.map((item) => <Item key={item.id} item={item} />)}</ul></details>}
+      {active.length ? <ul className="get-better-list">{active.map((item) => <Item key={item.id} item={item} titles={titles} />)}</ul> : <p className="muted">Nothing to work on right now.</p>}
+      {done.length > 0 && <details className="review-more"><summary>Done <span className="muted">{done.length}</span></summary><ul className="get-better-list">{done.map((item) => <Item key={item.id} item={item} titles={titles} />)}</ul></details>}
     </Section>
     {list.keepDoing.length > 0 && <Section id="get-better-keep" title="Keep doing" count={list.keepDoing.length} defaultOpen={true}>
-      <ul className="learn-fixes">{list.keepDoing.map((entry) => <li key={entry.line}><span>{entry.phrase ? <q>{entry.line}</q> : entry.line}</span>{entry.phrase && <small>your words</small>}</li>)}</ul>
+      <ul className="learn-fixes">{list.keepDoing.map((entry) => <li key={entry.line}><span>{entry.phrase ? <q>{entry.line}</q> : withStoryTitles(entry.line, titles)}</span>{entry.phrase && <small>your words</small>}</li>)}</ul>
     </Section>}
     {list.questions.length > 0 && <Section id="get-better-questions" title="Questions you get asked" count={list.questions.length} defaultOpen={false}>
       <ul className="learn-fixes">{list.questions.map((entry) => <li key={entry.question}><span>{entry.question}</span><small>{[entry.times > 1 ? `${entry.times}×` : null, day(entry.lastAsked)].filter(Boolean).join(" · ")}</small></li>)}</ul>

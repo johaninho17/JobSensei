@@ -32,6 +32,13 @@ export function readyToSend(job: StatusInputs): boolean {
 /** The name of that in-between state in this edition. */
 export function draftedLabel(): string { return pdfsMarkApplied ? "Drafted" : "Ready to send"; }
 
+/** The groups the Jobs list and board sort jobs into: the statuses, with drafted jobs apart from saved ones (U207). */
+export type StatusGroup = TrackerStatus | "drafted";
+export const STATUS_GROUPS: StatusGroup[] = ["saved", "drafted", "applied", "interviewing", "offer", "rejected", "withdrawn"];
+/** A job's group: the same thing its status chip says, so a Saved group never holds a Drafted job. */
+export function statusGroupOf(job: StatusInputs): StatusGroup { return readyToSend(job) ? "drafted" : effectiveStatus(job); }
+export function statusGroupLabel(group: StatusGroup): string { return group === "drafted" ? draftedLabel() : TRACKER_LABELS[group]; }
+
 /** The status as shown on a job. */
 export function statusLabel(job: StatusInputs): string {
   return readyToSend(job) ? draftedLabel() : TRACKER_LABELS[effectiveStatus(job)];

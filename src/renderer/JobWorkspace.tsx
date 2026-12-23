@@ -10,8 +10,8 @@ import { overrideLabel } from "../shared/job-overrides";
 import { locationLine } from "../shared/posting-fields";
 import { PostingSections, usePostingReading } from "./PostingReading";
 import { PAY_SYMBOLS, normalPayText } from "../shared/pay";
-import { TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, draftedLabel } from "../shared/tracker";
-import { type JobAction } from "./job-actions";
+import { TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, draftedLabel, isArchived } from "../shared/tracker";
+import { DRAFT_ACTION_ID, type JobAction } from "./job-actions";
 import { markdownHtml } from "./markdown";
 import { postingReading } from "../shared/posting-reading";
 import { InterviewView } from "./InterviewView";
@@ -21,7 +21,7 @@ import { readSession, useUiState, writeSession } from "./ui-state";
 import { ReviewPanel } from "./Review";
 import type { BulletChange, ResumeChanges } from "../shared/resume-changes";
 import { TagEditor } from "./JobOrganize";
-import { type JobWorkspaceTab, FitBadge, TrackerPill, displayJobName, fileNodes, findNode, formatJobDate, formatRelativeDate, messageOf, plural, toast } from "./app-shared";
+import { type JobWorkspaceTab, FitBadge, checkCountLabel, TrackerPill, displayJobName, fileNodes, findNode, formatJobDate, formatRelativeDate, messageOf, plural, toast } from "./app-shared";
 import { DocumentView, PdfChip, PdfTextSizeSelect, documentsChanged, pdfsCreated, saveDocumentPdf, usePdfFreshness } from "./Documents";
 import { askConfirm } from "./confirm";
 import { CATEGORY_LABELS, CLASSIFICATION_LABELS, type EvaluationView } from "../shared/evaluation";
@@ -66,8 +66,12 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
   const jobDescription = files.find((file) => /^original_jd\./i.test(file.name));
   const rounds = overview?.rounds ?? [];
   const [next, ...more] = jobActions;
+  const redraft = jobActions.find((action) => action.id === DRAFT_ACTION_ID);
   // After a run: the most important warnings from the last check, errors first.
-  const allIssues = status?.validation?.issues ?? [];
+  // A job with no drafts has nothing to check, and a rejected, withdrawn or archived one is over: neither shows check
+  // counts (U207). The checks page still lists the findings of a closed job that has drafts.
+  const allIssues = job.hasApplicationMaterials && !isArchived(job) ? status?.validation?.issues ?? [] : [];
+  const errorCount = allIssues.filter((issue) => issue.severity === "error").length;
   function navigateRound(roundId: string) {
     void window.sensei.interviews.setCurrentRound(job.id, roundId).catch(() => undefined);
     onNavigate(job.id, "interview", roundId);
@@ -133,10 +137,12 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
         {/* Breadcrumb, title, and the one primary action on the title's line (#225; Attune reference). */}
         <nav className="job-head-crumbs" aria-label="Breadcrumb">{onOpenJobs ? <button className="btn-link" onClick={onOpenJobs}>Jobs</button> : <span>Jobs</span>}<span aria-hidden="true">/</span><span className="job-head-company">{job.company ?? displayJobName(job.name)}</span></nav>
         <div className="job-head-title">
-          <CompanyMark name={job.company ?? displayJobName(job.name)} size="l" />
-          <h1>{job.title ?? "Role not recorded"}</h1>
+          <div className="job-head-name">
+            <CompanyMark name={job.company ?? displayJobName(job.name)} size="l" />
+            <h1>{job.title ?? "Role not recorded"}</h1>
+          </div>
             {/* The next step is a split button at the right of the title line: the page's one primary action (#221, #225). */}
-            {next && trackerStatus !== "rejected" && trackerStatus !== "withdrawn" && <span className="next-split job-head-action" role="group" aria-label="Next step">
+            {next?.recommended && trackerStatus !== "rejected" && trackerStatus !== "withdrawn" && <span className="next-split job-head-action" role="group" aria-label="Next step">
               <button className="btn-primary" title={`Sends this request to Agy for ${job.company ?? displayJobName(job.name)}, ${job.title ?? "this job"}.`} onClick={() => onInsertPrompt(next)}><span className="next-split-label">Next</span> {next.label}</button>
               {more.length > 0 && <details className="jobs-more next-split-more"><summary aria-label="Other next steps">▾</summary><div className="jobs-more-menu menu">{more.slice(0, 6).map((action) => <button key={action.id} className="menu-item" onClick={() => onInsertPrompt(action)}>{action.label}</button>)}</div></details>}
             </span>}
@@ -148,7 +154,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
             : <span className="job-head-fit" title={`Fit ${job.rating.toFixed(1)} of 5`}><FitRing rating={job.rating} size={36} /></span>)}
           {locationLine(job.location, job.role?.workMode ?? null) && <span>{locationLine(job.location, job.role?.workMode ?? null)}</span>}
           {/* The last check's result is a count you can open, not a sentence (U89). */}
-          {allIssues.length > 0 && <button className={`check-chip ${allIssues.some((issue) => issue.severity === "error") ? "is-error" : ""}`} title="From the last check of this application" onClick={openChecks}>{allIssues.length} to {allIssues.some((issue) => issue.severity === "error") ? "fix" : "check"}</button>}
+          {allIssues.length > 0 && <button className={`check-chip ${allIssues.some((issue) => issue.severity === "error") ? "is-error" : ""}`} title="From the last check of this application" onClick={openChecks}>{checkCountLabel(errorCount, allIssues.length - errorCount)}</button>}
           {/* One PDFs control in the header line, so the tab row stays one line (U89). */}
           {resumeMarkdown && <JobPdfExportButton jobId={job.id} resumePath={resumeMarkdown.relativePath} coverLetterPath={coverLetterMarkdown?.relativePath ?? null} />}
           {/* Added date, corrected fields, and Edit details live in the header's menu (U82). */}
@@ -173,7 +179,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     </header>
     {renameError && <p className="inline-error" role="alert">{renameError}</p>}
     {editingDetails && <EditJobDetails job={job} onClose={() => setEditingDetails(false)} onSaved={(next) => { onJobChanged(next); setEditingDetails(false); }} />}
-    {job.hasApplicationMaterials && trackerStatus !== "rejected" && trackerStatus !== "withdrawn" && <JobProgress jobId={job.id} status={trackerStatus} issues={allIssues.length} onChecks={openChecks} />}
+    {job.hasApplicationMaterials && trackerStatus !== "rejected" && trackerStatus !== "withdrawn" && <JobProgress jobId={job.id} status={trackerStatus} issues={allIssues.length} errors={errorCount} onChecks={openChecks} />}
     <div className="workspace-tabs-row">
       {/* Plain tabs (U195), then one More menu for the pages you look up (#550, U199). */}
       <nav className="workspace-tabs" role="tablist" aria-label="Job sections">{(() => {
@@ -185,7 +191,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
           more.length > 0 && <JobMoreMenu key="more" items={more} active={more.find(isActive) ?? null} onPick={go} />,
         ];
       })()}</nav>
-      {showCompare && <button className="btn-quiet btn-small compare-toggle" aria-pressed={comparing} title={`Show what changed from your base ${view === "resume" ? "resume" : "cover letter"}`} onClick={() => setComparing(!comparing)}>{comparing ? `Show the ${view === "resume" ? "resume" : "letter"}` : "Compare with base"}{!comparing && compareChanges?.changed ? <span className="count">{compareChanges.changed}</span> : null}</button>}
+      {showCompare && <button className="btn-quiet btn-small compare-toggle" aria-pressed={comparing} title={`Show what changed from your base ${view === "resume" ? "resume" : "cover letter"}`} onClick={() => setComparing(!comparing)}>{comparing ? `Show the ${view === "resume" ? "resume" : "letter"}` : "Compare with base"}{!comparing && compareChanges?.changed ? <span className="count">{plural(compareChanges.changed, "change")}</span> : null}</button>}
     </div>
     {activeTab === "overview" && <div className="job-overview">
       {FEATURES.interviews && (trackerStatus === "rejected" || trackerStatus === "withdrawn" || trackerStatus === "interviewing" || trackerStatus === "offer") && <DebriefPanel job={job} closed={trackerStatus === "rejected" || trackerStatus === "withdrawn"} onUpdateTracker={onUpdateTracker} onInsertPrompt={onInsertPrompt} />}
@@ -198,7 +204,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
             <h2>Fit</h2>
             {job.rating === null ? <p className="muted">Not rated yet. Ask Agy to evaluate this job.</p> : <>
               {/* The score itself is the header's fit ring (U79); this card explains it. */}
-              <p className="fit-score">{job.ratingConfidence ? `${job.ratingConfidence[0]!.toUpperCase()}${job.ratingConfidence.slice(1)} confidence` : "Rated"}</p>
+              <p className="fit-score" title={job.ratingConfidence ? CONFIDENCE_MEANING[job.ratingConfidence] : undefined}>{job.ratingConfidence ? `${job.ratingConfidence[0]!.toUpperCase()}${job.ratingConfidence.slice(1)} confidence` : "Rated"}</p>
               {/* Agy's settings when these drafts were made: a detail of the fit, not a header fact (#221). */}
               {job.hasApplicationMaterials && (() => { const score = jobSettingsScore(job.settingsScore); return <span className={`settings-score fit-settings is-${score.band}`} title={`Agy's settings when these drafts were made: ${score.score} of 100 (${settingsScoreLabel(score).split(" ")[1]}). Higher means more lenient. See Agy → Behavior.`}>Settings <strong className="tabular">{score.score}</strong> {settingsScoreLabel(score).split(" ")[1]}</span>; })()}
               {job.stretch && <StretchSummary stretch={job.stretch} />}
@@ -236,7 +242,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
         </>} />}
         {/* Checks and fit (#550, U200): one page, what the last check found, then the evaluation. */}
         {view === "checks" && <div className="dashboard-stack checks-and-fit">
-          <ApplicationHealth job={job} files={applicationFiles} status={status} loading={applicationLoading} onStatus={onStatus} />
+          <ApplicationHealth job={job} files={applicationFiles} status={status} loading={applicationLoading} onStatus={onStatus} onDraft={next?.id === DRAFT_ACTION_ID && next.recommended ? () => onInsertPrompt(next) : undefined} onRedraft={status?.state === "stale" && redraft && !redraft.recommended ? () => onInsertPrompt(redraft) : undefined} />
           {(status?.evaluation || evaluation) && <section id="job-fit" className="checks-fit" aria-label="Fit">
             <h2>Fit</h2>
             {status?.evaluation ? <EvaluationPanel jobId={job.id} view={status.evaluation} /> : <DocInline path={evaluation?.relativePath ?? null} label="evaluation" />}
@@ -424,10 +430,11 @@ function QuestionsPanel({ jobId }: { jobId: string }) {
           : text ? <div className="question-answer iv-markdown" dangerouslySetInnerHTML={{ __html: markdownHtml(text, [], { readable: true }) }} />
           : <p className="doc-inline-empty">{running ? "Answering…" : "No answer yet."}</p>}
         {!skipped && <div className="question-meta">
-          {text && <span className={`tabular ${question.wordLimit && words > question.wordLimit ? "is-over" : ""}`}>{words} words{limit ? ` · limit ${limit}` : ""}</span>}
+          {/* A form fact (Yes/No, a choice) has its own Copy in its editor: no word count or second Copy for it. */}
+          {text && !formFact && <span className={`tabular ${question.wordLimit && words > question.wordLimit ? "is-over" : ""}`}>{words} word{words === 1 ? "" : "s"}{limit ? ` · limit ${limit}` : ""}</span>}
           {answer?.source === "bank" && <span>From {answer.bankedFrom ?? "an earlier job"} <button className="btn-link" disabled={running} onClick={() => void window.sensei.questions.answerAnyway(jobId, question.id).then(() => setRunning(true))}>Write a new one</button></span>}
           {ids.length > 0 && <span className="evid" title={ids.join(", ")}>Evidence ⓘ</span>}
-          {text && <button className="btn-quiet" onClick={() => copy(question.id, text, !formFact && !question.writeYourself)}>{copied === question.id ? (kept === question.id ? "Copied and saved" : "Copied") : "Copy"}</button>}
+          {text && !formFact && <button className="btn-quiet" onClick={() => copy(question.id, text, !question.writeYourself)}>{copied === question.id ? (kept === question.id ? "Copied and saved" : "Copied") : "Copy"}</button>}
         </div>}
         {(answer?.issues ?? []).map((issue) => <p key={issue} className="question-issue">⚠ {issue}</p>)}
       </li>;
@@ -780,7 +787,7 @@ function FramingLines({ jobId, artifact, onReverted }: { jobId: string; artifact
   const plain = (text: string) => text.replace(/[*_`]/g, "");
   // A chip that opens the lines, not a card above the document (U89, Teal's review panel). Closed until asked.
   return <details className="framing-review" aria-label="Lines past your framing setting">
-    <summary title={`Further than your framing setting. Keep a line you can explain in an interview${artifact === "resume" ? ", or revert it to your base resume's line" : ""}.`}><span className="check-chip">{plural(open.length, "line")} to review</span></summary>
+    <summary title={`Further than your framing setting. Keep a line you can explain in an interview${artifact === "resume" ? ", or revert it to your base resume's line" : ""}.`}><span className="check-chip">{plural(open.length, "line")} past your framing setting</span></summary>
     <div className="framing-lines">
       <ul>{open.map((line) => <li key={line.text}>
         <p className="framing-line-text">{plain(line.text)}</p>
@@ -796,12 +803,18 @@ function FramingLines({ jobId, artifact, onReverted }: { jobId: string; artifact
 }
 
 const STRETCH_LABEL = { low: "Low", medium: "Medium", high: "High" } as const;
+/** What the rating's confidence means, in the words of the rating rubric (rating-rubric.md owns the rule). */
+const CONFIDENCE_MEANING: Record<string, string> = {
+  high: "How sure the rating is. High: most of the posting's key requirements match your experience directly.",
+  medium: "How sure the rating is. Medium: your experience matches some key requirements directly and others only in part.",
+  low: "How sure the rating is. Low: your experience for the core requirements is mostly related work, not the same work, or unclear.",
+};
 const STRETCH_LEVEL = ["As evidence", "Reworded", "Framed stronger", "Not supported"] as const;
 
 /** How far the drafts reach past the evidence: shown beside fit, never part of it. */
 function StretchSummary({ stretch }: { stretch: NonNullable<JobFolderSummary["stretch"]> }) {
   return <details className={`stretch-summary is-${stretch.level}`}>
-    <summary><span className="stretch-label">Stretch: {STRETCH_LABEL[stretch.level]}</span><span className="muted"> · {stretch.tailoredPercent}% of the resume tailored</span></summary>
+    <summary title="How far the resume and letter reach past your evidence. Open for the lines."><span className="stretch-label">Stretch: {STRETCH_LABEL[stretch.level]}</span><span className="muted"> · {stretch.tailoredPercent}% of the resume tailored</span></summary>
     <p className="muted">How far the resume and letter reach past your evidence. {stretch.counts.unsupported} not supported, {stretch.counts.framed} framed stronger, {stretch.counts.reworded} reworded, {stretch.counts.asEvidence} as the evidence says.</p>
     {stretch.top.length > 0 && <ul className="stretch-lines">{stretch.top.map((line) => <li key={line.text}><span className="stretch-tag">{STRETCH_LEVEL[line.level]}</span> {line.text.replace(/[*_`]/g, "")}<span className="muted"> ({line.artifact === "resume" ? "resume" : "letter"}) {line.reason}</span></li>)}</ul>}
   </details>;
@@ -813,20 +826,26 @@ function StretchSummary({ stretch }: { stretch: NonNullable<JobFolderSummary["st
  * The Fit card's lists as tabs built into the card (#226; Attune reference): Blockers, To learn, Met, Gaps, and
  * Strengths when there are no must-haves, each with its count; the active list shows below. Blockers open first.
  */
+/** The must-haves line: every must-have is counted once, so the parts add up to the total ("4 of 8 met · 4 to learn"). */
+export function mustHaveLine(mustHaves: Array<{ status: string }>): string {
+  const count = (status: string) => mustHaves.filter((item) => item.status === status).length;
+  return [`${count("met")} of ${mustHaves.length} met`, count("learnable") ? `${count("learnable")} to learn` : "", count("blocker") ? plural(count("blocker"), "blocker") : ""].filter(Boolean).join(" · ");
+}
+
 function FitTabs({ mustHaves, gaps = [], strengths = [] }: { mustHaves: JobFolderSummary["mustHaves"]; gaps?: string[]; strengths?: string[] }) {
   const lists: Array<{ id: string; label: string; tone: string; items: string[] }> = [
     { id: "blocker", label: "Blockers", tone: "blocker", items: mustHaves.filter((item) => item.status === "blocker").map((item) => item.requirement) },
     { id: "learnable", label: "To learn", tone: "learnable", items: mustHaves.filter((item) => item.status === "learnable").map((item) => item.requirement) },
     { id: "met", label: "Met", tone: "met", items: mustHaves.filter((item) => item.status === "met").map((item) => item.requirement) },
-    { id: "gap", label: "Gaps", tone: "gap", items: gaps.slice(0, 6) },
+    // Gaps come from the whole evaluation, not the must-have list, so with must-haves shown they say so (U207).
+    { id: "gap", label: mustHaves.length ? "Other gaps" : "Gaps", tone: "gap", items: gaps.slice(0, 6) },
     { id: "strength", label: "Strengths", tone: "met", items: strengths },
   ].filter((list) => list.items.length > 0);
   const [picked, setPicked] = useState<string | null>(null);
   if (!lists.length) return null;
   const active = lists.find((list) => list.id === picked) ?? lists[0]!;
-  const met = mustHaves.filter((item) => item.status === "met").length;
   return <div className="fit-tabs">
-    {mustHaves.length > 0 && <p className="must-line"><strong>Must-haves</strong> {met} of {mustHaves.length} met{mustHaves.some((item) => item.status === "blocker") ? " · has a blocker" : ""}</p>}
+    {mustHaves.length > 0 && <p className="must-line"><strong>Must-haves</strong> {mustHaveLine(mustHaves)}</p>}
     <div className="fit-tabs-row" role="tablist" aria-label="Fit details">{lists.map((list) => <button key={list.id} role="tab" aria-selected={list.id === active.id} className={`fit-tab is-${list.tone}`} onClick={() => setPicked(list.id)}><span>{list.label}</span><strong className="tabular">{list.items.length}</strong></button>)}</div>
     <ul className="fit-tabs-list" role="tabpanel" aria-label={active.label}>{active.items.map((item) => <li key={item}>{item}</li>)}</ul>
   </div>;
@@ -837,12 +856,13 @@ function FitTabs({ mustHaves, gaps = [], strengths = [] }: { mustHaves: JobFolde
  * the first one not done marked as now. It reads state the page already has and adds no new action: the checks step
  * opens Checks, everything else is done where it lives (the PDF chip, the status picker).
  */
-export function jobProgressSteps(input: { issues: number; pdf: "none" | "stale" | "current"; status: string }) {
+export function jobProgressSteps(input: { issues: number; errors?: number; pdf: "none" | "stale" | "current"; status: string }) {
   const applied = ["applied", "interviewing", "offer"].includes(input.status);
   const interviewing = ["interviewing", "offer"].includes(input.status);
   const steps = [
     { id: "drafted", label: "Drafted", done: true, note: "Resume and letter" },
-    { id: "checked", label: "Checked", done: input.issues === 0, note: input.issues === 0 ? "Nothing to look at" : `${input.issues} to look at` },
+    { id: "checked", label: "Checked", done: input.issues === 0, // The same words as the check chip in the header.
+    note: input.issues === 0 ? "Nothing to check" : checkCountLabel(input.errors ?? 0, input.issues - (input.errors ?? 0)) },
     { id: "pdf", label: "PDF ready", done: input.pdf === "current", note: input.pdf === "current" ? "Drag it into the form" : input.pdf === "stale" ? "Out of date" : "Make it above the resume" },
     { id: "applied", label: "Applied", done: applied, note: applied ? "Sent" : "Mark when sent" },
     { id: "interview", label: "Interview", done: interviewing, note: interviewing ? "In progress" : "Prep when invited" },
@@ -851,11 +871,11 @@ export function jobProgressSteps(input: { issues: number; pdf: "none" | "stale" 
   return steps.map((step, index) => ({ ...step, state: step.done ? "done" as const : index === now ? "now" as const : "later" as const }));
 }
 
-function JobProgress({ jobId, status, issues, onChecks }: { jobId: string; status: string; issues: number; onChecks: () => void }) {
+function JobProgress({ jobId, status, issues, errors, onChecks }: { jobId: string; status: string; issues: number; errors: number; onChecks: () => void }) {
   const freshness = usePdfFreshness(jobId).filter((item) => item.kind === "resume");
   const pdf = freshness.length === 0 || freshness.some((item) => item.state === "none") ? "none" : freshness.some((item) => item.state === "stale") ? "stale" : "current";
   return <ol className="job-progress" aria-label="Application progress">
-    {jobProgressSteps({ issues, pdf, status }).map((step) => <li key={step.id} className={`is-${step.state}`} aria-current={step.state === "now" ? "step" : undefined}>
+    {jobProgressSteps({ issues, errors, pdf, status }).map((step) => <li key={step.id} className={`is-${step.state}`} aria-current={step.state === "now" ? "step" : undefined}>
       <span className="job-progress-label"><span aria-hidden="true">{step.state === "done" ? "✓" : step.state === "now" ? "●" : "○"}</span>{step.id === "checked" && !step.done ? <button className="btn-link" onClick={onChecks}>{step.label}</button> : step.label}</span>
       <span className="job-progress-note">{step.note}</span>
     </li>)}
@@ -942,9 +962,16 @@ const ISSUE_KINDS: Array<[RegExp, string]> = [
   [/COVER_LETTER/, "Cover letter"],
   [/FIT_SCORING|EVALUATION/, "Fit evaluation"],
   [/ATS/, "PDF text for applicant systems"],
-  [/STALE|SNAPSHOT|RUN_|EVIDENCE_MAP|MISSING/, "Draft files"],
+  // The draft's own records, each named by what is wrong (U207): a bare "Draft files" with a count said nothing.
+  [/MANIFEST_STALE|CANONICAL_BASELINE_STALE/, "Career files changed after drafting"],
+  [/RUN_STOPPED/, "Draft run stopped before it finished"],
+  // These compare the draft's record IDs (run, snapshot, evidence map), never line text, so only a new draft fixes them.
+  [/RUN_|SNAPSHOT_MISSING|INPUT_MISSING|JOB_ID_MISSING|EVIDENCE_MAP_MISMATCH/, "This draft's records are out of step. Draft it again"],
+  // The evidence map is missing: the drafts stay reviewable, their lines just weren't machine-checked.
+  [/EVIDENCE_MAP_INCOMPLETE/, "Lines weren't checked against your evidence"],
+  [/STALE|MISSING/, "Missing or out-of-date document"],
 ];
-const issueKind = (code: string) => ISSUE_KINDS.find(([pattern]) => pattern.test(code))?.[1] ?? code.toLowerCase().replace(/_/g, " ").replace(/^\w/, (letter) => letter.toUpperCase());
+export const issueKind = (code: string) => ISSUE_KINDS.find(([pattern]) => pattern.test(code))?.[1] ?? code.toLowerCase().replace(/_/g, " ").replace(/^\w/, (letter) => letter.toUpperCase());
 const issueWhere = (artifact: string) => /resume/i.test(artifact) ? "Resume" : /cover/i.test(artifact) ? "Cover letter" : /evaluation/i.test(artifact) ? "Evaluation" : null;
 
 /**
@@ -960,10 +987,28 @@ function reasons(items: ApplicationValidationReport["issues"]): Map<string, Appl
 }
 const plainLine = (text: string) => text.replace(/\*\*|__|`/g, "").replace(/\s+/g, " ").trim();
 
+/** The stale notice names the career files that changed (U207), so the user knows why a redraft is worth it. */
+export function staleCopy(changed: string[]): string {
+  const names = [...new Set(changed.map((path) => path.split("/").pop() ?? path))];
+  if (!names.length) return "Your career files changed after this draft was written. Draft it again to use them.";
+  const list = names.length > 3 ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more` : names.join(", ");
+  return `${list} changed after this draft was written. Draft it again to use ${names.length === 1 ? "it" : "them"}.`;
+}
+
+/** The check's findings under the chip's own words (U207): "N to fix" (errors), then "N to check" (warnings). */
 function CheckIssues({ issues }: { issues: ApplicationValidationReport["issues"] }) {
-  const groups = new Map<string, ApplicationValidationReport["issues"]>();
-  for (const issue of [...issues].sort((a, b) => Number(b.severity === "error") - Number(a.severity === "error"))) groups.set(issueKind(issue.code), [...(groups.get(issueKind(issue.code)) ?? []), issue]);
+  const errors = issues.filter((issue) => issue.severity === "error");
+  const warnings = issues.filter((issue) => issue.severity !== "error");
   return <div className="check-issues" aria-label="Findings from the last check">
+    {errors.length > 0 && <><h3 className="check-band">{checkCountLabel(errors.length, 0)}</h3><CheckGroups issues={errors} /></>}
+    {warnings.length > 0 && <><h3 className="check-band">{checkCountLabel(0, warnings.length)}</h3><CheckGroups issues={warnings} /></>}
+  </div>;
+}
+
+function CheckGroups({ issues }: { issues: ApplicationValidationReport["issues"] }) {
+  const groups = new Map<string, ApplicationValidationReport["issues"]>();
+  for (const issue of issues) groups.set(issueKind(issue.code), [...(groups.get(issueKind(issue.code)) ?? []), issue]);
+  return <>
     {[...groups.entries()].map(([title, items]) => {
       const error = items.some((item) => item.severity === "error");
       const where = [...new Set(items.map((item) => issueWhere(item.artifact)).filter(Boolean))].join(" · ");
@@ -976,10 +1021,10 @@ function CheckIssues({ issues }: { issues: ApplicationValidationReport["issues"]
         </li>)}</ul>
       </details>;
     })}
-  </div>;
+  </>;
 }
 
-function ApplicationHealth({ job, files, status, loading, onStatus }: { job: JobFolderSummary; files: FileTreeNode[]; status: ApplicationStatus | null; loading: boolean; onStatus: (status: ApplicationStatus) => void }) {
+function ApplicationHealth({ job, files, status, loading, onStatus, onDraft, onRedraft }: { job: JobFolderSummary; files: FileTreeNode[]; status: ApplicationStatus | null; loading: boolean; onStatus: (status: ApplicationStatus) => void; onDraft?: () => void; /** Draft again on a job already sent: offered, never the next step. */ onRedraft?: () => void }) {
   const jobId = job.id;
   const [validating, setValidating] = useState(false);
   const [message, setMessage] = useState("");
@@ -1027,13 +1072,18 @@ function ApplicationHealth({ job, files, status, loading, onStatus }: { job: Job
     matched: "Evaluated. Drafts are not written yet.",
     drafted: "Drafted. Run a check before you send it.",
     validated: "Checked and ready to send.",
-    stale: "Files changed since the last check. Run the check again.",
+    stale: staleCopy(status.changedSources ?? []),
     invalid: "The last check found problems to fix.",
   };
   return <section className={`app-check is-${status.state}`} aria-label="Application check">
     <header className="app-check-head">
       <div><h2>Application check</h2><p>{stateCopy[status.state]}</p></div>
-      <button className="btn-primary" disabled={validating} onClick={() => void validate()}>{validating ? "Checking…" : validationLabel === "Validate application" ? "Run check" : validationLabel}</button>
+      {/* A stale or never-made draft is fixed by drafting, so Draft is the page's one primary button then (U207). */}
+      <div className="app-check-actions">
+        {onDraft && <button className="btn-primary" onClick={onDraft}>{status.state === "stale" ? "Draft again" : "Draft application"}</button>}
+        {onRedraft && <button className="btn-quiet" onClick={onRedraft}>Draft again</button>}
+        <button className={onDraft ? "btn-quiet" : "btn-primary"} disabled={validating} onClick={() => void validate()}>{validating ? "Checking…" : validationLabel === "Validate application" ? "Run check" : validationLabel}</button>
+      </div>
     </header>
     {message && <p className="app-check-message" role="status" aria-live="polite">{message}</p>}
     <ul className="app-check-docs" aria-label="Application documents">
@@ -1041,11 +1091,12 @@ function ApplicationHealth({ job, files, status, loading, onStatus }: { job: Job
       <li className={hasResume ? "is-ready" : ""}><span aria-hidden="true">{hasResume ? "✓" : "○"}</span>Resume</li>
       {FEATURES.coverLetters && <li className={hasCoverLetter ? "is-ready" : ""}><span aria-hidden="true">{hasCoverLetter ? "✓" : "○"}</span>Cover letter</li>}
     </ul>
-    <p className="app-check-next"><strong>Next:</strong> {recommendedAction}.</p>
-    {issues.length > 0 && <CheckIssues issues={issues} />}
+    {/* When Draft is the primary button it is the next step, so no second "Next" line (U207). */}
+    {!onDraft && <p className="app-check-next"><strong>Next:</strong> {recommendedAction}.</p>}
+    {issues.length > 0 && job.hasApplicationMaterials && <CheckIssues issues={issues} />}
     {/* Fit, strengths, and gaps live in Overview and Evaluation; Checks lists document checks only (#28). */}
     {(lastReport?.ats?.missingFields.length ?? 0) > 0 && <p className="app-check-message">ATS fields to review: {lastReport?.ats?.missingFields.join(", ")}</p>}
-    <details className="app-check-details"><summary>Pipeline details</summary>
+    <details className="app-check-details"><summary>Technical details</summary>
     <div className="application-health-facts">
       <span><small>Snapshot</small>{status.snapshotConsistent ? "Pinned" : "Mismatch"}</span>
       <span><small>Manifest</small>{status.manifestCurrent ? "Current" : "Stale"}</span>

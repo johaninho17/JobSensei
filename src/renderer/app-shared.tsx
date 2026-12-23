@@ -34,7 +34,7 @@ export function onFavoritesChanged(callback: (ids: Set<string>) => void): () => 
   return () => window.removeEventListener(FAVORITES_EVENT, listener);
 }
 
-/** Job links waiting for Agy. With "Run automatically" on, the next link is sent (and run) when Agy is idle. */
+/** Job links waiting for Agy. While the queue runs (not paused), the next link is sent (and run) when Agy is idle. */
 /** `batch`: this link is one of several pasted together (index from 0), so a recruiter can choose candidates once. */
 export type QueueJob = (input: { kind: "link"; url: string; batch?: { index: number; size: number } } | { kind: "paste"; text: string; note?: string; html?: string } | { kind: "staged"; id: string; url: string | null; company: string; title: string }, manual: boolean) => Promise<number>;
 
@@ -92,6 +92,13 @@ export function formatJobDate(value: string): string {
 
 export function formatBytes(bytes: number): string { if (bytes < 1024) return `${bytes} B`; if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`; return `${(bytes / (1024 * 1024)).toFixed(1)} MB`; }
 export function plural(count: number, noun: string): string { return `${count} ${noun}${count === 1 ? "" : "s"}`; }
+/**
+ * The one wording of a check's findings (U207), used by the job header chip, the progress strip, the checks page and
+ * the Agy panel's run card: errors are "to fix", warnings are "to check", both when both.
+ */
+export function checkCountLabel(errors: number, warnings: number): string {
+  return [errors ? `${errors} to fix` : "", warnings ? `${warnings} to check` : ""].filter(Boolean).join(" · ");
+}
 export function messageOf(caught: unknown, fallback: string): string { return caught instanceof Error ? caught.message : fallback; }
 export function workspaceLabel(path: string): string { return path.split("/").filter(Boolean).pop() ?? "data"; }
 export function filePaths(nodes: FileTreeNode[]): string[] { return nodes.flatMap((node) => node.kind === "directory" ? filePaths(node.children ?? []) : [node.relativePath]); }

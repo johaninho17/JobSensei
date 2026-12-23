@@ -1,10 +1,13 @@
 import { mkdtemp, readFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { readStagedPosting, setStagedFacts, stagePastedJobDescription, withHeaderFacts } from "../electron/jd-fetch";
+import { readStagedPosting, saveStagedJob, setStagedFacts, stagePastedJobDescription, withHeaderFacts } from "../electron/jd-fetch";
 import { postingRecordFor } from "../electron/posting-record";
-import { draftWarnings } from "../src/renderer/AddJobPanel";
+import { addedToast, draftWarnings } from "../src/renderer/AddJobPanel";
+import { listJobFolders } from "../electron/job-folders";
+import { advanceQueue, newQueueItem } from "../src/shared/job-queue";
 import type { StagedReading } from "../src/shared/schemas";
 
 // The add-job panel (#516, U183). Fictional postings only (Northstar Labs).
@@ -77,5 +80,80 @@ describe("the company from an About heading (#516)", () => {
     expect(parseJobDescriptionMetadata(POSTING).company).toBe("Northstar Labs");
     expect(aboutHeadingCompany("Support Analyst\n\nAbout the team\nThe team helps customers.\n\nAbout you\nYou like data.")).toBe(null);
     expect(aboutHeadingCompany("About Brightway\nA heading with no other mention.")).toBe(null);
+  });
+});
+
+// Save job (UX audit, U207): a posting becomes a Saved job at once, without Agy, and the toast never promises a run.
+describe("Save job without Agy", () => {
+  it("makes the job folder with the posting and its reading, and lists it as Saved", async () => {
+    const root = await mkdtemp(join(tmpdir(), "sensei-save-job-"));
+    await stagePastedJobDescription(root, POSTING, "paste-save0001");
+    await setStagedFacts(root, "paste-save0001", { title: "Solutions Engineer", company: "Northstar Labs", location: "Austin, TX" });
+    const { jobId, alreadySaved } = await saveStagedJob(root, "paste-save0001");
+    expect(alreadySaved).toBe(false);
+    const posting = await readFile(join(root, "jobs", jobId, "original_jd.md"), "utf8");
+    expect(posting).toContain("**Location:** Austin, TX");
+    await expect(readFile(join(root, "jobs", jobId, ".sensei", "posting.json"), "utf8")).resolves.toContain("Solutions Engineer");
+    const [job] = await listJobFolders(root);
+    expect(job).toMatchObject({ id: jobId, company: "Northstar Labs", title: "Solutions Engineer" });
+    expect(job.status ?? "saved").toBe("saved");
+    // Saving the same posting again keeps the one job.
+    expect(await saveStagedJob(root, "paste-save0001")).toEqual({ jobId, alreadySaved: true });
+    expect(await listJobFolders(root)).toHaveLength(1);
+  });
+
+  it("says a job is already in Jobs, by name, instead of saying it was saved", () => {
+    const one = [{ jobId: "northstar-labs-solutions-engineer", label: "Northstar Labs, Solutions Engineer" }];
+    expect(addedToast(0, 0, "saved", true, one)).toBe("Northstar Labs, Solutions Engineer is already in Jobs. Nothing was added.");
+    expect(addedToast(0, 0, "saved", true, [...one, ...one])).toBe("These 2 jobs are already in Jobs. Nothing was added.");
+    expect(addedToast(2, 0, "saved", true, one)).toBe("2 jobs saved to Jobs. Not sent to Agy. Northstar Labs, Solutions Engineer was already there.");
+    expect(addedToast(1, 0, "saved", true, [...one, ...one])).toBe("Job saved to Jobs. Not sent to Agy. 2 were already there.");
+  });
+
+  it("says where the job went and never says Agy starts while the queue is paused", () => {
+    expect(addedToast(1, 0, "saved", false)).toBe("Job saved to Jobs. Not sent to Agy.");
+    expect(addedToast(2, 0, "queued", false)).toBe("2 jobs saved to Jobs and waiting for Agy. The queue is paused; start it from Jobs.");
+    expect(addedToast(1, 0, "queued", true)).toBe("Job saved to Jobs and waiting for Agy. Agy starts as soon as it is free.");
+    expect(addedToast(1, 2, "queued", true)).toBe("Job saved to Jobs and waiting for Agy. 2 jobs ahead.");
+  });
+});
+
+// Proposal 5 (U207): a job queued from Add job is saved at once, and obeys a paused queue (never sent as `manual`).
+describe("Queue from Add job", () => {
+  it("saves the job after queueing it, and queues it without the manual flag", () => {
+    const panel = readFileSync("src/renderer/AddJobPanel.tsx", "utf8");
+    expect(panel).toMatch(/if \(!save\) ahead = await onQueueJob\(\{[^}]*\}, false\);\n\s*const saved = await window\.sensei\.jobs\.saveStaged\(draft\.id\);/);
+    expect(panel).toContain('"Save and draft with Agy"');
+  });
+
+  it("calls a waiting job Paused while the queue is paused", () => {
+    expect(readFileSync("src/renderer/JobsHome.tsx", "utf8")).toContain('item.status === "queued" && !queue.autoRun ? "Paused"');
+  });
+
+  // The pause switch lived in the form, so a box left ticked while adding one job resumed the whole queue.
+  it("never changes a paused queue: the form has no pause switch and only says the queue is paused", () => {
+    const panel = readFileSync("src/renderer/AddJobPanel.tsx", "utf8");
+    expect(panel).not.toMatch(/\.\.\.queue,\s*autoRun/);
+    expect(panel).not.toContain("onSaveQueue");
+    expect(panel).toContain("The queue is paused. Drafts start when you start the queue from Jobs.");
+  });
+
+  // The switch lived only in the Recruiter Edition's add form, so the regular app had no way to pause (U207).
+  it("shows the queue's switch beside the queue in both editions, outside any form", () => {
+    const home = readFileSync("src/renderer/JobsHome.tsx", "utf8");
+    const box = home.slice(home.indexOf("function JobQueueBox"));
+    const form = box.slice(box.indexOf("{open && <form"), box.indexOf("</form>}"));
+    expect(form).not.toContain("autoRun");
+    expect(box).toContain('{queue.autoRun ? "Queue running" : "Queue paused"}');
+    expect(box).toContain('{queue.autoRun ? "Pause the queue"');
+  });
+
+  it("sends nothing when a job joins a paused queue with other jobs waiting", () => {
+    const now = new Date("2026-12-19T12:00:00Z");
+    const waiting = [newQueueItem({ kind: "link", url: "https://example.com/northstar/1" }, now), newQueueItem({ kind: "link", url: "https://example.com/northstar/2" }, now)];
+    const added = newQueueItem({ kind: "paste", label: "Northstar Labs" }, now, false);
+    const result = advanceQueue({ autoRun: false, items: [...waiting, added] }, null, now.getTime());
+    expect(result.send).toBeNull();
+    expect(result.queue.autoRun).toBe(false);
   });
 });

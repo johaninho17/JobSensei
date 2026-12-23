@@ -3,7 +3,7 @@
 import { postingKey } from "./posting-identity";
 import { z } from "zod";
 import type { JobFolderSummary } from "./schemas";
-import { effectiveStatus, reachedInterview } from "./tracker";
+import { STATUS_GROUPS, effectiveStatus, reachedInterview, statusGroupLabel, statusGroupOf, type StatusGroup } from "./tracker";
 import { SETTINGS_BANDS, bandFor, jobSettingsScore, type SettingsBand } from "./agy-behavior";
 
 export const WORK_MODES = ["remote", "hybrid", "onsite", "unknown"] as const;
@@ -152,7 +152,6 @@ export function facetOptions(jobs: JobFolderSummary[]): { companies: Array<{ nam
   return { companies: [...companies.values()].sort(byName), places: [...places.values()].sort((a, b) => b.count - a.count || byName(a, b)), tags: [...tags.values()].sort(byName), work, fit, settings };
 }
 
-const STATUS_LABEL: Record<string, string> = { saved: "Saved", applied: "Applied", interviewing: "Interviewing", offer: "Offer", rejected: "Rejected", withdrawn: "Withdrawn" };
 const WORK_LABEL: Record<WorkMode, string> = { remote: "Remote", hybrid: "Hybrid", onsite: "On-site", unknown: "Work setup not stated" };
 
 /** Jobs in groups, keeping the order they came in; groups with more jobs first, then by name. */
@@ -162,13 +161,13 @@ export function groupJobs(jobs: JobFolderSummary[], by: Grouping): Array<{ key: 
   for (const job of jobs) {
     const [key, label] = by === "company" ? [companyKey(companyOf(job)), companyOf(job)]
       : by === "role" ? [roleFamily(job.title), roleFamily(job.title).replace(/\b\w/g, (letter) => letter.toUpperCase())]
-      : by === "status" ? [effectiveStatus(job), STATUS_LABEL[effectiveStatus(job)] ?? effectiveStatus(job)]
+      : by === "status" ? [statusGroupOf(job), statusGroupLabel(statusGroupOf(job))]
       : [workModeOf(job), WORK_LABEL[workModeOf(job)]];
     const group = groups.get(key) ?? { key, label, jobs: [] };
     group.jobs.push(job);
     groups.set(key, group);
   }
-  const order = by === "status" ? Object.keys(STATUS_LABEL) : by === "work" ? [...WORK_MODES] : null;
+  const order: string[] | null = by === "status" ? STATUS_GROUPS : by === "work" ? [...WORK_MODES] : null;
   return [...groups.values()].sort((a, b) => order ? order.indexOf(a.key) - order.indexOf(b.key) : b.jobs.length - a.jobs.length || a.label.localeCompare(b.label));
 }
 
@@ -176,13 +175,13 @@ export function groupJobs(jobs: JobFolderSummary[], by: Grouping): Array<{ key: 
 export function companySummary(jobs: JobFolderSummary[], company: string) {
   const own = jobs.filter((job) => companyKey(companyOf(job)) === companyKey(company));
   const statuses: Record<string, number> = {};
-  for (const job of own) statuses[effectiveStatus(job)] = (statuses[effectiveStatus(job)] ?? 0) + 1;
+  for (const job of own) statuses[statusGroupOf(job)] = (statuses[statusGroupOf(job)] ?? 0) + 1;
   const interviewed = own.filter(reachedInterview);
   const rated = own.filter((job) => job.rating !== null);
   return {
     name: own[0] ? companyOf(own[0]) : company,
     jobs: own.length,
-    statuses: Object.entries(statuses).map(([status, count]) => ({ status, label: STATUS_LABEL[status] ?? status, count })),
+    statuses: Object.entries(statuses).map(([status, count]) => ({ status, label: statusGroupLabel(status as StatusGroup), count })),
     interviewed: interviewed.length,
     /** A job with interview prep: its folder holds the company research. */
     researchJobId: own.find((job) => job.interviewRoundCount > 0)?.id ?? null,

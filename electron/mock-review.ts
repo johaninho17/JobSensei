@@ -12,6 +12,7 @@ import { questionBankSchema, QUESTION_BANK_JSON } from "../src/shared/question-b
 import { queueAnswer, recordFiles } from "./answer-filing";
 import { interviewContextData, normalizeInterviewStage, parseStoryBank, stageForRoundId, STORY_BANK_PATH } from "./interview-context";
 import type { AgyRunner } from "./question-agent";
+import { whenNoDraftRuns } from "./run-status";
 import { readJson, readTextFile, writeJsonAtomic } from "./persistence";
 import { INTERVIEW_STORIES_RECORD } from "./story-bank-write";
 import { parseAgyJson } from "../src/shared/agy-json";
@@ -49,7 +50,7 @@ async function declined(workspace: string): Promise<Set<string>> {
   return new Set(Array.isArray(value?.keys) ? value.keys.filter((key): key is string => typeof key === "string") : []);
 }
 
-export async function reviewMock(workspace: string, mockFile: string, runner: AgyRunner, now = new Date()): Promise<MockReview> {
+export async function reviewMock(workspace: string, mockFile: string, runner: AgyRunner, now = new Date(), holdCheckMs?: number): Promise<MockReview> {
   const session = mockSessionSchema.parse(await readJson<unknown>(join(dir(workspace), safeName(mockFile))));
   const stage = stageForRoundId(session.roundId) ?? normalizeInterviewStage(session.roundId.replace(/^\d+-/, ""));
   const { context } = await interviewContextData(workspace, session.jobId, stage).catch(() => ({ context: null }));
@@ -69,6 +70,9 @@ export async function reviewMock(workspace: string, mockFile: string, runner: Ag
   };
   const prompt = [`Follow ${WORKFLOW} and ${GET_BETTER_WORKFLOW}. Read nothing else and run no commands; reply with JSON only.`, "", JSON.stringify(brief, null, 1)].join("\n");
   const reply = mockReviewReplySchema.parse(parseAgyJson((await runner(prompt, { conversationId: null })).response));
+  // A draft may have started while Agy read; the reply is held until it is done (#575). A mock deleted meanwhile files nothing.
+  await whenNoDraftRuns(workspace, holdCheckMs);
+  if (!(await mockFileExists(workspace, mockFile))) throw new Error("The mock was deleted before its review was saved.");
   // The interview stories record is left out: a fact it already has updates its row there (fileFacts, U203).
   const records = (await recordFiles(workspace)).filter((file) => file.path !== INTERVIEW_STORIES_RECORD).flatMap((file) => file.rows);
   const candidateText = session.turns.filter((turn) => turn.speaker === "candidate").map((turn) => turn.text).join(" ");

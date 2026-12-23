@@ -396,6 +396,7 @@ export async function getJobApplicationStatus(workspacePath: string, jobId: stri
     templateIntegrity,
     snapshotConsistent,
     manifestCurrent,
+    changedSources: loaded.changedSources,
     publicResumePath: loaded.resumeName ? `jobs/${jobId}/${loaded.resumeName}` : null,
     resumeBulletCount: stats.bulletCount,
     currentEmployerBulletCount: stats.currentEmployerBulletCount,
@@ -1073,6 +1074,23 @@ export function resumeFileIn(files: string[], artifactPrefix: string | null | un
   return files.find((name) => resumePattern.test(name)) ?? null;
 }
 
+/**
+ * Every evidence ID the finished draft cites (U135, 2026-12-19): the claim audit (`application_evidence.json`) and
+ * the bundle Agy handed over (resume bullets, skills, letter sentences, fit ratings). Null when the draft recorded
+ * none, so the stale check falls back to whole files.
+ */
+export async function citedEvidenceIds(statePath: string, evidence: unknown): Promise<Set<string> | null> {
+  const ids = new Set<string>();
+  const collect = (value: unknown, key = ""): void => {
+    if (Array.isArray(value)) { for (const item of value) collect(item, key); return; }
+    if (value && typeof value === "object") { for (const [name, item] of Object.entries(value)) collect(item, name); return; }
+    if (typeof value === "string" && (key === "evidenceIds" || key === "evidenceId") && value.trim()) ids.add(value.trim());
+  };
+  collect(evidence);
+  collect(await readFile(join(statePath, "application_bundle.json"), "utf8").then((raw) => JSON.parse(raw) as unknown).catch(() => null));
+  return ids.size ? ids : null;
+}
+
 async function loadApplication(workspacePath: string, jobId: string): Promise<LoadedApplication> {
   if (!/^[a-z0-9][a-z0-9-]*$/i.test(jobId)) throw new Error("The canonical job ID is invalid.");
   const workspace = resolve(workspacePath);
@@ -1094,7 +1112,7 @@ async function loadApplication(workspacePath: string, jobId: string): Promise<Lo
     evidence: evidenceResult.value,
     evidenceUnreadable: evidenceResult.exists && !evidenceResult.value,
     manifestHash: manifest ? currentManifestHash(manifest, snapshot?.manifestHash) : null,
-    changedSources: snapshot ? await changedSnapshotSources(workspace, snapshot) : [],
+    changedSources: snapshot ? await changedSnapshotSources(workspace, snapshot, await citedEvidenceIds(statePath, evidenceResult.value)) : [],
     evaluationMarkdown: await readOptionalText(join(jobPath, "evaluation.md")),
     resumeName,
     resumeMarkdown: resumeName ? await readOptionalText(join(jobPath, resumeName)) : null,
