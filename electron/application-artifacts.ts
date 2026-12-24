@@ -506,6 +506,8 @@ function termSupported(term: string, vocabulary: { text: string; tokens: Set<str
  */
 function skillTerms(line: string): string[][] {
   const body = stripMarkdown(line).replace(/^[^:]{1,60}:\s*/, "")
+    // The mark on a skill that was only studied (electron/resume-guards.ts) is no skill of its own.
+    .replace(/\s*\(studied\)|,\s*studied(?=\))/gi, "")
     .replace(/([^,;|(]+?)\s*\(([A-Z][A-Za-z0-9.+#-]*)\)/g, "$1 \u0000 $2")
     .replace(/\(([^)]*)\)/g, ", $1");
   return body
