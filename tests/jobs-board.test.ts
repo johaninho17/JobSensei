@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { JobsHome, boardColumns, canMoveTo, cardFact, emptyJobsLine, secondPressOpensJob, type JobsTab } from "../src/renderer/JobsHome";
-import { movedLine, undoApplies, withoutMovesOf } from "../src/renderer/move-toasts";
+import { bulkMovedLine, movedLine, undoApplies, withoutMovesOf } from "../src/renderer/move-toasts";
 import { jobFolderSummarySchema, jobTrackerSchema, type JobFolderSummary, type TrackerStatus } from "../src/shared/schemas";
 
 // Fictional jobs only.
@@ -121,6 +121,12 @@ describe("The toast after a move (#586)", () => {
     expect(movedLine(job("b", "saved"))).toBe("Juniper Hotels: Saved");
     expect(movedLine(job("c", "applied", { hasApplicationMaterials: true }))).toBe("Juniper Hotels: Applied");
   });
+  it("says drafted for the drafted jobs of a move of several, and saved for the rest", () => {
+    const drafted = (id: string) => job(id, "applied", { hasApplicationMaterials: true });
+    expect(bulkMovedLine([drafted("a"), drafted("b")], "saved")).toBe("Marked 2 jobs as drafted");
+    expect(bulkMovedLine([drafted("a"), job("b", "applied"), job("c", "offer")], "saved")).toBe("Marked 1 job as drafted and 2 as saved");
+    expect(bulkMovedLine([drafted("a"), job("b", "saved")], "rejected")).toBe("Marked 2 jobs as rejected");
+  });
   it("leaves one Undo for a job, the one of its last move, and keeps the other toasts", () => {
     const toasts = [{ id: 1, movedJobId: "a" }, { id: 2, movedJobId: "b" }, { id: 3 }];
     expect(withoutMovesOf(toasts, "a").map((toast) => toast.id)).toEqual([2, 3]);
@@ -137,7 +143,10 @@ describe("The toast after a move (#586)", () => {
     expect(app).toContain("withoutMovesOf(current, jobId)");
     expect(app).toContain("showToast(movedLine({ ...job, tracker })");
     expect(app).toMatch(/if \(!undoApplies\(now, options\.undoOf\)\) return;/);
-    expect(home.match(/undoOf: /g)).toHaveLength(2);
+    expect(app).toContain("{ quiet: true, undoOf: tracker.status }");
+    expect(home).toContain("onToast(bulkMovedLine(chosen, status)");
+    expect(home).toContain("for (const undo of undos) await undo?.()");
+    expect(home).toContain('{ status: "applied" }, { quiet: true, undoOf: "rejected" }');
   });
 });
 

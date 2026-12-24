@@ -58,16 +58,6 @@ async function jobMetadata(jobRoot: string): Promise<{ company: string | null; t
   return { company: null, title: null };
 }
 
-async function preferredJobArtifact(jobRoot: string, jobId: string): Promise<string | null> {
-  const entries = await readdir(jobRoot, { withFileTypes: true }).catch(() => []);
-  const names = new Set(entries.filter((entry) => entry.isFile() && !entry.name.startsWith(".")).map((entry) => entry.name));
-  for (const name of ["evaluation.md", "original_jd.md", "original_jd.txt", "cover_letter.md"]) {
-    if (names.has(name)) return `jobs/${jobId}/${name}`;
-  }
-  const fallback = [...names].sort().find((name) => TEXT_EXTENSIONS.has(extname(name).toLowerCase()) || [".pdf", ".docx"].includes(extname(name).toLowerCase()));
-  return fallback ? `jobs/${jobId}/${fallback}` : null;
-}
-
 async function indexDirectory(workspacePath: string, path: string, documents: SearchDocument[], inheritedJob: { id: string; company: string | null; title: string | null } | null): Promise<void> {
   if (documents.length >= MAX_INDEX_FILES) return;
   const entries = await readdir(path, { withFileTypes: true }).catch(() => []);
@@ -124,7 +114,6 @@ async function buildIndex(workspacePath: string): Promise<SearchDocument[]> {
     for (const entry of jobs.filter((item) => item.isDirectory() && !item.name.startsWith(".")).sort((a, b) => a.name.localeCompare(b.name))) {
       const jobRoot = assertInsideWorkspace(workspacePath, join(root, entry.name));
       const metadata = await jobMetadata(jobRoot);
-      const preferredPath = await preferredJobArtifact(jobRoot, entry.name);
       const title = metadata.company ?? entry.name.replaceAll(/[_-]+/g, " ");
       const subtitle = metadata.title;
       documents.push({
@@ -132,7 +121,7 @@ async function buildIndex(workspacePath: string): Promise<SearchDocument[]> {
         kind: "job",
         title,
         subtitle,
-        relativePath: preferredPath,
+        relativePath: null,
         jobId: entry.name,
         company: metadata.company,
         searchableTitle: clean(`${title} ${metadata.title ?? ""}`),

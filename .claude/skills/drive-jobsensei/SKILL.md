@@ -15,6 +15,8 @@ npm run build && npm run drive -- --out <scratch-dir> "<step>" "<step>" ...
 
 The app runs on a scratch copy of `examples/demo-workspace` (fictional), never on `data/`. With `JOBSENSEI_EDITION=recruiter` (on both `build` and `drive`), the scratch copy is a recruiter root whose one candidate is the demo workspace. The run first prints the folder the app opened; if that folder is outside the scratch dir, it stops and exits 1. Steps run in order; each prints what it read. The run ends with any console errors and exits 1 when a step fails or the page logged an error.
 
+The app runs hidden (`scripts/quiet-window.cjs`), so a run never covers the user's screen; screenshots still work. Give any script of your own that starts Electron the same `-r` argument.
+
 | Step | Does |
 |---|---|
 | `width 1920` | window width |
@@ -33,6 +35,7 @@ The app runs on a scratch copy of `examples/demo-workspace` (fictional), never o
 | `clear-jobs` | remove every job from the scratch workspace (then `put jobs <folder>` for a fictional set) |
 | `drag <card text> -> <status>` | a real mouse drag of a board card; `lift <card text>` holds it, `release` lets go |
 | `double-click-row <n> <percent> [down]` | double-click a list row that far across (and down, 50 if left out); fails unless that row's job opens |
+| `mark-as <status>` | in select mode, set the status of the selected jobs |
 | `spills` | text drawn wider than its board card |
 | `focused` | the element that has the focus |
 | `theme <light\|dark>`, `agy <open\|closed>` | the theme, the Agy panel |

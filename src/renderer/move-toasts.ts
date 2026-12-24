@@ -1,10 +1,20 @@
 import type { JobFolderSummary, TrackerStatus } from "../shared/schemas";
 import { effectiveStatus, statusLabel } from "../shared/tracker";
-import { displayJobName } from "./app-shared";
+import { displayJobName, plural } from "./app-shared";
 
 /** What a status toast says: the job's name and the same word its chip and its board column use (Drafted, not Saved). */
 export function movedLine(job: JobFolderSummary): string {
   return `${job.company ?? displayJobName(job.name)}: ${statusLabel(job)}`;
+}
+
+/** What the toast says after several jobs move at once. Back before applying, jobs with drafts are Drafted and the rest Saved. */
+export function bulkMovedLine(jobs: JobFolderSummary[], status: TrackerStatus): string {
+  const counts = new Map<string, number>();
+  for (const job of jobs) {
+    const label = statusLabel({ ...job, tracker: { status, appliedAt: null } }).toLowerCase();
+    counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
+  return `Marked ${[...counts].map(([label, count], index) => `${index ? count : plural(count, "job")} as ${label}`).join(" and ")}`;
 }
 
 /** A job has one Undo at a time: a new move, or an Undo, takes away the toasts of its earlier moves (#586). */

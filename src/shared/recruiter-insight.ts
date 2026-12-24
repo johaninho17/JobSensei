@@ -4,6 +4,7 @@
 // - The approval shortlist: proposed jobs as text the recruiter sends the candidate.
 import { effectiveAppliedAt, effectiveStatus } from "./tracker";
 import type { JobFolderSummary } from "./schemas";
+import { localDay } from "./dates";
 
 type Job = Pick<JobFolderSummary, "tracker" | "hasApplicationMaterials" | "interviewRoundLabel" | "createdAt">;
 export type CandidateInsight = { applied: number; appliedThisWeek: number; responses: number; interviews: number; offers: number; responseRate: number | null };
@@ -13,8 +14,7 @@ const SENT = new Set(["applied", "interviewing", "offer", "rejected"]);
 
 /** Local calendar day N days before `now` (YYYY-MM-DD). */
 export function daysAgo(now: Date, days: number): string {
-  const date = new Date(now.getTime() - days * DAY);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  return localDay(new Date(now.getTime() - days * DAY));
 }
 
 export function candidateInsight(jobs: Job[], now = new Date()): CandidateInsight {

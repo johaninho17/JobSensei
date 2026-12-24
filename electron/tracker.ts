@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { jobTrackerSchema, jobTrackerUpdateSchema, type JobTracker } from "../src/shared/schemas";
 import { readJson, writeJsonAtomic } from "./persistence";
 import { assertInsideWorkspace } from "./workspace";
+import { localDay } from "../src/shared/dates";
 
 const JOB_ID = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
 function trackerPath(jobPath: string): string {
@@ -28,8 +29,9 @@ export async function updateJobTracker(workspacePath: string, jobId: string, inp
     const next = jobTrackerSchema.parse({
       ...current,
       ...update,
-      appliedAt: update.appliedAt !== undefined ? update.appliedAt
-        : statusChanged && update.status === "applied" && !current.appliedAt ? now.toISOString().slice(0, 10) : current.appliedAt,
+      // An explicit null means "no date" (Undo); only a move that says nothing about the date gets today.
+      appliedAt: statusChanged && update.status === "applied" && update.appliedAt === undefined && !current.appliedAt ? localDay(now)
+        : update.appliedAt !== undefined ? update.appliedAt : current.appliedAt,
       history: statusChanged ? [...current.history, { at: now.toISOString(), status: update.status! }].slice(-200) : current.history,
       updatedAt: now.toISOString(),
     });

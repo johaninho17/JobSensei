@@ -200,6 +200,8 @@ try {
       }));
       console.log(`  text past its card: ${wide.length ? wide.join(" | ") : "none"}`);
     },
+    // Select mode's "Mark as" buttons share their names with the sidebar's views, so they get their own step.
+    "mark-as": async (status) => { await page.locator(".select-bar-actions").getByRole("button", { name: status, exact: true }).click(); await settle(700); },
     theme: async (name) => { await page.evaluate((value) => window.localStorage.setItem("sensei-theme-v2", value), name); await page.reload(); await settle(1500); },
     agy: async (state) => { const toggle = page.locator(".topbar-toggle"); if ((await toggle.getAttribute("aria-pressed") === "true") !== (state === "open")) { await toggle.click(); await settle(600); } },
     shot: async (name) => { const path = join(out, `${name || "shot"}.png`); await page.screenshot({ path }); console.log(`  saved ${path}`); },
