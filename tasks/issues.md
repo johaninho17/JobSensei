@@ -17,6 +17,7 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #578 | Jobs page says no matches or zero when jobs are waiting, absent or in another view | FEAT-001, FEAT-013 |  |
 | #585 | Narrow window: keep the page readable when the Agy panel is open | FEAT-001, FEAT-006, FEAT-009 | yes |
 | #610 | First setup drops jobs from ordinary resumes and stops people without an Education section | FEAT-008 |  |
+| #617 | A test run can leave a scheduled search on the computer | FEAT-004 |  |
 
 ## P2
 
@@ -28,7 +29,6 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #567 | Settings hold preferences only; the five early voice knobs are removed | FEAT-008 |  |
 | #568 | Saved answers keep form option labels and sub-prompts as questions | FEAT-003 |  |
 | #572 | Agy's drafting rules contradict each other | FEAT-003 | yes |
-| #581 | Application check: say in plain words what to fix, and do not say ready while items are open | FEAT-002, FEAT-003 |  |
 | #594 | No place to write how an interview went beside the interview | FEAT-002, FEAT-005 | yes |
 | #595 | A job already waiting for Agy can be sent for drafts again, and a stopped job holds the line without saying so | FEAT-001, FEAT-006 |  |
 
