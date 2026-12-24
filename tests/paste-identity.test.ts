@@ -70,6 +70,8 @@ describe("a paste's opening block", () => {
     ["Registered Nurse\nLakeside Health · Tucson, AZ (Hybrid)", "Registered Nurse", "Lakeside Health", "Tucson, AZ"],
     ["Corporate Trainer\nBrightpath Learning | Remote", "Corporate Trainer", "Brightpath Learning", "Remote"],
     ["Harbor Freightways\nWarehouse Lead\nTacoma, WA", "Warehouse Lead", "Harbor Freightways", "Tacoma, WA"],
+    ["Billing Specialist\nCedar Ridge Health Partners\nDayton, OH (Hybrid)", "Billing Specialist", "Cedar Ridge Health Partners", "Dayton, OH"],
+    ["Account Manager\nHill & Associates\nTucson, AZ", "Account Manager", "Hill & Associates", "Tucson, AZ"],
   ])("reads %j", (top, title, company, location) => {
     expect(parseJobDescriptionMetadata(`${top}${duties}`)).toMatchObject({ title, company, location });
   });
@@ -81,6 +83,10 @@ describe("a paste's opening block", () => {
     "Harbor Freightways\nBarista\nSales, Marketing",
   ])("leaves the company of %j empty", (top) => {
     expect(parseJobDescriptionMetadata(`${top}${duties}`).company).toBeNull();
+  });
+
+  it("keeps the place when the line above it is a role, not a company", () => {
+    expect(parseJobDescriptionMetadata(`Store Manager\nSales Associates\nTacoma, WA${duties}`)).toMatchObject({ company: null, location: "Tacoma, WA" });
   });
 
   it("does not take a sponsor named in a duty for work authorization", () => {

@@ -63,12 +63,16 @@ function placeLine(text: string | undefined): string | null {
 
 /** Words of a posting's own parts, never a company on its own line. */
 const NOT_A_NAME = /\b(?:team|department|shift|schedule|about|overview|summary|requirements|responsibilities|description|posted|apply|salary|pay|full|part|time|location|job|role|position|hiring)\b/i;
+/** A firm's own plural ("Cedar Ridge Health Partners", "Hill & Associates") at the end of its name is not a role;
+ * "Sales Associates" still is. */
+const FIRM_ENDING = /\s+(?:partners|(?:&|and)\s+(?:associates|partners|advisors|consultants|architects|engineers))$/i;
 const companyLine = (text: string | undefined) => Boolean(text && text.length >= 2 && text.length <= 60 && /^[A-Z0-9]/.test(text) && text.split(/\s+/).length <= 6
-  && !text.includes(":") && !/[!?]$/.test(text) && !isRole(text) && !NOT_A_COMPANY.test(text) && !NOT_A_NAME.test(text) && !placeLine(text));
+  && !text.includes(":") && !/[!?]$/.test(text) && !isRole(text.replace(FIRM_ENDING, "")) && !NOT_A_COMPANY.test(text) && !NOT_A_NAME.test(text) && !placeLine(text));
 
 /**
  * The block a plain paste opens with (#609): "Title / Company / City, ST", "Title / Company · City, ST (Hybrid)" or
- * "Company / Title / City, ST". A company is read only beside a place, so it need not be named again.
+ * "Company / Title / City, ST". A company is read only beside a place, so it need not be named again. The place is kept
+ * when the line above it can't be told to be a company.
  */
 function openingBlock(lines: string[]): { title: string | null; company: string | null; location: string | null } {
   const [first = "", second = "", third = ""] = lines;
@@ -78,7 +82,7 @@ function openingBlock(lines: string[]): { title: string | null; company: string 
   const below = placeLine(third);
   if (isRole(first) && below && companyLine(second)) return { title: first, company: second, location: below };
   if (below && companyLine(first) && isRole(second) && !/[.!?]$/.test(second)) return { title: second, company: first, location: below };
-  return { title: null, company: null, location: isRole(first) ? placeLine(second) ?? beside : null };
+  return { title: null, company: null, location: isRole(first) ? placeLine(second) ?? beside ?? below : null };
 }
 
 const openingLines = (markdown: string) => markdown.replace(/\r\n?/g, "\n").split("\n").map((value) => value.replace(/^#+\s*/, "").replace(/\*\*/g, "").trim()).filter(Boolean).slice(0, 5);
