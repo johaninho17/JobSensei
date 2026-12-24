@@ -562,7 +562,7 @@ function validateVisibleArtifacts(loaded: LoadedApplication, issues: ValidationI
   if (!loaded.resumeName || !loaded.resumeMarkdown) {
     issues.push(issue("RESUME_MISSING", "public resume", null, "The tailored resume is missing.", "Create the canonical company resume Markdown.", "error"));
   } else {
-    collectError(issues, "RESUME_CONTENT_INVALID", loaded.resumeName, () => validateApplicationArtifact(loaded.resumeMarkdown!, "resume"));
+    collectError(issues, "RESUME_CONTENT_INVALID", loaded.resumeName, () => validateApplicationArtifact(loaded.resumeMarkdown!, "resume", { baseHasSummary: Boolean(loaded.snapshot?.canonicalResume?.summaryHeadingLine) }));
     if (loaded.snapshot?.canonicalResume) {
       for (const drift of canonicalResumeDrifts(loaded.resumeMarkdown, loaded.snapshot.canonicalResume)) {
         issues.push({
@@ -634,7 +634,8 @@ function validateVisibleArtifacts(loaded: LoadedApplication, issues: ValidationI
           ? `The resume has ${stats.bulletCount} experience bullets; the base resume has ${baseTotal}, so lines were dropped.`
           : `The resume has ${stats.bulletCount} experience bullets; this run planned at most ${plannedMax}.`,
         "In the next explicit run, keep every role's bullet count from the base resume, and add none beyond the plan.",
-        "warning",
+        // Fewer or more lines may be the user's own edit; no lines at all is a broken resume.
+        stats.bulletCount === 0 ? "error" : "warning",
       ));
     }
     const currentEmployerTarget = resumePlan?.employerTargets[0];

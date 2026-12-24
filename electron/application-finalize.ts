@@ -301,7 +301,9 @@ function materializeBundle(
   };
 }
 
-function inputValidationIssues(error: ApplicationInputError): ValidationIssue[] {
+/** `mayRetry`: whether this run still has a check left for a corrected draft. */
+function inputValidationIssues(error: ApplicationInputError, mayRetry: boolean): ValidationIssue[] {
+  const fix = mayRetry ? FIX_DRAFT : `${STOP_RUN} This run has no check left. The draft still has to`;
   const cause = error.cause as { issues?: Array<{ path?: Array<string | number>; message?: string }>; code?: string; message?: string };
   if (Array.isArray(cause?.issues) && cause.issues.length) {
     return cause.issues.slice(0, 5).map((issue) => ({
@@ -312,7 +314,7 @@ function inputValidationIssues(error: ApplicationInputError): ValidationIssue[] 
       expected: "The exact Hidden Evidence or Hidden Draft Contract from jobsensei-application-pipeline.",
       actual: null,
       repairHint: error.artifact === BUNDLE
-        ? `${FIX_DRAFT} make ${issue.path?.length ? issue.path.join(".") : "the bundle"} match the Hidden Draft Contract (${issue.message || "wrong shape"}).`
+        ? `${fix} make ${issue.path?.length ? issue.path.join(".") : "the bundle"} match the Hidden Draft Contract (${issue.message || "wrong shape"}).`
         : `${STOP_RUN} ${error.artifact} is not the app's own output; do not edit it.`,
       severity: "error",
       explanation: null,
@@ -327,7 +329,7 @@ function inputValidationIssues(error: ApplicationInputError): ValidationIssue[] 
     expected: "A present, parseable file matching the exact JobSensei contract.",
     actual: null,
     repairHint: error.artifact === BUNDLE
-      ? `${FIX_DRAFT} ${missing ? "write" : "rewrite"} ${BUNDLE} as one complete JSON file${!missing && cause?.message ? ` (${cause.message})` : ""}.`
+      ? `${fix} ${missing ? "write" : "rewrite"} ${BUNDLE} as one complete JSON file${!missing && cause?.message ? ` (${cause.message})` : ""}.`
       : `${STOP_RUN} ${missing ? `${error.artifact} is missing` : `${error.artifact} can't be read`}.`,
     severity: "error",
     explanation: null,
@@ -477,6 +479,8 @@ export async function finalizeApplication(workspacePath: string, jobId: string, 
     const statePath = assertInsideWorkspace(workspace, join(workspace, "jobs", jobId, ".sensei"));
     const runPath = join(statePath, "application_run.json");
     const run = await readableRun(runPath);
+    // A first refused draft keeps the run's check for the corrected one; a second refusal uses it up (#602).
+    const mayRetry = error.artifact === BUNDLE && (!run || (run.draftRefusals === 0 && run.validationAttempts < run.maxValidationAttempts));
     const report: ApplicationValidationReport = {
       status: "not_ready",
       jobId,
@@ -494,14 +498,15 @@ export async function finalizeApplication(workspacePath: string, jobId: string, 
       settingsScore: null,
       ats: null,
       keywordClasses: [],
-      issues: inputValidationIssues(error),
+      issues: inputValidationIssues(error, mayRetry),
     };
     if (persistRunState) {
       if (run) {
         await writeJsonAtomic(runPath, {
           ...run,
           updatedAt: new Date().toISOString(),
-          validationAttempts: Math.min(run.maxValidationAttempts, run.validationAttempts + 1),
+          validationAttempts: mayRetry ? run.validationAttempts : run.maxValidationAttempts,
+          draftRefusals: run.draftRefusals + 1,
           lastValidationStatus: "not_ready",
         });
       }

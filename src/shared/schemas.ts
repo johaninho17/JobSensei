@@ -1210,6 +1210,8 @@ export const applicationRunSchema = z.object({
   validatedAt: z.string().nullable().default(null),
   validationAttempts: z.number().int().nonnegative().default(0),
   maxValidationAttempts: z.literal(1).default(1),
+  /** Drafts refused for their shape. The first one doesn't use up the check, so Agy can fix it (#602). */
+  draftRefusals: z.number().int().nonnegative().default(0),
   lastValidationStatus: z.enum(["passed", "failed", "not_ready"]).nullable().default(null),
 });
 export type ApplicationRun = z.infer<typeof applicationRunSchema>;

@@ -1,7 +1,7 @@
 import { denylistHits } from "../src/shared/denylist";
 import { FILE_PREFIX } from "../src/shared/file-prefix";
 import { basename } from "node:path";
-import { resumeSections } from "./resume-sections";
+import { experienceBulletLines, resumeSections } from "./resume-sections";
 import { baseText, namesTerm, rewordedSkill, singularNames, spelledOutIn, usableRows } from "./keyword-check";
 import {
   coverLetterAuditJsonSchema,
@@ -35,6 +35,8 @@ export interface ArtifactValidationOptions {
   selectedBroadPaths?: string[];
   changePlanMarkdown?: string | null;
   resumeFootprint?: ResumeFootprint | null;
+  /** The base resume has a summary section, so the draft keeps one. */
+  baseHasSummary?: boolean;
   /** The candidate's hard word limit for the letter (coverLetterBrief.hardWordMax). */
   letterHardWordMax?: number | null;
 }
@@ -91,9 +93,6 @@ const RESUME_NAME = new RegExp(`^${FILE_PREFIX}_[A-Za-z0-9][A-Za-z0-9_-]*_Resume
 const COVER_NAME = "cover_letter.md";
 const CHECKLIST_NAME = "submission_checklist.md";
 
-export const MIN_RESUME_BULLETS = 10;
-export const MAX_RESUME_BULLETS = 14;
-export const MIN_CURRENT_EMPLOYER_BULLETS = 5;
 // Defaults only: each candidate's letter length comes from their settings through coverLetterBrief
 // (buildCoverLetterBrief owns letter shape); the checks read the brief's hardWordMax when there is one.
 export const MAX_COVER_LETTER_WORDS = 330;
@@ -118,17 +117,10 @@ export function validateApplicationArtifact(markdown: string, artifactType: Appl
   const wordCount = countWords(markdown);
 
   if (artifactType === "resume") {
-    if (SUMMARY_SECTION.test(markdown)) throw new Error("The resume cannot add a summary section because the canonical resume has none.");
+    if (!options.baseHasSummary && SUMMARY_SECTION.test(markdown)) throw new Error("The resume cannot add a summary section because the canonical resume has none.");
     validateResumeStructure(markdown, options.baselineMarkdown);
-    const bulletCount = experienceBulletCount(markdown);
-    const currentEmployer = options.baselineMarkdown ? firstEmployerName(options.baselineMarkdown) : firstEmployerName(markdown);
-    const currentEmployerBulletCount = currentEmployer ? employerBullets(markdown, currentEmployer).length : 0;
-    if (bulletCount < MIN_RESUME_BULLETS || bulletCount > MAX_RESUME_BULLETS) {
-      throw new Error(`The resume has ${bulletCount} bullets; the required range is ${MIN_RESUME_BULLETS}-${MAX_RESUME_BULLETS}.`);
-    }
-    if (currentEmployerBulletCount < MIN_CURRENT_EMPLOYER_BULLETS) {
-      throw new Error(`The current-employer section has ${currentEmployerBulletCount} bullets; at least ${MIN_CURRENT_EMPLOYER_BULLETS} are required.`);
-    }
+    // How many bullets is right depends on the base resume (ledger R3): RESUME_BULLET_PLAN_MISMATCH judges that (#591).
+    const { bulletCount, currentEmployerBulletCount } = resumeArtifactStats(markdown);
     const experienceBulletChanges = options.baselineMarkdown ? countExperienceBulletChanges(options.baselineMarkdown, markdown) : null;
     const skillChanges = options.baselineMarkdown ? countSkillChanges(options.baselineMarkdown, markdown) : null;
     if (options.requireResumeRelevance && options.baselineMarkdown && hasSupportedJobEvidence(options.jobMatchMarkdown)) {
@@ -156,7 +148,7 @@ export function validateResumeAuditJson(input: unknown, options: MachineAuditVal
     throw new Error(`The resume audit must use schemaVersion ${options.requireAuditSchemaVersion} for a pinned application run.`);
   }
   validateMachineAudit(audit, options);
-  const publicBullets = experienceBullets(options.publicMarkdown).map(normalizeResumeText);
+  const publicBullets = experienceBulletLines(options.publicMarkdown).all.map(normalizeResumeText);
   const publicSkills = skillSectionLines(options.publicMarkdown).map(normalizeResumeText);
   for (const mapping of audit.claimMappings) {
     // Uncited lines (non-factual) get their own message in validateClaimMapping.
@@ -453,12 +445,10 @@ function normalizedEmployer(value: string): string {
 
 function validateCurrentEmployerRecency(audit: ResumeAuditJson, options: MachineAuditValidationOptions): void {
   const { total: currentBulletCount, recent: recentCount } = currentEmployerRecencyStats(options.publicMarkdown, audit, options.snapshot);
-  const currentEmployer = options.snapshot.canonicalResume?.employers[0]?.name;
-  const currentBullets = currentEmployer ? employerBullets(options.publicMarkdown, currentEmployer) : [];
-  if (currentBullets.length === 0) return;
-  const requiredRecent = Math.max(3, Math.ceil(currentBulletCount * 2 / 3));
+  if (currentBulletCount === 0) return;
+  const requiredRecent = Math.ceil(currentBulletCount * 2 / 3);
   if (recentCount < requiredRecent) {
-    throw new Error(`The current-employer section has ${recentCount} current/recent evidence-backed bullets; ${requiredRecent} are required for ${currentBullets.length} bullets.`);
+    throw new Error(`The current-employer section has ${recentCount} current/recent evidence-backed bullets; ${requiredRecent} are required for ${currentBulletCount} bullets.`);
   }
 }
 
@@ -737,16 +727,14 @@ function lexicalSimilarity(left: string, right: string): number {
   return [...a].filter((token) => b.has(token)).length / union.size;
 }
 
+/** One employer's bullets, read under Experience only: a school can also be an employer (#591). */
 function employerBullets(markdown: string, employer: string): string[] {
-  const lines = markdown.replaceAll("\r\n", "\n").split("\n");
-  const employerIndex = lines.findIndex((line) => {
-    const plain = stripMarkdown(line).replace(/[|]/g, " ").trim();
-    return new RegExp(`\\b${employer.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&")}\\b`, "i").test(plain)
-      && /^\s*(?:#{1,6}\s*)?\*{0,2}[^\n]+\*{0,2}/.test(line);
-  });
-  if (employerIndex < 0) return [];
+  const lines = resumeSections(markdown).sections.find((section) => section.key === "experience")?.lines ?? [];
+  const name = new RegExp(`(?<![A-Za-z0-9])${employer.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z0-9])`, "i");
+  const start = lines.findIndex((line) => !/^\s*[-*+]\s+/.test(line) && name.test(stripMarkdown(line).replace(/[|]/g, " ").trim()));
+  if (start < 0) return [];
   const bullets: string[] = [];
-  for (const line of lines.slice(employerIndex + 1)) {
+  for (const line of lines.slice(start + 1)) {
     if (/^\s*[-*+]\s+/.test(line)) {
       bullets.push(line.replace(/^\s*[-*+]\s+/, "").trim());
     } else if (bullets.length > 0 && line.trim()) {
@@ -754,17 +742,6 @@ function employerBullets(markdown: string, employer: string): string[] {
     }
   }
   return bullets;
-}
-
-function firstEmployerName(markdown: string): string | null {
-  const lines = markdown.replaceAll("\r\n", "\n").split("\n");
-  const start = lines.findIndex((line) => /(?:professional\s+|work\s+|relevant\s+|employment\s+)?experience/i.test(stripMarkdown(line).trim()));
-  for (const line of lines.slice(Math.max(0, start + 1))) {
-    if (/(?:education|academic|credentials)/i.test(stripMarkdown(line).trim())) break;
-    const match = /^\s*(?:#{1,6}\s*)?\*\*([^*|]+)\*\*/.exec(line);
-    if (match?.[1]?.trim()) return match[1].trim();
-  }
-  return null;
 }
 
 export function countWords(markdown: string): number {
@@ -792,7 +769,7 @@ export function coverLetterBodyParagraphs(markdown: string): string[] {
 /**
  * The resume keeps the base resume's skills, experience, and education sections in the base's order, found by
  * meaning through `resumeSections` (so "Core Competencies" is the skills section). Without a base, experience and
- * education are required.
+ * education are required in any order; `canonicalResumeDrifts` compares the order with the base (#591).
  */
 function validateResumeStructure(markdown: string, baselineMarkdown?: string | null): void {
   const known = (text: string): string[] => resumeSections(text).sections.map((section) => section.key).filter((key) => key === "skills" || key === "experience" || key === "education");
@@ -800,23 +777,15 @@ function validateResumeStructure(markdown: string, baselineMarkdown?: string | n
   const present = known(markdown);
   let cursor = -1;
   for (const section of required) {
-    const next = present.indexOf(section, cursor + 1);
+    const next = present.indexOf(section, baselineMarkdown ? cursor + 1 : 0);
     if (next < 0) throw new Error(`The resume must preserve the canonical \`${section}\` section or employer.`);
     cursor = next;
   }
 }
 
-function experienceBulletCount(markdown: string): number {
-  const lines = markdown.replaceAll("\r\n", "\n").split("\n");
-  const start = lines.findIndex((line) => /(?:professional\s+|work\s+|relevant\s+|employment\s+)?experience/i.test(stripMarkdown(line).trim()));
-  const end = lines.findIndex((line, index) => index > start && /(?:education|academic|credentials)/i.test(stripMarkdown(line).trim()));
-  if (start < 0 || end < 0) throw new Error("The resume must preserve Professional Experience and Education sections.");
-  return lines.slice(start + 1, end).filter((line) => /^\s*[-*+]\s+/.test(line)).length;
-}
-
 function countExperienceBulletChanges(baseline: string, tailored: string): number {
-  const before = experienceBullets(baseline);
-  const after = experienceBullets(tailored);
+  const before = experienceBulletLines(baseline).all;
+  const after = experienceBulletLines(tailored).all;
   const length = Math.max(before.length, after.length);
   let changes = 0;
   for (let index = 0; index < length; index += 1) {
@@ -837,23 +806,11 @@ function countSkillChanges(baseline: string, tailored: string): number {
 }
 
 function skillSectionLines(markdown: string): string[] {
-  const lines = markdown.replaceAll("\r\n", "\n").split("\n");
-  const start = lines.findIndex((line) => /(?:skills|competencies|qualifications|expertise)/i.test(stripMarkdown(line)));
-  const end = lines.findIndex((line, index) => index > start && /(?:professional\s+|work\s+|relevant\s+|employment\s+)?experience/i.test(stripMarkdown(line).trim()));
-  if (start < 0 || end < 0) return [];
-  return lines.slice(start + 1, end)
+  return (resumeSections(markdown).sections.find((section) => section.key === "skills")?.lines ?? [])
     .filter((line) => line.trim())
     .filter((line) => !/^\s*\*\*[^*]+:\*\*\s*$/.test(line))
     .filter((line) => !/^languages\s*:/i.test(stripMarkdown(line)))
     .map((line) => line.trim());
-}
-
-function experienceBullets(markdown: string): string[] {
-  const lines = markdown.replaceAll("\r\n", "\n").split("\n");
-  const start = lines.findIndex((line) => /(?:professional\s+|work\s+|relevant\s+|employment\s+)?experience/i.test(stripMarkdown(line).trim()));
-  const end = lines.findIndex((line, index) => index > start && /(?:education|academic|credentials)/i.test(stripMarkdown(line).trim()));
-  if (start < 0 || end < 0) return [];
-  return lines.slice(start + 1, end).filter((line) => /^\s*[-*+]\s+/.test(line)).map((line) => line.replace(/^\s*[-*+]\s+/, ""));
 }
 
 function normalizeResumeText(value: string): string {
@@ -881,20 +838,19 @@ function stripMarkdown(value: string): string {
 }
 
 export function resumeArtifactStats(markdown: string): { wordCount: number; experienceWordCount: number; averageExperienceBulletWords: number | null; bulletCount: number; currentEmployerBulletCount: number } {
-  const bullets = experienceBullets(markdown);
+  const { all: bullets, firstEmployer } = experienceBulletLines(markdown);
   const experienceWordCount = countWords(bullets.join(" "));
   return {
     wordCount: countWords(markdown),
     experienceWordCount,
     averageExperienceBulletWords: bullets.length ? experienceWordCount / bullets.length : null,
     bulletCount: bullets.length,
-    currentEmployerBulletCount: firstEmployerName(markdown) ? employerBullets(markdown, firstEmployerName(markdown)!).length : 0,
+    currentEmployerBulletCount: firstEmployer.length,
   };
 }
 
 export function currentEmployerRecencyStats(markdown: string, audit: ResumeAuditJson, snapshot: EvidenceSnapshot): { total: number; recent: number } {
-  const employer = snapshot.canonicalResume?.employers[0]?.name ?? firstEmployerName(markdown);
-  const currentBullets = employer ? employerBullets(markdown, employer) : [];
+  const currentBullets = experienceBulletLines(markdown).firstEmployer;
   const mappingByText = new Map(audit.claimMappings.map((mapping) => [normalizeResumeText(mapping.publicText), mapping]));
   // An unchanged base-resume line under the current role is that role's own record (decision T8), so it counts.
   const currentRole = snapshot.evidenceRows.find((row) => row.evidenceId === "base:r1:b1")?.recencyBand;
