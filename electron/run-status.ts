@@ -6,7 +6,7 @@ import { writeTextAtomic } from "./persistence";
 
 type Candidate = { at: number; kind: RunStatus["kind"]; load: () => Promise<RunStatus | null> };
 /** A draft may run 25 minutes (`--print-timeout 1500s`); past this with no result it stopped without saying so. */
-const RUNNING_WINDOW_MS = 30 * 60_000;
+export const RUNNING_WINDOW_MS = 30 * 60_000;
 /** A run that started and never finished: shown as stopped, never with an earlier run's result (#484). */
 const STOPPED_ISSUE = { severity: "error", code: "RUN_STOPPED", message: "This run stopped before it finished. Run it again." };
 

@@ -1425,7 +1425,7 @@ export type QuestionsState = {
   conversationId: string | null;
 };
 
-/** One thing Agy did, in the panel or in the background (Agy page → Activity, electron/agy-activity.ts). */
+/** One thing Agy did, in the panel or in the background (Agy page → Runs, electron/agy-activity.ts). */
 export type AgyActivity = {
   id: string;
   kind: "application" | "interview" | "search" | "answers" | "filing" | "content";
@@ -1435,6 +1435,8 @@ export type AgyActivity = {
   durationSeconds: number | null;
   result: "running" | "passed" | "warnings" | "failed";
   detail: string | null;
+  /** A draft's steps, from the times the run itself records; a finished step has its seconds when they are known (#562). */
+  steps?: Array<{ label: string; state: "done" | "now" | "next"; seconds: number | null }>;
   open: { jobId?: string; tab?: "application" | "interview"; roundId?: string; page?: "search-home" | "setup-home" | "interviews-home" };
 };
 
@@ -1626,7 +1628,7 @@ export interface SenseiApi {
     /** A newer GitHub release, or null (also null for builds without a recorded release source). */
     checkUpdate(): Promise<{ version: string; url: string } | null>;
     openRelease(url: string): Promise<void>;
-    /** Everything Agy did, newest first (Agy page → Activity). */
+    /** Everything Agy did, newest first (Agy page → Runs). */
     agyActivity(): Promise<AgyActivity[]>;
     /** Where web links open on this computer, and the browsers installed. */
     browser(): Promise<{ choice: string; options: Array<{ id: string; name: string }> }>;

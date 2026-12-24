@@ -1354,7 +1354,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
           : !FEATURES.candidates && currentLocation.kind === "settings-home" ? <SettingsView profile={candidateProfile} settings={resumeSettings}
             onProfileUpdated={(updated) => setCandidateProfile(updated)} onSettingsUpdated={(updated) => setResumeSettings(updated)}
             onOpenFile={(path) => void selectFile(path)} />
-          : FEATURES.agyPage && currentLocation.kind === "agy-home" ? <AgyView busyLabel={busyJobLabel} onRun={runAgyAction} onOpenActivity={(open) => { if (open.jobId) openJobView(open.jobId, open.tab ?? "overview", open.roundId); else if (open.page) void showPage(open.page); }} onShowAgy={() => setRightPanelOpen(true)} saved={agyBehaviorSchema.parse(candidateProfile?.preferences.agy ?? {})} onSaveBehavior={async (agy) => {
+          : FEATURES.agyPage && currentLocation.kind === "agy-home" ? <AgyView queue={jobQueue} jobs={jobs} onOpenJobs={() => void showPage("jobs-home")} busyLabel={busyJobLabel} onRun={runAgyAction} onOpenActivity={(open) => { if (open.jobId) openJobView(open.jobId, open.tab ?? "overview", open.roundId); else if (open.page) void showPage(open.page); }} onShowAgy={() => setRightPanelOpen(true)} saved={agyBehaviorSchema.parse(candidateProfile?.preferences.agy ?? {})} onSaveBehavior={async (agy) => {
             if (!candidateProfile) throw new Error("No profile yet.");
             setCandidateProfile(await window.sensei.profile.updatePreferences({ ...candidateProfile.preferences, agy }));
           }} context={{
