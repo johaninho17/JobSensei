@@ -13,6 +13,7 @@ const TYPED: Record<TypedSection, { ask: string; hint: string }> = {
   skills: { ask: "Your resume has no Skills section. What are you good at?", hint: "For example: food safety, ordering, Spanish. Your file isn't changed." },
   education: { ask: "Your resume has no Education section. What should it say?", hint: "For example: a school, a diploma, or a course, with the year. Your file isn't changed." },
 };
+const TYPED_SECTIONS: TypedSection[] = ["skills", "education"];
 
 export function FirstSetup({ profile, readiness, hasJobs, signingIn, onSigningIn, onChooseResume, onProfile, onRefresh, onAddJob }: {
   profile: CandidateProfile | null;
@@ -34,6 +35,8 @@ export function FirstSetup({ profile, readiness, hasJobs, signingIn, onSigningIn
   const [agyLater, setAgyLater] = useState(false);
   const [name, setName] = useState("");
   const [typed, setTyped] = useState("");
+  /** Sections typed earlier, open for editing (#598). */
+  const [edited, setEdited] = useState<ResumeRead["typed"]>({});
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<{ field: "name" | "typed" | "page"; text: string } | null>(null);
   const item = (id: string) => readiness?.items.find((entry) => entry.id === id) ?? null;
@@ -47,6 +50,7 @@ export function FirstSetup({ profile, readiness, hasJobs, signingIn, onSigningIn
   // The name is read from the resume and can be corrected; a saved name is kept when another resume is chosen.
   useEffect(() => { setName(profile?.identity.fullName ?? read?.name ?? ""); }, [profile?.identity.fullName, resume?.path, read?.name]);
   useEffect(() => { setTyped(""); setProblem(null); }, [resume?.path, read?.missing]);
+  useEffect(() => { setEdited({}); }, [resume?.path, read?.typed.skills, read?.typed.education, reviewing]);
   // While Agy isn't signed in, look again every 3 seconds, so the step closes by itself soon after the sign-in.
   useEffect(() => {
     if (steps.open !== "agy") return;
@@ -85,6 +89,9 @@ export function FirstSetup({ profile, readiness, hasJobs, signingIn, onSigningIn
     if (!name.trim()) { setProblem({ field: "name", text: "Type your name." }); document.getElementById("setup-name")?.focus(); return; }
     if (missing && !typed.trim()) { setProblem({ field: "typed", text: missing === "skills" ? "Type at least one skill." : "Type what this section should say." }); document.getElementById("setup-typed")?.focus(); return; }
     void run(async () => {
+      const changed = TYPED_SECTIONS.filter((section) => edited[section] !== undefined && edited[section] !== read?.typed[section]);
+      for (const section of changed) await window.sensei.firstSetup.saveResumeSection(section, edited[section] ?? "");
+      if (changed.length && !missing) await onRefresh();
       if (missing) {
         await window.sensei.firstSetup.saveResumeSection(missing, typed);
         if ((await onRefresh())?.resume?.missing) return;
@@ -117,6 +124,10 @@ export function FirstSetup({ profile, readiness, hasJobs, signingIn, onSigningIn
     {!read.missing && <p>Here is what JobSensei read.</p>}
     {nameField}
     <ReadBack read={read} />
+    {TYPED_SECTIONS.filter((section) => read.typed[section] !== undefined).map((section) => <div className="first-setup-field" key={section}>
+      <label htmlFor={`setup-edit-${section}`}>{section === "skills" ? "Skills you typed" : "Education you typed"}</label>
+      <textarea id={`setup-edit-${section}`} rows={2} maxLength={2000} value={edited[section] ?? read.typed[section]} onChange={(event) => setEdited((current) => ({ ...current, [section]: event.target.value }))} />
+    </div>)}
     {read.missing && <div className="first-setup-field">
       <label htmlFor="setup-typed">{TYPED[read.missing].ask}</label>
       <small id="setup-typed-hint">{TYPED[read.missing].hint}</small>
@@ -172,7 +183,7 @@ export function FirstSetup({ profile, readiness, hasJobs, signingIn, onSigningIn
 function ReadBack({ read }: { read: ResumeRead }) {
   return <dl className="first-setup-read">
     <div><dt>Jobs</dt><dd><ul>{read.jobs.map((job, index) => <li key={index}>{job.title}{job.detail && <span>{job.detail}</span>}</li>)}</ul>{read.note && <p className="first-setup-note" role="status">{read.note}</p>}</dd></div>
-    {read.skills && <div><dt>Skills</dt><dd>{read.skills}</dd></div>}
-    {read.education && <div><dt>Education</dt><dd>{read.education}</dd></div>}
+    {read.skills && read.typed.skills === undefined && <div><dt>Skills</dt><dd>{read.skills}</dd></div>}
+    {read.education && read.typed.education === undefined && <div><dt>Education</dt><dd>{read.education}</dd></div>}
   </dl>;
 }

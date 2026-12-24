@@ -71,6 +71,19 @@ describe("skills typed in setup", () => {
     expect((await check(HEADER + SKILLS + JOBS + EDUCATION)).read?.skills).toBe("Forklift, scheduling, Spanish");
   });
 
+  it("can be edited: setup gets the saved words, and saving again replaces them (#598)", async () => {
+    const text = HEADER + JOBS + EDUCATION;
+    await write(text);
+    await saveResumeAddition(root, FILE, "skills", "food safty, ordering");
+    expect((await checkBaseResume(root, FILE)).read?.typed).toEqual({ skills: "food safty, ordering" });
+    await saveResumeAddition(root, FILE, "skills", "food safety, ordering");
+    expect((await checkBaseResume(root, FILE)).read).toMatchObject({ skills: "food safety, ordering", typed: { skills: "food safety, ordering" } });
+    expect((await loadCanonicalResumeBaseline(root, FILE)).originalSkillsLines).toEqual(["food safety, ordering"]);
+    expect(await readFile(join(root, FILE), "utf8")).toBe(text);
+    // Once the file has its own Skills section, there is nothing of the user's to edit here.
+    expect((await check(HEADER + SKILLS + JOBS + EDUCATION)).read?.typed.skills).toBeUndefined();
+  });
+
   it("asks for one section at a time, and refuses an empty answer", async () => {
     await write(HEADER + JOBS);
     await expect(saveResumeAddition(root, FILE, "skills", " \n- ")).rejects.toThrow("Type at least one skill.");

@@ -81,6 +81,14 @@ describe("the setup page", () => {
     expect(html).toContain("Download JobSensei again");
     expect(html).not.toMatch(/PATH|CLI|terminal|install Agy/);
   });
+  it("opens the skills typed earlier for editing, and shows what the file itself says as text (#598)", () => {
+    const readiness = readinessSchema.parse({ ready: true, blocker: null, done: 1, total: 2, items: [item("resume", "done"), item("agy", "missing")], resume: { name: "Alex Morgan", jobs: [], skills: "Food safty", education: "Salem High School", missing: null, typed: { skills: "Food safty" } } });
+    // No profile yet, so the resume step is the open one, as after pressing Change.
+    const html = renderToStaticMarkup(createElement(FirstSetup, { profile: null, readiness, hasJobs: false, signingIn: false, onSigningIn: () => {}, onChooseResume: async () => {}, onProfile: async () => {}, onRefresh: async () => null, onAddJob: () => {} }));
+    expect(html).toMatch(/<textarea id="setup-edit-skills"[^>]*>Food safty<\/textarea>/);
+    expect(html).not.toContain("<dt>Skills</dt>");
+    expect(html).toContain("<dt>Education</dt><dd>Salem High School</dd>");
+  });
   it("ticks Agy only once it is signed in", () => {
     const html = page("done");
     expect(ticks(html)).toBe(2);

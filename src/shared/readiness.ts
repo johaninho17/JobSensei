@@ -36,6 +36,8 @@ export const resumeReadSchema = z.object({
   note: z.string().nullable().default(null),
   /** The one section the resume lacks and the user can type; null when nothing is missing. */
   missing: z.enum(["skills", "education"]).nullable(),
+  /** The sections the user typed because the resume lacks them, as saved, so setup can open them for editing (#598). */
+  typed: z.object({ skills: z.string().optional(), education: z.string().optional() }).default({}),
 });
 export type ResumeRead = z.infer<typeof resumeReadSchema>;
 
