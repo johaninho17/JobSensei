@@ -1,5 +1,6 @@
 // Page layout checks from the Bento and declutter passes (U78, U79, U82, U89). Moved from the Today Bento tests when
 // Today was removed (#193). Fictional data only.
+import { keepEdits } from "../src/renderer/SettingsView";
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { issueKind, staleCopy } from "../src/renderer/JobWorkspace";
@@ -162,11 +163,32 @@ describe("Lists that repeat themselves (U82, #167)", () => {
     expect(css.match(/\.find-actions \{[^}]*\}/)?.[0]).toContain("flex-wrap: nowrap");
   });
 
-  it("Settings tabs are a vertical list", async () => {
-    const modal = await readFile("src/renderer/SettingsModal.tsx", "utf8");
-    const css = await readFile("src/renderer/layout.css", "utf8");
-    expect(modal).toContain('role="tablist" aria-label="Settings sections" aria-orientation="vertical"');
-    expect(css).toMatch(/\.settings-nav \{ grid-area: nav; flex-direction: column;/);
+  it("Settings is a page: a section list, one section at a time, each setting a row (#561)", async () => {
+    const page = await readFile("src/renderer/SettingsView.tsx", "utf8");
+    const css = await readFile("src/renderer/layout.css", "utf8") + await readFile("src/renderer/styles.css", "utf8");
+    const app = await readFile("src/renderer/App.tsx", "utf8");
+    expect(page).toContain('<SectionNav label="Settings sections"');
+    expect(page).not.toContain('role="dialog"');
+    expect(page).toMatch(/function openSection[\s\S]*?scrollTo\(\{ top: 0 \}\)/);
+    expect(app).toContain('currentLocation.kind === "settings-home" ? <SettingsView');
+    expect(css).not.toMatch(/\.settings-(?:overlay|modal|header|nav|body|footer|group|close-btn|save-btn)\b/);
+    for (const file of ["BrowserSetting", "BackupSetting", "GeminiKeySetting"]) expect(await readFile(`src/renderer/${file}.tsx`, "utf8"), file).toContain("return <SettingsRow");
+  });
+
+  it("unsaved edits are never dropped in silence: the same page asks nothing, and closing the window asks (#561)", async () => {
+    const app = await readFile("src/renderer/App.tsx", "utf8");
+    const show = app.slice(app.indexOf("async function showPage("), app.indexOf("pushLocation({ kind });"));
+    expect(show.indexOf("currentLocation.kind === kind")).toBeLessThan(show.indexOf("setEditorDirty(false)"));
+    const main = await readFile("electron/main.ts", "utf8");
+    expect(main).toContain('webContents.on("will-prevent-unload"');
+    expect(main).not.toMatch(/on\("before-quit"[^\n]*terminal\.stop/);
+  });
+
+  it("a workspace read never wipes what is being typed in Settings (#561)", () => {
+    const saved = { min: 200, names: "Orbit", identity: { email: "" } };
+    const draft = { ...saved, names: "Orbit, Falcon" };
+    expect(keepEdits(draft, saved, { min: 220, names: "Orbit", identity: { email: "alex@example.com" } })).toEqual({ min: 220, names: "Orbit, Falcon", identity: { email: "alex@example.com" } });
+    expect(keepEdits(saved, saved, { ...saved, names: "" })).toEqual({ ...saved, names: "" });
   });
 });
 
@@ -341,7 +363,7 @@ describe("Navigation says it once (#242)", () => {
 
 describe("Settings says it once (#243)", () => {
   it("no voice knobs (#567), section help is a tip, and the X is the only close", async () => {
-    const settings = await readFile("src/renderer/SettingsModal.tsx", "utf8");
+    const settings = await readFile("src/renderer/SettingsView.tsx", "utf8");
     for (const knob of ["tonePreset", "customGuidance", "antiSlopStrictness", "narrativeDepth", "interactiveQuestions"]) expect(settings, knob).not.toContain(knob);
     expect(settings.match(/className="settings-group-desc"/g)?.length ?? 0).toBeLessThanOrEqual(1);
     expect(settings).not.toContain('className="settings-cancel-btn" onClick={onClose}>Close</button>');

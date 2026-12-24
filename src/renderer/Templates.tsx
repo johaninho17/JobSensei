@@ -121,10 +121,10 @@ export function Stat({ label, value, note, onOpen }: { label: string; value: Rea
   return onOpen ? <button type="button" className="panel stat is-button" onClick={onOpen}>{body}</button> : <div className="panel stat">{body}</div>;
 }
 
-/** A settings row: what it is, one short line, and its control at the right. */
-export function SettingsRow({ title, note, control, htmlFor }: { title: string; note?: ReactNode; control: ReactNode; htmlFor?: string }) {
-  return <div className="settings-row">
-    <div className="settings-row-text">{htmlFor ? <label htmlFor={htmlFor}>{title}</label> : <strong>{title}</strong>}{note && <span>{note}</span>}</div>
+/** A settings row: what it is, one short line, and its control at the right. `wide` puts a text box or a form below. */
+export function SettingsRow({ title, note, tip, control, htmlFor, wide }: { title: string; note?: ReactNode; tip?: ReactNode; control: ReactNode; htmlFor?: string; wide?: boolean }) {
+  return <div className={wide ? "settings-row is-wide" : "settings-row"}>
+    <div className="settings-row-text"><div className="settings-row-title">{htmlFor ? <label htmlFor={htmlFor}>{title}</label> : <strong>{title}</strong>}{tip && <InfoTip label={`About ${title}`}><p>{tip}</p></InfoTip>}</div>{note && <span>{note}</span>}</div>
     <div className="settings-row-control">{control}</div>
   </div>;
 }

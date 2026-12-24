@@ -2,6 +2,7 @@
 // where the user picks. Caches and copies the app rebuilds are left out (`skipInBackup` in electron/pdf-file-actions.ts).
 // The Recruiter Edition exports one candidate at a time from the candidate menu instead.
 import { useState } from "react";
+import { SettingsRow } from "./Templates";
 import { messageOf } from "./app-shared";
 
 export function BackupSetting() {
@@ -15,10 +16,7 @@ export function BackupSetting() {
       setState({ kind: "error", text: messageOf(caught, "The backup couldn't be made.") });
     }
   }
-  return <div className="settings-group">
-    <h3 className="settings-group-title">Back up your workspace</h3>
-    <p className="settings-group-desc">One .zip of your jobs, resumes, career files, interview prep, and settings, saved where you choose. Keep it somewhere safe: it holds your personal details.</p>
-    <button className="btn-quiet" disabled={state.kind === "working"} onClick={() => void exportBackup()}>{state.kind === "working" ? "Making the backup…" : "Export backup (.zip)"}</button>
-    {state.text && state.kind !== "working" && <p className={`settings-group-desc ${state.kind === "error" ? "is-error" : ""}`} role="status">{state.text}</p>}
-  </div>;
+  return <SettingsRow title="Back up your workspace"
+    note={state.kind === "done" || state.kind === "error" ? <span className={state.kind === "error" ? "inline-error" : ""} role="status">{state.text}</span> : "One .zip with everything, saved where you choose. It holds your personal details."}
+    control={<button className="btn-quiet" disabled={state.kind === "working"} onClick={() => void exportBackup()}>{state.kind === "working" ? "Making the backup…" : "Export"}</button>} />;
 }

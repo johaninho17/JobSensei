@@ -24,7 +24,7 @@ export function askConfirm(request: ConfirmRequest): Promise<boolean> {
 }
 
 /** The shared "unsaved changes" question used before leaving an edited document. */
-export function confirmDiscard(what = "your unsaved Markdown changes"): Promise<boolean> {
+export function confirmDiscard(what = "your unsaved changes"): Promise<boolean> {
   return askConfirm({ title: `Discard ${what}?`, body: "Your edits since the last save will be lost.", confirmLabel: "Discard changes", danger: true });
 }
 

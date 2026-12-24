@@ -102,7 +102,7 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
     setTurns([]);
     try {
       const key = await window.sensei.mock.keyStatus();
-      if (!key.usable) throw new Error("Add your Gemini API key in Settings → Interview first.");
+      if (!key.usable) throw new Error("Add your Gemini API key in Settings → Interview prep first.");
       // Development only: a recorded answer stands in for the mic (main returns none in a packaged app).
       const recorded = await window.sensei.mock.devAudio().catch(() => null);
       if (!recorded && !(await window.sensei.mock.prepareMic())) throw new Error("JobSensei can't use the microphone. Allow it in System Settings → Privacy & Security → Microphone.");
