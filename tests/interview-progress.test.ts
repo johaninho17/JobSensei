@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextInterviewStep, roundDone } from "../src/shared/interview-progress";
+import { finishedRounds, nextInterviewStep } from "../src/shared/interview-progress";
 import { DRAFT_ACTION_ID, buildJobActions } from "../src/renderer/job-actions";
 
 const round = (id: string, stage: string, status = "prep_ready") => ({ id, stage, status }) as never;
@@ -9,7 +9,7 @@ describe("what comes next in interviews", () => {
     const rounds = [round("01", "recruiter_screen")];
     expect(nextInterviewStep({ rounds, knownProcess: [], recorded: [] })).toEqual({ kind: "practice", roundId: "01", stage: "recruiter_screen" });
     expect(nextInterviewStep({ rounds, knownProcess: [], recorded: [{ round: "recruiter" }] })).toEqual({ kind: "prepare", stage: "hiring_manager" });
-    expect(roundDone(rounds[0], [{ round: "recruiter" }])).toBe(true);
+    expect([...finishedRounds(rounds, [{ round: "recruiter" }]).keys()]).toEqual(["01"]);
     const both = [round("01", "recruiter_screen"), round("02", "hiring_manager")];
     expect(nextInterviewStep({ rounds: both, knownProcess: [], recorded: [{ round: "recruiter" }] })).toEqual({ kind: "practice", roundId: "02", stage: "hiring_manager" });
   });

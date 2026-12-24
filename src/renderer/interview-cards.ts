@@ -163,23 +163,9 @@ export function splitIds(value: string): { text: string; ids: string[] } {
   return { text, ids: [...new Set(ids)] };
 }
 
-/** Which question cards are open. A click opens one card and closes the rest; "Expand all" may open many. */
-export type OpenCards = ReadonlySet<string>;
-
-/** Click on a card: an open card closes; a closed card opens alone. */
-export function toggleCard(open: OpenCards, id: string): Set<string> {
-  if (open.has(id)) { const next = new Set(open); next.delete(id); return next; }
-  return new Set([id]);
-}
-
-/** Jump to a card (question rail): it opens alone. */
-export function openOnly(id: string): Set<string> {
-  return new Set([id]);
-}
-
-/** Arrow keys from one card to the next: when exactly one card is open, the open card follows. */
-export function moveOpen(open: OpenCards, toId: string): Set<string> {
-  return open.size === 1 ? new Set([toId]) : new Set(open);
+/** The question `move` places on in the list; the ends hold, so ±Infinity is the first or last. */
+export function stepId(ids: string[], currentId: string, move: number): string {
+  return ids[Math.max(0, Math.min(ids.length - 1, ids.indexOf(currentId) + move))] ?? currentId;
 }
 
 /** Cards from the round's checked `question_bank.json` (#307): the same card fields, read from data, not Markdown. */

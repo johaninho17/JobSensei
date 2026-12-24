@@ -37,7 +37,7 @@ export function GetBetterView() {
   }, []);
   if (problem) return <p className="inline-error" role="alert">{problem}</p>;
   if (!list) return null;
-  if (!list.items.length && !list.keepDoing.length && !list.questions.length) return <p className="doc-inline-empty">Fills in after your first recorded interview or mock.</p>;
+  if (!list.items.length && !list.keepDoing.length && !list.questions.length) return <p className="doc-inline-empty">Fills in after Agy reads an interview you add in Recordings or reviews a mock.</p>;
   const active = list.items.filter((item) => item.status !== "done");
   const done = list.items.filter((item) => item.status === "done");
   return <div className="learnings get-better">
