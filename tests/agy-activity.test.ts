@@ -36,6 +36,32 @@ describe("Agy activity (#33)", () => {
     expect(list.find((entry) => entry.kind === "interview")?.open).toEqual({ jobId: "northstar-solutions-engineer", tab: "interview", roundId: "recruiter" });
   });
 
+  it("says nothing false about a run that ended or never ran (#562)", async () => {
+    const root = await mkdtemp(join(tmpdir(), "sensei-activity-"));
+    const now = Date.parse("2026-11-14T14:00:00.000Z");
+    // A board without questions, answers that stopped two days ago, and a new draft beside the last one's findings.
+    await put(root, "jobs/a/.sensei/application_questions.json", { status: "none", startedAt: "2026-11-12T10:00:00.000Z" });
+    await put(root, "jobs/b/.sensei/application_questions.json", { status: "answering", startedAt: "2026-11-12T10:00:00.000Z" });
+    await put(root, "jobs/c/.sensei/run_timing.json", { startedAt: "2026-11-14T13:59:00.000Z", snapshotAt: "2026-11-14T13:59:05.000Z" });
+    await put(root, "jobs/c/.sensei/validation_report.json", { status: "passed", issues: [{ severity: "warning" }] });
+    await put(root, "jobs/d/.sensei/run_timing.json", { startedAt: "2026-11-14T13:58:00.000Z", stoppedAt: "2026-11-14T13:58:30.000Z" });
+    expect((await agyActivity(root, { now })).map((entry) => [entry.id, entry.result, entry.detail])).toEqual([
+      ["application:c", "running", null], ["application:d", "failed", null], ["answers:b", "failed", null],
+    ]);
+  });
+
+  it("never calls a failed part done (#562)", async () => {
+    const root = await mkdtemp(join(tmpdir(), "sensei-activity-"));
+    await put(root, ".sensei/job-search/state.json", { runs: [{ id: "run-1", startedAt: "2026-11-14T08:00:00.000Z", finishedAt: "2026-11-14T08:14:00.000Z", status: "done", added: 1, agyFailed: true, error: "Agy took too long." }, { id: "run-0", startedAt: "2026-11-13T08:00:00.000Z", finishedAt: "2026-11-13T08:14:00.000Z", status: "done", added: 2, agyFailed: false, error: "The light rating didn't finish." }] });
+    await put(root, "jobs/a/.sensei/run_timing.json", { startedAt: "2026-11-14T07:00:00.000Z", finalizedAt: "2026-11-14T07:01:00.000Z" });
+    await put(root, "jobs/a/.sensei/validation_report.json", { status: "failed", issues: [{ severity: "error" }] });
+    const [search, draft, rating] = await agyActivity(root, { now: Date.parse("2026-11-14T14:00:00.000Z") });
+    expect(search).toMatchObject({ result: "warnings", detail: "1 new · Agy's part failed" });
+    expect(rating).toMatchObject({ result: "warnings", detail: "2 new · Agy's rating didn't finish" });
+    expect(draft!.result).toBe("failed");
+    expect(draft!.steps?.map((step) => step.state)).toEqual(["done", "done", "failed"]);
+  });
+
   it("shows a run that is still going as running, and an empty workspace as an empty list", async () => {
     const root = await mkdtemp(join(tmpdir(), "sensei-activity-"));
     expect(await agyActivity(root)).toEqual([]);

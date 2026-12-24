@@ -338,7 +338,7 @@ describe("Page tabs grouped into dropdowns (#239)", () => {
     expect(profile).toContain('group: "Interview"');
     const agy = await readFile("src/renderer/AgyView.tsx", "utf8");
     expect(agy.match(/group: "Behavior"/g)).toHaveLength(2);
-    expect(agy.match(/group: "History"/g)).toHaveLength(2);
+    expect(agy).toContain('{ id: "conversations", label: "Conversations" }');
   });
 });
 

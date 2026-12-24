@@ -1017,10 +1017,6 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 .agy-models .behavior-field { flex: 0 1 260px; min-width: 0; }
 .agy-models select { width: 100%; }
 .agy-models .behavior-error { margin-top: 2px; }
-.agy-quota { display: grid; grid-template-columns: max-content minmax(80px, 1fr) max-content; align-items: center; gap: var(--space-2) var(--space-3); margin: 0 0 var(--space-3); padding: 0; list-style: none; font: var(--fs-13) var(--font-ui); color: var(--ink); }
-.agy-quota li { display: contents; }
-.agy-quota meter { width: 100%; height: 8px; }
-@container app-page (max-width: 560px) { .agy-quota { grid-template-columns: minmax(0, 1fr); } }
 .agy-usage-table { width: 100%; border-collapse: collapse; margin-bottom: var(--space-3); font: var(--fs-13) var(--font-ui); }
 .agy-usage-table th, .agy-usage-table td { padding: var(--space-2) var(--space-3) var(--space-2) 0; border-bottom: 1px solid var(--line); text-align: left; }
 .agy-usage-table th { color: var(--muted); font-weight: 600; }
@@ -1037,13 +1033,37 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 .behavior-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-4); }
 .inline-heading { display: inline; margin: 0; font-size: inherit; }
 .files-preview-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); margin-bottom: var(--space-2); }
-/* Agy page → Activity (#33): one row per run, panel and background together. */
-.agy-activity { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; }
-.agy-activity li { display: grid; grid-template-columns: 140px minmax(0, 1fr) auto; gap: var(--space-3); align-items: baseline; padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--line); }
-.agy-activity-when, .agy-activity-what { display: grid; gap: 2px; min-width: 0; }
-.agy-activity small { color: var(--muted); font-size: var(--fs-12); }
-.agy-activity li.is-failed .agy-activity-what small { color: var(--risk); }
-.agy-activity li.is-running .agy-activity-what small { color: var(--brass); }
+/* Agy page, Runs (#562): one card per run, its steps in a line, the queue and quota in the rail. */
+/* Beside an open Agy panel the queue and quota go above the cards, side by side, never below fifteen of them. */
+@container app-page (max-width: 980px) { .agy-home .detail-rail { order: -1; position: static; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); } }
+.run-cards { display: grid; gap: var(--space-3); margin: 0 0 var(--space-3); padding: 0; list-style: none; }
+.run-card { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); }
+.run-card.is-running { border-color: var(--brass); }
+.run-card-head { display: flex; align-items: baseline; gap: var(--space-3); min-width: 0; }
+.run-card-head strong { flex: 1; min-width: 0; font: 600 var(--fs-14) var(--font-ui); color: var(--ink); overflow-wrap: anywhere; }
+.run-card-state { flex: none; font: 600 var(--fs-12) var(--font-ui); color: var(--leaf); }
+.run-card.is-running .run-card-state, .run-card.is-part .run-card-state { color: var(--brass); }
+.run-card.is-failed .run-card-state { color: var(--risk); }
+.run-card-time { flex: none; color: var(--muted); font: var(--fs-13) var(--font-ui); }
+.run-card-foot { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); margin: 0; color: var(--muted); font: var(--fs-13)/1.45 var(--font-ui); }
+.run-steps { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: 0; padding: 0; list-style: none; font: var(--fs-13) var(--font-ui); color: var(--muted); }
+.run-steps li::before { content: "○ "; }
+.run-steps li.is-done { color: var(--ink); }
+.run-steps li.is-done::before { content: "✓ "; color: var(--leaf); }
+.run-steps li.is-failed { color: var(--risk); }
+.run-steps li.is-failed::before { content: "✕ "; }
+.run-steps li.is-now { color: var(--brass); font-weight: 600; }
+.run-steps li.is-now::before { content: "● "; }
+.run-steps li > .tabular { color: var(--muted); }
+.rail-queue, .rail-quota { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; font: var(--fs-13)/1.45 var(--font-ui); color: var(--ink); }
+.rail-queue li { display: flex; justify-content: space-between; gap: var(--space-3); }
+.rail-queue li > span { min-width: 0; overflow-wrap: anywhere; }
+.rail-queue small, .rail-quota small { color: var(--muted); font-size: var(--fs-12); white-space: nowrap; }
+.rail-queue li.is-running small { color: var(--brass); }
+.rail-queue li.is-needs_attention small { color: var(--risk); }
+.rail-quota li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--space-3); }
+.rail-quota meter, .rail-quota small { grid-column: 1 / -1; width: 100%; }
+.rail-quota meter { height: 8px; }
 .behavior-weights { margin-top: var(--space-5); }
 .behavior-weights h2 { margin: 0 0 var(--space-1); font: 600 var(--fs-15) var(--font-ui); }
 .behavior-error { color: var(--risk); font: var(--fs-13) var(--font-ui); }
