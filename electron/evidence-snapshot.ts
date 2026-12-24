@@ -1338,6 +1338,8 @@ export async function stageFetchedJobDescription(workspacePath: string, jobId: s
   if (existing !== null) {
     // A saved job stages its own posting; a posting staged for another job is not this run's.
     if (!fetched || fetched.suggestedJobId !== jobId || fetched.markdown === existing) return null;
+    // Copied from this very job: the folder is the original, with any edit the user made since (#589).
+    if (fetched.savedJobId === jobId) return null;
     if (!samePosting(fetched, { markdown: existing })) throw new Error(`jobs/${jobId} already holds a different posting of this role, so nothing was drafted over it. Add this posting again in the app; it gets its own job.`);
   } else if (!fetched) throw new Error("No fetched job description is staged. Run `npm run jd:fetch -- <url>` first, or write original_jd.md.");
   if (!fetched) return null;
