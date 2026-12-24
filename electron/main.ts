@@ -224,7 +224,8 @@ function startWorkspaceWatcher(path: string): void {
       if (workspaceWatchTimer) clearTimeout(workspaceWatchTimer);
       workspaceWatchTimer = setTimeout(() => {
         invalidateSearchIndex(path);
-        mainWindow?.webContents.send("workspace:changed", [...workspaceChangedPaths]);
+        // The interview window shows the same rounds, so it hears of a change too (#587).
+        for (const window of [mainWindow, ...featureWindows()]) window?.webContents.send("workspace:changed", [...workspaceChangedPaths]);
         workspaceChangedPaths.clear();
       }, 350);
     });
@@ -481,7 +482,7 @@ ipcMain.handle("jobs:read-staged", async (_event, id: unknown) => {
     reading: {
       title: record.title, company: record.company, location: record.location,
       workSetup: record.workSetup?.text ?? null, pay: record.pay?.text ?? null,
-      requirements: record.requirements.length, characters: markdown.length, sections: record.sections ?? [],
+      requirements: record.requirements.length, duties: record.responsibilities.length, characters: markdown.length, sections: record.sections ?? [],
     },
   };
 });

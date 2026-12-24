@@ -15,7 +15,11 @@ npm run build && npm run drive -- --out <scratch-dir> "<step>" "<step>" ...
 
 The app runs on a scratch copy of `examples/demo-workspace` (fictional), never on `data/`. With `JOBSENSEI_EDITION=recruiter` (on both `build` and `drive`), the scratch copy is a recruiter root whose one candidate is the demo workspace. The run first prints the folder the app opened; if that folder is outside the scratch dir, it stops and exits 1. Steps run in order; each prints what it read. The run ends with any console errors and exits 1 when a step fails or the page logged an error.
 
-First setup: `HOME=<scratch-home> npm run drive -- --out <dir> --empty "<step>" …` starts on an empty workspace. Put a fake `agy` in `<scratch-home>/.local/bin`, or none to see a computer without Agy; the real one is never found.
+First setup: `HOME=<scratch-home> npm run drive -- --out <dir> --empty "<step>" …` starts on an empty workspace. Put a fake `agy` in `<scratch-home>/.local/bin`, or none to see a computer without Agy.
+
+The real Agy never starts: without a scratch `HOME` of your own, each run makes one with a stub `agy` (a fake on `PATH` is never reached), and the run stops if the app would start anything else.
+
+A step that takes over 60 s (a `wait`: its own time more) fails the run and closes the app; `DRIVE_STEP_MS` changes the limit.
 
 The app runs hidden (`scripts/quiet-window.cjs`), so a run never covers the user's screen; screenshots still work. Give any script of your own that starts Electron the same `-r` argument.
 
@@ -28,11 +32,13 @@ The app runs hidden (`scripts/quiet-window.cjs`), so a run never covers the user
 | `open-job 1` / `open-job <text>` | open a job from the Jobs list |
 | `tab Posting` | a job tab or document (Overview, Interview, Files, Posting, Resume, Cover letter, Evaluation) |
 | `click <name>` | a button, link, tab, menu choice or checkbox by its accessible name |
+| `fill <label> -> <text>` | replace the text of a field, found by its label |
 | `read [selector]` | the page's visible text, or one element's |
 | `summary <label>` | open a `<details>` menu (PDFs, File details, …) |
 | `key <key>` / `click-at <x> <y>` | press a key; click a point (an empty spot closes menus) |
 | `open-menus` | list the open menus and popovers |
 | `wait <ms>` | wait for slow work (making a PDF) |
+| `window <n>` | work in the nth open window, such as the interview window after Open in window; `window 1` goes back |
 | `put <workspace-path> <file>` | copy a fictional fixture into the scratch workspace (before the step that reads it) |
 | `remove <workspace-path>` | delete a scratch workspace file, e.g. the base resume, to see the app without it |
 | `drop <file>` / `pick <file>` | drop a file on the drop area / answer the next file pickers with it |

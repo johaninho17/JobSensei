@@ -4,8 +4,11 @@
 // Prints what each step read, then any console errors; exits 1 when a step fails, the page logged an error, or the app
 // opened a folder outside the scratch dir.
 // Usage: npm run build && npm run drive -- [--out <dir>] [--empty] "<step>" "<step>" ...
-// --empty starts on an empty workspace, as on a first launch (#576). Set HOME to a scratch folder: its .local/bin/agy is a
-// fake Agy, or leave it out to see a computer without Agy. The app then looks nowhere else, so the real one never opens.
+// The real Agy never starts (#603): the app gets a scratch HOME whose .local/bin/agy is a stub that waits and logs its
+// calls. A HOME you set outside your own folder is kept: its .local/bin/agy is your fake, or leave it out to see a computer
+// without Agy.
+// --empty starts on an empty workspace, as on a first launch (#576).
+// A step that takes over 60 s (a wait: its own time more) fails the run and closes the app; DRIVE_STEP_MS changes the limit.
 // Steps:
 //   width <px>              window width (height 1000)
 //   page <name>             a sidebar page: Overview, Jobs, Job Search, Interviews, Profile, Agy, Docs
@@ -17,6 +20,7 @@
 //   fill <label> <file>    type a file's text into the field with this accessible name (e.g. a pasted transcript)
 //   read [selector]         print the visible text of the page (or of the selector), up to 3,000 characters
 //   summary <label>         open a <details> menu by its summary label or text, e.g. "summary PDFs"
+//   fill <label> -> <text>  replace the text of a field, found by its label
 //   key <key>               press a key, e.g. "key Escape"
 //   wait <ms>               wait, e.g. for a PDF to be made ("wait 4000")
 //   click-at <x> <y>        click a point in the window (an empty spot, to close menus)
@@ -24,6 +28,7 @@
 //   remove <path>           delete a file of the scratch workspace, e.g. the base resume (then rescan or reopen the page)
 //   drop <file>             drop a file on the page's drop area, as from Finder
 //   pick <file>             the next file pickers answer with this file; run it before the click that opens one
+//   window <n>              work in the nth open window, e.g. 2 after "Open in window"; "window 1" goes back
 //   put <path> <file>       copy a fictional fixture file (or folder) into the scratch workspace at <path>
 //   clear-jobs              remove every job from the scratch workspace
 //   drag <card text> -> <status>  drag a board card with the mouse to a column (or Rejected, Withdrawn), e.g. "drag Nurse -> Applied"
@@ -33,7 +38,7 @@
 //   theme <light|dark>      the app's theme (reloads the window)
 //   agy <open|closed>       the Agy panel
 //   shot <name>             screenshot to <out>/<name>.png
-import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { chmod, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir, userInfo } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { createRequire } from "node:module";
@@ -58,12 +63,37 @@ if (edition === "recruiter") await seedRecruiterRoot(workspace);
 else if (empty) await mkdir(workspace, { recursive: true });
 else await cp(demo, workspace, { recursive: true });
 const env = { ...process.env, SENSEI_WORKSPACE: workspace, SENSEI_USER_DATA: userData };
-if (empty) {
-  const home = process.env.HOME ?? "";
-  const real = userInfo().homedir;
-  if (!home || resolve(home) === resolve(real) || resolve(home).startsWith(`${resolve(real)}/`)) { console.error("--empty needs HOME set to a scratch folder outside your own, so the real Agy never opens."); process.exit(2); }
-  env.PATH = [join(home, ".local", "bin"), "/usr/bin", "/bin", "/usr/sbin", "/sbin"].join(":");
+// A HOME outside the user's own folder is the caller's scratch HOME; otherwise the run makes one with a stub Agy.
+const real = await realpath(userInfo().homedir);
+const given = process.env.HOME ? await realpath(process.env.HOME).catch(() => null) : null;
+const ownHome = !given || given === real || given.startsWith(`${real}/`);
+const home = ownHome ? join(scratch, "home") : given;
+const agyLog = join(scratch, "agy-calls.log");
+const stub = join(home, ".local", "bin", "agy");
+if (ownHome) {
+  await mkdir(dirname(stub), { recursive: true });
+  // It waits only in a terminal, so the app's quick questions to Agy still get an (empty) answer.
+  await writeFile(stub, `#!/bin/sh\necho "$*" >> "${agyLog}"\nif [ -t 0 ]; then echo "Stub Agy (npm run drive)."; exec sleep 3600; fi\n`);
+  await chmod(stub, 0o755);
 }
+env.HOME = env.USERPROFILE = home;
+if (empty) env.PATH = [dirname(stub), "/usr/bin", "/bin", "/usr/sbin", "/sbin"].join(":");
+
+/** Stops the run unless the Agy the app would start is the scratch HOME's own (or, with a caller's HOME, there is none). */
+async function onlyStubAgy(found) {
+  const path = found ? await realpath(found) : null;
+  if (path ? path === stub : !ownHome) return;
+  console.error(`STOPPED: the app would start ${path ?? "an Agy found nowhere"}, not the stub at ${stub}.`);
+  process.exitCode = 1;
+  throw new Error("Not the stub Agy.");
+}
+const terminalModule = join(root, "dist-electron", "electron", "terminal.js");
+const before = { HOME: process.env.HOME, PATH: process.env.PATH };
+Object.assign(process.env, { HOME: env.HOME, PATH: env.PATH });
+const expected = require(terminalModule).resolveAgyExecutable();
+Object.assign(process.env, before);
+// Checked before the app opens, so another Agy never starts.
+await onlyStubAgy(expected);
 await mkdir(out, { recursive: true });
 const app = await _electron.launch({
   executablePath: require("electron"),
@@ -74,6 +104,15 @@ const app = await _electron.launch({
 const mainLog = [];
 app.process().stdout?.on("data", (chunk) => mainLog.push(String(chunk)));
 app.process().stderr?.on("data", (chunk) => mainLog.push(String(chunk)));
+
+// Asked again inside the app, which also looks in its own resources folder.
+await onlyStubAgy(await app.evaluate((_electron, path) => process.mainModule.require(path).resolveAgyExecutable(), terminalModule)).catch(async (error) => { await app.close(); throw error; });
+
+async function within(what, ms, work) {
+  let timer;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`"${what}" did not finish within ${ms} ms.`)), ms); });
+  try { return await Promise.race([work, late]); } finally { clearTimeout(timer); }
+}
 
 /** A recruiter root in scratch: the roster names one fictional candidate, whose folder is the demo workspace. */
 async function seedRecruiterRoot(folder) {
@@ -98,7 +137,7 @@ class FolderEscape extends Error {}
 const errors = [];
 let failed = false;
 try {
-  const page = await app.firstWindow();
+  let page = await app.firstWindow();
   await page.waitForLoadState("domcontentloaded");
   // The app saves its workspace before it opens the window, so this is the folder it opened (#546).
   const opened = await openedFolder();
@@ -157,12 +196,13 @@ try {
       await page.locator(".tab-more-item").filter({ has: page.locator("strong", { hasText: new RegExp(`^${name}`) }) }).first().click(); await settle(800);
     },
     // A button, link, tab, or a row of an open menu (view switch groups use menuitemradio, #551).
-    click: async (name) => { await page.getByRole("button", { name }).or(page.getByRole("link", { name })).or(page.getByRole("tab", { name })).or(page.getByRole("menuitemradio", { name })).or(page.getByRole("checkbox", { name })).first().click(); await settle(); },
+    click: async (name) => { await page.getByRole("button", { name }).or(page.getByRole("link", { name })).or(page.getByRole("tab", { name })).or(page.getByRole("menuitem", { name })).or(page.getByRole("menuitemradio", { name })).or(page.getByRole("checkbox", { name })).first().click(); await settle(); },
     fill: async (text) => { const words = text.split(" "); const file = words.pop(); await page.getByLabel(words.join(" ")).first().fill(await readFile(resolve(file), "utf8")); await settle(300); },
     read: async (selector) => { const text = await page.locator(selector || "main, .app-main, body").first().innerText(); console.log(text.replace(/\n{3,}/g, "\n\n").slice(0, 3000).replace(/^/gm, "  | ")); },
     // Menus (#531): open a <details> menu by its summary's label or text, press a key, click a point, list what is open.
     summary: async (name) => { await page.locator(`summary[aria-label^="${name}"], summary:has-text("${name}")`).first().click(); await settle(300); },
     wait: async (ms) => { await settle(Number(ms) || 1000); },
+    fill: async (arg) => { const [label, text] = arg.split(" -> "); await page.getByLabel(label).first().fill(text ?? ""); await settle(300); },
     key: async (key) => { await page.keyboard.press(key); await settle(300); },
     "click-at": async (xy) => { const [x, y] = xy.split(/\s+/).map(Number); await page.mouse.click(x, y); await settle(300); },
     "open-menus": async () => {
@@ -173,6 +213,13 @@ try {
       console.log(`  open menus: ${open.length ? open.join(" | ") : "none"}`);
     },
     // Fixtures (#553): copy a fictional file into the scratch workspace, e.g. `put jobs/<id>/interviews/company_research.json <file>`.
+    window: async (n) => {
+      const next = app.windows()[Number(n) - 1];
+      if (!next) throw new Error(`only ${app.windows().length} window(s) open`);
+      page = next;
+      await page.waitForLoadState("domcontentloaded");
+      await settle(300);
+    },
     put: async (paths) => {
       const [dest, source] = paths.split(/\s+/);
       const target = resolve(workspace, dest);
@@ -244,14 +291,16 @@ try {
     const run = steps[verb];
     console.log(`> ${step}`);
     if (!run) { console.log(`  unknown step "${verb}"; steps: ${Object.keys(steps).join(", ")}`); failed = true; break; }
-    try { await run(rest.join(" ")); } catch (error) { console.log(`  FAILED: ${String(error?.message ?? error).split("\n")[0]}`); failed = true; break; }
+    try { await within(step, Number(process.env.DRIVE_STEP_MS || 60_000) + (verb === "wait" ? Number(rest[0]) || 0 : 0), run(rest.join(" "))); } catch (error) { console.log(`  FAILED: ${String(error?.message ?? error).split("\n")[0]}`); failed = true; break; }
   }
 } catch (error) {
   if (!(error instanceof FolderEscape)) throw error;
   console.log(`STOPPED: ${error.message}`);
   failed = true;
 } finally {
-  await app.close();
+  // A dialog or a stuck window can keep the app from closing, so it is ended after 10 s.
+  await within("closing the app", 10_000, app.close()).catch((error) => { console.log(error.message); failed = true; app.process().kill("SIGKILL"); });
+  if (ownHome) console.log(`Stub Agy calls: ${(await readFile(agyLog, "utf8").catch(() => "")).split("\n").filter(Boolean).length}`);
   await rm(scratch, { recursive: true, force: true }).catch(() => undefined);
 }
 console.log(errors.length ? `Console errors (${errors.length}):\n${errors.map((error) => `  ${error}`).join("\n")}` : "No console errors.");

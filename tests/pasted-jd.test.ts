@@ -44,6 +44,52 @@ describe("pasted JD staging", () => {
     await expect(stageSavedJob(root, "empty-job", "paste-saved03")).rejects.toThrow("no saved posting");
   });
 
+  describe("a saved job's posting edited while it waits (#589)", () => {
+    const jobId = "northstar-labs-support-analyst";
+    const posting = `# Support Analyst\n\n**Company:** Northstar Labs  \n**Location:** Remote  \n**Source:** pasted  \n\n## What you'll do\n${"- Help customers connect their data and fix sync issues.\n".repeat(12)}`;
+    const newSection = "\n## Requirements\n" + ["Two years of SQL", "Fluent Portuguese", "Night shift availability", "Kubernetes operations", "Warehouse picking"].map((line) => `- ${line} needed for regional rollout\n`).join("");
+    async function waiting() {
+      const root = await mkdtemp(join(tmpdir(), "sensei-waiting-"));
+      const path = join(root, "jobs", jobId, "original_jd.md");
+      await mkdir(join(root, "jobs", jobId), { recursive: true });
+      await writeFile(path, posting);
+      await stageSavedJob(root, jobId, "paste-wait01");
+      return { root, path };
+    }
+
+    it.each([
+      ["a small change", posting.replace("**Location:** Remote", "**Location:** Denver, CO")],
+      ["a new section", posting + newSection],
+      ["another company and title", posting.replace("# Support Analyst", "# Senior Support Analyst").replace("Northstar Labs", "Northstar Group")],
+    ])("%s is what Agy reads, and the run keeps it", async (_name, edited) => {
+      const { root, path } = await waiting();
+      await writeFile(path, edited);
+      const loaded = await loadStagedJobDescription(root, "paste-wait01");
+      expect(loaded.markdown).toBe(edited);
+      expect(loaded.meta).toMatchObject({ suggestedJobId: jobId, location: edited.includes("Denver") ? "Denver, CO" : "Remote", title: edited.includes("Senior") ? "Senior Support Analyst" : "Support Analyst" });
+      await stageFetchedJobDescription(root, jobId);
+      expect(await readFile(path, "utf8")).toBe(edited);
+    });
+
+    it("an edit made after Agy loaded it is kept too", async () => {
+      const { root, path } = await waiting();
+      await loadStagedJobDescription(root, "paste-wait01");
+      await writeFile(path, posting + newSection);
+      await stageFetchedJobDescription(root, jobId);
+      expect(await readFile(path, "utf8")).toBe(posting + newSection);
+    });
+
+    it("a posting staged for another job still can't draft over this one", async () => {
+      const { root, path } = await waiting();
+      await stagePastedJobDescription(root, JD.replace(/Help customers connect their data and fix sync issues/g, "Repair forklifts and train drivers at the depot"), "paste-other1");
+      const other = await loadStagedJobDescription(root, "paste-other1");
+      expect(other.meta.suggestedJobId).not.toBe(jobId);
+      await writeFile(join(root, ".sensei", "fetched_jd.json"), JSON.stringify({ ...other.meta, suggestedJobId: jobId }));
+      await expect(stageFetchedJobDescription(root, jobId)).rejects.toThrow(/different posting/);
+      expect(await readFile(path, "utf8")).toBe(posting);
+    });
+  });
+
   it("refuses an unknown or malformed paste ID, and prunes pastes no queue item uses", async () => {
     const root = await mkdtemp(join(tmpdir(), "sensei-paste-"));
     await expect(loadStagedJobDescription(root, "paste-missing")).rejects.toThrow(/No pasted job description/);

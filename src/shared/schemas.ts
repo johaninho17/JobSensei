@@ -1446,7 +1446,7 @@ export type ContextImportResult = { added: string[]; skipped: Array<{ name: stri
 /** A staged posting as the add-job panel shows it (#516). */
 export interface StagedReading {
   meta: { url: string; title: string | null; company: string | null; location: string | null; suggestedJobId: string | null; via?: string | null; earlierJobId?: string | null; unsure?: string[]; warnings?: string[] };
-  reading: { title: string | null; company: string | null; location: string | null; workSetup: string | null; pay: string | null; requirements: number; characters: number; sections: import("./posting").PostingSection[] };
+  reading: { title: string | null; company: string | null; location: string | null; workSetup: string | null; pay: string | null; requirements: number; duties: number; characters: number; sections: import("./posting").PostingSection[] };
 }
 
 export interface SenseiApi {
@@ -1732,6 +1732,8 @@ export interface SenseiApi {
     getOverview(jobId: string): Promise<InterviewOverview | null>;
     listRounds(jobId: string): Promise<InterviewRound[]>;
     setCurrentRound(jobId: string, roundId: string): Promise<InterviewOverview | null>;
+    /** The day of a round (YYYY-MM-DD), entered by the user; null clears it (#587). */
+    setRoundDate(jobId: string, roundId: string, day: string | null): Promise<InterviewOverview | null>;
     refreshDashboard(jobId: string): Promise<InterviewOverview | null>;
     /** Files with a new version waiting because they were edited by hand (#113): keys under `interviews/`, e.g. `01-recruiter-screen/prep.md`. */
     pendingDocs(jobId: string, roundId: string): Promise<string[]>;

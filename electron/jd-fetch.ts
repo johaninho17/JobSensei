@@ -31,6 +31,8 @@ export interface FetchedJobDescription {
   via?: string | null;
   /** The job that holds an earlier posting of this role (same company and title, another posting; #456). */
   earlierJobId?: string | null;
+  /** The saved job this posting was copied from: its folder, not this copy, is what a draft reads (#589). */
+  savedJobId?: string | null;
   /** Fields the reader could not read for sure, left empty for the user to fill (#503, U140). */
   unsure?: ("title" | "company" | "location")[];
   /** What the user should check before adding the job ("The title read is the company name", #503). */
@@ -836,15 +838,20 @@ export async function stageCleanedPosting(workspacePath: string, id: string, mar
 /**
  * Sends a job that already has a folder and a posting (saved for later, no drafts yet) to the queue: its own posting
  * is staged under a paste ID with the job's ID as the suggested ID, so the drafts land in that folder, not a new one.
+ * The user can still edit the posting while the job waits, so `loadStagedJobDescription` reads the folder again (#589).
  */
 export async function stageSavedJob(workspacePath: string, jobId: unknown, id: string, now = new Date()): Promise<Omit<FetchedJobDescription, "markdown">> {
   if (typeof jobId !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/.test(jobId) || jobId.includes("..")) throw new Error("That isn't a job.");
   const markdown = await readFile(join(workspacePath, "jobs", jobId, "original_jd.md"), "utf8").catch(() => null);
   if (!markdown?.trim()) throw new Error("This job has no saved posting to draft from.");
-  const metadata = parseJobDescriptionMetadata(markdown);
-  const meta = { url: metadata.url ?? "saved", fetchedAt: now.toISOString(), title: metadata.title, company: metadata.company, location: metadata.location, suggestedJobId: jobId };
+  const meta = { ...savedPostingFacts(markdown), fetchedAt: now.toISOString(), suggestedJobId: jobId, savedJobId: jobId };
   await stageCleanedPosting(workspacePath, id, markdown, meta);
   return meta;
+}
+
+function savedPostingFacts(markdown: string): Pick<FetchedJobDescription, "url" | "title" | "company" | "location"> {
+  const { url, title, company, location } = parseJobDescriptionMetadata(markdown);
+  return { url: url ?? "saved", title, company, location };
 }
 
 /**
@@ -874,14 +881,22 @@ export function isNetworkError(message: string): boolean {
   return /\bfetch failed\b|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EPERM|UND_ERR|network/i.test(message);
 }
 
-/** Copies one paste into the slot the snapshot reads (`--from-fetched`), at the moment Agy starts it. */
+/**
+ * Copies one paste into the slot the snapshot reads (`--from-fetched`), at the moment Agy starts it. A saved job's
+ * posting comes from its folder as it is now, with any edit made while the job waited (#589).
+ */
 export async function loadStagedJobDescription(workspacePath: string, id: string): Promise<{ markdown: string; meta: Partial<FetchedJobDescription> }> {
   const paths = stagedPaths(workspacePath, id);
-  const [markdown, meta] = await Promise.all([
+  let [markdown, meta] = await Promise.all([
     readFile(paths.markdown, "utf8"),
     readFile(paths.meta, "utf8").then((raw) => JSON.parse(raw) as Partial<FetchedJobDescription>),
   ]).catch(() => { throw new Error(`No pasted job description is saved as ${id}. Ask the user to paste the JD again.`); });
   const workspace = resolve(workspacePath);
+  const current = meta.savedJobId ? await readFile(join(workspace, "jobs", meta.savedJobId, "original_jd.md"), "utf8").catch(() => null) : null;
+  if (current?.trim()) {
+    markdown = current;
+    meta = { ...meta, ...savedPostingFacts(current) };
+  }
   await writeTextAtomic(join(workspace, FETCHED_JD_PATH), markdown);
   await writeJsonAtomic(join(workspace, FETCHED_JD_META_PATH), meta);
   await writeForm(join(workspace, FETCHED_FORM_PATH), await readFile(paths.form, "utf8").catch(() => null));
@@ -910,12 +925,12 @@ function printStaged(markdown: string, meta: Partial<FetchedJobDescription>): vo
   process.stdout.write(`${markdown}\n---\n${JSON.stringify({ company: meta.company ?? null, ...(meta.via ? { via: meta.via } : {}), title: meta.title ?? null, location: meta.location ?? null, suggestedJobId: meta.suggestedJobId ?? null, stagedAt: FETCHED_JD_PATH }, null, 2)}\n`);
 }
 
-export async function readFetchedJobDescription(workspacePath: string): Promise<{ markdown: string; fetchedAt: string | null; url: string | null; suggestedJobId: string | null; earlierJobId: string | null } | null> {
+export async function readFetchedJobDescription(workspacePath: string): Promise<{ markdown: string; fetchedAt: string | null; url: string | null; suggestedJobId: string | null; earlierJobId: string | null; savedJobId: string | null } | null> {
   const workspace = resolve(workspacePath);
   const markdown = await readFile(join(workspace, FETCHED_JD_PATH), "utf8").catch(() => null);
   if (!markdown) return null;
   const meta = await readFile(join(workspace, FETCHED_JD_META_PATH), "utf8").then((value) => JSON.parse(value) as Partial<FetchedJobDescription>).catch(() => null);
-  return { markdown, fetchedAt: meta?.fetchedAt ?? null, url: meta?.url ?? null, suggestedJobId: meta?.suggestedJobId ?? null, earlierJobId: meta?.earlierJobId ?? null };
+  return { markdown, fetchedAt: meta?.fetchedAt ?? null, url: meta?.url ?? null, suggestedJobId: meta?.suggestedJobId ?? null, earlierJobId: meta?.earlierJobId ?? null, savedJobId: meta?.savedJobId ?? null };
 }
 
 function defaultWorkspace(): string {

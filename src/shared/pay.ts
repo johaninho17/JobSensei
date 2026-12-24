@@ -10,9 +10,13 @@ export function formatPay(min: number | null, max: number | null, currency = "US
   if (min === null && max === null) return null;
   const code = currency.toUpperCase();
   const symbol = PAY_SYMBOLS[code];
-  const money = (amount: number) => symbol ? `${symbol}${Math.round(amount).toLocaleString("en-US")}` : `${Math.round(amount).toLocaleString("en-US")} ${code}`;
   if (min !== null && max !== null && min === max) max = null;
   const unit = String(interval ?? "");
+  // Hourly pay keeps its cents ("$21.50"); other pay is whole numbers (#592).
+  const digits = (amount: number) => /hour/i.test(unit) && !Number.isInteger(amount)
+    ? amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    : Math.round(amount).toLocaleString("en-US");
+  const money = (amount: number) => symbol ? `${symbol}${digits(amount)}` : `${digits(amount)} ${code}`;
   const period = /hour/i.test(unit) ? " an hour" : /month/i.test(unit) ? " a month" : /year|annual/i.test(unit) ? " a year" : "";
   return `${[min, max].filter((amount): amount is number => amount !== null).map(money).join(" – ")}${period}`;
 }
@@ -26,6 +30,9 @@ const SYMBOL_CODES: Record<string, string> = { "$": "USD", "£": "GBP", "€": "
 export function normalPayText(text: string | null | undefined): string | null {
   const value = (text ?? "").replace(/\s+/g, " ").trim();
   if (!value) return null;
+  // "base · OTE total", or "OTE total" alone: each side is formatted and the label stays (#611).
+  const ote = /^(.*?)(?:\s*·\s*)?\bOTE (?=[$£€])(.+)$/.exec(value);
+  if (ote) return [ote[1] ? normalPayText(ote[1]) : null, `OTE ${normalPayText(ote[2])}`].filter(Boolean).join(" · ");
   const found = [...value.matchAll(/([$£€])?\s?(\d[\d,]*(?:\.\d+)?)\s*([kK])?\b/g)]
     .map((match) => ({ symbol: match[1] ?? null, amount: Number(match[2]!.replace(/,/g, "")) * (match[3] ? 1000 : 1) }))
     .filter((entry) => entry.amount >= 5);

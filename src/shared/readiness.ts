@@ -36,6 +36,8 @@ export const resumeReadSchema = z.object({
   note: z.string().nullable().default(null),
   /** The one section the resume lacks and the user can type; null when nothing is missing. */
   missing: z.enum(["skills", "education"]).nullable(),
+  /** The sections the user typed because the resume lacks them, as saved, so setup can open them for editing (#598). */
+  typed: z.object({ skills: z.string().optional(), education: z.string().optional() }).default({}),
 });
 export type ResumeRead = z.infer<typeof resumeReadSchema>;
 
@@ -86,3 +88,7 @@ declare module "./schemas" {
     };
   }
 }
+
+/** Whether Agy is installed and signed in: the green dot on the Agy button and the Jobs page's sign-in line (#597). */
+export const agySignedIn = (readiness: Readiness | null): boolean =>
+  readiness?.items.find((item) => item.id === "agy")?.state === "done";

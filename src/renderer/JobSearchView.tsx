@@ -8,7 +8,7 @@ import { normalPayText } from "../shared/pay";
 import { useEffect, useMemo, useState } from "react";
 import {
   DEFAULT_JOB_SEARCH_SETTINGS, SEARCH_BOARDS, SEARCH_LEVELS, SKIPPED_BOARDS, WORK_SETUPS, DEFAULT_RANKING, QUIET_DAYS, effectiveFit, rankInbox, searchProgressText, shortDay, type RankingWeights,
-  type InboxItem, type JobSearchSettings, type JobSearchState, type ScheduleInfo, type SearchRun, type SearchStatus, type WatchedSuggestion, areasFor, quietCompanies, repeatsAgyFailure, searchLooksFor } from "../shared/job-search";
+  type InboxItem, type JobSearchSettings, type JobSearchState, type ScheduleInfo, type SearchRun, type SearchStatus, type WatchedSuggestion, areasFor, quietCompanies, repeatsAgyFailure, searchLooksFor, joinPlaces, parsePlaces } from "../shared/job-search";
 import { oneOf, useUiState } from "./ui-state";
 import { Section } from "./Section";
 import { draftFound, foundError, foundRowId, saveFound } from "./found-actions";
@@ -308,7 +308,7 @@ const parseList = (text: string) => text.split(/[,;\n]/).map((value) => value.tr
 function SearchSettingsForm({ settings, items, onSaved }: { settings: JobSearchSettings; items: InboxItem[]; onSaved: (settings: JobSearchSettings) => void }) {
   const [draft, setDraft] = useState(settings);
   const [lists, setLists] = useState(() => ({
-    titles: listText(settings.titles), locations: listText(settings.locations), includeKeywords: listText(settings.includeKeywords),
+    titles: listText(settings.titles), locations: joinPlaces(settings.locations).join("; "), includeKeywords: listText(settings.includeKeywords),
     excludeKeywords: listText(settings.excludeKeywords), excludeTitleWords: listText(settings.excludeTitleWords), extraSites: listText(settings.extraSites), skipSites: listText(settings.skipSites), skipCompanies: listText(settings.skipCompanies),
   }));
   const [error, setError] = useState("");
@@ -321,7 +321,7 @@ function SearchSettingsForm({ settings, items, onSaved }: { settings: JobSearchS
     try {
       const next = await window.sensei.jobSearch.saveSettings({
         ...draft,
-        titles: parseList(lists.titles), locations: parseList(lists.locations), includeKeywords: parseList(lists.includeKeywords), excludeKeywords: parseList(lists.excludeKeywords), excludeTitleWords: parseList(lists.excludeTitleWords),
+        titles: parseList(lists.titles), locations: parsePlaces(lists.locations), includeKeywords: parseList(lists.includeKeywords), excludeKeywords: parseList(lists.excludeKeywords), excludeTitleWords: parseList(lists.excludeTitleWords),
         extraSites: parseList(lists.extraSites), skipSites: parseList(lists.skipSites), skipCompanies: parseList(lists.skipCompanies),
       });
       onSaved(next);
@@ -347,7 +347,7 @@ function SearchSettingsForm({ settings, items, onSaved }: { settings: JobSearchS
   return <form className="search-settings" role="tabpanel" aria-labelledby="job-search-tab-settings" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
     <Section id="search-look" title="What to look for" defaultOpen={true} note={"Titles, places, level, pay, and words to leave out."}>
       {text("titles", "Job titles", "e.g. Solutions Engineer, Customer Success Manager")}
-      {text("locations", "Where", "Cities or states; leave empty for anywhere in the US")}
+      {text("locations", "Where (separate places with ;)", "e.g. Portland, OR; Austin, TX. Empty: anywhere in the US")}
       <div className="search-field"><span>Work setup</span><div className="search-checks">{WORK_SETUPS.map((mode) => <label key={mode}><input type="checkbox" checked={draft.workSetups.includes(mode)} onChange={() => set("workSetups", toggleIn(draft.workSetups, mode))} />{SETUP_LABEL[mode]}</label>)}</div></div>
       <div className="search-field"><span>Level</span><div className="search-checks">{SEARCH_LEVELS.map((level) => <label key={level}><input type="checkbox" checked={draft.levels.includes(level)} onChange={() => set("levels", toggleIn(draft.levels, level))} />{level[0].toUpperCase() + level.slice(1)}</label>)}</div></div>
       <label className="search-field"><span>Lowest base pay (per year, USD)</span><input type="number" min={0} step={5000} value={draft.payFloor ?? ""} onChange={(event) => set("payFloor", event.target.value ? Number(event.target.value) : null)} placeholder="No floor" /></label>

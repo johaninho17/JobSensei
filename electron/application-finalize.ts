@@ -32,7 +32,7 @@ import {
 } from "./canonical-resume";
 import { pruneUnsupportedSkills } from "./application-artifacts";
 import { checkKeywords } from "./keyword-check";
-import { restoreSkillOrder } from "./resume-guards";
+import { mendSkills, restoreSkillOrder } from "./resume-guards";
 import { changedSnapshotSources } from "./evidence-snapshot";
 import { mergeEvaluationAudit } from "./evaluation-audit";
 import { evaluationMarkdownFromAgy } from "../src/shared/evaluation";
@@ -156,6 +156,13 @@ export function pruneBundleSkills(bundle: ExpandedApplicationBundle, snapshot: E
   });
   if (!removed.length) return bundle;
   return { ...bundle, warnings: [...bundle.warnings, `Removed skills your evidence and base resume don't name, or Agy marked as not backed: ${removed.join(", ")}.`], resume: { ...bundle.resume, skillsLines } };
+}
+
+/** Mends dropped base skills, studied skills and copied duties (`mendSkills` owns the rule, #612). */
+export function mendBundleSkills(bundle: ExpandedApplicationBundle, snapshot: EvidenceSnapshot): ExpandedApplicationBundle {
+  const bullets = bundle.resume.employers.flatMap((employer) => employer.bullets.map((bullet) => bullet.text));
+  const { lines, notes } = mendSkills(bundle.resume.skillsLines, bullets, snapshot, bundle.keywords);
+  return notes.length ? { ...bundle, warnings: [...bundle.warnings, ...notes], resume: { ...bundle.resume, skillsLines: lines } } : bundle;
 }
 
 /** Puts back skills that only changed order (electron/resume-guards.ts owns the rule, #574). */
@@ -382,10 +389,11 @@ async function finalizeApplicationUnchecked(workspacePath: string, jobId: string
   }
   const filled = bundle ? expandBundleBaselines(bundle, snapshot.canonicalResume, applicationContext) : null;
   const pruned = filled ? pruneBundleSkills(filled, snapshot) : null;
-  const expandedBundle = pruned ? putBackSkillOrder(pruned, snapshot) : null;
+  const mended = pruned ? mendBundleSkills(pruned, snapshot) : null;
+  const expandedBundle = mended ? putBackSkillOrder(mended, snapshot) : null;
   // Every guard adds its own line after Agy's warnings.
   const added = (after: { warnings: string[] } | null, before: { warnings: string[] } | null) => after?.warnings.slice(before!.warnings.length) ?? [];
-  const shown = { putBack: [...added(filled, bundle), ...added(expandedBundle, pruned)], keywordNotes: [...checked.forUser, ...added(pruned, filled)] };
+  const shown = { putBack: [...added(filled, bundle), ...added(expandedBundle, mended)], keywordNotes: [...checked.forUser, ...added(mended, filled)] };
   const summaryEditable = summaryIsEditable(snapshot.canonicalResume, candidateProfile, (await recruiterDefaultsFor(workspace))?.tailorSummary ?? false);
   const generated = expandedBundle
     ? materializeBundle(expandedBundle, snapshot, candidateProfile?.identity.artifactPrefix ?? "Candidate", jobCompany, summaryEditable, applicationContext?.coverLetterBrief?.baseLetter, shown)

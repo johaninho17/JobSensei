@@ -134,6 +134,8 @@ describe("PDF base resumes", { timeout: 30_000 }, () => {
       await writeFile(join(own, "scan.pdf"), resumePdf(""));
       const expected = shape(await loadCanonicalResumeBaseline(fixtures, "two-page-nursing.md"));
       expect(shape(await loadCanonicalResumeBaseline(own, "other.pdf"))).toEqual(expected);
+      const read = await checkBaseResume(own, "other.pdf");
+      expect(read.ok && read.lines.some((line) => line.includes("alex.md"))).toBe(false);
       expect(await checkBaseResume(own, "scan.pdf")).toMatchObject({ ok: false, message: RESUME_PROBLEM.scan });
       // A PDF with the same name as the Word file gets a name of its own when it is chosen.
       await mkdir(join(own, "from"));

@@ -27,7 +27,7 @@ async function warehouse(): Promise<string> {
 }
 
 describe("a draft that rewrites no bullet", () => {
-  it("may leave out every employer: the resume keeps all base bullets, and both matched skills reach the report", async () => {
+  it("may leave out every employer: the resume keeps all base bullets, a matched skill reaches the report, and a copied duty makes way for the base skill (#612)", async () => {
     const root = await warehouse();
     await createEvidenceSnapshot(root, "sample-role");
     const requirements = JSON.parse(await readFile(join(root, "jobs", "sample-role", ".sensei", "application_context.json"), "utf8")).job?.requirements ?? [];
@@ -43,9 +43,9 @@ describe("a draft that rewrites no bullet", () => {
     // The user reads the resume's own line, not the app's note about base rows.
     expect(report.issues.filter((issue) => issue.code === "RESUME_KEYWORD_REWORDED").map((issue) => issue.explanation?.sentence)).toEqual([
       `Cycle counting: "${current[2]}"`,
-      `Ship and receive freight: "${current[1]}"`,
     ]);
     const resume = await readFile(join(root, "jobs", "sample-role", "Alex_Morgan_Sample_Resume.md"), "utf8");
+    expect(resume).toContain("**Operations:** Order picking, Packing, Cycle counting, Loading trailers");
     for (const bullet of [...current, ...earlier]) expect(resume).toContain(bullet);
   });
 });

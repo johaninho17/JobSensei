@@ -11,7 +11,7 @@ import { advanceQueue, afterQuotaHit, agyReadiness, newQueueItem, promptForItem,
 import { taskForAction } from "../shared/agy-models";
 import { jobsToCsv } from "../shared/jobs-csv";
 import { TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, isArchived, liveApplicationCount, readyToSend, undoMove } from "../shared/tracker";
-import { type Readiness, type ReadinessItem } from "../shared/readiness";
+import { agySignedIn, type Readiness, type ReadinessItem } from "../shared/readiness";
 import { DRAFT_ACTION_ID, buildJobActions, type JobAction } from "./job-actions";
 import { SearchPalette, type PaletteAction } from "./SearchPalette";
 import { SettingsModal } from "./SettingsModal";
@@ -1206,7 +1206,6 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   const sideJobViews = jobsTabsWithCounts(jobs).filter((view) => view.id === "active" || view.id === "all" || view.count > 0 || view.id === jobsStatusGroup);
   const favoriteJobs = jobs.filter((job) => favoriteIds.has(job.id)).sort((a, b) => Date.parse(b.modifiedAt) - Date.parse(a.modifiedAt)).slice(0, 8);
   const recentJobs = recentJobIds.map((id) => jobs.find((job) => job.id === id)).filter((job): job is JobFolderSummary => Boolean(job)).slice(0, 6);
-  const interviewingJobs = jobs.filter((job) => job.interviewRoundLabel);
   const activeInterviewCount = activeInterviews(jobs).length;
   const activePage = currentLocation.kind === "document" ? currentLocation.returnTo.kind : currentLocation.kind;
   const shellStyle = {
@@ -1269,7 +1268,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
         {configured && <button className="search-trigger" onClick={() => setSearchOpen(true)}><span>Search jobs, files, and actions</span><kbd>{IS_MAC ? "⌘K" : "Ctrl K"}</kbd></button>}
         <span className="topbar-spacer" />
         {update && <button className="update-pill" onClick={() => void window.sensei.app.openRelease(update.url)} title="Open the release page to download it">Version {update.version} is available</button>}
-        <button className="topbar-toggle" aria-pressed={rightPanelOpen} title={`Agy terminal. Context: ${activeContextDetail}`} onClick={() => setRightPanelOpen((open) => !open)}><span className={`status-dot ${configured ? "is-ready" : ""}`} aria-hidden="true" />Agy</button>
+        <button className="topbar-toggle" aria-pressed={rightPanelOpen} title={`Agy terminal. Context: ${activeContextDetail}`} onClick={() => setRightPanelOpen((open) => !open)}><span className={`status-dot ${agySignedIn(readiness) ? "is-ready" : ""}`} aria-hidden="true" />Agy</button>
         </>}
         <TopbarMenu
           theme={theme}
@@ -1300,7 +1299,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
         </> : currentLocation.kind === "job" && viewedJob ? <JobWorkspaceDashboard evaluationRequest={evaluationRequest} onOpenJobs={() => void showPage("jobs-home")} job={viewedJob} status={applicationStatus} applicationLoading={applicationLoading} overview={interviewOverview} interviewLoading={interviewLoading} jobTree={jobTree} jobActions={jobActions} onStatus={setApplicationStatus} onSelect={selectFile} activeTab={currentLocation.tab} activeRoundId={currentLocation.roundId} onNavigate={openJobView} onInsertPrompt={insertJobPrompt} onUpdateTracker={async (update) => { await updateTracker(viewedJob.id, update); }} onJobChanged={(next) => { setJobs((current) => current.map((job) => job.id === next.id ? next : job)); showToast(`${next.company ?? displayJobName(next.name)}: details saved`); }} onJobRenamed={(oldId, next) => { setJobs((current) => current.map((job) => job.id === oldId ? next : job)); openJobView(next.id, currentLocation.tab); showToast(next.id === oldId ? "The folder already matches" : `Renamed to ${next.id}`); }} />
           : FEATURES.jobSearch && currentLocation.kind === "search-home" ? <JobSearchView key={currentLocation.focus ?? ""} ranking={effectiveBehavior(candidateProfile?.preferences.agy).search} status={searchStatus} focusId={currentLocation.focus} onQueueFound={(id, auto) => queueJob({ kind: "found", id, auto }, !auto)} onQueueSaved={(jobId) => queueJob({ kind: "saved", jobId }, true)} onOpenJob={openJob} onToast={showToast} />
           : FEATURES.mockInterview && currentLocation.kind === "mock-home" ? <MockInterviewView jobs={jobs.filter((job) => effectiveStatus(job) === "interviewing" && !isArchived(job)).sort((a, b) => Date.parse(b.modifiedAt) - Date.parse(a.modifiedAt))} onToast={showToast} onOpenFile={(path) => void selectFile(path)} />
-          : FEATURES.interviews && currentLocation.kind === "interviews-home" ? <InterviewsHome jobs={interviewingJobs} allJobs={jobs} onSendPrompt={insertJobPrompt} onOpenFile={(path) => void selectFile(path)} onOpen={(jobId, roundId) => openJobView(jobId, "interview", roundId)} onOpenMock={FEATURES.mockInterview ? openMockInterview : undefined} />
+          : FEATURES.interviews && currentLocation.kind === "interviews-home" ? <InterviewsHome allJobs={jobs} onSendPrompt={insertJobPrompt} onOpenFile={(path) => void selectFile(path)} onOpen={(jobId, roundId) => openJobView(jobId, "interview", roundId)} onOpenMock={FEATURES.mockInterview ? openMockInterview : undefined} />
           : FEATURES.candidates && currentLocation.kind === "postings-home" ? <PostingsView activeId={candidates?.activeId ?? null} onToast={showToast} onActive={async (pasteId, label, url) => {
             const item = newQueueItem({ kind: "paste", label }, new Date(), false);
             item.id = pasteId;
@@ -1491,13 +1490,23 @@ function InterviewWorkspaceStandalone({ jobId, roundId }: { jobId: string; round
 
   useEffect(() => {
     if (!jobId || !roundId) { setError("A job and interview round are required."); return; }
-    void Promise.all([window.sensei.interviews.getOverview(jobId), window.sensei.jobs.list()])
-      .then(([nextOverview, jobs]) => {
-        setOverview(nextOverview);
-        setJob(jobs.find((candidate) => candidate.id === jobId) ?? null);
-        if (!nextOverview?.rounds.some((round) => round.id === roundId)) setError("The selected interview round could not be found.");
-      })
-      .catch((caught) => setError(messageOf(caught, "Unable to load the interview workspace.")));
+    let latest = 0;
+    const load = (first: boolean) => {
+      const request = ++latest;
+      void Promise.all([window.sensei.interviews.getOverview(jobId), window.sensei.jobs.list()])
+        .then(([nextOverview, jobs]) => {
+          if (request !== latest) return;
+          setOverview(nextOverview);
+          setJob(jobs.find((candidate) => candidate.id === jobId) ?? null);
+          if (first && !nextOverview?.rounds.some((round) => round.id === roundId)) setError("The selected interview round could not be found.");
+        })
+        // A later read that fails leaves the round on screen: this window is the one used during the call.
+        .catch((caught) => { if (first) setError(messageOf(caught, "Unable to load the interview workspace.")); });
+    };
+    load(true);
+    // A date changed in the main window, or prep Agy writes meanwhile, shows here too (#587).
+    const off = window.sensei.workspace.onChanged((paths) => { if (!paths.length || paths.some((path) => path.startsWith(`jobs/${jobId}/`))) load(false); });
+    return () => { latest = -1; off(); };
   }, [jobId, roundId]);
 
   const activeRound = overview?.rounds.find((round) => round.id === activeRoundId) ?? overview?.rounds[0] ?? null;

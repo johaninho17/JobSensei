@@ -30,7 +30,7 @@ function apart(one: string, other: string): [string, string] {
 }
 
 /** Whether one is the other's first letters: "AP" and "accounts payable". Any other second name is only Agy's word. */
-function abbreviates(term: string, inEvidence: string): boolean {
+export function abbreviates(term: string, inEvidence: string): boolean {
   const [one, other] = apart(term, inEvidence);
   const letters = (value: string) => value.replace(/[^A-Za-z0-9]/g, "").toLowerCase();
   const [short, long] = letters(one).length < letters(other).length ? [one, other] : [other, one];
@@ -62,8 +62,14 @@ function rewordedRow<R extends Row>({ status, evidenceIds, inEvidence }: Posting
   return rows.find((row) => row.evidenceId !== undefined && evidenceIds.includes(row.evidenceId) && sentenceRuns(plainQuotes(row.claim)).some((run) => plain(run) === words));
 }
 
+// Words that only open a duty, in any field. One that also starts a skill's name (lead, support, test, work, help) stays out.
+const DUTY_VERB = "(?:achieve|assist|collaborate|communicate|complete|conduct|coordinate|create|deliver|develop|ensure|establish|evaluate|facilitate|handle|identify|implement|improve|maintain|manage|oversee|own|participate|perform|prepare|provide|receive|resolve|respond|serve|unload)";
+const DUTY = new RegExp(`^(?:${DUTY_VERB}|[a-z]+ (?:and|or) ${DUTY_VERB}) +\\S`, "i");
+/** Whether a term is a duty copied from the posting ("Ship and receive freight"), not a skill (#612). */
+export const copiedDuty = (term: string, posting: string): boolean => DUTY.test(term.trim()) && namesTerm(posting, term);
+
 /** Whether two spellings are one term: "Month-end close" and "month end close". */
-const sameTerm = (one: string, other: string) => namesTerm(one, other) && namesTerm(other, one);
+export const sameTerm = (one: string, other: string) => namesTerm(one, other) && namesTerm(other, one);
 
 /** Whether a skill is itself a `reworded` keyword a row shows. It carries no other skill and no work bullet. */
 export const rewordedSkill = (skill: string, rows: Row[], keywords: PostingKeyword[]): boolean =>
@@ -74,6 +80,7 @@ export const usableRows = (snapshot: EvidenceSnapshot) => {
   const routed = snapshot.applicationRouting?.selectedEvidenceIds;
   return snapshot.evidenceRows.filter((row) => row.eligibility === "eligible" && !row.evidenceId.startsWith("job:") && (!routed || routed.includes(row.evidenceId)));
 };
+export const postingText = (snapshot: EvidenceSnapshot) => snapshot.evidenceRows.find((row) => row.evidenceId === `job:${snapshot.jobId}:original-jd`)?.claim ?? "";
 export const baseText = (snapshot: EvidenceSnapshot) => [
   ...snapshot.canonicalResume?.originalSkillsLines ?? [],
   ...snapshot.canonicalResume?.employers.flatMap((employer) => employer.originalBullets) ?? [],
@@ -102,7 +109,7 @@ export function rewordedMatches(keywords: PostingKeyword[], snapshot: EvidenceSn
  * Checks page and in the evaluation; `notes` stay in the hidden evidence file.
  */
 export function checkKeywords(listed: Array<PostingKeyword | null>, snapshot: EvidenceSnapshot): { keywords: PostingKeyword[]; notes: string[]; forUser: string[] } {
-  const posting = snapshot.evidenceRows.find((row) => row.evidenceId === `job:${snapshot.jobId}:original-jd`)?.claim ?? "";
+  const posting = postingText(snapshot);
   const rows = usableRows(snapshot);
   const base = baseText(snapshot);
   const notes: string[] = [];
@@ -134,5 +141,5 @@ export function checkKeywords(listed: Array<PostingKeyword | null>, snapshot: Ev
  * never asked for (#464), nor what Agy matched to other words: the suggestion says the evidence shows it.
  */
 export const missingKeywords = (resumeMarkdown: string, keywords: PostingKeyword[]): string[] => keywords
-  .filter(({ status, term, inEvidence }) => status === "backed" && !namesTerm(resumeMarkdown, term) && !(inEvidence && abbreviates(term, inEvidence) && namesTerm(resumeMarkdown, inEvidence)))
+  .filter(({ status, term, inEvidence }) => status === "backed" && !copiedDuty(term, term) && !namesTerm(resumeMarkdown, term) && !(inEvidence && abbreviates(term, inEvidence) && namesTerm(resumeMarkdown, inEvidence)))
   .map((keyword) => keyword.term).slice(0, MAX_MISSING);

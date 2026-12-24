@@ -10,11 +10,10 @@ import type { OverviewLayout } from "../shared/overview";
 import { type JobAction } from "./job-actions";
 import { Section } from "./Section";
 import { useUiState } from "./ui-state";
-import { openRoundView } from "./InterviewView";
-import { activeInterviews, interviewIsPast, nextInterviewStep } from "../shared/interview-progress";
+import { openRoundView, useToday } from "./InterviewView";
+import { activeInterviews, dayWords, interviewIsPast, interviewJobs, interviewSteps, interviewsOpen, roundAction, roundDay, stepWhen, type InterviewStep } from "../shared/interview-progress";
 import { TrackerPill, displayJobName, messageOf, plural } from "./app-shared";
 import { AppPage, ViewSwitch } from "./Templates";
-import { isArchived } from "../shared/tracker";
 import type { MockReview } from "../shared/mock-review";
 import { reviewTrend, type TrendInput } from "../shared/review-trend";
 import { DropArea } from "./DropArea";
@@ -23,12 +22,11 @@ import { DropArea } from "./DropArea";
 export const INTERVIEWS_VIEW_KEY = "interviews:view";
 type InterviewsView = "active" | "past" | "better" | "learned";
 
-export function InterviewsHome({ jobs, allJobs, onSendPrompt, onOpen, onOpenFile, onOpenMock }: { jobs: JobFolderSummary[]; allJobs: JobFolderSummary[]; onSendPrompt: (action: Pick<JobAction, "prompt" | "label">) => void; onOpen: (jobId: string, roundId?: string) => void; onOpenFile: (path: string) => void; /** Mock Interview, where mock findings are approved. */ onOpenMock?: () => void }) {
+export function InterviewsHome({ allJobs, onSendPrompt, onOpen, onOpenFile, onOpenMock }: { allJobs: JobFolderSummary[]; onSendPrompt: (action: Pick<JobAction, "prompt" | "label">) => void; onOpen: (jobId: string, roundId?: string) => void; onOpenFile: (path: string) => void; /** Mock Interview, where mock findings are approved. */ onOpenMock?: () => void }) {
   // Current processes, past ones, Get better (U204), and recordings (#270). Kept for the session (#452); another page opens a
   // subtab by writing this key before it shows the page (the Agy page and the content notice open "learned").
   const [view, setView] = useUiState<InterviewsView>(INTERVIEWS_VIEW_KEY, "active");
-  // Current interviews without prep yet count too: they are processes with a first round to prepare.
-  const processJobs = useMemo(() => [...jobs, ...allJobs.filter((job) => !jobs.some((other) => other.id === job.id) && effectiveStatus(job) === "interviewing" && !isArchived(job))], [jobs, allJobs]);
+  const processJobs = useMemo(() => interviewJobs(allJobs), [allJobs]);
   const [mockScores, setMockScores] = useUiState<Record<string, number[]>>("interviews:mock-scores", {});
   useEffect(() => {
     if (!FEATURES.mockInterview) return;
@@ -47,35 +45,44 @@ export function InterviewsHome({ jobs, allJobs, onSendPrompt, onOpen, onOpenFile
       .then((entries) => { if (!cancelled) setOverviews(Object.fromEntries(entries)); });
     return () => { cancelled = true; };
   }, [processJobs]);
+  const today = useToday();
   const rows = processJobs.map((job) => {
-    const overview = overviews[job.id];
-    // The round that's actually next (after interviews the user recorded), else the one last opened.
-    const next = overview ? nextInterviewStep({ rounds: overview.rounds, knownProcess: overview.knownProcess, recorded: job.tracker?.interviews ?? [] }) : null;
-    const round = (next?.kind === "practice" ? overview?.rounds.find((candidate) => candidate.id === next.roundId) : null)
-      ?? overview?.rounds.find((candidate) => candidate.id === overview.currentRoundId) ?? overview?.rounds.at(-1) ?? null;
-    return { job, overview, round };
-  }).sort((a, b) => Number(interviewIsPast(a.job)) - Number(interviewIsPast(b.job)) || (a.round?.scheduledDate ?? "9999").localeCompare(b.round?.scheduledDate ?? "9999") || Date.parse(b.job.modifiedAt) - Date.parse(a.job.modifiedAt));
-  /** The one thing to do next for a process: prepare its first round, practice the round, or debrief it. */
-  const nextAction = (job: JobFolderSummary, round: (typeof rows)[number]["round"]) => {
-    if (!round) return { label: "Prepare first round", run: () => onSendPrompt({ prompt: `Prepare ${job.company ?? displayJobName(job.name)} ${job.title ?? ""} recruiter interview (job: ${job.id})`.replace(/\s+/g, " "), label: "Prepare recruiter interview" }) };
-    const open = (tab: "mock" | "debrief" | "prep" | "questions") => () => { openRoundView(job.id, tab); onOpen(job.id, round.id); };
-    if (round.status === "completed") return { label: "Debrief", run: open("debrief") };
-    if (FEATURES.mockInterview) return { label: "Mock interview", run: open("mock") };
-    return { label: "Open prep", run: open("questions") };
+    const steps = interviewSteps(overviews[job.id] ?? null, job.tracker?.interviews ?? [], interviewsOpen(job));
+    // The round that's next, after the interviews the user recorded; once none is left, the last one.
+    const step = steps.find((candidate) => candidate.state === "now") ?? steps.at(-1) ?? null;
+    return { job, steps, step, day: step && step.state !== "done" ? roundDay(step.date) : null };
+  }).sort((a, b) => Number(interviewIsPast(a.job)) - Number(interviewIsPast(b.job)) || (a.day ?? "9999").localeCompare(b.day ?? "9999") || Date.parse(b.job.modifiedAt) - Date.parse(a.job.modifiedAt));
+  /** The one thing to do next for a process, by the same rule as the round's own main button. */
+  const nextAction = (job: JobFolderSummary, step: InterviewStep | null) => {
+    if (!step) return null;
+    const open = (tab: "mock" | "debrief" | "questions") => () => { openRoundView(job.id, tab); onOpen(job.id, step.id); };
+    switch (roundAction(step, FEATURES.mockInterview, today)) {
+      case "prepare": return { label: `Prepare ${step.label.toLowerCase()}`, run: () => onSendPrompt({ prompt: `Prepare ${job.company ?? displayJobName(job.name)} ${job.title ?? ""} ${step.label.toLowerCase()} interview (job: ${job.id})`.replace(/\s+/g, " "), label: `Prepare ${step.label.toLowerCase()}` }) };
+      case "debrief": return { label: "Debrief", run: open("debrief") };
+      case "mock": return { label: "Mock interview", run: open("mock") };
+      case "live": return { label: "Open prep", run: open("questions") };
+      default: return null;
+    }
+  };
+  /** Under the round's name: its date, or the interview before it while it is still to prepare. */
+  const roundNote = (steps: InterviewStep[], step: InterviewStep) => {
+    const before = steps[steps.indexOf(step) - 1];
+    if (step.date || step.round?.status !== "planned" || before?.state !== "done") return stepWhen(step, today);
+    return `Not prepared. ${before.label} done${before.date ? ` ${dayWords(before.date, today)}` : ""}`;
   };
   const renderRows = (list: typeof rows) => <>
-    {list.length > 0 && <ul className="row-list process-list">{list.map(({ job, overview, round }) => {
+    {list.length > 0 && <ul className="row-list process-list">{list.map(({ job, steps, step }) => {
       const scores = mockScores[job.id] ?? [];
       const latest = scores.at(-1);
-      const action = nextAction(job, round);
+      const action = nextAction(job, step);
       return <li key={job.id} className={`list-row process-row ${interviewIsPast(job) ? "is-closed" : ""}`}>
-        <button className="process-main" onClick={() => onOpen(job.id, round?.id)}>
+        <button className="process-main" onClick={() => onOpen(job.id, step?.round ? step.id : undefined)}>
           <span className="process-title"><strong>{job.company ?? displayJobName(job.name)}</strong><span>{job.title ?? "Role not recorded"}</span></span>
-          <span className="process-round"><strong>{round?.label ?? "No rounds yet"}</strong><span>{round ? (round.scheduledDate ?? (round.status === "prep_ready" ? "Prep ready" : round.status.replace("_", " "))) : "Prepare the first one"}</span></span>
-          <span className="interview-row-steps" aria-label={`${overview?.rounds.length ?? 0} rounds`} title={`${plural(overview?.rounds.length ?? 0, "round")}: done, current, and still to come`}>{(overview?.rounds ?? []).map((candidate) => <i key={candidate.id} className={`is-${candidate.status} ${candidate.id === round?.id ? "is-current" : ""}`} />)}</span>
+          <span className="process-round">{step ? <><strong>{step.label}</strong><span>{roundNote(steps, step)}</span></> : <strong>No rounds yet</strong>}</span>
+          <span className="interview-row-steps" aria-label={plural(steps.length, "round")} title={steps.map((candidate) => `${candidate.label}: ${stepWhen(candidate, today)}`).join("\n")}>{steps.map((candidate) => <i key={candidate.id} className={`${candidate.state === "done" ? "is-completed" : candidate.round ? `is-${candidate.round.status}` : ""} ${candidate === step ? "is-current" : ""}`} />)}</span>
           {latest !== undefined && <span className="process-mock" title={`Mock scores, oldest first: ${scores.map((value) => value.toFixed(1)).join(", ")}`}><span className={`mock-score ${latest >= 4 ? "is-good" : latest >= 3 ? "is-mid" : "is-low"}`}>Mock {latest.toFixed(1)}</span>{scores.length > 1 && <span className="muted">{scores.slice(-4).map((value) => value.toFixed(1)).join(" → ")}</span>}</span>}
         </button>
-        {!interviewIsPast(job) && <button className="btn-quiet btn-small process-action" onClick={action.run}>{action.label}</button>}
+        {!interviewIsPast(job) && action && <button className="btn-quiet btn-small process-action" onClick={action.run}>{action.label}</button>}
       </li>;
     })}</ul>}
     {!list.length && <p className="doc-inline-empty">Nothing here.</p>}

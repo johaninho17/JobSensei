@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import { TRACKER_STATUSES, type JobQueue, type JobTrackerUpdate, type TrackerStatus, type JobFolderSummary } from "../shared/schemas";
 import { jobsToCsv } from "../shared/jobs-csv";
 import { STALE_DAYS, STATUS_GROUPS, TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, statusGroupLabel, statusGroupOf, liveApplicationCount, readyToSend, statusLabel, reachedInterview, staleApplications, isArchived, type StatusGroup } from "../shared/tracker";
-import { type Readiness } from "../shared/readiness";
+import { agySignedIn, type Readiness } from "../shared/readiness";
 import { CompanyStrip, JobFilters, SavedViews, storeJobViews, storedJobViews } from "./JobOrganize";
 import { AppPage, CompanyMark, GroupHead, PeekPanel, PeekSection, ViewSwitch } from "./Templates";
 import { GROUPINGS, NO_FACETS, countWithin, facetChips, settingsSortKey, groupJobs, matchesFacets, type Grouping, type JobFacets, type JobView } from "../shared/job-organize";
@@ -490,18 +490,24 @@ export function jobsHeadCount(jobs: JobFolderSummary[], shown: number): string {
 const SETUP_LINE_KEY = "sensei-setup-line-dismissed";
 /** One line on the Jobs page while setup isn't complete: what is missing, and a link to Setup. */
 export function SetupLine({ readiness, onOpen }: { readiness: Readiness | null; onOpen: () => void }) {
+  // Jobs can always be saved, so no line says they can't be added; what is missing only holds up the drafts (#597).
   // The "make your drafts better" line can be dismissed; it comes back when the missing steps change (U79). The
   // blocking line ("Finish setup") can't be dismissed.
   const [dismissed, setDismissed] = useState(() => { try { return readSaved(SETUP_LINE_KEY) ?? ""; } catch { return ""; } });
   if (!readiness) return null;
   const missing = readiness.items.filter((item) => item.level === "recommended" && item.state === "missing");
   const recommended = missing.length;
+  if (readiness.ready && !agySignedIn(readiness)) return <section className="setup-banner is-blocking" aria-labelledby="setup-banner-title">
+    <strong id="setup-banner-title">Sign in to Agy</strong>
+    <span>You can add jobs now. Agy writes the drafts once you sign in.</span>
+    <button className="btn-link" onClick={onOpen}>Open Setup</button>
+  </section>;
   if (readiness.ready && !recommended) return null;
   const signature = missing.map((item) => item.id).join(",");
   if (readiness.ready && dismissed === signature) return null;
   const dismiss = () => { setDismissed(signature); writeSaved(SETUP_LINE_KEY, signature); };
   return <section className={`setup-banner${readiness.ready ? "" : " is-blocking"}`} aria-labelledby="setup-banner-title">
-    <strong id="setup-banner-title">{readiness.ready ? "Make your drafts better" : "Finish setup before adding jobs"}</strong>
+    <strong id="setup-banner-title">{readiness.ready ? "Make your drafts better" : "Finish setup to get drafts"}</strong>
     <span>{readiness.ready ? `${plural(recommended, "recommended step")} left: ${readiness.items.filter((item) => item.level === "recommended" && item.state === "missing").map((item) => item.title.charAt(0).toLowerCase() + item.title.slice(1)).slice(0, 3).join("; ")}${recommended > 3 ? ", …" : ""}.` : readiness.blocker}</span>
     <button className="btn-link" onClick={onOpen}>Open Setup</button>
     {readiness.ready && <button className="setup-banner-close" aria-label="Hide this until the missing steps change" title="Hide" onClick={dismiss}>×</button>}

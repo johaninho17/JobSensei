@@ -2,7 +2,7 @@
 // posting's structure: requirements, pay, work setup, and the rest. Screens and checks call `postingRecordFor`
 // (memoized by content) or `readPostingRecord` (also saves `.sensei/posting.json`), never their own regexes.
 import { boardOf } from "../src/shared/boards";
-import { normalCompany, normalEmploymentType, normalLocation, normalPostedDate, normalTitle } from "../src/shared/posting-fields";
+import { normalCompany, normalEmploymentType, normalLocation, normalPostedDate, normalTitle, US_STATES } from "../src/shared/posting-fields";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -12,7 +12,7 @@ import { postingReading } from "../src/shared/posting-reading";
 import { POSTING_BOARDS, POSTING_EXPECTED_FIELDS, type PostingBlock, type PostingSection, type PostingSectionKind, POSTING_SCHEMA_VERSION, postingRecordSchema, type PostingPay, type PostingRecord, type PostingWorkSetup } from "../src/shared/posting";
 
 /** Bump when any parsing rule changes: saved records with an older version are rebuilt. */
-export const POSTING_PARSER_VERSION = 15;
+export const POSTING_PARSER_VERSION = 18;
 export const POSTING_RECORD_FILE = ".sensei/posting.json";
 
 type SectionKind = PostingSectionKind;
@@ -267,8 +267,48 @@ function payScore(line: string): number {
   return score;
 }
 
+const OTE_WORD = String.raw`(?:\bOTE\b|\bon[- ]target[- ]earnings\b)\)?`;
+const OTE_FIGURE = String.raw`(${AMOUNT}(?:\s*(?:[-–—]|to|and)\s*[$£€]?\s?\d[\d,]*(?:\.\d+)?\s*[kK]?)?)`;
+/** "OTE: $95,000" and "$120k OTE" (the amount right beside the word), then "On-target earnings for this role is $130K". */
+const OTE_PATTERNS = [
+  String.raw`${OTE_WORD}\s*(?:range|of|is|at|between|from|up to)?\s*[:\-–—]?\s*${OTE_FIGURE}`,
+  String.raw`${OTE_FIGURE}\s*(?:USD|GBP|EUR)?\s*${OTE_WORD}`,
+  String.raw`${OTE_WORD}[^$£€\d.;,/(]{0,30}${OTE_FIGURE}`,
+].map((source) => new RegExp(source, "gi"));
+/** An amount that is the variable part, not the base. */
+const VARIABLE = new RegExp(String.raw`${AMOUNT}\s*(?:in\s+|of\s+)?(?:commission|variable|bonus)\w*`, "gi");
+
+/**
+ * The posting's pay. Commission pay keeps the base as the pay (its min and max), with the on-target total named beside
+ * it: "… · OTE $130,000–$140,000". A posting stating only the total is labelled "OTE …" and has no base amounts (#611).
+ */
 export function parsePay(posting: string): PostingPay | null {
-  const originals = posting.split("\n").map((value) => clean(value.replace(BULLET, "$1"))).filter(Boolean);
+  const lines = posting.split("\n").map((value) => clean(value.replace(BULLET, "$1"))).filter(Boolean);
+  let ote: { figure: string; line: string } | null = null;
+  const rest = lines.map((value) => {
+    let left = withSigns(value);
+    let found = false;
+    for (const pattern of OTE_PATTERNS) {
+      left = left.replace(pattern, (whole, figure: string) => {
+        if ((amount(new RegExp(AMOUNT).exec(figure)![0]) ?? 0) < 1000) return whole;
+        found = true;
+        ote ??= { figure: figure.trim().replace(/[,.]+$/, "").replace(/\s*(?:[-–—]|\bto\b|\band\b)\s*/i, "–"), line: value };
+        return " ";
+      });
+    }
+    return found ? left.replace(VARIABLE, " ") : value;
+  });
+  if (!ote) return basePay(lines);
+  const total: { figure: string; line: string } = ote;
+  // Beside an OTE, only a line that speaks of pay gives the base, and the total repeated on a "Pay:" line is not one.
+  const base = basePay(rest.filter((value) => PAY_LABEL.test(value) || PAY_WORDS.test(value)));
+  const [low, high = low] = [...total.figure.matchAll(/\d[\d,]*(?:\.\d+)?\s*[kK]?/g)].map((match) => amount(match[0]));
+  const repeated = base && base.min === low && base.max === high;
+  return base && !repeated ? { ...base, text: `${base.text} · OTE ${total.figure}`, line: short(total.line) }
+    : { text: `OTE ${total.figure}`, min: null, max: null, currency: currencyOf(total.figure), period: "year", line: short(total.line) };
+}
+
+function basePay(originals: string[]): PostingPay | null {
   // The line most likely to state pay, never the first money in the posting ("scaled sales from $0 to $30M in ARR").
   // Read with currency codes as signs; the posting's own wording is what `line` keeps.
   let line: string | null = null;
@@ -366,9 +406,15 @@ export function seniorityOf(title: string | null, experience: string | null): Po
   return years >= 7 ? "senior" : years >= 2 ? "mid" : "junior";
 }
 
-const AUTHORIZATION = /\b(?:sponsor(?:ship)?|visa|work authori[sz]ation|authori[sz]ed to work|citizen(?:ship)?|security clearance|clearance|green card|permanent resident)\b/i;
+// "Sponsor" counts only as immigration sponsorship: a duty naming a sponsor (a project's or an investor) is not (#609).
+const AUTHORIZATION = /\b(?:visa|work authori[sz]ation|authori[sz]ation to work|authori[sz]ed to work|(?:without|employer) sponsorship|citizen(?:ship)?|security clearance|clearance|green card|permanent resident|(?:immigration|employment|work|no) sponsorship|sponsorship (?:is |will )?(?:not )?(?:be )?(?:available|offered|provided)|(?:offer|provide|require|need)s? (?:\w+ ){0,2}sponsorship|(?:not|cannot|can't|unable to|able to|can|will|do|does) (?:not )?sponsor(?!\w* (?:the|a|an|our|this) )(?:ship)?|sponsor(?:ship)? (?:for )?(?:work )?visas?)\b/i;
 const TRAVEL = /\btravel\b/i;
-const NOT_TOOLS = new Set(["US", "USA", "UK", "EU", "EEO", "OTE", "PTO", "HR", "CEO", "CTO", "CFO", "COO", "VP", "II", "III", "IV", "LLC", "INC", "NYC", "SF", "LA", "AM", "PM", "ID", "OK", "TBD", "FAQ", "MS", "BS", "BA", "MBA", "PHD", "GPA", "ADA", "B2B", "B2C", "KPI", "KPIs", "ROI", "AE", "SME", "SOP", "POC"]);
+const NOT_TOOLS = new Set(["US", "USA", "UK", "EU", "EEO", "OTE", "PTO", "HR", "CEO", "CTO", "CFO", "COO", "VP", "II", "III", "IV", "LLC", "INC", "NYC", "SF", "LA", "AM", "PM", "ID", "OK", "TBD", "FAQ", "MS", "BS", "BA", "MBA", "PHD", "GPA", "ADA", "B2B", "B2C", "KPI", "KPIs", "ROI", "AE", "SME", "SOP", "POC",
+  // Job titles, sales measures, and licences or certificates: none is a tool (#596).
+  "SDR", "BDR", "CSM", "ARR", "MRR", "ACV", "TCV", "CPA", "CFA", "MBA", "PMP", "RN", "LPN", "CNA", "BLS", "ACLS", "PALS", "CDL"]);
+/** A capitalized word right before one of these is part of a title or a programme name ("Float Pool", "Member Services Representative"). */
+const TITLE_END = /^(?:coordinator|representative|specialist|associate|assistant|manager|director|nurse|receptionist|pool|program|programme)s?$/i;
+const STATE_WORDS = new Set(Object.keys(US_STATES).flatMap((name) => name.toLowerCase().split(" ")));
 
 const TWO_LETTER_SKILLS = new Set(["AI", "ML", "UI", "UX", "QA", "CI", "CD", "BI", "AR", "VR", "R"]);
 /** Tool-shaped names (acronyms, CamelCase, letters with digits) in the rated requirements, with the IDs that name them. */
@@ -381,10 +427,12 @@ function toolsOf(requirements: PostingRecord["requirements"], company: string | 
     words.forEach((raw, index) => {
       const word = raw.replace(/^[^A-Za-z0-9.#]+|[^A-Za-z0-9+#]+$/g, "");
       // Two capital letters are mostly states, titles, or abbreviations (CA, AE, PR); keep the known skill ones.
-      if (word.length < 2 || NOT_TOOLS.has(word) || (/^[A-Z]{2}$/.test(word) && !TWO_LETTER_SKILLS.has(word))) return;
+      // "500K" is an amount.
+      if (word.length < 2 || NOT_TOOLS.has(word) || /^\d[\d,.]*[KMB]\+?$/i.test(word) || (/^[A-Z]{2}$/.test(word) && !TWO_LETTER_SKILLS.has(word))) return;
       const shaped = /^(?=[A-Z0-9]*[A-Z])[A-Z0-9]{2,}s?$/.test(word) || /[a-z][A-Z]/.test(word) || (/\d/.test(word) && /[A-Za-z]/.test(word) && !/^\d+\+?(?:years?|yrs?)$/i.test(word));
       const sentenceStart = index === 0 || /[.!?:]$/.test(words[index - 1] ?? "");
-      const named = !sentenceStart && /^[A-Z][a-z]+(?:\.js)?$/.test(word) && !COMMON_CAPITALIZED.has(word.toLowerCase()) && !/(?:tion|sion|ship|ment|ness|ity|ing|ist|ance|ence)$/.test(word) && !companyWords.has(word.toLowerCase());
+      const named = !sentenceStart && /^[A-Z][a-z]+(?:\.js)?$/.test(word) && !COMMON_CAPITALIZED.has(word.toLowerCase()) && !/(?:tion|sion|ship|ment|ness|ity|ing|ist|ance|ence)$/.test(word) && !companyWords.has(word.toLowerCase())
+        && !STATE_WORDS.has(word.toLowerCase()) && !(/^[A-Z]/.test(words[index + 1] ?? "") && TITLE_END.test((words[index + 1] ?? "").replace(/[^A-Za-z]+$/, "")));
       if (!shaped && !named) return;
       const name = /^[A-Z0-9]{2,}s$/.test(word) ? word.slice(0, -1) : word;
       if (NOT_TOOLS.has(name)) return;
@@ -406,7 +454,7 @@ const COMMON_CAPITALIZED = new Set(("customer customers success sales product en
   + "consultant consultants engagement associate associates consulting fluency skills communication communications client clients execution strategy strategic program project projects "
   + "process processes problem problems framework frameworks library libraries analyst analysts frontend backend fullstack specialist "
   + "generative technology technologies tools tooling systems system modern new series agentic risk legal email "
-  + "growth revenue leadership knowledge expertise certification certifications certified fundamentals advanced intermediate basic level tier").split(/\s+/));
+  + "float flex member members practice coordinator patient patients guest guests front desk clinic center centre night weekend unit nursing receptionist representative pool growth revenue leadership knowledge expertise certification certifications certified fundamentals advanced intermediate basic level tier").split(/\s+/));
 
 /** The board a posting link comes from (src/shared/boards.ts owns detection); other sites are "other". */
 function postingBoard(url: string | null): PostingRecord["board"] {

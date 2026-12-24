@@ -1,10 +1,11 @@
-import type { InterviewRoundKind, InterviewStage, JobFolderSummary } from "./schemas";
+import { localDay, parseDay } from "./dates";
+import type { InterviewEvent, InterviewOverview, InterviewRound, InterviewRoundKind, InterviewStage, JobFolderSummary } from "./schemas";
 import { effectiveStatus, isArchived } from "./tracker";
 
 /**
  * Where a job's interviews stand and what comes next, one owner for the job actions, the round stepper, and the
  * Interviews list. A round counts as done when its own status says so or when the user recorded that interview in the
- * tracker. The next step always comes after the furthest round done; rounds before it that were skipped (a process that
+ * tracker; one recorded interview finishes one round (`finishedRounds`). The next step always comes after the furthest round done; rounds before it that were skipped (a process that
  * started at the hiring manager) are never suggested.
  */
 
@@ -33,28 +34,48 @@ const DEFAULT_NEXT: Array<{ rank: number; stage: InterviewStage }> = [
   { rank: 4, stage: "final_panel" },
 ];
 
-type Round = { id: string; stage: InterviewStage; status: string };
+type Round = { id: string; stage: InterviewStage; status: string; scheduledDate?: string | null };
+type Recorded = { round: InterviewRoundKind; date?: string | null };
 type Step = { stage: InterviewStage; roundId?: string | null };
 
 const DONE_STATUSES = new Set(["completed", "debriefed"]);
 
-export function roundDone(round: Round, recorded: Array<{ round: InterviewRoundKind }>): boolean {
-  if (DONE_STATUSES.has(round.status)) return true;
-  const rank = STAGE_RANK[round.stage] ?? 0;
-  return rank > 0 && recorded.some((event) => RECORDED_RANK[event.round] === rank);
+/**
+ * The rounds that are done, each with the recorded interview that finished it (null when only its own status says so).
+ * A job can have two rounds of one stage, such as a coding challenge and a practical round, so each recorded interview
+ * goes to one round: the one on the same day, then one already finished, then the first listed. A round still to come
+ * takes none.
+ */
+export function finishedRounds<T extends Recorded>(rounds: Round[], recorded: T[], today = localDay()): Map<string, T | null> {
+  const done = new Map<string, T | null>(rounds.filter((round) => DONE_STATUSES.has(round.status)).map((round) => [round.id, null]));
+  const day = (value: string | null | undefined) => roundDay(value ?? null);
+  const sameDay = (round: Round, event: T) => Boolean(day(event.date)) && day(round.scheduledDate) === day(event.date);
+  // Interviews that match a round's day are placed first, so another one can't take that round.
+  const placed = new Set<T>();
+  const place = (event: T, fits: (round: Round) => boolean) => {
+    const open = rounds.filter((round) => STAGE_RANK[round.stage] > 0 && STAGE_RANK[round.stage] === RECORDED_RANK[event.round] && !done.get(round.id) && fits(round));
+    const round = open.find((candidate) => done.has(candidate.id)) ?? open[0];
+    if (round) { done.set(round.id, event); placed.add(event); }
+  };
+  for (const event of recorded) place(event, (round) => sameDay(round, event));
+  for (const event of recorded) if (!placed.has(event)) place(event, (round) => done.has(round.id) || (day(round.scheduledDate) ?? today) <= today);
+  return done;
 }
 
 export type NextInterviewStep =
   | { kind: "practice"; roundId: string; stage: InterviewStage }
-  | { kind: "prepare"; stage: InterviewStage }
+  /** `roundId` when the round is already listed (its date was entered) but has no prep yet. */
+  | { kind: "prepare"; stage: InterviewStage; roundId?: string }
   | { kind: "none" };
 
-export function nextInterviewStep(input: { rounds: Round[]; knownProcess: Step[]; recorded: Array<{ round: InterviewRoundKind }> }): NextInterviewStep {
+export function nextInterviewStep(input: { rounds: Round[]; knownProcess: Step[]; recorded: Recorded[] }): NextInterviewStep {
   const { rounds, knownProcess, recorded } = input;
-  const furthest = Math.max(0, ...rounds.filter((round) => roundDone(round, recorded)).map((round) => STAGE_RANK[round.stage] ?? 0), ...recorded.map((event) => RECORDED_RANK[event.round] ?? 0));
-  // A prepared round after the furthest one done: practice it.
-  const upcoming = rounds.filter((round) => !roundDone(round, recorded) && (STAGE_RANK[round.stage] ?? 0) > furthest)
+  const done = finishedRounds(rounds, recorded);
+  const furthest = Math.max(0, ...rounds.filter((round) => done.has(round.id)).map((round) => STAGE_RANK[round.stage] ?? 0), ...recorded.map((event) => RECORDED_RANK[event.round] ?? 0));
+  // A prepared round after the furthest one done, or a second one of that stage: practice it.
+  const upcoming = rounds.filter((round) => !done.has(round.id) && (STAGE_RANK[round.stage] ?? 0) >= Math.max(1, furthest))
     .sort((a, b) => (STAGE_RANK[a.stage] ?? 0) - (STAGE_RANK[b.stage] ?? 0))[0];
+  if (upcoming?.status === "planned") return { kind: "prepare", stage: upcoming.stage, roundId: upcoming.id };
   if (upcoming) return { kind: "practice", roundId: upcoming.id, stage: upcoming.stage };
   const prepared = new Set(rounds.map((round) => round.stage));
   // The posting's own process first, then the usual order; only stages after the furthest one done.
@@ -71,10 +92,126 @@ export function interviewIsPast(job: JobFolderSummary): boolean {
 }
 
 /**
- * The Interviews page's Current list; the sidebar's Interviews number counts exactly these (#7). A job is in it when it
- * has interview prep, or when its status is Interviewing and its first round is still to prepare, and it is not
- * rejected, withdrawn, or archived.
+ * The jobs on the Interviews page, Current and Past together: one with interview prep, one with an interview the user
+ * recorded (#590), or one that is Interviewing with its first round still to prepare.
+ */
+export function interviewJobs(jobs: JobFolderSummary[]): JobFolderSummary[] {
+  return jobs.filter((job) => Boolean(job.interviewRoundLabel || job.tracker?.interviews?.length) || interviewsOpen(job));
+}
+
+/**
+ * The Interviews page's Current list; the sidebar's Interviews number counts exactly these (#7): the jobs above that
+ * are not rejected or withdrawn and, without prep, not archived.
  */
 export function activeInterviews(jobs: JobFolderSummary[]): JobFolderSummary[] {
-  return jobs.filter((job) => !interviewIsPast(job) && (job.interviewRoundLabel ? true : effectiveStatus(job) === "interviewing" && !isArchived(job)));
+  return interviewJobs(jobs).filter((job) => !interviewIsPast(job) && Boolean(job.interviewRoundLabel || !isArchived(job)));
+}
+
+/** What a recorded interview is called on the interview pages and in "What happened?". */
+export const RECORDED_LABELS: Record<InterviewRoundKind, string> = { recruiter: "Recruiter", hiring_manager: "Hiring manager", practical: "Practical", final: "Final panel", other: "Other" };
+const RECORDED_STAGE: Record<InterviewRoundKind, InterviewStage> = { recruiter: "recruiter_screen", hiring_manager: "hiring_manager", practical: "practical_evaluation", final: "final_panel", other: "unknown" };
+
+/**
+ * The rounds the app prepares, by rank. A round listed before its prep exists gets the ID its prep will use
+ * (`INTERVIEW_STAGES` in electron/interview-context.ts; a test checks the two match), so preparing it keeps its date.
+ */
+export const PLANNED_ROUNDS: Record<number, { id: string; stage: InterviewStage; label: string }> = {
+  1: { id: "01-recruiter-screen", stage: "recruiter_screen", label: "Recruiter screen" },
+  2: { id: "02-hiring-manager", stage: "hiring_manager", label: "Hiring manager" },
+  3: { id: "03-practical-evaluation", stage: "practical_evaluation", label: "Practical evaluation" },
+  4: { id: "04-final-panel", stage: "final_panel", label: "Final panel" },
+};
+
+/**
+ * One interview in a job's process. `round` is its page: a prepared round, or the next one still to prepare. An
+ * interview the user recorded without prep has no page.
+ */
+export type InterviewStep = { id: string; label: string; stage: InterviewStage; state: "done" | "now" | "later"; date: string | null; round: InterviewRound | null };
+
+/**
+ * A job's interviews in order, the one source for the Interviews page, the job page, and the round page (#587): the
+ * rounds on disk, the interviews the user recorded in "What happened?", and, while `open`, the next round to prepare.
+ */
+export function interviewSteps(overview: Pick<InterviewOverview, "rounds" | "knownProcess"> | null, recorded: InterviewEvent[], open: boolean): InterviewStep[] {
+  const rounds = overview?.rounds ?? [];
+  const next = nextInterviewStep({ rounds, knownProcess: overview?.knownProcess ?? [], recorded });
+  const nowId = next.kind === "practice" ? next.roundId : next.kind === "prepare" ? next.roundId ?? null : null;
+  const finished = finishedRounds(rounds, recorded);
+  const left = recorded.filter((event) => ![...finished.values()].includes(event));
+  const steps: InterviewStep[] = rounds.map((round) => {
+    return { id: round.id, label: round.label, stage: round.stage, state: finished.has(round.id) ? "done" : round.id === nowId ? "now" : "later", date: finished.get(round.id)?.date ?? round.scheduledDate, round };
+  });
+  // Recorded without prep: before the first round of its stage still to do, or of a later one. "Other" says no stage, so
+  // it follows the last done.
+  left.forEach((event, index) => {
+    const rank = RECORDED_RANK[event.round];
+    const later = rank ? steps.findIndex((step) => (STAGE_RANK[step.stage] ?? 0) > rank || (STAGE_RANK[step.stage] === rank && step.state !== "done")) : steps.findIndex((step) => step.state !== "done");
+    steps.splice(later < 0 ? steps.length : later, 0, { id: `recorded-${index}`, label: event.round === "other" ? "Interview" : RECORDED_LABELS[event.round], stage: RECORDED_STAGE[event.round], state: "done", date: event.date, round: null });
+  });
+  if (open && next.kind === "prepare" && !nowId) {
+    const planned = PLANNED_ROUNDS[Math.min(4, STAGE_RANK[next.stage] ?? 0)];
+    // Prep covers four stages, so an executive round uses the final panel's, unless that interview is already done.
+    if (planned && !rounds.some((round) => round.id === planned.id) && !steps.some((step) => step.state === "done" && (STAGE_RANK[step.stage] ?? 0) >= STAGE_RANK[planned.stage])) steps.push({ ...planned, state: "now", date: null, round: plannedRound(planned) });
+  }
+  return steps;
+}
+
+function plannedRound(planned: { id: string; stage: InterviewStage; label: string }): InterviewRound {
+  return {
+    ...planned, sequence: Number(planned.id.slice(0, 2)), interviewer: null, format: null, assessmentMode: null, scheduledDate: null, status: "planned", legacy: false,
+    artifactPaths: { research: null, prep: null, questionBank: null, challengeBrief: null, practiceLabs: null, debriefAnalysis: null }, debriefSourcePaths: [], dashboardBrief: null,
+  };
+}
+
+/** True while a job can still have a next round. */
+export function interviewsOpen(job: JobFolderSummary): boolean {
+  return effectiveStatus(job) === "interviewing" && !isArchived(job);
+}
+
+/** The step a page opens on: the one asked for, the next one, the round last opened, or the last with a page. */
+export function openingStep(steps: InterviewStep[], requestedId?: string | null, currentRoundId?: string | null): InterviewStep | null {
+  const pages = steps.filter((step) => step.round);
+  return pages.find((step) => step.id === requestedId) ?? pages.find((step) => step.state === "now") ?? pages.find((step) => step.id === currentRoundId) ?? pages.at(-1) ?? null;
+}
+
+/** The day in a stored round date, or null when it is only words ("next week"). A timestamp gives the user's own day. */
+export function roundDay(value: string | null): string | null {
+  if (!value || !/^\d{4}-\d{2}-\d{2}/.test(value)) return null;
+  const date = parseDay(value);
+  return Number.isNaN(date.getTime()) ? null : localDay(date);
+}
+
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const dayNumber = (day: string) => { const date = parseDay(day); return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000; };
+
+/** "Tue Dec 29"; with the year once it is more than half a year away. Words Agy saved instead of a date stay as they are. */
+export function dayWords(value: string, today = localDay()): string {
+  const day = roundDay(value);
+  if (!day) return value;
+  const date = parseDay(day);
+  const far = Math.abs(dayNumber(day) - dayNumber(today)) > 182;
+  return `${DAYS[date.getDay()]} ${MONTHS[date.getMonth()]} ${date.getDate()}${far ? `, ${date.getFullYear()}` : ""}`;
+}
+
+/** The line under a step: when it was, when it is, or whether it is prepared. */
+export function stepWhen(step: InterviewStep, today = localDay()): string {
+  if (!step.date) return step.state === "done" ? (step.round?.status === "debriefed" ? "Debriefed" : "Done") : step.round?.status === "planned" ? "Not prepared" : "Prep ready";
+  const words = dayWords(step.date, today);
+  const day = roundDay(step.date);
+  if (step.state === "done" || !day) return words;
+  const away = dayNumber(day) - dayNumber(today);
+  return away === 0 ? "Today" : away === 1 ? `${words}, tomorrow` : away > 1 ? `${words}, in ${away} days` : words;
+}
+
+export type RoundAction = "prepare" | "mock" | "live" | "debrief" | "none";
+
+/** The one main thing to do on a round (#587): mock before the day or with no date, live mode on the day, then debrief. */
+export function roundAction(step: InterviewStep, mock: boolean, today = localDay()): RoundAction {
+  if (!step.round) return "none";
+  if (step.state === "done") return step.round.status === "debriefed" ? "none" : "debrief";
+  if (step.round.status === "planned") return "prepare";
+  const day = roundDay(step.date);
+  if (day && day < today) return "debrief";
+  return day === today || !mock ? "live" : "mock";
 }
