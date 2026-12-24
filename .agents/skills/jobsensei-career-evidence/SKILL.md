@@ -58,11 +58,7 @@ Use old cover letters only as voice, tone, and phrasing references. They are not
 
 Never turn exposure into ownership, collaboration into leadership, familiarity into expertise, or a broad domain reference into a specific achievement. Preserve source verbs such as "worked with," "participated," "contributed," and "supported" unless a stronger responsibility is directly documented. Ask for confirmation only when the missing fact changes the application materially; otherwise mark the gap and proceed conservatively.
 
-For ATS tailoring, classify each important JD term before drafting:
-
-- `supported`: eligible evidence substantively supports the same capability; exact wording may be used even when the source uses a truthful synonym.
-- `transferable`: evidence supports an adjacent capability but not the named tool, tier, domain, ownership, or outcome; preserve that distinction in public wording.
-- `unsupported`: no eligible evidence supports a candidate claim; retain it only as a gap or employer requirement.
+For ATS tailoring, the `Skills` line in the snapshot `instructions` owns which posting terms may be written.
 
 Never infer a named platform from a generic workflow or treat JD terminology as evidence. Evidence that supports API troubleshooting may support the truthful keywords `API`, `troubleshooting`, and `technical support`; it does not by itself support `Tier 3`, `JIRA`, `Salesforce`, `SLA ownership`, or a production-scale outcome.
 

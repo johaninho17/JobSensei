@@ -1,11 +1,13 @@
 import { denylistHits } from "../src/shared/denylist";
 import { basename } from "node:path";
 import { resumeSections } from "./resume-sections";
+import { baseText, namesTerm, rewordedSkill, singularNames, spelledOutIn, usableRows } from "./keyword-check";
 import {
   coverLetterAuditJsonSchema,
   resumeAuditJsonSchema,
   type CoverLetterAuditJson,
   type EvidenceSnapshot,
+  type PostingKeyword,
   type ResumeFootprint,
   type ResumeAuditJson,
   type ValidationIssueExplanation,
@@ -56,6 +58,8 @@ export interface MachineAuditValidationOptions {
   leanEvidenceMap?: boolean;
   /** When set, line-level claim failures are collected here instead of stopping at the first one. */
   claimFailures?: ClaimFailure[];
+  /** The posting's keywords Agy listed, checked (#574). */
+  keywords?: PostingKeyword[];
   /** The candidate's base cover letter (#383, #395): its sentences, copied unchanged, are their own approved wording. */
   baseLetter?: string[];
 }
@@ -292,7 +296,7 @@ function validateClaimMapping(mapping: ResumeAuditJson["claimMappings"][number],
     || skillSectionLines(options.publicMarkdown).some((line) => normalizeResumeText(line) === normalizeResumeText(mapping.publicText));
   if (artifactType === "resume" && isSkillsLine) {
     if (mapping.evidenceIds.length) validateMappedEvidence(mapping.evidenceIds, mapping.sourcePaths, options.snapshot, "candidate", mapping.publicText);
-    validateSkillTerms(mapping.publicText, mapping.evidenceIds, options.snapshot);
+    validateSkillTerms(mapping.publicText, mapping.evidenceIds, options.snapshot, options.keywords);
     return;
   }
   if (mapping.claimType === "non-factual") {
@@ -320,7 +324,8 @@ function validateClaimMapping(mapping: ResumeAuditJson["claimMappings"][number],
     validateSemanticSupport(mapping.publicText, mapping.evidenceIds, options.snapshot);
     return;
   }
-  validateNamedTermSupport(mapping.publicText, mapping.evidenceIds, options.snapshot, claimType);
+  if (artifactType === "resume") validateWorkTools(mapping.publicText, options.snapshot, options.keywords);
+  validateNamedTermSupport(mapping.publicText, mapping.evidenceIds, options.snapshot, claimType, options.keywords);
   validateMappedMetrics(mapping.publicText, mapping.evidenceIds, options.snapshot);
   validateOwnership(mapping.publicText, mapping.evidenceIds, options.snapshot);
   if (mapping.timeline === "current") validateCurrentEvidence(mapping.evidenceIds, options.snapshot, mapping.publicText);
@@ -469,7 +474,7 @@ const GENERIC_TERM_WORDS = new Set([
 ]);
 
 function termTokens(value: string): string[] {
-  return normalizeResumeText(value).split(/[^a-z0-9+#.-]+/)
+  return normalizeResumeText(singularNames(value)).split(/[^a-z0-9+#.-]+/)
     .map((token) => token.replace(/^[.-]+|[.-]+$/g, ""))
     .filter(Boolean)
     .map((token) => /(?:ss|sh|ch|x)es$/.test(token) ? token.slice(0, -2) : token.length > 3 && /[^su]s$/.test(token) && !/(?:ysis|asis|esis|osis|axis)$/.test(token) ? token.slice(0, -1) : token)
@@ -477,30 +482,37 @@ function termTokens(value: string): string[] {
 }
 
 /** What a line may name: its cited rows, the base resume (ledger T5), the candidate's employers, and the target company. */
-function groundingVocabulary(evidenceIds: string[], snapshot: EvidenceSnapshot): { text: string; tokens: Set<string> } {
+function groundingVocabulary(evidenceIds: string[], snapshot: EvidenceSnapshot, keywords: PostingKeyword[] = []): { text: string; tokens: Set<string> } {
   const rows = evidenceIds.flatMap((id) => snapshot.evidenceRows.filter((row) => row.evidenceId === id && row.evidenceId !== `job:${snapshot.jobId}:original-jd`));
   const jd = snapshot.evidenceRows.find((row) => row.evidenceId === `job:${snapshot.jobId}:original-jd`)?.claim ?? "";
   const company = /\*\*Company:\*\*\s*([^\n]+)/i.exec(jd)?.[1] ?? /^#\s+.+?\s+-\s+([^\n]+)/m.exec(jd)?.[1] ?? "";
   const text = [
     ...rows.map((row) => `${row.claim} ${row.scope} ${row.project} ${row.employer ?? ""}`),
+    ...spelledOutIn(rows, keywords),
     ...(snapshot.canonicalResume?.originalSkillsLines ?? []),
     ...(snapshot.canonicalResume?.employers.flatMap((employer) => [employer.name, ...employer.originalBullets]) ?? []),
     company,
   ].join(" \n ");
   const expanded = text.replace(/[-/]/g, " ");
-  return { text: ` ${normalizeResumeText(text)} `, tokens: new Set([...termTokens(text), ...termTokens(expanded)]) };
+  // A short name inside a product's name is shown by it: GitHub shows Git, PostgreSQL shows SQL.
+  const inNames = termTokens((text.match(/\w*[a-z][A-Z]\w*/g) ?? []).join(" ").replace(/([a-z])(?=[A-Z])/g, "$1 ")).filter((token) => token.length <= 3);
+  return { text: ` ${normalizeResumeText(text)} `, tokens: new Set([...termTokens(text), ...termTokens(expanded), ...inNames]) };
 }
 
 function termSupported(term: string, vocabulary: { text: string; tokens: Set<string> }): boolean {
   // "45M+" and "over 45M" say the same thing: a plus after a number is wording, not a different figure.
   if (/\d[A-Za-z]*\+$/.test(term)) return termSupported(term.slice(0, -1), vocabulary);
   const normalized = normalizeResumeText(term);
-  if (normalized && vocabulary.text.includes(normalized)) return true;
+  // A short term is matched as a word below: "AP" is not in "apply".
+  if (normalized.length > 3 && vocabulary.text.includes(normalized)) return true;
   const words = termTokens(term.replace(/[-/]/g, " ")).filter((token) => !GENERIC_TERM_WORDS.has(token));
   return words.every((word) => vocabulary.tokens.has(word));
 }
 
-/** Each skill as its spellings: "Google Agent Development Kit (ADK)" is supported by either form. */
+/**
+ * Each skill as its spellings: "Google Agent Development Kit (ADK)" is supported by either form. Only one word in
+ * brackets is a spelling: a longer name can be an employer's, which every row carries ("CCRN (Cedar Valley Hospital)").
+ */
 function skillTerms(line: string): string[][] {
   const body = stripMarkdown(line).replace(/^[^:]{1,60}:\s*/, "")
     .replace(/([^,;|(]+?)\s*\(([A-Z][A-Za-z0-9.+#-]*)\)/g, "$1 \u0000 $2")
@@ -533,28 +545,38 @@ function namedTerms(publicText: string, jobDescription: string): string[] {
   return [...terms];
 }
 
-/** Everything a skills line may name: eligible rows routed to this job, its cited rows, and the base resume. */
-function skillsVocabulary(evidenceIds: string[], snapshot: EvidenceSnapshot): { text: string; tokens: Set<string> } {
-  const routed = snapshot.applicationRouting?.selectedEvidenceIds;
-  const eligibleIds = snapshot.evidenceRows
-    .filter((row) => row.eligibility === "eligible" && (!routed || routed.includes(row.evidenceId)))
-    .map((row) => row.evidenceId);
-  return groundingVocabulary([...new Set([...evidenceIds, ...eligibleIds])], snapshot);
+/**
+ * Whether a skills line may name a skill, given as its spellings (ledger R15): an eligible row routed to this job, a
+ * cited row or the base resume names it, a row spells out the abbreviation Agy listed, or it is a `reworded` keyword (rewordedSkill). What it means is Agy's call:
+ * a keyword Agy marks not backed stays out, and so does an adjacent one the evidence never names.
+ */
+function skillSupport(evidenceIds: string[], snapshot: EvidenceSnapshot, keywords: PostingKeyword[]): (forms: string[]) => boolean {
+  const rows = usableRows(snapshot);
+  const base = baseText(snapshot);
+  const vocabulary = groundingVocabulary([...new Set([...evidenceIds, ...rows.map((row) => row.evidenceId)])], snapshot, keywords);
+  const ruledOut = (form: string) => keywords.some(({ term, status }) => {
+    if ((status !== "not_backed" && status !== "adjacent") || !namesTerm(form, term) || namesTerm(base, term)) return false;
+    const same = namesTerm(term, form);
+    // A longer skill that holds the keyword stays when a row names it in full.
+    return (status === "not_backed" && same) || ((status === "not_backed" || same) && !rows.some((row) => namesTerm(row.claim, form)));
+  });
+  // Either spelling carries a skill, unless one is ruled out: "Docker (Kubernetes)" can't bring Kubernetes in.
+  return (forms) => !forms.some(ruledOut) && forms.some((form) => termSupported(form, vocabulary) || rewordedSkill(form, rows, keywords));
 }
 
 /**
  * Drops each skills term no evidence supports (the same check as `validateSkillTerms`), keeping the
  * label and the order. Returns the line ("" when nothing supported is left) and what was removed.
  */
-export function pruneUnsupportedSkills(line: string, evidenceIds: string[], snapshot: EvidenceSnapshot): { text: string; removed: string[] } {
-  const vocabulary = skillsVocabulary(evidenceIds, snapshot);
+export function pruneUnsupportedSkills(line: string, evidenceIds: string[], snapshot: EvidenceSnapshot, keywords: PostingKeyword[] = []): { text: string; removed: string[] } {
+  const supports = skillSupport(evidenceIds, snapshot, keywords);
   const label = /^\s*(?:\*\*[^*]+:\*\*|\*\*[^*]+\*\*:|[^:*]{1,60}:)\s*/.exec(line)?.[0] ?? "";
   const body = line.slice(label.length).trim();
   const period = body.endsWith(".");
   const segments = body.replace(/\.$/, "").split(/,\s*(?![^()]*\))/).map((segment) => segment.trim()).filter(Boolean);
   const removed: string[] = [];
   const kept = segments.filter((segment) => {
-    const supported = skillTerms(`x: ${segment}`).every((forms) => forms.some((form) => termSupported(form, vocabulary)));
+    const supported = skillTerms(`x: ${segment}`).every(supports);
     if (!supported) removed.push(segment);
     return supported;
   });
@@ -563,15 +585,24 @@ export function pruneUnsupportedSkills(line: string, evidenceIds: string[], snap
 }
 
 /**
- * A skills line sums up the whole career, so each term must appear in an eligible row routed
- * to this job (or the base resume), not only in the rows the line happens to cite.
+ * A skills line sums up the whole career, so each term may come from any eligible row or the base
+ * resume, not only from the rows the line happens to cite (skillSupport owns what counts).
  */
-function validateSkillTerms(publicText: string, evidenceIds: string[], snapshot: EvidenceSnapshot): void {
-  const vocabulary = skillsVocabulary(evidenceIds, snapshot);
-  const missing = skillTerms(publicText).filter((forms) => !forms.some((form) => termSupported(form, vocabulary))).map((forms) => forms.join(" / "));
+function validateSkillTerms(publicText: string, evidenceIds: string[], snapshot: EvidenceSnapshot, keywords: PostingKeyword[] = []): void {
+  const supports = skillSupport(evidenceIds, snapshot, keywords);
+  const missing = skillTerms(publicText).filter((forms) => !supports(forms)).map((forms) => forms.join(" / "));
   if (missing.length) {
     throw new ClaimValidationError(`Skills not found in any eligible evidence row or the base resume: ${missing.join(", ")}.`, claimExplanation(publicText, "skills", evidenceIds, snapshot));
   }
+}
+
+/** A work bullet may not name a keyword Agy itself lists as only studied, only close, shown in other words, or not backed (#574). */
+export function validateWorkTools(publicText: string, snapshot: EvidenceSnapshot, keywords: PostingKeyword[] = []): void {
+  const base = baseText(snapshot);
+  const wrong = keywords.find((keyword) => keyword.status !== "backed" && namesTerm(publicText, keyword.term) && !namesTerm(base, keyword.term));
+  if (!wrong) return;
+  const why = { studied: "only studied", adjacent: "only close to the evidence", reworded: "shown only in other words", not_backed: "not backed by the evidence" }[wrong.status as "studied" | "adjacent" | "reworded" | "not_backed"];
+  throw new ClaimValidationError(`Names terms Agy itself marked as ${why}: ${wrong.term}.`, claimExplanation(publicText, "candidate", [], snapshot));
 }
 
 /**
@@ -579,8 +610,8 @@ function validateSkillTerms(publicText: string, evidenceIds: string[], snapshot:
  * organization they lack. Metrics and ownership have their own checks.
  */
 /** Throws when a line names terms its cited rows don't mention (also used for application answers). */
-export function validateNamedTermSupport(publicText: string, evidenceIds: string[], snapshot: EvidenceSnapshot, claimType: string): void {
-  const vocabulary = groundingVocabulary(evidenceIds, snapshot);
+export function validateNamedTermSupport(publicText: string, evidenceIds: string[], snapshot: EvidenceSnapshot, claimType: string, keywords: PostingKeyword[] = []): void {
+  const vocabulary = groundingVocabulary(evidenceIds, snapshot, keywords);
   const jobDescription = snapshot.evidenceRows.find((row) => row.evidenceId === `job:${snapshot.jobId}:original-jd`)?.claim ?? "";
   const missing = namedTerms(publicText, jobDescription).filter((term) => !termSupported(term, vocabulary));
   if (missing.length) {

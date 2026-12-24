@@ -17,7 +17,10 @@ type EvaluationAuditInput = {
 
 function issueLines(issues: ApplicationValidationReport["issues"]): string[] {
   if (!issues.length) return ["- No review findings."];
+  const matched = issues.filter((candidate) => candidate.code === "RESUME_KEYWORD_REWORDED");
   return issues.flatMap((candidate) => {
+    // The same reason for every matched skill: said once, then one line each (#574).
+    if (matched.includes(candidate)) return candidate === matched[0] ? [`- **Warning:** ${candidate.message}`, ...matched.map((match) => `  - ${match.explanation?.sentence}`)] : [];
     const lines = [`- **${candidate.severity === "error" ? "Needs review" : "Warning"}:** ${candidate.message}`];
     if (!candidate.explanation) return lines;
     lines.push(`  - **Sentence:** ${candidate.explanation.sentence ?? "Unavailable"}`);
@@ -76,6 +79,8 @@ export function mergeEvaluationAudit(evaluationMarkdown: string, input: Evaluati
     "### Resume Findings",
     ...issueLines(resumeIssues),
     "",
+    ...(input.report.keywordNotes.length ? ["### The Posting's Keywords", ...input.report.keywordNotes.map((line) => `- ${line}`), ""] : []),
+    ...(input.report.putBack.length ? ["### Put Back by the App", ...input.report.putBack.map((line) => `- ${line}`), ""] : []),
     ...(input.evidence.coverLetter ? [
       "## Cover Letter Audit",
       "- **Artifact:** `cover_letter.md`",

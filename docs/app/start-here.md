@@ -32,7 +32,7 @@ JobSensei Recruiter Edition tailors resumes for your candidates from their own f
 - **The brief** (Profile → Overview → Brief): target roles, places, work setup, pay floor, companies to skip, a weekly goal, and whether they approve each job first. Postings use it to suggest who a job fits.
 - **Application facts** (Profile → Overview): email, phone, work authorization, pay expectation, start date. Shown on each job with Copy buttons while you fill the form; never sent to Agy.
 - **Your defaults and instructions** (Settings): resume summary, PDF size, and instructions for Agy for every candidate. A candidate's own choices and instructions go in Profile → Settings.
-- **How Agy drafts** (Settings → Agy): how far wording may reach, how much partial matches count, the fit needed to apply, how many lines are reworked, and the model each task uses. One setting for every candidate.
+- **How Agy drafts** (Settings → Agy): how far wording may reach, how much partial matches count, the fit needed to apply, the most lines that may be reworked, and the model each task uses. One setting for every candidate.
 - **Resumes only.** The Recruiter Edition writes no cover letters: you send the client the resume and your own note.
 <!-- /feature -->
 <!-- feature:interviews -->

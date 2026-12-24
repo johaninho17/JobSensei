@@ -199,7 +199,8 @@ describe("one plain bullet instruction (speed, 2026-11-11)", () => {
     expect(Object.keys(plan)).not.toContain("targetTailoredBulletMin");
     expect(Object.keys(plan)).not.toContain("targetCareerAnchorBullets");
     const line = bulletPlanLine(plan);
-    expect(line).toContain("Northstar Labs has 5 base bullets: rewrite 3–4 of them");
+    expect(line).toContain("Northstar Labs has 5 base bullets. Rewriting is the exception. Rewrite a bullet (as text) only when it shows a requirement or keyword");
+    expect(line).toContain("At most 4; this is a limit, not a target");
     expect(line).toContain("you may add 1 new supported bullet (6 at most, not required)");
     expect(plan.employerTargets[0]).toMatchObject({ maxBullets: 6 });
     expect(line).toContain("Acme Corp: leave out of the bundle");

@@ -956,6 +956,7 @@ function fileTypeLabel(file: FileTreeNode): string {
 
 
 /** Plain titles for the checker's codes (U137): one group per kind, so nobody reads codes or the same line twice. */
+const MATCHED_SKILLS = "Skills Agy matched in other words";
 const ISSUE_KINDS: Array<[RegExp, string]> = [
   [/GROUNDING|BEYOND_EVIDENCE|PAST_FRAMING/, "Lines your evidence doesn't clearly back"],
   [/PLAN_MISMATCH|DENSITY/, "Resume length differs from the plan"],
@@ -969,6 +970,8 @@ const ISSUE_KINDS: Array<[RegExp, string]> = [
   [/RUN_|SNAPSHOT_MISSING|INPUT_MISSING|JOB_ID_MISSING|EVIDENCE_MAP_MISMATCH/, "This draft's records are out of step. Draft it again"],
   // The evidence map is missing: the drafts stay reviewable, their lines just weren't machine-checked.
   [/EVIDENCE_MAP_INCOMPLETE/, "Lines weren't checked against your evidence"],
+  [/KEYWORD_REWORDED/, MATCHED_SKILLS],
+  [/KEYWORDS_MISSING/, "Keywords the resume leaves out"],
   [/STALE|MISSING/, "Missing or out-of-date document"],
 ];
 export const issueKind = (code: string) => ISSUE_KINDS.find(([pattern]) => pattern.test(code))?.[1] ?? code.toLowerCase().replace(/_/g, " ").replace(/^\w/, (letter) => letter.toUpperCase());
@@ -995,8 +998,22 @@ export function staleCopy(changed: string[]): string {
   return `${list} changed after this draft was written. Draft it again to use ${names.length === 1 ? "it" : "them"}.`;
 }
 
+const matchedSkills = (issues: ApplicationValidationReport["issues"]) => issues.filter((issue) => issueKind(issue.code) === MATCHED_SKILLS);
+
+/** A passed check's line. A skill that rests on Agy's reading alone is named first, so nobody sends it unseen (#574). */
+export function validatedCopy(issues: ApplicationValidationReport["issues"]): string {
+  const count = matchedSkills(issues).length;
+  return count ? `Checked. Before you send it, look at the ${plural(count, "skill")} Agy matched in other words, below.` : "Checked and ready to send.";
+}
+
+/** What became of the posting's keywords: ones not counted, and skills taken off the resume (#574). */
+export function KeywordNotes({ notes }: { notes: string[] }) {
+  if (!notes.length) return null;
+  return <section className="keyword-notes" aria-label="The posting's keywords"><h3 className="check-band">The posting's keywords</h3><ul>{notes.map((note) => <li key={note}>{note}</li>)}</ul></section>;
+}
+
 /** The check's findings under the chip's own words (U207): "N to fix" (errors), then "N to check" (warnings). */
-function CheckIssues({ issues }: { issues: ApplicationValidationReport["issues"] }) {
+export function CheckIssues({ issues }: { issues: ApplicationValidationReport["issues"] }) {
   const errors = issues.filter((issue) => issue.severity === "error");
   const warnings = issues.filter((issue) => issue.severity !== "error");
   return <div className="check-issues" aria-label="Findings from the last check">
@@ -1007,12 +1024,13 @@ function CheckIssues({ issues }: { issues: ApplicationValidationReport["issues"]
 
 function CheckGroups({ issues }: { issues: ApplicationValidationReport["issues"] }) {
   const groups = new Map<string, ApplicationValidationReport["issues"]>();
-  for (const issue of issues) groups.set(issueKind(issue.code), [...(groups.get(issueKind(issue.code)) ?? []), issue]);
+  // Matched skills come first and open: the user decides on each one (#574).
+  for (const issue of [...matchedSkills(issues), ...issues.filter((item) => !matchedSkills(issues).includes(item))]) groups.set(issueKind(issue.code), [...(groups.get(issueKind(issue.code)) ?? []), issue]);
   return <>
     {[...groups.entries()].map(([title, items]) => {
       const error = items.some((item) => item.severity === "error");
       const where = [...new Set(items.map((item) => issueWhere(item.artifact)).filter(Boolean))].join(" · ");
-      return <details key={title} className={`check-group ${error ? "is-error" : "is-warning"}`}>
+      return <details key={title} className={`check-group ${error ? "is-error" : "is-warning"}${title === MATCHED_SKILLS ? " is-matched" : ""}`} open={title === MATCHED_SKILLS}>
         <summary title={[...new Set(items.map((item) => item.code))].join(", ")}><span className="check-dot" aria-hidden="true" /><span className="check-title">{title}</span>{where && <span className="check-where">{where}</span>}<span className="check-count tabular">{items.length}</span></summary>
         <ul>{[...reasons(items).entries()].map(([message, lines]) => <li key={message}>
           <span className="check-reason">{message}</span>
@@ -1071,7 +1089,7 @@ function ApplicationHealth({ job, files, status, loading, onStatus, onDraft, onR
     snapshot_ready: "Evidence gathered. Drafts are not written yet.",
     matched: "Evaluated. Drafts are not written yet.",
     drafted: "Drafted. Run a check before you send it.",
-    validated: "Checked and ready to send.",
+    validated: validatedCopy(issues),
     stale: staleCopy(status.changedSources ?? []),
     invalid: "The last check found problems to fix.",
   };
@@ -1094,6 +1112,7 @@ function ApplicationHealth({ job, files, status, loading, onStatus, onDraft, onR
     {/* When Draft is the primary button it is the next step, so no second "Next" line (U207). */}
     {!onDraft && <p className="app-check-next"><strong>Next:</strong> {recommendedAction}.</p>}
     {issues.length > 0 && job.hasApplicationMaterials && <CheckIssues issues={issues} />}
+    {job.hasApplicationMaterials && <KeywordNotes notes={(lastReport ?? status.validation)?.keywordNotes ?? []} />}
     {/* Fit, strengths, and gaps live in Overview and Evaluation; Checks lists document checks only (#28). */}
     {(lastReport?.ats?.missingFields.length ?? 0) > 0 && <p className="app-check-message">ATS fields to review: {lastReport?.ats?.missingFields.join(", ")}</p>}
     <details className="app-check-details"><summary>Technical details</summary>

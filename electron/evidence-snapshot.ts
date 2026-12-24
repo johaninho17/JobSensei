@@ -1,5 +1,4 @@
 import { runModelFromEnv } from "../src/shared/agy-models";
-import { skillsToAdd } from "./skills-inventory";
 import { LETTER_STYLE_LABELS, letterStyleSetup } from "../src/shared/letter-styles";
 import { agencyName, isUnnamedClient, UNNAMED_CLIENT } from "../src/shared/posting-company";
 import { readTextFile, writeCompressedJsonAtomic } from "./persistence";
@@ -404,24 +403,68 @@ export function buildApplicationRouting(
   });
 }
 
+const ROWS_FOR_WORDS = 8;
+const askedIn = (posting: ReturnType<typeof postingRecordFor>) => [...posting.requiredItems, ...posting.responsibilities, ...posting.preferred].join(" ");
+const plainWords = (value: string) => new Set((value.toLowerCase().match(/[a-z0-9][a-z0-9+#.-]*[a-z0-9+#]/g) ?? []).filter((word) => word.length > 2).map((word) => word.replace(/s$/, "")));
 /**
- * The one bullet instruction Agy gets (owner of this rule, decisions R1 and R3): per role, how many bullets to rewrite
- * and keep, in plain words, from resumePlan.employerTargets. Replaces several targets that contradicted each other.
+ * The few rows that add the most of the posting's words the job's rows don't show yet, rare words first (#574). It names
+ * no keyword: it only decides which evidence Agy reads.
+ */
+export function rowsForPosting(posting: string, rows: Pick<EvidenceSnapshotRow, "evidenceId" | "claim">[], shown: string[]): string[] {
+  const asked = plainWords(posting);
+  const have = plainWords(shown.join(" "));
+  const pool = rows.map((row) => ({ id: row.evidenceId, words: [...plainWords(row.claim)].filter((word) => asked.has(word)) }));
+  const count = new Map<string, number>();
+  for (const word of pool.flatMap((row) => row.words)) count.set(word, (count.get(word) ?? 0) + 1);
+  const picked: string[] = [];
+  while (picked.length < ROWS_FOR_WORDS) {
+    const adds = (row: (typeof pool)[number]) => row.words.reduce((sum, word) => have.has(word) ? sum : sum + 1 / count.get(word)!, 0);
+    const best = pool.reduce<{ row: (typeof pool)[number]; adds: number } | null>((top, row) => adds(row) > (top?.adds ?? 0) ? { row, adds: adds(row) } : top, null);
+    if (!best) break;
+    picked.push(best.row.id);
+    best.row.words.forEach((word) => have.add(word));
+  }
+  return picked;
+}
+
+/** How Agy lists the posting's keywords and picks the skills (owner of this rule, decision R15). */
+export const SKILLS_INSTRUCTION = "Skills (owner of this rule): first list the posting's keywords in the bundle's `keywords`, most wanted first: the tools, skills and kinds of work it asks for, and every licence and certification it names, held or not, in the posting's own words, whatever the field. Judge what the rows mean, scope notes included, and mark each one `backed` (a row says the candidate did, used or holds it), `reworded` (a row shows the candidate did this kind of work in other words, with the row's whole sentence copied exactly as `inEvidence`; for the skills line only; never a licence, certification, product or named method), `studied` (a course, self-study or a home lab, not work), `adjacent` (only close to what a row describes) or `not_backed` (nothing shows it, or a row says it was not used or was someone else's; also a licence or exam not passed yet, failed or expired). Cite the rows for the first four. `backed` and `studied` need a cited row or the base resume to name the keyword; when a row only spells out an abbreviation (accounts payable for AP), give its words as `inEvidence`. Then write the resume from that list: pick the skills this job needs from all of the candidate's evidence, in the posting's own words for every `backed`, `studied` or `reworded` keyword, and cite the rows that show them on the line. Never write an `adjacent` or `not_backed` one. A `studied` one may stand in the skills, never in a work bullet. When the evidence uses another name for the same thing, write both: `EHR (Epic)`. Keep the base categories (editableSkillCategories) and each line about as long as the base's: a base skill this job doesn't need may make room for one it does. Copy a line unchanged when no skill in it changes; a new order alone is put back. Never pile up keywords: every skill must be one the candidate can talk about in an interview, and leaving one out is fine. The resume keeps the base resume's page count.";
+
+/**
+ * The one bullet instruction Agy gets (owner of this rule, decisions R3 and R15): per role, when a bullet is rewritten
+ * and how many may be, in plain words, from resumePlan.employerTargets.
  */
 export function bulletPlanLine(plan: NonNullable<ApplicationContext["resumePlan"]>): string {
   const [current, ...earlier] = plan.employerTargets;
   if (!current) return "Bullets: keep every base-resume bullet as written.";
-  const base = current.baseBullets ?? current.maxBullets;
-  const extra = Math.max(0, current.maxBullets - base);
-  const rewrite = current.rewriteUpTo ?? Math.min(4, base);
-  // The user's "Resume lines reworked" setting sets rewriteUpTo (Agy → Behavior, #38); 4 reads as today's "3–4".
-  const howMany = rewrite === 0 ? null : rewrite === 4 ? "3–4" : `up to ${rewrite}`;
-  if (!howMany) return [`Bullets (owner of this rule): keep every ${current.employer} bullet as written ({"baseline": N}); tailor the skills lines only.`, ...(earlier.length ? [`${earlier.map((target) => target.employer).join(", ")}: leave out of the bundle; the app keeps them exactly as in the base resume.`] : [])].join(" ");
-  const parts = [`Bullets (owner of this rule): ${current.employer} has ${base} base bullets: rewrite ${howMany} of them for this job (as text) and keep the rest as {"baseline": N}${extra ? `; you may add ${extra} new supported bullet${extra === 1 ? "" : "s"} (${current.maxBullets} at most, not required)` : ""}.`];
-  if (earlier.length) parts.push(`${earlier.map((target) => target.employer).join(", ")}: leave out of the bundle; the app keeps them exactly as in the base resume.`);
-  parts.push("A role never ends with fewer bullets than its base; replace a weaker bullet instead of dropping it.");
-  return parts.join(" ");
+  type Target = (typeof plan.employerTargets)[number];
+  const baseOf = (target: Target) => target.baseBullets ?? target.maxBullets;
+  const extraOf = (target: Target) => {
+    const extra = Math.max(0, target.maxBullets - baseOf(target));
+    return extra ? `; you may add ${extra} new supported bullet${extra === 1 ? "" : "s"} (${target.maxBullets} at most, not required)` : "";
+  };
+  // The user's "Resume lines reworked" setting is the most for the whole resume (Agy → Behavior, #38, #574), never a target.
+  const open = earlier.filter((target) => (target.rewriteUpTo ?? 0) > 0);
+  const closed = earlier.filter((target) => !open.includes(target));
+  const most = Math.max(current.rewriteUpTo ?? Math.min(4, baseOf(current)), ...open.map((target) => target.rewriteUpTo ?? 0));
+  const names = (targets: Target[]) => targets.map((target) => target.employer).join(", ");
+  if (most === 0) {
+    return [
+      `Bullets (owner of this rule): keep every ${current.employer} bullet as written ({"baseline": N}); tailor the skills lines only.`,
+      ...(earlier.length ? [`${names(earlier)}: leave out of the bundle; the app keeps them exactly as in the base resume.`] : []),
+    ].join(" ");
+  }
+  return [
+    `Bullets (owner of this rule): ${current.employer} has ${baseOf(current)} base bullets. Rewriting is the exception. Rewrite a bullet (as text) only when it shows a requirement or keyword of this job that the base resume misses and the evidence shows. A rewrite keeps everything its base bullet says and adds only what rows about the same work show; never join separate work in one bullet. At most ${most}${open.length ? " across all roles" : ""}; this is a limit, not a target, and no rewrites is a good result. With only a base resume, the base resume rule decides which bullets to reword. Keep the rest as {"baseline": N}${extraOf(current)}.`,
+    "A role never ends with fewer bullets than its base.",
+    ...open.map((target) => `${target.employer} (earlier role, ${baseOf(target)} base bullets): the candidate has evidence for it beyond the base resume, so the same rule applies when that evidence shows something this job asks for. Every changed bullet cites that role's own rows and stays in the past; list all its bullets, or leave the role out when nothing in it changes${extraOf(target)}.`),
+    ...(closed.length ? [`${names(closed)}: leave out of the bundle; the app keeps them exactly as in the base resume.`] : []),
+  ].join(" ");
 }
+
+/** Evidence for a role that adds to what the base resume says about it. */
+const isOwnEvidence = (row: EvidenceSnapshotRow, employer: string) => row.eligibility === "eligible"
+  && !row.evidenceId.startsWith(BASE_ROW_PREFIX) && Boolean(row.employer) && normalizedName(row.employer!) === normalizedName(employer);
 
 export function buildResumePlan(
   rows: EvidenceSnapshotRow[],
@@ -432,7 +475,7 @@ export function buildResumePlan(
 ): NonNullable<ApplicationContext["resumePlan"]> {
   // Ledger R3: the base resume sets the length. Each role keeps its own number of bullets; a role may gain one bullet
   // when more routed evidence exists than it has bullets (at most two roles, most recent first), and PDF export keeps
-  // the base's page count. Never fewer bullets than the base, so useful lines are replaced, not dropped.
+  // the base's page count. Never fewer bullets than the base.
   const baselineTotal = canonicalResume.employers.reduce((sum, employer) => sum + employer.originalBulletCount, 0);
   const routedCounts = new Map<string, number>();
   for (const row of rows) {
@@ -444,9 +487,9 @@ export function buildResumePlan(
     employer: employer.name,
     baseBullets: employer.originalBulletCount,
     maxBullets: employer.originalBulletCount,
-    // The current role is where tailoring happens (default 3-4 bullets, decision R1; the user's setting, #38);
-    // earlier roles keep their lines.
-    rewriteUpTo: index === 0 ? Math.min(linesReworked, employer.originalBulletCount) : 0,
+    // At most 4 bullets by default (the user's setting, #38). An earlier role opens only when the candidate has
+    // evidence for it beyond the base resume (#574); otherwise it keeps its lines.
+    rewriteUpTo: index === 0 || rows.some((row) => isOwnEvidence(row, employer.name)) ? Math.min(linesReworked, employer.originalBulletCount) : 0,
   }));
   let added = 0;
   for (const target of targets) {
@@ -981,11 +1024,13 @@ export async function createEvidenceSnapshot(workspacePath: string, jobId: strin
   // The capability map (#352): saved when the rows change; each requirement's closest rows are always routed.
   await saveCapabilityMap(workspace, citableRows);
   const postingRecord = postingRecordFor(jobDescriptionText);
-  // Skills the posting names that the candidate's evidence supports are routed too, so the draft can add them (#454).
-  const skillRows = skillsToAdd(postingRecord, citableRows, canonicalResult.canonicalResume?.originalSkillsLines ?? []).flatMap((skill) => skill.evidenceIds);
+  const requirementRows = postingRecord.requirements.flatMap((requirement) => closestEvidence(requirement.text, citableRows));
+  // Rows with the posting's words those and the base resume lack (#574), so Agy can back the keywords it finds.
+  const shown = [...canonicalResult.canonicalResume?.originalSkillsLines ?? [], ...canonicalRoles.flatMap((role) => role.originalBullets), ...citableRows.filter((row) => requirementRows.includes(row.evidenceId)).map((row) => row.claim)];
+  const wordRows = rowsForPosting(askedIn(postingRecord), citableRows, shown);
   // The letter's story is routed too (#466), so the letter can cite it.
   const storyRows = (await letterStoryFor(workspace, candidateProfile, normalizedRows, jobDescriptionText))?.evidenceIds ?? [];
-  const mustHaveEvidenceIds = [...new Set([...postingRecord.requirements.flatMap((requirement) => closestEvidence(requirement.text, citableRows)), ...skillRows, ...storyRows])];
+  const mustHaveEvidenceIds = [...new Set([...requirementRows, ...wordRows, ...storyRows])];
   const applicationRouting = buildApplicationRouting(normalizedRows, jobDescriptionText, mustHaveEvidenceIds, canonicalEmployers);
   // Whether this run writes a cover letter (src/shared/cover-letter-policy.ts owns the rule; none in the Recruiter Edition).
   const coverLetterPlan = coverLetterPlanFor(candidateProfile, { lettersInEdition: featuresFor(currentEdition()).coverLetters });
@@ -1117,7 +1162,8 @@ export async function createEvidenceSnapshot(workspacePath: string, jobId: strin
     });
     for (const emp of snapshot.canonicalResume.employers) {
       const empRows = routedRows.filter((r) => r.employer && normalizedName(r.employer) === normalizedName(emp.name));
-      empRows.slice(0, 2).forEach(addLean);
+      // The role's own evidence first: its base lines are in the template already.
+      [...empRows.filter((row) => isOwnEvidence(row, emp.name)), ...empRows].slice(0, 2).forEach(addLean);
     }
     const LEAN_EVIDENCE_LIMIT = 20;
     for (const row of routedRows) {
@@ -1127,12 +1173,13 @@ export async function createEvidenceSnapshot(workspacePath: string, jobId: strin
 
     const stylePolicy = snapshot.sourceFiles.find((source) => source.path === APPLICATION_VOICE_PROFILE_PATH)?.contextText ?? "";
     const resumePlan = buildResumePlan(routedRows, snapshot.canonicalResume, snapshot.baseResumeFootprint, jobDescriptionText, candidateProfile);
-    // The base resume's categories are the candidate's (#454); skills the posting asks for that routed evidence supports are added to them.
+    // The base resume's categories are the candidate's (#454).
     const editableSkillCategories = snapshot.canonicalResume.originalSkillsLines
       .map((line) => line.replace(/[*_`]/g, "").split(":", 1)[0]?.trim() ?? "")
       .filter((category) => category && !/^languages?$/i.test(category));
-    const askedSkills = skillsToAdd(postingRecordFor(jobDescriptionText), routedRows, snapshot.canonicalResume.originalSkillsLines);
-    askedSkills.flatMap((skill) => skill.evidenceIds).map((id) => evidenceById.get(id)).forEach((row) => { if (row) addLean(row); });
+    rowsForPosting(askedIn(postingRecordFor(jobDescriptionText)), citableRouted, [
+      ...snapshot.canonicalResume.originalSkillsLines, ...snapshot.canonicalResume.employers.flatMap((employer) => employer.originalBullets), ...leanRows.map((row) => row.claim),
+    ]).forEach((id) => addLean(routedRows.find((row) => row.evidenceId === id)!));
     // The letter's story brings its evidence (#466): the story picked for this job always has its rows in the job's
     // list, and every story offered to the letter keeps only rows the job has, so the letter never cites outside it.
     const jobEvidenceIds = requirementsWithEvidence.flatMap((requirement) => requirement.evidenceIds);
@@ -1174,7 +1221,6 @@ export async function createEvidenceSnapshot(workspacePath: string, jobId: strin
         originalSkillsLines: snapshot.canonicalResume.originalSkillsLines,
         employers: resumeTemplateEmployers,
         editableSkillCategories,
-        skillsToAdd: askedSkills,
       },
       footprint: snapshot.baseResumeFootprint,
       requirements: requirementsWithEvidence,
@@ -1205,12 +1251,12 @@ export async function createEvidenceSnapshot(workspacePath: string, jobId: strin
         "Use only evidenceRows for candidate facts; preserve employer, timeline, scope, eligibility, and classification ceilings.",
         "inputs (owner of this rule) lists every source the candidate has, present with a count or empty. An empty source has nothing in it: never fill it in, guess what it would say, or mention it.",
         bulletPlanLine(resumePlan),
-        "Skills and length follow the base resume (owner of this rule): keep every skills item and category from the base resume (editableSkillCategories): lead with what this job needs and remove an item only when nothing supports it. Add each resumeTemplate.skillsToAdd item that names a real skill to the base category it fits, citing its evidenceIds; these are skills the posting asks for that the candidate's evidence shows. Skip one that isn't a skill or fits no category, and never reword it into something new to make it fit. You may add other supported items. Skills the posting does not ask for still show the candidate's range, so they stay. The resume keeps the base resume's page count.",
+        SKILLS_INSTRUCTION,
         "Unchanged baseline bullets are the candidate's own approved claims: copy them word for word with the evidenceIds listed in baselineBullets (often none). Never attach an unrelated evidence ID to make a bullet look supported.",
-        framingInstruction(snapshot.settingsScore?.behavior.framing ?? "framed") + " The base resume is evidence too (owner of this rule): rows with `base:` IDs are its own lines, so a base line reworded for this job may cite its own `base:` row, and a candidate with only a base resume still gets a close tailoring. Whatever a line cites, it may not add an event, metric, tool, or ownership the cited rows do not state. " + (baseEarnsFitCredit() ? "`base:` rows also count when rating requirements." : "`base:` rows earn no fit credit; rate requirements from the other rows."),
+        framingInstruction(snapshot.settingsScore?.behavior.framing ?? "framed") + " The base resume is evidence too (owner of this rule): rows with `base:` IDs are its own lines, so a base line reworded for this job may cite its own `base:` row. A candidate with only a base resume still gets a close tailoring: up to the `Bullets` limit, reword the bullets closest to this job in the posting's words, keeping every fact and adding none. Whatever a line cites, it may not add an event, metric, tool, or ownership the cited rows do not state. " + (baseEarnsFitCredit() ? "`base:` rows also count when rating requirements." : "`base:` rows earn no fit credit; rate requirements from the other rows."),
         ...profileInstructionLines(candidateProfile, snapshot.coverLetterPlan?.write !== false, await recruiterInstructionsFor(workspace)),
         `Keep bullets about as long as the base resume's (about ${Math.round(snapshot.baseResumeFootprint?.averageExperienceBulletWords ?? 16)} words); no word counting.`,
-        "provenLines (owner of this rule) are the candidate's own saved bullets and lines from tailored resumes that got them a real interview, each with its evidenceIds (all routed to this job); a requirement's provenLines are the ones that fit it. When you rewrite a bullet at the same employer from the same evidence, prefer that proven wording, adjusted lightly for this job, and cite its evidenceIds; never move a line to another employer.",
+        "provenLines (owner of this rule) are the candidate's own saved bullets and lines from tailored resumes that got them a real interview, each with its evidenceIds (all routed to this job); a requirement's provenLines are the ones that fit it. When the `Bullets` line lets you rewrite a bullet at the same employer from the same evidence, prefer that proven wording, keep everything the base bullet says, and cite its evidenceIds; never move a line to another employer.",
         snapshot.coverLetterPlan?.write === false
           ? `No cover letter for this job (owner of this rule): ${snapshot.coverLetterPlan.reason} Leave coverLetter out of the bundle; never write a generic letter.`
           : "Cover letter: follow coverLetterBrief exactly. It owns the structure, opening, word range, and banned phrases. Do not use any other cover-letter structure.",
@@ -1219,7 +1265,7 @@ export async function createEvidenceSnapshot(workspacePath: string, jobId: strin
           : ["Only cite eligible evidence rows for standalone claims; do not cite a single corroboration-required row alone."]),
         "Use direct, natural wording; denylistRules always win. Apply styleRules to wording only, never as evidence.",
         // Only when the posting is customer-facing; otherwise there is nothing for Agy to weigh.
-        ...(resumePlan.customerFacingRole ? [`Include ${resumePlan.targetCurrentEmployerCustomerBullets} supported current-employer customer-facing bullets and retain a technical foundation.`] : []),
+        ...(resumePlan.customerFacingRole ? [`This job is customer-facing: when the \`Bullets\` line allows a rewrite, show customer-facing work first, up to ${resumePlan.targetCurrentEmployerCustomerBullets} current-employer bullets counting the base's own.`] : []),
         "Write one application_bundle.json with evidence IDs beside each generated claim, then finalize (one retry only when finalize says \"Fix the draft\"; the pipeline skill owns this).",
       ],
     });

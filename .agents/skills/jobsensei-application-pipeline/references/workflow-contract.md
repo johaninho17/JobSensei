@@ -34,13 +34,13 @@ Use only the supplied JD and routed rows in the current hidden application conte
 
 During an explicitly authorized regeneration, all existing generated Markdown and hidden draft, evidence, or validation files are stale outputs to overwrite. They are not references and must not be opened before replacement. Route from the saved JD alone so an older evaluation cannot bias the new evidence packet.
 
-Tailor deliberately within that boundary. The JD identifies what to prioritize; it never proves that the candidate performed it. Begin with the candidate's supported claim and use the JD to prioritize, reorder, or add one or two accurate terms. Never reshape the claim around the JD or upgrade its tool, scope, ownership, metric, or outcome.
+Tailor deliberately within that boundary. The JD identifies what to prioritize; it never proves that the candidate performed it. Begin with the candidate's supported claim. Never reshape the claim around the JD or upgrade its tool, scope, ownership, metric, or outcome.
 
-Every accepted job requires a job-specific resume pass. Use the current evaluation's five or six highest-value requirements as the drafting brief, then make at least three substantive, evidence-backed choices that reflect those requirements across skills, bullet order, or bullet wording. A generic resume copied from another job is not an acceptable draft. If two roles genuinely prioritize the same capabilities, preserve truthful content but still explain the different emphasis through bullet ordering and supported terminology; never use a reusable resume as the default simply because it is valid.
+Every accepted job gets its own resume pass, drafted from the current evaluation's five or six highest-value requirements and never copied from another job. Which skills and bullets change, and how many, is owned by the `Skills` and `Bullets` lines in the snapshot `instructions`.
 
-The evaluation's highest-priority requirements guide emphasis; they do not require every skills line or bullet to mirror the JD. At least two editable choices should serve those priorities and at least three substantive changes are required when selected evidence permits. If a requirement has no supporting evidence, leave it out rather than inventing a differentiating keyword.
+The evaluation's highest-priority requirements guide emphasis; they do not require every skills line or bullet to mirror the JD. If a requirement has no supporting evidence, leave it out rather than inventing a differentiating keyword.
 
-Within the one generation pass, select five or six requirements and prioritize the rows that serve them, mostly from the current role. How much to change is owned by `jobsensei-resume-tailor` ("Surgical, not maximal"). Preserve each claim's action, object, employer, timeline, ownership, and scope. Reorder before rewriting, never construct an evidence ID, and apply the application voice profile last without changing facts or mappings.
+Within the one generation pass, select five or six requirements and prioritize the rows that serve them. Preserve each claim's action, object, employer, timeline, ownership, and scope. Never construct an evidence ID, and apply the application voice profile last without changing facts or mappings.
 
 Write public content in direct, plain professional language suited to the candidate's field. Resume bullets use an accurate action and concrete tool or mechanism; include purpose or result only when evidence states it. When AI is central to the JD, supported AI/agent/ML evidence must appear in experience rather than only Skills, without upgrading integration or testing into model ownership. Skills use plain categories and concrete technologies. Cover letters stay candidate-first and chronological without buzzword chains, repeated model scaffolds, or keyword inventories.
 
@@ -52,7 +52,7 @@ If the snapshot includes current-employer context, use it only to calibrate orga
 
 The canonical template is immutable outside the constrained draft fields. Resume generation changes only skills and experience bullets. Cover-letter generation changes only recipient/date/salutation/body/closing fields. Finalization supplies all protected content and formatting.
 
-Use the pinned footprint, `resumePlan`, and candidate profile before drafting. Follow `resumePlan` employer targets and the snapshot `instructions` for length and skills (the base resume sets both). Preserve employer boundaries and never fuse projects. The cover letter follows `coverLetterBrief` in the application context, which is its only specification.
+Use the pinned footprint, `resumePlan`, and candidate profile before drafting. Follow `resumePlan` employer targets and the snapshot `instructions` for length and skills. Preserve employer boundaries and never fuse projects. The cover letter follows `coverLetterBrief` in the application context, which is its only specification.
 
 For a customer-facing role, `resumePlan` supplies selected recent customer evidence and a current-employer target. Use it while retaining technical work. Tailoring changes emphasis; it does not replace the stable present-role narrative with a JD-shaped task list.
 

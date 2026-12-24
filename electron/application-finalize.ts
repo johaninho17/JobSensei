@@ -20,7 +20,7 @@ import {
   type ApplicationEvidence,
   type EvidenceSnapshot,
   type ApplicationRun,
-  type ValidationIssue, type ExpandedApplicationBundle, type ApplicationContext } from "../src/shared/schemas";
+  type ValidationIssue, type CheckedApplicationBundle, type ExpandedApplicationBundle, type ApplicationContext } from "../src/shared/schemas";
 import {
   canonicalCoverLetterDrifts,
   canonicalResumeDrifts,
@@ -31,6 +31,8 @@ import {
   roleOccurrence,
 } from "./canonical-resume";
 import { pruneUnsupportedSkills } from "./application-artifacts";
+import { checkKeywords } from "./keyword-check";
+import { restoreSkillOrder } from "./resume-guards";
 import { changedSnapshotSources } from "./evidence-snapshot";
 import { mergeEvaluationAudit } from "./evaluation-audit";
 import { evaluationMarkdownFromAgy } from "../src/shared/evaluation";
@@ -86,35 +88,39 @@ function publicResumeName(prefix: string, company: string | null | undefined): s
   return `${prefix}_${token}_Resume.md`;
 }
 
+const employerKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "").replace(/inc$/, "");
+
+/** A role's base-resume bullets, with the evidence IDs the context gave them. */
+function baselineBullets(canonical: NonNullable<EvidenceSnapshot["canonicalResume"]>, context: ApplicationContext | null, name: string, occurrence = 0): Array<{ text: string; evidenceIds: string[] }> {
+  // Several roles at one employer are told apart by occurrence (roleOccurrence in canonical-resume.ts).
+  const template = nthRole(context?.schemaVersion === 2 ? context.resumeTemplate.employers : [], name, occurrence, employerKey);
+  const bullets = template?.baselineBullets?.length
+    ? template.baselineBullets
+    : (nthRole(canonical.employers, name, occurrence, employerKey)?.originalBullets ?? []).map((text) => ({ text, evidenceIds: [] as string[] }));
+  return bullets.map((bullet) => ({ text: bullet.text, evidenceIds: [...bullet.evidenceIds] }));
+}
+
 /**
  * Fills in baseline references ({ baseline: N }) and employers the model left out, so the
  * model never has to retype unchanged base-resume bullets. Output order follows the base resume.
  */
 export function expandBundleBaselines(
-  bundle: ApplicationBundle,
+  bundle: CheckedApplicationBundle,
   canonical: NonNullable<EvidenceSnapshot["canonicalResume"]>,
   context: ApplicationContext | null,
 ): ExpandedApplicationBundle {
-  const key = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "").replace(/inc$/, "");
-  const templates = context?.schemaVersion === 2 ? context.resumeTemplate.employers : [];
-  // Several roles at one employer are told apart by occurrence (roleOccurrence in canonical-resume.ts).
-  const baselinesFor = (name: string, occurrence = 0) => {
-    const template = nthRole(templates, name, occurrence, key);
-    if (template?.baselineBullets?.length) return template.baselineBullets;
-    const original = nthRole(canonical.employers, name, occurrence, key);
-    return (original?.originalBullets ?? []).map((text) => ({ text, evidenceIds: [] as string[] }));
-  };
+  const key = employerKey;
+  const baselineOf = (name: string, occurrence = 0) => baselineBullets(canonical, context, name, occurrence);
   const expand = (name: string, bullets: ApplicationBundle["resume"]["employers"][number]["bullets"], occurrence = 0) => bullets.map((bullet) => {
     if (!("baseline" in bullet)) return bullet;
-    const reference = baselinesFor(name, occurrence)[bullet.baseline - 1];
+    const reference = baselineOf(name, occurrence)[bullet.baseline - 1];
     if (!reference) {
       throw new ApplicationInputError(BUNDLE, new Error(`${name} has no base-resume bullet ${bullet.baseline}.`));
     }
-    return { text: reference.text, evidenceIds: [...reference.evidenceIds] };
+    return reference;
   });
   const drafted = bundle.resume.employers;
   const warnings: string[] = [];
-  const baselineOf = (name: string, occurrence = 0) => baselinesFor(name, occurrence).map((bullet) => ({ text: bullet.text, evidenceIds: [...bullet.evidenceIds] }));
   const rowEmployer = new Map((context?.schemaVersion === 2 ? context.evidenceRows ?? [] : []).map((row) => [row.evidenceId, row.employer ?? ""]));
   const employers = canonical.employers.map((employer, index) => {
     const occurrence = roleOccurrence(canonical.employers, index, key);
@@ -140,16 +146,23 @@ export function expandBundleBaselines(
   return { ...bundle, warnings: [...bundle.warnings, ...warnings], resume: { ...(bundle.resume.summary ? { summary: bundle.resume.summary } : {}), skillsLines: bundle.resume.skillsLines, employers } };
 }
 
-/** Removes skills no evidence supports (see `pruneUnsupportedSkills`) and records what went. */
+/** Removes skills nothing names, or Agy ruled out (see `pruneUnsupportedSkills`) and records what went. */
 export function pruneBundleSkills(bundle: ExpandedApplicationBundle, snapshot: EvidenceSnapshot): ExpandedApplicationBundle {
   const removed: string[] = [];
   const skillsLines = bundle.resume.skillsLines.flatMap((line) => {
-    const pruned = pruneUnsupportedSkills(line.text, line.evidenceIds, snapshot);
+    const pruned = pruneUnsupportedSkills(line.text, line.evidenceIds, snapshot, bundle.keywords);
     removed.push(...pruned.removed);
     return pruned.text ? [{ ...line, text: pruned.text }] : [];
   });
   if (!removed.length) return bundle;
-  return { ...bundle, warnings: [...bundle.warnings, `Removed skills no evidence supports: ${removed.join(", ")}.`], resume: { ...bundle.resume, skillsLines } };
+  return { ...bundle, warnings: [...bundle.warnings, `Removed skills your evidence and base resume don't name, or Agy marked as not backed: ${removed.join(", ")}.`], resume: { ...bundle.resume, skillsLines } };
+}
+
+/** Puts back skills that only changed order (electron/resume-guards.ts owns the rule, #574). */
+export function putBackSkillOrder(bundle: ExpandedApplicationBundle, snapshot: EvidenceSnapshot): ExpandedApplicationBundle {
+  if (!snapshot.canonicalResume) return bundle;
+  const { lines, putBack } = restoreSkillOrder(bundle.resume.skillsLines, snapshot.canonicalResume.originalSkillsLines);
+  return putBack.length ? { ...bundle, warnings: [...bundle.warnings, ...putBack], resume: { ...bundle.resume, skillsLines: lines } } : bundle;
 }
 
 /** The bundle's evaluation as the scorer's table: from `evaluation` (#306), or a pre-#306 bundle's markdown. */
@@ -166,6 +179,7 @@ function materializeBundle(
   company: string | null | undefined,
   summaryEditable = false,
   baseLetter: string[] = [],
+  shown: { putBack: string[]; keywordNotes: string[] } = { putBack: [], keywordNotes: [] },
 ): { draft: ApplicationDraft; evidence: ApplicationEvidence; evaluationMarkdown: string } {
   // A tailored summary is used only when the base resume has one and the user turned summary tailoring on.
   const summary = summaryEditable ? bundle.resume.summary : undefined;
@@ -281,6 +295,8 @@ function materializeBundle(
       } : null,
       excludedClaims: bundle.excludedClaims,
       warnings: [...bundle.warnings, ...summaryWarnings],
+      keywords: bundle.keywords ?? [],
+      ...shown,
     }),
   };
 }
@@ -340,7 +356,10 @@ async function finalizeApplicationUnchecked(workspacePath: string, jobId: string
     readOptionalBundle(join(statePath, "application_bundle.json")),
   ]);
   // The app's own IDs go on the bundle (#375); Agy never copies hashes.
-  const bundle = agyBundle ? stampBundle(agyBundle, run, snapshot.canonicalResume?.baselineId ?? null) : null;
+  const stamped = agyBundle ? stampBundle(agyBundle, run, snapshot.canonicalResume?.baselineId ?? null) : null;
+  // The posting's keywords as Agy lists them, checked against the posting and the rows (#574).
+  const checked = checkKeywords(stamped?.keywords ?? [], snapshot);
+  const bundle = stamped ? { ...stamped, keywords: checked.keywords, warnings: [...stamped.warnings, ...checked.notes, ...checked.forUser] } : null;
   const candidateProfile = await readCandidateProfile(workspace);
   if (!snapshot.canonicalResume) {
     throw new Error(snapshot.canonicalResumeWarnings.join(" ") || "The current snapshot has no canonical resume baseline.");
@@ -359,10 +378,15 @@ async function finalizeApplicationUnchecked(workspacePath: string, jobId: string
   if (bundle && !jobCompany) {
     throw new Error(`${FIX_DRAFT} the job has no company name, so the resume can't be named. Run: sensei application:finalize ${jobId} --company "<employer name from the JD, or Unnamed client when it names none>"`);
   }
-  const expandedBundle = bundle ? pruneBundleSkills(expandBundleBaselines(bundle, snapshot.canonicalResume, applicationContext), snapshot) : null;
+  const filled = bundle ? expandBundleBaselines(bundle, snapshot.canonicalResume, applicationContext) : null;
+  const pruned = filled ? pruneBundleSkills(filled, snapshot) : null;
+  const expandedBundle = pruned ? putBackSkillOrder(pruned, snapshot) : null;
+  // Every guard adds its own line after Agy's warnings.
+  const added = (after: { warnings: string[] } | null, before: { warnings: string[] } | null) => after?.warnings.slice(before!.warnings.length) ?? [];
+  const shown = { putBack: [...added(filled, bundle), ...added(expandedBundle, pruned)], keywordNotes: [...checked.forUser, ...added(pruned, filled)] };
   const summaryEditable = summaryIsEditable(snapshot.canonicalResume, candidateProfile, (await recruiterDefaultsFor(workspace))?.tailorSummary ?? false);
   const generated = expandedBundle
-    ? materializeBundle(expandedBundle, snapshot, candidateProfile?.identity.artifactPrefix ?? "Candidate", jobCompany, summaryEditable, applicationContext?.coverLetterBrief?.baseLetter)
+    ? materializeBundle(expandedBundle, snapshot, candidateProfile?.identity.artifactPrefix ?? "Candidate", jobCompany, summaryEditable, applicationContext?.coverLetterBrief?.baseLetter, shown)
     : null;
   const [draft, evidence] = generated
     ? [generated.draft, generated.evidence]
@@ -461,6 +485,8 @@ export async function finalizeApplication(workspacePath: string, jobId: string, 
       manifestHash: run?.manifestHash ?? null,
       stretch: null,
       framingLines: [],
+      putBack: [],
+      keywordNotes: [],
       fitScore: null,
       fitConfidence: null,
       gateStatus: null,
@@ -512,7 +538,10 @@ export function finalizeOutput(report: ApplicationValidationReport, durationSeco
   const summary = {
     status: report.status,
     mustFix: errors.map((issue) => ({ code: issue.code, field: issue.field, message: issue.message, repairHint: issue.repairHint })),
-    warnings: warnings.map((issue) => ({ code: issue.code, message: issue.message })),
+    // Every match has the same message, so its line says which skill.
+    warnings: warnings.map((issue) => ({ code: issue.code, message: issue.code === "RESUME_KEYWORD_REWORDED" ? `${issue.message} ${issue.explanation?.sentence ?? ""}` : issue.message })),
+    ...(report.putBack.length ? { putBack: report.putBack } : {}),
+    ...(report.keywordNotes.length ? { keywordNotes: report.keywordNotes } : {}),
     fitScore: report.fitScore,
     fitConfidence: report.fitConfidence,
     gateStatus: report.gateStatus,

@@ -405,6 +405,8 @@ describe("check group names and the Overview drafted count", () => {
     expect(issueKind("EVIDENCE_MAP_INCOMPLETE")).toBe("Lines weren't checked against your evidence");
     expect(issueKind("RESUME_GROUNDING_INVALID")).toBe("Lines your evidence doesn't clearly back");
     expect(issueKind("RESUME_MISSING")).toBe("Missing or out-of-date document");
+    expect(issueKind("RESUME_KEYWORD_REWORDED")).toBe("Skills Agy matched in other words");
+    expect(issueKind("RESUME_KEYWORDS_MISSING")).toBe("Keywords the resume leaves out");
     expect(issueKind("ATS_PDF_STALE")).toBe("PDF text for applicant systems");
   });
 });
