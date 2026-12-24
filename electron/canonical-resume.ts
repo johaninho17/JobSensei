@@ -13,7 +13,7 @@ import {
 } from "../src/shared/schemas";
 import { profileBaseResume } from "./resume-footprint";
 import { readResumeAdditions, withTypedSections, type ResumeAdditions } from "./resume-additions";
-import { headingDates, jobHeadingParts } from "./resume-heading";
+import { headingDates, jobBlocks, jobHeadingParts } from "./resume-heading";
 import { displayText, mammothHtmlToMarkdown, resumeSections } from "./resume-sections";
 import { assertInsideWorkspace } from "./workspace";
 
@@ -110,37 +110,18 @@ function oneLineHeading(lines: string[], name: string): Pick<CanonicalResumeEmpl
 
 /** The jobs under Experience: each heading's lines kept as written, its parts named, and its bullets. */
 function readEmployers(professionalLines: string[]): CanonicalResumeEmployer[] {
-  const employers: CanonicalResumeEmployer[] = [];
-  let protectedLines: string[] = [];
-  let originalBullets: string[] = [];
-  const finishEmployer = () => {
-    if (!protectedLines.length) return;
-    const first = displayText(protectedLines[0] ?? "");
-    const name = firstStrongText(protectedLines[0] ?? "") ?? first.split(/\s+[|—-]\s+/)[0]?.trim();
+  return jobBlocks(professionalLines).filter((block) => block.heading.length).map(({ heading, bullets }) => {
+    const first = displayText(heading[0]!);
+    const name = firstStrongText(heading[0]!) ?? first.split(/\s+[|—-]\s+/)[0]?.trim();
     if (!name) throw new Error("A base-resume employer heading could not be parsed.");
-    employers.push({
+    return {
       name,
-      protectedLines,
-      ...(oneLineHeading(protectedLines, name) ?? employerMetadata(protectedLines, name)),
-      originalBulletCount: originalBullets.length,
-      originalBullets,
-    });
-    protectedLines = [];
-    originalBullets = [];
-  };
-
-  for (const rawLine of professionalLines) {
-    const line = rawLine.trim();
-    if (!line) continue;
-    if (/^[-*+]\s+/.test(line)) {
-      originalBullets.push(line.replace(/^[-*+]\s+/, "").trim());
-      continue;
-    }
-    if (originalBullets.length > 0) finishEmployer();
-    protectedLines.push(line);
-  }
-  finishEmployer();
-  return employers;
+      protectedLines: heading,
+      ...(oneLineHeading(heading, name) ?? employerMetadata(heading, name)),
+      originalBulletCount: bullets.length,
+      originalBullets: bullets,
+    };
+  });
 }
 
 const DOCUMENT_TITLE = /^(?:resume|résumé|cv|curriculum\s+vitae)$/i;
@@ -168,9 +149,13 @@ function parseCanonicalMarkdown(
   structureSource: "markdown" | "docx" | "pdf",
   footprint: ResumeFootprint,
   warnings: string[],
+  /** The candidate has no education to list (#610): a resume without that section is whole. */
+  noEducation = false,
 ): CanonicalResumeBaseline {
   // Sections in the resume's own order (resume-sections.ts owns how they are found).
-  const { headerLines: rawHeader, sections } = resumeSections(markdown);
+  const { headerLines: rawHeader, sections: found } = resumeSections(markdown);
+  // An empty Education heading goes too when there is nothing to list under it.
+  const sections = noEducation ? found.filter((entry) => entry.key !== "education" || entry.lines.some((line) => line.trim())) : found;
   const section = (key: string) => sections.find((entry) => entry.key === key);
   const skills = section("skills");
   const professional = section("experience");
@@ -182,7 +167,7 @@ function parseCanonicalMarkdown(
   const read = { headerLines: contentOf({ key: "extra", headingLine: "", lines: rawHeader }), employers, skillsLines: contentOf(skills), educationLines: contentOf(education) };
   if (!hasNameAndContact(read.headerLines)) throw new BaseResumeProblem("header");
   if (!skills || !read.skillsLines.length) throw new BaseResumeProblem("skills", read);
-  if (!education || !read.educationLines.length) throw new BaseResumeProblem("education", read);
+  if (!read.educationLines.length && !noEducation) throw new BaseResumeProblem("education", read);
   const summary = section("summary");
   // Summary is the candidate's own text: kept verbatim unless the user turns on summary tailoring in Settings.
   const summaryHeadingLine = summary?.headingLine;
@@ -203,7 +188,7 @@ function parseCanonicalMarkdown(
     skillsHeadingLine: skills.headingLine,
     professionalHeadingLine: professional.headingLine,
     employers,
-    educationHeadingLine: education.headingLine,
+    ...(education ? { educationHeadingLine: education.headingLine } : {}),
     educationLines,
     sectionOrder,
     ...(extraSections.length ? { extraSections } : {}),
@@ -221,7 +206,7 @@ export async function loadCanonicalResumeBaseline(workspacePath: string, relativ
   const footprint = await profileBaseResume(workspacePath, relativePath);
   const typed: ResumeAdditions = await readResumeAdditions(workspacePath, relativePath);
   if (extension === ".md") {
-    return parseCanonicalMarkdown(withTypedSections(source.toString("utf8"), typed), relativePath, sha256(source), "markdown", footprint, []);
+    return parseCanonicalMarkdown(withTypedSections(source.toString("utf8"), typed), relativePath, sha256(source), "markdown", footprint, [], typed.education === null);
   }
   if (extension === ".docx") {
     const converted = await mammoth.convertToHtml({ buffer: source });
@@ -232,6 +217,7 @@ export async function loadCanonicalResumeBaseline(workspacePath: string, relativ
       "docx",
       footprint,
       converted.messages.map((message) => message.message),
+      typed.education === null,
     );
   }
   if (extension === ".pdf") {
@@ -266,7 +252,7 @@ export async function loadCanonicalResumeBaseline(workspacePath: string, relativ
     }
     // No Word or Markdown copy beside it: read the PDF itself (#356, both editions).
     const { markdown, warnings } = await pdfResumeMarkdown(source);
-    return parseCanonicalMarkdown(withTypedSections(markdown, typed), relativePath, sha256(source), "pdf", footprint, warnings);
+    return parseCanonicalMarkdown(withTypedSections(markdown, typed), relativePath, sha256(source), "pdf", footprint, warnings, typed.education === null);
   }
   throw new Error(RESUME_FORMAT_HELP);
 }
@@ -322,10 +308,10 @@ export function composeCanonicalResume(
       ...baseline.employers.map((employer, index) => {
         const selected = nthRole(draft.employers, employer.name, roleOccurrence(baseline.employers, index, normalized), normalized);
         if (!selected) throw new Error(`The resume draft is missing bullets for ${employer.name}.`);
-        return `${employer.protectedLines.join("\n")}\n${selected.bullets.map((bullet) => `- ${bullet.replace(/^[-*+]\s+/, "").trim()}`).join("\n")}`;
+        return [...employer.protectedLines, ...selected.bullets.map((bullet) => `- ${bullet.replace(/^[-*+]\s+/, "").trim()}`)].join("\n");
       }),
     ],
-    education: [baseline.educationHeadingLine, baseline.educationLines.join("\n")],
+    education: baseline.educationHeadingLine ? [baseline.educationHeadingLine, baseline.educationLines.join("\n")] : [],
   };
   (baseline.extraSections ?? []).forEach((extra, index) => { blocks[`extra:${index}`] = [extra.headingLine, extra.lines.join("\n")].filter(Boolean); });
   // The base resume's own section order (older baselines without one use the original fixed order).
@@ -367,7 +353,7 @@ export function composeCanonicalCoverLetter(baseline: CanonicalResumeBaseline, d
 export function baseBulletInPlace(markdown: string, baseline: CanonicalResumeBaseline, lineText: string, key: (value: string) => string): string | null {
   let drafted: CanonicalResumeBaseline;
   try {
-    drafted = parseCanonicalMarkdown(markdown, baseline.sourcePath, baseline.sourceSha256, baseline.structureSource, baseline.footprint, []);
+    drafted = parseCanonicalMarkdown(markdown, baseline.sourcePath, baseline.sourceSha256, baseline.structureSource, baseline.footprint, [], !baseline.educationHeadingLine);
   } catch {
     return null;
   }
@@ -385,7 +371,7 @@ export function baseBulletInPlace(markdown: string, baseline: CanonicalResumeBas
 
 /** A resume's sections as bullet lists, read the way the baseline is (summary, skills, then each role); for What changed (#351). */
 export function resumeBulletSections(baseline: CanonicalResumeBaseline, markdown?: string): Array<{ name: string; lines: string[] }> {
-  const read = markdown === undefined ? baseline : parseCanonicalMarkdown(markdown, baseline.sourcePath, baseline.sourceSha256, baseline.structureSource, baseline.footprint, []);
+  const read = markdown === undefined ? baseline : parseCanonicalMarkdown(markdown, baseline.sourcePath, baseline.sourceSha256, baseline.structureSource, baseline.footprint, [], !baseline.educationHeadingLine);
   return [
     ...(read.originalSummaryLines?.length ? [{ name: "Summary", lines: read.originalSummaryLines }] : []),
     { name: "Skills", lines: read.originalSkillsLines },
@@ -403,12 +389,13 @@ export function canonicalResumeDrifts(markdown: string, baseline: CanonicalResum
       baseline.structureSource,
       baseline.footprint,
       [],
+      !baseline.educationHeadingLine,
     );
   } catch (error) {
     return [{
       code: "SECTION_STRUCTURE_DRIFT",
       field: "sections",
-      expected: "Skills, Experience, and Education in the base resume's order",
+      expected: `${baseline.educationHeadingLine ? "Skills, Experience, and Education" : "Skills and Experience"} in the base resume's order`,
       actual: error instanceof Error ? error.message : String(error),
     }];
   }
@@ -424,7 +411,7 @@ export function canonicalResumeDrifts(markdown: string, baseline: CanonicalResum
   if (Boolean(baseline.summaryHeadingLine) !== Boolean(candidate.summaryHeadingLine)
     || displayText(baseline.skillsHeadingLine) !== displayText(candidate.skillsHeadingLine)
     || displayText(baseline.professionalHeadingLine) !== displayText(candidate.professionalHeadingLine)
-    || displayText(baseline.educationHeadingLine) !== displayText(candidate.educationHeadingLine)
+    || displayText(baseline.educationHeadingLine ?? "") !== displayText(candidate.educationHeadingLine ?? "")
     || (baseline.sectionOrder && JSON.stringify(baseline.sectionOrder) !== JSON.stringify(candidate.sectionOrder))
     || JSON.stringify((baseline.extraSections ?? []).map((extra) => [displayText(extra.headingLine), ...extra.lines.map(displayText)])) !== JSON.stringify((candidate.extraSections ?? []).map((extra) => [displayText(extra.headingLine), ...extra.lines.map(displayText)]))
     || baseline.employers.length !== candidate.employers.length) {

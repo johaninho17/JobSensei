@@ -60,7 +60,7 @@ import { addJobFiles } from "./job-files";
 import { createCandidateProfile, migrateRemovedVoiceKnobs, readCandidateProfile, updateCandidateProfileDetails, updateCandidateProfilePreferences, updateCandidateProfileSources } from "./candidate-profile";
 import { compactStyleRules, profileInstructionLines } from "./evidence-snapshot";
 import { loadCanonicalResumeBaseline } from "./canonical-resume";
-import { copyIntoResumes } from "./resume-files";
+import { copyIntoResumes, refuseOldWordFile } from "./resume-files";
 import { saveResumeAddition } from "./resume-additions";
 import { buildAgyInputs } from "./agy-inputs";
 import { postingRecordFor, readPostingRecord } from "./posting-record";
@@ -318,6 +318,7 @@ ipcMain.handle("settings:save", async (_event, input: Pick<Settings, "baseResume
 });
 /** Makes a chosen or dropped file one of the workspace's resumes: copied into resumes/ unless it is already there. */
 async function useResumeFile(path: string, role: "base" | "secondary" | "linkedin"): Promise<Settings> {
+  refuseOldWordFile(path);
   const resumesRoot = assertInsideWorkspace(requireWorkspace(), join(requireWorkspace(), "resumes"));
   await mkdir(resumesRoot, { recursive: true });
   const selected = resolve(path);
@@ -339,18 +340,19 @@ ipcMain.handle("settings:choose-resume", async (_event, role: "base" | "secondar
   if (!mainWindow) throw new Error("The Sensei window is not ready.");
   const resumesRoot = assertInsideWorkspace(requireWorkspace(), join(requireWorkspace(), "resumes"));
   await mkdir(resumesRoot, { recursive: true });
-  const result = await dialog.showOpenDialog(mainWindow, { title: role === "base" ? "Choose base resume" : role === "linkedin" ? "Add your LinkedIn export" : "Add secondary resume", defaultPath: resumesRoot, properties: ["openFile"], filters: [{ name: role === "linkedin" ? "LinkedIn export" : "Resume files", extensions: role === "linkedin" ? ["pdf", "md", "txt", "csv", "docx"] : ["md", "pdf", "docx"] }] });
+  const result = await dialog.showOpenDialog(mainWindow, { title: role === "base" ? "Choose base resume" : role === "linkedin" ? "Add your LinkedIn export" : "Add secondary resume", defaultPath: resumesRoot, properties: ["openFile"], filters: [{ name: role === "linkedin" ? "LinkedIn export" : "Resume files", extensions: role === "linkedin" ? ["pdf", "md", "txt", "csv", "docx"] : ["md", "pdf", "docx", "doc"] }] });
   if (result.canceled || !result.filePaths[0]) return settingsStore.get();
   return useResumeFile(result.filePaths[0], role);
 });
 // First setup (#576): a dropped resume, a section typed because the resume has none, and a fresh copy of the app.
 ipcMain.handle("first-setup:use-resume-file", async (_event, path: unknown) => {
   if (typeof path !== "string" || !isAbsolute(path) || !(await stat(path).catch(() => null))?.isFile()) throw new Error("That isn't a file JobSensei can open.");
+  refuseOldWordFile(path);
   if (![".docx", ".pdf", ".md"].includes(extname(path).toLowerCase())) throw new Error("Choose a Word (.docx) or PDF file.");
   return useResumeFile(path, "base");
 });
 ipcMain.handle("first-setup:save-resume-section", async (_event, section: unknown, text: unknown) => {
-  if ((section !== "skills" && section !== "education") || typeof text !== "string") throw new Error("That section can't be saved.");
+  if ((section !== "skills" && section !== "education") || (typeof text !== "string" && text !== null)) throw new Error("That section can't be saved.");
   const workspace = requireWorkspace();
   const resumePath = (await readCandidateProfile(workspace))?.sources.baseResumePath ?? (await settingsStore.get()).baseResumePath;
   if (!resumePath) throw new Error("Choose your resume first.");
@@ -860,7 +862,7 @@ async function registerFeatureIpc(): Promise<void> {
     chooseFiles: async (kind) => {
       if (!mainWindow) return [];
       const result = await dialog.showOpenDialog(mainWindow, kind === "resume"
-        ? { title: "Choose the candidate's resume", properties: ["openFile"], filters: [{ name: "Resume", extensions: ["docx", "md", "pdf"] }] }
+        ? { title: "Choose the candidate's resume", properties: ["openFile"], filters: [{ name: "Resume", extensions: ["docx", "md", "pdf", "doc"] }] }
         : kind === "image" ? { title: "Add the confirmation", properties: ["openFile"], filters: [{ name: "Screenshot or PDF", extensions: ["png", "jpg", "jpeg", "webp", "gif", "pdf"] }] }
         : { title: "Add the candidate's files", properties: ["openFile", "multiSelections"], filters: [{ name: "Candidate files", extensions: ["md", "txt", "pdf", "docx", "rtf", "json", "csv"] }] });
       return result.canceled ? [] : result.filePaths;

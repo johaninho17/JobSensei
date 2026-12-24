@@ -1,7 +1,8 @@
 import { denylistHits } from "../src/shared/denylist";
 import { FILE_PREFIX } from "../src/shared/file-prefix";
 import { basename } from "node:path";
-import { experienceBulletLines, resumeSections } from "./resume-sections";
+import { experienceBulletLines } from "./resume-heading";
+import { resumeSections } from "./resume-sections";
 import { baseText, namesTerm, rewordedSkill, singularNames, spelledOutIn, usableRows } from "./keyword-check";
 import {
   coverLetterAuditJsonSchema,
@@ -37,6 +38,8 @@ export interface ArtifactValidationOptions {
   resumeFootprint?: ResumeFootprint | null;
   /** The base resume has a summary section, so the draft keeps one. */
   baseHasSummary?: boolean;
+  /** False when the candidate has no education to list (#610), so the draft has no Education section either. */
+  baseHasEducation?: boolean;
   /** The candidate's hard word limit for the letter (coverLetterBrief.hardWordMax). */
   letterHardWordMax?: number | null;
 }
@@ -118,7 +121,7 @@ export function validateApplicationArtifact(markdown: string, artifactType: Appl
 
   if (artifactType === "resume") {
     if (!options.baseHasSummary && SUMMARY_SECTION.test(markdown)) throw new Error("The resume cannot add a summary section because the canonical resume has none.");
-    validateResumeStructure(markdown, options.baselineMarkdown);
+    validateResumeStructure(markdown, options.baselineMarkdown, options.baseHasEducation);
     // How many bullets is right depends on the base resume (ledger R3): RESUME_BULLET_PLAN_MISMATCH judges that (#591).
     const { bulletCount, currentEmployerBulletCount } = resumeArtifactStats(markdown);
     const experienceBulletChanges = options.baselineMarkdown ? countExperienceBulletChanges(options.baselineMarkdown, markdown) : null;
@@ -773,9 +776,9 @@ export function coverLetterBodyParagraphs(markdown: string): string[] {
  * meaning through `resumeSections` (so "Core Competencies" is the skills section). Without a base, experience and
  * education are required in any order; `canonicalResumeDrifts` compares the order with the base (#591).
  */
-function validateResumeStructure(markdown: string, baselineMarkdown?: string | null): void {
+function validateResumeStructure(markdown: string, baselineMarkdown?: string | null, baseHasEducation = true): void {
   const known = (text: string): string[] => resumeSections(text).sections.map((section) => section.key).filter((key) => key === "skills" || key === "experience" || key === "education");
-  const required = baselineMarkdown ? known(baselineMarkdown) : ["experience", "education"];
+  const required = baselineMarkdown ? known(baselineMarkdown) : ["experience", ...(baseHasEducation ? ["education"] : [])];
   const present = known(markdown);
   let cursor = -1;
   for (const section of required) {

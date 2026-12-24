@@ -3,7 +3,8 @@ import { extname, resolve } from "node:path";
 import mammoth from "mammoth";
 import { resumeFootprintSchema, type ResumeFootprint } from "../src/shared/schemas";
 import { assertInsideWorkspace } from "./workspace";
-import { experienceBulletLines, mammothHtmlToMarkdown } from "./resume-sections";
+import { experienceBulletLines } from "./resume-heading";
+import { mammothHtmlToMarkdown } from "./resume-sections";
 import { pdfResumeMarkdown } from "./pdf-resume";
 
 const MIN_FOOTPRINT_RATIO = 0.9;

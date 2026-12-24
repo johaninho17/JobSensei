@@ -35,10 +35,12 @@ export function FirstSetup({ profile, readiness, hasJobs, signingIn, onSigningIn
   const [agyLater, setAgyLater] = useState(false);
   const [name, setName] = useState("");
   const [typed, setTyped] = useState("");
+  /** The tick box "I have no education to list" (#610), until it is saved. */
+  const [noEducation, setNoEducation] = useState(false);
   /** Sections typed earlier, open for editing (#598). */
   const [edited, setEdited] = useState<ResumeRead["typed"]>({});
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<{ field: "name" | "typed" | "page"; text: string } | null>(null);
+  const [problem, setProblem] = useState<{ field: "name" | "typed" | "education" | "page"; text: string } | null>(null);
   const item = (id: string) => readiness?.items.find((entry) => entry.id === id) ?? null;
   const resume = item("resume");
   const read = readiness?.resume ?? null;
@@ -49,7 +51,7 @@ export function FirstSetup({ profile, readiness, hasJobs, signingIn, onSigningIn
 
   // The name is read from the resume and can be corrected; a saved name is kept when another resume is chosen.
   useEffect(() => { setName(profile?.identity.fullName ?? read?.name ?? ""); }, [profile?.identity.fullName, resume?.path, read?.name]);
-  useEffect(() => { setTyped(""); setProblem(null); }, [resume?.path, read?.missing]);
+  useEffect(() => { setTyped(""); setProblem(null); setNoEducation(false); }, [resume?.path, read?.missing]);
   useEffect(() => { setEdited({}); }, [resume?.path, read?.typed.skills, read?.typed.education, reviewing]);
   // While Agy isn't signed in, look again every 3 seconds, so the step closes by itself soon after the sign-in.
   useEffect(() => {
@@ -86,14 +88,16 @@ export function FirstSetup({ profile, readiness, hasJobs, signingIn, onSigningIn
   }
   function confirmResume() {
     const missing = read?.missing;
+    const nothing = missing === "education" && noEducation;
+    if (edited.education?.trim() === "" && read?.typed.education === null) { setProblem({ field: "education", text: "Type what this section should say." }); document.getElementById("setup-edit-education")?.focus(); return; }
     if (!name.trim()) { setProblem({ field: "name", text: "Type your name." }); document.getElementById("setup-name")?.focus(); return; }
-    if (missing && !typed.trim()) { setProblem({ field: "typed", text: missing === "skills" ? "Type at least one skill." : "Type what this section should say." }); document.getElementById("setup-typed")?.focus(); return; }
+    if (missing && !nothing && !typed.trim()) { setProblem({ field: "typed", text: missing === "skills" ? "Type at least one skill." : "Type what this section should say." }); document.getElementById("setup-typed")?.focus(); return; }
     void run(async () => {
       const changed = TYPED_SECTIONS.filter((section) => edited[section] !== undefined && edited[section] !== read?.typed[section]);
-      for (const section of changed) await window.sensei.firstSetup.saveResumeSection(section, edited[section] ?? "");
+      for (const section of changed) await window.sensei.firstSetup.saveResumeSection(section, edited[section] ?? null);
       if (changed.length && !missing) await onRefresh();
       if (missing) {
-        await window.sensei.firstSetup.saveResumeSection(missing, typed);
+        await window.sensei.firstSetup.saveResumeSection(missing, nothing ? null : typed);
         if ((await onRefresh())?.resume?.missing) return;
       }
       await saveName();
@@ -109,12 +113,14 @@ export function FirstSetup({ profile, readiness, hasJobs, signingIn, onSigningIn
   }, "Agy didn't start. Try again.");
   const later = () => { setProblem(null); setAgyLater(true); onSigningIn(false); };
 
-  const error = (field: "name" | "typed") => problem?.field === field ? <p className="inline-error" id={`setup-${field}-error`} role="alert">{problem.text}</p> : null;
+  const error = (field: "name" | "typed" | "education") => problem?.field === field ? <p className="inline-error" id={`setup-${field}-error`} role="alert">{problem.text}</p> : null;
+  const valueOf = (section: TypedSection) => edited[section] === undefined ? read?.typed[section] : edited[section];
   const nameField = <div className="first-setup-field">
     <label htmlFor="setup-name">Your name</label>
     <input id="setup-name" autoComplete="name" maxLength={120} value={name} aria-invalid={problem?.field === "name"} aria-describedby={problem?.field === "name" ? "setup-name-error" : undefined} onChange={(event) => setName(event.target.value)} />
     {error("name")}
   </div>;
+  const nothingToList = (checked: boolean, onChange: (checked: boolean) => void) => <label className="first-setup-none"><input type="checkbox" checked={checked} onChange={(event) => { setProblem(null); onChange(event.target.checked); }} />I have no education to list</label>;
   const another = <button type="button" className="btn-link" disabled={busy} onClick={() => setChoosing(true)}>Choose another resume</button>;
   const resumeBody = view === "choose" ? <>
     {resume?.state === "problem" && !choosing && <p className="inline-error" role="alert">{resume.detail.replace(/ in (?:Profile → )?Setup\.$/, ".")}</p>}
@@ -125,13 +131,16 @@ export function FirstSetup({ profile, readiness, hasJobs, signingIn, onSigningIn
     {nameField}
     <ReadBack read={read} />
     {TYPED_SECTIONS.filter((section) => read.typed[section] !== undefined).map((section) => <div className="first-setup-field" key={section}>
-      <label htmlFor={`setup-edit-${section}`}>{section === "skills" ? "Skills you typed" : "Education you typed"}</label>
-      <textarea id={`setup-edit-${section}`} rows={2} maxLength={2000} value={edited[section] ?? read.typed[section]} onChange={(event) => setEdited((current) => ({ ...current, [section]: event.target.value }))} />
+      <label htmlFor={`setup-edit-${section}`}>{section === "skills" ? "Skills you typed" : read.typed.education === null ? "Education" : "Education you typed"}</label>
+      <textarea id={`setup-edit-${section}`} rows={2} maxLength={2000} disabled={valueOf(section) === null} value={valueOf(section) ?? ""} aria-invalid={section === "education" && problem?.field === "education"} aria-describedby={section === "education" && problem?.field === "education" ? "setup-education-error" : undefined} onChange={(event) => setEdited((current) => ({ ...current, [section]: event.target.value }))} />
+      {section === "education" && nothingToList(valueOf(section) === null, (none) => setEdited((current) => ({ ...current, education: none ? null : read.typed.education ?? "" })))}
+      {section === "education" && error("education")}
     </div>)}
     {read.missing && <div className="first-setup-field">
       <label htmlFor="setup-typed">{TYPED[read.missing].ask}</label>
       <small id="setup-typed-hint">{TYPED[read.missing].hint}</small>
-      <textarea id="setup-typed" rows={2} maxLength={2000} value={typed} aria-invalid={problem?.field === "typed"} aria-describedby={`setup-typed-hint${problem?.field === "typed" ? " setup-typed-error" : ""}`} onChange={(event) => setTyped(event.target.value)} />
+      <textarea id="setup-typed" rows={2} maxLength={2000} disabled={read.missing === "education" && noEducation} value={typed} aria-invalid={problem?.field === "typed"} aria-describedby={`setup-typed-hint${problem?.field === "typed" ? " setup-typed-error" : ""}`} onChange={(event) => setTyped(event.target.value)} />
+      {read.missing === "education" && nothingToList(noEducation, setNoEducation)}
       {error("typed")}
     </div>}
     <div className="first-setup-actions"><button className="btn-primary" disabled={busy}>{busy ? "Saving…" : read.missing ? "Save and continue" : "Looks right"}</button>{another}</div>
@@ -170,7 +179,7 @@ export function FirstSetup({ profile, readiness, hasJobs, signingIn, onSigningIn
     <p className="first-setup-lead">Your files stay on this computer. Only what Agy reads to write for you is sent out. <button className="btn-link" onClick={() => setPrivacyOpen(true)}>Privacy and terms</button></p>
     {privacyOpen && <PrivacyDialog onClose={() => setPrivacyOpen(false)} />}
     <ol className="first-setup-steps">
-      {step("resume", 1, "Your resume", { done: steps.resumeDone, summary: steps.resumeDone && read ? `${profile?.identity.fullName ?? name} · ${plural(read.jobs.length, "job")}, skills, education` : undefined, side: steps.resumeDone && <button className="btn-link" onClick={() => { onSigningIn(false); setReviewing(true); }}>Change</button>, body: resumeBody })}
+      {step("resume", 1, "Your resume", { done: steps.resumeDone, summary: steps.resumeDone && read ? `${profile?.identity.fullName ?? name} · ${plural(read.jobs.length, "job")}, skills${read.education ? ", education" : ""}` : undefined, side: steps.resumeDone && <button className="btn-link" onClick={() => { onSigningIn(false); setReviewing(true); }}>Change</button>, body: resumeBody })}
       {step("agy", 2, agyDone ? "Signed in to Agy" : agyMissing ? "Agy is missing" : "Sign in to Agy", { done: agyDone, summary: agySkipped && !agyMissing ? "Not signed in yet" : undefined, side: agySkipped && <button className="btn-quiet" disabled={busy} onClick={() => setAgyLater(false)}>{agyMissing ? "Fix" : "Sign in"}</button>, body: agyBody })}
       {!hasJobs && step("job", 3, "Add your first job", { done: false, body: <>
         <p>Use a link, the text of the posting, or a file.{agyDone ? "" : " Agy starts on it after you sign in."}</p>

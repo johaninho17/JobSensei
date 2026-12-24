@@ -1,12 +1,12 @@
 // The base resume says the one thing that is missing, and reads a one-line job heading once (#579). Fictional resumes.
-import { experienceBulletLines, mammothHtmlToMarkdown } from "../electron/resume-sections";
+import { mammothHtmlToMarkdown } from "../electron/resume-sections";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { canonicalResumeDrifts, composeCanonicalResume, loadCanonicalResumeBaseline } from "../electron/canonical-resume";
 import { saveResumeAddition } from "../electron/resume-additions";
-import { jobHeadingParts, jobReadBack } from "../electron/resume-heading";
+import { experienceBulletLines, jobHeadingParts, jobReadBack } from "../electron/resume-heading";
 import { copyIntoResumes } from "../electron/resume-files";
 import { pdfLinesToMarkdown } from "../electron/pdf-resume";
 import { checkBaseResume } from "../electron/setup-readiness";
