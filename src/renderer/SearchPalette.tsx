@@ -132,7 +132,7 @@ export function SearchPalette({ open, actions, onClose, onOpenResult }: { open: 
           if (!grouped.length) return null;
           return <section className="search-group" key={kind}><h2>{label}<span>{grouped.length}</span></h2>{grouped.map((result) => {
             const index = indexForResult(result.id);
-            return <button key={result.id} className={index === activeIndex ? "is-active" : ""} role="option" aria-selected={index === activeIndex} disabled={!result.relativePath} onMouseEnter={() => setActiveIndex(index)} onClick={() => choose({ type: "result", result })}>
+            return <button key={result.id} className={index === activeIndex ? "is-active" : ""} role="option" aria-selected={index === activeIndex} disabled={result.kind !== "job" && !result.relativePath} onMouseEnter={() => setActiveIndex(index)} onClick={() => choose({ type: "result", result })}>
               <span className="search-result-icon">{KIND_LABEL[kind]}</span>
               <span className="search-result-copy"><strong>{result.title}</strong><small>{[result.subtitle, result.relativePath].filter(Boolean).join(" · ")}</small>{result.excerpt && <em>{result.excerpt}</em>}</span>
             </button>;

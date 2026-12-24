@@ -21,6 +21,7 @@ import { practiceCountsAsEvidence } from "../src/shared/practice-evidence";
 import { readCandidateProfile } from "./candidate-profile";
 import { applyTranscript, undoTranscript } from "./get-better";
 import { getBetter } from "./get-better-read";
+import { localDay } from "../src/shared/dates";
 
 const GET_BETTER_WORKFLOW = ".agents/workflows/jobsensei-get-better.md";
 const WORKFLOW = ".agents/workflows/jobsensei-mock-review.md";
@@ -79,7 +80,7 @@ export async function reviewMock(workspace: string, mockFile: string, runner: Ag
   const { kept, dropped } = checkEvidence(reply.evidenceProposals, { candidateText, recordRows: records, declined: await declined(workspace) });
   const counts = practiceCountsAsEvidence(await readCandidateProfile(workspace).catch(() => null));
   const facts = counts ? kept : [];
-  const date = now.toISOString().slice(0, 10);
+  const date = localDay(now);
   const applied = await applyTranscript(workspace, {
     text: candidateText, source: { path: `${MOCKS_DIR}/${mockFile.replace(/\.json$/, ".md")}`, label: `Mock · ${session.roundLabel}`, date, what: "Mock interview" },
     coaching: reply.coaching, shown: list.items.map((item) => item.id), questions: [], facts, dropFacts: [], stories: [], storyUpdates: [],
@@ -111,7 +112,7 @@ export async function decideEvidence(workspace: string, mockFile: string, id: st
   if (!review || !item) throw new Error("That item was already decided.");
   if (accept) {
     // Filed like any answer, in the records' own row format; its source says which mock it came from.
-    await queueAnswer(workspace, { subject: item.kind, question: `From your mock interview (${review.reviewedAt.slice(0, 10)}): is this true?`, answer: item.fact, source: `Mock interview ${review.reviewedAt.slice(0, 10)} (debrief/mocks/${mockFile.replace(/\.json$/, ".md")})` }, now);
+    await queueAnswer(workspace, { subject: item.kind, question: `From your mock interview (${localDay(new Date(review.reviewedAt))}): is this true?`, answer: item.fact, source: `Mock interview ${localDay(new Date(review.reviewedAt))} (debrief/mocks/${mockFile.replace(/\.json$/, ".md")})` }, now);
   } else {
     const keys = await declined(workspace);
     keys.add(declineKey(item.fact));

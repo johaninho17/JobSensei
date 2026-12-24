@@ -55,6 +55,17 @@ describe("grouped workspace search", () => {
   });
 });
 
+describe("a Job search result (#580)", () => {
+  it("names the job, not a file in its folder, and opens the job page", async () => {
+    const root = await fixtureWorkspace();
+    const { results } = await searchWorkspace(root, { query: "Example Labs", limit: 50 });
+
+    expect(results.find((result) => result.kind === "job")).toMatchObject({ jobId: "example-labs", relativePath: null });
+    expect(results.find((result) => result.kind === "application")?.relativePath).toBe("jobs/example-labs/evaluation.md");
+    expect(await rendererPagesSource()).toContain('if (result.kind === "job" && result.jobId) { void openJob(result.jobId); return; }');
+  });
+});
+
 describe("Job Actions", () => {
   const job: JobFolderSummary = {
     id: "example-labs",
@@ -226,7 +237,7 @@ describe("design system (Phase 3)", () => {
   it("has toasts with undo, a shortcuts list, and a palette without all-caps tags", async () => {
     const [app, palette] = await Promise.all(["App.tsx", "SearchPalette.tsx"].map((file) => readFile(join(process.cwd(), "src/renderer", file), "utf8")));
     expect(app).toMatch(/function ToastRegion[\s\S]*role="status" aria-live="polite"[\s\S]*Undo/);
-    expect(app).toMatch(/updateTracker\(jobId, \{ status: previousStatus \}, \{ quiet: true \}\)/);
+    expect(app).toMatch(/updateTracker\(jobId, undoMove\(job, tracker, current\), \{ quiet: true \}\)/);
     expect(app).toContain("function ShortcutsPanel");
     expect(palette).not.toMatch(/"(?:JOB|CTX|INT|APP|ACT|ESC)"|>(?:JOB|CTX|INT|APP|ACT|ESC)</);
     expect(palette).toContain("rememberRecent(entry.action.id)");

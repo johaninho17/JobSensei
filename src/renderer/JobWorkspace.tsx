@@ -26,6 +26,7 @@ import { DocumentView, PdfChip, PdfTextSizeSelect, documentsChanged, pdfsCreated
 import { askConfirm } from "./confirm";
 import { CATEGORY_LABELS, CLASSIFICATION_LABELS, type EvaluationView } from "../shared/evaluation";
 import { answerSections } from "../shared/answer-bank";
+import { localDay } from "../shared/dates";
 
 function TrackerPanel({ job, onUpdate }: { job: JobFolderSummary; onUpdate: (update: JobTrackerUpdate) => Promise<void> }) {
   const tracker = job.tracker;
@@ -171,7 +172,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
                 (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open");
                 void window.sensei.jobs.renameFolder(job.id).then((next) => onJobRenamed(job.id, next), (error: unknown) => setRenameError(error instanceof Error ? error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") : String(error)));
               }}>Rename folder to match</button>}
-              <button className="menu-item" onClick={(event) => { (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); void onUpdateTracker({ archivedAt: job.tracker?.archivedAt ? null : new Date().toISOString().slice(0, 10) }); }}>{job.tracker?.archivedAt ? "Unarchive" : "Archive"}</button>
+              <button className="menu-item" onClick={(event) => { (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); void onUpdateTracker({ archivedAt: job.tracker?.archivedAt ? null : localDay() }); }}>{job.tracker?.archivedAt ? "Unarchive" : "Archive"}</button>
             </div>
           </details>
         </div>

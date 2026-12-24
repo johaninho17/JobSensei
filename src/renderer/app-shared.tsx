@@ -3,6 +3,7 @@ import { type TrackerStatus, type FileTreeNode, type JobFolderSummary } from "..
 import { TRACKER_LABELS, readyToSend, statusLabel } from "../shared/tracker";
 import { FIT_GATE } from "../shared/fit-credit";
 import { readSaved, writeSaved } from "./ui-state";
+import { parseDay } from "../shared/dates";
 
 export const IS_MAC = /mac/i.test(navigator.platform);
 /** A request for the Agy panel; `task` picks the model it runs on (#110; defaults to the panel task). */
@@ -43,11 +44,6 @@ export function TrackerPill({ status, job }: { status: TrackerStatus; job?: JobF
   return <span className={`tracker-pill is-${ready ? "ready" : status}`}>{job ? statusLabel(job) : TRACKER_LABELS[status]}</span>;
 }
 
-export function formatTrackerDate(value: string): string {
-  const [y, m, d] = value.split("-").map(Number);
-  return new Date(y!, m! - 1, d!).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-}
-
 export function StatusPill({ value }: { value: string }) {
   const spaced = value.replaceAll("_", " ");
   const normalized = spaced.charAt(0).toUpperCase() + spaced.slice(1);
@@ -86,7 +82,7 @@ export function formatRelativeDate(value: string): string {
 }
 
 export function formatJobDate(value: string): string {
-  const date = new Date(value);
+  const date = parseDay(value);
   return Number.isNaN(date.getTime()) ? "Unknown" : date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: date.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
 }
 

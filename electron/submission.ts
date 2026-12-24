@@ -9,6 +9,7 @@ import { submissionSchema, type Submission } from "../src/shared/submission";
 import { readJson, writeJsonAtomic } from "./persistence";
 import { updateJobTracker } from "./tracker";
 import { assertInsideWorkspace } from "./workspace";
+import { localDay } from "../src/shared/dates";
 
 const JOB_ID = /^[a-z0-9][a-z0-9._-]*$/i;
 const BOARD_LABEL: Record<string, string> = { greenhouse: "Greenhouse", lever: "Lever", ashby: "Ashby", workday: "Workday", linkedin: "LinkedIn", smartrecruiters: "SmartRecruiters", oracle: "Oracle Cloud" };
@@ -19,7 +20,6 @@ const jobPath = (folder: string, jobId: string) => {
   return assertInsideWorkspace(folder, join(folder, "jobs", jobId));
 };
 const recordPath = (job: string) => join(job, ".sensei", "submission.json");
-const localDate = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
 export async function readSubmission(folder: string, jobId: string): Promise<Submission | null> {
   const parsed = submissionSchema.safeParse(await readJson<unknown>(recordPath(jobPath(folder, jobId))));
@@ -44,7 +44,7 @@ export async function recordSubmission(folder: string, jobId: string, exportPdf:
   const resume = names.find((name) => /_Resume\.md$/i.test(name));
   if (!resume) throw new Error("This job has no tailored resume yet.");
   const sources = [resume, ...(names.includes("cover_letter.md") ? ["cover_letter.md"] : [])];
-  const date = localDate(now);
+  const date = localDay(now);
   let target = join(job, "submitted", date);
   for (let n = 2; await stat(target).then(() => true, () => false); n += 1) target = join(job, "submitted", `${date}-${n}`);
   await mkdir(target, { recursive: true });

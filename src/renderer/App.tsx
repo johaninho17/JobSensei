@@ -10,7 +10,7 @@ import { TRACKER_STATUSES, type JobQueue, type JobTrackerUpdate, type RunStatus,
 import { advanceQueue, afterQuotaHit, agyReadiness, newQueueItem, promptForItem, quotaHitOnRunning } from "../shared/job-queue";
 import { taskForAction } from "../shared/agy-models";
 import { jobsToCsv } from "../shared/jobs-csv";
-import { TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, isArchived, liveApplicationCount, readyToSend } from "../shared/tracker";
+import { TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, isArchived, liveApplicationCount, readyToSend, undoMove } from "../shared/tracker";
 import { type Readiness, type ReadinessItem } from "../shared/readiness";
 import { DRAFT_ACTION_ID, buildJobActions, type JobAction } from "./job-actions";
 import { SearchPalette, type PaletteAction } from "./SearchPalette";
@@ -729,6 +729,8 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   }
 
   function openSearchResult(result: SearchResult) {
+    // A Job result is the job itself, not a file in its folder (#580).
+    if (result.kind === "job" && result.jobId) { void openJob(result.jobId); return; }
     if (!result.relativePath) return;
     if (result.jobId) setActiveJobId(result.jobId);
     setTreeRevealPath(result.relativePath);
@@ -797,18 +799,29 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     } catch (caught) { setError(messageOf(caught, "Unable to send this job for drafts.")); }
   }
 
-  async function updateTracker(jobId: string, update: JobTrackerUpdate, options: { quiet?: boolean } = {}) {
+  // Read by Undo, which runs after later renders.
+  const jobsRef = useRef(jobs);
+  jobsRef.current = jobs;
+
+  /** Saves tracker fields. A status move returns its Undo. */
+  async function updateTracker(jobId: string, update: JobTrackerUpdate, options: { quiet?: boolean } = {}): Promise<(() => Promise<void>) | undefined> {
     setError(null);
     try {
       const job = jobs.find((candidate) => candidate.id === jobId);
-      const previousStatus = job ? effectiveStatus(job) : null;
       // The first save keeps the derived status and applied date, so editing a note never resets a job to Saved.
-      const seeded: JobTrackerUpdate = job && !job.tracker ? { status: effectiveStatus(job), appliedAt: effectiveAppliedAt(job), ...update } : update;
+      const derived = job && !job.tracker ? effectiveAppliedAt(job) : null;
+      const seeded: JobTrackerUpdate = job && !job.tracker ? { status: effectiveStatus(job), ...(derived ? { appliedAt: derived } : {}), ...update } : update;
       const tracker = await window.sensei.jobs.updateTracker(jobId, seeded);
       setJobs((current) => current.map((job) => job.id === jobId ? { ...job, tracker } : job));
-      if (!options.quiet && job && update.status && previousStatus && update.status !== previousStatus) {
-        showToast(`${job.company ?? displayJobName(job.name)}: ${TRACKER_LABELS[update.status]}`, () => void updateTracker(jobId, { status: previousStatus }, { quiet: true }));
+      if (!job || !update.status) return;
+      const undo = async () => {
+        const current = jobsRef.current.find((candidate) => candidate.id === jobId)?.tracker ?? tracker;
+        await updateTracker(jobId, undoMove(job, tracker, current), { quiet: true });
+      };
+      if (!options.quiet && update.status !== effectiveStatus(job)) {
+        showToast(`${job.company ?? displayJobName(job.name)}: ${TRACKER_LABELS[update.status]}`, () => void undo());
       }
+      return undo;
     } catch (caught) { setError(messageOf(caught, "Unable to save the job status.")); }
   }
 
@@ -880,8 +893,8 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     if (!FEATURES.pdfsMarkApplied || !job || !readyToSend(job)) return;
     const now = new Date();
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-    void updateTracker(jobId, { status: "applied", appliedAt: today }, { quiet: true }).then(() =>
-      showToast(`${job.company ?? displayJobName(job.name)}: PDFs made, marked as applied`, () => void updateTracker(jobId, { status: "saved", appliedAt: null }, { quiet: true })));
+    void updateTracker(jobId, { status: "applied", appliedAt: today }, { quiet: true }).then((undo) =>
+      showToast(`${job.company ?? displayJobName(job.name)}: PDFs made, marked as applied`, undo && (() => void undo())));
   };
   useEffect(() => {
     const onPdfs = (event: Event) => pdfsCreatedRef.current(String((event as CustomEvent).detail ?? ""));
@@ -1280,7 +1293,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
           onRefresh={loadReadiness} onAddJob={() => openAddJob(null)} /> : preview ? <>
           <div className="viewer-header"><div><h1>{preview.name}</h1>{preview.jobCompany && <p className="viewer-subtitle">{[preview.jobCompany, preview.jobTitle].filter(Boolean).join(", ")}</p>}</div><div className="viewer-header-actions"><span className={`label ${preview.canPreview ? "source" : "muted"}`}>{preview.fileType.toUpperCase()}</span><button className="btn-quiet" onClick={closeDocument}>Close</button></div></div>
           <DocumentView key={`${preview.relativePath}:${currentLocation.kind === "document" ? currentLocation.anchor ?? "" : ""}`} preview={preview} isBaseResume={preview.relativePath === baseResume} focusAnchor={currentLocation.kind === "document" ? currentLocation.anchor : undefined} onExported={() => void refresh()} onDirtyChange={setEditorDirty} onSaved={markdownSaved} />
-        </> : currentLocation.kind === "job" && viewedJob ? <JobWorkspaceDashboard evaluationRequest={evaluationRequest} onOpenJobs={() => void showPage("jobs-home")} job={viewedJob} status={applicationStatus} applicationLoading={applicationLoading} overview={interviewOverview} interviewLoading={interviewLoading} jobTree={jobTree} jobActions={jobActions} onStatus={setApplicationStatus} onSelect={selectFile} activeTab={currentLocation.tab} activeRoundId={currentLocation.roundId} onNavigate={openJobView} onInsertPrompt={insertJobPrompt} onUpdateTracker={(update) => updateTracker(viewedJob.id, update)} onJobChanged={(next) => { setJobs((current) => current.map((job) => job.id === next.id ? next : job)); showToast(`${next.company ?? displayJobName(next.name)}: details saved`); }} onJobRenamed={(oldId, next) => { setJobs((current) => current.map((job) => job.id === oldId ? next : job)); openJobView(next.id, currentLocation.tab); showToast(next.id === oldId ? "The folder already matches" : `Renamed to ${next.id}`); }} />
+        </> : currentLocation.kind === "job" && viewedJob ? <JobWorkspaceDashboard evaluationRequest={evaluationRequest} onOpenJobs={() => void showPage("jobs-home")} job={viewedJob} status={applicationStatus} applicationLoading={applicationLoading} overview={interviewOverview} interviewLoading={interviewLoading} jobTree={jobTree} jobActions={jobActions} onStatus={setApplicationStatus} onSelect={selectFile} activeTab={currentLocation.tab} activeRoundId={currentLocation.roundId} onNavigate={openJobView} onInsertPrompt={insertJobPrompt} onUpdateTracker={async (update) => { await updateTracker(viewedJob.id, update); }} onJobChanged={(next) => { setJobs((current) => current.map((job) => job.id === next.id ? next : job)); showToast(`${next.company ?? displayJobName(next.name)}: details saved`); }} onJobRenamed={(oldId, next) => { setJobs((current) => current.map((job) => job.id === oldId ? next : job)); openJobView(next.id, currentLocation.tab); showToast(next.id === oldId ? "The folder already matches" : `Renamed to ${next.id}`); }} />
           : FEATURES.jobSearch && currentLocation.kind === "search-home" ? <JobSearchView key={currentLocation.focus ?? ""} ranking={effectiveBehavior(candidateProfile?.preferences.agy).search} status={searchStatus} focusId={currentLocation.focus} onQueueFound={(id, auto) => queueJob({ kind: "found", id, auto }, !auto)} onQueueSaved={(jobId) => queueJob({ kind: "saved", jobId }, true)} onOpenJob={openJob} onToast={showToast} />
           : FEATURES.mockInterview && currentLocation.kind === "mock-home" ? <MockInterviewView jobs={jobs.filter((job) => effectiveStatus(job) === "interviewing" && !isArchived(job)).sort((a, b) => Date.parse(b.modifiedAt) - Date.parse(a.modifiedAt))} onToast={showToast} onOpenFile={(path) => void selectFile(path)} />
           : FEATURES.interviews && currentLocation.kind === "interviews-home" ? <InterviewsHome jobs={interviewingJobs} allJobs={jobs} onSendPrompt={insertJobPrompt} onOpenFile={(path) => void selectFile(path)} onOpen={(jobId, roundId) => openJobView(jobId, "interview", roundId)} onOpenMock={FEATURES.mockInterview ? openMockInterview : undefined} />

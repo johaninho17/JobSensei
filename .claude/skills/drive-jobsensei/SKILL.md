@@ -17,6 +17,8 @@ The app runs on a scratch copy of `examples/demo-workspace` (fictional), never o
 
 First setup: `HOME=<scratch-home> npm run drive -- --out <dir> --empty "<step>" …` starts on an empty workspace. Put a fake `agy` in `<scratch-home>/.local/bin`, or none to see a computer without Agy; the real one is never found.
 
+The app runs hidden (`scripts/quiet-window.cjs`), so a run never covers the user's screen; screenshots still work. Give any script of your own that starts Electron the same `-r` argument.
+
 | Step | Does |
 |---|---|
 | `width 1920` | window width |
