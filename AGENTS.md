@@ -11,13 +11,13 @@ JobSensei is a local-first career workspace. Candidate identity, chronology, pre
 - Treat selected structured career evidence as factual authority. Broad context clarifies; LinkedIn and secondary resumes corroborate history; the base resume protects identity, chronology, structure, and presentation.
 - Unchanged base-resume bullets are the candidate's own approved claims and may appear word for word, but they earn no fit-score credit, and any rewritten or new claim must trace to evidence in the current `application_context.json`; the base resume's own lines count as evidence (`base:` rows; the snapshot instructions own this rule). Conversation memory, prior jobs, and old applications are never evidence.
 - Always enforce the candidate's denylist. Never upgrade configuration, testing, integration, support, or enablement into architecture, sole ownership, production scope, or performance claims.
-- Classify important JD language as supported, transferable, or unsupported. State only supported capabilities directly, and never copy JD terminology into candidate history.
+- Use the posting's words only for what the evidence shows; the `Skills` line in the snapshot `instructions` owns how.
 - When AI is central to the JD and the evidence supports AI, agent, or model work, show that work in experience bullets, not only in Skills.
 - Apply the candidate's voice profile (`styleRules`) last, for wording only; it cannot create or strengthen a claim.
 - Never modify source resumes or career-context documents.
 - Never read sibling jobs, prior tailored applications, or unselected context unless the user explicitly selects or names them.
 - A prompt ending in `(job: <job-id>)` names exactly one job: use `jobs/<job-id>/` and nothing else. Without a job ID, match company **and** title; if more than one job still matches, list them and ask. Never pick a job by company alone.
-- Enforce the Universal Surgical Diffing Standard: Never rewrite historical or earlier career experience unless explicitly relevant. Keep foundational past roles frozen verbatim from the base resume, focusing tailoring strictly on the top skills categories and the 3–4 target bullets at the current/most recent employer.
+- An earlier role may change when the candidate's own evidence for that role shows something the job asks for; otherwise it stays word for word as in the base resume. Which skills and bullets change, and how many, is owned by the `Skills` and `Bullets` lines in the snapshot `instructions`.
 - Keep evidence IDs, warnings, hashes, and provenance out of employer-facing files.
 - Never name clients or partners in a resume or cover letter (see the profile's `truth.confidentialNames`); describe them by industry instead.
 - The cover-letter specification lives only in the generated `coverLetterBrief`; skills point to it.

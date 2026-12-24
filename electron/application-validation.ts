@@ -1,5 +1,5 @@
 import { readFile, readdir, stat } from "node:fs/promises";
-import { missingSkills } from "./skills-inventory";
+import { missingKeywords, rewordedMatches } from "./keyword-check";
 import { singleInstanceBullets } from "./single-instance";
 import { STORY_LED_STYLES } from "../src/shared/letter-styles";
 import { FILE_PREFIX } from "../src/shared/file-prefix";
@@ -79,92 +79,6 @@ type AtsCheck = {
   extractedCharacters: number;
   missingFields: string[];
 };
-
-type ResumeTailoringSimilarity = {
-  editableLineCount: number;
-  nearIdenticalLineCount: number;
-  substantiveMappedChangeCount: number;
-  substantiveMappedBulletChangeCount: number;
-  nearIdenticalRatio: number;
-  nearIdenticalBulletRatio: number;
-};
-
-function normalizedResumeLine(value: string): string {
-  return value
-    .replace(/^[-*+]\s+/, "")
-    .replace(/\[([^\]]+)]\([^)]*\)/g, "$1")
-    .replace(/[*_`#]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9+#.]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function similarityTokens(value: string): Set<string> {
-  return new Set(normalizedResumeLine(value).split(" ").filter((token) => token.length >= 3));
-}
-
-function lineSimilarity(left: string, right: string): number {
-  const leftTokens = similarityTokens(left);
-  const rightTokens = similarityTokens(right);
-  const union = new Set([...leftTokens, ...rightTokens]);
-  if (!union.size) return 1;
-  const intersection = [...leftTokens].filter((token) => rightTokens.has(token)).length;
-  return intersection / union.size;
-}
-
-function editableResumeLines(markdown: string): string[] {
-  const lines = markdown.replaceAll("\r\n", "\n").split("\n");
-  const skills = lines.findIndex((line) => /^\s*(?:\*\*|__)?(?:core competencies|technical skills|skills|qualifications|areas of expertise|competencies)(?:\s*&\s*languages)?/i.test(line));
-  const experience = lines.findIndex((line) => /^\s*(?:\*\*|__)?(?:professional\s+|work\s+|relevant\s+|employment\s+)?experience/i.test(line));
-  const education = lines.findIndex((line) => /^\s*(?:\*\*|__)?(?:education|academic|credentials)/i.test(line));
-  if (skills < 0 || experience <= skills || education <= experience) return [];
-  return [
-    ...lines.slice(skills + 1, experience).filter((line) => normalizedResumeLine(line)),
-    ...lines.slice(experience + 1, education).filter((line) => /^\s*[-*+]\s+/.test(line)),
-  ];
-}
-
-export function resumeTailoringSimilarity(
-  markdown: string,
-  baseline: CanonicalResumeBaseline,
-  evidence: ApplicationEvidence | null,
-): ResumeTailoringSimilarity {
-  const candidateLines = editableResumeLines(markdown);
-  const baselineLines = [
-    ...baseline.originalSkillsLines,
-    ...baseline.employers.flatMap((employer) => employer.originalBullets),
-  ];
-  const baselineBullets = baseline.employers.flatMap((employer) => employer.originalBullets);
-  const mappedClaims = new Set((evidence?.resume.claimMappings ?? [])
-    .filter((mapping) => mapping.evidenceIds.length > 0)
-    .map((mapping) => normalizedResumeLine(mapping.publicText)));
-  let nearIdenticalLineCount = 0;
-  let substantiveMappedChangeCount = 0;
-  let nearIdenticalBulletCount = 0;
-  let substantiveMappedBulletChangeCount = 0;
-  let candidateBulletCount = 0;
-  for (const line of candidateLines) {
-    const isBullet = /^\s*[-*+]\s+/.test(line);
-    const closest = Math.max(0, ...baselineLines.map((baselineLine) => lineSimilarity(line, baselineLine)));
-    if (closest >= 0.9) nearIdenticalLineCount += 1;
-    if (closest < 0.75 && mappedClaims.has(normalizedResumeLine(line))) substantiveMappedChangeCount += 1;
-    if (isBullet) {
-      candidateBulletCount += 1;
-      const closestBullet = Math.max(0, ...baselineBullets.map((b) => lineSimilarity(line, b)));
-      if (closestBullet >= 0.9) nearIdenticalBulletCount += 1;
-      if (closestBullet < 0.75 && mappedClaims.has(normalizedResumeLine(line))) substantiveMappedBulletChangeCount += 1;
-    }
-  }
-  return {
-    editableLineCount: candidateLines.length,
-    nearIdenticalLineCount,
-    substantiveMappedChangeCount,
-    substantiveMappedBulletChangeCount,
-    nearIdenticalRatio: nearIdenticalLineCount / Math.max(1, candidateLines.length),
-    nearIdenticalBulletRatio: nearIdenticalBulletCount / Math.max(1, candidateBulletCount),
-  };
-}
 
 function keywordEvidenceIds(value: string): string[] {
   return [...new Set((value.match(/[a-z][a-z0-9-]*(?::[a-z0-9][a-z0-9-]*){2,}/gi) ?? [])
@@ -331,6 +245,8 @@ export async function validateJobApplication(workspacePath: string, jobId: strin
     ats,
     stretch,
     framingLines,
+    putBack: loaded.evidence?.putBack ?? [],
+    keywordNotes: loaded.evidence?.keywordNotes ?? [],
     keywordClasses: keywordClasses(loaded),
     coverLetterSkipped: loaded.snapshot?.coverLetterPlan?.write === false ? loaded.snapshot.coverLetterPlan.reason : null,
     settingsScore: loaded.snapshot?.settingsScore ?? null,
@@ -646,7 +562,7 @@ function validateVisibleArtifacts(loaded: LoadedApplication, issues: ValidationI
   if (!loaded.resumeName || !loaded.resumeMarkdown) {
     issues.push(issue("RESUME_MISSING", "public resume", null, "The tailored resume is missing.", "Create the canonical company resume Markdown.", "error"));
   } else {
-    collectError(issues, "RESUME_CONTENT_INVALID", loaded.resumeName, () => validateApplicationArtifact(loaded.resumeMarkdown!, "resume"));
+    collectError(issues, "RESUME_CONTENT_INVALID", loaded.resumeName, () => validateApplicationArtifact(loaded.resumeMarkdown!, "resume", { baseHasSummary: Boolean(loaded.snapshot?.canonicalResume?.summaryHeadingLine) }));
     if (loaded.snapshot?.canonicalResume) {
       for (const drift of canonicalResumeDrifts(loaded.resumeMarkdown, loaded.snapshot.canonicalResume)) {
         issues.push({
@@ -662,45 +578,32 @@ function validateVisibleArtifacts(loaded: LoadedApplication, issues: ValidationI
           actual: drift.actual,
         });
       }
-      const tailoring = resumeTailoringSimilarity(loaded.resumeMarkdown, loaded.snapshot.canonicalResume, loaded.evidence);
-      // The floor follows the user's "Resume lines reworked" setting (#38): fewer lines asked for, fewer required.
-      const linesAsked = loaded.snapshot.settingsScore?.behavior.linesReworked ?? 4;
-      const minBulletChanges = Math.min(linesAsked, 2, Math.max(1, Math.ceil((tailoring.editableLineCount - 4) * 0.15)));
-      if (
-        tailoring.substantiveMappedChangeCount < Math.min(3, linesAsked + 1)
-        || tailoring.substantiveMappedBulletChangeCount < minBulletChanges
-        || tailoring.nearIdenticalRatio >= 0.88
-        || tailoring.nearIdenticalBulletRatio >= 0.88
-      ) {
-        issues.push(issue(
-          "RESUME_TAILORING_TOO_SIMILAR",
-          loaded.resumeName,
-          "skillsAndExperience",
-          `The editable resume contains ${tailoring.substantiveMappedChangeCount} substantive evidence-mapped changes (${tailoring.substantiveMappedBulletChangeCount} experience bullets) and ${tailoring.nearIdenticalLineCount} of ${tailoring.editableLineCount} lines remain near-identical to the canonical baseline (${Math.round(tailoring.nearIdenticalRatio * 100)}% of lines, ${Math.round(tailoring.nearIdenticalBulletRatio * 100)}% of bullets).`,
-          `In the next explicit run, rework ${linesAsked === 4 ? "the 3-4" : `up to ${linesAsked}`} current-employer bullets most relevant to this job and curate the skills lines from selected evidence; keep earlier roles unchanged.`,
-          "warning",
-        ));
-      }
     }
-    // Skills the posting asks for that the candidate's evidence shows reach the skills lines (#454; snapshot instructions own the rule).
-    const context = loaded.applicationContext;
-    const askedSkills = context && "resumeTemplate" in context ? context.resumeTemplate.skillsToAdd : [];
-    if (askedSkills.length) {
-      const professional = loaded.resumeMarkdown.indexOf(loaded.snapshot?.canonicalResume?.professionalHeadingLine ?? "\u0000");
-      const skillsPart = professional > 0 ? loaded.resumeMarkdown.slice(0, professional) : loaded.resumeMarkdown;
-      const skillsLines = skillsPart.split("\n").filter((line) => /^\s*\*\*[^*]+:\*\*/.test(line));
-      const missing = missingSkills(skillsLines, askedSkills);
-      if (missing.length) {
-        issues.push(issue(
-          "RESUME_SKILL_MISSING",
-          loaded.resumeName,
-          "skills",
-          `The posting asks for ${missing.join(", ")}, which the candidate's evidence shows, but the skills lines leave ${missing.length === 1 ? "it" : "them"} out.`,
-          "Add the ones that are real skills to the base category they fit, citing their evidenceIds; leave out any that aren't, and never invent a new item to cover one.",
-          // A suggestion, never forced (#464): as an error it pushed drafts to invent filler items to pass.
-          "warning",
-        ));
-      }
+    // Keywords the evidence backs, not lines changed (#574, ledger R15): a suggestion, never forced, so it can't push
+    // a draft to pile up keywords or invent one.
+    const missing = loaded.snapshot ? missingKeywords(loaded.resumeMarkdown, loaded.evidence?.keywords ?? []) : [];
+    if (missing.length) {
+      issues.push(issue(
+        "RESUME_KEYWORDS_MISSING",
+        loaded.resumeName,
+        "skillsAndExperience",
+        `The posting asks for ${missing.join(", ")}. The candidate's evidence shows ${missing.length === 1 ? "it" : "them"}, but the resume doesn't say so.`,
+        "Worth naming where it is true and fits, in a skills line or a bullet about that work. Leaving one out is fine; never add a skill the evidence doesn't show.",
+        "warning",
+      ));
+    }
+    // Only Agy says these words mean the skill, so the user sees each row and decides (#574). One message for all of
+    // them: Checks and the evaluation say it once, then one line per skill.
+    for (const { term, claim, scope } of loaded.snapshot ? rewordedMatches(loaded.evidence?.keywords ?? [], loaded.snapshot, loaded.resumeMarkdown) : []) {
+      issues.push(issue(
+        "RESUME_KEYWORD_REWORDED",
+        loaded.resumeName,
+        "skillsAndExperience",
+        "Agy matched these skills to other words in your career files. If a line doesn't show the same thing, take that skill off the resume.",
+        "Nothing to fix when the line shows the same work.",
+        "warning",
+        { sentence: `${term}: "${claim}"${scope ? ` Scope note: "${scope}"` : ""}`, claimType: "skills", evidenceIds: [], sources: [] },
+      ));
     }
     // A rewritten bullet states regular work, not one client, partner, or person (#446; the skill owns the rule).
     const baselineBullets = (loaded.snapshot?.canonicalResume?.employers ?? []).flatMap((employer) => employer.originalBullets);
@@ -717,7 +620,7 @@ function validateVisibleArtifacts(loaded: LoadedApplication, issues: ValidationI
     const stats = resumeArtifactStats(loaded.resumeMarkdown);
     const footprint = loaded.snapshot?.baseResumeFootprint;
     const resumePlan = loaded.applicationContext?.resumePlan;
-    // Ledger R3: never fewer bullets than the base resume (useful lines are replaced, not dropped); the plan's extra
+    // Ledger R3: never fewer bullets than the base resume; the plan's extra
     // bullet per role is optional, so only going over it is reported.
     const baseEmployers = loaded.snapshot?.canonicalResume?.employers ?? [];
     const baseTotal = baseEmployers.reduce((sum, employer) => sum + employer.originalBulletCount, 0);
@@ -730,8 +633,9 @@ function validateVisibleArtifacts(loaded: LoadedApplication, issues: ValidationI
         stats.bulletCount < baseTotal
           ? `The resume has ${stats.bulletCount} experience bullets; the base resume has ${baseTotal}, so lines were dropped.`
           : `The resume has ${stats.bulletCount} experience bullets; this run planned at most ${plannedMax}.`,
-        "In the next explicit run, keep every role's bullet count from the base resume; replace a weaker bullet instead of dropping or adding beyond the plan.",
-        "warning",
+        "In the next explicit run, keep every role's bullet count from the base resume, and add none beyond the plan.",
+        // Fewer or more lines may be the user's own edit; no lines at all is a broken resume.
+        stats.bulletCount === 0 ? "error" : "warning",
       ));
     }
     const currentEmployerTarget = resumePlan?.employerTargets[0];
@@ -1000,6 +904,7 @@ function validateEvidenceMap(loaded: LoadedApplication, issues: ValidationIssue[
       snapshot: loaded.snapshot!,
       applicationRunId: loaded.run!.runId,
       leanEvidenceMap: true,
+      keywords: loaded.evidence!.keywords,
       claimFailures,
     },
   ));
@@ -1078,16 +983,18 @@ export function resumeFileIn(files: string[], artifactPrefix: string | null | un
 /**
  * Every evidence ID the finished draft cites (U135, 2026-12-19): the claim audit (`application_evidence.json`) and
  * the bundle Agy handed over (resume bullets, skills, letter sentences, fit ratings). Null when the draft recorded
- * none, so the stale check falls back to whole files.
+ * none, so the stale check falls back to whole files. A listed keyword's rows count only when the app kept it as held,
+ * studied or close (#574).
  */
 export async function citedEvidenceIds(statePath: string, evidence: unknown): Promise<Set<string> | null> {
   const ids = new Set<string>();
   const collect = (value: unknown, key = ""): void => {
     if (Array.isArray(value)) { for (const item of value) collect(item, key); return; }
-    if (value && typeof value === "object") { for (const [name, item] of Object.entries(value)) collect(item, name); return; }
+    if (value && typeof value === "object") { for (const [name, item] of Object.entries(value)) if (name !== "keywords") collect(item, name); return; }
     if (typeof value === "string" && (key === "evidenceIds" || key === "evidenceId") && value.trim()) ids.add(value.trim());
   };
   collect(evidence);
+  collect((evidence as Partial<ApplicationEvidence> | null)?.keywords?.filter((keyword) => keyword.status !== "not_backed"));
   collect(await readFile(join(statePath, "application_bundle.json"), "utf8").then((raw) => JSON.parse(raw) as unknown).catch(() => null));
   return ids.size ? ids : null;
 }
@@ -1153,7 +1060,7 @@ const INFLATION_FAILURE = /names terms|skills not found|upgrades ownership|publi
 function collectClaimIssues(issues: ValidationIssue[], code: string, run: (claimFailures: ClaimFailure[]) => unknown): ClaimFailure[] {
   const claimFailures: ClaimFailure[] = [];
   collectError(issues, code, ".sensei/application_evidence.json", () => run(claimFailures), "warning");
-  const hint = "Cite the evidence row whose text contains the claim's terms, or reword the line to what the row says.";
+  const hint = "Cite the evidence row that names or spells out the claim's terms, or reword the line to what the row says.";
   for (const failure of claimFailures.slice(0, MAX_CLAIM_ISSUES)) {
     issues.push(issue(code, ".sensei/application_evidence.json", null, failure.message, hint, "warning", failure.explanation));
   }

@@ -81,9 +81,9 @@ describe("resume lines reworked (#38)", () => {
   it("tells Agy how many current-role bullets to rewrite, from the user's setting", async () => {
     const { bulletPlanLine } = await import("../electron/evidence-snapshot");
     const plan = (rewriteUpTo: number) => ({ employerTargets: [{ employer: "Northstar Labs", baseBullets: 6, maxBullets: 6, rewriteUpTo }, { employer: "Acme Corp", baseBullets: 3, maxBullets: 3, rewriteUpTo: 0 }] }) as never;
-    expect(bulletPlanLine(plan(4))).toContain("rewrite 3–4 of them");
-    expect(bulletPlanLine(plan(6))).toContain("rewrite up to 6 of them");
-    expect(bulletPlanLine(plan(2))).toContain("rewrite up to 2 of them");
+    expect(bulletPlanLine(plan(4))).toContain("At most 4; this is a limit, not a target");
+    expect(bulletPlanLine(plan(6))).toContain("At most 6;");
+    expect(bulletPlanLine(plan(2))).toContain("At most 2;");
     const none = bulletPlanLine(plan(0));
     expect(none).toContain("keep every Northstar Labs bullet as written");
     expect(none).toContain("Acme Corp: leave out of the bundle");

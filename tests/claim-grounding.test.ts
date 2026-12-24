@@ -197,7 +197,7 @@ describe("the pipeline skill tells Agy which row to cite", () => {
   it("keeps the cite-the-row-with-the-terms rule in the pipeline skill", async () => {
     const { readFile } = await import("node:fs/promises");
     const skill = await readFile(".agents/skills/jobsensei-application-pipeline/SKILL.md", "utf8");
-    expect(skill).toMatch(/cite the row whose text contains the line's terms/);
+    expect(skill).toMatch(/cite the row that names or spells out the line's terms/);
     expect(skill).toMatch(/must appear in its cited rows/);
   });
 });

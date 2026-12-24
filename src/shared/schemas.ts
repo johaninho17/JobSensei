@@ -860,7 +860,7 @@ export const applicationResumePlanSchema = z.object({
     baseBullets: z.number().int().nonnegative().optional(),
     /** The most bullets this role may have (base, or one more when more evidence is routed than it has bullets). */
     maxBullets: z.number().int().min(1).max(30),
-    /** How many of its bullets may be rewritten for this job (the current role); the rest stay as written. */
+    /** The most of its bullets that may be rewritten for this job; 0 keeps the role as in the base resume. The setting is the most for all roles together. */
     rewriteUpTo: z.number().int().nonnegative().optional(),
   }))).min(1),
 });
@@ -968,8 +968,6 @@ const applicationContextV2Schema = z.object({
       })).optional(),
     })),
     editableSkillCategories: z.array(z.string()),
-    /** Skills the posting asks for that the candidate's evidence shows and the base resume doesn't list (#454). */
-    skillsToAdd: z.array(z.object({ skill: z.string().min(1), evidenceIds: z.array(z.string().min(1)) })).default([]),
   }),
   footprint: resumeFootprintSchema,
   /** Older contexts: the posting's required items, rated in a Must-Have table. */
@@ -1091,6 +1089,17 @@ export const coverLetterAuditJsonSchema = z.object({
 });
 export type CoverLetterAuditJson = z.infer<typeof coverLetterAuditJsonSchema>;
 
+/** A keyword of the posting as Agy lists it (#574, ledger R15); electron/keyword-check.ts checks it. */
+export const postingKeywordSchema = z.object({
+  /** In the posting's own words. */
+  term: z.string().trim().min(1),
+  status: z.preprocess((value) => typeof value === "string" ? value.trim().toLowerCase().replace(/[\s-]+/g, "_") : value, z.enum(["backed", "studied", "adjacent", "not_backed", "reworded"])),
+  evidenceIds: z.array(z.string()).nullish().transform((ids) => ids ?? []),
+  /** The cited row's words: spelling out the posting's abbreviation ("accounts payable" for AP), or, for `reworded`, whole sentences copied exactly. */
+  inEvidence: z.string().trim().nullish().transform((words) => words || undefined).optional(),
+});
+export type PostingKeyword = z.infer<typeof postingKeywordSchema>;
+
 export const applicationEvidenceSchema = z.object({
   schemaVersion: z.literal(1),
   applicationRunId: z.string().min(1),
@@ -1112,6 +1121,12 @@ export const applicationEvidenceSchema = z.object({
   }).nullable().default(null),
   excludedClaims: z.array(z.string()).default([]),
   warnings: z.array(z.string()).default([]),
+  /** The posting's keywords Agy listed, as electron/keyword-check.ts left them (#574). */
+  keywords: z.array(postingKeywordSchema).default([]),
+  /** What the finalizer put back on the resume, one plain line each (#574). */
+  putBack: z.array(z.string()).default([]),
+  /** Keywords it didn't count and skills it took off, one plain line each (#574). */
+  keywordNotes: z.array(z.string()).default([]),
 });
 export type ApplicationEvidence = z.infer<typeof applicationEvidenceSchema>;
 
@@ -1133,14 +1148,16 @@ export const applicationBundleSchema = z.object({
   /** The fit evaluation as data (#306). Runs before #306 wrote `evaluationMarkdown`; one of the two is required. */
   evaluation: agyEvaluationSchema.optional(),
   evaluationMarkdown: z.string().min(1).optional(),
+  /** The posting's keywords (#574). Older bundles have none. An entry the app can't read becomes null, so it is counted. */
+  keywords: z.array(postingKeywordSchema.nullable().catch(null)).nullish().catch([null]),
   resume: z.object({
     summary: evidenceLinkedTextSchema.optional(),
     skillsLines: z.array(evidenceLinkedTextSchema).min(1),
-    /** Employers left out are kept exactly as in the base resume. */
+    /** Employers left out are kept exactly as in the base resume; a draft that rewrites no bullet may leave out all. */
     employers: z.array(z.object({
       name: z.string().min(1),
       bullets: z.array(z.union([evidenceLinkedTextSchema, baselineBulletRefSchema])).min(1),
-    }).strict()).min(1),
+    }).strict()),
   }).strict(),
   coverLetter: z.object({
     date: z.string().min(1),
@@ -1170,8 +1187,10 @@ export function stampBundle(bundle: AgyBundle, run: { runId: string; snapshotId:
   return { ...bundle, applicationRunId: run.runId, evidenceSnapshotId: run.snapshotId, canonicalBaselineId: run.canonicalBaselineId ?? baselineId ?? "" };
 }
 export type EvidenceLinkedText = z.infer<typeof evidenceLinkedTextSchema>;
+/** A bundle whose keyword list the app has checked (electron/keyword-check.ts). */
+export type CheckedApplicationBundle = Omit<ApplicationBundle, "keywords"> & { keywords?: PostingKeyword[] };
 /** A bundle after baseline references and omitted employers have been filled in. */
-export type ExpandedApplicationBundle = Omit<ApplicationBundle, "resume"> & {
+export type ExpandedApplicationBundle = Omit<CheckedApplicationBundle, "resume"> & {
   resume: { summary?: EvidenceLinkedText; skillsLines: EvidenceLinkedText[]; employers: Array<{ name: string; bullets: EvidenceLinkedText[] }> };
 };
 
@@ -1191,6 +1210,8 @@ export const applicationRunSchema = z.object({
   validatedAt: z.string().nullable().default(null),
   validationAttempts: z.number().int().nonnegative().default(0),
   maxValidationAttempts: z.literal(1).default(1),
+  /** Drafts refused for their shape. The first one doesn't use up the check, so Agy can fix it (#602). */
+  draftRefusals: z.number().int().nonnegative().default(0),
   lastValidationStatus: z.enum(["passed", "failed", "not_ready"]).nullable().default(null),
 });
 export type ApplicationRun = z.infer<typeof applicationRunSchema>;
@@ -1245,6 +1266,10 @@ export const applicationValidationReportSchema = z.object({
   })).default([]),
   stretch: stretchScoreSchema.nullable().default(null),
   framingLines: z.array(framingLineSchema).default([]),
+  /** What the finalizer put back on the resume (#574); for information, nothing to fix. */
+  putBack: z.array(z.string()).default([]),
+  /** Keywords it didn't count and skills it took off (#574); shown on Checks and in the evaluation. */
+  keywordNotes: z.array(z.string()).default([]),
   issues: z.array(validationIssueSchema),
 });
 export type ApplicationValidationReport = z.infer<typeof applicationValidationReportSchema>;
