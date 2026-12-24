@@ -14,6 +14,7 @@ import { AppPage, CompanyMark, GroupHead, PeekPanel, PeekSection, ViewSwitch } f
 import { GROUPINGS, NO_FACETS, countWithin, facetChips, jobDotOf, settingsSortKey, groupJobs, matchesFacets, type Grouping, type JobFacets, type JobView } from "../shared/job-organize";
 import { FitBadge, type JobWorkspaceTab, type QueueJob, displayJobName, formatJobDate, messageOf, plural, saveFavoriteJobIds, storedFavoriteJobIds } from "./app-shared";
 import { useDismiss } from "./menu-dismiss";
+import { localDay } from "../shared/dates";
 
 // CSV columns follow the edition: no interview column where interviews are left out.
 export const CSV_COLUMNS = { interviews: FEATURES.interviews };
@@ -91,7 +92,7 @@ export function jobsTabsWithCounts(jobs: JobFolderSummary[]): Array<{ id: JobsTa
   return JOB_TABS.filter((candidate) => candidate.id !== "offer" || jobs.some((job) => inJobsTab(job, "offer"))).map((candidate) => ({ id: candidate.id, label: candidate.label, count: jobs.filter((job) => inJobsTab(job, candidate.id)).length }));
 }
 
-export function JobsHome({ jobs, onOrderChange, onOpenJob, onOpenJobView, onOpenEvaluation, onMoveToTrash, onUpdateTracker, onToast, statusGroup, onStatusGroup: setStatusGroup, queue, agyReady, onOpenAgy, onSaveQueue, onQueueJob, onAddJob, setup }: { onAddJob: () => void; onOrderChange?: (ids: string[]) => void; agyReady: boolean; onOpenAgy: () => void; onToast: (message: string, undo?: () => void) => void; statusGroup: string | null; onStatusGroup: (group: string | null) => void; queue: JobQueue; onSaveQueue: (queue: JobQueue) => void; onQueueJob: QueueJob; setup: React.ReactNode; jobs: JobFolderSummary[]; onOpenJob: (jobId: string) => void; onOpenJobView: (jobId: string, tab: JobWorkspaceTab, roundId?: string) => void; onOpenEvaluation: (jobId: string) => void; onMoveToTrash: (jobId: string) => void; onUpdateTracker: (jobId: string, update: JobTrackerUpdate, options?: { quiet?: boolean }) => Promise<void> }) {
+export function JobsHome({ jobs, onOrderChange, onOpenJob, onOpenJobView, onOpenEvaluation, onMoveToTrash, onUpdateTracker, onToast, statusGroup, onStatusGroup: setStatusGroup, queue, agyReady, onOpenAgy, onSaveQueue, onQueueJob, onAddJob, setup }: { onAddJob: () => void; onOrderChange?: (ids: string[]) => void; agyReady: boolean; onOpenAgy: () => void; onToast: (message: string, undo?: () => void) => void; statusGroup: string | null; onStatusGroup: (group: string | null) => void; queue: JobQueue; onSaveQueue: (queue: JobQueue) => void; onQueueJob: QueueJob; setup: React.ReactNode; jobs: JobFolderSummary[]; onOpenJob: (jobId: string) => void; onOpenJobView: (jobId: string, tab: JobWorkspaceTab, roundId?: string) => void; onOpenEvaluation: (jobId: string) => void; onMoveToTrash: (jobId: string) => void; onUpdateTracker: (jobId: string, update: JobTrackerUpdate, options?: { quiet?: boolean }) => Promise<(() => Promise<void>) | undefined> }) {
   const [query, setQuery] = useUiState("jobs:query", "");
   // Add jobs stays as the user left it, across pages and restarts (#452); it takes focus only when just opened.
   const [addOpen, setAddOpen] = useUiState("sensei-jobs-add-open", false, { saved: flag() });
@@ -186,14 +187,14 @@ export function JobsHome({ jobs, onOrderChange, onOpenJob, onOpenJobView, onOpen
   async function setSelectedStatus(status: TrackerStatus) {
     const chosen = jobs.filter((job) => selected.has(job.id) && effectiveStatus(job) !== status);
     if (!chosen.length) return;
-    const before = chosen.map((job) => ({ id: job.id, status: effectiveStatus(job) }));
+    const undos: Array<(() => Promise<void>) | undefined> = [];
     setBulkBusy(true);
-    try { for (const job of chosen) await onUpdateTracker(job.id, { status }, { quiet: true }); } finally { setBulkBusy(false); }
-    onToast(`Marked ${plural(chosen.length, "job")} as ${TRACKER_LABELS[status].toLowerCase()}`, () => void (async () => { for (const item of before) await onUpdateTracker(item.id, { status: item.status }, { quiet: true }); })());
+    try { for (const job of chosen) undos.push(await onUpdateTracker(job.id, { status }, { quiet: true })); } finally { setBulkBusy(false); }
+    onToast(`Marked ${plural(chosen.length, "job")} as ${TRACKER_LABELS[status].toLowerCase()}`, () => void (async () => { for (const undo of undos) await undo?.(); })());
     exitSelect();
   }
   async function archiveJob(job: JobFolderSummary, archive: boolean) {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localDay();
     await onUpdateTracker(job.id, { archivedAt: archive ? today : null }, { quiet: true });
     onToast(`${job.company ?? displayJobName(job.name)}: ${archive ? "archived" : "back in Jobs"}`, () => void onUpdateTracker(job.id, { archivedAt: archive ? null : today }, { quiet: true }));
   }

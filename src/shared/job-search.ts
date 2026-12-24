@@ -2,6 +2,7 @@ import { companyKey, US_STATES as STATE_CODES } from "./posting-fields";
 import { DEFAULT_AGY_BEHAVIOR, type AgyBehavior } from "./agy-behavior";
 import { z } from "zod";
 import { BOARD_IDS, boardKey, boardRef } from "./boards";
+import { parseDay } from "./dates";
 
 /**
  * Job Search: the user's search settings, the boards Agy may search or must skip, and the inbox of found
@@ -502,8 +503,7 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
  */
 export function shortDay(value: string | null | undefined, now = Date.now()): string | null {
   const text = (value ?? "").trim();
-  const bare = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  const date = bare ? new Date(Number(bare[1]), Number(bare[2]) - 1, Number(bare[3])) : new Date(text);
+  const date = parseDay(text);
   if (!text || Number.isNaN(date.getTime())) return null;
   const today = new Date(now);
   const dayStart = (day: Date) => new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
