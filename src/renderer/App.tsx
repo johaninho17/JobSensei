@@ -11,7 +11,7 @@ import { advanceQueue, afterQuotaHit, agyReadiness, newQueueItem, promptForItem,
 import { taskForAction } from "../shared/agy-models";
 import { jobsToCsv } from "../shared/jobs-csv";
 import { TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, isArchived, liveApplicationCount, readyToSend, undoMove } from "../shared/tracker";
-import { type Readiness, type ReadinessItem } from "../shared/readiness";
+import { agySignedIn, type Readiness, type ReadinessItem } from "../shared/readiness";
 import { DRAFT_ACTION_ID, buildJobActions, type JobAction } from "./job-actions";
 import { SearchPalette, type PaletteAction } from "./SearchPalette";
 import { SettingsModal } from "./SettingsModal";
@@ -1268,7 +1268,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
         {configured && <button className="search-trigger" onClick={() => setSearchOpen(true)}><span>Search jobs, files, and actions</span><kbd>{IS_MAC ? "⌘K" : "Ctrl K"}</kbd></button>}
         <span className="topbar-spacer" />
         {update && <button className="update-pill" onClick={() => void window.sensei.app.openRelease(update.url)} title="Open the release page to download it">Version {update.version} is available</button>}
-        <button className="topbar-toggle" aria-pressed={rightPanelOpen} title={`Agy terminal. Context: ${activeContextDetail}`} onClick={() => setRightPanelOpen((open) => !open)}><span className={`status-dot ${configured ? "is-ready" : ""}`} aria-hidden="true" />Agy</button>
+        <button className="topbar-toggle" aria-pressed={rightPanelOpen} title={`Agy terminal. Context: ${activeContextDetail}`} onClick={() => setRightPanelOpen((open) => !open)}><span className={`status-dot ${agySignedIn(readiness) ? "is-ready" : ""}`} aria-hidden="true" />Agy</button>
         </>}
         <TopbarMenu
           theme={theme}
