@@ -10,9 +10,10 @@ import { extractRequiredItems, extractResponsibilityItems, headingMeaning, isGro
 import { locationHeadingLine, parseJobDescriptionMetadata } from "./job-description";
 import { postingReading } from "../src/shared/posting-reading";
 import { POSTING_BOARDS, POSTING_EXPECTED_FIELDS, type PostingBlock, type PostingSection, type PostingSectionKind, POSTING_SCHEMA_VERSION, postingRecordSchema, type PostingPay, type PostingRecord, type PostingWorkSetup } from "../src/shared/posting";
+import { salaryInThousands, sharedThousands } from "../src/shared/pay";
 
 /** Bump when any parsing rule changes: saved records with an older version are rebuilt. */
-export const POSTING_PARSER_VERSION = 19;
+export const POSTING_PARSER_VERSION = 20;
 export const POSTING_RECORD_FILE = ".sensei/posting.json";
 
 type SectionKind = PostingSectionKind;
@@ -326,11 +327,16 @@ function basePay(originals: string[]): PostingPay | null {
     const at = new RegExp(AMOUNT).exec(line);
     return single && at ? { text: single.trim().replace(/[,.]+$/, ""), min: amount(single), max: amount(single), currency: currencyOf(single), period: periodOf(sentenceAt(line, at.index, at[0].length), amount(single)), line: short(original) } : null;
   }
-  const min = amount(match[1]!);
-  const max = amount(match[2]!.match(/^[$£€]/) ? match[2]! : `${match[1]!.trim()[0]}${match[2]}`);
-  const period = periodOf(match[4] ?? sentenceAt(line, match.index, match[0].length), min);
+  let min = amount(match[1]!);
+  let max = amount(match[2]!.match(/^[$£€]/) ? match[2]! : `${match[1]!.trim()[0]}${match[2]}`);
+  const sentence = sentenceAt(line, match.index, match[0].length);
   const written = (value: string) => value.trim().replace(/[,.]+$/, "");
-  const text = `${written(match[1]!)}–${written(match[2]!).replace(/^(?![$£€])/, match[1]!.trim()[0]!)}${period ? `/${period}` : ""}`;
+  let [from, to] = [written(match[1]!), written(match[2]!).replace(/^(?![$£€])/, match[1]!.trim()[0]!)];
+  // A salary written without its "K" is in thousands, and one "K" after a range covers both ends.
+  if (min !== null && max !== null && salaryInThousands(min, max, sentence)) [min, max, from, to] = [min * 1000, max * 1000, `${from}K`, `${to}K`];
+  else if (min !== null && /k$/i.test(to) && !/k$/i.test(from) && sharedThousands(min, max)) [min, from] = [min * 1000, `${from}K`];
+  const period = periodOf(match[4] ?? sentence, min);
+  const text = `${from}–${to}${period ? `/${period}` : ""}`;
   return { text, min, max, currency: currencyOf(match[1]!) ?? (match[3]?.trim().toUpperCase() || null), period, line: short(original) };
 }
 /**

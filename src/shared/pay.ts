@@ -21,6 +21,23 @@ export function formatPay(min: number | null, max: number | null, currency = "US
   return `${[min, max].filter((amount): amount is number => amount !== null).map(money).join(" – ")}${period}`;
 }
 
+/** Words for pay counted by something other than the year: such amounts stay as written. */
+const NOT_YEARLY = /\b(?:hour|hr|hourly|day|daily|week|weekly|month|monthly|mo|session|shift|visit|class|lesson|post|video|project)\b/i;
+
+/**
+ * A salary range written without its "K" ("$140–$180 a year", "Pay: $200–$300") is in thousands. It is one when the
+ * text says it is yearly, or names no unit and starts at 200 or more, above what hourly pay reads like.
+ */
+export function salaryInThousands(min: number, max: number | null, text: string): boolean {
+  if (max === null || max <= min || min < 10 || max >= 1000 || NOT_YEARLY.test(text)) return false;
+  return /\b(?:year|yr|annum|annual(?:ly)?)\b/i.test(text) || min >= 200;
+}
+
+/** "$140–$180K": the "K" written once, after the range, covers its start too. */
+export function sharedThousands(min: number, max: number | null): boolean {
+  return max !== null && max >= 1000 && min < 1000 && min * 1000 <= max;
+}
+
 const SYMBOL_CODES: Record<string, string> = { "$": "USD", "£": "GBP", "€": "EUR" };
 
 /**
@@ -34,12 +51,14 @@ export function normalPayText(text: string | null | undefined): string | null {
   const ote = /^(.*?)(?:\s*·\s*)?\bOTE (?=[$£€])(.+)$/.exec(value);
   if (ote) return [ote[1] ? normalPayText(ote[1]) : null, `OTE ${normalPayText(ote[2])}`].filter(Boolean).join(" · ");
   const found = [...value.matchAll(/([$£€])?\s?(\d[\d,]*(?:\.\d+)?)\s*([kK])?\b/g)]
-    .map((match) => ({ symbol: match[1] ?? null, amount: Number(match[2]!.replace(/,/g, "")) * (match[3] ? 1000 : 1) }))
+    .map((match) => ({ symbol: match[1] ?? null, k: Boolean(match[3]), amount: Number(match[2]!.replace(/,/g, "")) * (match[3] ? 1000 : 1) }))
     .filter((entry) => entry.amount >= 5);
   if (!found.length) return value;
   const symbol = found.find((entry) => entry.symbol)?.symbol ?? null;
   const code = symbol ? SYMBOL_CODES[symbol]! : (/\b(USD|CAD|AUD|EUR|GBP|CHF)\b/i.exec(value)?.[1]?.toUpperCase() ?? "USD");
-  const [min, max] = [found[0]!.amount, found.length > 1 ? found[1]!.amount : null];
+  let [min, max] = [found[0]!.amount, found.length > 1 ? found[1]!.amount : null];
+  if (salaryInThousands(min, max, value)) [min, max] = [min * 1000, max! * 1000];
+  else if (found[1]?.k && !found[0]!.k && sharedThousands(min, max)) min *= 1000;
   const period = /\b(?:hour|hr|hourly)\b/i.test(value) ? "hour" : /\b(?:month|mo)\b/i.test(value) ? "month" : /\b(?:year|yr|annum|annual)\b/i.test(value) || min >= 10000 ? "year" : min < 200 ? "hour" : null;
   return formatPay(min, max, code, period) ?? value;
 }
