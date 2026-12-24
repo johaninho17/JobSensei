@@ -1,3 +1,4 @@
+import { useUnsavedEdits } from "./unsaved";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { askConfirm, confirmDiscard } from "./confirm";
 import { createPortal } from "react-dom";
@@ -46,7 +47,7 @@ export function usePdfFreshness(jobId: string | null): PdfFreshness[] {
   return items;
 }
 
-export function DocumentView({ preview, isBaseResume, focusAnchor, onExported, onDirtyChange, onSaved, exportHere = true, lineNotes }: { preview: FilePreview; lineNotes?: DocumentNotes; isBaseResume: boolean; focusAnchor?: string; /** False on the job page, where the main button makes the PDFs (U208). */ exportHere?: boolean; onExported: () => void; onDirtyChange: (dirty: boolean) => void; onSaved: (preview: FilePreview) => Promise<void> }) {
+export function DocumentView({ preview, isBaseResume, focusAnchor, onExported, onSaved, exportHere = true, lineNotes }: { preview: FilePreview; lineNotes?: DocumentNotes; isBaseResume: boolean; focusAnchor?: string; /** False on the job page, where the main button makes the PDFs (U208). */ exportHere?: boolean; onExported: () => void; onSaved: (preview: FilePreview) => Promise<void> }) {
   if (!preview.canPreview) return <div className="unsupported-state"><div className="file-badge">{preview.fileType.toUpperCase()}</div><h2>Preview unavailable</h2><p>{preview.message}</p><div className="file-meta"><span>{formatBytes(preview.sizeBytes)}</span><span>Modified {new Date(preview.modifiedAt).toLocaleString()}</span></div>{isBaseResume && <span className="label verified">Configured base resume</span>}</div>;
   if (preview.contentType === "data-url" && preview.dataUrl) return preview.fileType === "pdf" ? <PdfDocument preview={preview} /> : <div className="image-document"><img src={preview.dataUrl} alt={preview.name} /></div>;
   if (preview.contentType === "html" && preview.content) return <article className="document rich-document"><div className="document-meta"><span>{preview.relativePath}</span><span>{formatBytes(preview.sizeBytes)} · {new Date(preview.modifiedAt).toLocaleDateString()}</span>{isBaseResume && <span className="label verified">Configured base resume</span>}</div><div dangerouslySetInnerHTML={{ __html: sanitizeHtml(preview.content) }} />{preview.message && <p className="preview-note">{preview.message}</p>}</article>;
@@ -55,7 +56,7 @@ export function DocumentView({ preview, isBaseResume, focusAnchor, onExported, o
   const dataView = preview.name.toLowerCase().endsWith(".json") && preview.content ? dataViewOf(preview.content) : null;
   if (dataView) return <DataDocument preview={preview} nodes={dataView} />;
   const isMarkdown = preview.name.toLowerCase().endsWith(".md");
-  if (isMarkdown) return <MarkdownDocument preview={preview} focusAnchor={focusAnchor} exportHere={exportHere} lineNotes={lineNotes} onExported={onExported} onDirtyChange={onDirtyChange} onSaved={onSaved} />;
+  if (isMarkdown) return <MarkdownDocument preview={preview} focusAnchor={focusAnchor} exportHere={exportHere} lineNotes={lineNotes} onExported={onExported} onSaved={onSaved} />;
   return <article className="document"><div className="document-meta"><span>{preview.relativePath}</span><span>{formatBytes(preview.sizeBytes)} · {new Date(preview.modifiedAt).toLocaleDateString()}</span>{isBaseResume && <span className="label verified">Configured base resume</span>}</div><pre>{preview.content}</pre></article>;
 }
 
@@ -187,7 +188,7 @@ function ChallengeList({ title, items }: { title: string; items: string[] }) {
   return <section className="challenge-section"><h4>{title}</h4><ul>{items.map((item) => <li key={item}>{item}</li>)}</ul></section>;
 }
 
-function MarkdownDocument({ preview, focusAnchor, exportHere, lineNotes, onExported, onDirtyChange, onSaved }: { lineNotes?: DocumentNotes; preview: FilePreview; focusAnchor?: string; exportHere: boolean; onExported: () => void; onDirtyChange: (dirty: boolean) => void; onSaved: (preview: FilePreview) => Promise<void> }) {
+function MarkdownDocument({ preview, focusAnchor, exportHere, lineNotes, onExported, onSaved }: { lineNotes?: DocumentNotes; preview: FilePreview; focusAnchor?: string; exportHere: boolean; onExported: () => void; onSaved: (preview: FilePreview) => Promise<void> }) {
   const articleRef = useRef<HTMLElement>(null);
   const initialContent = preview.content ?? "";
   const [mode, setMode] = useState<"view" | "edit">("view");
@@ -230,8 +231,7 @@ function MarkdownDocument({ preview, focusAnchor, exportHere, lineNotes, onExpor
     });
   }, [focusAnchor, mode, questionKey]);
 
-  useEffect(() => { onDirtyChange(dirty); }, [dirty, onDirtyChange]);
-  useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
+  useUnsavedEdits(dirty, () => { setDraft(baseline); setState("idle"); setMessage(""); });
 
   async function save() {
     if (!editable || !dirty || state === "saving") return;

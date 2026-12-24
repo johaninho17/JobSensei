@@ -107,11 +107,6 @@ function createWindow(): void {
   mainWindow.webContents.on("did-fail-load", (_event, code, description, url) => console.error(`Sensei renderer failed to load (${code}): ${description} ${url}`));
   mainWindow.webContents.on("render-process-gone", (_event, details) => console.error(`Sensei renderer exited: ${details.reason}`));
   mainWindow.webContents.on("console-message", (event) => console.error(`Sensei renderer: ${event.message}`));
-  // The page holds the window open while an edit is unsaved. Without this question the window just didn't close.
-  mainWindow.webContents.on("will-prevent-unload", (event) => {
-    const leave = dialog.showMessageBoxSync(mainWindow!, { type: "question", message: "Close without saving?", detail: "Your edits since the last save will be lost.", buttons: ["Keep editing", "Close without saving"], defaultId: 0, cancelId: 0 });
-    if (leave === 1) event.preventDefault();
-  });
   mainWindow.on("closed", () => { terminal.stop(); runWatcher.stop(); mainWindow = undefined; });
   runWatcher.start();
   if (process.env.SENSEI_SMOKE_OUT) runSmokeCheck(mainWindow, process.env.SENSEI_SMOKE_OUT);
@@ -1013,6 +1008,13 @@ app.whenReady().then(async () => {
 });
 
 app.on("web-contents-created", (_event, contents) => {
+  // The page holds its window open while an edit is unsaved (src/renderer/unsaved.ts). Without this question the
+  // window just didn't close.
+  contents.on("will-prevent-unload", (event) => {
+    const options = { type: "question" as const, message: "Close without saving?", detail: "Your edits since the last save will be lost.", buttons: ["Keep editing", "Close without saving"], defaultId: 0, cancelId: 0 };
+    const window = BrowserWindow.fromWebContents(contents);
+    if ((window ? dialog.showMessageBoxSync(window, options) : dialog.showMessageBoxSync(options)) === 1) event.preventDefault();
+  });
   contents.on("context-menu", (_menuEvent, params) => {
     const items = textContextMenu(params);
     if (items.length) Menu.buildFromTemplate(items).popup();

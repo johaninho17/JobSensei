@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { OverviewView } from "./OverviewView";
 import { ContentNotice } from "./ContentNotice";
-import { ConfirmHost, askConfirm, confirmDiscard } from "./confirm";
+import { ConfirmHost, askConfirm } from "./confirm";
 import { goTarget, neighborJob, statusKeyAction } from "../shared/shortcuts";
 import { isRecordingPath } from "../shared/recordings";
 import { activeInterviews } from "../shared/interview-progress";
@@ -43,6 +43,7 @@ import { FirstSetup } from "./FirstSetup";
 import { setupShell } from "../shared/first-setup";
 import { DocumentView } from "./Documents";
 import { DocInline, JobWorkspaceDashboard } from "./JobWorkspace";
+import { leaveEdits, whenSaved } from "./unsaved";
 import { INTERVIEWS_VIEW_KEY, InterviewsHome } from "./InterviewsHome";
 import { leaveRequest, OPEN_JOB_REQUEST, readSaved, takeRequest, useScrollMemory, writeSaved, writeSession } from "./ui-state";
 import { useDismiss } from "./menu-dismiss";
@@ -112,7 +113,6 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   const [interviewLoading, setInterviewLoading] = useState(false);
   const [applicationStatus, setApplicationStatus] = useState<ApplicationStatus | null>(null);
   const [applicationLoading, setApplicationLoading] = useState(false);
-  const [editorDirty, setEditorDirty] = useState(false);
   const [theme, setTheme] = useState<"dark" | "light">(() => readSaved("sensei-theme-v2") === "dark" ? "dark" : "light");
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [leftPanelWidth, setLeftPanelWidth] = useState(() => storedPanelNumber("sensei-left-panel-width", 236));
@@ -588,7 +588,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     };
     window.addEventListener("keydown", navigateWithKeyboard);
     return () => window.removeEventListener("keydown", navigateWithKeyboard);
-  }, [navigationHistory, navigationIndex, editorDirty]);
+  }, [navigationHistory, navigationIndex]);
 
   function panelMaximum(side: "left" | "right"): number {
     const oppositeWidth = side === "left"
@@ -671,13 +671,6 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     return window.sensei.workspace.onChanged((paths) => { void refresh(true, paths); });
   }, [selectionInitialized, selectedCareerPaths, selectedJobFiles]);
 
-  useEffect(() => {
-    if (!editorDirty) return;
-    const warnBeforeClosing = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
-    window.addEventListener("beforeunload", warnBeforeClosing);
-    return () => window.removeEventListener("beforeunload", warnBeforeClosing);
-  }, [editorDirty]);
-
   async function applyLocation(location: WorkspaceLocation) {
     if (location.kind === "document") {
       const requestId = ++previewRequestId.current;
@@ -718,15 +711,13 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
 
   async function selectFile(relativePath: string, anchor?: string) {
     if (relativePath === selectedPath && preview) return;
-    if (editorDirty && !(await confirmDiscard())) return;
-    setEditorDirty(false);
+    if (!(await leaveEdits())) return;
     const jobId = relativePath.match(/^jobs\/([^/]+)/)?.[1] ?? null;
     pushLocation({ kind: "document", relativePath, jobId, anchor, returnTo: currentReturnLocation(jobId) });
   }
 
   async function closeDocument() {
-    if (editorDirty && !(await confirmDiscard())) return;
-    setEditorDirty(false);
+    if (!(await leaveEdits())) return;
     const current = navigationHistory[navigationIndex];
     if (current?.kind === "document") {
       const nextHistory = navigationHistory.map((entry, index) => index === navigationIndex ? current.returnTo : entry);
@@ -736,11 +727,11 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   }
 
   async function navigateHistory(direction: -1 | 1) {
-    if (editorDirty && !(await confirmDiscard())) return;
     const nextIndex = navigationIndex + direction;
     const next = navigationHistory[nextIndex];
     if (!next) return;
-    setEditorDirty(false);
+    if (!(await leaveEdits())) return;
+   
     setNavigationIndex(nextIndex);
     void applyLocation(next);
   }
@@ -763,16 +754,14 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   }, [jobs.length > 0]);
 
   async function openJob(jobId: string) {
-    if (editorDirty && !(await confirmDiscard())) return;
-    setEditorDirty(false);
+    if (!(await leaveEdits())) return;
     pushLocation({ kind: "job", jobId, tab: "overview" });
   }
 
   async function showPage(kind: PageLocation["kind"]) {
     // Already there: nothing is left, so nothing is asked or marked as saved.
     if (currentLocation.kind === kind) return;
-    if (editorDirty && !(await confirmDiscard())) return;
-    setEditorDirty(false);
+    if (!(await leaveEdits())) return;
     pushLocation({ kind });
   }
   /** Settings is a page (#561); the Recruiter Edition keeps its small dialog. */
@@ -787,9 +776,10 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     showPage("jobs-home");
   }
 
-  function openJobView(jobId: string, tab: JobWorkspaceTab, roundId?: string) {
+  async function openJobView(jobId: string, tab: JobWorkspaceTab, roundId?: string) {
     const current = navigationHistory[navigationIndex];
     if (current?.kind === "job" && current.jobId === jobId && current.tab === tab && current.roundId === roundId) return;
+    if (!(await leaveEdits())) return;
     pushLocation({ kind: "job", jobId, tab, roundId });
   }
 
@@ -1104,7 +1094,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       await window.sensei.files.deletePath(path);
       const trashedJob = jobs.find((job) => job.relativePath === path);
       if (trashedJob && queueItemFor(queueRef.current, trashedJob.id)) await saveQueue(withoutJob(queueRef.current, trashedJob.id));
-      if (selectedPath === path || selectedPath?.startsWith(deletedPrefix)) { setSelectedPath(null); setPreview(null); setEditorDirty(false); }
+      if (selectedPath === path || selectedPath?.startsWith(deletedPrefix)) { setSelectedPath(null); setPreview(null); }
       setSelectedCareerPaths(nextCareerPaths);
       setSelectedJobFiles(nextJobFiles);
       await refresh();
@@ -1114,7 +1104,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
 
   async function markdownSaved(nextPreview: FilePreview) {
     setPreview(nextPreview);
-    setEditorDirty(false);
+   
     const [nextTree, nextJobTree] = await Promise.all([window.sensei.files.listTree(), window.sensei.jobs.listTree()]);
     setTree(nextTree);
     setJobTree(nextJobTree);
@@ -1336,7 +1326,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
           onProfile={async (profile) => { setCandidateProfile(profile); await refresh(); await loadReadiness(); }}
           onRefresh={loadReadiness} onAddJob={() => openAddJob(null)} /> : preview ? <>
           <div className="viewer-header"><div><h1>{preview.name}</h1>{preview.jobCompany && <p className="viewer-subtitle">{[preview.jobCompany, preview.jobTitle].filter(Boolean).join(", ")}</p>}</div><div className="viewer-header-actions"><span className={`label ${preview.canPreview ? "source" : "muted"}`}>{preview.fileType.toUpperCase()}</span><button className="btn-quiet" onClick={closeDocument}>Close</button></div></div>
-          <DocumentView key={`${preview.relativePath}:${currentLocation.kind === "document" ? currentLocation.anchor ?? "" : ""}`} preview={preview} isBaseResume={preview.relativePath === baseResume} focusAnchor={currentLocation.kind === "document" ? currentLocation.anchor : undefined} onExported={() => void refresh()} onDirtyChange={setEditorDirty} onSaved={markdownSaved} />
+          <DocumentView key={`${preview.relativePath}:${currentLocation.kind === "document" ? currentLocation.anchor ?? "" : ""}`} preview={preview} isBaseResume={preview.relativePath === baseResume} focusAnchor={currentLocation.kind === "document" ? currentLocation.anchor : undefined} onExported={() => void refresh()} onSaved={markdownSaved} />
         </> : currentLocation.kind === "job" && viewedJob ? <JobWorkspaceDashboard evaluationRequest={evaluationRequest} onOpenJobs={() => void showPage("jobs-home")} job={viewedJob} status={applicationStatus} applicationLoading={applicationLoading} overview={interviewOverview} interviewLoading={interviewLoading} jobTree={jobTree} jobActions={jobActions} queuePlace={queuePlace(jobQueue, viewedJob.id)} onStatus={setApplicationStatus} onSelect={selectFile} activeTab={currentLocation.tab} activeRoundId={currentLocation.roundId} onNavigate={openJobView} onInsertPrompt={insertJobPrompt} onUpdateTracker={async (update) => { await updateTracker(viewedJob.id, update); }} onJobChanged={(next) => { setJobs((current) => current.map((job) => job.id === next.id ? next : job)); showToast(`${next.company ?? displayJobName(next.name)}: details saved`); }} onJobRenamed={(oldId, next) => { setJobs((current) => current.map((job) => job.id === oldId ? next : job)); openJobView(next.id, currentLocation.tab); showToast(next.id === oldId ? "The folder already matches" : `Renamed to ${next.id}`); }} />
           // Until the first read is done these pages would say "Nothing here"; the line below says it is reading.
           : loading && !jobs.length && ["overview-home", "jobs-home", "interviews-home", "mock-home"].includes(currentLocation.kind) ? null
@@ -1363,7 +1353,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
           : currentLocation.kind === "docs-home" ? <DocsView />
           : !FEATURES.candidates && currentLocation.kind === "settings-home" ? <SettingsView profile={candidateProfile} settings={resumeSettings}
             onProfileUpdated={(updated) => setCandidateProfile(updated)} onSettingsUpdated={(updated) => setResumeSettings(updated)}
-            onDirtyChange={setEditorDirty} onOpenFile={(path) => void selectFile(path)} />
+            onOpenFile={(path) => void selectFile(path)} />
           : FEATURES.agyPage && currentLocation.kind === "agy-home" ? <AgyView busyLabel={busyJobLabel} onRun={runAgyAction} onOpenActivity={(open) => { if (open.jobId) openJobView(open.jobId, open.tab ?? "overview", open.roundId); else if (open.page) void showPage(open.page); }} onShowAgy={() => setRightPanelOpen(true)} saved={agyBehaviorSchema.parse(candidateProfile?.preferences.agy ?? {})} onSaveBehavior={async (agy) => {
             if (!candidateProfile) throw new Error("No profile yet.");
             setCandidateProfile(await window.sensei.profile.updatePreferences({ ...candidateProfile.preferences, agy }));
@@ -1562,8 +1552,9 @@ function InterviewWorkspaceStandalone({ jobId, roundId }: { jobId: string; round
   }
 
   return <main className="standalone-shell">
-    <header className="topbar standalone-topbar"><div className="wordmark"><span className="wordmark-mark">S</span><span>Sensei</span></div><nav className="focus-navigation" aria-label="Interview window"><button className="btn-quiet" onClick={() => setPreview(null)} disabled={!preview}>Back to questions</button></nav><div className="standalone-title"><strong>{job?.company ?? overview?.company ?? displayJobName(jobId)}</strong><small>{activeRound?.label ?? job?.title ?? "Interview preparation"}</small></div><button className="theme-toggle" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>{theme === "dark" ? "Day" : "Night"}</button></header>
-    <section className="standalone-workspace">{error && <p className="inline-error">{error}</p>}{job && overview && activeRound ? preview ? <section className="viewer-panel standalone-document"><div className="viewer-header"><div><h1>{preview.name}</h1></div><div className="viewer-header-actions"><span className="label source">{preview.fileType.toUpperCase()}</span><button className="viewer-close" onClick={() => setPreview(null)} aria-label="Return to interview dashboard">×</button></div></div><DocumentView preview={preview} isBaseResume={false} onExported={() => undefined} onDirtyChange={() => undefined} onSaved={async (saved) => setPreview(saved)} /></section> : <InterviewView job={job} overview={overview} loading={false} initialRoundId={activeRound.id} standalone onRoundChange={setActiveRoundId} onOpenFile={(path) => void selectDocument(path)} /> : !error && <p className="dashboard-loading">Loading interview workspace…</p>}</section>
+    <ConfirmHost />
+    <header className="topbar standalone-topbar"><div className="wordmark"><span className="wordmark-mark">S</span><span>Sensei</span></div><nav className="focus-navigation" aria-label="Interview window"><button className="btn-quiet" onClick={() => whenSaved(() => setPreview(null))} disabled={!preview}>Back to questions</button></nav><div className="standalone-title"><strong>{job?.company ?? overview?.company ?? displayJobName(jobId)}</strong><small>{activeRound?.label ?? job?.title ?? "Interview preparation"}</small></div><button className="theme-toggle" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>{theme === "dark" ? "Day" : "Night"}</button></header>
+    <section className="standalone-workspace">{error && <p className="inline-error">{error}</p>}{job && overview && activeRound ? preview ? <section className="viewer-panel standalone-document"><div className="viewer-header"><div><h1>{preview.name}</h1></div><div className="viewer-header-actions"><span className="label source">{preview.fileType.toUpperCase()}</span><button className="viewer-close" onClick={() => whenSaved(() => setPreview(null))} aria-label="Return to interview dashboard">×</button></div></div><DocumentView preview={preview} isBaseResume={false} onExported={() => undefined} onSaved={async (saved) => setPreview(saved)} /></section> : <InterviewView job={job} overview={overview} loading={false} initialRoundId={activeRound.id} standalone onRoundChange={setActiveRoundId} onOpenFile={(path) => void selectDocument(path)} /> : !error && <p className="dashboard-loading">Loading interview workspace…</p>}</section>
   </main>;
 }
 

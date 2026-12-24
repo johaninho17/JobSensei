@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatElapsed } from "../shared/duration";
+import { leaveEdits, whenSaved } from "./unsaved";
 import { CompanyMark, DetailColumns, Panel, PropertyList } from "./Templates";
 import { jobSettingsScore, settingsScoreLabel } from "../shared/agy-behavior";
 import { DEFAULT_PDF_TEXT_SIZE, INTERVIEW_ROUNDS, OUTCOME_RESULTS, TRACKER_STATUSES, type InterviewEvent, type InterviewRoundKind, type JobOutcome, type JobTrackerUpdate, type TrackerStatus, type ApplicationStatus, type ApplicationValidationReport, type FilePreview, type FileTreeNode, type InterviewOverview, type JobFolderSummary, type PdfTextSize, type QuestionsState, type FramingLine, type ApplicationQuestion, type QuestionAnswer } from "../shared/schemas";
@@ -111,6 +112,8 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
   const resumeNotes = useMemo(() => showNotes ? documentNotes(issues, framingLines ?? [], "resume") : [], [issues, framingLines, showNotes]);
   const letterNotes = useMemo(() => showNotes ? documentNotes(issues, framingLines ?? [], "letter") : [], [issues, framingLines, showNotes]);
   async function chooseFraming(text: string, choice: "keep" | "revert") {
+    // Reverting reads the document again from disk.
+    if (choice === "revert" && !(await leaveEdits())) return;
     try {
       const lines = await window.sensei.jobs.framingChoice(job.id, text, choice);
       setFraming({ jobId: job.id, lines });
@@ -179,9 +182,10 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     writeSession(`job:${job.id}:evaluation-request`, evaluationRequest.at);
     setAppView("evaluation");
   }, [evaluationRequest?.at, job.id]);
-  function openChecks() { setAppView("checks"); onNavigate(job.id, "application"); }
+  function openChecks() { openAppView("checks"); }
   // The posting and the evaluation open inside the job page (Application tab), keeping the header and tabs (#21).
-  function openAppView(view: ApplicationView) { setAppView(view); onNavigate(job.id, "application"); }
+  // The view changes before the page does, so the question comes first (#450).
+  function openAppView(view: ApplicationView) { whenSaved(() => { setAppView(view); onNavigate(job.id, "application"); }); }
   // Compare with base (#550, U198): the resume or letter against the base it started from, in place of the document.
   const [comparing, setComparing] = useUiState<boolean>(`job:${job.id}:compare`, false);
   const [letterChanges, setLetterChanges] = useState<ResumeChanges | null>(null);
@@ -249,7 +253,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
                   {/* After a corrected company or title, the folder and resume file can follow it (#115). */}
                   {onJobRenamed && job.editedFields.some((field) => field === "company" || field === "title") && <button className="menu-item" onClick={(event) => {
                     (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open");
-                    void window.sensei.jobs.renameFolder(job.id).then((next) => onJobRenamed(job.id, next), (error: unknown) => setRenameError(error instanceof Error ? error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") : String(error)));
+                    void leaveEdits().then((leave) => leave ? window.sensei.jobs.renameFolder(job.id) : null).then((next) => { if (next) onJobRenamed(job.id, next); }, (error: unknown) => setRenameError(error instanceof Error ? error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") : String(error)));
                   }}>Rename folder to match</button>}
                   <button className="menu-item" onClick={(event) => { (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); void onUpdateTracker({ archivedAt: job.tracker?.archivedAt ? null : localDay() }); }}>{job.tracker?.archivedAt ? "Unarchive" : "Archive"}</button>
                 </div>
@@ -272,7 +276,8 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     <div className="workspace-tabs-row">
       {/* Plain tabs (U195), then one More menu for the pages you look up (#550, U199). */}
       <nav className="workspace-tabs" role="tablist" aria-label="Job sections">{(() => {
-        const go = (item: JobTabItem) => { if (item.view) setAppView(item.view); onNavigate(job.id, item.tab, item.tab === "interview" ? activeRoundId : undefined); };
+        // The tab already open: nothing is left, so nothing is asked.
+        const go = (item: JobTabItem) => isActive(item) ? undefined : whenSaved(() => { if (item.view) setAppView(item.view); onNavigate(job.id, item.tab, item.tab === "interview" ? activeRoundId : undefined); });
         const tabButton = (item: JobTabItem) => { const active = isActive(item) || (!anyActive && item.id === "overview"); return <button key={item.id} role="tab" id={`job-tab-${item.id}`} aria-selected={active} className={active ? "is-active" : ""} onClick={() => go(item)}>{item.label}{item.badge ? <span className={`tab-badge${item.badge.fix ? " is-fix" : ""}`} title={item.badge.title}><span aria-hidden="true">+{item.badge.count}</span><span className="sr-only">, {item.badge.title}</span></span> : null}</button>; };
         const more = tabItems.filter((item) => item.more);
         return [
@@ -280,7 +285,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
           more.length > 0 && <JobMoreMenu key="more" items={more} active={more.find(isActive) ?? null} waiting={ready ? issuesOf(null).length : 0} onPick={go} />,
         ];
       })()}</nav>
-      {showCompare && <button className="btn-quiet btn-small compare-toggle" aria-pressed={comparing} title={`Show what changed from your base ${view === "resume" ? "resume" : "cover letter"}`} onClick={() => setComparing(!comparing)}>{comparing ? `Show the ${view === "resume" ? "resume" : "letter"}` : "Compare with base"}{!comparing && compareChanges?.changed ? <span className="count">{plural(compareChanges.changed, "change")}</span> : null}</button>}
+      {showCompare && <button className="btn-quiet btn-small compare-toggle" aria-pressed={comparing} title={`Show what changed from your base ${view === "resume" ? "resume" : "cover letter"}`} onClick={() => whenSaved(() => setComparing(!comparing))}>{comparing ? `Show the ${view === "resume" ? "resume" : "letter"}` : "Compare with base"}{!comparing && compareChanges?.changed ? <span className="count">{plural(compareChanges.changed, "change")}</span> : null}</button>}
     </div>
     {activeTab === "overview" && <div className="job-overview">
       {FEATURES.interviews && (trackerStatus === "rejected" || trackerStatus === "withdrawn" || trackerStatus === "interviewing" || trackerStatus === "offer") && <DebriefPanel job={job} prepared={rounds.filter((round) => round.status !== "planned").length} closed={trackerStatus === "rejected" || trackerStatus === "withdrawn"} onUpdateTracker={onUpdateTracker} onInsertPrompt={onInsertPrompt} />}
@@ -301,7 +306,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     </div>}
     {activeTab === "application" && <>
       <div role="tabpanel" aria-label="Application document" className="app-doc-panel">
-        {FEATURES.candidates && view === "review" && <ReviewPanel job={job} onUpdateTracker={onUpdateTracker} onOpenResume={() => setAppView("resume")} />}
+        {FEATURES.candidates && view === "review" && <ReviewPanel job={job} onUpdateTracker={onUpdateTracker} onOpenResume={() => openAppView("resume")} />}
         {view === "resume" && (comparing && resumeChanges ? <ChangesView changes={resumeChanges} base="resume" /> : <DocAlone><DocInline key={docVersion} path={resumeMarkdown?.relativePath ?? null} label="resume" lineNotes={{ notes: resumeNotes, onFraming: (text, choice) => void chooseFraming(text, choice), showFix, onShown: () => setShowFix(false) }} /></DocAlone>)}
         {view === "letter" && (letterSkipped ? <p className="muted doc-skipped">No cover letter: {letterSkipped}</p> : comparing && letterChanges ? <ChangesView changes={letterChanges} base="cover letter" /> : <DocAlone><DocInline key={docVersion} path={coverLetterMarkdown?.relativePath ?? null} label="cover letter" lineNotes={{ notes: letterNotes, onFraming: (text, choice) => void chooseFraming(text, choice), showFix, onShown: () => setShowFix(false) }} /></DocAlone>)}
         {FEATURES.applicationQuestions && view === "questions" && <QuestionsPanel jobId={job.id} />}
@@ -480,7 +485,7 @@ function QuestionsPanel({ jobId }: { jobId: string }) {
     : state.status === "failed" ? <>Couldn't answer: {state.message} <button className="btn-link" onClick={() => void window.sensei.questions.retry(jobId).then(() => setRunning(true))}>Retry</button></>
     : <>{state.message}</>;
   if (editing) return <div className="questions-panel">
-    <div className="questions-status"><button className="btn-link" onClick={() => { setEditing(false); void window.sensei.questions.keep(jobId).catch(() => 0).finally(readFile); }}>Done editing</button></div>
+    <div className="questions-status"><button className="btn-link" onClick={() => whenSaved(() => { setEditing(false); void window.sensei.questions.keep(jobId).catch(() => 0).finally(readFile); })}>Done editing</button></div>
     <DocInline path={answersPath} label="answers" />
   </div>;
   return <div className="questions-panel">
@@ -554,15 +559,15 @@ function FilesTab({ jobId, files, onSelect }: { jobId: string; files: FileTreeNo
       idPrefix="files"
       label="Job files"
       value={view}
-      onChange={setView}
+      onChange={(next) => whenSaved(() => setView(next))}
       tabs={(["application", "interview", "other"] as const).map((id) => ({ id, label: id === "application" ? "Application" : id === "interview" ? "Interview" : "Other", count: files.filter((file) => group(file) === id).length }))}
     />
     <SubTabPanel idPrefix="files" value={view}>
-      <section className="panel"><ArtifactTable files={shown} onSelect={setOpenPath} empty="No files in this group." /></section>
+      <section className="panel"><ArtifactTable files={shown} onSelect={(path) => { if (path !== open) whenSaved(() => setOpenPath(path)); }} empty="No files in this group." /></section>
       {/* Add files to this job (#548): they land in its files folder, listed under Other. */}
       <DropArea label="Add files to this job" onFiles={(paths) => void addFiles(paths)} onChoose={() => void addFiles()} busy={adding} types="PDF, Word, Markdown or text: notes, the offer, emails you saved" />
       {open && <section className="panel files-preview" aria-label="File preview">
-        <div className="files-preview-head"><strong>{open.split("/").pop()}</strong><span><button className="btn-link" onClick={() => onSelect(open)}>Open full view</button> <button className="btn-link" onClick={() => setOpenPath(null)}>Close</button></span></div>
+        <div className="files-preview-head"><strong>{open.split("/").pop()}</strong><span><button className="btn-link" onClick={() => onSelect(open)}>Open full view</button> <button className="btn-link" onClick={() => whenSaved(() => setOpenPath(null))}>Close</button></span></div>
         <DocInline path={open} label="file" />
       </section>}
     </SubTabPanel>
@@ -697,7 +702,7 @@ function PostingView({ path }: { path: string | null }) {
     return () => { cancelled = true; };
   }, [path, editing]);
   if (!path) return <p className="doc-inline-empty">No job posting yet.</p>;
-  if (editing) return <><div className="posting-view-head"><button className="btn-quiet" onClick={() => setEditing(false)}>Done</button></div><DocInline path={path} label="job posting" /></>;
+  if (editing) return <><div className="posting-view-head"><button className="btn-quiet" onClick={() => whenSaved(() => setEditing(false))}>Done</button></div><DocInline path={path} label="job posting" /></>;
   if (failed) return <p className="doc-inline-empty">The job posting could not be read.</p>;
   if (!preview) return <p className="doc-inline-empty">Reading the job posting…</p>;
   if (preview.contentType === "data-url" || !preview.content) return <DocInline path={path} label="job posting" />;
@@ -753,21 +758,22 @@ function EvaluationPanel({ jobId, view }: { jobId: string; view: EvaluationView 
   </div>;
 }
 
-export function DocInline({ path, label, lineNotes }: { path: string | null; label: string; lineNotes?: DocumentNotes }) {
+export function DocInline({ path, label, lineNotes, missing }: { path: string | null; label: string; lineNotes?: DocumentNotes; /** What to say while the file does not exist yet. */ missing?: string }) {
   const [preview, setPreview] = useState<FilePreview | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<false | "missing" | "unread">(false);
   useEffect(() => {
     let cancelled = false;
     setPreview(null);
     setFailed(false);
     if (!path) return;
-    void window.sensei.files.preview(path).then((next) => { if (!cancelled) setPreview(next); }).catch(() => { if (!cancelled) setFailed(true); });
+    void window.sensei.files.preview(path).then((next) => { if (!cancelled) setPreview(next); }).catch((caught) => { if (!cancelled) setFailed(/ENOENT|not found|no such file/i.test(messageOf(caught, "")) ? "missing" : "unread"); });
     return () => { cancelled = true; };
   }, [path]);
   if (!path) return <p className="doc-inline-empty">No {label} yet. Ask Agy to draft the application.</p>;
+  if (failed === "missing" && missing) return <p className="doc-inline-empty">{missing}</p>;
   if (failed) return <p className="doc-inline-empty">The {label} could not be read.</p>;
   if (!preview || preview.relativePath !== path) return <p className="doc-inline-empty">Reading the {label}…</p>;
-  return <div className="doc-inline"><DocumentView key={`${preview.relativePath}:${preview.modifiedAt}`} preview={preview} isBaseResume={false} exportHere={false} lineNotes={lineNotes} onExported={() => undefined} onDirtyChange={() => undefined} onSaved={async (saved) => setPreview(saved)} /></div>;
+  return <div className="doc-inline"><DocumentView key={`${preview.relativePath}:${preview.modifiedAt}`} preview={preview} isBaseResume={false} exportHere={false} lineNotes={lineNotes} onExported={() => undefined} onSaved={async (saved) => setPreview(saved)} /></div>;
 }
 
 /**

@@ -1010,6 +1010,7 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 .agy-actions strong { font: 600 var(--fs-15) var(--font-ui); color: var(--ink); }
 .agy-actions p { margin: 2px 0 0; color: var(--muted); font: var(--fs-13)/1.45 var(--font-ui); max-width: var(--measure); }
 .agy-where { color: var(--muted); font: var(--fs-12) var(--font-ui); white-space: nowrap; }
+.agy-where + .agy-where { margin-left: var(--space-3); }
 /* Agy → Actions: a model per task and usage (#110). */
 .agy-models li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-3) 0; }
 .agy-models li > div { flex: 1 1 220px; min-width: 0; }

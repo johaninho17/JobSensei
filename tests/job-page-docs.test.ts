@@ -13,7 +13,7 @@ describe("job documents open inside the job page (#21)", () => {
   });
   it("the Files tab previews a file below its list, with a way to the full view", () => {
     const files = source.slice(source.indexOf("function FilesTab"), source.indexOf("function RolePanel"));
-    expect(files).toContain("onSelect={setOpenPath}");
+    expect(files).toContain("whenSaved(() => setOpenPath(path))");
     expect(files).toContain("<DocInline path={open}");
     expect(files).toContain("Open full view");
   });

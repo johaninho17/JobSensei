@@ -196,8 +196,8 @@ try {
     tab: async (name) => {
       const direct = page.getByRole("tab", { name, exact: true });
       if (await direct.count()) { await direct.first().click(); await settle(); return; }
-      // A tab with a count beside its name ("Interview 1", "Files 11").
-      const counted = page.getByRole("tab", { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\d+$`) });
+      // A tab with a count or a badge beside its name ("Interview 1", "Files 11", "Resume +3").
+      const counted = page.getByRole("tab", { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\w)`) });
       if (await counted.count()) { await counted.first().click(); await settle(); return; }
       // Pages you look up sit in the job page's More menu (#550, U199).
       await page.locator("#job-tab-more").click(); await settle(300);
