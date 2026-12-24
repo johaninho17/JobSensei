@@ -51,7 +51,7 @@ export function OverviewView({ jobs, onOpenJobs, onOpenList, onOpenInterviews }:
             <span className="ov-chart-label" role="rowheader">{month.label}</span>
           </div>)}
         </div>
-        <p className="ov-legend"><span className="ov-dot is-applied" />Applied <span className="ov-dot is-interviewed" />Reached an interview (by month applied)</p>
+        <p className="ov-legend"><span className="ov-key"><span className="ov-dot is-applied" />Applied</span><span className="ov-key"><span className="ov-dot is-interviewed" />Reached an interview (by month applied)</span></p>
       </Panel>}
 
       {layout.byFit && <Panel title="What reaches interviews">
