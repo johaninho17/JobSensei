@@ -1,6 +1,7 @@
 // Pipeline (Recruiter Edition, plan R5): every job across candidates, filtered by candidate and status, optionally
 // grouped by posting, with CSV export and status changes for several jobs at once. Rendered only when
 // FEATURES.candidates is on.
+import { jobCompany, jobLabel } from "../shared/job-company";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PipelineRow } from "../shared/candidate-match";
 import { pipelineToCsv } from "../shared/jobs-csv";
@@ -9,7 +10,7 @@ import { TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, statusLabel } from
 import { AppPage } from "./Templates";
 
 const keyOf = (row: Pick<PipelineRow, "candidateId" | "id">) => `${row.candidateId}/${row.id}`;
-const postingKey = (row: PipelineRow) => `${(row.company ?? row.name).toLowerCase()}|${(row.title ?? "").toLowerCase()}`;
+const postingKey = (row: PipelineRow) => `${jobCompany(row).toLowerCase()}|${(row.title ?? "").toLowerCase()}`;
 
 export function PipelineView({ activeId, onOpenJob, onOpenCandidate, onToast }: { activeId: string | null; onOpenJob: (candidateId: string, jobId: string) => void; onOpenCandidate: (candidateId: string) => void; onToast: (message: string, undo?: () => void) => void }) {
   const [rows, setRows] = useState<PipelineRow[] | null>(null);
@@ -85,13 +86,13 @@ export function PipelineView({ activeId, onOpenJob, onOpenCandidate, onToast }: 
     {shown.length > 0 && <table className="pipeline-table">
       <thead><tr><th scope="col"><input type="checkbox" aria-label="Select all jobs shown" checked={shown.every((row) => selected.has(keyOf(row)))} onChange={(event) => setSelected(event.target.checked ? new Set(shown.map(keyOf)) : new Set())} /></th><th scope="col">Candidate</th><th scope="col">Company</th><th scope="col">Title</th><th scope="col">Fit</th><th scope="col">Status</th><th scope="col">Applied</th><th scope="col">Sent via</th></tr></thead>
       <tbody>{shown.flatMap((row) => {
-        const header = grouped && postingKey(row) !== lastPosting ? <tr key={`g-${postingKey(row)}`} className="pipeline-group"><th colSpan={8} scope="rowgroup">{[row.company ?? row.name, row.title].filter(Boolean).join(", ")}</th></tr> : null;
+        const header = grouped && postingKey(row) !== lastPosting ? <tr key={`g-${postingKey(row)}`} className="pipeline-group"><th colSpan={8} scope="rowgroup">{jobLabel(row)}</th></tr> : null;
         lastPosting = postingKey(row);
         const key = keyOf(row);
         return [header, <tr key={key} className={selected.has(key) ? "is-selected" : undefined}>
-          <td><input type="checkbox" aria-label={`Select ${row.candidateName}: ${row.company ?? row.name}`} checked={selected.has(key)} onChange={() => undefined} onClick={(event) => toggle(row, event.shiftKey)} /></td>
+          <td><input type="checkbox" aria-label={`Select ${row.candidateName}: ${jobCompany(row)}`} checked={selected.has(key)} onChange={() => undefined} onClick={(event) => toggle(row, event.shiftKey)} /></td>
           <td><button className="btn-link" title={`Open ${row.candidateName}`} onClick={() => onOpenCandidate(row.candidateId)}>{row.candidateName}</button>{row.candidateId === activeId && <small className="muted"> · open</small>}</td>
-          <td><button className="btn-link" onClick={() => onOpenJob(row.candidateId, row.id)}>{row.company ?? row.name}</button></td>
+          <td><button className="btn-link" onClick={() => onOpenJob(row.candidateId, row.id)}>{jobCompany(row)}</button></td>
           <td>{row.title ?? ""}</td>
           <td>{row.rating === null ? "—" : row.rating.toFixed(1)}</td>
           <td>{statusLabel(row)}</td>

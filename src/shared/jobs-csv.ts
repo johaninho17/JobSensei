@@ -32,7 +32,7 @@ function toCsv(columns: readonly string[], rows: Array<Array<string | number | n
 
 function fullRow(job: JobFolderSummary): Array<string | number | null> {
   return [
-    job.company ?? job.name,
+    job.company ?? (job.title ? "" : job.name),
     job.title ?? "",
     statusLabel(job),
     effectiveAppliedAt(job) ?? "",

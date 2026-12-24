@@ -67,9 +67,7 @@ export function useAnnounce() {
   return (message: string) => { if (!mounted.current) window.dispatchEvent(new CustomEvent("sensei-announce", { detail: message })); };
 }
 
-export function displayJobName(value: string): string {
-  return value.replaceAll(/[_-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
-}
+export { displayJobName, jobCompany, jobLabel } from "../shared/job-company";
 
 export function formatRelativeDate(value: string): string {
   const date = new Date(value);

@@ -1,10 +1,10 @@
 import type { JobFolderSummary, TrackerStatus } from "../shared/schemas";
 import { effectiveStatus, statusLabel } from "../shared/tracker";
-import { displayJobName, plural } from "./app-shared";
+import { jobCompany, plural } from "./app-shared";
 
 /** What a status toast says: the job's name and the same word its chip and its board column use (Drafted, not Saved). */
 export function movedLine(job: JobFolderSummary): string {
-  return `${job.company ?? displayJobName(job.name)}: ${statusLabel(job)}`;
+  return `${jobCompany(job)}: ${statusLabel(job)}`;
 }
 
 /** What the toast says after several jobs move at once. Back before applying, jobs with drafts are Drafted and the rest Saved. */

@@ -13,7 +13,7 @@ import { CompanyStrip, JobFilters, SavedViews, storeJobViews, storedJobViews } f
 import { NARROW_PAGE } from "./shell-layout";
 import { AppPage, CompanyMark, GroupHead, PeekPanel, PeekSection, ViewSwitch } from "./Templates";
 import { GROUPINGS, NO_FACETS, countWithin, facetChips, settingsSortKey, groupJobs, matchesFacets, type Grouping, type JobFacets, type JobView } from "../shared/job-organize";
-import { FitBadge, type JobWorkspaceTab, type QueueJob, displayJobName, formatJobDate, messageOf, plural, saveFavoriteJobIds, storedFavoriteJobIds } from "./app-shared";
+import { FitBadge, type JobWorkspaceTab, type QueueJob, jobCompany, formatJobDate, messageOf, plural, saveFavoriteJobIds, storedFavoriteJobIds } from "./app-shared";
 import { useDismiss } from "./menu-dismiss";
 import { localDay, parseDay } from "../shared/dates";
 import { bulkMovedLine } from "./move-toasts";
@@ -44,7 +44,7 @@ function DataHealthPanel({ jobs, onOpenJob, onClose }: { jobs: JobFolderSummary[
         return <details key={group.id} className="health-group" open={group.id === "tracking"}>
           <summary><strong>{group.title}</strong> <span>{matching.length}</span></summary>
           <p className="muted">{group.help}</p>
-          <ul>{matching.map((job) => <li key={job.id}><button className="btn-link" onClick={() => { onClose(); onOpenJob(job.id); }}>{job.company ?? displayJobName(job.name)}{job.title ? `, ${job.title}` : ""}</button> <span className="muted">{TRACKER_LABELS[effectiveStatus(job)]}</span></li>)}</ul>
+          <ul>{matching.map((job) => <li key={job.id}><button className="btn-link" onClick={() => { onClose(); onOpenJob(job.id); }}>{jobCompany(job)}{job.title ? `, ${job.title}` : ""}</button> <span className="muted">{TRACKER_LABELS[effectiveStatus(job)]}</span></li>)}</ul>
         </details>;
       })}
     </div>
@@ -224,12 +224,12 @@ export function JobsHome({ jobs, onOrderChange, onOpenJob, onOpenJobView, onOpen
     return jobs
       .filter((job) => matches(job, filter) && inView(job))
       .sort((a, b) => {
-        if (sort === "company") return text(a.company, displayJobName(a.name)).localeCompare(text(b.company, displayJobName(b.name)));
+        if (sort === "company") return jobCompany(a).toLowerCase().localeCompare(jobCompany(b).toLowerCase());
         if (sort === "role") return text(a.title, "").localeCompare(text(b.title, ""));
         if (sort === "fit") return (b.rating ?? -1) - (a.rating ?? -1);
         if (sort === "status") return TRACKER_STATUSES.indexOf(effectiveStatus(a)) - TRACKER_STATUSES.indexOf(effectiveStatus(b)) || Date.parse(b.createdAt) - Date.parse(a.createdAt);
         if (sort === "settings") return settingsSortKey(b) - settingsSortKey(a);
-        return Date.parse(b.createdAt) - Date.parse(a.createdAt) || text(a.company, displayJobName(a.name)).localeCompare(text(b.company, displayJobName(b.name)));
+        return Date.parse(b.createdAt) - Date.parse(a.createdAt) || jobCompany(a).toLowerCase().localeCompare(jobCompany(b).toLowerCase());
       });
   }, [jobs, query, filter, sort, favorites, tab, facets]);
   const stale = staleApplications(jobs);
@@ -277,11 +277,11 @@ export function JobsHome({ jobs, onOrderChange, onOpenJob, onOpenJobView, onOpen
   async function archiveJob(job: JobFolderSummary, archive: boolean) {
     const today = localDay();
     await onUpdateTracker(job.id, { archivedAt: archive ? today : null }, { quiet: true });
-    onToast(`${job.company ?? displayJobName(job.name)}: ${archive ? "archived" : "back in Jobs"}`, () => void onUpdateTracker(job.id, { archivedAt: archive ? null : today }, { quiet: true }));
+    onToast(`${jobCompany(job)}: ${archive ? "archived" : "back in Jobs"}`, () => void onUpdateTracker(job.id, { archivedAt: archive ? null : today }, { quiet: true }));
   }
   const menuHandlers = (job: JobFolderSummary): JobMenuHandlers => ({ onOpen: () => onOpenJob(job.id), onOpenEvaluation: () => onOpenEvaluation(job.id), onOpenInterview: job.interviewRoundLabel ? () => onOpenJobView(job.id, "interview") : null, onMoveToTrash: () => onMoveToTrash(job.id), onSetStatus: (status) => void onUpdateTracker(job.id, { status: statusOfGroup(status) }), onArchive: (archive) => void archiveJob(job, archive), favorite: favorites.has(job.id), onToggleFavorite: () => toggleFavorite(job.id) });
   const filterLabels: Record<JobsFilter, string> = { all: "All", active: "Active", interviewing: "Interviewing", review: "Needs review", favorites: "Favorites", quiet: `No news ${STALE_DAYS}+ days` };
-  const name = (job: JobFolderSummary) => job.company ?? displayJobName(job.name);
+  const name = (job: JobFolderSummary) => jobCompany(job);
   // Peek (#551, mock A): a click shows the job at the right; a double-click, Enter, or Open job opens it. Where the page
   // has no room for the peek, the click opens the job (U211).
   const [peekId, setPeekId] = useUiState<string | null>("jobs:peek", null);
@@ -574,7 +574,7 @@ function JobQueueBox({ open, focus, queue, jobs, agyReady, onOpenAgy, onSave, on
   const waitsForAgy = queue.autoRun && !queue.items.some((item) => item.status === "needs_attention") && waiting > 0 && !agyReady && !queue.items.some((item) => item.status === "running");
   // One stopped job holds everything behind it, so the queue names it instead of saying it runs (#595).
   const stopped = stoppedItem(queue);
-  const nameOf = (item: JobQueue["items"][number]) => { const job = jobs.find((candidate) => candidate.id === item.jobId); return job ? `${job.company ?? displayJobName(job.name)}, ${job.title ?? "role"}` : item.label ?? item.url ?? "Pasted job description"; };
+  const nameOf = (item: JobQueue["items"][number]) => { const job = jobs.find((candidate) => candidate.id === item.jobId); return job ? `${jobCompany(job)}, ${job.title ?? "role"}` : item.label ?? item.url ?? "Pasted job description"; };
   const QUEUE_LIST = <>
     {visible.length > 0 && <ol className="queue-list" aria-label="Job queue">{visible.map((item) => {
       const job = item.jobId ? jobs.find((candidate) => candidate.id === item.jobId) : null;
@@ -623,7 +623,7 @@ function JobMenu({ job, at, handlers, onClose }: { job: JobFolderSummary; at: { 
   // Keep the whole menu on screen: measure it, then shift it up if it would run past the bottom.
   const [menuHeight, setMenuHeight] = useState(460);
   useLayoutEffect(() => { if (ref.current) setMenuHeight(ref.current.offsetHeight); }, []);
-  return createPortal(<div ref={ref} role="menu" aria-label={`Actions for ${job.company ?? displayJobName(job.name)}`} className="tree-context-menu job-card-menu menu" style={{ left: Math.max(8, Math.min(at.x, window.innerWidth - 240)), top: Math.max(8, Math.min(at.y, window.innerHeight - menuHeight - 8)), maxHeight: window.innerHeight - 16, overflowY: "auto" }}
+  return createPortal(<div ref={ref} role="menu" aria-label={`Actions for ${jobCompany(job)}`} className="tree-context-menu job-card-menu menu" style={{ left: Math.max(8, Math.min(at.x, window.innerWidth - 240)), top: Math.max(8, Math.min(at.y, window.innerHeight - menuHeight - 8)), maxHeight: window.innerHeight - 16, overflowY: "auto" }}
     onClick={(event) => event.stopPropagation()}
     onKeyDown={(event) => {
       if (event.key === "Escape" || event.key === "Tab") { event.preventDefault(); onClose(); return; }
@@ -651,7 +651,7 @@ function JobMenuButton({ job, handlers }: { job: JobFolderSummary; handlers: Job
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   return <>
-    <button ref={buttonRef} className="job-more" aria-haspopup="menu" aria-expanded={Boolean(at)} aria-label={`More actions for ${job.company ?? displayJobName(job.name)}, ${job.title ?? "role"}`} title="More actions"
+    <button ref={buttonRef} className="job-more" aria-haspopup="menu" aria-expanded={Boolean(at)} aria-label={`More actions for ${jobCompany(job)}, ${job.title ?? "role"}`} title="More actions"
       onClick={(event) => { event.stopPropagation(); const rect = event.currentTarget.getBoundingClientRect(); setAt(at ? null : { x: rect.right - 220, y: rect.bottom + 4 }); }}
       onKeyDown={(event) => event.stopPropagation()}><span aria-hidden="true">⋯</span></button>
     {at && <JobMenu job={job} at={at} handlers={handlers} onClose={() => { setAt(null); buttonRef.current?.focus(); }} />}
@@ -662,7 +662,7 @@ function JobMenuButton({ job, handlers }: { job: JobFolderSummary; handlers: Job
 function JobCard({ job, handlers, selecting, selected, dragged, onSelect, onDrag, onDragEnd }: { job: JobFolderSummary; handlers: JobMenuHandlers; selecting: boolean; selected: boolean; dragged: boolean; onSelect: (event: { shiftKey?: boolean }) => void; onDrag: () => void; onDragEnd: () => void }) {
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const titleRef = useRef<HTMLButtonElement>(null);
-  const name = job.company ?? displayJobName(job.name);
+  const name = jobCompany(job);
   const title = job.title ?? "Role not recorded";
   const fact = cardFact(job);
   // The title button has no handler of its own: its click, by mouse or key, is the card's. In select mode, or with

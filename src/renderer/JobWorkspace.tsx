@@ -1,3 +1,4 @@
+import { jobLabel } from "../shared/job-company";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatElapsed } from "../shared/duration";
 import { leaveEdits, whenSaved } from "./unsaved";
@@ -25,7 +26,7 @@ import { readSession, useUiState, writeSession } from "./ui-state";
 import { ReviewPanel } from "./Review";
 import type { BulletChange, ResumeChanges } from "../shared/resume-changes";
 import { TagEditor } from "./JobOrganize";
-import { type JobWorkspaceTab, FitBadge, checkCountLabel, TrackerPill, displayJobName, fileNodes, findNode, formatJobDate, formatRelativeDate, messageOf, plural, toast } from "./app-shared";
+import { type JobWorkspaceTab, FitBadge, checkCountLabel, TrackerPill, displayJobName, jobCompany, fileNodes, findNode, formatJobDate, formatRelativeDate, messageOf, plural, toast } from "./app-shared";
 import { DocumentView, PdfTextSizeSelect, documentsChanged, pdfsCreated, usePdfFreshness, type DocumentNotes } from "./Documents";
 import { jobSteps, mainAction, type JobStep, type PdfState } from "./job-main-action";
 import { documentNotes, findingDocument, openFindings, type NoteDocument } from "../shared/line-notes";
@@ -229,16 +230,16 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     <header className="job-head">
       <div className="job-head-text">
         {/* Breadcrumb, title, and the one primary action on the title's line (#225; Attune reference). */}
-        <nav className="job-head-crumbs" aria-label="Breadcrumb">{onOpenJobs ? <button className="btn-link" onClick={onOpenJobs}>Jobs</button> : <span>Jobs</span>}<span aria-hidden="true">/</span><span className="job-head-company">{job.company ?? displayJobName(job.name)}</span></nav>
+        <nav className="job-head-crumbs" aria-label="Breadcrumb">{onOpenJobs ? <button className="btn-link" onClick={onOpenJobs}>Jobs</button> : <span>Jobs</span>}<span aria-hidden="true">/</span><span className="job-head-company">{jobCompany(job)}</span></nav>
         <div className="job-head-title">
           <div className="job-head-name">
-            <CompanyMark name={job.company ?? displayJobName(job.name)} size="l" />
+            <CompanyMark name={jobCompany(job)} size="l" />
             <h1>{job.title ?? "Role not recorded"}</h1>
           </div>
             {/* One main button that follows the job (U208): what it says is mainAction in job-main-action.ts. */}
             <div className="job-head-action">
               {queuePlace && (queuePlace.state !== "stopped" || main?.kind === "agy") && <p className="job-head-waiting" role="status">{queuePlace.text}{queuePlace.state !== "running" && onOpenJobs && <> <button className="btn-link" onClick={onOpenJobs}>{queuePlace.link}</button></>}</p>}
-              {openStep ? <span ref={setActionSlot} /> : queuePlace && queuePlace.state !== "stopped" ? null : main && !(FEATURES.candidates && activeTab === "application" && view === "review") && <button className="btn-primary" disabled={makingPdfs} title={main.kind === "agy" && next ? `Sends this request to Agy for ${job.company ?? displayJobName(job.name)}, ${job.title ?? "this job"}.` : undefined} onClick={runMain}>{makingPdfs ? "Making PDFs…" : main.label}</button>}
+              {openStep ? <span ref={setActionSlot} /> : queuePlace && queuePlace.state !== "stopped" ? null : main && !(FEATURES.candidates && activeTab === "application" && view === "review") && <button className="btn-primary" disabled={makingPdfs} title={main.kind === "agy" && next ? `Sends this request to Agy for ${jobCompany(job)}, ${job.title ?? "this job"}.` : undefined} onClick={runMain}>{makingPdfs ? "Making PDFs…" : main.label}</button>}
               {/* Added date, corrected fields, and Edit details live in the header's menu (U82). */}
               <details className="jobs-more job-head-more">
                 <summary aria-label="Job details">⋯</summary>
@@ -271,7 +272,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     </header>
     {renameError && <p className="inline-error" role="alert">{renameError}</p>}
     {editingDetails && <EditJobDetails job={job} onClose={() => setEditingDetails(false)} onSaved={(next) => { onJobChanged(next); setEditingDetails(false); }} />}
-    {showRounds ? interviewLoading ? <div className="round-line" aria-busy="true" /> : <RoundLine steps={steps} currentId={openStep?.id ?? null} onSelect={navigateRound} onAdd={steps.some((step) => step.round?.status === "planned") || ["offer", "rejected", "withdrawn"].includes(trackerStatus ?? "") ? undefined : () => onInsertPrompt({ prompt: `Prepare ${job.company ?? job.name} ${job.title ?? ""} next interview round (job: ${job.id})`.replace(/\s+/g, " "), label: "Prepare next round" })} />
+    {showRounds ? interviewLoading ? <div className="round-line" aria-busy="true" /> : <RoundLine steps={steps} currentId={openStep?.id ?? null} onSelect={navigateRound} onAdd={steps.some((step) => step.round?.status === "planned") || ["offer", "rejected", "withdrawn"].includes(trackerStatus ?? "") ? undefined : () => onInsertPrompt({ prompt: `Prepare ${jobLabel(job, " ")} next interview round (job: ${job.id})`.replace(/\s+/g, " "), label: "Prepare next round" })} />
       : job.hasApplicationMaterials && trackerStatus !== "rejected" && trackerStatus !== "withdrawn" && <JobProgress steps={jobSteps({ issues: issues.length, errors: errorCount, pdf: pdfState, applied: trackerStatus !== "saved", appliedOn: effectiveAppliedAt(job) ? formatJobDate(effectiveAppliedAt(job)!) : null, marksApplied: FEATURES.pdfsMarkApplied, interviews: FEATURES.interviews })} onChecks={openChecks} onPdfs={() => openAppView("resume")} />}
     <div className="workspace-tabs-row">
       {/* Plain tabs (U195), then one More menu for the pages you look up (#550, U199). */}
@@ -317,7 +318,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
             {job.mustHaves.length > 0 && <ul className="peek-musts">{job.mustHaves.map((item) => <li key={item.requirement} className={`is-${item.status}`}><span className="peek-must-state">{item.status === "met" ? "Met" : item.status === "learnable" ? "Learnable" : "Blocker"}</span>{item.requirement}</li>)}</ul>}
           </Panel>
           <Panel title="Details"><PropertyList rows={[
-            { label: "Company", value: job.company ?? displayJobName(job.name) },
+            { label: "Company", value: jobCompany(job) },
             { label: "Location", value: job.location },
             { label: "Work setup", value: job.role?.workMode ? job.role.workMode.charAt(0).toUpperCase() + job.role.workMode.slice(1) : null },
             { label: "Pay", value: job.role?.pay ?? null },
@@ -636,7 +637,7 @@ function DebriefPanel({ job, prepared, closed, onUpdateTracker, onInsertPrompt }
     const events = [...interviews, event];
     void onUpdateTracker({ interviews: events, ...(outcome ? { outcome: { ...outcome, stageReached: furthestOf(events) } } : {}) });
   }
-  const company = job.company ?? displayJobName(job.name);
+  const named = jobLabel(job, " ");
   return <section className="debrief-panel" aria-labelledby="debrief-title">
     <h2 id="debrief-title">What happened? <small>{interviews.length ? `${plural(interviews.length, "interview")} recorded` : prepared ? `Prep for ${plural(prepared, "round")}; record the interviews you actually had` : "Record any interviews you had"}</small></h2>
     {interviews.length > 0 && <ul className="interview-events">{interviews.map((event, index) => <li key={`${event.round}-${index}`}>
@@ -654,7 +655,7 @@ function DebriefPanel({ job, prepared, closed, onUpdateTracker, onInsertPrompt }
       </select></label>
       <label className="outcome-reason"><span>Why it ended, in your words</span><input value={reason} placeholder="e.g. wanted deeper Kubernetes experience" onChange={(event) => setReason(event.target.value)} onBlur={() => { if (reason.trim() !== savedReason || legacyReason) saveOutcome({ reason: reason.trim() }); }} onKeyDown={(event) => { if (event.key === "Enter") (event.target as HTMLInputElement).blur(); }} /></label>
     </div>}
-    {interviews.length > 0 && <button className="btn-link" onClick={() => onInsertPrompt({ prompt: `${company} debrief (job: ${job.id})`, label: "Debrief this interview" })}>Ask Agy to debrief</button>}
+    {interviews.length > 0 && <button className="btn-link" onClick={() => onInsertPrompt({ prompt: `${named} debrief (job: ${job.id})`, label: "Debrief this interview" })}>Ask Agy to debrief</button>}
   </section>;
 }
 

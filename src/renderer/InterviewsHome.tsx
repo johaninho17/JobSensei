@@ -1,3 +1,4 @@
+import { jobLabel } from "../shared/job-company";
 import { useEffect, useMemo, useState } from "react";
 import { ContentNotice } from "./ContentNotice";
 import { SHORT_RECORDING_WORDS, isRecordingPath, type RecordingKind } from "../shared/recordings";
@@ -12,7 +13,7 @@ import { Section } from "./Section";
 import { useUiState } from "./ui-state";
 import { openRoundView, useToday } from "./InterviewView";
 import { activeInterviews, dayWords, interviewIsPast, interviewJobs, interviewSteps, interviewsOpen, roundAction, roundDay, stepWhen, type InterviewStep } from "../shared/interview-progress";
-import { TrackerPill, displayJobName, messageOf, plural } from "./app-shared";
+import { TrackerPill, jobCompany, messageOf, plural } from "./app-shared";
 import { AppPage, ViewSwitch } from "./Templates";
 import type { MockReview } from "../shared/mock-review";
 import { reviewTrend } from "../shared/review-trend";
@@ -57,7 +58,7 @@ export function InterviewsHome({ allJobs, onSendPrompt, onOpen, onOpenFile, onOp
     if (!step) return null;
     const open = (tab: "mock" | "debrief" | "questions") => () => { openRoundView(job.id, tab); onOpen(job.id, step.id); };
     switch (roundAction(step, FEATURES.mockInterview, today)) {
-      case "prepare": return { label: `Prepare ${step.label.toLowerCase()}`, run: () => onSendPrompt({ prompt: `Prepare ${job.company ?? displayJobName(job.name)} ${job.title ?? ""} ${step.label.toLowerCase()} interview (job: ${job.id})`.replace(/\s+/g, " "), label: `Prepare ${step.label.toLowerCase()}` }) };
+      case "prepare": return { label: `Prepare ${step.label.toLowerCase()}`, run: () => onSendPrompt({ prompt: `Prepare ${jobLabel(job, " ")} ${step.label.toLowerCase()} interview (job: ${job.id})`.replace(/\s+/g, " "), label: `Prepare ${step.label.toLowerCase()}` }) };
       case "debrief": return { label: "Debrief", run: open("debrief") };
       case "mock": return { label: "Mock interview", run: open("mock") };
       case "live": return { label: "Open prep", run: open("questions") };
@@ -77,7 +78,7 @@ export function InterviewsHome({ allJobs, onSendPrompt, onOpen, onOpenFile, onOp
       const action = nextAction(job, step);
       return <li key={job.id} className={`list-row process-row ${interviewIsPast(job) ? "is-closed" : ""}`}>
         <button className="process-main" onClick={() => onOpen(job.id, step?.round ? step.id : undefined)}>
-          <span className="process-title"><strong>{job.company ?? displayJobName(job.name)}</strong><span>{job.title ?? "Role not recorded"}</span></span>
+          <span className="process-title"><strong>{jobCompany(job)}</strong><span>{job.title ?? "Role not recorded"}</span></span>
           <span className="process-round">{step ? <><strong>{step.label}</strong><span>{roundNote(steps, step)}</span></> : <strong>No rounds yet</strong>}</span>
           <span className="interview-row-steps" aria-label={plural(steps.length, "round")} title={steps.map((candidate) => `${candidate.label}: ${stepWhen(candidate, today)}`).join("\n")}>{steps.length > 1 && steps.map((candidate) => <i key={candidate.id} className={`${candidate.state === "done" ? "is-completed" : candidate.round ? `is-${candidate.round.status}` : ""} ${candidate === step ? "is-current" : ""}`} />)}</span>
           <span className="process-mock">{latest !== undefined && <span className={`mock-score ${latest >= 4 ? "is-good" : latest >= 3 ? "is-mid" : "is-low"}`} title={`Mock scores, oldest first: ${scores.map((value) => value.toFixed(1)).join(", ")}`}>Mock {latest.toFixed(1)}</span>}</span>
@@ -183,7 +184,7 @@ function YourContent({ jobs, onOpenFile }: { jobs: JobFolderSummary[]; onOpenFil
   // Files placed in the recordings folder by hand show up without a restart (#16).
   useEffect(() => window.sensei.workspace.onChanged((paths) => { if (!paths.length || paths.some(isRecordingPath)) void load(); }), []);
   const reviews = useDebriefReviews();
-  const jobName = (id: string | null) => { const job = id ? jobs.find((candidate) => candidate.id === id) : null; return job ? `${job.company ?? displayJobName(job.name)}${job.title ? `, ${job.title}` : ""}` : null; };
+  const jobName = (id: string | null) => { const job = id ? jobs.find((candidate) => candidate.id === id) : null; return job ? `${jobCompany(job)}${job.title ? `, ${job.title}` : ""}` : null; };
   const recordings = [...(data?.recordings ?? [])].filter((recording) => recording.state !== "duplicate").sort((a, b) => b.addedAt.localeCompare(a.addedAt));
   const flagged = (data?.recordings ?? []).filter((recording) => recording.state === "duplicate");
   const working = Object.values(reviews).filter((entry) => entry.state === "queued" || entry.state === "reviewing" || entry.state === "none").length;
@@ -215,7 +216,7 @@ function RecordingAdder({ jobs, onAdded }: { jobs: JobFolderSummary[]; onAdded: 
   const [jobId, setJobId] = useUiState("interviews:add-job", "");
   const [pasted, setPasted] = useUiState("interviews:add-pasted", "");
   // Only jobs that are Interviewing can be linked (#248); a job already picked stays listed.
-  const sorted = jobs.filter((job) => effectiveStatus(job) === "interviewing" || job.id === jobId).sort((a, b) => (a.company ?? a.name).localeCompare(b.company ?? b.name));
+  const sorted = jobs.filter((job) => effectiveStatus(job) === "interviewing" || job.id === jobId).sort((a, b) => jobCompany(a).localeCompare(jobCompany(b)));
   async function add(paths?: string[]) {
     try {
       const result = paths ? await window.sensei.content.importRecordingPaths(paths, kind, jobId || null) : await window.sensei.content.addRecordings(kind, jobId || null);
@@ -238,9 +239,9 @@ function RecordingAdder({ jobs, onAdded }: { jobs: JobFolderSummary[]; onAdded: 
       <button aria-pressed={kind === "practice"} onClick={() => setKind("practice")}>Practice interview</button>
     </div>
     <textarea className="debrief-paste" value={pasted} onChange={(event) => setPasted(event.target.value)} rows={4} placeholder="Paste notes or a transcript" aria-label="Paste notes or a transcript" />
-    {kind === "interview" && sorted.length > 0 && <details className="debrief-job"><summary>{jobId ? `Linked to ${(() => { const job = sorted.find((candidate) => candidate.id === jobId); return job?.company ?? jobId; })()}` : "Link to a job (optional)"}</summary><label className="search-field"><span>Job</span><select value={jobId} onChange={(event) => setJobId(event.target.value)}>
+    {kind === "interview" && sorted.length > 0 && <details className="debrief-job"><summary>{jobId ? `Linked to ${(() => { const job = sorted.find((candidate) => candidate.id === jobId); return job ? jobLabel(job) : jobId; })()}` : "Link to a job (optional)"}</summary><label className="search-field"><span>Job</span><select value={jobId} onChange={(event) => setJobId(event.target.value)}>
       <option value="">No job</option>
-      {sorted.map((job) => <option key={job.id} value={job.id}>{job.company ?? displayJobName(job.name)}{job.title ? `, ${job.title}` : ""}</option>)}
+      {sorted.map((job) => <option key={job.id} value={job.id}>{jobCompany(job)}{job.title ? `, ${job.title}` : ""}</option>)}
     </select></label></details>}
     <div className="context-add-actions">
       <button className="btn-primary" disabled={!pasted.trim()} onClick={() => void addPasted()}>Add notes</button>

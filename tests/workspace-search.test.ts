@@ -36,6 +36,20 @@ describe("grouped workspace search", () => {
     expect(interview.results[0].excerpt).toContain("webhook");
   });
 
+  it("names a job as its page does: a missing company is said, and Edit details counts (#628)", async () => {
+    const root = await fixtureWorkspace();
+    await mkdir(join(root, "jobs/developpeur-web/.sensei"), { recursive: true });
+    await writeFile(join(root, "jobs/developpeur-web/.sensei/job.json"), JSON.stringify({ company: null, title: "Développeur Web" }), "utf8");
+    invalidateSearchIndex(root);
+    const before = await searchWorkspace(root, { query: "Développeur", limit: 10 });
+    expect(before.results.find((result) => result.kind === "job")).toMatchObject({ title: "Company not recorded", subtitle: "Développeur Web" });
+
+    await writeFile(join(root, "jobs/developpeur-web/.sensei/job-overrides.json"), JSON.stringify({ title: "Ingénieur Données", company: "Northwind" }), "utf8");
+    invalidateSearchIndex(root);
+    const after = await searchWorkspace(root, { query: "Données", limit: 10 });
+    expect(after.results.find((result) => result.kind === "job")).toMatchObject({ title: "Northwind", subtitle: "Ingénieur Données" });
+  });
+
   it("excludes hidden machine state and fallback references", async () => {
     const root = await fixtureWorkspace();
 

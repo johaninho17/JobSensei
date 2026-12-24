@@ -1,6 +1,7 @@
 // Learnings across jobs, from structured data only: recorded interviews and outcomes (tracker), fit and gap terms
 // (job record), and posting facts (role). Whether a job got an interview is `reachedInterview` (tracker.ts, the one
 // owner, #490): prepared rounds count, at the first stage when no interview was recorded. Pure, so it is tested.
+import { jobCompany } from "./job-company";
 import { SETTINGS_BANDS } from "./agy-behavior";
 import { settingsBandOf } from "./job-organize";
 import type { InterviewRoundKind, JobFolderSummary } from "./schemas";
@@ -87,7 +88,7 @@ export function computeLearnings(jobs: JobFolderSummary[]): Learnings {
     .sort((a, b) => (b.tracker?.updatedAt ?? "").localeCompare(a.tracker?.updatedAt ?? ""))
     .map((job) => ({
       jobId: job.id,
-      company: job.company ?? job.name,
+      company: jobCompany(job),
       stage: STAGE_LABELS[stageOf.get(job.id) ?? "none"],
       result: job.tracker!.outcome!.result ?? "",
       reason: job.tracker!.outcome!.reason,
