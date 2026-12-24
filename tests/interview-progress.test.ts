@@ -111,3 +111,37 @@ describe("Interviews count (#7)", () => {
     expect(activeInterviews(jobs).map((entry) => entry.id)).toEqual(["a", "d", "e"]);
   });
 });
+
+describe("nothing is upcoming for a finished job (#563)", () => {
+  const job = (status: string, archivedAt: string | null = null) => ({ id: "northstar", name: "northstar", interviewRoundLabel: "Recruiter screen", tracker: { status, history: [], interviews: [], archivedAt }, createdAt: "2026-11-01T00:00:00.000Z", modifiedAt: "2026-11-01T00:00:00.000Z" }) as unknown as import("../src/shared/schemas").JobFolderSummary;
+  const rounds = [
+    { id: "01-recruiter-screen", stage: "recruiter_screen", label: "Recruiter screen", status: "prep_ready", scheduledDate: "2099-01-05" },
+    { id: "02-hiring-manager", stage: "hiring_manager", label: "Hiring manager", status: "planned", scheduledDate: null },
+  ] as unknown as import("../src/shared/schemas").InterviewRound[];
+
+  it("says Closed, never a countdown or Prep ready, and offers no mock or prepare", async () => {
+    const { interviewSteps, stepWhen, roundAction } = await import("../src/shared/interview-progress");
+    const steps = interviewSteps({ rounds, knownProcess: [] }, [], false, true);
+    expect(steps.map((step) => stepWhen(step, "2026-12-24"))).toEqual(["Closed", "Closed"]);
+    expect(steps.map((step) => step.state)).toEqual(["later", "later"]);
+    expect(steps.map((step) => roundAction(step, true, "2026-12-24"))).toEqual(["none", "none"]);
+    // A day that has passed still reads as a date, and can still be debriefed.
+    expect(stepWhen(steps[0]!, "2099-02-01")).toBe("Mon Jan 5");
+    expect(roundAction(steps[0]!, true, "2099-02-01")).toBe("debrief");
+  });
+
+  it("puts rejected, withdrawn, and archived jobs under Past", async () => {
+    const { activeInterviews, interviewIsPast } = await import("../src/shared/interview-progress");
+    for (const finished of [job("rejected"), job("withdrawn"), job("interviewing", "2026-12-01")]) {
+      expect(interviewIsPast(finished)).toBe(true);
+      expect(activeInterviews([finished])).toEqual([]);
+    }
+  });
+
+  it("every page that lists rounds says when the job is finished", async () => {
+    const { readFileSync } = await import("node:fs");
+    for (const file of ["InterviewsHome.tsx", "InterviewView.tsx", "JobWorkspace.tsx"]) {
+      expect(readFileSync(`src/renderer/${file}`, "utf8")).toContain("interviewsOpen(job), isArchived(job))");
+    }
+  });
+});

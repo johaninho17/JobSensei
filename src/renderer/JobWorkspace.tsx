@@ -81,7 +81,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
   const overview = kept?.jobId === job.id ? kept.overview : read;
   const interviewLoading = overviewLoading && !overview;
   const rounds = overview?.rounds ?? [];
-  const steps = useMemo(() => interviewSteps(overview, job.tracker?.interviews ?? [], interviewsOpen(job)), [overview, job]);
+  const steps = useMemo(() => interviewSteps(overview, job.tracker?.interviews ?? [], interviewsOpen(job), isArchived(job)), [overview, job]);
   // The line at the top shows the job's rounds, not the application's steps (#587): always while interviewing, once the
   // application is sent if there is a round or a recorded interview (#590), and on the Interview tab of any job, where it is how you change rounds.
   const showRounds = FEATURES.interviews && (trackerStatus === "interviewing" || trackerStatus === "offer" ? interviewLoading || steps.length > 0 : steps.length > 0 && (trackerStatus === "applied" || activeTab === "interview"));
@@ -272,7 +272,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     </header>
     {renameError && <p className="inline-error" role="alert">{renameError}</p>}
     {editingDetails && <EditJobDetails job={job} onClose={() => setEditingDetails(false)} onSaved={(next) => { onJobChanged(next); setEditingDetails(false); }} />}
-    {showRounds ? interviewLoading ? <div className="round-line" aria-busy="true" /> : <RoundLine steps={steps} currentId={openStep?.id ?? null} onSelect={navigateRound} onAdd={steps.some((step) => step.round?.status === "planned") || ["offer", "rejected", "withdrawn"].includes(trackerStatus ?? "") ? undefined : () => onInsertPrompt({ prompt: `Prepare ${jobLabel(job, " ")} next interview round (job: ${job.id})`.replace(/\s+/g, " "), label: "Prepare next round" })} />
+    {showRounds ? interviewLoading ? <div className="round-line" aria-busy="true" /> : <RoundLine steps={steps} currentId={openStep?.id ?? null} onSelect={navigateRound} onAdd={isArchived(job) || trackerStatus === "offer" || steps.some((step) => step.round?.status === "planned") ? undefined : () => onInsertPrompt({ prompt: `Prepare ${jobLabel(job, " ")} next interview round (job: ${job.id})`.replace(/\s+/g, " "), label: "Prepare next round" })} />
       : job.hasApplicationMaterials && trackerStatus !== "rejected" && trackerStatus !== "withdrawn" && <JobProgress steps={jobSteps({ issues: issues.length, errors: errorCount, pdf: pdfState, applied: trackerStatus !== "saved", appliedOn: effectiveAppliedAt(job) ? formatJobDate(effectiveAppliedAt(job)!) : null, marksApplied: FEATURES.pdfsMarkApplied, interviews: FEATURES.interviews })} onChecks={openChecks} onPdfs={() => openAppView("resume")} />}
     <div className="workspace-tabs-row">
       {/* Plain tabs (U195), then one More menu for the pages you look up (#550, U199). */}

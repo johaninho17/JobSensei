@@ -8,7 +8,8 @@ import { assertInsideWorkspace, workspaceFile } from "./workspace";
 import { markRecordingsSeen, scanRecordings, skipRecordings } from "./content-refresh";
 import type { FeatureContext } from "./feature-context";
 import { DEBRIEF_REVIEW_JSON_SCHEMA, reviewableDebrief, type DebriefReview } from "../src/shared/debrief-review";
-import { SHORT_RECORDING_WORDS } from "../src/shared/recordings";
+import { SHORT_RECORDING_WORDS, recordingLabel } from "../src/shared/recordings";
+import { listJobFolders } from "./job-folders";
 import { readDebriefReview, reviewIsCurrent, undoRecording } from "./debrief-review";
 import { headlessAgy } from "./question-agent";
 import { draftRunning } from "./run-status";
@@ -72,11 +73,12 @@ export function registerContentIpc(ctx: FeatureContext): void {
   // Each reviewable debrief with its review, or whether one is queued, running, failed, or not asked for yet.
   ipcMain.handle("content:debrief-reviews", async () => {
     const workspace = ctx.requireWorkspace();
-    const out: Record<string, { review: DebriefReview | null; state: "done" | "queued" | "reviewing" | "failed" | "none"; message: string | null }> = {};
+    const companies = new Map((await listJobFolders(workspace).catch(() => [])).map((job) => [job.id, job.company]));
+    const out: Record<string, { label: string; review: DebriefReview | null; state: "done" | "queued" | "reviewing" | "failed" | "none"; message: string | null }> = {};
     for (const recording of await scanRecordings(workspace, Object.keys(await ctx.jobNames()))) {
       if (!reviewableDebrief(recording, SHORT_RECORDING_WORDS)) continue;
       const current = await reviewIsCurrent(workspace, recording.path);
-      out[recording.path] = { review: current ? await readDebriefReview(workspace, recording.path) : null, state: queue.state(recording.path) ?? (current ? "done" : "none"), message: queue.failedMessage(recording.path) };
+      out[recording.path] = { label: recordingLabel(recording.path, companies.get(recording.jobId ?? "") ?? null, recording.jobId), review: current ? await readDebriefReview(workspace, recording.path) : null, state: queue.state(recording.path) ?? (current ? "done" : "none"), message: queue.failedMessage(recording.path) };
     }
     return out;
   });

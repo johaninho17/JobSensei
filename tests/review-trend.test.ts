@@ -42,3 +42,19 @@ describe("the one line on improving (U208)", () => {
     expect(improvement([...rows([3, 3, 3, 3]), ...rows([1, 1], 1)])).toMatchObject({ average: 3, change: 0 });
   });
 });
+
+describe("a real interview goes by its readable name, and a practice recording is a mock (#563)", () => {
+  it("names a recording by company and round, never the file slug when either is known", async () => {
+    const { recordingLabel } = await import("../src/shared/recordings");
+    expect(recordingLabel("debrief/northstar-se-hiring-manager.md", "Northstar Labs")).toBe("Northstar Labs · Hiring manager");
+    expect(recordingLabel("debrief/northstar-se-recruiter.md", null)).toBe("Recruiter");
+    expect(recordingLabel("debrief/mock-1.md", null)).toBe("Mock 1");
+  });
+  it("labels each recording's score by what the app already calls it", async () => {
+    const { readFileSync } = await import("node:fs");
+    const view = readFileSync("src/renderer/GetBetter.tsx", "utf8");
+    expect(view).toContain('source: isPracticeRecording(path) ? "mock" as const : "real" as const');
+    expect(view).toContain("label: entry.label");
+    expect(readFileSync("electron/content-ipc.ts", "utf8")).toContain("label: recordingLabel(recording.path,");
+  });
+});

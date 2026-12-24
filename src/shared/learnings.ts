@@ -103,7 +103,7 @@ export function computeLearnings(jobs: JobFolderSummary[]): Learnings {
     pay: { interviewed: median(interviewed.map(yearlyPay).filter((value): value is number => value !== null)), notInterviewed: median(notInterviewed.map(yearlyPay).filter((value): value is number => value !== null)) },
     gapTerms,
     reasons,
-    unrecorded: jobs.filter((job) => (job.interviewRoundCount ?? 0) > 0 && !(job.tracker?.interviews.length)).length,
+    unrecorded: jobs.filter((job) => (job.interviewRoundCount ?? 0) > 0 && !reachedInterview(job)).length,
   };
 }
 

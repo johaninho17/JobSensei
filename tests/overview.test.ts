@@ -15,7 +15,7 @@ describe("Overview numbers (#490)", () => {
   const now = new Date(2026, 11, 12);
   const jobs = [
     job("a", { status: "applied", appliedAt: "2026-12-02", rating: 4.2 }),
-    job("b", { status: "rejected", appliedAt: "2026-11-10", rating: 4.5, interviewRoundCount: 2, archivedAt: "2026-12-01" }),
+    job("b", { status: "rejected", appliedAt: "2026-11-10", rating: 4.5, history: [{ at: "2026-11-18", status: "interviewing" }], archivedAt: "2026-12-01" }),
     job("c", { status: "rejected", appliedAt: "2026-08-03", rating: 2.5, history: [{ at: "2026-08-20", status: "interviewing" }] }),
     job("d", { status: "applied", appliedAt: "2026-11-20", rating: 3.4 }),
     job("e", {}),
@@ -32,6 +32,17 @@ describe("Overview numbers (#490)", () => {
   });
 
   it("Learnings agrees on who got an interview", () => expect(computeLearnings(jobs).interviewed).toBe(2));
+
+  it("does not count interview prep as an interview", () => {
+    const prepped = [job("p", { status: "applied", appliedAt: "2026-12-02", interviewRoundLabel: "Recruiter screen", interviewRoundCount: 1 })];
+    expect(computeOverview(prepped, now)).toMatchObject({ applied: 1, interviewed: 0, rateRecent: 0 });
+    expect(computeLearnings(prepped)).toMatchObject({ interviewed: 0, unrecorded: 1 });
+  });
+
+  it("does not say a counted job isn't counted", () => {
+    const marked = [job("m", { status: "interviewing", appliedAt: "2026-12-02", interviewRoundCount: 1 })];
+    expect(computeLearnings(marked)).toMatchObject({ interviewed: 1, unrecorded: 0 });
+  });
 });
 
 describe("Overview shows nothing it can't fill (U191)", () => {

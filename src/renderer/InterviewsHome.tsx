@@ -5,7 +5,7 @@ import { SHORT_RECORDING_WORDS, isRecordingPath, type RecordingKind } from "../s
 import { RecordingStatus, useDebriefReviews } from "./DebriefReview";
 import { GetBetterView, useTrendInputs } from "./GetBetter";
 import { type RecordingInfo, type InterviewOverview, type JobFolderSummary } from "../shared/schemas";
-import { effectiveStatus } from "../shared/tracker";
+import { effectiveStatus, isArchived } from "../shared/tracker";
 import { STAGE_LABELS, type Learnings } from "../shared/learnings";
 import type { OverviewLayout } from "../shared/overview";
 import { type JobAction } from "./job-actions";
@@ -48,7 +48,7 @@ export function InterviewsHome({ allJobs, onSendPrompt, onOpen, onOpenFile, onOp
   }, [processJobs]);
   const today = useToday();
   const rows = processJobs.map((job) => {
-    const steps = interviewSteps(overviews[job.id] ?? null, job.tracker?.interviews ?? [], interviewsOpen(job));
+    const steps = interviewSteps(overviews[job.id] ?? null, job.tracker?.interviews ?? [], interviewsOpen(job), isArchived(job));
     // The round that's next, after the interviews the user recorded; once none is left, the last one.
     const step = steps.find((candidate) => candidate.state === "now") ?? steps.at(-1) ?? null;
     return { job, steps, step, day: step && step.state !== "done" ? roundDay(step.date) : null };
@@ -68,7 +68,7 @@ export function InterviewsHome({ allJobs, onSendPrompt, onOpen, onOpenFile, onOp
   /** Under the round's name: its date, or the interview before it while it is still to prepare. */
   const roundNote = (steps: InterviewStep[], step: InterviewStep) => {
     const before = steps[steps.indexOf(step) - 1];
-    if (step.date || step.round?.status !== "planned" || before?.state !== "done") return stepWhen(step, today);
+    if (step.over || step.date || step.round?.status !== "planned" || before?.state !== "done") return stepWhen(step, today);
     return `Not prepared. ${before.label} done${before.date ? ` ${dayWords(before.date, today)}` : ""}`;
   };
   const renderRows = (list: typeof rows) => <>

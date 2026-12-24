@@ -1,7 +1,7 @@
 // One interview round of a job: one question at a time with the list beside it, prep, research, mock, debrief, live mode.
 // Content comes from the round's files (prep.md, question_bank.md, research) and profile/story_bank.md.
 import { jobLabel } from "../shared/job-company";
-import { effectiveStatus } from "../shared/tracker";
+import { effectiveStatus, isArchived } from "../shared/tracker";
 import { localDay } from "../shared/dates";
 import { interviewSteps, interviewsOpen, openingStep, roundAction, roundDay, stepWhen, type InterviewStep } from "../shared/interview-progress";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
@@ -111,7 +111,7 @@ export function InterviewView({ job, overview: loaded, loading, initialRoundId, 
   useEffect(() => { setSaved(null); }, [loaded]);
   const overview = saved ?? loaded;
   const today = useToday();
-  const steps = useMemo(() => interviewSteps(overview, job.tracker?.interviews ?? [], interviewsOpen(job)), [overview, job]);
+  const steps = useMemo(() => interviewSteps(overview, job.tracker?.interviews ?? [], interviewsOpen(job), isArchived(job)), [overview, job]);
   const [mockOpen, setMockOpen] = useState(false);
   const [roundId, setRoundId] = useState(initialRoundId ?? null);
   const step = openingStep(steps, roundId, overview?.currentRoundId);
@@ -281,7 +281,7 @@ export function InterviewView({ job, overview: loaded, loading, initialRoundId, 
       ]} />
       <div className="round-row-end">
         {meta && <span className="round-meta">{meta}</span>}
-        {step!.state !== "done" && <RoundDate key={round.id} jobId={job.id} step={step!} today={today} onSaved={keepOverview} />}
+        {step!.state !== "done" && !step!.over && <RoundDate key={round.id} jobId={job.id} step={step!} today={today} onSaved={keepOverview} />}
         <details className="iv-files-menu"><summary className="btn-quiet" aria-label="More for this round">⋯</summary><div className="menu" role="menu" onClick={(event) => (event.currentTarget.parentElement as HTMLDetailsElement).removeAttribute("open")}>
           {onInsertPrompt && !planned && <button role="menuitem" className="menu-item" onClick={() => prompt(`Refresh ${named} ${round.label} interview prep with current research ${jobRef}`, "Update research")}>Update research</button>}
           {!standalone && !planned && <button role="menuitem" className="menu-item" onClick={() => void window.sensei.interviews.openWorkspaceWindow(job.id, round.id)}>Open in window</button>}
@@ -315,7 +315,7 @@ export function InterviewView({ job, overview: loaded, loading, initialRoundId, 
         <div className="iv-pending-actions"><button className="btn-primary" onClick={() => void resolveDoc(key, "replace")}>Replace with the new version</button><button className="btn-link" onClick={() => void resolveDoc(key, "keep")}>Keep mine</button></div>
       </div>)}
       {shown === "questions" && (filesLoading ? <p className="iv-empty">Reading the question bank…</p>
-        : planned ? <p className="iv-empty">{onInsertPrompt ? "Not prepared yet. Agy writes the questions, your talking points and what to land on." : "Not prepared yet."}</p>
+        : planned ? <p className="iv-empty">{step!.over ? "This round was not prepared." : onInsertPrompt ? "Not prepared yet. Agy writes the questions, your talking points and what to land on." : "Not prepared yet."}</p>
         : !cards.length ? <div className="iv-empty-state"><h3>No question bank for this round</h3><p>{round.artifactPaths.questionBank ? "The question bank has no question headings this view can read." : "Ask Agy to prepare this round to get questions, talking points, and what to land on."}</p>{round.artifactPaths.questionBank && <button className="btn-quiet" onClick={() => onOpenFile(round.artifactPaths.questionBank!)}>Open question bank</button>}</div>
         : <div className="qa">
           <div className="qa-side panel">

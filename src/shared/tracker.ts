@@ -54,10 +54,12 @@ export function effectiveAppliedAt(job: TrackedJob): string | null {
   return localDay(added);
 }
 
-/** True when the job got as far as interviews: recorded interviews, prepared rounds, or the tracker was ever Interviewing or Offer. */
-export function reachedInterview(job: { interviewRoundLabel: string | null; interviewRoundCount?: number; tracker: { status: TrackerStatus; history?: Array<{ status?: TrackerStatus | null }>; interviews?: unknown[] } | null }): boolean {
+/**
+ * True when the job got as far as interviews: a recorded interview, or the user's status was ever Interviewing or Offer.
+ * Prep is not an interview, so prepared rounds (and the Interviewing status they alone give) never count.
+ */
+export function reachedInterview(job: { tracker: { status: TrackerStatus; history?: Array<{ status?: TrackerStatus | null }>; interviews?: unknown[] } | null }): boolean {
   if ((job.tracker?.interviews?.length ?? 0) > 0) return true;
-  if (job.interviewRoundLabel || (job.interviewRoundCount ?? 0) > 0) return true;
   const statuses = [job.tracker?.status, ...(job.tracker?.history ?? []).map((event) => event.status)];
   return statuses.some((status) => status === "interviewing" || status === "offer");
 }

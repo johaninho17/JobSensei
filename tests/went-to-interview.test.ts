@@ -14,8 +14,9 @@ describe("Went to interview (#234)", () => {
     // All means every job, so it never shows the same list as Active.
     expect(inJobsTab(rejected, "all")).toBe(true);
   });
-  it("includes an archived job with recorded rounds, and leaves out archived jobs that never interviewed", () => {
-    expect(inJobsTab(job({ status: "applied", archivedAt: "2026-11-01" }, { interviewRoundCount: 2 }), "reached")).toBe(true);
+  it("includes an archived job with a recorded interview, and leaves out archived jobs that only had prep or nothing", () => {
+    expect(inJobsTab(job({ status: "applied", archivedAt: "2026-11-01", interviews: [{ round: "recruiter" }] }), "reached")).toBe(true);
+    expect(inJobsTab(job({ status: "applied", archivedAt: "2026-11-01" }, { interviewRoundCount: 2 }), "reached")).toBe(false);
     expect(inJobsTab(job({ status: "rejected", history: [{ status: "applied", at: "2026-10-01" }, { status: "rejected", at: "2026-10-05" }] }), "reached")).toBe(false);
   });
 });

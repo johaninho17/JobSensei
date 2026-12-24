@@ -88,9 +88,9 @@ export function nextInterviewStep(input: { rounds: Round[]; knownProcess: Step[]
   return fallback ? { kind: "prepare", stage: fallback.stage } : { kind: "none" };
 }
 
-/** A job with interview prep whose process is over (rejected or withdrawn): shown under Past, not counted as active. */
+/** A job whose process is over (rejected, withdrawn, or archived): shown under Past, not counted as active. */
 export function interviewIsPast(job: JobFolderSummary): boolean {
-  return ["rejected", "withdrawn"].includes(effectiveStatus(job));
+  return isArchived(job);
 }
 
 /**
@@ -103,10 +103,10 @@ export function interviewJobs(jobs: JobFolderSummary[]): JobFolderSummary[] {
 
 /**
  * The Interviews page's Current list; the sidebar's Interviews number counts exactly these (#7): the jobs above that
- * are not rejected or withdrawn and, without prep, not archived.
+ * are not finished.
  */
 export function activeInterviews(jobs: JobFolderSummary[]): JobFolderSummary[] {
-  return interviewJobs(jobs).filter((job) => !interviewIsPast(job) && Boolean(job.interviewRoundLabel || !isArchived(job)));
+  return interviewJobs(jobs).filter((job) => !interviewIsPast(job));
 }
 
 /** What a recorded interview is called on the interview pages and in "What happened?". */
@@ -128,20 +128,21 @@ export const PLANNED_ROUNDS: Record<number, { id: string; stage: InterviewStage;
  * One interview in a job's process. `round` is its page: a prepared round, or the next one still to prepare. An
  * interview the user recorded without prep has no page.
  */
-export type InterviewStep = { id: string; label: string; stage: InterviewStage; state: "done" | "now" | "later"; date: string | null; round: InterviewRound | null };
+export type InterviewStep = { id: string; label: string; stage: InterviewStage; state: "done" | "now" | "later"; date: string | null; round: InterviewRound | null; /** Not done and the job is finished: nothing is coming. */ over?: boolean };
 
 /**
  * A job's interviews in order, the one source for the Interviews page, the job page, and the round page (#587): the
  * rounds on disk, the interviews the user recorded in "What happened?", and, while `open`, the next round to prepare.
+ * Once the job is `over` (archived, rejected, or withdrawn), no round is next.
  */
-export function interviewSteps(overview: Pick<InterviewOverview, "rounds" | "knownProcess"> | null, recorded: InterviewEvent[], open: boolean): InterviewStep[] {
+export function interviewSteps(overview: Pick<InterviewOverview, "rounds" | "knownProcess"> | null, recorded: InterviewEvent[], open: boolean, over = false): InterviewStep[] {
   const rounds = overview?.rounds ?? [];
   const next = nextInterviewStep({ rounds, knownProcess: overview?.knownProcess ?? [], recorded });
-  const nowId = next.kind === "practice" ? next.roundId : next.kind === "prepare" ? next.roundId ?? null : null;
+  const nowId = over ? null : next.kind === "practice" ? next.roundId : next.kind === "prepare" ? next.roundId ?? null : null;
   const finished = finishedRounds(rounds, recorded);
   const left = recorded.filter((event) => ![...finished.values()].includes(event));
   const steps: InterviewStep[] = rounds.map((round) => {
-    return { id: round.id, label: round.label, stage: round.stage, state: finished.has(round.id) ? "done" : round.id === nowId ? "now" : "later", date: finished.get(round.id)?.date ?? round.scheduledDate, round };
+    return { id: round.id, label: round.label, stage: round.stage, state: finished.has(round.id) ? "done" : round.id === nowId ? "now" : "later", date: finished.get(round.id)?.date ?? round.scheduledDate, round, over: over && !finished.has(round.id) };
   });
   // Recorded without prep: before the first round of its stage still to do, or of a later one. "Other" says no stage, so
   // it follows the last done.
@@ -198,6 +199,7 @@ export function dayWords(value: string, today = localDay()): string {
 
 /** The line under a step: when it was, when it is, or whether it is prepared. */
 export function stepWhen(step: InterviewStep, today = localDay()): string {
+  if (step.over) { const day = roundDay(step.date); return day && day < today ? dayWords(day, today) : "Closed"; }
   if (!step.date) return step.state === "done" ? (step.round?.status === "debriefed" ? "Debriefed" : "Done") : step.round?.status === "planned" ? "Not prepared" : "Prep ready";
   const words = dayWords(step.date, today);
   const day = roundDay(step.date);
@@ -212,6 +214,7 @@ export type RoundAction = "prepare" | "mock" | "live" | "debrief" | "none";
 export function roundAction(step: InterviewStep, mock: boolean, today = localDay()): RoundAction {
   if (!step.round) return "none";
   if (step.state === "done") return step.round.status === "debriefed" ? "none" : "debrief";
+  if (step.over) { const day = roundDay(step.date); return day && day < today ? "debrief" : "none"; }
   if (step.round.status === "planned") return "prepare";
   const day = roundDay(step.date);
   if (day && day < today) return "debrief";

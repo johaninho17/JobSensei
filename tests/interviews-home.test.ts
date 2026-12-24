@@ -17,10 +17,10 @@ describe("Interviews home", () => {
     for (const text of ["process-row", "`Prepare ${step.label.toLowerCase()}`", "Mock interview", '"Debrief"', "mockScores"]) expect(home).toContain(text);
   });
   it("draws every process from the shared list of rounds, so a recorded interview shows (#587)", () => {
-    expect(home).toContain("interviewSteps(overviews[job.id] ?? null, job.tracker?.interviews ?? [], interviewsOpen(job))");
+    expect(home).toContain("interviewSteps(overviews[job.id] ?? null, job.tracker?.interviews ?? [], interviewsOpen(job), isArchived(job))");
     expect(home).not.toMatch(/\{[^}]*scheduledDate/);
     const jobPage = readFileSync("src/renderer/JobWorkspace.tsx", "utf8");
-    expect(jobPage).toContain("interviewSteps(overview, job.tracker?.interviews ?? [], interviewsOpen(job))");
+    expect(jobPage).toContain("interviewSteps(overview, job.tracker?.interviews ?? [], interviewsOpen(job), isArchived(job))");
     expect(jobPage).not.toMatch(/scheduledDate|interviewRoundCount|\{event\.date\}</);
   });
   it("lists the jobs the shared rule names, and the job page's round line shows recorded interviews (#590)", () => {
