@@ -86,3 +86,7 @@ declare module "./schemas" {
     };
   }
 }
+
+/** Whether Agy is installed and signed in: the green dot on the Agy button and the Jobs page's sign-in line (#597). */
+export const agySignedIn = (readiness: Readiness | null): boolean =>
+  readiness?.items.find((item) => item.id === "agy")?.state === "done";
