@@ -1,11 +1,12 @@
 // Adding a candidate is the whole setup (Recruiter Edition, plan R8 P1): the recruiter gives a name, the base resume,
 // and any extra files and notes in one step. Nothing asks the candidate to describe themselves.
-import { copyFile, mkdir, stat } from "node:fs/promises";
-import { basename, extname, join, resolve } from "node:path";
+import { stat } from "node:fs/promises";
+import { basename, extname, join } from "node:path";
 import { buildContextManifest } from "./context";
 import { updateCandidateProfileSources } from "./candidate-profile";
 import { importContextFiles } from "./context-import";
 import { saveRecruiterNotes } from "./candidates";
+import { copyIntoResumes } from "./resume-files";
 import { checkBaseResume } from "./setup-readiness";
 import type { SettingsStore } from "./settings";
 
@@ -20,13 +21,7 @@ async function copyResume(folder: string, source: string): Promise<string> {
   if (!RESUME_TYPES.has(extension)) throw new Error("Choose the resume as a Word (.docx), Markdown (.md), or PDF file.");
   const info = await stat(source).catch(() => null);
   if (!info?.isFile()) throw new Error("That resume file can't be read.");
-  const dir = join(folder, "resumes");
-  await mkdir(dir, { recursive: true });
-  const stem = basename(source, extname(source)).replace(/[^a-zA-Z0-9._-]+/g, "-") || "resume";
-  let name = `${stem}${extension}`;
-  for (let n = 2; await stat(join(dir, name)).then(() => true, () => false); n += 1) name = `${stem}-${n}${extension}`;
-  await copyFile(resolve(source), join(dir, name));
-  return `resumes/${name}`;
+  return `resumes/${basename(await copyIntoResumes(join(folder, "resumes"), source))}`;
 }
 
 /** Applies an intake to a new candidate's folder: base resume, extra files (checked for Agy), recruiter notes. */
