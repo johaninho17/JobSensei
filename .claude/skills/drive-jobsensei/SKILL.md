@@ -19,6 +19,8 @@ First setup: `HOME=<scratch-home> npm run drive -- --out <dir> --empty "<step>" 
 
 The real Agy never starts: without a scratch `HOME` of your own, each run makes one with a stub `agy` (a fake on `PATH` is never reached), and the run stops if the app would start anything else.
 
+A step that takes over 60 s (a `wait`: its own time more) fails the run and closes the app; `DRIVE_STEP_MS` changes the limit.
+
 The app runs hidden (`scripts/quiet-window.cjs`), so a run never covers the user's screen; screenshots still work. Give any script of your own that starts Electron the same `-r` argument.
 
 | Step | Does |

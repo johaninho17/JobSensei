@@ -8,6 +8,7 @@
 // calls. A HOME you set outside your own folder is kept: its .local/bin/agy is your fake, or leave it out to see a computer
 // without Agy.
 // --empty starts on an empty workspace, as on a first launch (#576).
+// A step that takes over 60 s (a wait: its own time more) fails the run and closes the app; DRIVE_STEP_MS changes the limit.
 // Steps:
 //   width <px>              window width (height 1000)
 //   page <name>             a sidebar page: Overview, Jobs, Job Search, Interviews, Profile, Agy, Docs
@@ -104,6 +105,12 @@ app.process().stderr?.on("data", (chunk) => mainLog.push(String(chunk)));
 
 // Asked again inside the app, which also looks in its own resources folder.
 await onlyStubAgy(await app.evaluate((_electron, path) => process.mainModule.require(path).resolveAgyExecutable(), terminalModule)).catch(async (error) => { await app.close(); throw error; });
+
+async function within(what, ms, work) {
+  let timer;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`"${what}" did not finish within ${ms} ms.`)), ms); });
+  try { return await Promise.race([work, late]); } finally { clearTimeout(timer); }
+}
 
 /** A recruiter root in scratch: the roster names one fictional candidate, whose folder is the demo workspace. */
 async function seedRecruiterRoot(folder) {
@@ -274,14 +281,15 @@ try {
     const run = steps[verb];
     console.log(`> ${step}`);
     if (!run) { console.log(`  unknown step "${verb}"; steps: ${Object.keys(steps).join(", ")}`); failed = true; break; }
-    try { await run(rest.join(" ")); } catch (error) { console.log(`  FAILED: ${String(error?.message ?? error).split("\n")[0]}`); failed = true; break; }
+    try { await within(step, Number(process.env.DRIVE_STEP_MS || 60_000) + (verb === "wait" ? Number(rest[0]) || 0 : 0), run(rest.join(" "))); } catch (error) { console.log(`  FAILED: ${String(error?.message ?? error).split("\n")[0]}`); failed = true; break; }
   }
 } catch (error) {
   if (!(error instanceof FolderEscape)) throw error;
   console.log(`STOPPED: ${error.message}`);
   failed = true;
 } finally {
-  await app.close();
+  // A dialog or a stuck window can keep the app from closing, so it is ended after 10 s.
+  await within("closing the app", 10_000, app.close()).catch((error) => { console.log(error.message); failed = true; app.process().kill("SIGKILL"); });
   if (ownHome) console.log(`Stub Agy calls: ${(await readFile(agyLog, "utf8").catch(() => "")).split("\n").filter(Boolean).length}`);
   await rm(scratch, { recursive: true, force: true }).catch(() => undefined);
 }
