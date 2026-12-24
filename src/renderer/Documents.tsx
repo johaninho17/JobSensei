@@ -147,10 +147,10 @@ function ChallengePracticeDocument({ preview, practice, focusAnchor }: { preview
 }
 
 function ChallengeExerciseCard({ exercise, revealedHints, solutionOpen, onRevealHint, onToggleSolution }: { exercise: ChallengeExercise; revealedHints: string[]; solutionOpen: boolean; onRevealHint: (key: string) => void; onToggleSolution: () => void }) {
-  return <section className="challenge-card">
-    <div className="challenge-card-heading">
+  return <section className="panel challenge-exercise">
+    <div className="challenge-exercise-heading">
       <div><span className={`challenge-type is-${exercise.type}`}>{exercise.type === "coding" ? "Coding / implementation" : "Verbal scenario"}</span><h3>{exercise.title}</h3></div>
-      <div className="challenge-card-meta"><span>{exercise.difficulty}</span><strong>{exercise.timeboxMinutes} min</strong></div>
+      <div className="challenge-exercise-meta"><span>{exercise.difficulty}</span><strong>{exercise.timeboxMinutes} min</strong></div>
     </div>
     <p className="challenge-relevance"><strong>Why this fits the role</strong>{exercise.jobRelevance}</p>
     <ChallengeSection title="Challenge" content={exercise.prompt} />
@@ -405,8 +405,8 @@ function EvaluationDocument({ markdown }: { markdown: string }) {
     window.requestAnimationFrame(() => document.getElementById(`evaluation-category-${category}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
   }
   return <div className="evaluation-document">
-    <section className="evaluation-summary" aria-label="Evaluation summary">
-      <div className="evaluation-score-card"><span>Fit score</span><strong>{score.replace(/^.*?(\d(?:\.\d+)?\s*\/\s*5).*$/i, "$1")}</strong><small>Direct 100% · strong 75% · adjacent 55%</small></div>
+    <section className="panel evaluation-summary" aria-label="Evaluation summary">
+      <div className="evaluation-score"><span>Fit score</span><strong>{score.replace(/^.*?(\d(?:\.\d+)?\s*\/\s*5).*$/i, "$1")}</strong><small>Direct 100% · strong 75% · adjacent 55%</small></div>
       <div><span>Apply recommendation</span><strong>{recommendation}</strong></div>
       <div><span>Confidence</span><strong>{confidence}</strong></div>
     </section>
@@ -414,7 +414,7 @@ function EvaluationDocument({ markdown }: { markdown: string }) {
       <div className="evaluation-section-heading"><div><span className="eyebrow">Category coverage</span><h2>Where the score comes from</h2></div><small>{requirements.length} scored requirements</small></div>
       <div className="evaluation-category-grid">{categories.map((group) => {
         const percent = group.available ? Math.round(group.earned / group.available * 100) : 0;
-        return <button className={`evaluation-category-card ${activeCategory === group.category ? "is-active" : ""}`} type="button" key={group.category} aria-controls={`evaluation-category-${group.category}`} aria-expanded={activeCategory === group.category} onClick={() => openCategoryDetails(group.category)}><span>{evaluationCategoryLabels[group.category]}</span><strong>{group.earned.toFixed(1)} <small>/ {group.available}%</small></strong><span className="evaluation-category-bar" aria-label={`${percent}% credit`}><i style={{ width: `${percent}%` }} /></span><small>{percent}% of available credit · View requirements</small></button>;
+        return <button className={`panel evaluation-category ${activeCategory === group.category ? "is-active" : ""}`} type="button" key={group.category} aria-controls={`evaluation-category-${group.category}`} aria-expanded={activeCategory === group.category} onClick={() => openCategoryDetails(group.category)}><span>{evaluationCategoryLabels[group.category]}</span><strong>{group.earned.toFixed(1)} <small>/ {group.available}%</small></strong><span className="evaluation-category-bar" aria-label={`${percent}% credit`}><i style={{ width: `${percent}%` }} /></span><small>{percent}% of available credit · View requirements</small></button>;
       })}</div>
     </section>
     {insights.length > 0 && <section className="evaluation-insights"><div className="evaluation-section-heading"><div><span className="eyebrow">Decision context</span><h2>What matters most</h2></div></div><div>{insights.map((section) => <article key={section.title}><h3>{section.title}</h3><div dangerouslySetInnerHTML={{ __html: markdownHtml(section.content) }} /></article>)}</div></section>}

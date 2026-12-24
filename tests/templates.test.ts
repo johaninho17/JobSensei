@@ -12,13 +12,14 @@ const dir = join(__dirname, "..", "src", "renderer");
 const sources = readdirSync(dir).filter((file) => file.endsWith(".tsx")).map((file) => [file, readFileSync(join(dir, file), "utf8")] as const);
 const css = ["layout.css", "styles.css"].map((file) => readFileSync(join(dir, file), "utf8")).join("\n");
 
+// `job-card` (the board card, U209) and `job-head` (the job header, U208) are decided designs of their own.
 describe("Page templates (#551, U202)", () => {
   it("no page uses the retired page header, bento cards or page-specific panels", () => {
     for (const [file, text] of sources) {
       expect(text, file).not.toMatch(/\b(?:PageHead|BentoCard|Kpi)\b/);
-      expect(text, file).not.toMatch(/className=["{`][^"}`]*(?<![\w-])(?:page-head|bento-card|bento|overview-panel|iv-section|context-block|process-card)(?![\w-])/);
+      expect(text, file).not.toMatch(/className=["{`][^"}`]*(?<![\w-])(?:page-head|bento-card|bento|overview-panel|iv-section|context-block|process-card|data-card|challenge-card|evaluation-score-card|evaluation-category-card)(?![\w-])/);
     }
-    for (const retired of ["page-head", "bento-card", "overview-panel", "iv-section", "context-block", "process-card", "ov-kpi"]) expect(css, retired).not.toMatch(new RegExp(`(?<![\\w-])\\.${retired}(?![\\w-])`));
+    for (const retired of ["page-head", "bento-card", "overview-panel", "iv-section", "context-block", "process-card", "ov-kpi", "data-card", "challenge-card", "evaluation-score-card", "evaluation-category-card"]) expect(css, retired).not.toMatch(new RegExp(`(?<![\\w-])\\.${retired}(?![\\w-])`));
   });
 
   it("panels, page headers and view switches are styled only inside the templates block", () => {

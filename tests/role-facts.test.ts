@@ -27,7 +27,7 @@ const POSTING = [
 const RESEARCH = [
   "## The role decoded",
   "- Fixes customer imports end to end (source: original_jd.md)",
-  "- Writes the guides support uses (S1)",
+  "- Writes the guides support uses (original_jd.md)",
   "## Pay",
   "- $90,000 - $110,000 a year (source: original_jd.md)",
   "## What they sell and who buys it",
