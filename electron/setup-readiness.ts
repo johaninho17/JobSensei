@@ -23,7 +23,8 @@ export type ReadinessInput = {
   features?: Features;
 };
 
-type ResumeCheck = { ok: true; employers: number; lines: string[]; read: ResumeRead } | { ok: false; message: string; read: ResumeRead | null };
+/** `copy`: the file with the same name that was read instead of the chosen PDF (#593). */
+type ResumeCheck = { ok: true; employers: number; copy: string | null; lines: string[]; read: ResumeRead } | { ok: false; message: string; read: ResumeRead | null };
 const resumeCache = new Map<string, { key: string; check: ResumeCheck }>();
 
 /** Whether the base resume's structure can be read, cached by path and modification time. */
@@ -45,16 +46,19 @@ export async function checkBaseResume(workspacePath: string, relativePath: strin
   try {
     const baseline = await loadCanonicalResumeBaseline(workspacePath, relativePath);
     // What the app read, so the user can confirm it before any job runs.
+    const notes = baseline.warnings.slice(0, 3).map((warning) => `Note: ${warning}`);
+    const copy = baseline.warnings[0]?.match(/^Read from (.+), the file with the same name as this PDF\.$/)?.[1] ?? null;
     const lines = [
+      ...(copy ? notes.splice(0, 1) : []),
       ...baseline.employers.map((employer) => {
         const { title, detail } = jobReadBack(employer.protectedLines);
         return `${[title, detail].filter(Boolean).join(" · ")} (${employer.originalBulletCount} bullet${employer.originalBulletCount === 1 ? "" : "s"})`;
       }),
       `Skills: ${baseline.originalSkillsLines.length} line${baseline.originalSkillsLines.length === 1 ? "" : "s"} · Education: ${baseline.educationLines.length} line${baseline.educationLines.length === 1 ? "" : "s"}${baseline.originalSummaryLines?.length ? " · Summary" : ""}`,
       ...[jobsNote(baseline.employers)].flatMap((note) => note ? [`Note: ${note}`] : []),
-      ...baseline.warnings.filter((warning) => !/^Linked PDF baseline/.test(warning)).slice(0, 3).map((warning) => `Note: ${warning}`),
+      ...notes,
     ];
-    check = { ok: true, employers: baseline.employers.length, lines, read: readBack({ headerLines: baseline.headerLines, employers: baseline.employers, skillsLines: baseline.originalSkillsLines, educationLines: baseline.educationLines }, null) };
+    check = { ok: true, employers: baseline.employers.length, copy, lines, read: readBack({ headerLines: baseline.headerLines, employers: baseline.employers, skillsLines: baseline.originalSkillsLines, educationLines: baseline.educationLines }, null) };
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     // A known problem names the one thing to fix (#579); anything else says the file couldn't be opened and what can be.
@@ -99,7 +103,7 @@ export async function computeReadiness(input: ReadinessInput): Promise<Readiness
   add({
     id: "resume", level: "required", state: !resumePath ? "missing" : resume?.ok ? "done" : "problem", action: "resume", path: resumePath ?? "resumes",
     title: "Base resume (Word or Markdown)",
-    detail: !resumePath ? `Not chosen yet. ${RESUME_FORMAT_HELP}` : resume?.ok ? `${resumePath.split("/").pop()}: read ${resume.employers} job${resume.employers === 1 ? "" : "s"}, skills, and education.` : (resume as { message: string }).message,
+    detail: !resumePath ? `Not chosen yet. ${RESUME_FORMAT_HELP}` : resume?.ok ? `${resumePath.split("/").pop()}: read ${resume.employers} job${resume.employers === 1 ? "" : "s"}, skills, and education${resume.copy ? ` from ${resume.copy}, which has the same name` : ""}.` : (resume as { message: string }).message,
     improves: "Every tailored resume keeps its layout, section order, dates, and length (its number of pages).",
     lines: resume?.ok ? resume.lines : [],
   });

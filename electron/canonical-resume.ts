@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { RESUME_FORMAT_HELP, RESUME_PROBLEM, type ResumeProblemCode } from "../src/shared/readiness";
 import { readFile, stat } from "node:fs/promises";
-import { extname, resolve } from "node:path";
+import { basename, extname, resolve } from "node:path";
 import mammoth from "mammoth";
 import { pdfResumeMarkdown } from "./pdf-resume";
 import {
@@ -250,8 +250,9 @@ export async function loadCanonicalResumeBaseline(workspacePath: string, relativ
             sourceSha256: sha256(source),
             footprint,
             warnings: [
+              // First, so the user is always told which file was read (#593).
+              `Read from ${basename(companionRelative)}, the file with the same name as this PDF.`,
               ...companionBaseline.warnings,
-              `Linked PDF baseline to companion structure from ${companionRelative}.`,
             ],
           };
           return canonicalResumeBaselineSchema.parse({
