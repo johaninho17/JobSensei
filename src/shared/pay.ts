@@ -22,7 +22,7 @@ export function formatPay(min: number | null, max: number | null, currency = "US
 }
 
 /** Words for pay counted by something other than the year: such amounts stay as written. */
-const NOT_YEARLY = /\b(?:hour|hr|hourly|day|daily|week|weekly|month|monthly|mo|session|shift|visit|class|lesson|post|video|project|bonus|stipend|allowance|review(?:s|ed)?)\b/i;
+const NOT_YEARLY = /\b(?:hour|hr|hourly|day|daily|week|weekly|month|monthly|mo|session|shift|visit|class|lesson|post|video|project|stipend|allowance|review(?:s|ed)?|(?:annual|yearly) bonus)\b/i;
 
 /**
  * A salary range written without its "K" ("$140–$180 a year") is in thousands. Only when the text says it is yearly:

@@ -9,7 +9,7 @@ function noteElement(page: Document, note: LineNote, tag: "span" | "p"): HTMLEle
   const element = page.createElement(tag);
   element.className = `line-note${note.mustFix ? " is-fix" : ""}`;
   const lead = page.createElement("b");
-  lead.textContent = note.mustFix ? "To fix." : "To check.";
+  lead.textContent = note.sent ? "Note." : note.mustFix ? "To fix." : "To check.";
   element.append(lead, ` ${note.what}${note.says ? ` They say: ${cut(note.says)}` : note.todo ? ` ${note.todo}` : ""}`);
   if (note.framing) {
     for (const [choice, label] of [["keep", "Keep"], ...(note.framing.canRevert ? [["revert", "Use my base line"]] : [])] as Array<[string, string]>) {

@@ -111,8 +111,9 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
   const ready = readyToSend(job);
   const issuesOf = (document: NoteDocument | null) => issues.filter((issue) => findingDocument(issue) === document);
   const showNotes = job.hasApplicationMaterials && (ready || trackerStatus === "applied");
-  const resumeNotes = useMemo(() => showNotes ? documentNotes(issues, framingLines ?? [], "resume") : [], [issues, framingLines, showNotes]);
-  const letterNotes = useMemo(() => showNotes ? documentNotes(issues, framingLines ?? [], "letter") : [], [issues, framingLines, showNotes]);
+  const notesFor = (document: "resume" | "letter") => !showNotes ? [] : documentNotes(issues, framingLines ?? [], document).map((note) => ready ? note : { ...note, mustFix: false, sent: true });
+  const resumeNotes = useMemo(() => notesFor("resume"), [issues, framingLines, showNotes, ready]);
+  const letterNotes = useMemo(() => notesFor("letter"), [issues, framingLines, showNotes, ready]);
   async function chooseFraming(text: string, choice: "keep" | "revert") {
     // Reverting reads the document again from disk.
     if (choice === "revert" && !(await leaveEdits())) return;

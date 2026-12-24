@@ -391,6 +391,10 @@ describe("job search: fixes from the first live check", () => {
     expect(jobKey("Northstar Labs", "Solutions Engineer - Denver", "Denver, CO")).toBe(role);
     expect(jobKey("Northstar Labs", "Solutions Engineer, New York City", "New York, NY")).toBe(role);
     expect(jobKey("Northstar Labs", "Solutions Engineer, Partnerships", "Denver, CO")).not.toBe(role);
+    // A country or state can be a territory, so those stay separate jobs.
+    expect(jobKey("Northstar Labs", "Solutions Engineer - Germany", "Berlin, Germany")).not.toBe(jobKey("Northstar Labs", "Solutions Engineer - France", "Paris, France"));
+    expect(jobKey("Northstar Labs", "Solutions Engineer - Germany", "Germany")).not.toBe(role);
+    expect(jobKey("Northstar Labs", "Solutions Engineer, California", "San Diego, California")).not.toBe(role);
   });
 });
 

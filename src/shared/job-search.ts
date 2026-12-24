@@ -329,8 +329,9 @@ export function jobKey(company: string | null, title: string | null, location: s
   const norm = (value: string | null) => (value ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   // The same role posted once per city ("Engineer (Atlanta)", "Engineer (New York)") is one job.
   let role = (title ?? "").replace(/\([^)]*\)/g, " ").replace(/\s[-–|]\s*(?:remote|hybrid|[A-Z][\w .]+,\s*[A-Z]{2})\s*$/i, " ");
-  // A title ending in the posting's own place ("Engineer - Denver") names the same role as the others.
-  const places = new Set((location ?? "").split(/[;,|/]/).map(norm).filter((place) => place.length > 2));
+  // A title ending in the posting's own city ("Engineer - Denver") names the same role as the others. Only the city of
+  // a "City, Region" place: a country or state ("Account Executive - Germany") can be a territory, so another job.
+  const places = new Set((location ?? "").split(/[;|/]/).filter((place) => place.includes(",")).map((place) => norm(place.split(",")[0]!)).filter((place) => place.length > 2));
   const tail = /^(.+?)(?:\s+[-–—|]\s*|,\s*)([^,|–—-]+)$/.exec(role.trim());
   if (tail && places.has(norm(tail[2]!).replace(/ city$/, ""))) role = tail[1]!;
   return company && title ? `${companyKey(company) || norm(company)}|${norm(role)}` : null;
