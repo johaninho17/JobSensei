@@ -136,6 +136,17 @@ export function parseInterviewCards(markdown: string): InterviewCard[] {
   return cards;
 }
 
+/** A card's notes as read: no divider lines, and no evidence line that holds only file paths and IDs. */
+export function readableNotes(notes: string): string {
+  return notes.split("\n").filter((line) => {
+    if (/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(line)) return false;
+    const list = /^\s*(?:[-*]\s+)?\**(?:evidence|sources?)(?:\s+ids?)?\s*:?\**\s*:?(.*)$/i.exec(line);
+    if (!list) return true;
+    const words = list[1]!.replace(/`[^`]*`/g, "").replace(/[\w./-]+\.(?:md|json|docx|pdf)(?:#[\w-]+)?/gi, "").replace(/\b[a-z][\w-]*(?::[\w.-]+)+/gi, "");
+    return /[a-z0-9]/i.test(words);
+  }).join("\n").trim();
+}
+
 /** Story titles by ID from `profile/story_bank.md` headings like `## S2 · Partner launch`. */
 export function storyTitles(markdown: string): Record<string, string> {
   const titles: Record<string, string> = {};

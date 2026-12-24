@@ -7,7 +7,7 @@ import { canAddToCalendar, interviewSteps, interviewsOpen, openingStep, roundAct
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import type { InterviewOverview, InterviewRound, JobFolderSummary } from "../shared/schemas";
-import { cardsFromBank, listItems, markdownSections, parseInterviewCards, splitIds, stepId, storyTitles, type CardKind, type InterviewCard } from "./interview-cards";
+import { cardsFromBank, listItems, markdownSections, parseInterviewCards, splitIds, stepId, storyTitles, type CardKind, type InterviewCard, readableNotes } from "./interview-cards";
 import { DebriefPanels, PrepPanels, ResearchPanels } from "./InterviewDocs";
 import type { DebriefAnalysis, InterviewDocData } from "../shared/interview-docs";
 import { markdownHtml } from "./markdown";
@@ -380,8 +380,9 @@ export function CardFields({ card, stories, live = false }: { card: InterviewCar
   const main = Boolean(card.cues.length || card.approach.length || card.closest || card.ramp || card.landOn);
   // Live mode leaves out the notes and why they ask, unless that is all the card has: older cards keep their answer there.
   const bare = !(main || card.example || card.followUp || card.careful || card.gap);
-  const showNotes = Boolean(card.notes && (!live || bare));
-  const showWhy = Boolean(card.why && (!live || (bare && !card.notes)));
+  const notes = card.notes ? readableNotes(card.notes) : "";
+  const showNotes = Boolean(notes && (!live || bare));
+  const showWhy = Boolean(card.why && (!live || (bare && !notes)));
   const details = Boolean(card.example || card.followUp || card.careful || card.gap || showWhy || showNotes);
   return <div className="answer">
     {main && <div className="answer-main">
@@ -396,7 +397,7 @@ export function CardFields({ card, stories, live = false }: { card: InterviewCar
       {card.followUp && <><dt>They may ask</dt><dd>{followQuestion}{followCue && <strong> → {followCue}</strong>}</dd></>}
       {card.careful && <><dt>Careful</dt><dd className="is-careful">{card.careful}</dd></>}
       {showWhy && <><dt>Why they ask</dt><dd>{card.why}</dd></>}
-      {card.notes && showNotes && <><dt>Notes</dt><dd className="iv-markdown" dangerouslySetInnerHTML={{ __html: markdownHtml(card.notes, [], { readable: true }) }} /></>}
+      {showNotes && <><dt>Notes</dt><dd className="iv-markdown" dangerouslySetInnerHTML={{ __html: markdownHtml(notes, [], { readable: true }) }} /></>}
     </dl>}
   </div>;
 }
@@ -408,6 +409,7 @@ function MockScore({ score }: { score: number | null }) {
 function LiveMode({ cards, index, stories, reminder, title, onIndex, onClose }: { cards: InterviewCard[]; index: number; stories: Record<string, string>; reminder: string | null; title: string; onIndex: (index: number) => void; onClose: () => void }) {
   const [seconds, setSeconds] = useState(0);
   const dialogRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
   const card = cards[index]!;
   useEffect(() => { setSeconds(0); }, [index]);
   useEffect(() => { const timer = window.setInterval(() => setSeconds((value) => value + 1), 1000); return () => window.clearInterval(timer); }, []);
@@ -416,8 +418,17 @@ function LiveMode({ cards, index, stories, reminder, title, onIndex, onClose }: 
     dialogRef.current?.focus();
     return () => opener?.focus?.();
   }, []);
+  /** Down, Space and Up read through a long card first; they change the card once its end or top is reached. */
+  function scrollKey(event: ReactKeyboardEvent<HTMLDivElement>): boolean {
+    const page = cardRef.current;
+    const by = event.key === "ArrowDown" ? 1 : event.key === " " ? 6 : event.key === "ArrowUp" ? -1 : 0;
+    if (!page || !by || (by > 0 ? page.scrollTop + page.clientHeight >= page.scrollHeight - 2 : page.scrollTop <= 0)) return false;
+    page.scrollTop += by * page.clientHeight / 7;
+    return true;
+  }
   function onKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
     if (event.key === "Escape") { event.preventDefault(); onClose(); }
+    else if (scrollKey(event)) event.preventDefault();
     else if (event.key === "ArrowRight" || event.key === "ArrowDown" || event.key === " ") { event.preventDefault(); onIndex(Math.min(cards.length - 1, index + 1)); }
     else if (event.key === "ArrowLeft" || event.key === "ArrowUp") { event.preventDefault(); onIndex(Math.max(0, index - 1)); }
     else if (event.key.toLowerCase() === "r") setSeconds(0);
@@ -430,7 +441,8 @@ function LiveMode({ cards, index, stories, reminder, title, onIndex, onClose }: 
       <span className={`live-timer ${over ? "is-over" : ""}`} aria-live="off" title={`Aim for under ${LIVE_TARGET_SECONDS} seconds. R resets.`}>{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</span>
       <button className="btn-quiet" onClick={onClose}>Exit</button>
     </header>
-    <div className="live-card">
+    {/* Keyed by card, so each one opens at its top. */}
+    <div className="live-card" key={index} ref={cardRef}>
       {card.kind !== "question" && <p className="qa-kind">{KIND_LABEL[card.kind]}</p>}
       <h2>{card.question}</h2>
       <CardFields card={card} stories={stories} live />
