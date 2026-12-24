@@ -1964,6 +1964,7 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 /* The job page (U208): the title at the left, one thin line of progress, one main button, and the reasons under the lines they are about. */
 .job-page > .job-head { padding: 0; border: 0; background: none; box-shadow: none; margin-bottom: 0; }
 .job-head-action { display: flex; align-items: center; gap: var(--space-2); }
+.job-head-waiting { margin: 0; color: var(--muted); font-size: var(--fs-13); }
 .job-head-action .pdf-text-size { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-1) var(--space-3); font-size: var(--fs-13); }
 .job-head-fit { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .job-head-fit:hover strong { color: var(--accent); }

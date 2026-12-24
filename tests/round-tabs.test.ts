@@ -31,7 +31,7 @@ describe("interview round page", () => {
   it("puts one main button on the title line, by the rule the Interviews page uses", () => {
     expect(view).toContain("roundAction(step!, FEATURES.mockInterview, today)");
     const job = readFileSync("src/renderer/JobWorkspace.tsx", "utf8");
-    expect(job).toContain("{openStep ? <span ref={setActionSlot} /> : main &&");
+    expect(job).toContain('{openStep ? <span ref={setActionSlot} /> : queuePlace && queuePlace.state !== "stopped" ? null : main &&');
     expect(job).toMatch(/showRounds \? interviewLoading \? .*<RoundLine steps=\{steps\}/);
   });
 

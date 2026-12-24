@@ -63,6 +63,45 @@ export function advanceQueue(queue: JobQueue, latest: RunStatus | null, now: num
   return { queue: { ...queue, items }, send: next };
 }
 
+/** The queue's item for a job, while the job is still in the line (#595): waiting, running, or stopped. */
+export function queueItemFor(queue: JobQueue, jobId: string | null | undefined): JobQueueItem | null {
+  return jobId ? queue.items.find((item) => item.jobId === jobId && item.status !== "done") ?? null : null;
+}
+
+/** The item that stopped the line: nothing behind it is sent until the user tries it again or removes it. */
+export function stoppedItem(queue: JobQueue): JobQueueItem | null {
+  return queue.items.find((item) => item.status === "needs_attention") ?? null;
+}
+
+/**
+ * Adds an item, keeping each job in the line once (#595): `added` is false when the job already waits or runs. A job that
+ * stopped the line goes back in as the new item, so drafting it again also lets the line move on. The queue holds 50
+ * items, so the oldest finished ones make room.
+ */
+export function joinQueue(queue: JobQueue, item: JobQueueItem): { queue: JobQueue; added: boolean; ahead: number } {
+  const existing = queueItemFor(queue, item.jobId);
+  if (existing && existing.status !== "needs_attention") return { queue, added: false, ahead: 0 };
+  const items = queue.items.filter((candidate) => candidate !== existing);
+  const ahead = items.filter((candidate) => candidate.status === "queued" || candidate.status === "running").length;
+  const dropped = new Set(items.filter((candidate) => candidate.status === "done").slice(0, Math.max(0, items.length + 1 - 50)));
+  return { queue: { ...queue, items: [...items.filter((candidate) => !dropped.has(candidate)), item] }, added: true, ahead };
+}
+
+export type QueuePlace = { state: "waiting" | "running" | "stopped"; text: string };
+
+/** What a job's page says while the job is in the line, or null when it is not (#595). */
+export function queuePlace(queue: JobQueue, jobId: string): QueuePlace | null {
+  const item = queueItemFor(queue, jobId);
+  if (!item) return null;
+  if (item.status === "running") return { state: "running", text: "Agy is drafting this job" };
+  if (item.status === "needs_attention") return { state: "stopped", text: item.reason ?? "The last draft didn't finish" };
+  const stopped = stoppedItem(queue);
+  if (stopped) return { state: "waiting", text: `Waiting: ${stopped.label ?? stopped.url ?? "another job"} stopped the queue` };
+  if (!queue.autoRun && !item.manual) return { state: "waiting", text: "Waiting: the queue is paused" };
+  const ahead = queue.items.slice(0, queue.items.indexOf(item)).filter((candidate) => candidate.status === "queued" || candidate.status === "running").length;
+  return { state: "waiting", text: ahead ? `Waiting for Agy, ${ahead} ahead` : "Waiting for Agy" };
+}
+
 /** Whether Agy reported a used-up quota after the running item was sent (#430). */
 export function quotaHitOnRunning(queue: JobQueue, quotaAt: number | null | undefined): JobQueueItem | null {
   const running = queue.items.find((item) => item.status === "running");

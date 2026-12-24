@@ -11,6 +11,7 @@ import { PostingSections, usePostingReading } from "./PostingReading";
 import { PAY_SYMBOLS, normalPayText } from "../shared/pay";
 import { TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, draftedLabel, isArchived, readyToSend } from "../shared/tracker";
 import { DRAFT_ACTION_ID, type JobAction } from "./job-actions";
+import type { QueuePlace } from "../shared/job-queue";
 import { markdownHtml } from "./markdown";
 import { postingReading } from "../shared/posting-reading";
 import { InterviewView, RoundLine } from "./InterviewView";
@@ -54,7 +55,7 @@ function TrackerPanel({ job, onUpdate }: { job: JobFolderSummary; onUpdate: (upd
   </section>;
 }
 
-export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, status, applicationLoading, overview: loadedOverview, interviewLoading: overviewLoading, jobTree, jobActions, onStatus, onSelect, activeTab, activeRoundId, onNavigate, onInsertPrompt, onUpdateTracker, onJobChanged, onJobRenamed }: { evaluationRequest?: { jobId: string; at: number } | null; onOpenJobs?: () => void; job: JobFolderSummary; status: ApplicationStatus | null; applicationLoading: boolean; overview: InterviewOverview | null; interviewLoading: boolean; jobTree: FileTreeNode[]; jobActions: JobAction[]; onStatus: (status: ApplicationStatus) => void; onSelect: (path: string, anchor?: string) => void; activeTab: JobWorkspaceTab; activeRoundId?: string; onNavigate: (jobId: string, tab: JobWorkspaceTab, roundId?: string) => void; onInsertPrompt: (action: Pick<JobAction, "prompt" | "label">) => void; onUpdateTracker: (update: JobTrackerUpdate) => Promise<void>; onJobChanged: (job: JobFolderSummary) => void; onJobRenamed?: (oldId: string, job: JobFolderSummary) => void }) {
+export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, status, applicationLoading, overview: loadedOverview, interviewLoading: overviewLoading, jobTree, jobActions, queuePlace = null, onStatus, onSelect, activeTab, activeRoundId, onNavigate, onInsertPrompt, onUpdateTracker, onJobChanged, onJobRenamed }: { evaluationRequest?: { jobId: string; at: number } | null; onOpenJobs?: () => void; job: JobFolderSummary; status: ApplicationStatus | null; applicationLoading: boolean; overview: InterviewOverview | null; interviewLoading: boolean; jobTree: FileTreeNode[]; jobActions: JobAction[]; /** Where the job is in Agy's line, if it is in it (#595). */ queuePlace?: QueuePlace | null; onStatus: (status: ApplicationStatus) => void; onSelect: (path: string, anchor?: string) => void; activeTab: JobWorkspaceTab; activeRoundId?: string; onNavigate: (jobId: string, tab: JobWorkspaceTab, roundId?: string) => void; onInsertPrompt: (action: Pick<JobAction, "prompt" | "label">) => void; onUpdateTracker: (update: JobTrackerUpdate) => Promise<void>; onJobChanged: (job: JobFolderSummary) => void; onJobRenamed?: (oldId: string, job: JobFolderSummary) => void }) {
   const pageRef = useRef<HTMLElement>(null);
   const narrowPage = useNarrowPage(pageRef);
   const [editingDetails, setEditingDetails] = useState(false);
@@ -230,7 +231,8 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
           </div>
             {/* One main button that follows the job (U208): what it says is mainAction in job-main-action.ts. */}
             <div className="job-head-action">
-              {openStep ? <span ref={setActionSlot} /> : main && !(FEATURES.candidates && activeTab === "application" && view === "review") && <button className="btn-primary" disabled={makingPdfs} title={main.kind === "agy" && next ? `Sends this request to Agy for ${job.company ?? displayJobName(job.name)}, ${job.title ?? "this job"}.` : undefined} onClick={runMain}>{makingPdfs ? "Making PDFs…" : main.label}</button>}
+              {queuePlace && (queuePlace.state !== "stopped" || main?.kind === "agy") && <p className="job-head-waiting" role="status">{queuePlace.text}{queuePlace.state !== "running" && onOpenJobs && <> <button className="btn-link" onClick={onOpenJobs}>See the queue</button></>}</p>}
+              {openStep ? <span ref={setActionSlot} /> : queuePlace && queuePlace.state !== "stopped" ? null : main && !(FEATURES.candidates && activeTab === "application" && view === "review") && <button className="btn-primary" disabled={makingPdfs} title={main.kind === "agy" && next ? `Sends this request to Agy for ${job.company ?? displayJobName(job.name)}, ${job.title ?? "this job"}.` : undefined} onClick={runMain}>{makingPdfs ? "Making PDFs…" : main.label}</button>}
               {/* Added date, corrected fields, and Edit details live in the header's menu (U82). */}
               <details className="jobs-more job-head-more">
                 <summary aria-label="Job details">⋯</summary>

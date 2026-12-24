@@ -48,6 +48,8 @@ describe("what comes next in interviews", () => {
   it("makes drafting the next step for a saved job that has no drafts and no interview rounds", () => {
     const saved = { id: "northstar-se", company: "Northstar Labs", title: "Solutions Engineer", name: "northstar-se", tracker: null, hasApplicationMaterials: false } as never;
     const [first] = buildJobActions(saved, null, null);
+    // Waiting for Agy: nothing offers to draft it a second time (#595).
+    expect(buildJobActions(saved, null, null, true).some((action) => action.id === "draft-application")).toBe(false);
     expect(first).toMatchObject({ id: DRAFT_ACTION_ID, label: "Draft application", recommended: true, jobId: "northstar-se" });
     expect(buildJobActions({ ...(saved as object), hasApplicationMaterials: true } as never, null, null).some((action) => action.id === DRAFT_ACTION_ID)).toBe(false);
   });

@@ -1,9 +1,9 @@
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { readStagedPosting, saveStagedJob, setStagedFacts, stagePastedJobDescription, withHeaderFacts } from "../electron/jd-fetch";
+import { loadStagedJobDescription, readStagedPosting, saveStagedJob, setStagedFacts, stagePastedJobDescription, withHeaderFacts } from "../electron/jd-fetch";
 import { postingRecordFor } from "../electron/posting-record";
 import { addedToast, draftWarnings } from "../src/renderer/AddJobPanel";
 import { listJobFolders } from "../electron/job-folders";
@@ -101,6 +101,18 @@ describe("Save job without Agy", () => {
     // Saving the same posting again keeps the one job.
     expect(await saveStagedJob(root, "paste-save0001")).toEqual({ jobId, alreadySaved: true });
     expect(await listJobFolders(root)).toHaveLength(1);
+  });
+
+  it("drafts a waiting job from its folder, so an edit made while it waited is kept (#578)", async () => {
+    const root = await mkdtemp(join(tmpdir(), "sensei-save-wait-"));
+    await stagePastedJobDescription(root, POSTING, "paste-wait0001");
+    await setStagedFacts(root, "paste-wait0001", { title: "Solutions Engineer", company: "Northstar Labs" });
+    const { jobId } = await saveStagedJob(root, "paste-wait0001");
+    const file = join(root, "jobs", jobId, "original_jd.md");
+    await writeFile(file, `${await readFile(file, "utf8")}\nAdded by hand while waiting.\n`);
+    const loaded = await loadStagedJobDescription(root, "paste-wait0001");
+    expect(loaded.markdown).toContain("Added by hand while waiting.");
+    expect(loaded.meta.suggestedJobId).toBe(jobId);
   });
 
   it("says a job is already in Jobs, by name, instead of saying it was saved", () => {
