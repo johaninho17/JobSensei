@@ -35,7 +35,7 @@ import type { AgyAction } from "../shared/agy-actions";
 import { findDuplicateJob, NO_FACETS } from "../shared/job-organize";
 import { isTypingTarget, routeFile, routePaste } from "../shared/drop-router";
 import { autoDraftPicks, searchProgressText, type SearchRun, type SearchStatus } from "../shared/job-search";
-import { IS_MAC, type JobWorkspaceTab, type PromptRequest, displayJobName, filePaths, findNode, messageOf, onFavoritesChanged, plural, storedFavoriteJobIds, workspaceLabel } from "./app-shared";
+import { IS_MAC, type JobWorkspaceTab, type PromptRequest, displayJobName, jobCompany, filePaths, findNode, messageOf, onFavoritesChanged, plural, storedFavoriteJobIds, workspaceLabel } from "./app-shared";
 import { RUN_KIND_LABEL, RUN_STATE_LABEL, TerminalPanel } from "./TerminalPanel";
 import { CSV_COLUMNS, JobsHome, SetupLine, jobsTabsWithCounts, type JobsFilter, type JobsTab } from "./JobsHome";
 import { ContextAdder, ContextHome, SetupHome } from "./SetupAndContext";
@@ -431,7 +431,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
         const status = TRACKER_STATUSES[Number(event.key) - 1]!;
         if (statusKeyAction(event.key, armedStatus.current, Date.now()) === "arm") {
           armedStatus.current = { key: event.key, at: Date.now() };
-          showToast(`Press ${event.key} again to mark ${job.company ?? displayJobName(job.name)} as ${TRACKER_LABELS[status]}.`);
+          showToast(`Press ${event.key} again to mark ${jobCompany(job)} as ${TRACKER_LABELS[status]}.`);
           return;
         }
         armedStatus.current = null;
@@ -915,7 +915,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     const now = new Date();
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
     void updateTracker(jobId, { status: "applied", appliedAt: today }, { quiet: true }).then((undo) =>
-      showToast(`${job.company ?? displayJobName(job.name)}: PDFs made, marked as applied`, undo && (() => void undo()), undefined, jobId));
+      showToast(`${jobCompany(job)}: PDFs made, marked as applied`, undo && (() => void undo()), undefined, jobId));
   };
   useEffect(() => {
     const onPdfs = (event: Event) => pdfsCreatedRef.current(String((event as CustomEvent).detail ?? ""));
@@ -1186,7 +1186,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     ...(FEATURES.interviews ? [{ id: "go-interviews", title: "Go to Interviews", subtitle: "Every job with interview prep", keywords: "rounds prep", shortcut: "g i", run: () => showPage("interviews-home") }] : []),
     { id: "go-context", title: FEATURES.candidates ? "Go to the candidate's files" : "Go to Profile: career sources", subtitle: FEATURES.candidates ? "Their resume, files, and your notes" : "Resumes and sources Agy reads", keywords: "files sources resume", shortcut: "g c", run: () => showPage("context-home") },
     ...[["interviewing", "Interviewing"], ["applied", "Applied"], ["offer", "Offer"], ["archived", "Archived"], ["saved", "Saved"]].map(([group, label]) => ({ id: `filter:${group}`, title: `Show ${label.toLowerCase()} jobs`, subtitle: "Filter the Jobs page by status", keywords: `status:${group} filter`, run: () => { setJobsStatusGroup(group!); showPage("jobs-home"); } })),
-    ...recentForStatus.flatMap((job) => TRACKER_STATUSES.filter((status) => status !== effectiveStatus(job)).map((status) => ({ id: `tracker:${job.id}:${status}`, title: `Mark ${job.company ?? displayJobName(job.name)} as ${TRACKER_LABELS[status].toLowerCase()}`, subtitle: job.title ?? "Recent job", keywords: `status ${status}`, run: () => void updateTracker(job.id, { status }) }))),
+    ...recentForStatus.flatMap((job) => TRACKER_STATUSES.filter((status) => status !== effectiveStatus(job)).map((status) => ({ id: `tracker:${job.id}:${status}`, title: `Mark ${jobCompany(job)} as ${TRACKER_LABELS[status].toLowerCase()}`, subtitle: job.title ?? "Recent job", keywords: `status ${status}`, run: () => void updateTracker(job.id, { status }) }))),
     { id: "export-csv", title: "Export all jobs to CSV", subtitle: "Save a spreadsheet of every job", keywords: "csv excel spreadsheet download", run: () => void window.sensei.jobs.exportCsv(jobsToCsv(jobs, CSV_COLUMNS)).then((path) => { if (path) showToast(`Saved ${jobs.length} jobs to ${path.split(/[\\/]/).pop()}`); }) },
     { id: "queue-toggle", title: jobQueue.autoRun ? "Pause the job queue" : "Resume the job queue", subtitle: `${jobQueue.items.filter((item) => item.status === "queued").length} waiting`, keywords: "queue links automatic", run: () => void saveQueue({ ...jobQueue, autoRun: !jobQueue.autoRun }) },
     { id: "add-job-shortcut", title: addJobShortcutOn ? "Turn the add-job shortcut off" : "Turn the add-job shortcut on", subtitle: `${IS_MAC ? "⌥⇧⌘J" : "Ctrl Alt Shift J"} from any app adds the copied job link`, keywords: "global hotkey clipboard link queue", run: () => setAddJobShortcutOn((on) => !on) },
@@ -1195,7 +1195,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     ...(viewedJob ? TRACKER_STATUSES.filter((status) => status !== effectiveStatus(viewedJob)).map((status) => ({
       id: `tracker:${status}`,
       title: `Mark as ${TRACKER_LABELS[status].toLowerCase()}`,
-      subtitle: `${viewedJob.company ?? displayJobName(viewedJob.name)}, ${viewedJob.title ?? "this job"}`,
+      subtitle: `${jobCompany(viewedJob)}, ${viewedJob.title ?? "this job"}`,
       keywords: `status tracker ${status}`,
       shortcut: String(TRACKER_STATUSES.indexOf(status) + 1),
       run: () => void updateTracker(viewedJob.id, { status }),
@@ -1286,7 +1286,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       {/* Favorites shows once something is starred (U82); the star itself says what it does. */}
       {!FEATURES.candidates && favoriteJobs.length > 0 && (() => { const favoritesOpen = favoritesOpenPick ?? favoriteJobs.length <= 3; return <section className="side-recent" aria-labelledby="side-recent-title">
         <h2 id="side-recent-title"><button className="side-recent-toggle" aria-expanded={favoritesOpen} aria-controls="side-favorites" onClick={() => { const next = !favoritesOpen; setFavoritesOpenPick(next); writeSaved("sensei-side-favorites", next ? "open" : "closed"); }}>Favorites <span className="side-count">{favoriteJobs.length}</span><span aria-hidden="true">{favoritesOpen ? "▾" : "▸"}</span></button></h2>
-        {favoritesOpen && <ul id="side-favorites">{favoriteJobs.map((job) => <li key={job.id}><button aria-current={activePage === "job" && viewedJobId === job.id ? "page" : undefined} title={`${job.company ?? displayJobName(job.name)}, ${job.title ?? "Role not recorded"}`} onClick={() => openJob(job.id)}><strong>{job.company ?? displayJobName(job.name)}</strong> <small>{job.title ?? "Role not recorded"}</small></button></li>)}</ul>}
+        {favoritesOpen && <ul id="side-favorites">{favoriteJobs.map((job) => <li key={job.id}><button aria-current={activePage === "job" && viewedJobId === job.id ? "page" : undefined} title={`${jobCompany(job)}, ${job.title ?? "Role not recorded"}`} onClick={() => openJob(job.id)}><strong>{jobCompany(job)}</strong> <small>{job.title ?? "Role not recorded"}</small></button></li>)}</ul>}
       </section>; })()}
       <div className="side-foot">
         {FEATURES.agyPage && <button aria-current={activePage === "agy-home" ? "page" : undefined} onClick={() => showPage("agy-home")}><NavIcon name="agy" /><span className="side-label">Agy</span></button>}
@@ -1327,7 +1327,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
           onRefresh={loadReadiness} onAddJob={() => openAddJob(null)} /> : preview ? <>
           <div className="viewer-header"><div><h1>{preview.name}</h1>{preview.jobCompany && <p className="viewer-subtitle">{[preview.jobCompany, preview.jobTitle].filter(Boolean).join(", ")}</p>}</div><div className="viewer-header-actions"><span className={`label ${preview.canPreview ? "source" : "muted"}`}>{preview.fileType.toUpperCase()}</span><button className="btn-quiet" onClick={closeDocument}>Close</button></div></div>
           <DocumentView key={`${preview.relativePath}:${currentLocation.kind === "document" ? currentLocation.anchor ?? "" : ""}`} preview={preview} isBaseResume={preview.relativePath === baseResume} focusAnchor={currentLocation.kind === "document" ? currentLocation.anchor : undefined} onExported={() => void refresh()} onSaved={markdownSaved} />
-        </> : currentLocation.kind === "job" && viewedJob ? <JobWorkspaceDashboard evaluationRequest={evaluationRequest} onOpenJobs={() => void showPage("jobs-home")} job={viewedJob} status={applicationStatus} applicationLoading={applicationLoading} overview={interviewOverview} interviewLoading={interviewLoading} jobTree={jobTree} jobActions={jobActions} queuePlace={queuePlace(jobQueue, viewedJob.id)} onStatus={setApplicationStatus} onSelect={selectFile} activeTab={currentLocation.tab} activeRoundId={currentLocation.roundId} onNavigate={openJobView} onInsertPrompt={insertJobPrompt} onUpdateTracker={async (update) => { await updateTracker(viewedJob.id, update); }} onJobChanged={(next) => { setJobs((current) => current.map((job) => job.id === next.id ? next : job)); showToast(`${next.company ?? displayJobName(next.name)}: details saved`); }} onJobRenamed={(oldId, next) => { setJobs((current) => current.map((job) => job.id === oldId ? next : job)); openJobView(next.id, currentLocation.tab); showToast(next.id === oldId ? "The folder already matches" : `Renamed to ${next.id}`); }} />
+        </> : currentLocation.kind === "job" && viewedJob ? <JobWorkspaceDashboard evaluationRequest={evaluationRequest} onOpenJobs={() => void showPage("jobs-home")} job={viewedJob} status={applicationStatus} applicationLoading={applicationLoading} overview={interviewOverview} interviewLoading={interviewLoading} jobTree={jobTree} jobActions={jobActions} queuePlace={queuePlace(jobQueue, viewedJob.id)} onStatus={setApplicationStatus} onSelect={selectFile} activeTab={currentLocation.tab} activeRoundId={currentLocation.roundId} onNavigate={openJobView} onInsertPrompt={insertJobPrompt} onUpdateTracker={async (update) => { await updateTracker(viewedJob.id, update); }} onJobChanged={(next) => { setJobs((current) => current.map((job) => job.id === next.id ? next : job)); showToast(`${jobCompany(next)}: details saved`); }} onJobRenamed={(oldId, next) => { setJobs((current) => current.map((job) => job.id === oldId ? next : job)); openJobView(next.id, currentLocation.tab); showToast(next.id === oldId ? "The folder already matches" : `Renamed to ${next.id}`); }} />
           // Until the first read is done these pages would say "Nothing here"; the line below says it is reading.
           : loading && !jobs.length && ["overview-home", "jobs-home", "interviews-home", "mock-home"].includes(currentLocation.kind) ? null
           : FEATURES.jobSearch && currentLocation.kind === "search-home" ? <JobSearchView key={currentLocation.focus ?? ""} ranking={effectiveBehavior(candidateProfile?.preferences.agy).search} status={searchStatus} focusId={currentLocation.focus} onQueueFound={(id, auto) => queueJob({ kind: "found", id, auto }, !auto)} onQueueSaved={(jobId) => queueJob({ kind: "saved", jobId }, true)} onOpenJob={openJob} onToast={showToast} />
