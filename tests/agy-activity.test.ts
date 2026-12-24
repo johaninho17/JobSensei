@@ -50,6 +50,17 @@ describe("Agy activity (#33)", () => {
     ]);
   });
 
+  it("never calls a failed part done (#562)", async () => {
+    const root = await mkdtemp(join(tmpdir(), "sensei-activity-"));
+    await put(root, ".sensei/job-search/state.json", { runs: [{ id: "run-1", startedAt: "2026-11-14T08:00:00.000Z", finishedAt: "2026-11-14T08:14:00.000Z", status: "done", added: 1, agyFailed: true, error: "Agy took too long." }] });
+    await put(root, "jobs/a/.sensei/run_timing.json", { startedAt: "2026-11-14T07:00:00.000Z", finalizedAt: "2026-11-14T07:01:00.000Z" });
+    await put(root, "jobs/a/.sensei/validation_report.json", { status: "failed", issues: [{ severity: "error" }] });
+    const [search, draft] = await agyActivity(root, { now: Date.parse("2026-11-14T14:00:00.000Z") });
+    expect(search).toMatchObject({ result: "warnings", detail: "1 new · Agy's part failed" });
+    expect(draft!.result).toBe("failed");
+    expect(draft!.steps?.map((step) => step.state)).toEqual(["done", "done", "failed"]);
+  });
+
   it("shows a run that is still going as running, and an empty workspace as an empty list", async () => {
     const root = await mkdtemp(join(tmpdir(), "sensei-activity-"));
     expect(await agyActivity(root)).toEqual([]);

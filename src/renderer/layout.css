@@ -1050,6 +1050,8 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 .run-steps li::before { content: "○ "; }
 .run-steps li.is-done { color: var(--ink); }
 .run-steps li.is-done::before { content: "✓ "; color: var(--leaf); }
+.run-steps li.is-failed { color: var(--risk); }
+.run-steps li.is-failed::before { content: "✕ "; }
 .run-steps li.is-now { color: var(--brass); font-weight: 600; }
 .run-steps li.is-now::before { content: "● "; }
 .run-steps li > .tabular { color: var(--muted); }

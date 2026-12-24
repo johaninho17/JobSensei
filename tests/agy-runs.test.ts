@@ -30,6 +30,8 @@ describe("the Runs view (#562)", () => {
     expect(renderToStaticMarkup(createElement(RunCard, { entry, now: Date.parse(at("01:05")) }))).toContain("1m 05s");
     expect(renderToStaticMarkup(createElement(RunCard, { entry: { ...entry, result: "failed", steps: entry.steps!.map((step) => step.state === "now" ? { ...step, state: "next" as const } : step) }, now: 0 }))).toContain(">Stopped<");
     expect(renderToStaticMarkup(createElement(RunCard, { entry: { ...entry, result: "failed", steps: undefined }, now: 0 }))).toContain(">Failed<");
+    expect(renderToStaticMarkup(createElement(RunCard, { entry: { ...entry, result: "failed", steps: entry.steps!.map((step) => ({ ...step, state: step.label === "Check" ? "failed" as const : "done" as const })) }, now: 0 }))).toContain(">Failed<");
+    expect(renderToStaticMarkup(createElement(RunCard, { entry: { ...entry, kind: "search", result: "warnings", steps: undefined }, now: 0 }))).toContain(">Done in part<");
   });
   it("says why a job in the queue waits", () => {
     const item = (id: string, status: string) => ({ id, status, url: null, kind: "paste", label: id, addedAt: at("00:00") });

@@ -1436,7 +1436,7 @@ export type AgyActivity = {
   result: "running" | "passed" | "warnings" | "failed";
   detail: string | null;
   /** A draft's steps, from the times the run itself records; a finished step has its seconds when they are known (#562). */
-  steps?: Array<{ label: string; state: "done" | "now" | "next"; seconds: number | null }>;
+  steps?: Array<{ label: string; state: "done" | "failed" | "now" | "next"; seconds: number | null }>;
   open: { jobId?: string; tab?: "application" | "interview"; roundId?: string; page?: "search-home" | "setup-home" | "interviews-home" };
 };
 

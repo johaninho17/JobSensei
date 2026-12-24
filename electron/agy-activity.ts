@@ -19,8 +19,9 @@ const seconds = (start?: string | null, end?: string | null) => start && end && 
  * A draft's three steps: Agy is given the job and the evidence, writes its bundle, and the app checks it. The times are
  * the run's own (`run_timing.json`) plus when the bundle was written; a bundle time outside the run is a copied file's,
  * so that step then shows no time (#562).
+ * A run whose check found errors ends on a failed step, never a ticked one.
  */
-export function draftSteps(timing: { startedAt?: string; snapshotAt?: string; finalizedAt?: string }, bundleAt: number | null, running: boolean): AgyActivity["steps"] {
+export function draftSteps(timing: { startedAt?: string; snapshotAt?: string; finalizedAt?: string }, bundleAt: number | null, running: boolean, checkFailed = false): AgyActivity["steps"] {
   const start = Date.parse(timing.startedAt ?? "");
   if (Number.isNaN(start)) return undefined;
   const end = timing.finalizedAt ? Date.parse(timing.finalizedAt) : null;
@@ -33,7 +34,7 @@ export function draftSteps(timing: { startedAt?: string; snapshotAt?: string; fi
     { label: "Check", done: end !== null, seconds: took(wrote, end) },
   ];
   const now = running ? steps.findIndex((step) => !step.done) : -1;
-  return steps.map((step, index) => ({ label: step.label, state: step.done ? "done" as const : index === now ? "now" as const : "next" as const, seconds: step.done ? step.seconds : null }));
+  return steps.map((step, index) => ({ label: step.label, state: step.done ? (checkFailed && step.label === "Check" ? "failed" as const : "done" as const) : index === now ? "now" as const : "next" as const, seconds: step.done ? step.seconds : null }));
 }
 
 export async function agyActivity(workspacePath: string, options: { now?: number; limit?: number } = {}): Promise<AgyActivity[]> {
@@ -54,7 +55,7 @@ export async function agyActivity(workspacePath: string, options: { now?: number
       const bundleAt = await stat(join(state, "application_bundle.json")).then((info) => info.mtimeMs, () => null);
       const issues = report?.issues ?? [];
       const result: AgyActivity["result"] = running ? "running" : !timing.finalizedAt ? "failed" : report?.status === "failed" ? "failed" : issues.some((issue) => issue.severity === "warning" || issue.severity === "error") ? "warnings" : "passed";
-      out.push({ id: `application:${jobId}`, kind: "application", where: "panel", label: `Application: ${name}`, at: timing.finalizedAt ?? timing.startedAt, durationSeconds: timing.durationSeconds ?? seconds(timing.startedAt, timing.finalizedAt), result, detail: timing.finalizedAt && issues.length ? `${issues.length} thing${issues.length === 1 ? "" : "s"} to check` : null, steps: draftSteps(timing, bundleAt, running), open: { jobId, tab: "application" } });
+      out.push({ id: `application:${jobId}`, kind: "application", where: "panel", label: `Application: ${name}`, at: timing.finalizedAt ?? timing.startedAt, durationSeconds: timing.durationSeconds ?? seconds(timing.startedAt, timing.finalizedAt), result, detail: timing.finalizedAt && issues.length ? `${issues.length} thing${issues.length === 1 ? "" : "s"} to check` : null, steps: draftSteps(timing, bundleAt, running, result === "failed" && Boolean(timing.finalizedAt)), open: { jobId, tab: "application" } });
     }
     const interviews = join(jobsRoot, jobId, "interviews", ".sensei");
     for (const file of await readdir(interviews).catch(() => [] as string[])) {
@@ -76,9 +77,9 @@ export async function agyActivity(workspacePath: string, options: { now?: number
       out.push({ id: `answers:${jobId}`, kind: "answers", where: "background", label: `Written answers: ${name}`, at: questions.finishedAt ?? questions.startedAt, durationSeconds: questions.durationSeconds ?? null, result: done ? "passed" : asking ? "running" : "failed", detail: done ? `${questions.answers?.length ?? 0} answered` : questions.message ?? null, open: { jobId, tab: "application" } });
     }
   }
-  const search = await json<{ runs?: Array<{ id: string; startedAt: string; finishedAt: string | null; status: string; added?: number; source?: string; scheduled?: boolean }> }>(workspaceFile(root, ".sensei/job-search/state.json"));
+  const search = await json<{ runs?: Array<{ id: string; startedAt: string; finishedAt: string | null; status: string; added?: number; source?: string; scheduled?: boolean; agyFailed?: boolean }> }>(workspaceFile(root, ".sensei/job-search/state.json"));
   for (const run of search?.runs ?? []) {
-    out.push({ id: `search:${run.id}`, kind: "search", where: "background", label: `${run.source === "watched" ? "Watched companies check" : "Job search"}${run.scheduled ? " (scheduled)" : ""}`, at: run.finishedAt ?? run.startedAt, durationSeconds: seconds(run.startedAt, run.finishedAt), result: run.status === "running" ? "running" : run.status === "failed" ? "failed" : "passed", detail: typeof run.added === "number" ? `${run.added} new` : null, open: { page: "search-home" } });
+    out.push({ id: `search:${run.id}`, kind: "search", where: "background", label: `${run.source === "watched" ? "Watched companies check" : "Job search"}${run.scheduled ? " (scheduled)" : ""}`, at: run.finishedAt ?? run.startedAt, durationSeconds: seconds(run.startedAt, run.finishedAt), result: run.status === "running" ? "running" : run.status === "failed" ? "failed" : run.agyFailed ? "warnings" : "passed", detail: [typeof run.added === "number" ? `${run.added} new` : null, run.agyFailed ? "Agy's part failed" : null].filter(Boolean).join(" · ") || null, open: { page: "search-home" } });
   }
   const filed = await json<Array<{ id: string; subject: string; status: string; answeredAt: string; filedAt?: string | null; filedTo?: string | null }> | { answers?: Array<{ id: string; subject: string; status: string; answeredAt: string; filedAt?: string | null; filedTo?: string | null }> }>(workspaceFile(root, ".sensei/today-answers.json"));
   for (const answer of Array.isArray(filed) ? filed : filed?.answers ?? []) {

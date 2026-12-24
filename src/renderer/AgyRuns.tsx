@@ -8,8 +8,8 @@ import { poolLabel } from "../shared/agy-models";
 import { jobCompany, plural } from "./app-shared";
 import { DetailColumns, Panel } from "./Templates";
 
-/** A draft that ended with failed checks is "Failed"; one that never reached its check "Stopped". */
-const resultLabel = (entry: AgyActivity) => entry.result === "running" ? "Running" : entry.result !== "failed" ? "Done" : entry.steps?.some((step) => step.state !== "done") ? "Stopped" : "Failed";
+/** A draft that ended with failed checks is "Failed"; one that never reached its check "Stopped"; a search whose Agy part failed "Done in part". */
+const resultLabel = (entry: AgyActivity) => entry.result === "running" ? "Running" : entry.result !== "failed" ? (entry.kind === "search" && entry.result === "warnings" ? "Done in part" : "Done") : entry.steps?.some((step) => step.state === "now" || step.state === "next") ? "Stopped" : "Failed";
 /** Cards shown before "Show all". */
 const FIRST = 15;
 
@@ -31,7 +31,7 @@ export function RunCard({ entry, now, onOpen }: { entry: AgyActivity; now: numbe
     </div>
     {entry.steps && <ol className="run-steps" aria-label="Steps">{entry.steps.map((step) => <li key={step.label} className={`is-${step.state}`}>
       {step.label}{step.seconds !== null && step.seconds > 0 && <span className="tabular"> {formatElapsed(step.seconds)}</span>}
-      <span className="sr-only">{step.state === "done" ? ", done" : step.state === "now" ? ", in progress" : ", not reached"}</span>
+      <span className="sr-only">{step.state === "done" ? ", done" : step.state === "failed" ? ", failed" : step.state === "now" ? ", in progress" : ", not reached"}</span>
     </li>)}</ol>}
     <p className="run-card-foot"><span>{[whenText(entry.at), entry.where === "background" ? "in the background" : null, entry.detail].filter(Boolean).join(" · ")}</span>
       {onOpen && <button className="btn-link" aria-label={`Open ${entry.label}`} onClick={() => onOpen(entry.open)}>Open</button>}</p>
