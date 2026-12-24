@@ -717,6 +717,8 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 .find-main { min-width: 0; }
 /* A match's title opens it (Job Search: the posting; Today: the match in Job Search). */
 .find-title { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.find-main > .find-title, .find-main > strong { margin-right: var(--space-2); }
+.find-company { color: var(--muted); }
 .find-title:hover { text-decoration: underline; text-underline-offset: 2px; }
 .find-row.is-focused { box-shadow: inset 3px 0 0 var(--accent); background: var(--hover); }
 .find-main p { margin: var(--space-1) 0 0; }
@@ -726,7 +728,8 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 .find-tag.is-blocker { background: var(--risk-tint); color: var(--risk); }
 .find-tag.is-gap { background: transparent; border: 1px solid var(--line); color: var(--muted); }
 /* A match's right side (#345): the found day, then one row of same-height buttons (Draft filled, Save outlined, Dismiss plain). */
-.find-side { display: grid; gap: var(--space-1); justify-items: end; align-self: center; }
+.find-side { display: flex; align-items: center; gap: var(--space-4); align-self: center; }
+@container (max-width: 860px) { .find-side { display: grid; gap: var(--space-1); justify-items: end; } }
 .find-found { color: var(--muted); font-size: var(--fs-12); white-space: nowrap; }
 .find-actions { display: flex; flex-wrap: nowrap; gap: var(--space-2); justify-content: flex-end; align-items: center; white-space: nowrap; }
 .find-actions .btn-primary, .find-actions .btn-quiet { min-height: 32px; padding: 0 var(--space-3); font-size: var(--fs-13); }
@@ -743,7 +746,7 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 .search-checks { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
 .search-checks label, .search-check { display: inline-flex; gap: var(--space-1); align-items: center; font-size: var(--fs-13); }
 .search-settings > .btn-primary { justify-self: start; }
-@media (max-width: 900px) { .find-row { grid-template-columns: auto 1fr; } .find-side { grid-column: 1 / -1; justify-items: start; } .find-actions { justify-content: flex-start; } }
+@media (max-width: 900px) { .find-row { grid-template-columns: auto 1fr; } .find-side { grid-column: 2 / -1; display: flex; flex-direction: row-reverse; justify-content: flex-end; } }
 .find-run-buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; flex: none; }
 .watched-list { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; font-size: var(--fs-13); }
 .watched-list li { display: flex; justify-content: space-between; gap: var(--space-3); max-width: 520px; }

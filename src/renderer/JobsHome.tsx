@@ -50,7 +50,7 @@ function DataHealthPanel({ jobs, onOpenJob, onClose }: { jobs: JobFolderSummary[
   </div>;
 }
 
-type JobsFilter = "all" | "active" | "interviewing" | "review" | "favorites";
+export type JobsFilter = "all" | "active" | "interviewing" | "review" | "favorites" | "quiet";
 type JobsView = "list" | "board";
 /** Which optional columns the list shows (#518, Display → Show). */
 type JobFields = { location: boolean; added: boolean };
@@ -207,7 +207,9 @@ export function JobsHome({ jobs, onOrderChange, onOpenJob, onOpenJobView, onOpen
       || (value === "active" && ACTIVE_STATUSES.includes(status))
       || (value === "interviewing" && (status === "interviewing" || Boolean(job.interviewRoundLabel) && ACTIVE_STATUSES.includes(status)))
       || (value === "review" && /review|pending|stale|invalid/.test(job.applicationStage?.toLowerCase() ?? ""))
-      || (value === "favorites" && favorites.has(job.id));
+      || (value === "favorites" && favorites.has(job.id))
+      // Applied a while ago with no news: the jobs Overview counts, by the same rule.
+      || (value === "quiet" && staleApplications([job]).length > 0);
   };
   const tab: JobsTab = JOB_TABS.some((candidate) => candidate.id === statusGroup) ? statusGroup as JobsTab : "active";
   const inTab = inJobsTab;
@@ -215,7 +217,7 @@ export function JobsHome({ jobs, onOrderChange, onOpenJob, onOpenJobView, onOpen
   // The jobs the open tab, filters, and search show; a quick filter's count is how many of these it keeps (#15).
   const normalizedQuery = query.trim().toLowerCase();
   const inView = (job: JobFolderSummary) => inTab(job, tab) && matchesFacets(job, facets) && (!normalizedQuery || `${job.company ?? ""} ${job.title ?? ""} ${job.name} ${job.location ?? ""} ${effectiveStatus(job)} ${job.interviewRoundLabel ?? ""} ${job.tracker?.notes ?? ""}`.toLowerCase().includes(normalizedQuery));
-  const filterCounts = countWithin(jobs, inView, ["all", "active", "interviewing", "review", "favorites"] as JobsFilter[], matches);
+  const filterCounts = countWithin(jobs, inView, ["all", "active", "interviewing", "review", "favorites", "quiet"] as JobsFilter[], matches);
   const visibleJobs = useMemo(() => {
     const text = (value: string | null | undefined, fallback: string) => (value ?? fallback).toLowerCase();
     return jobs
@@ -277,7 +279,7 @@ export function JobsHome({ jobs, onOrderChange, onOpenJob, onOpenJobView, onOpen
     onToast(`${job.company ?? displayJobName(job.name)}: ${archive ? "archived" : "back in Jobs"}`, () => void onUpdateTracker(job.id, { archivedAt: archive ? null : today }, { quiet: true }));
   }
   const menuHandlers = (job: JobFolderSummary): JobMenuHandlers => ({ onOpen: () => onOpenJob(job.id), onOpenEvaluation: () => onOpenEvaluation(job.id), onOpenInterview: job.interviewRoundLabel ? () => onOpenJobView(job.id, "interview") : null, onMoveToTrash: () => onMoveToTrash(job.id), onSetStatus: (status) => void onUpdateTracker(job.id, { status: statusOfGroup(status) }), onArchive: (archive) => void archiveJob(job, archive), favorite: favorites.has(job.id), onToggleFavorite: () => toggleFavorite(job.id) });
-  const filterLabels: Record<JobsFilter, string> = { all: "All", active: "Active", interviewing: "Interviewing", review: "Needs review", favorites: "Favorites" };
+  const filterLabels: Record<JobsFilter, string> = { all: "All", active: "Active", interviewing: "Interviewing", review: "Needs review", favorites: "Favorites", quiet: `No news ${STALE_DAYS}+ days` };
   const name = (job: JobFolderSummary) => job.company ?? displayJobName(job.name);
   // Peek (#551, mock A): a click shows the job at the right; a double-click, Enter, or Open job opens it. Where the page
   // has no room for the peek, the click opens the job (U211).
@@ -398,7 +400,7 @@ export function JobsHome({ jobs, onOrderChange, onOpenJob, onOpenJobView, onOpen
     : groupJobs(visibleJobs, group).map((entry) => ({ ...entry, action: group === "company" && entry.jobs.length > 1 ? <button className="btn-link" onClick={() => setFacets({ ...facets, company: entry.label })}>View company</button> : undefined }));
   const toolbar = <>
     <label className="workspace-search"><span aria-hidden="true">⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search jobs…" aria-label="Search jobs" /></label>
-    {(["review", "favorites"] as JobsFilter[]).filter((value) => filterCounts[value] > 0 || filter === value).map((value) => <button key={value} className="filter-toggle" aria-pressed={filter === value} onClick={() => setFilter(filter === value ? "all" : value)}>{filterLabels[value]}<span>{filterCounts[value]}</span></button>)}
+    {(["review", "favorites", "quiet"] as JobsFilter[]).filter((value) => filterCounts[value] > 0 && (value !== "quiet" || tab === "applied") || filter === value).map((value) => <button key={value} className="filter-toggle" aria-pressed={filter === value} onClick={() => setFilter(filter === value ? "all" : value)}>{filterLabels[value]}<span>{filterCounts[value]}</span></button>)}
     <JobFilters jobs={jobs.filter((job) => inTab(job, tab))} facets={facets} onChange={setFacets} />
     {facetChips(facets).length > 0 && <div className="filter-chips" aria-label="Filters on">{facetChips(facets).map((chip) => <button key={chip.key} className="filter-chip" onClick={() => setFacets(chip.without)} aria-label={`Remove filter: ${chip.label}`}>{chip.label}<span aria-hidden="true"> ✕</span></button>)}<button className="btn-link" onClick={() => setFacets(NO_FACETS)}>Clear all</button></div>}
     <span className="toolbar-spacer" />

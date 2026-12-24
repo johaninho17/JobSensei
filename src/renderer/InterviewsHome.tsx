@@ -117,7 +117,7 @@ function ScoreTrend() {
   const inputs = useTrendInputs();
   const { rows, change } = useMemo(() => reviewTrend(inputs ?? []), [inputs]);
   if (!rows.length) return null;
-  return <Section id="learn-scores" title="How your answers score" count={rows.length} defaultOpen={true}>
+  return <Section id="learn-scores" title="How your answers score" count={rows.length} defaultOpen={false}>
     {change && <p className="learn-note">Your latest {change.recent} against the {change.earlier} before: structure {signed(change.structure)}, specifics {signed(change.specifics)}, relevance {signed(change.relevance)}.</p>}
     <div className="score-trend-wrap"><table className="learn-table score-trend"><thead><tr><th>Date</th><th>Interview</th><th>Structure</th><th>Specifics</th><th>Relevance</th><th>Score</th><th>Verdict</th></tr></thead>
       <tbody>{rows.map((row) => <tr key={`${row.source}${row.reviewedAt}${row.label}`}>
