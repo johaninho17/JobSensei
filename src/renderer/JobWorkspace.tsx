@@ -14,9 +14,9 @@ import { DRAFT_ACTION_ID, type JobAction } from "./job-actions";
 import type { QueuePlace } from "../shared/job-queue";
 import { markdownHtml } from "./markdown";
 import { postingReading } from "../shared/posting-reading";
-import { InterviewView, RoundLine } from "./InterviewView";
+import { InterviewView, RoundLine, openRoundView } from "./InterviewView";
 import { findingWords } from "../shared/check-wording";
-import { RECORDED_LABELS, dayWords, interviewSteps, interviewsOpen, openingStep, stepWhen } from "../shared/interview-progress";
+import { RECORDED_LABELS, dayWords, interviewSteps, interviewsOpen, openingStep, roundAction, stepWhen } from "../shared/interview-progress";
 import { useNarrowPage } from "./shell-layout";
 import { SubTabPanel, SubTabs } from "./SubTabs";
 import { DropArea } from "./DropArea";
@@ -138,10 +138,12 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     } catch (caught) { toast(`PDF creation failed: ${messageOf(caught, "unknown error")}`); }
     finally { setMakingPdfs(false); }
   }
-  const main = mainAction({ next, closed: isArchived(job) || trackerStatus === "rejected" || trackerStatus === "withdrawn", ready, errors: errorCount, pdf: resumeMarkdown ? pdfState : null, letter: Boolean(coverLetterMarkdown), marksApplied: FEATURES.pdfsMarkApplied });
+  const nowStep = steps.find((step) => step.state === "now");
+  const main = mainAction({ next, closed: isArchived(job) || trackerStatus === "rejected" || trackerStatus === "withdrawn", ready, errors: errorCount, pdf: resumeMarkdown ? pdfState : null, letter: Boolean(coverLetterMarkdown), marksApplied: FEATURES.pdfsMarkApplied, round: nowStep ? roundAction(nowStep, FEATURES.mockInterview) : undefined });
   const [showFix, setShowFix] = useState(false);
   function runMain() {
     if (main?.kind === "agy" && next) onInsertPrompt(next);
+    else if (main?.kind === "round" && nowStep) { openRoundView(job.id, main.label === "Debrief" ? "debrief" : "questions"); navigateRound(nowStep.id); }
     else if (main?.kind === "pdfs") void makePdfs();
     else if (main?.kind === "applied") void onUpdateTracker({ status: "applied", appliedAt: localDay() });
     else if (main?.kind === "review") {

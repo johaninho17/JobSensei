@@ -1,12 +1,13 @@
 // The job page's one main button (U208): what it says and does follows the job, from draft to interview.
 import type { JobAction } from "./job-actions";
+import type { RoundAction } from "../shared/interview-progress";
 import { DRAFT_ACTION_ID } from "./job-actions";
 
 export type PdfState = "none" | "stale" | "current";
-export type MainAction = { kind: "agy" | "review" | "pdfs" | "applied"; label: string } | null;
+export type MainAction = { kind: "agy" | "review" | "pdfs" | "applied" | "round"; label: string } | null;
 
-export function mainAction(input: { next: JobAction | undefined; closed: boolean; ready: boolean; errors: number; /** null until read */ pdf: PdfState | null; letter: boolean; marksApplied: boolean }): MainAction {
-  const { next, closed, ready, errors, pdf, letter, marksApplied } = input;
+export function mainAction(input: { next: JobAction | undefined; closed: boolean; ready: boolean; errors: number; /** null until read */ pdf: PdfState | null; letter: boolean; marksApplied: boolean; /** What the round that is next needs today (`roundAction`). */ round?: RoundAction }): MainAction {
+  const { next, closed, ready, errors, pdf, letter, marksApplied, round } = input;
   if (closed) return null;
   if (next?.recommended && next.id === DRAFT_ACTION_ID) return { kind: "agy", label: next.label === "Draft again" ? "Draft again" : "Draft with Agy" };
   if (ready) {
@@ -15,6 +16,8 @@ export function mainAction(input: { next: JobAction | undefined; closed: boolean
     if (pdf !== "current") return { kind: "pdfs", label: `${pdf === "stale" ? "Update" : "Make"} ${letter ? "PDFs" : "PDF"}${marksApplied ? " and mark applied" : ""}` };
     return { kind: "applied", label: "Mark applied" };
   }
+  // The header follows the round's own button (#587): after its day it is Debrief, on the day its prep.
+  if (next?.recommended && next.id === "start-current-mock" && (round === "debrief" || round === "live")) return { kind: "round", label: round === "debrief" ? "Debrief" : "Open prep" };
   return next?.recommended ? { kind: "agy", label: next.label } : null;
 }
 

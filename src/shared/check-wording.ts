@@ -1,10 +1,13 @@
 // The application check's findings in the user's words (#581): what is wrong, and what to do. The messages and hints the
 // check itself writes (electron/application-validation.ts, application-artifacts.ts) are for Agy and stay as they are.
-type Finding = { code: string; message: string; repairHint: string; severity: "error" | "warning" };
+type Finding = { code: string; message: string; repairHint: string; severity: "error" | "warning"; explanation?: { sentence?: string | null } | null };
 export type FindingWords = { what: string; todo: string };
 
 const DRAFT_AGAIN = "Draft this job again.";
 const READ_LINE = "Read the line. Keep it if it is true and you can explain it in an interview; reword it if not.";
+
+/** For a finding whose line wasn't kept: "Read the line" would point at nothing. */
+const READ_ALL = "The check didn't note which line. Read it through, and reword anything you can't back up.";
 
 /** Findings about one line and its evidence, told apart by the message. */
 const LINE_WORDS: Array<[RegExp, string]> = [
@@ -14,7 +17,6 @@ const LINE_WORDS: Array<[RegExp, string]> = [
   [/only studied/i, "This names something you only studied as if you used it at work."],
   [/^names terms|^skills not found/i, "This names something your career files don't mention."],
   [/share no wording|substantively overlap/i, "Your career files don't clearly show this."],
-  [/documented transition|career[- ](?:arc|stage)/i, "The letter doesn't clearly tell how your earlier work led to what you do now."],
   [/more lines have/i, "More lines have the same problem."],
   [/denylist|violates/i, "This says something you asked to keep out of applications."],
 ];
@@ -37,7 +39,7 @@ const WORDS: Array<[RegExp, { what: string | ((message: string) => string); todo
   [/^RESUME_MISSING/, { what: "The tailored resume is missing.", todo: DRAFT_AGAIN }],
   [/^COVER_LETTER_MISSING/, { what: "The cover letter is missing.", todo: DRAFT_AGAIN }],
   [/^RESUME_CONTENT_INVALID/, { what: "The resume's sections, jobs or dates don't match your base resume.", todo: "Compare it with your base resume, or draft this job again." }],
-  [/^COVER_LETTER_INVALID/, { what: "The cover letter isn't in a form that can be sent.", todo: "Read and edit it, or draft this job again." }],
+  [/^COVER_LETTER_INVALID/, { what: (message) => { const [, words, limit] = message.match(/has (\d+) words; the hard limit is (\d+)/) ?? []; return words ? `The cover letter is too long: ${words} words, and the limit is ${limit}.` : "The cover letter isn't in a form that can be sent."; }, todo: "Read and edit it, or draft this job again." }],
   [/^RESUME_(?:EXPERIENCE_)?DENSITY_LOW/, { what: "The resume is shorter than your base resume.", todo: "Nothing is required unless the page looks empty." }],
   [/^RESUME_(?:EXPERIENCE_)?DENSITY_HIGH/, { what: "The resume is longer than your base resume.", todo: "Check that the PDF has the same number of pages as your base resume." }],
   [/^COVER_LETTER_CONCISE/, { what: "The cover letter is short.", todo: "Nothing is required if it says what you want." }],
@@ -71,10 +73,17 @@ export const BUILDER_WORDS = /\b(?:JSON|audit|schema|snapshot|manifest|canonical
 /** Whether a code has its own words. The check may give no code without them (tests/check-wording.test.ts). */
 export const hasOwnWords = (code: string): boolean => /GROUNDING/.test(code) || WORDS.some(([pattern]) => pattern.test(code));
 
-export function findingWords({ code, message, repairHint, severity }: Finding): FindingWords {
+export function findingWords({ code, message, repairHint, severity, explanation }: Finding): FindingWords {
   const coded = WORDS.find(([pattern]) => pattern.test(code))?.[1];
   if (coded) return { what: typeof coded.what === "string" ? coded.what : coded.what(message), todo: coded.todo };
-  if (/GROUNDING/.test(code)) return { what: LINE_WORDS.find(([pattern]) => pattern.test(message))?.[1] ?? "The app couldn't match this to your career files.", todo: READ_LINE };
+  if (/GROUNDING/.test(code)) {
+    if (/documented transition|career[- ](?:arc|stage)/i.test(message)) return { what: "The letter doesn't clearly tell how your earlier work led to what you do now.", todo: "Add a sentence that says it, or leave the letter if you think it already does." };
+    const what = LINE_WORDS.find(([pattern]) => pattern.test(message))?.[1] ?? "The app couldn't match this to your career files.";
+    if (explanation?.sentence) return { what, todo: READ_LINE };
+    const line = message.match(/`([^`]{12,})`/)?.[1];
+    if (line) return { what: `${what.replace(/\.$/, "")}: “${line}”`, todo: READ_LINE };
+    return { what: what.replace(/^This /, "A line here ").replace("match this", "match a line here").replace("clearly show this", "clearly show a line here").replace("have the same problem", "have a problem like it"), todo: READ_ALL };
+  }
   return {
     what: BUILDER_WORDS.test(message) ? "Something here needs a look." : message,
     todo: repairHint && !BUILDER_WORDS.test(repairHint) ? repairHint : severity === "error" ? DRAFT_AGAIN : "Read this part before you send it.",
