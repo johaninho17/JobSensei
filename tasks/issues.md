@@ -15,12 +15,12 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #515 | Cover-letter grounding warnings on every model (34 of 41 bench issues) | FEAT-003 |  |
 | #551 | Every page on shared templates, from the approved mocks | FEAT-009 |  |
 | #574 | Tailored resumes cover the posting's keywords instead of reshuffling the base | FEAT-003 |  |
-| #575 | A recording or answer saved mid-draft stops the draft at finalize | FEAT-003 |  |
 | #576 | First setup: "Open Agy and sign in" opens nothing | FEAT-008 |  |
 | #577 | Applied date shows one day early, and can be saved one day late | FEAT-001 |  |
 | #578 | Jobs page says no matches or zero when jobs are waiting, absent or in another view | FEAT-001, FEAT-013 |  |
 | #579 | Base resume: say which section is missing, and read one-line job headings once | FEAT-003, FEAT-008 |  |
-| #582 | UX audit: the app contradicts itself, hides next steps, and breaks in narrow windows | FEAT-001, FEAT-005, FEAT-006, FEAT-009 |  |
+| #585 | Narrow window: keep the page readable when the Agy panel is open | FEAT-001, FEAT-006, FEAT-009 | yes |
+| #586 | Jobs board: drag a card to change its status, and see every stage at once | FEAT-001 |  |
 
 ## P2
 
@@ -34,6 +34,7 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #572 | Agy's drafting rules contradict each other | FEAT-003 | yes |
 | #580 | Search: a result labelled Job opens a file instead of the job | FEAT-009 |  |
 | #581 | Application check: say in plain words what to fix, and do not say ready while items are open | FEAT-002, FEAT-003 |  |
+| #584 | Jobs list: double-clicking a row does not open the job when the preview floats over it | FEAT-001 |  |
 
 ## P3
 
@@ -41,4 +42,4 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 |---|---|---|---|
 | #562 | Agy page as a chat with run cards | FEAT-012 |  |
 
-19 open, 0 of them for later.
+20 open, 0 of them for later.

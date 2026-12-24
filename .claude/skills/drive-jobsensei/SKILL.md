@@ -30,6 +30,12 @@ The app runs on a scratch copy of `examples/demo-workspace` (fictional), never o
 | `open-menus` | list the open menus and popovers |
 | `wait <ms>` | wait for slow work (making a PDF) |
 | `put <workspace-path> <file>` | copy a fictional fixture into the scratch workspace (before the step that reads it) |
+| `clear-jobs` | remove every job from the scratch workspace (then `put jobs <folder>` for a fictional set) |
+| `drag <card text> -> <status>` | a real mouse drag of a board card; `lift <card text>` holds it, `release` lets go |
+| `double-click-row <n> <percent> [down]` | double-click a list row that far across (and down, 50 if left out); fails unless that row's job opens |
+| `spills` | text drawn wider than its board card |
+| `focused` | the element that has the focus |
+| `theme <light\|dark>`, `agy <open\|closed>` | the theme, the Agy panel |
 | `shot <name>` | a screenshot in the out dir |
 
 Example: `npm run drive -- --out "$SCRATCH/drive" "add-posting $SCRATCH/posting.txt" "queue" "open-job 1" "tab Posting" "read .posting-view" "shot posting"`.
