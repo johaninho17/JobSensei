@@ -470,6 +470,12 @@ describe("job search: countries and \"City, State\" (#588)", () => {
     expect(fits(["USA"], "Toronto, Canada")).toBe(false);
   });
 
+  it("keeps a bare city when a country was asked for, since its country is not known", () => {
+    expect(fits(["USA"], "Boise")).toBe(true);
+    expect(fits(["Canada"], "Boise")).toBe(true);
+    expect(fits(["Portland, OR"], "Boise")).toBe(false);
+  });
+
   it("keeps \"City, State\" as one entry and separates the rest", () => {
     expect(parsePlaces("Washington, DC")).toEqual(["Washington, DC"]);
     expect(parsePlaces("Portland, OR, USA; Austin, Texas")).toEqual(["Portland, OR, USA", "Austin, Texas"]);

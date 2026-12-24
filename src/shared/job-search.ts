@@ -428,6 +428,10 @@ function statesIn(where: string): string[] {
 /** States a metro area reaches into, so "Washington, DC" still keeps Arlington, VA. */
 const METRO_STATES = [["CA"], ["NY", "NJ"], ["WA"], ["MA"], ["CA"], ["TX"], ["IL"], ["DC", "VA", "MD"], ["CO"]];
 
+const countryOnly = (entry: string) => entry.split(",").every((part) => isCountry(part.trim()));
+/** A place that names a town and nothing else ("Boise"), so its country is not known. */
+const bareCity = (where: string) => namesAPlace(where) && !where.includes(",") && !inUS(where) && !isCountry(where.replace(NOT_A_PLACE, " ").trim());
+
 /** Whether one posting place is inside one of the user's places. */
 function placeMatches(where: string, entry: string): boolean {
   const parts = entry.replace(/\bD\.C\.?/gi, "DC").split(",").map((part) => part.trim()).filter(Boolean);
@@ -477,7 +481,9 @@ export function locationFits(job: { locations: string[]; workplace: "remote" | "
   if (mode && !accepts(mode)) return { fits: false, reason: `${mode} (not in your work setups)` };
   if (!namesAPlace(where)) return { fits: true, reason: "place not stated" };
   if (!wanted.length) return inUS(where) ? { fits: true, reason: "any US place" } : { fits: false, reason: "outside the US" };
-  return inWanted ? { fits: true, reason: "in your area" } : { fits: false, reason: "outside your places" };
+  if (inWanted) return { fits: true, reason: "in your area" };
+  if (wanted.some(countryOnly) && places.some(bareCity)) return { fits: true, reason: "country not stated" };
+  return { fits: false, reason: "outside your places" };
 }
 
 /** Whether a job title has one of the user's left-out words, as a whole word ("Lead" never matches "Leading"). */
