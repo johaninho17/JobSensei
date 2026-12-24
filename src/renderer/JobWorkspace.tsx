@@ -1,4 +1,5 @@
 import { jobLabel } from "../shared/job-company";
+import { resumeFile } from "../shared/call-sheet";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatElapsed } from "../shared/duration";
 import { leaveEdits, whenSaved } from "./unsaved";
@@ -68,7 +69,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     return root ? fileNodes([root]).filter((node) => !node.relativePath.includes("/.sensei/")) : [];
   }, [jobTree, job.id]);
   const applicationFiles = files.filter((file) => /evaluation|resume|cover_letter|original_jd/i.test(file.name));
-  const resumeMarkdown = files.find((file) => /_Resume\.md$/i.test(file.name)) ?? files.find((file) => /resume\.md$/i.test(file.name));
+  const resumeMarkdown = resumeFile(files);
   const coverLetterMarkdown = files.find((file) => file.name.toLowerCase() === "cover_letter.md");
   // Recruiter plan R7: why this run wrote no letter (src/shared/cover-letter-policy.ts), from the validation report.
   const letterSkipped = status?.validation?.coverLetterSkipped ?? null;

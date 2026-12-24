@@ -59,6 +59,12 @@ export function FitBadge({ rating, gate = FIT_GATE }: { rating: number | null; /
 
 /** A pop-up for something that just finished ("Saved."): a toast, never a label that stays on the page (U89). */
 export function toast(message: string): void { window.dispatchEvent(new CustomEvent("sensei-announce", { detail: message })); }
+export const OPEN_SETTINGS_EVENT = "sensei-open-settings";
+/** Opens the Settings page on one of its sections, from a place that has no way there of its own. */
+export function openSettingsAt(section: string): void {
+  writeSaved("sensei-settings-section", section);
+  window.dispatchEvent(new Event(OPEN_SETTINGS_EVENT));
+}
 
 /** A result for a page the user may have left: shown in place while it's open, as an app toast once it's gone. */
 export function useAnnounce() {

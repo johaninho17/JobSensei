@@ -1,20 +1,22 @@
 // One interview round of a job: one question at a time with the list beside it, prep, research, mock, debrief, live mode.
 // Content comes from the round's files (prep.md, question_bank.md, research) and profile/story_bank.md.
-import { jobLabel } from "../shared/job-company";
+import { jobCompany, jobLabel } from "../shared/job-company";
+import { callSheet, recruiterCall, resumeFile, type CallSheet } from "../shared/call-sheet";
+import { readLogistics } from "../shared/profile-fields";
 import { effectiveStatus, isArchived } from "../shared/tracker";
 import { localDay } from "../shared/dates";
 import { canAddToCalendar, interviewSteps, interviewsOpen, openingStep, roundAction, roundDay, stepWhen, type InterviewStep } from "../shared/interview-progress";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { InterviewOverview, InterviewRound, JobFolderSummary } from "../shared/schemas";
+import type { FileTreeNode, InterviewLogistics, InterviewOverview, InterviewRound, JobFolderSummary } from "../shared/schemas";
 import { cardsFromBank, listItems, markdownSections, parseInterviewCards, splitIds, stepId, storyTitles, type CardKind, type InterviewCard, readableNotes } from "./interview-cards";
 import { DebriefPanels, PrepPanels, ResearchPanels } from "./InterviewDocs";
 import type { DebriefAnalysis, InterviewDocData } from "../shared/interview-docs";
 import { markdownHtml } from "./markdown";
-import { ViewSwitch } from "./Templates";
+import { Panel, PropertyList, ViewSwitch } from "./Templates";
 import { useUiState, writeSession } from "./ui-state";
 import { MockInterviewView } from "./MockInterviewView";
-import { toast } from "./app-shared";
+import { openSettingsAt, toast } from "./app-shared";
 import { cardScores, type MockReview } from "../shared/mock-review";
 import { RecordingStatus, useDebriefReviews, type DebriefReviewMap } from "./DebriefReview";
 
@@ -143,7 +145,21 @@ export function InterviewView({ job, overview: loaded, loading, initialRoundId, 
   const [query, setQuery] = useUiState(`round:${job.id}:${round?.id ?? ""}:query`, "");
   /** The question on screen, kept per round for the session. */
   const [questionId, setQuestionId] = useUiState<string | null>(`round:${job.id}:${round?.id ?? ""}:question`, null);
+  /** The card on screen in live mode; -1 is the call sheet before the first one. */
   const [liveIndex, setLiveIndex] = useState<number | null>(null);
+  /** What the call sheet reads each time live mode opens: Settings may have changed since the last call. */
+  const [callData, setCallData] = useState<{ logistics: InterviewLogistics; resume: string | null } | null>(null);
+  const liveOpen = liveIndex !== null;
+  useEffect(() => {
+    if (!liveOpen) return;
+    let cancelled = false;
+    const under = (nodes: FileTreeNode[]): FileTreeNode[] => nodes.flatMap((node) => node.kind === "file" ? [node] : under(node.children ?? []));
+    void Promise.all([window.sensei.profile.get().catch(() => undefined), window.sensei.jobs.listTree().catch(() => [])]).then(([profile, tree]) => {
+      const resume = resumeFile(under(tree).filter((file) => file.relativePath.startsWith(`jobs/${job.id}/`) && !file.relativePath.includes("/.sensei/")));
+      if (!cancelled && profile !== undefined) setCallData({ logistics: readLogistics(profile), resume: resume?.relativePath ?? null });
+    });
+    return () => { cancelled = true; setCallData(null); };
+  }, [liveOpen, job.id]);
   const listRef = useRef<HTMLElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -205,6 +221,10 @@ export function InterviewView({ job, overview: loaded, loading, initialRoundId, 
   const liveCards = visible.length ? visible : cards;
   const card = visible.find((candidate) => candidate.id === questionId) ?? visible[0] ?? null;
 
+  // A recruiter round with prep opens on the call sheet (#643); every other round on its first question.
+  const hasSheet = Boolean(round && recruiterCall(round) && (files.prep || data.prep || round.artifactPaths.prep));
+  const firstLive = hasSheet ? -1 : 0;
+
   function selectRound(nextId: string) {
     setRoundId(nextId);
     onRoundChange?.(nextId);
@@ -227,11 +247,11 @@ export function InterviewView({ job, overview: loaded, loading, initialRoundId, 
       const target = event.target as HTMLElement | null;
       if (liveIndex !== null || view !== "questions" || event.altKey || event.metaKey || event.ctrlKey || target?.matches("input, textarea, select, [contenteditable='true']")) return;
       if (event.key === "/") { event.preventDefault(); searchRef.current?.focus(); }
-      if (event.key.toLowerCase() === "l" && liveCards.length) { event.preventDefault(); setLiveIndex(0); }
+      if (event.key.toLowerCase() === "l" && liveCards.length) { event.preventDefault(); setLiveIndex(firstLive); }
     };
     window.addEventListener("keydown", shortcuts);
     return () => window.removeEventListener("keydown", shortcuts);
-  }, [liveIndex, liveCards.length, view]);
+  }, [liveIndex, liveCards.length, view, firstLive]);
 
   if (loading) return <p className="iv-empty">Reading interview rounds…</p>;
   const jobRef = `(job: ${job.id})`;
@@ -266,7 +286,7 @@ export function InterviewView({ job, overview: loaded, loading, initialRoundId, 
   // One main button (#587). The page it opens has its own, so it steps aside there.
   const main = roundAction(step!, FEATURES.mockInterview, today);
   const liveTitle = "For a real call: your cue cards, one question at a time. Shortcut: L";
-  const live = (primary: boolean) => <button key="live" className={primary ? "btn-primary" : "btn-quiet"} disabled={!liveCards.length} title={liveTitle} onClick={() => setLiveIndex(0)}>Start live mode</button>;
+  const live = (primary: boolean) => <button key="live" className={primary ? "btn-primary" : "btn-quiet"} disabled={!liveCards.length} title={liveTitle} onClick={() => setLiveIndex(firstLive)}>Start live mode</button>;
   const mock = (primary: boolean) => FEATURES.mockInterview && shown !== "mock" && <button key="mock" className={primary ? "btn-primary" : "btn-quiet"} onClick={() => setView("mock")}>Mock interview</button>;
   const buttons = <span className="round-actions" role="group" aria-label="This round">
     {main === "live" ? liveCards.length ? <>{mock(false)}{live(true)}</> : mock(true)
@@ -357,7 +377,11 @@ export function InterviewView({ job, overview: loaded, loading, initialRoundId, 
       {shown === "debrief" && <RoundDebrief job={job} round={round} debrief={data.debrief} onOpenFile={onOpenFile} />}
     </div>
 
-    {liveIndex !== null && liveCards[liveIndex] && <LiveMode cards={liveCards} index={liveIndex} stories={files.stories} reminder={reminders[0] ?? null} title={`${job.company ?? named}: ${round.label}`} onIndex={setLiveIndex} onClose={() => setLiveIndex(null)} />}
+    {liveIndex !== null && (liveIndex < 0 ? hasSheet : liveCards[liveIndex]) && <LiveMode cards={liveCards} index={liveIndex} stories={files.stories} reminder={reminders[0] ?? null} title={`${jobCompany(job)}: ${round.label}`} onIndex={setLiveIndex} onClose={() => setLiveIndex(null)}
+      sheet={hasSheet ? <CallSheetView sheet={callSheet({ job, logistics: callData?.logistics ?? null, points: keyPoints.map((point) => { const { text, ids } = splitIds(point); return { text: text.replace(/[*_`]/g, ""), ids }; }), stories: files.stories, questions: cards.filter((item) => item.kind === "ask").map((item) => item.question) })}
+        // The interview window has no Settings page, so it offers no way there.
+        onAdd={standalone ? undefined : () => { setLiveIndex(null); openSettingsAt("interview"); }}
+        onOpenResume={callData?.resume ? () => { setLiveIndex(null); onOpenFile(callData.resume!); } : undefined} /> : null} />}
   </section>;
 }
 
@@ -406,12 +430,34 @@ function MockScore({ score }: { score: number | null }) {
   return score === null ? null : <span className={`mock-score ${score >= 4 ? "is-good" : score >= 3 ? "is-mid" : "is-low"}`} title="Your latest score for this question, from a mock or a reviewed real interview">{score.toFixed(1)}</span>;
 }
 
-function LiveMode({ cards, index, stories, reminder, title, onIndex, onClose }: { cards: InterviewCard[]; index: number; stories: Record<string, string>; reminder: string | null; title: string; onIndex: (index: number) => void; onClose: () => void }) {
+/** What to have in front of you when a recruiter calls (#643): one screen, no timer, no script. */
+function CallSheetView({ sheet, onAdd, onOpenResume }: { sheet: CallSheet; onAdd?: () => void; onOpenResume?: () => void }) {
+  const [heading, ...facts] = [sheet.role, sheet.company, sheet.place, sheet.postedPay && `Posted pay ${sheet.postedPay}`].filter((fact): fact is string => Boolean(fact));
+  return <div className="call-sheet">
+    <header className="call-head">
+      <div><h2>{heading}</h2><p>{facts.join(" · ")}</p></div>
+      {onOpenResume && <button className="btn-quiet" onClick={onOpenResume}>Open resume</button>}
+    </header>
+    {(sheet.answers.length > 0 || (onAdd && sheet.missing.length > 0)) && <Panel title="If they ask">
+      {sheet.answers.length > 0 && <PropertyList rows={sheet.answers} />}
+      {onAdd && sheet.missing.length > 0 && <div className="call-missing">{sheet.missing.map((label) => <button key={label} className="btn-quiet btn-small" onClick={onAdd}>Add your {label.toLowerCase()} answer</button>)}</div>}
+    </Panel>}
+    {sheet.points.length > 0 && <Panel title="Get across"><ol>{sheet.points.map((point) => <li key={point.text}>{point.text}{point.stories.length > 0 && <span className="muted"> · {point.stories.join(", ")}</span>}</li>)}</ol></Panel>}
+    {sheet.questions.length > 0 && <Panel title="Ask"><ul>{sheet.questions.map((question) => <li key={question}>{question}</li>)}</ul></Panel>}
+  </div>;
+}
+
+function LiveMode({ cards, index, stories, reminder, title, sheet, onIndex, onClose }: { cards: InterviewCard[]; index: number; stories: Record<string, string>; reminder: string | null; title: string; /** The screen before question 1, at index -1. */ sheet: ReactNode; onIndex: (index: number) => void; onClose: () => void }) {
   const [seconds, setSeconds] = useState(0);
   const dialogRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
-  const card = cards[index]!;
-  useEffect(() => { setSeconds(0); }, [index]);
+  const card = cards[index];
+  const first = sheet ? -1 : 0;
+  useEffect(() => {
+    setSeconds(0);
+    // A button on the screen just left takes the focus with it; the keys must keep working.
+    if (!dialogRef.current?.contains(document.activeElement)) dialogRef.current?.focus();
+  }, [index]);
   useEffect(() => { const timer = window.setInterval(() => setSeconds((value) => value + 1), 1000); return () => window.clearInterval(timer); }, []);
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
@@ -428,27 +474,32 @@ function LiveMode({ cards, index, stories, reminder, title, onIndex, onClose }: 
   }
   function onKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
     if (event.key === "Escape") { event.preventDefault(); onClose(); }
+    else if (event.key === " " && !card && event.target instanceof HTMLButtonElement) return;
     else if (scrollKey(event)) event.preventDefault();
     else if (event.key === "ArrowRight" || event.key === "ArrowDown" || event.key === " ") { event.preventDefault(); onIndex(Math.min(cards.length - 1, index + 1)); }
-    else if (event.key === "ArrowLeft" || event.key === "ArrowUp") { event.preventDefault(); onIndex(Math.max(0, index - 1)); }
+    else if (event.key === "ArrowLeft" || event.key === "ArrowUp") { event.preventDefault(); onIndex(Math.max(first, index - 1)); }
     else if (event.key.toLowerCase() === "r") setSeconds(0);
   }
   const over = seconds >= LIVE_TARGET_SECONDS;
   return <div className="live" role="dialog" aria-modal="true" aria-label={`Live mode, ${title}`} tabIndex={-1} ref={dialogRef} onKeyDown={onKeyDown}>
     <header className="live-head">
       <span>{title}</span>
-      <span className="live-count">{index + 1} of {cards.length}</span>
-      <span className={`live-timer ${over ? "is-over" : ""}`} aria-live="off" title={`Aim for under ${LIVE_TARGET_SECONDS} seconds. R resets.`}>{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</span>
+      {card && <>
+        <span className="live-count">{index + 1} of {cards.length}</span>
+        <span className={`live-timer ${over ? "is-over" : ""}`} aria-live="off" title={`Aim for under ${LIVE_TARGET_SECONDS} seconds. R resets.`}>{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</span>
+      </>}
       <button className="btn-quiet" onClick={onClose}>Exit</button>
     </header>
     {/* Keyed by card, so each one opens at its top. */}
     <div className="live-card" key={index} ref={cardRef}>
-      {card.kind !== "question" && <p className="qa-kind">{KIND_LABEL[card.kind]}</p>}
-      <h2>{card.question}</h2>
-      <CardFields card={card} stories={stories} live />
+      {card ? <>
+        {card.kind !== "question" && <p className="qa-kind">{KIND_LABEL[card.kind]}</p>}
+        <h2>{card.question}</h2>
+        <CardFields card={card} stories={stories} live />
+      </> : sheet}
     </div>
     <footer className="live-foot">
-      <button className="btn-quiet" disabled={index === 0} onClick={() => onIndex(index - 1)}>Previous</button>
+      <button className="btn-quiet" disabled={index === first} onClick={() => onIndex(index - 1)}>Previous</button>
       {reminder && <p className="live-reminder">{reminder}</p>}
       <button className="btn-primary" disabled={index === cards.length - 1} onClick={() => onIndex(index + 1)}>Next</button>
     </footer>
