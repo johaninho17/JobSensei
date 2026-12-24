@@ -259,7 +259,7 @@ export function InterviewView({ job, overview: loaded, loading, initialRoundId, 
   const live = (primary: boolean) => <button key="live" className={primary ? "btn-primary" : "btn-quiet"} disabled={!liveCards.length} title={liveTitle} onClick={() => setLiveIndex(0)}>Start live mode</button>;
   const mock = (primary: boolean) => FEATURES.mockInterview && shown !== "mock" && <button key="mock" className={primary ? "btn-primary" : "btn-quiet"} onClick={() => setView("mock")}>Mock interview</button>;
   const buttons = <span className="round-actions" role="group" aria-label="This round">
-    {main === "live" ? <>{mock(false)}{live(true)}</>
+    {main === "live" ? liveCards.length ? <>{mock(false)}{live(true)}</> : mock(true)
       : main === "prepare" ? <>{mock(false)}{onInsertPrompt && <button className="btn-primary" onClick={prepareRound}>Prepare with Agy</button>}</>
       : main === "debrief" ? <>{cards.length > 0 && live(false)}{shown !== "debrief" && <button className="btn-primary" onClick={() => setView("debrief")}>Debrief</button>}</>
       : <>{cards.length > 0 && live(false)}{main === "mock" && mock(true)}</>}

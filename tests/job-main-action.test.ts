@@ -8,9 +8,9 @@ const base = { next: undefined, closed: false, ready: true, errors: 0, pdf: "non
 describe("the job page's one main button (U208)", () => {
   it("follows the round's own button: Debrief after its day, its prep on the day (#587)", () => {
     const interview = { ...base, ready: false, next: act("start-current-mock", "Mock interview: recruiter") };
-    expect(mainAction({ ...interview, round: "mock" })?.label).toBe("Mock interview: recruiter");
-    expect(mainAction({ ...interview, round: "debrief" })).toEqual({ kind: "round", label: "Debrief" });
-    expect(mainAction({ ...interview, round: "live" })).toEqual({ kind: "round", label: "Open prep" });
+    expect(mainAction({ ...interview, round: "mock" })).toEqual({ kind: "round", label: "Mock interview: recruiter", tab: "mock" });
+    expect(mainAction({ ...interview, round: "debrief" })).toEqual({ kind: "round", label: "Debrief", tab: "debrief" });
+    expect(mainAction({ ...interview, round: "live" })).toEqual({ kind: "round", label: "Open prep", tab: "questions" });
   });
 
   it("follows the job from draft to interview", () => {

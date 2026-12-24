@@ -143,7 +143,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
   const [showFix, setShowFix] = useState(false);
   function runMain() {
     if (main?.kind === "agy" && next) onInsertPrompt(next);
-    else if (main?.kind === "round" && nowStep) { openRoundView(job.id, main.label === "Debrief" ? "debrief" : "questions"); navigateRound(nowStep.id); }
+    else if (main?.kind === "round" && nowStep) { openRoundView(job.id, main.tab ?? "questions"); navigateRound(nowStep.id); }
     else if (main?.kind === "pdfs") void makePdfs();
     else if (main?.kind === "applied") void onUpdateTracker({ status: "applied", appliedAt: localDay() });
     else if (main?.kind === "review") {

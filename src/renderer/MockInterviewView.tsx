@@ -168,7 +168,7 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
             {rounds.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.label}{candidate.prepared ? " · prep ready" : ""}</option>)}
           </select></label>
         </div>}
-        {round && !round.prepared && <p className="muted mock-note">{general ? "No questions seen in this round yet: the interviewer writes its own." : "No question bank for this round yet: the interviewer writes its own questions."}</p>}
+        {round && !round.prepared && <p className="muted mock-note">{general ? "No questions seen in this round yet: the interviewer writes its own." : "The interviewer writes its own questions for this round."}</p>}
         <label className="search-field mock-instructions"><span>Your instructions (optional)</span>
           <textarea rows={3} value={instructions} onChange={(event) => setInstructions(event.target.value)} placeholder="e.g. Push me on SQL. Be a tough interviewer." />
         </label>
