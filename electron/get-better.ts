@@ -3,6 +3,7 @@
 // dropped), and stories in the story bank (added, or new details on one told again). The three files are copied before
 // they change, so Undo puts them back exactly; Undo refuses when a later interview changed them since. Owner of the
 // app's writes from transcripts; the list rules are in src/shared/get-better.ts.
+import { localDay, parseDay } from "../src/shared/dates";
 import { createHash } from "node:crypto";
 import { rm, stat } from "node:fs/promises";
 import { applyCoaching, emptyGetBetter, GET_BETTER_PATH, mergeQuestions, seedGetBetter, updateSummary, type CoachingReply, type GetBetter } from "../src/shared/get-better";
@@ -71,7 +72,7 @@ async function seedFromOldFiles(workspace: string, now: Date): Promise<GetBetter
   const reviews = [...(await readReviews(workspace)).flatMap((review) => (review.update ? [] : [{ overall: review.overall, answers: review.answers, reviewedAt: review.reviewedAt }])), ...(await allDebriefReviews(workspace)).flatMap((review) => (review.overall && !review.update ? [{ overall: review.overall, answers: review.answers, reviewedAt: review.reviewedAt }] : []))];
   const asked = [
     ...memory.flatMap((text) => oldMemoryQuestions(text ?? "").map((entry) => ({ ...entry, lastAsked: null }))),
-    ...reviews.flatMap((review) => review.answers.map((answer) => ({ question: answer.question, times: 1, lastAsked: review.reviewedAt.slice(0, 10) }))),
+    ...reviews.flatMap((review) => review.answers.map((answer) => ({ question: answer.question, times: 1, lastAsked: localDay(parseDay(review.reviewedAt)) }))),
   ];
   if (!voice.phrases.length && !voice.deliveryFixes.length && !reviews.length && !asked.length) return emptyGetBetter(now);
   return seedGetBetter({ fixes: previousFocus(reviews), deliveryFixes: voice.deliveryFixes, phrases: voice.phrases, structure: voice.structure, questions: asked }, now);
@@ -122,7 +123,7 @@ export async function recordingDate(workspace: string, path: string, fallback: s
   if (named) return named;
   const info = await stat(workspaceFile(workspace, path)).catch(() => null);
   const added = info ? (info.birthtimeMs > 0 ? info.birthtime : info.mtime) : null;
-  return added ? added.toISOString().slice(0, 10) : fallback.slice(0, 10);
+  return added ? localDay(added) : localDay(parseDay(fallback));
 }
 
 export type TranscriptChanges = {

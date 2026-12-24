@@ -45,8 +45,8 @@ export function openFindings(findings: Finding[], framing: FramingLine[] | null)
   });
 }
 
-/** Beside its own line a reason needs no "The bullet …" and no "Read the line": the reader is looking at it. */
-const beside = ({ what, todo }: { what: string; todo: string }) => ({ what: what.replace(/^The bullet ["“][^"”]*["”]/, "This bullet"), todo: /^Read the line/.test(todo) ? "" : todo });
+/** Beside its own line a reason doesn't repeat the line or say "Read the line": the reader is looking at it. */
+const beside = ({ what, todo }: { what: string; todo: string }) => ({ what: what.replace(/^((?:This|The letter opens) [^“]*): “[\s\S]*”$/, "$1."), todo: /^Read the line/.test(todo) ? "" : todo });
 
 export function documentNotes(findings: Finding[], framing: FramingLine[], document: NoteDocument): LineNote[] {
   const open = framing.filter((line) => !line.kept && (line.artifact === "resume" ? "resume" : "letter") === document);

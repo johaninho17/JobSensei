@@ -12,11 +12,11 @@ const html = (issues: ValidationIssue[]) => renderToStaticMarkup(createElement(C
 describe("keywords on the Checks page", () => {
   it.each([1, 8])("%i matches stand in an open group, first, with the reason said once", (count) => {
     const page = html([issue("RESUME_SINGLE_INSTANCE", "One client."), ...matched(count)]);
-    expect(page.split("Agy matched these.")).toHaveLength(2);
+    expect(page.split("Agy matched these skills to other words")).toHaveLength(2);
     expect(page.split("Did the work.").length - 1).toBeGreaterThanOrEqual(count);
     expect(page).toMatch(/<details[^>]*is-matched[^>]* open=""/);
     expect(page.match(/ open=""/g)).toHaveLength(1);
-    expect(page.indexOf("Skills Agy matched in other words")).toBeLessThan(page.indexOf("One client."));
+    expect(page.indexOf("Skills Agy matched in other words")).toBeLessThan(page.indexOf("tells about one time"));
   });
 
   it("the card never says ready to send without naming the matches", () => {

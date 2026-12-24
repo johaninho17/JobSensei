@@ -2,6 +2,7 @@
 // each one updates, or where a new row goes when nothing covers it (rules: .agents/workflows/jobsensei-file-answers.md);
 // the app checks the choice and edits the file, after a backup. Answers wait in `.sensei/today-answers.json` (name kept
 // for existing workspaces) until filed; drafts never read that file directly.
+import { localDay, parseDay } from "../src/shared/dates";
 import { CAREER_LOCK, withWriteLock } from "./write-lock";
 import { copyFile, mkdir, readFile, readdir, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -81,7 +82,7 @@ export function buildFilingPrompt(answers: FiledAnswer[], files: Awaited<ReturnT
     `Follow ${WORKFLOW} to file these answers. Read nothing else and run no commands; reply with JSON only.`,
     "",
     "Answers (each is the candidate's own words):",
-    ...answers.map((answer) => `- ${answer.id} (answered ${answer.answeredAt.slice(0, 10)}): question "${answer.question}" → answer "${answer.answer}"`),
+    ...answers.map((answer) => `- ${answer.id} (answered ${localDay(new Date(answer.answeredAt))}): question "${answer.question}" → answer "${answer.answer}"`),
     "",
     "Career record files (path, title, header; then rows as ID | year | project | claim | scope):",
     ...files.flatMap((file) => [`## ${file.path}: ${file.title}`, file.header, ...file.rows.map((row) => `  ${row}`)]),
@@ -155,7 +156,7 @@ export async function writeRecordRow(workspace: string, file: string, action: "u
       if (action === "update") next[at] = rowLine(id, cells[6] ? `${cells[6]}; updated: ${row.locator}` : row.locator, cells[7] || "high");
       else next.splice(at, 1);
     }
-    const backup = assertInsideWorkspace(workspace, join(workspace, ".sensei", "backups", "answer-filing", now.toISOString().slice(0, 10), file.split("/").pop()!));
+    const backup = assertInsideWorkspace(workspace, join(workspace, ".sensei", "backups", "answer-filing", localDay(now), file.split("/").pop()!));
     await mkdir(dirname(backup), { recursive: true });
     if (!(await stat(backup).catch(() => null))) await copyFile(path, backup);
     await writeTextAtomic(path, next.join("\n"));
@@ -182,7 +183,7 @@ export async function fileAnswers(workspace: string, runner: AgyRunner, now = ne
     // Only an existing career record file; anything else waits for the next run.
     if (!known.has(filing.file)) continue;
     const action = filing.action === "update" || filing.action === "remove" ? filing.action : "add";
-    const evidenceId = await writeRecordRow(workspace, filing.file, action, { ...filing, locator: answer.source ?? `Profile question, answered ${answer.answeredAt.slice(0, 10)}` }, now);
+    const evidenceId = await writeRecordRow(workspace, filing.file, action, { ...filing, locator: answer.source ?? `Profile question, answered ${localDay(new Date(answer.answeredAt))}` }, now);
     // An update or remove of a row that isn't there writes nothing; the answer waits for the next run.
     if (!evidenceId) continue;
     updates.set(answer.id, { status: "filed", filedTo: filing.file, action, evidenceId, filedAt: now.toISOString() });
@@ -208,7 +209,7 @@ export async function migrateOldAnswersFile(workspace: string, now = new Date())
   const answers = await readAnswerInbox(workspace);
   const added = rows.map(([, , project, claim, , locator], index) => answerSchema.parse({
     id: `answer-old-${index + 1}`, subject: project ?? "", question: `Have you used ${project ?? "this"}?`, answer: claim ?? "",
-    answeredAt: new Date(/\d{4}-\d{2}-\d{2}/.exec(locator ?? "")?.[0] ?? now.toISOString()).toISOString(),
+    answeredAt: parseDay(/\d{4}-\d{2}-\d{2}/.exec(locator ?? "")?.[0] ?? now.toISOString()).toISOString(),
   })).filter((entry) => entry.answer && !answers.some((answer) => answer.answer === entry.answer));
   await saveInbox(workspace, [...answers, ...added]);
   const backup = assertInsideWorkspace(workspace, join(workspace, ".sensei", "backups", "answer-filing", "answers-from-today.md"));

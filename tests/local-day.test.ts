@@ -1,9 +1,12 @@
-import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { updateJobTracker } from "../electron/tracker";
 import { formatJobDate } from "../src/renderer/app-shared";
+import { mockFileBase } from "../src/shared/mock-interview";
+import { backupName } from "../electron/pdf-file-actions";
+import { localDay, parseDay } from "../src/shared/dates";
 import { undoMove } from "../src/shared/tracker";
 
 const shown = (year: number, month: number, day: number) => new Date(year, month - 1, day)
@@ -29,9 +32,25 @@ describe.each([
     const tracker = await updateJobTracker(root, "northstar-analyst", { status: "applied" }, new Date(evening));
     expect(tracker.appliedAt).toBe("2026-12-22");
   });
+
+  it("names a mock interview, a backup and an old answer by the user's day", () => {
+    expect(mockFileBase("Northstar Labs", "01-recruiter-screen", evening)).toBe("mock-northstar-labs-recruiter-screen-2026-12-22");
+    expect(backupName(null, new Date(evening))).toBe("JobSensei_backup_2026-12-22.zip");
+    expect(localDay(parseDay("2026-12-22"))).toBe("2026-12-22");
+  });
 });
 
 describe("dates the app stamps", () => {
+  // The UTC day is tomorrow in the evening west of UTC. Only a job board's own posted date keeps the day it gave.
+  it("come from src/shared/dates.ts, never from cutting a timestamp", async () => {
+    const files = (await Promise.all(["src", "electron"].map(async (folder) => (await readdir(folder, { recursive: true })).map((name) => join(folder, name))))).flat().filter((name) => /\.tsx?$/.test(name));
+    expect(files.length).toBeGreaterThan(100);
+    const cut = /toISOString\(\)\.slice\(0, ?10\)|[a-z]At\??\.slice\(0, ?10\)/;
+    const found: string[] = [];
+    for (const name of files) for (const line of (await readFile(name, "utf8")).split("\n")) if (cut.test(line) && !/ats-feeds\.ts$/.test(name) && !line.includes("postedAt:")) found.push(`${name}: ${line.trim()}`);
+    expect(found).toEqual([]);
+  });
+
   it("never takes the UTC day for Archive", async () => {
     for (const file of ["JobsHome", "JobWorkspace"]) {
       expect(await readFile(join(process.cwd(), "src/renderer", `${file}.tsx`), "utf8")).not.toContain("toISOString().slice(0, 10)");

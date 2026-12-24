@@ -68,13 +68,15 @@ export type NextInterviewStep =
   | { kind: "prepare"; stage: InterviewStage; roundId?: string }
   | { kind: "none" };
 
-export function nextInterviewStep(input: { rounds: Round[]; knownProcess: Step[]; recorded: Recorded[] }): NextInterviewStep {
+export function nextInterviewStep(input: { rounds: Round[]; knownProcess: Step[]; recorded: Recorded[] }, today = localDay()): NextInterviewStep {
   const { rounds, knownProcess, recorded } = input;
   const done = finishedRounds(rounds, recorded);
   const furthest = Math.max(0, ...rounds.filter((round) => done.has(round.id)).map((round) => STAGE_RANK[round.stage] ?? 0), ...recorded.map((event) => RECORDED_RANK[event.round] ?? 0));
-  // A prepared round after the furthest one done, or a second one of that stage: practice it.
+  // A date the user entered decides which round is next (#587): the soonest still to come, whatever its stage. Without
+  // one, the first round after the furthest one done, or a second one of that stage: practice it.
+  const comes = (round: Round) => { const day = roundDay(round.scheduledDate ?? null); return day && day >= today ? day : "9999"; };
   const upcoming = rounds.filter((round) => !done.has(round.id) && (STAGE_RANK[round.stage] ?? 0) >= Math.max(1, furthest))
-    .sort((a, b) => (STAGE_RANK[a.stage] ?? 0) - (STAGE_RANK[b.stage] ?? 0))[0];
+    .sort((a, b) => comes(a).localeCompare(comes(b)) || (STAGE_RANK[a.stage] ?? 0) - (STAGE_RANK[b.stage] ?? 0))[0];
   if (upcoming?.status === "planned") return { kind: "prepare", stage: upcoming.stage, roundId: upcoming.id };
   if (upcoming) return { kind: "practice", roundId: upcoming.id, stage: upcoming.stage };
   const prepared = new Set(rounds.map((round) => round.stage));

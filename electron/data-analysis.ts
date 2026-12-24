@@ -3,6 +3,7 @@
 // (src/shared/data-analysis.ts, rules for Agy: .agents/workflows/jobsensei-data-analysis.md); `checkFindings` drops what
 // breaks a rule; the user decides each finding. Accept and Edit write through answer filing's `writeRecordRow` (after a
 // backup); Ask becomes a Profile question; Refuse is remembered. Nothing changes without a pick.
+import { localDay } from "../src/shared/dates";
 import { createHash } from "node:crypto";
 import { readFile, readdir, stat } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
@@ -115,7 +116,7 @@ async function readRecordFiles(workspace: string): Promise<RecordFile[]> {
       path: `${RECORDS_DIR}/${name}`,
       title: /^#\s+(.+)$/m.exec(text)?.[1]?.trim() ?? name,
       header: text.split("\n").filter((line) => /^-\s+(years|source_role|projects):/.test(line)).join("\n"),
-      changed: (await stat(full).catch(() => null))?.mtime.toISOString().slice(0, 10) ?? "",
+      changed: await stat(full).then((info) => localDay(info.mtime), () => ""),
       rows,
       text,
     });
@@ -245,7 +246,7 @@ export async function decideFinding(workspace: string, id: string, decision: Dec
     // A new file's first accepted row creates its record file, with the standard table (U145).
     if (source) await createRecordFile(workspace, finding.file, source);
     const evidenceId = action === "add" ? row.evidenceId || `context:${source ? slug(basename(source, extname(source))) : "analysis"}:${slug(finding.subject)}` : (finding.rowId ?? row.evidenceId);
-    const locator = source ? `From ${basename(source)}` : `Data analysis, ${now.toISOString().slice(0, 10)}`;
+    const locator = source ? `From ${basename(source)}` : `Data analysis, ${localDay(now)}`;
     // The candidate approved this row from their own file, so it is citable evidence whatever word Agy put in Public use.
     const publicUse = source ? "eligible" : row.publicUse;
     const written = await writeRecordRow(workspace, finding.file, action, { ...row, evidenceId, locator, publicUse }, now);

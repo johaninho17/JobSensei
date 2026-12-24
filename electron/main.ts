@@ -1,3 +1,4 @@
+import { localDay } from "../src/shared/dates";
 import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, nativeImage, net, powerMonitor, session, shell } from "electron";
 import { useChromiumFallback } from "./app-fetch";
 import { setAddJobShortcut } from "./add-job-shortcut";
@@ -509,7 +510,7 @@ ipcMain.handle("jobs:stage-saved", async (_event, jobId: unknown, id: unknown) =
 // Writes only to the file the user picks in the save dialog.
 ipcMain.handle("jobs:export-csv", async (_event, csv: unknown) => {
   if (typeof csv !== "string" || !csv.startsWith("\uFEFF") || csv.length > 10_000_000) throw new Error("The export is invalid.");
-  const options = { title: "Export jobs", defaultPath: join(app.getPath("documents"), `jobs-${new Date().toISOString().slice(0, 10)}.csv`), filters: [{ name: "CSV", extensions: ["csv"] }] };
+  const options = { title: "Export jobs", defaultPath: join(app.getPath("documents"), `jobs-${localDay()}.csv`), filters: [{ name: "CSV", extensions: ["csv"] }] };
   const result = mainWindow ? await dialog.showSaveDialog(mainWindow, options) : await dialog.showSaveDialog(options);
   if (result.canceled || !result.filePath) return null;
   await writeFile(result.filePath, csv, "utf8");

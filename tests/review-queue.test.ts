@@ -53,12 +53,13 @@ describe("what a recording changes carries the interview's date (U203)", () => {
     const { mkdtemp, mkdir, writeFile } = await import("node:fs/promises");
     const { tmpdir } = await import("node:os");
     const { join } = await import("node:path");
+    const { localDay } = await import("../src/shared/dates");
     const { recordingDate } = await import("../electron/get-better");
     const root = await mkdtemp(join(tmpdir(), "sensei-date-"));
     await mkdir(join(root, "debrief"));
     await writeFile(join(root, "debrief/northstar-recruiter.md"), "text");
     expect(await recordingDate(root, "debrief/northstar-recruiter-2026-07-30-2252.md", "2026-12-17T00:00:00Z")).toBe("2026-07-30");
-    expect(await recordingDate(root, "debrief/northstar-recruiter.md", "2020-01-01T00:00:00Z")).toBe(new Date().toISOString().slice(0, 10));
-    expect(await recordingDate(root, "debrief/missing.md", "2026-12-17T00:00:00Z")).toBe("2026-12-17");
+    expect(await recordingDate(root, "debrief/northstar-recruiter.md", "2020-01-01T00:00:00Z")).toBe(localDay());
+    expect(await recordingDate(root, "debrief/missing.md", "2026-12-17T12:00:00")).toBe("2026-12-17");
   });
 });

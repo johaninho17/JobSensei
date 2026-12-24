@@ -1,6 +1,7 @@
 // Get better (U204): the candidate's coaching list, kept current from every recorded interview and mock. What to work
 // on (how, and the moment in an interview that shows it), what to keep doing, and the questions interviews ask, most
 // asked first. The first three stand out and the rest are one line each (U208). A list to read; Agy edits it as each transcript is read (electron/get-better.ts).
+import { parseDay } from "../shared/dates";
 import { useEffect, useMemo, useState } from "react";
 import type { CoachingItem, GetBetter } from "../shared/get-better";
 import { TREND_MIN_ANSWERS, improvement, reviewTrend, type TrendInput } from "../shared/review-trend";
@@ -10,7 +11,7 @@ import { withStoryTitles } from "../shared/story-bank";
 
 const day = (iso: string | null) => {
   if (!iso) return null;
-  const date = new Date(`${iso.slice(0, 10)}T12:00:00`);
+  const date = parseDay(iso);
   return date.toLocaleDateString(undefined, { month: "short", day: "numeric", ...(date.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
 };
 /** Story codes mean nothing in a headline: "Lead with proof (S1, S3)" reads "Lead with proof". */

@@ -19,7 +19,12 @@ const LINE_WORDS: Array<[RegExp, string]> = [
   [/denylist|violates/i, "This says something you asked to keep out of applications."],
 ];
 
-const WORDS: Array<[RegExp, FindingWords]> = [
+/** The part of a message between curly quotes: the user's own line, or the posting's words. */
+const quoted = (message: string) => message.match(/“(.+)”/s)?.[1]?.trim() ?? "";
+const withQuote = (what: string) => (message: string) => quoted(message) ? `${what}: “${quoted(message)}”` : `${what}.`;
+const skillsAsked = (message: string) => { const skills = message.match(/asks for (.+?)(?:, which|\.(?: |$))/)?.[1]; return `Your career files show ${skills ?? "skills the posting asks for"}, but the resume doesn't say so.`; };
+
+const WORDS: Array<[RegExp, { what: string | ((message: string) => string); todo: string }]> = [
   [/^LINES_BEYOND_EVIDENCE|^LINE_PAST_FRAMING/, { what: "This goes further than your career files show.", todo: READ_LINE }],
   [/^EVIDENCE_MAP_INCOMPLETE/, { what: "The app couldn't compare the lines with your career files.", todo: "Read the drafts closely before you send them, or draft this job again." }],
   [/^MANIFEST_STALE|^CANONICAL_BASELINE_STALE/, { what: "Your resume or career files changed after this was drafted.", todo: `${DRAFT_AGAIN.slice(0, -1)} to use them.` }],
@@ -37,6 +42,25 @@ const WORDS: Array<[RegExp, FindingWords]> = [
   [/^RESUME_(?:EXPERIENCE_)?DENSITY_HIGH/, { what: "The resume is longer than your base resume.", todo: "Check that the PDF has the same number of pages as your base resume." }],
   [/^COVER_LETTER_CONCISE/, { what: "The cover letter is short.", todo: "Nothing is required if it says what you want." }],
   [/^COVER_LETTER_STRUCTURE/, { what: "The cover letter has fewer or more paragraphs than usual.", todo: "Nothing is required if it reads well." }],
+  [/^CONFIDENTIAL_NAME/, { what: (message) => { const names = message.match(/partner: (.+)\.$/)?.[1]; return `This names a client or partner you keep private${names ? `: ${names}` : ""}.`; }, todo: "Say what kind of company it is instead, for example a global services firm." }],
+  [/^FIT_CLASSIFICATION_INFLATED/, { what: "Agy rated a requirement higher than your career files show, so the app lowered it.", todo: "Nothing is required. The score already counts the lower rating." }],
+  [/^FIT_EVIDENCE_REMAPPED/, { what: "The app matched a requirement to a better line in your career files.", todo: "Nothing is required." }],
+  [/^RESUME_KEYWORDS_MISSING|^RESUME_SKILL_MISSING/, { what: skillsAsked, todo: "Add it to a skills line where it is true and fits. Leaving it out is fine." }],
+  [/^RESUME_KEYWORD_REWORDED/, { what: "Agy matched these skills to other words in your career files.", todo: "Take a skill off the resume if its line doesn't show the same work. Otherwise nothing is required." }],
+  [/^RESUME_SINGLE_INSTANCE/, { what: (message) => { const line = message.match(/bullet "(.+?)" is about/s)?.[1]; return line ? `This line tells about one time, not work you do regularly: “${line}”` : "A line tells about one time, not work you do regularly."; }, todo: "Reword it as your regular work, without the detail of that one time." }],
+  [/^RESUME_(?:BULLET|EMPLOYER)_PLAN_MISMATCH/, { what: "The resume has more or fewer lines about your jobs than your base resume.", todo: "Check that no line you need is missing. Otherwise nothing is required." }],
+  [/^RESUME_TAILORING_TOO_SIMILAR/, { what: "The resume is almost the same as your base resume.", todo: "Nothing is required if your base resume already fits this job." }],
+  [/^COVER_LETTER_INTRO_IMPERSONAL/, { what: "The letter's opening doesn't say who you are and which job you want.", todo: "Add a first sentence with the job, the company and who you are." }],
+  [/^COVER_LETTER_OPENING_ABOUT_EMPLOYER/, { what: withQuote("The letter opens with the company instead of you"), todo: "Start with why you are applying and who you are." }],
+  [/^COVER_LETTER_RESTATES_REQUIREMENT/, { what: withQuote("This sentence repeats what the posting asks for instead of telling your work"), todo: "Replace it with something you did, or cut it." }],
+  [/^COVER_LETTER_ECHOES_JD/, { what: withQuote("The letter copies the posting's words"), todo: "Say it in your own words." }],
+  [/^COVER_LETTER_BOILERPLATE/, { what: withQuote("The letter uses a stock phrase"), todo: "Say it in your own words, or cut it." }],
+  [/^COVER_LETTER_TECHNICAL/, { what: "The letter lists tools that are already on your resume.", todo: "Cut the tools, and say what you did and why." }],
+  [/^COVER_LETTER_DENSE_PARAGRAPH/, { what: "A paragraph in the letter is long.", todo: "Split it or cut it down to one idea." }],
+  [/^COVER_LETTER_SCENARIO_HEAVY/, { what: "The letter tells single events instead of your career story.", todo: "Keep one event at most. Tell where you started, why you moved and what you do now." }],
+  [/^COVER_COMPANY_LINE_MISSING/, { what: "The letter doesn't say why you want this company.", todo: "Add one sentence about what the company does and why that matters to you." }],
+  [/^COVER_COMPANY_LINE_PRODUCT/, { what: "The letter's opening names the company's tools or products.", todo: "Say what the company is trying to do and who it helps instead." }],
+  [/^COVER_OPENING_REWRITTEN/, { what: "The letter's opening changed more than one line of your base letter.", todo: "Read it. Put your own opening back if you prefer it." }],
   [/^ATS_PDF_STALE/, { what: "The PDF is older than the resume.", todo: "Make the PDF again." }],
   [/^ATS_PDF/, { what: "The text of the PDF couldn't be read in full, so an employer's system may miss parts.", todo: "Make the PDF again, then run the check again." }],
 ];
@@ -44,12 +68,15 @@ const WORDS: Array<[RegExp, FindingWords]> = [
 /** Words only a builder knows; a message with one of them is never shown to the user. */
 export const BUILDER_WORDS = /\b(?:JSON|audit|schema|snapshot|manifest|canonical|baseline|machine|evidence (?:row|map|ID)s?|cited rows?|pinned|provenance|classified|repair loop|explicit run|evidenceIds)\b/i;
 
+/** Whether a code has its own words. The check may give no code without them (tests/check-wording.test.ts). */
+export const hasOwnWords = (code: string): boolean => /GROUNDING/.test(code) || WORDS.some(([pattern]) => pattern.test(code));
+
 export function findingWords({ code, message, repairHint, severity }: Finding): FindingWords {
   const coded = WORDS.find(([pattern]) => pattern.test(code))?.[1];
-  if (coded) return coded;
+  if (coded) return { what: typeof coded.what === "string" ? coded.what : coded.what(message), todo: coded.todo };
   if (/GROUNDING/.test(code)) return { what: LINE_WORDS.find(([pattern]) => pattern.test(message))?.[1] ?? "The app couldn't match this to your career files.", todo: READ_LINE };
   return {
-    what: BUILDER_WORDS.test(message) ? "The app couldn't check this part." : message,
+    what: BUILDER_WORDS.test(message) ? "Something here needs a look." : message,
     todo: repairHint && !BUILDER_WORDS.test(repairHint) ? repairHint : severity === "error" ? DRAFT_AGAIN : "Read this part before you send it.",
   };
 }

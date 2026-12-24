@@ -27,7 +27,7 @@ describe("search schedule files", () => {
   });
 
   it("writes a Task Scheduler task that catches up on missed runs without admin rights", () => {
-    const task = windowsTaskXml(target, schedule, new Date("2026-11-06T00:00:00Z"));
+    const task = windowsTaskXml(target, schedule, new Date("2026-11-06T00:00:00"));
     expect(task.match(/<CalendarTrigger>/g)).toHaveLength(2);
     expect(task).toContain("<Monday /><Wednesday /><Friday />");
     expect(task).toContain("<StartBoundary>2026-11-06T17:30:00</StartBoundary>");
@@ -140,7 +140,7 @@ describe("once per window, from the set time to the same time next day", () => {
       await writeFile(file, plist);
       expect(execFileSync("plutil", ["-lint", file]).toString()).toContain("OK");
     }
-    const task = windowsTaskXml(target, { ...daily, wake: true }, new Date("2026-11-06T00:00:00Z"), "PC\\alex");
+    const task = windowsTaskXml(target, { ...daily, wake: true }, new Date("2026-11-06T00:00:00"), "PC\\alex");
     expect(task).toContain("<LogonTrigger><Enabled>true</Enabled><UserId>PC\\alex</UserId>");
     expect(task).toContain("Microsoft-Windows-Power-Troubleshooter");
     expect(task).not.toContain("<Repetition>");

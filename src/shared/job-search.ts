@@ -2,7 +2,7 @@ import { companyKey, US_STATES as STATE_CODES } from "./posting-fields";
 import { DEFAULT_AGY_BEHAVIOR, type AgyBehavior } from "./agy-behavior";
 import { z } from "zod";
 import { BOARD_IDS, boardKey, boardRef } from "./boards";
-import { parseDay } from "./dates";
+import { localDay, parseDay } from "./dates";
 
 /**
  * Job Search: the user's search settings, the boards Agy may search or must skip, and the inbox of found
@@ -553,8 +553,8 @@ export function rankInbox(items: InboxItem[], sort: "fit" | "newest" | "company"
 /** Which new items to queue for drafts by themselves: at or above the user's rating, within today's cap. */
 export function autoDraftPicks(state: JobSearchState, settings: JobSearchSettings, now = new Date(), weights: RankingWeights = DEFAULT_RANKING): InboxItem[] {
   if (settings.autoDraftAt === null) return [];
-  const today = now.toISOString().slice(0, 10);
-  const queuedToday = state.items.filter((item) => item.autoQueued && item.queuedAt?.slice(0, 10) === today).length;
+  const today = localDay(now);
+  const queuedToday = state.items.filter((item) => item.autoQueued && item.queuedAt && localDay(new Date(item.queuedAt)) === today).length;
   const room = Math.max(0, settings.autoDraftDailyCap - queuedToday);
   return rankInbox(state.items.filter((item) => item.status === "new" && item.fit.blockers.length === 0 && effectiveFit(item) >= settings.autoDraftAt!), "fit", weights).slice(0, room);
 }

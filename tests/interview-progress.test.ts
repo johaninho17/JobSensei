@@ -14,6 +14,15 @@ describe("what comes next in interviews", () => {
     expect(nextInterviewStep({ rounds: both, knownProcess: [], recorded: [{ round: "recruiter" }] })).toEqual({ kind: "practice", roundId: "02", stage: "hiring_manager" });
   });
 
+  it("puts the soonest entered date first, whatever the stage, and ignores a day that passed (#587)", () => {
+    const round = (id: string, stage: "recruiter_screen" | "technical_challenge", scheduledDate: string | null) => ({ id, stage, status: "ready", scheduledDate });
+    const next = (first: string | null, second: string | null) => nextInterviewStep({ rounds: [round("01", "recruiter_screen", first), round("03", "technical_challenge", second)], knownProcess: [], recorded: [] }, "2026-12-24");
+    expect(next(null, "2026-12-29")).toMatchObject({ roundId: "03" });
+    expect(next("2027-01-08", "2026-12-29")).toMatchObject({ roundId: "03" });
+    expect(next("2026-12-24", "2026-12-29")).toMatchObject({ roundId: "01" });
+    expect(next(null, "2026-12-20")).toMatchObject({ roundId: "01" });
+  });
+
   it("never suggests a round that was skipped before the one the user started at", () => {
     const rounds = [round("01", "hiring_manager", "completed")];
     expect(nextInterviewStep({ rounds, knownProcess: [], recorded: [] })).toEqual({ kind: "prepare", stage: "practical_evaluation" });
