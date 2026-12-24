@@ -19,7 +19,7 @@ async function workspace(interview?: unknown): Promise<{ root: string; file: str
 }
 const saved = async (file: string) => JSON.parse(await readFile(file, "utf8"));
 const recorded = (round: InterviewEvent["round"], date: string | null = null): InterviewEvent => ({ round, date, note: "", source: "user" });
-const round = (patch: Partial<InterviewRound>): InterviewRound => ({ id: "02-hiring-manager", sequence: 2, stage: "hiring_manager", label: "Hiring manager", interviewer: null, format: null, assessmentMode: null, scheduledDate: null, status: "prep_ready", legacy: false, artifactPaths: { research: null, prep: null, questionBank: null, challengeBrief: null, practiceLabs: null, debriefAnalysis: null }, debriefSourcePaths: [], dashboardBrief: null, ...patch });
+const round = (patch: Partial<InterviewRound>): InterviewRound => ({ id: "02-hiring-manager", sequence: 2, stage: "hiring_manager", label: "Hiring manager", interviewer: null, format: null, assessmentMode: null, scheduledDate: null, scheduledTime: null, status: "prep_ready", legacy: false, artifactPaths: { research: null, prep: null, questionBank: null, challengeBrief: null, practiceLabs: null, debriefAnalysis: null }, debriefSourcePaths: [], dashboardBrief: null, ...patch });
 const overview = (...rounds: InterviewRound[]): InterviewOverview => ({ schemaVersion: 2, jobId: JOB, company: null, role: null, currentRoundId: null, rounds, knownProcess: [], isLegacy: false });
 
 describe("an upcoming round's date (#587)", () => {
@@ -53,7 +53,7 @@ describe("an upcoming round's date (#587)", () => {
     const { root, file } = await workspace({ round: "Recruiter Screen", status: "interview_prep_ready", format: "Phone" });
     const id = (await getInterviewOverview(root, JOB))!.rounds[0]!.id;
     expect((await setInterviewRoundDate(root, JOB, id, "2026-12-29"))?.rounds[0]?.scheduledDate).toBe("2026-12-29");
-    expect(await saved(file)).toEqual({ round: "Recruiter Screen", status: "interview_prep_ready", format: "Phone", scheduledDate: "2026-12-29" });
+    expect(await saved(file)).toEqual({ round: "Recruiter Screen", status: "interview_prep_ready", format: "Phone", scheduledDate: "2026-12-29", scheduledTime: null });
   });
 
   it("refuses a date that isn't one, an unknown round, a missing job, and a file it can't read", async () => {

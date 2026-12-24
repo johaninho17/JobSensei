@@ -1,6 +1,8 @@
 // Interview prep IPC and windows. Loaded only when the edition has `features.interviews` (src/shared/edition.ts).
 import { BrowserWindow, ipcMain, shell } from "electron";
 import { handleLinks } from "./open-link";
+import { openRoundInCalendar } from "./calendar-event";
+import { roundDateInputSchema } from "../src/shared/schemas";
 import { join } from "node:path";
 import type { FeatureContext } from "./feature-context";
 import { getInterviewOverview, listInterviewRounds, refreshInterviewDashboard, setCurrentInterviewRound, setInterviewRoundDate } from "./interviews";
@@ -46,7 +48,12 @@ export function registerInterviewIpc(ctx: FeatureContext): void {
   ipcMain.handle("interviews:get-overview", async (_event, jobId: string) => getInterviewOverview(ctx.requireWorkspace(), jobId));
   ipcMain.handle("interviews:list-rounds", async (_event, jobId: string) => listInterviewRounds(ctx.requireWorkspace(), jobId));
   ipcMain.handle("interviews:set-current-round", async (_event, input: { jobId: string; roundId: string }) => setCurrentInterviewRound(ctx.requireWorkspace(), input?.jobId, input?.roundId));
-  ipcMain.handle("interviews:set-round-date", async (_event, input: { jobId?: unknown; roundId?: unknown; day?: unknown }) => setInterviewRoundDate(ctx.requireWorkspace(), String(input?.jobId ?? ""), String(input?.roundId ?? ""), input?.day === null ? null : String(input?.day ?? "")));
+  ipcMain.handle("interviews:set-round-date", async (_event, input: unknown) => {
+    const { jobId, roundId, day, time } = roundDateInputSchema.parse(input);
+    return setInterviewRoundDate(ctx.requireWorkspace(), jobId, roundId, day, time);
+  });
+  ipcMain.handle("interviews:add-to-calendar", async (_event, input: { jobId?: unknown; roundId?: unknown }) =>
+    openRoundInCalendar(ctx.requireWorkspace(), String(input?.jobId ?? ""), String(input?.roundId ?? ""), (path) => shell.openPath(path)));
   ipcMain.handle("interviews:refresh-dashboard", async (_event, jobId: string) => refreshInterviewDashboard(ctx.requireWorkspace(), jobId));
   // Prep, research, and questions as data for the round page (#307).
   ipcMain.handle("interviews:doc-data", async (_event, input: { jobId?: unknown; roundId?: unknown }) => interviewDocData(ctx.requireWorkspace(), String(input?.jobId ?? ""), String(input?.roundId ?? "")));

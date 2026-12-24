@@ -1,4 +1,4 @@
-import { localDay, parseDay } from "./dates";
+import { clockWords, localDay, parseDay } from "./dates";
 import type { InterviewEvent, InterviewOverview, InterviewRound, InterviewRoundKind, InterviewStage, JobFolderSummary } from "./schemas";
 import { effectiveStatus, isArchived } from "./tracker";
 
@@ -161,7 +161,7 @@ export function interviewSteps(overview: Pick<InterviewOverview, "rounds" | "kno
 
 function plannedRound(planned: { id: string; stage: InterviewStage; label: string }): InterviewRound {
   return {
-    ...planned, sequence: Number(planned.id.slice(0, 2)), interviewer: null, format: null, assessmentMode: null, scheduledDate: null, status: "planned", legacy: false,
+    ...planned, sequence: Number(planned.id.slice(0, 2)), interviewer: null, format: null, assessmentMode: null, scheduledDate: null, scheduledTime: null, status: "planned", legacy: false,
     artifactPaths: { research: null, prep: null, questionBank: null, challengeBrief: null, practiceLabs: null, debriefAnalysis: null }, debriefSourcePaths: [], dashboardBrief: null,
   };
 }
@@ -201,11 +201,18 @@ export function dayWords(value: string, today = localDay()): string {
 export function stepWhen(step: InterviewStep, today = localDay()): string {
   if (step.over) { const day = roundDay(step.date); return day && day < today ? dayWords(day, today) : "Closed"; }
   if (!step.date) return step.state === "done" ? (step.round?.status === "debriefed" ? "Debriefed" : "Done") : step.round?.status === "planned" ? "Not prepared" : "Prep ready";
-  const words = dayWords(step.date, today);
   const day = roundDay(step.date);
+  const time = step.state === "done" || !day ? null : step.round?.scheduledTime;
+  const words = `${dayWords(step.date, today)}${time ? ` at ${clockWords(time)}` : ""}`;
   if (step.state === "done" || !day) return words;
   const away = dayNumber(day) - dayNumber(today);
-  return away === 0 ? "Today" : away === 1 ? `${words}, tomorrow` : away > 1 ? `${words}, in ${away} days` : words;
+  return away === 0 ? (time ? `Today at ${clockWords(time)}` : "Today") : away === 1 ? `${words}, tomorrow` : away > 1 ? `${words}, in ${away} days` : words;
+}
+
+/** A round goes in a calendar while it is still ahead: dated today or later, not done, and the job not finished (#626). */
+export function canAddToCalendar(step: InterviewStep, today = localDay()): boolean {
+  const day = roundDay(step.date);
+  return Boolean(step.round && step.state !== "done" && !step.over && day && day >= today);
 }
 
 export type RoundAction = "prepare" | "mock" | "live" | "debrief" | "none";
