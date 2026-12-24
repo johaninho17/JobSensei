@@ -48,7 +48,7 @@ describe("a real interview goes by its readable name, and a practice recording i
     const { recordingLabel } = await import("../src/shared/recordings");
     expect(recordingLabel("debrief/northstar-se-hiring-manager.md", "Northstar Labs")).toBe("Northstar Labs · Hiring manager");
     expect(recordingLabel("debrief/northstar-se-recruiter.md", null)).toBe("Recruiter");
-    expect(recordingLabel("debrief/mock-1.md", null)).toBe("mock-1");
+    expect(recordingLabel("debrief/mock-1.md", null)).toBe("Mock 1");
   });
   it("labels each recording's score by what the app already calls it", async () => {
     const { readFileSync } = await import("node:fs");
