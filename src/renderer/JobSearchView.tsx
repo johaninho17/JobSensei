@@ -202,8 +202,8 @@ export function JobSearchView({ ranking = DEFAULT_RANKING, status, focusId, onQu
       {selecting && <input type="checkbox" checked={isSelected} onChange={() => toggle(item.id)} onClick={(event) => event.stopPropagation()} aria-label={`Select ${item.company ?? ""} ${item.title ?? ""}`} />}
       <span className="find-fit" title={item.agyFit ? `Agy's light rating (quick fit ${item.fit.score.toFixed(1)}); the full rating runs when you draft` : "Quick fit: the app's own check of your files against the posting, not a full rating"}><FitRing rating={effectiveFit(item)} size={40} />{item.agyFit && <small className="fit-badge-source">Agy</small>}</span>
       <div className="find-main">
-        {selecting ? <strong>{item.title ?? "Untitled role"}</strong> : <button className="find-title" title="Open the posting in your browser" onClick={() => void window.sensei.jobSearch.openPosting(item.id)}>{item.title ?? "Untitled role"} <span aria-hidden="true">↗</span></button>} <span className="muted">· {item.company ?? "Company not named"}</span>{item.watched && <span className="find-tag">Watched company</span>}{item.likeInterviewed && <span className="find-tag" title="Ranked a little higher: similar to a job where you got a real interview">{item.likeInterviewed}</span>}
-        {facts.length > 0 && <p className="find-facts">{facts.join(" · ")}</p>}
+        {selecting ? <strong>{item.title ?? "Untitled role"}</strong> : <button className="find-title" title="Open the posting in your browser" onClick={() => void window.sensei.jobSearch.openPosting(item.id)}>{item.title ?? "Untitled role"} <span aria-hidden="true">↗</span></button>} <span className="find-company">{item.company ?? "Company not named"}</span>{item.watched && <span className="find-tag">Watched company</span>}{item.likeInterviewed && <span className="find-tag" title="Ranked a little higher: similar to a job where you got a real interview">{item.likeInterviewed}</span>}
+        {facts.length > 0 && <p className="find-facts">{/* The dot stays with the fact before it, so a wrapped line never starts with one. */ facts.join("\u00a0· ")}</p>}
         {item.fit.blockers.length > 0 && <p className="find-tags">{item.fit.blockers.map((text) => <span key={text} className="find-tag is-blocker">{text}</span>)}</p>}
       </div>
       {/* Right side (#345): when the app found it, then one row of same-height buttons, the main action filled. */}
@@ -211,12 +211,12 @@ export function JobSearchView({ ranking = DEFAULT_RANKING, status, focusId, onQu
         {shortDay(item.foundAt) && <small className="find-found" title={new Date(item.foundAt).toLocaleString()}>Found {shortDay(item.foundAt)}</small>}
         <div className="find-actions">
           {item.status === "new" && <>
-            <button className="btn-primary" disabled={busy} onClick={() => void queue([item.id])}>Draft</button>
+            <button className="btn-primary" title="Agy writes the resume and letter; nothing is sent" disabled={busy} onClick={() => void queue([item.id])}>Draft</button>
             <button className="btn-quiet" disabled={busy} onClick={() => void save([item.id])}>Save</button>
             <button className="btn-quiet is-plain" disabled={busy} onClick={() => void dismiss([item.id])}>Dismiss</button>
           </>}
           {item.status === "saved" && item.jobId && <>
-            <button className="btn-primary" disabled={busy} onClick={() => void draftSaved(item.jobId!)}>Draft</button>
+            <button className="btn-primary" title="Agy writes the resume and letter; nothing is sent" disabled={busy} onClick={() => void draftSaved(item.jobId!)}>Draft</button>
             <button className="btn-quiet" onClick={() => onOpenJob(item.jobId!)}>Open in Jobs</button>
           </>}
           {item.status === "queued" && <span className="muted">{item.autoQueued ? "Sent for drafts automatically" : "Sent for drafts"}{item.queuedAt ? ` ${shortDay(item.queuedAt) ?? ""}` : ""}</span>}

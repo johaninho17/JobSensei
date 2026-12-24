@@ -32,12 +32,12 @@ import { DocsView } from "./DocsView";
 import { AgyView } from "./AgyView";
 import { agyBehaviorSchema, clearBeforeJob, effectiveBehavior } from "../shared/agy-behavior";
 import type { AgyAction } from "../shared/agy-actions";
-import { findDuplicateJob } from "../shared/job-organize";
+import { findDuplicateJob, NO_FACETS } from "../shared/job-organize";
 import { isTypingTarget, routeFile, routePaste } from "../shared/drop-router";
 import { autoDraftPicks, searchProgressText, type SearchRun, type SearchStatus } from "../shared/job-search";
 import { IS_MAC, type JobWorkspaceTab, type PromptRequest, displayJobName, filePaths, findNode, messageOf, onFavoritesChanged, plural, storedFavoriteJobIds, workspaceLabel } from "./app-shared";
 import { RUN_KIND_LABEL, RUN_STATE_LABEL, TerminalPanel } from "./TerminalPanel";
-import { CSV_COLUMNS, JobsHome, SetupLine, jobsTabsWithCounts } from "./JobsHome";
+import { CSV_COLUMNS, JobsHome, SetupLine, jobsTabsWithCounts, type JobsFilter, type JobsTab } from "./JobsHome";
 import { ContextAdder, ContextHome, SetupHome } from "./SetupAndContext";
 import { FirstSetup } from "./FirstSetup";
 import { setupShell } from "../shared/first-setup";
@@ -766,6 +766,14 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     pushLocation({ kind });
   }
   function showJobsHome() { showPage("jobs-home"); }
+  /** Opens Jobs on one status view with only the given quick filter on, so the list is the jobs a count named. */
+  function showJobsList(tab: JobsTab, filter: JobsFilter = "all") {
+    writeSession("jobs:query", "");
+    writeSession("jobs:facets", NO_FACETS);
+    writeSession("jobs:filter", filter);
+    setJobsStatusGroup(tab);
+    showPage("jobs-home");
+  }
 
   function openJobView(jobId: string, tab: JobWorkspaceTab, roundId?: string) {
     const current = navigationHistory[navigationIndex];
@@ -1344,7 +1352,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
             if (candidateId === candidates?.activeId) { showPage("jobs-home"); return; }
             void window.sensei.candidates.switchTo(candidateId).then(() => window.location.reload(), (caught) => setError(messageOf(caught, "Couldn't open that candidate.")));
           }} />
-          : FEATURES.overview && currentLocation.kind === "overview-home" ? <OverviewView jobs={jobs} onOpenJobs={showJobsHome} onOpenInterviews={() => showPage("interviews-home")} />
+          : FEATURES.overview && currentLocation.kind === "overview-home" ? <OverviewView jobs={jobs} onOpenJobs={showJobsHome} onOpenList={showJobsList} onOpenInterviews={() => showPage("interviews-home")} />
           : currentLocation.kind === "docs-home" ? <DocsView />
           : FEATURES.agyPage && currentLocation.kind === "agy-home" ? <AgyView busyLabel={busyJobLabel} onRun={runAgyAction} onOpenActivity={(open) => { if (open.jobId) openJobView(open.jobId, open.tab ?? "overview", open.roundId); else if (open.page) void showPage(open.page); }} onShowAgy={() => setRightPanelOpen(true)} saved={agyBehaviorSchema.parse(candidateProfile?.preferences.agy ?? {})} onSaveBehavior={async (agy) => {
             if (!candidateProfile) throw new Error("No profile yet.");
@@ -1368,7 +1376,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
             startView={currentLocation.kind === "setup-home" ? "setup" : null}
             onOpen={(path) => void selectFile(path)}
             notes={recruiterNotesBlock}
-            notice={(show) => <>{FEATURES.contentRefresh && <ContentNotice onOpenFindings={FEATURES.mockInterview ? openMockInterview : undefined} />}{FEATURES.profileQuestions && <ProfileQuestions onToast={showToast} />}{FEATURES.dataAnalysis && <DataAnalysisLine onOpen={() => show("findings")} />}{FEATURES.applicationQuestions && <SavedAnswersLine onOpen={() => show("answers")} />}{FEATURES.newFilesNotice && newContextFiles.length > 0 && <section className="panel new-files" aria-labelledby="new-files-title">
+            notice={(show) => <>{FEATURES.profileQuestions && <ProfileQuestions onToast={showToast} />}<section className="panel list-lines" aria-label="Your lists">{FEATURES.contentRefresh && <ContentNotice onOpenFindings={FEATURES.mockInterview ? openMockInterview : undefined} />}{FEATURES.dataAnalysis && <DataAnalysisLine onOpen={() => show("findings")} />}{FEATURES.applicationQuestions && <SavedAnswersLine onOpen={() => show("answers")} />}</section>{FEATURES.newFilesNotice && newContextFiles.length > 0 && <section className="panel new-files" aria-labelledby="new-files-title">
               <h2 id="new-files-title">New since you last looked</h2>
               <ul>{newContextFiles.map((path) => <li key={path}><button className="btn-link" onClick={() => void selectFile(path)}>{path.replace(/^context\//, "")}</button>{selectedCareerPaths.includes(path) ? <span className="doc-state is-ready">Used by Agy</span> : <span className="doc-state">Not used yet</span>}</li>)}</ul>
               <button className="btn-quiet" onClick={markContextReviewed}>Mark as reviewed</button>

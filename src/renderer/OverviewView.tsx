@@ -9,10 +9,11 @@ import { draftedLabel } from "../shared/tracker";
 import type { AgyUsageView, JobFolderSummary } from "../shared/schemas";
 import { AppPage, Panel, PanelGrid, Stat } from "./Templates";
 import { LearningsView } from "./InterviewsHome";
+import type { JobsFilter, JobsTab } from "./JobsHome";
 
 const pct = (value: number | null) => value === null ? "—" : `${Math.round(value * 100)}%`;
 
-export function OverviewView({ jobs, onOpenJobs, onOpenInterviews }: { jobs: JobFolderSummary[]; onOpenJobs: () => void; onOpenInterviews: () => void }) {
+export function OverviewView({ jobs, onOpenJobs, onOpenList, onOpenInterviews }: { jobs: JobFolderSummary[]; onOpenJobs: () => void; /** Opens Jobs on exactly the jobs a line counts. */ onOpenList: (tab: JobsTab, filter?: JobsFilter) => void; onOpenInterviews: () => void }) {
   const view = useMemo(() => computeOverview(jobs), [jobs]);
   const learn = useMemo(() => computeLearnings(jobs), [jobs]);
   const layout = overviewLayout(view, learn);
@@ -20,15 +21,15 @@ export function OverviewView({ jobs, onOpenJobs, onOpenInterviews }: { jobs: Job
   useEffect(() => { void window.sensei.terminal.usage?.().then(setUsage).catch(() => undefined); }, []);
   const needs = [
     // Drafted is not checked: the count matches the Drafted view it opens, and never claims the drafts are ready (U207).
-    view.readyToSend > 0 && { text: `${view.readyToSend} ${draftedLabel() === "Drafted" ? "drafted, not sent" : "ready to send"}`, action: "Open jobs", go: onOpenJobs },
-    view.stale > 0 && { text: `${view.stale} applied over 30 days ago with no news`, action: "Review", go: onOpenJobs },
+    view.readyToSend > 0 && { text: `${view.readyToSend} ${draftedLabel() === "Drafted" ? "drafted, not sent" : "ready to send"}`, action: "Review", go: () => onOpenList("ready") },
+    view.stale > 0 && { text: `${view.stale} applied over 30 days ago with no news`, action: "Review", go: () => onOpenList("applied", "quiet") },
   ].filter((item): item is { text: string; action: string; go: () => void } => Boolean(item));
   const peak = Math.max(1, ...view.months.map((month) => month.applied));
   const tasks = (usage?.tasks ?? []).filter((task) => task.runs > 0).sort((a, b) => b.runs - a.runs);
 
-  return <AppPage className="ov-page" title="Overview" status={layout.empty ? undefined : `${view.applied} applied · ${view.interviewed} reached an interview`}>
+  return <AppPage className="ov-page" title="Overview">
     {needs.length > 0 && <div className="ov-needs" role="status" aria-label="Needs you">
-      {needs.map((item) => <span key={item.text} className="ov-need">{item.text} <button className="btn-link" onClick={item.go}>{item.action}</button></span>)}
+      {needs.map((item) => <span key={item.text} className="ov-need">{item.text} <button className="btn-link" aria-label={`${item.action} ${item.text}`} onClick={item.go}>{item.action}</button></span>)}
     </div>}
     {/* Nothing applied yet: one line and one action, no cards of zeros (U191). The needs line already offers Jobs. */}
     {layout.empty && <p className="empty-line">Nothing applied yet.{needs.length === 0 && <button className="btn-quiet" onClick={onOpenJobs}>Go to Jobs</button>}</p>}
@@ -60,6 +61,8 @@ export function OverviewView({ jobs, onOpenJobs, onOpenInterviews }: { jobs: Job
       </Panel>}
     </PanelGrid>}
 
+    {FEATURES.learnings && <LearningsView learn={learn} layout={layout} />}
+    {/* Your results first; how Agy's runs went comes last. */}
     {usage && <Panel title="Agy">
       <div className="ov-agy">
         {usage.limits.length > 0 && <ul className="ov-quota">{usage.limits.map((limit) => <li key={`${limit.pool}-${limit.window}`}><span>{poolLabel(limit.pool)}, {limit.window === "weekly" ? "this week" : "5 hours"}</span><span className="ov-meter" aria-hidden="true"><span style={{ width: `${Math.max(0, Math.min(100, limit.remaining))}%` }} /></span><span className="tabular">{limit.remaining}% left</span></li>)}</ul>}
@@ -68,6 +71,5 @@ export function OverviewView({ jobs, onOpenJobs, onOpenInterviews }: { jobs: Job
         </table>}
       </div>
     </Panel>}
-    {FEATURES.learnings && <LearningsView learn={learn} layout={layout} />}
   </AppPage>;
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { computeOverview, overviewLayout } from "../src/shared/overview";
 import { searchLooksFor } from "../src/shared/job-search";
 import { computeLearnings } from "../src/shared/learnings";
@@ -63,4 +64,21 @@ describe("Job Search empty state says what it looks for (U191)", () => {
       .toBe("Looks for remote or hybrid Solutions Engineer or Support Lead jobs in Denver, posted in the last 30 days.");
   });
   it("is null with no titles", () => expect(searchLooksFor({ titles: [], locations: [], workSetups: [], postedWithinDays: 30 })).toBeNull());
+});
+
+describe("Overview's Review buttons open the jobs they count (#563)", () => {
+  const overview = readFileSync("src/renderer/OverviewView.tsx", "utf8");
+  const app = readFileSync("src/renderer/App.tsx", "utf8");
+  const home = readFileSync("src/renderer/JobsHome.tsx", "utf8");
+  it("each line names its own list, never the plain Jobs page", () => {
+    const needs = overview.slice(overview.indexOf("const needs = ["), overview.indexOf("].filter((item)"));
+    expect(needs).toContain('onOpenList("ready")');
+    expect(needs).toContain('onOpenList("applied", "quiet")');
+    expect(needs).not.toMatch(/go: onOpenJobs/);
+  });
+  it("the list opens without an old search or filter, and counts by Overview's own rule", () => {
+    const open = app.slice(app.indexOf("function showJobsList"), app.indexOf("function showJobsList") + 500);
+    for (const key of ["jobs:query", "jobs:facets", "jobs:filter"]) expect(open).toContain(`writeSession("${key}"`);
+    expect(home).toContain('value === "quiet" && staleApplications([job]).length > 0');
+  });
 });
