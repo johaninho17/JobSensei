@@ -120,6 +120,7 @@ describe("The toast after a move (#586)", () => {
     expect(movedLine(job("a", "saved", { hasApplicationMaterials: true }))).toBe("Juniper Hotels: Drafted");
     expect(movedLine(job("b", "saved"))).toBe("Juniper Hotels: Saved");
     expect(movedLine(job("c", "applied", { hasApplicationMaterials: true }))).toBe("Juniper Hotels: Applied");
+    expect(movedLine(job("d", "applied", { company: null, title: "Support Analyst" }))).toBe("Support Analyst: Applied");
   });
   it("says drafted for the drafted jobs of a move of several, and saved for the rest", () => {
     const drafted = (id: string) => job(id, "applied", { hasApplicationMaterials: true });

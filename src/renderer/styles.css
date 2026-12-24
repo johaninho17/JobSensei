@@ -145,14 +145,16 @@ html, body, #root { width: 100%; height: 100%; overflow: hidden}
 .challenge-stepper button { width: 30px; height: 30px; padding: 0}
 .challenge-stepper button:disabled, .challenge-reset:disabled { cursor: default; opacity: .35}
 .challenge-stepper span { min-width: 52px; color: var(--muted); text-align: center; font: var(--fs-12) var(--font-ui)}
-.challenge-card { overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: var(--canvas)}
-.challenge-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding: 20px 22px; border-bottom: 1px solid var(--line); background: var(--canvas)}
-.challenge-card-heading h3 { margin: 7px 0 0; color: var(--ink); font: 560 var(--fs-22)/1.15 var(--font-display)}
+.challenge-exercise.panel { gap: 0; padding: 0; overflow: hidden}
+.challenge-exercise.panel > p { max-width: none}
+.challenge-exercise.panel .challenge-exercise-heading h3 { color: var(--ink); font-size: var(--fs-15)}
+.challenge-exercise-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding: 20px 22px; border-bottom: 1px solid var(--line)}
+.challenge-exercise-heading h3 { margin: 7px 0 0; color: var(--ink); font: 560 var(--fs-22)/1.15 var(--font-display)}
 .challenge-type { color: var(--leaf); font: var(--fs-12) var(--font-ui); letter-spacing: .08em}
 .challenge-type.is-verbal { color: var(--leaf)}
-.challenge-card-meta { display: grid; flex: 0 0 auto; gap: 5px; text-align: right; font: var(--fs-12) var(--font-ui)}
-.challenge-card-meta span { color: var(--muted)}
-.challenge-card-meta strong { color: var(--accent); font-size: var(--fs-12)}
+.challenge-exercise-meta { display: grid; flex: 0 0 auto; gap: 5px; text-align: right; font: var(--fs-12) var(--font-ui)}
+.challenge-exercise-meta span { color: var(--muted)}
+.challenge-exercise-meta strong { color: var(--accent); font-size: var(--fs-12)}
 .challenge-relevance { display: grid; grid-template-columns: 170px 1fr; gap: 14px; margin: 0; padding: 13px 22px; border-bottom: 1px solid var(--line); color: var(--ink); font: var(--fs-12)/1.55 var(--font-ui)}
 .challenge-relevance strong { color: var(--muted); font-size: var(--fs-12)}
 .challenge-section { padding: 17px 22px 0; color: var(--ink); font: var(--fs-13)/1.65 var(--font-ui)}
@@ -342,14 +344,14 @@ html, body, #root { width: 100%; height: 100%; overflow: hidden}
 .challenge-hero h2 { font-size: var(--fs-35)/1.1}
 .challenge-hero p, .challenge-notice { font: var(--fs-15)/1.6 var(--font-ui)}
 .challenge-mode { min-width: 210px; padding: 14px 16px}
-.challenge-mode small, .challenge-mode span, .challenge-type, .challenge-card-meta { font-size: var(--fs-12)}
+.challenge-mode small, .challenge-mode span, .challenge-type, .challenge-exercise-meta { font-size: var(--fs-12)}
 .challenge-mode strong { font-size: var(--fs-15)}
 .challenge-toolbar { padding: 13px; border-color: var(--line); background: color-mix(in srgb, var(--raised) 97%, transparent)}
 .challenge-filters button, .challenge-stepper button, .challenge-reset { min-height: 36px; padding: 7px 11px; font: 650 var(--fs-12) var(--font-ui)}
 .challenge-navigation label > span { font-size: var(--fs-12)}
 .challenge-navigation select { min-height: 40px; font: var(--fs-13) var(--font-ui)}
-.challenge-card-heading { padding: 24px 26px}
-.challenge-card-heading h3 { font-size: var(--fs-35)/1.1}
+.challenge-exercise-heading { padding: 24px 26px}
+.challenge-exercise-heading h3 { font-size: var(--fs-35)/1.1}
 .challenge-relevance { grid-template-columns: 190px 1fr; padding: 16px 26px; font: var(--fs-15)/1.6 var(--font-ui)}
 .challenge-relevance strong, .challenge-section h4, .challenge-reveals h4, .challenge-score h4 { font-size: var(--fs-12)}
 .challenge-section { padding: 22px 26px 0; font-size: var(--fs-15); line-height: 1.7}
@@ -375,26 +377,25 @@ html, body, #root { width: 100%; height: 100%; overflow: hidden}
 
 /* Evaluations keep deterministic scoring inspectable without exposing a raw pipe table as the primary UI. */
 .evaluation-document { display: grid; gap: 26px; color: var(--ink)}
-.evaluation-summary { display: grid; grid-template-columns: minmax(190px, .75fr) repeat(2, minmax(220px, 1fr)); overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--raised)}
+.evaluation-summary.panel { display: grid; margin: 0; align-content: stretch; grid-template-columns: minmax(190px, .75fr) repeat(2, minmax(220px, 1fr)); gap: 0; padding: 0; overflow: hidden}
 .evaluation-summary > div { display: grid; align-content: center; gap: 7px; min-height: 112px; padding: 18px 20px; border-right: 1px solid var(--line)}
 .evaluation-summary > div:last-child { border-right: 0}
-.evaluation-summary span, .evaluation-category-card > span { color: var(--muted); font: 750 var(--fs-12)/1.25 var(--font-ui); letter-spacing: .06em}
+.evaluation-summary span, .evaluation-category > span { color: var(--muted); font: 750 var(--fs-12)/1.25 var(--font-ui); letter-spacing: .06em}
 .evaluation-summary strong { color: var(--ink); font: 650 var(--fs-18)/1.35 var(--font-ui)}
 .evaluation-summary small { color: var(--muted); font: var(--fs-12)/1.4 var(--font-ui)}
-.evaluation-score-card { background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 12%, var(--raised)), var(--raised))}
-.evaluation-score-card strong { font-size: var(--fs-28); letter-spacing: -.035em}
+.evaluation-score strong { font-size: var(--fs-28); letter-spacing: -.035em}
 .evaluation-section-heading { display: flex; align-items: end; justify-content: space-between; gap: 18px; margin-bottom: 13px}
 .evaluation-section-heading h2 { margin: 4px 0 0; padding: 0; border: 0; color: var(--ink); font-size: var(--fs-22)}
 .evaluation-section-heading > small { color: var(--muted); font-size: var(--fs-12)}
 .evaluation-category-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px}
-.evaluation-category-card { display: grid; gap: 8px; min-height: 112px; padding: 15px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised)}
-.evaluation-category-card { width: 100%; color: inherit; text-align: left; cursor: pointer; font: inherit}
-.evaluation-category-card:hover, .evaluation-category-card:focus-visible, .evaluation-category-card.is-active { border-color: var(--accent); outline: none}
-.evaluation-category-card strong { color: var(--ink); font: 650 var(--fs-22) var(--font-ui)}
-.evaluation-category-card strong small { color: var(--muted); font-size: var(--fs-12)}
+.evaluation-category.panel { margin: 0; min-height: 112px}
+.evaluation-category { width: 100%; color: inherit; text-align: left; cursor: pointer; font: inherit}
+.evaluation-category.panel:hover, .evaluation-category.panel:focus-visible, .evaluation-category.panel.is-active { border-color: var(--accent); outline: none}
+.evaluation-category strong { color: var(--ink); font: 650 var(--fs-22) var(--font-ui)}
+.evaluation-category strong small { color: var(--muted); font-size: var(--fs-12)}
 .evaluation-category-bar { height: 6px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--line) 70%, transparent)}
 .evaluation-category-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); color: var(--on-accent)}
-.evaluation-category-card > small { color: var(--muted); font-size: var(--fs-12)}
+.evaluation-category > small { color: var(--muted); font-size: var(--fs-12)}
 .evaluation-insights > div:last-child { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px}
 .evaluation-insights article { padding: 16px 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised)}
 .evaluation-insights h3 { margin: 0 0 9px; color: var(--ink); font-size: var(--fs-18)}
@@ -422,7 +423,7 @@ html, body, #root { width: 100%; height: 100%; overflow: hidden}
 .evaluation-requirement code { padding: 0; color: var(--ink); background: transparent}
 .evaluation-audit > div, .evaluation-source-notes > div { padding: 4px 18px 18px; border-top: 1px solid var(--line)}
 .evaluation-audit h2, .evaluation-source-notes h2 { margin-top: 24px}
-@media (max-width: 980px) { .evaluation-summary { grid-template-columns: 1fr}.evaluation-summary > div { min-height: 88px; border-right: 0; border-bottom: 1px solid var(--line)}.evaluation-summary > div:last-child { border-bottom: 0}.evaluation-category-grid { grid-template-columns: repeat(2, minmax(0, 1fr))}.evaluation-requirement { grid-template-columns: 1fr}.evaluation-insights > div:last-child { grid-template-columns: 1fr} }
+@media (max-width: 980px) { .evaluation-summary.panel { grid-template-columns: 1fr}.evaluation-summary > div { min-height: 88px; border-right: 0; border-bottom: 1px solid var(--line)}.evaluation-summary > div:last-child { border-bottom: 0}.evaluation-category-grid { grid-template-columns: repeat(2, minmax(0, 1fr))}.evaluation-requirement { grid-template-columns: 1fr}.evaluation-insights > div:last-child { grid-template-columns: 1fr} }
 @media (max-width: 620px) { .evaluation-category-grid { grid-template-columns: 1fr}.evaluation-requirement > div { grid-template-columns: max-content minmax(0, 1fr)}.evaluation-requirement strong { grid-column: 1 / -1} }
 .document-meta { color: var(--muted); font-size: var(--fs-12)}
 .document pre { color: var(--ink); font-size: var(--fs-15)}
@@ -459,7 +460,7 @@ html, body, #root { width: 100%; height: 100%; overflow: hidden}
 }
 :root[data-theme="light"] .challenge-notice strong,
 :root[data-theme="light"] .challenge-type,
-:root[data-theme="light"] .challenge-card-meta strong { font-weight: 800}
+:root[data-theme="light"] .challenge-exercise-meta strong { font-weight: 800}
 .tree-directory-copy { display: grid; min-width: 0; gap: 2px}
 .tree-directory-copy b, .tree-directory-copy em { overflow: hidden; text-overflow: ellipsis; white-space: nowrap}
 .tree-directory-copy b { color: var(--ink); font-size: var(--fs-13); font-style: normal}

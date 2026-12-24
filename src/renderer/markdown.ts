@@ -71,7 +71,7 @@ export function markdownHtml(markdown: string, questionEntries: QuestionEntry[] 
     let text = value
       // "(source: https://…, accessed 2026-10-25)" or "(https://…, accessed …)" → a short link after the text.
       .replace(/(?<!\])\s*\((?:source:\s*)?(https?:\/\/[^\s,)]+)[^)]*\)/gi, (_whole, url: string) => { sources.push(url); return ""; })
-      .replace(/\s*\(source:\s*original_jd\.md\)/gi, () => { sources.push("posting"); return ""; })
+      .replace(/\s*\((?:source:\s*)?original_jd\.md\)/gi, () => { sources.push("posting"); return ""; })
       .replace(STORY_ID_IN_PARENS, (_whole, inner: string) => { ids.push(...inner.split(/\s*[,;]\s*/).map((id) => id.replace(/`/g, ""))); return ""; })
       .replace(EVIDENCE_ID, (id) => { ids.push(id.replace(/`/g, "")); return ""; })
       .replace(/\(\s*[,;]?\s*\)/g, "")

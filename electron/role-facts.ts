@@ -49,7 +49,7 @@ function section(markdown: string, heading: RegExp): string {
 function clean(line: string): string {
   return line
     .replace(/^\s*(?:[-*•]|\d+[.)])\s+/, "")
-    .replace(/\s*\((?:source:[^)]*|https?:[^)]*)\)\s*\.?$/i, "")
+    .replace(/\s*\((?:source:[^)]*|https?:[^)]*|original_?jd\.md)\)\s*\.?$/i, "")
     .replace(/\s*\((?:S\d+|[a-z][a-z0-9-]*(?::[a-z0-9][a-z0-9.+-]*){2,})(?:\s*,\s*[^)]*)?\)/gi, "")
     .replace(/[*_`]/g, "")
     .replace(/([a-z])\.([A-Z])/g, "$1. $2")

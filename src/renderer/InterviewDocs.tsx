@@ -8,7 +8,7 @@ import { EditableLine, useFieldEdits } from "./EditableLine";
 type Fact = Research["roleDecoded"][number];
 
 function FactLine({ fact }: { fact: Fact }) {
-  const source = fact.source && /^https?:\/\//.test(fact.source) ? <a href={fact.source} target="_blank" rel="noreferrer">source</a> : fact.source ?? null;
+  const source = fact.source && /^https?:\/\//.test(fact.source) ? <a href={fact.source} target="_blank" rel="noreferrer">source</a> : fact.source && /^original_jd\.(?:md|txt)$/i.test(fact.source.trim()) ? "posting" : fact.source ?? null;
   return <li>
     <span>{fact.text}</span>
     {(fact.date || source || fact.inferred) && <small className="ivd-meta muted">{[fact.date, fact.inferred ? "inferred" : null].filter(Boolean).join(" · ")}{source && <>{fact.date || fact.inferred ? " · " : ""}{source}</>}</small>}

@@ -8,7 +8,7 @@ function Node({ node }: { node: DataNode }) {
   if (node.kind === "text") return node.label ? <div className="data-field"><dt>{node.label}</dt><dd>{node.text}</dd></div> : <p className="data-text">{node.text}</p>;
   if (node.kind === "list") return <div className="data-field"><dt>{node.label}</dt><dd><ul className="data-list">{node.items.map((item, index) => <li key={index}>{item}</li>)}</ul></dd></div>;
   const body = <dl className="data-group">{node.children.map((child, index) => <Node key={index} node={child} />)}</dl>;
-  if (node.title) return <section className="data-card"><h3>{node.title}</h3>{body}</section>;
+  if (node.title) return <section className="panel data-panel"><h3>{node.title}</h3>{body}</section>;
   return node.label ? <div className="data-field is-group"><dt>{node.label}</dt><dd>{body}</dd></div> : body;
 }
 
