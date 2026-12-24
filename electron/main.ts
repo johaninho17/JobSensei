@@ -96,7 +96,8 @@ function createWindow(): void {
     title: EDITION_INFO[edition].productName,
     width: 1500,
     height: 960,
-    minWidth: 900,
+    // Half of a 1440 laptop screen (U211).
+    minWidth: 720,
     minHeight: 620,
     backgroundColor: "#f4f6f8",
     webPreferences: { preload: join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true },

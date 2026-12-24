@@ -46,6 +46,7 @@ import { DocInline, JobWorkspaceDashboard } from "./JobWorkspace";
 import { INTERVIEWS_VIEW_KEY, InterviewsHome } from "./InterviewsHome";
 import { leaveRequest, OPEN_JOB_REQUEST, readSaved, takeRequest, useScrollMemory, writeSaved, writeSession } from "./ui-state";
 import { useDismiss } from "./menu-dismiss";
+import { AGY_SLIM, GRIP, PAGE_MIN, shellLayout, useWindowWidth } from "./shell-layout";
 import { MockInterviewView } from "./MockInterviewView";
 import { UNNAMED_CLIENT } from "../shared/posting-company";
 import { movedLine, undoApplies, withoutMovesOf } from "./move-toasts";
@@ -58,7 +59,6 @@ const LEFT_PANEL_COLLAPSE_THRESHOLD = 120;
 const LEFT_PANEL_MAX = 560;
 const RIGHT_PANEL_MIN = 300;
 const RIGHT_PANEL_MAX = 900;
-const VIEWER_PANEL_MIN = 320;
 type JobLocation = { kind: "job"; jobId: string; tab: JobWorkspaceTab; roundId?: string };
 type PageLocation = { kind: "overview-home" } | { kind: "jobs-home" } | { kind: "search-home"; focus?: string } | { kind: "interviews-home" } | { kind: "mock-home" } | { kind: "context-home" } | { kind: "setup-home" } | { kind: "pipeline-home" } | { kind: "docs-home" } | { kind: "agy-home" } | { kind: "postings-home" } | { kind: "reports-home" };
 type WorkspaceLocation =
@@ -117,6 +117,12 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [leftPanelWidth, setLeftPanelWidth] = useState(() => storedPanelNumber("sensei-left-panel-width", 236));
   const [rightPanelWidth, setRightPanelWidth] = useState(() => storedPanelNumber("sensei-right-panel-width", 430));
+  const windowWidth = useWindowWidth();
+  /** The sidebar opened over the page, where there is no room beside it (#585). */
+  const [sidebarFloat, setSidebarFloat] = useState(false);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const sidebarButton = useRef<HTMLButtonElement>(null);
+  const wasCovered = useRef(false);
   const [leftPanelOpen, setLeftPanelOpen] = useState(() => storedPanelOpen("sensei-left-panel-state"));
   // The Recruiter Edition starts with the Agy chat hidden (it still runs); the queue and job pages show progress.
   const [rightPanelOpen, setRightPanelOpen] = useState(() => FEATURES.candidates ? readSaved("sensei-right-panel-state") === "open" : storedPanelOpen("sensei-right-panel-state"));
@@ -577,11 +583,11 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
 
   function panelMaximum(side: "left" | "right"): number {
     const oppositeWidth = side === "left"
-      ? (rightPanelOpen ? rightPanelWidth : 0)
-      : (leftPanelOpen ? leftPanelWidth : 0);
+      ? (layout.agy ? rightPanelWidth + GRIP : 0)
+      : (layout.docked ? leftPanelWidth : 0) + GRIP;
     const minimum = side === "left" ? LEFT_PANEL_MIN : RIGHT_PANEL_MIN;
     const hardMaximum = side === "left" ? LEFT_PANEL_MAX : RIGHT_PANEL_MAX;
-    return Math.max(minimum, Math.min(hardMaximum, window.innerWidth - oppositeWidth - VIEWER_PANEL_MIN - 16));
+    return Math.max(minimum, Math.min(hardMaximum, windowWidth - oppositeWidth - PAGE_MIN));
   }
 
   function setPanelWidth(side: "left" | "right", width: number) {
@@ -594,7 +600,8 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   function beginPanelResize(side: "left" | "right", event: ReactPointerEvent<HTMLDivElement>) {
     event.preventDefault();
     const startX = event.clientX;
-    const startWidth = side === "left" ? leftPanelWidth : rightPanelWidth;
+    // From the width on screen: in a narrow window the panel is narrower than the user's own width.
+    const startWidth = side === "left" ? leftPanelWidth : layout.agy;
     const move = (pointerEvent: PointerEvent) => {
       const delta = pointerEvent.clientX - startX;
       if (side === "left" && startWidth + delta <= LEFT_PANEL_COLLAPSE_THRESHOLD) {
@@ -619,7 +626,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     event.preventDefault();
     const direction = event.key === "ArrowRight" ? 1 : -1;
-    const width = side === "left" ? leftPanelWidth : rightPanelWidth;
+    const width = side === "left" ? leftPanelWidth : layout.agy;
     setPanelWidth(side, width + direction * (side === "left" ? 20 : -20));
   }
 
@@ -1097,6 +1104,24 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   // The Recruiter Edition has no first-run steps: a candidate is ready once their resume is in (recruiter plan R8).
   const needsSetup = configured && (FEATURES.candidates ? !resumeReady : !workspace.hasCandidateProfile || !resumeReady || (!onboardingDone && workspace.jobCount === 0));
   const setupView = setupShell({ needsSetup, candidates: FEATURES.candidates, jobCount: workspace.jobCount, signingIn: agySigningIn > 0, panelOpen: rightPanelOpen, onProfile: navigationHistory[navigationIndex]?.kind === "setup-home" });
+  // The sign-in screen keeps its own width beside the directions; only the sidebar steps aside for it.
+  const signInWidth = Math.min(520, windowWidth * 0.44);
+  const layout = shellLayout({ window: windowWidth, sidebarOpen: leftPanelOpen && !setupView.firstRun, sidebarWidth: leftPanelWidth, agyOpen: setupView.panel, agyWidth: setupView.signIn ? signInWidth : rightPanelWidth });
+  const agyCovers = layout.cover && !setupView.signIn;
+  const sidebarFloats = sidebarFloat && !layout.docked && !setupView.firstRun;
+  const sidebarShown = layout.docked || sidebarFloats;
+  /** With room, shows or hides the sidebar and remembers it. Without, opens it over the page and saves nothing. */
+  function toggleSidebar() {
+    if (layout.fits) setLeftPanelOpen((open) => !open);
+    else setSidebarFloat((open) => !open);
+  }
+  useDismiss(sidebarRef, sidebarFloats, () => { if (sidebarRef.current?.contains(document.activeElement)) sidebarButton.current?.focus(); setSidebarFloat(false); }, sidebarButton);
+  useEffect(() => { if (layout.fits) setSidebarFloat(false); }, [layout.fits]);
+  useEffect(() => { if (sidebarFloats) (sidebarRef.current?.querySelector<HTMLElement>('[aria-current="page"]') ?? sidebarRef.current?.querySelector<HTMLElement>(".side-nav button"))?.focus(); }, [sidebarFloats]);
+  // Going to a page while Agy fills the window shows that page. An Agy opened by the same step stays.
+  const shownLocation = navigationHistory[navigationIndex];
+  useEffect(() => { if (wasCovered.current) setRightPanelOpen(false); }, [shownLocation]);
+  useEffect(() => { wasCovered.current = agyCovers; });
   const activeJobIds = contextManifest?.selectedJobIds ?? [];
   const activeJobs = activeJobIds.map((id) => jobs.find((job) => job.id === id)).filter((job): job is JobFolderSummary => Boolean(job));
   const viewedPath = preview?.relativePath ?? selectedPath;
@@ -1171,10 +1196,10 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     })),
     {
       id: "toggle-files",
-      title: leftPanelOpen ? "Collapse navigation" : "Expand navigation",
+      title: sidebarShown ? "Collapse navigation" : "Expand navigation",
       subtitle: "Adjust the integrated workspace navigator",
       keywords: "files navigation context jobs",
-      run: () => setLeftPanelOpen((open) => !open),
+      run: toggleSidebar,
     },
     {
       id: "toggle-terminal",
@@ -1209,8 +1234,8 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   const activeInterviewCount = activeInterviews(jobs).length;
   const activePage = currentLocation.kind === "document" ? currentLocation.returnTo.kind : currentLocation.kind;
   const shellStyle = {
-    "--right-panel-width": setupView.signIn ? "min(520px, 44vw)" : `${setupView.panel ? rightPanelWidth : 0}px`,
-    "--right-resizer-width": setupView.panel && !setupView.signIn ? "7px" : "0px",
+    "--right-panel-width": setupView.signIn ? "min(520px, 44vw)" : `${layout.agy}px`,
+    "--right-resizer-width": layout.agy && !setupView.signIn ? `${GRIP}px` : "0px",
     // The sidebar's width, dragged by its edge and remembered (#12); closing it or a narrow window still wins in CSS.
     "--sidebar-user-w": `${leftPanelWidth}px`,
   } as CSSProperties;
@@ -1219,9 +1244,10 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   const recruiterNotesBlock = FEATURES.candidates ? <RecruiterNotes name={candidateProfile?.identity.fullName ?? null} onSaved={(path) => void checkContextPath(path)} /> : null;
   // Setup is the Profile page's first tab (U78); the Recruiter Edition shows it in its own candidate profile.
   const setupHomeBlock = <SetupHome embedded onToast={showToast} readiness={readiness} profile={candidateProfile} onProfileSaved={(next) => { if (next) setCandidateProfile(next); }} onRefresh={() => void loadReadiness()} onAction={runSetupAction} onReveal={(path) => void selectFile(path)} onAddLinkedin={() => void chooseResume("linkedin").then(() => loadReadiness())} />;
-  return <main className={`shell ${leftPanelOpen && !setupView.firstRun ? "" : "is-sidebar-closed"}`} style={shellStyle}>
-    {leftPanelOpen && !setupView.firstRun && <div className="panel-resizer sidebar-resizer" role="separator" aria-label="Resize sidebar" aria-orientation="vertical" aria-valuemin={LEFT_PANEL_MIN} aria-valuemax={panelMaximum("left")} aria-valuenow={leftPanelWidth} tabIndex={0} onPointerDown={(event) => beginPanelResize("left", event)} onKeyDown={(event) => resizePanelWithKeyboard("left", event)} onDoubleClick={() => setLeftPanelWidth(236)} title="Drag to resize; double-click to reset" />}
-    <nav className="app-sidebar" aria-label="Main" aria-hidden={!leftPanelOpen || setupView.firstRun}>
+  return <main className={`shell${layout.docked ? "" : " is-sidebar-closed"}${sidebarFloats ? " is-sidebar-floating" : ""}${agyCovers ? " is-agy-cover" : ""}${layout.agy && layout.agy < AGY_SLIM ? " is-agy-slim" : ""}`} style={shellStyle}>
+    {layout.docked && <div className="panel-resizer sidebar-resizer" role="separator" aria-label="Resize sidebar" aria-orientation="vertical" aria-valuemin={LEFT_PANEL_MIN} aria-valuemax={panelMaximum("left")} aria-valuenow={leftPanelWidth} tabIndex={0} onPointerDown={(event) => beginPanelResize("left", event)} onKeyDown={(event) => resizePanelWithKeyboard("left", event)} onDoubleClick={() => setLeftPanelWidth(236)} title="Drag to resize; double-click to reset" />}
+    <nav ref={sidebarRef} className="app-sidebar" aria-label="Main" aria-hidden={!sidebarShown} onClick={(event) => { if (sidebarFloats && (event.target as Element).closest("button:not([aria-expanded])")) setSidebarFloat(false); }}
+      onBlur={(event) => { const to = event.relatedTarget; if (sidebarFloats && to && !event.currentTarget.contains(to) && !sidebarButton.current?.contains(to)) setSidebarFloat(false); }}>
       <button className="wordmark" aria-label={`${EDITION.productName}: all jobs`} onClick={showJobsHome}><span className="wordmark-mark" aria-hidden="true">S</span><span className="wordmark-name">Sensei{EDITION.subtitle && <small className="wordmark-edition">{EDITION.subtitle}</small>}</span></button>
       {FEATURES.candidates && candidates && <>
         {/* Recruiter Edition (plan Q1): the recruiter's own pages, then the open candidate's workspace. */}
@@ -1259,8 +1285,8 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       <header className="topbar">
         {/* First setup (U210): only the name and quick settings; the sidebar, history, search and Agy lead nowhere yet. */}
         {setupView.firstRun ? <><span className="wordmark"><span className="wordmark-mark" aria-hidden="true">S</span><span className="wordmark-name">Sensei</span></span><span className="topbar-spacer" /></> : <>
-        {!leftPanelOpen && <button className="topbar-home" aria-label={`${EDITION.productName}: all jobs`} title="All jobs" onClick={showJobsHome}><span className="wordmark-mark" aria-hidden="true">S</span>{EDITION.badge && <span className="edition-badge" title={EDITION.productName}>{EDITION.badge}</span>}</button>}
-        <button className="topbar-icon" aria-label={leftPanelOpen ? "Hide sidebar" : "Show sidebar"} aria-pressed={leftPanelOpen} title={leftPanelOpen ? "Hide sidebar" : "Show sidebar"} onClick={() => setLeftPanelOpen((open) => !open)}><NavIcon name="sidebar" /></button>
+        {!layout.docked && <button className="topbar-home" aria-label={`${EDITION.productName}: all jobs`} title="All jobs" onClick={showJobsHome}><span className="wordmark-mark" aria-hidden="true">S</span>{EDITION.badge && <span className="edition-badge" title={EDITION.productName}>{EDITION.badge}</span>}</button>}
+        <button ref={sidebarButton} className="topbar-icon" aria-label={sidebarShown ? "Hide sidebar" : "Show sidebar"} aria-pressed={sidebarShown} title={sidebarShown ? "Hide sidebar" : "Show sidebar"} onClick={toggleSidebar}><NavIcon name="sidebar" /></button>
         <nav className="history-controls" aria-label="History">
           <button aria-label="Go back" title="Back" disabled={navigationIndex === 0} onClick={() => navigateHistory(-1)}><span aria-hidden="true">‹</span></button>
           <button aria-label="Go forward" title="Forward" disabled={navigationIndex >= navigationHistory.length - 1} onClick={() => navigateHistory(1)}><span aria-hidden="true">›</span></button>
@@ -1357,7 +1383,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
         {error && <p className="error-copy viewer-error">{error}</p>}
       </section>
     </div>
-    <div className={`panel-resizer is-right ${setupView.panel && !setupView.signIn ? "" : "is-collapsed"}`} role="separator" aria-label="Resize terminal panel" aria-orientation="vertical" aria-valuemin={RIGHT_PANEL_MIN} aria-valuemax={panelMaximum("right")} aria-valuenow={rightPanelWidth} tabIndex={rightPanelOpen ? 0 : -1} onPointerDown={(event) => beginPanelResize("right", event)} onKeyDown={(event) => resizePanelWithKeyboard("right", event)} />
+    <div className={`panel-resizer is-right ${layout.agy && !setupView.signIn ? "" : "is-collapsed"}`} role="separator" aria-label="Resize terminal panel" aria-orientation="vertical" aria-valuemin={RIGHT_PANEL_MIN} aria-valuemax={panelMaximum("right")} aria-valuenow={layout.agy} tabIndex={rightPanelOpen ? 0 : -1} onPointerDown={(event) => beginPanelResize("right", event)} onKeyDown={(event) => resizePanelWithKeyboard("right", event)} />
     <ConfirmHost />
     {dropping && workspace.status === "ready" && <div className="drop-anywhere" aria-hidden="true"><span>Drop to add: job postings, career files, recordings</span></div>}
     {addJob && <AddJobPanel key={addJob.key} jobs={jobs} queue={jobQueue} prefill={addJob.prefill} onClose={() => setAddJob(null)} onQueueJob={queueJob}

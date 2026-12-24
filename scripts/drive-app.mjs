@@ -151,7 +151,7 @@ try {
   const settle = (ms = 500) => page.waitForTimeout(ms);
   const width = (px) => app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0].setSize(w, 1000), px);
   await width(1480);
-  const sidebar = async (name) => { await page.locator(".app-sidebar button", { hasText: name }).first().click(); await settle(800); };
+  const sidebar = async (name) => { const show = page.getByRole("button", { name: "Show sidebar" }); if (await show.count()) { await show.click(); await settle(300); } await page.locator(".app-sidebar button", { hasText: name }).first().click(); await settle(800); };
 
   // Mouse steps for the board (#586): real mouse moves, so the browser starts its own drag.
   const lift = async (text) => {
@@ -269,6 +269,16 @@ try {
       if (!opened) throw new Error("the double-click did not open the job");
       const title = (await page.locator(".job-page h1").first().innerText()).trim();
       if (!title.includes(role)) throw new Error(`the double-click was on "${role}" but opened "${title}"`);
+    },
+    // The shell's parts and anything that makes the page scroll sideways (#585).
+    widths: async () => {
+      console.log(`  ${await page.evaluate(() => {
+        const px = (selector) => { const el = document.querySelector(selector); const box = el?.getBoundingClientRect(); return el && box.width && getComputedStyle(el).visibility !== "hidden" ? Math.round(box.width) : 0; };
+        const view = document.querySelector(".viewer-panel");
+        const head = document.querySelector(".terminal-header");
+        const tabs = [...document.querySelectorAll(".workspace-tabs > *")].map((el) => Math.round(el.getBoundingClientRect().top));
+        return `window ${window.innerWidth} | sidebar ${px(".app-sidebar")} | page ${px(".viewer-panel")} | Agy ${px(".terminal-panel")} | sideways ${view ? view.scrollWidth - view.clientWidth : 0} | Agy header ${head ? Math.round(head.getBoundingClientRect().height) : 0} high, over by ${head ? head.scrollWidth - head.clientWidth : 0} | tab rows ${new Set(tabs).size}`;
+      })}`);
     },
     focused: async () => { console.log(`  focus: ${await page.evaluate(() => { const el = document.activeElement; return el ? `${el.tagName.toLowerCase()} "${el.getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 80) ?? ""}"` : "none"; })}`); },
     // Text drawn wider than its card (#586).

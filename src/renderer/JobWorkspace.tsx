@@ -17,6 +17,7 @@ import { postingReading } from "../shared/posting-reading";
 import { InterviewView, RoundLine } from "./InterviewView";
 import { findingWords } from "../shared/check-wording";
 import { RECORDED_LABELS, dayWords, interviewSteps, interviewsOpen, openingStep, stepWhen } from "../shared/interview-progress";
+import { useNarrowPage } from "./shell-layout";
 import { SubTabPanel, SubTabs } from "./SubTabs";
 import { DropArea } from "./DropArea";
 import { readSession, useUiState, writeSession } from "./ui-state";
@@ -53,6 +54,8 @@ function TrackerPanel({ job, onUpdate }: { job: JobFolderSummary; onUpdate: (upd
 }
 
 export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, status, applicationLoading, overview: loadedOverview, interviewLoading: overviewLoading, jobTree, jobActions, onStatus, onSelect, activeTab, activeRoundId, onNavigate, onInsertPrompt, onUpdateTracker, onJobChanged, onJobRenamed }: { evaluationRequest?: { jobId: string; at: number } | null; onOpenJobs?: () => void; job: JobFolderSummary; status: ApplicationStatus | null; applicationLoading: boolean; overview: InterviewOverview | null; interviewLoading: boolean; jobTree: FileTreeNode[]; jobActions: JobAction[]; onStatus: (status: ApplicationStatus) => void; onSelect: (path: string, anchor?: string) => void; activeTab: JobWorkspaceTab; activeRoundId?: string; onNavigate: (jobId: string, tab: JobWorkspaceTab, roundId?: string) => void; onInsertPrompt: (action: Pick<JobAction, "prompt" | "label">) => void; onUpdateTracker: (update: JobTrackerUpdate) => Promise<void>; onJobChanged: (job: JobFolderSummary) => void; onJobRenamed?: (oldId: string, job: JobFolderSummary) => void }) {
+  const pageRef = useRef<HTMLElement>(null);
+  const narrowPage = useNarrowPage(pageRef);
   const [editingDetails, setEditingDetails] = useState(false);
   const [renameError, setRenameError] = useState<string | null>(null);
   const trackerStatus = effectiveStatus(job);
@@ -142,12 +145,13 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     ...(job.hasApplicationMaterials || allIssues.length || evaluation ? [{ id: "checks", label: "Checks and fit", count: allIssues.length || null, tab: "application" as const, view: "checks" as const, more: "What the last check found, and how well you fit" }] : []),
     ...(jobDescription ? [{ id: "posting", label: "Posting", tab: "application" as const, view: "posting" as const, more: "The job posting as it was saved" }] : []),
     ...(FEATURES.interviews ? [{ id: "interview", label: "Interview", count: rounds.length || null, tab: "interview" as const }] : []),
-    { id: "files", label: "Files", count: files.length, tab: "files" },
+    // A narrow page keeps its tabs on one row (U211).
+    { id: "files", label: "Files", count: files.length, tab: "files", ...(narrowPage ? { more: "Everything saved for this job" } : {}) },
   ];
   const isActive = (item: JobTabItem) => item.tab === activeTab && (item.tab !== "application" || item.view === view);
   const anyActive = tabItems.some(isActive);
   const documents: Array<[string, FileTreeNode | undefined]> = [["Job description", jobDescription], ["Evaluation", evaluation], ["Resume", resumeMarkdown], ["Cover letter", coverLetterMarkdown]];
-  return <section className="job-page">
+  return <section className="job-page" ref={pageRef}>
     <header className="job-head">
       <div className="job-head-text">
         {/* Breadcrumb, title, and the one primary action on the title's line (#225; Attune reference). */}
