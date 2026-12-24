@@ -8,6 +8,8 @@ import {
   type SearchResult,
   type SearchResultKind,
 } from "../src/shared/schemas";
+import { jobCompany } from "../src/shared/job-company";
+import { readJobOverrides } from "./job-overrides";
 import { assertInsideWorkspace, logicalPath } from "./workspace";
 
 const SEARCH_ROOTS = ["context", "resumes", "cover-letters", "debrief", "jobs"];
@@ -113,8 +115,10 @@ async function buildIndex(workspacePath: string): Promise<SearchDocument[]> {
     const jobs = await readdir(root, { withFileTypes: true }).catch(() => []);
     for (const entry of jobs.filter((item) => item.isDirectory() && !item.name.startsWith(".")).sort((a, b) => a.name.localeCompare(b.name))) {
       const jobRoot = assertInsideWorkspace(workspacePath, join(root, entry.name));
-      const metadata = await jobMetadata(jobRoot);
-      const title = metadata.company ?? entry.name.replaceAll(/[_-]+/g, " ");
+      // The company and title the job shows: the user's corrections over what was read (#628).
+      const [read, edited] = await Promise.all([jobMetadata(jobRoot), readJobOverrides(jobRoot).catch(() => null)]);
+      const metadata = { company: edited?.company ?? read.company, title: edited?.title ?? read.title };
+      const title = jobCompany({ ...metadata, name: entry.name });
       const subtitle = metadata.title;
       documents.push({
         id: `job:${entry.name}`,
