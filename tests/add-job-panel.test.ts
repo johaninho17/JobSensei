@@ -124,6 +124,7 @@ describe("Save job without Agy", () => {
   });
 
   it("says where the job went and never says Agy starts while the queue is paused", () => {
+    expect(addedToast(1, 0, "queued", true, [], true)).toBe("Job saved to Jobs. Agy starts once you sign in.");
     expect(addedToast(1, 0, "saved", false)).toBe("Job saved to Jobs. Not sent to Agy.");
     expect(addedToast(2, 0, "queued", false)).toBe("2 jobs saved to Jobs and waiting for Agy. The queue is paused; start it from Jobs.");
     expect(addedToast(1, 0, "queued", true)).toBe("Job saved to Jobs and waiting for Agy. Agy starts as soon as it is free.");
@@ -157,7 +158,7 @@ describe("Queue from Add job", () => {
     const box = home.slice(home.indexOf("function JobQueueBox"));
     const form = box.slice(box.indexOf("{open && <form"), box.indexOf("</form>}"));
     expect(form).not.toContain("autoRun");
-    expect(box).toContain('{queue.autoRun ? "Queue running" : "Queue paused"}');
+    expect(box).toContain('{!queue.autoRun ? "Queue paused" : waitsForAgy ? "Queue waiting" : "Queue running"}');
     expect(box).toContain('{queue.autoRun ? "Pause the queue"');
   });
 

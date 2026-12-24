@@ -13,14 +13,12 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | # | Issue | Features | Blocked |
 |---|---|---|---|
 | #515 | Cover-letter grounding warnings on every model (34 of 41 bench issues) | FEAT-003 |  |
-| #551 | Every page on shared templates, from the approved mocks | FEAT-009 |  |
 
 ## P2
 
 | # | Issue | Features | Blocked |
 |---|---|---|---|
 | #559 | Fewer Agy conversations without spending more quota | FEAT-006 |  |
-| #563 | Job Search, Interviews, round, Profile and Overview content from the approved mocks | FEAT-009 |  |
 | #567 | Settings hold preferences only; the five early voice knobs are removed | FEAT-008 |  |
 | #572 | Agy's drafting rules contradict each other | FEAT-003 | yes |
 | #594 | No place to write how an interview went beside the interview | FEAT-002, FEAT-005 | yes |
@@ -29,8 +27,6 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 
 | # | Issue | Features | Blocked |
 |---|---|---|---|
-| #562 | Agy page as a chat with run cards | FEAT-012 |  |
 | #626 | Put an interview round in your calendar with a file, no sign-in | FEAT-005 |  |
-| #628 | A match with no company is saved with its job title as the company | FEAT-013 |  |
 
-11 open, 0 of them for later.
+7 open, 0 of them for later.

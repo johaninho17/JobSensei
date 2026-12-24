@@ -21,7 +21,7 @@ describe("job card status dot (U79)", () => {
 describe("Profile page (U78)", () => {
   it("Setup and Career context are one page: Setup is its first tab, one sidebar item", async () => {
     const [app, context] = await Promise.all(["src/renderer/App.tsx", "src/renderer/SetupAndContext.tsx"].map((path) => readFile(path, "utf8")));
-    expect(app).toContain('currentLocation.kind === "context-home" || currentLocation.kind === "setup-home" ? <ContextHome key={currentLocation.kind}');
+    expect(app).toContain('currentLocation.kind === "context-home" || currentLocation.kind === "setup-home" ? <ContextHome key={`${currentLocation.kind}:${profileVisit}`}');
     expect(app).toContain("setup={setupHomeBlock}");
     expect(app).toContain("const setupHomeBlock = <SetupHome embedded ");
     expect(context).toContain('...(setup ? [{ id: "setup" as const, label: "Setup" }] : [])');

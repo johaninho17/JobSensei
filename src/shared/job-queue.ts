@@ -100,7 +100,7 @@ export function withoutJob(queue: JobQueue, jobId: string): JobQueue {
 export type QueuePlace = { state: "waiting" | "running" | "stopped"; text: string; /** What the link to the queue says. */ link: string };
 
 /** What a job's page says while the job is in the line, or null when it is not (#595). */
-export function queuePlace(queue: JobQueue, jobId: string): QueuePlace | null {
+export function queuePlace(queue: JobQueue, jobId: string, /** Agy is not signed in, so nothing starts yet. */ needsSignIn = false): QueuePlace | null {
   const item = queueItemFor(queue, jobId);
   if (!item) return null;
   if (item.status === "running") return { state: "running", text: "Agy is drafting this job", link: "See the queue" };
@@ -108,6 +108,7 @@ export function queuePlace(queue: JobQueue, jobId: string): QueuePlace | null {
   const stopped = stoppedItem(queue);
   if (stopped) return { state: "waiting", text: `Waiting: ${stopped.label ?? stopped.url ?? "another job"} stopped the queue.`, link: "Try it again or remove it" };
   if (!queue.autoRun && !item.manual) return { state: "waiting", text: "Waiting: the queue is paused.", link: "Start the queue" };
+  if (needsSignIn) return { state: "waiting", text: "Waiting for you to sign in to Agy.", link: "See the queue" };
   const ahead = queue.items.slice(0, queue.items.indexOf(item)).filter((candidate) => candidate.status === "queued" || candidate.status === "running").length;
   return { state: "waiting", text: ahead ? `Waiting for Agy, ${ahead} ahead` : "Waiting for Agy", link: "See the queue" };
 }

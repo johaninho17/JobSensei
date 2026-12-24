@@ -238,6 +238,8 @@ describe("a job waits in the line once, and says what holds it up (#595)", () =>
     expect(queuePlace(queue, "northstar-analyst")?.state).toBe("stopped");
     expect(queuePlace(queue, "elsewhere")).toBeNull();
     expect(queuePlace({ autoRun: false, items: [{ ...waiting("job-bbbb", "brightway-lead"), manual: false }] }, "brightway-lead")?.text).toBe("Waiting: the queue is paused.");
+    // Not signed in: that is what it waits for, not the jobs ahead of it.
+    expect(queuePlace({ autoRun: true, items: [waiting("job-bbbb", "brightway-lead")] }, "brightway-lead", true)?.text).toBe("Waiting for you to sign in to Agy.");
   });
 
   it("pausing holds jobs sent by hand too, and one sent by hand after that still goes", () => {
