@@ -152,7 +152,7 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
   const shownMocks = fixed ? mocks.filter((mock) => mock.session.jobId === fixed.jobId && (!fixed.roundId || mock.session.roundId === fixed.roundId)) : mocks;
   const body = <>
     {!fixed && tab === "general" && phase === "setup" ? <div className="mock-general">
-      <GetBetterView />
+      <GetBetterView onTryMock={() => setTab("practice")} />
     </div> : <>
     {prepOpen && jobId && !general && roundId && <MockPrepPanel jobId={jobId} roundId={roundId} onClose={() => setPrepOpen(false)} />}
     {phase === "setup" || phase === "saving" ? <section className="panel mock-setup" aria-label="Start a mock interview">

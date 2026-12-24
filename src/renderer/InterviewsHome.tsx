@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ContentNotice } from "./ContentNotice";
 import { SHORT_RECORDING_WORDS, isRecordingPath, type RecordingKind } from "../shared/recordings";
 import { RecordingStatus, useDebriefReviews } from "./DebriefReview";
-import { GetBetterView } from "./GetBetter";
+import { GetBetterView, useTrendInputs } from "./GetBetter";
 import { type RecordingInfo, type InterviewOverview, type JobFolderSummary } from "../shared/schemas";
 import { effectiveStatus } from "../shared/tracker";
 import { STAGE_LABELS, type Learnings } from "../shared/learnings";
@@ -15,7 +15,7 @@ import { activeInterviews, dayWords, interviewIsPast, interviewJobs, interviewSt
 import { TrackerPill, displayJobName, messageOf, plural } from "./app-shared";
 import { AppPage, ViewSwitch } from "./Templates";
 import type { MockReview } from "../shared/mock-review";
-import { reviewTrend, type TrendInput } from "../shared/review-trend";
+import { reviewTrend } from "../shared/review-trend";
 import { DropArea } from "./DropArea";
 
 /** The Interviews page subtab, kept for the session; other pages write it to open a subtab. */
@@ -93,11 +93,12 @@ export function InterviewsHome({ allJobs, onSendPrompt, onOpen, onOpenFile, onOp
   return <AppPage className="interviews-home" title="Interviews" tip="One row per interview process: its next round, your mock scores, and the next thing to do."
     views={<ViewSwitch<InterviewsView> label="Interviews" value={view} onChange={setView}
       views={[{ id: "active", label: "Current", count: current }, { id: "past", label: "Past", count: rows.length - current }, { id: "better", label: "Get better" }, { id: "learned", label: "Recordings" }]} />}>
-    <ContentNotice onOpenFindings={onOpenMock} />
+    {/* Get better asks about the findings itself, so the line would say them twice (U208). */}
+    {view !== "better" && <ContentNotice onOpenFindings={onOpenMock} />}
     <div className="interviews-body">
       {view === "active" && renderRows(rows.filter((row) => isCurrent(row.job)))}
       {view === "past" && renderRows(rows.filter((row) => !isCurrent(row.job)))}
-      {view === "better" && <GetBetterView />}
+      {view === "better" && <GetBetterView onTryMock={onOpenMock} onAddRecording={() => setView("learned")} />}
       {view === "learned" && <div className="learned">
         <YourContent jobs={allJobs} onOpenFile={onOpenFile} />
       </div>}
@@ -113,21 +114,7 @@ const signed = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : "±"}
  * average structure, specifics, and relevance; with four or more, how the latest three compare with the ones before.
  */
 function ScoreTrend() {
-  const [inputs, setInputs] = useState<TrendInput[] | null>(null);
-  useEffect(() => {
-    const load = () => void Promise.all([
-      FEATURES.mockInterview ? Promise.all([window.sensei.mock.list(), window.sensei.mock.reviews()]) : Promise.resolve(null),
-      FEATURES.contentRefresh ? window.sensei.content.debriefReviews() : Promise.resolve({} as Awaited<ReturnType<typeof window.sensei.content.debriefReviews>>),
-    ]).then(([mock, real]) => {
-      const mocks: TrendInput[] = mock ? mock[0].flatMap((entry) => { const review = mock[1][entry.file]?.review; return review ? [{ reviewedAt: review.reviewedAt, source: "mock" as const, label: `${entry.session.company ?? "Mock"} · ${entry.session.roundLabel}`, answers: review.answers, verdict: review.overall.verdict }] : []; }) : [];
-      const reals: TrendInput[] = Object.entries(real).flatMap(([path, entry]) => entry.review ? [{ reviewedAt: entry.review.reviewedAt, source: "real" as const, label: (path.split("/").pop() ?? path).replace(/\.[^.]+$/, ""), answers: entry.review.answers, verdict: entry.review.overall?.verdict ?? null }] : []);
-      setInputs([...mocks, ...reals]);
-    }).catch(() => setInputs([]));
-    load();
-    const offMock = FEATURES.mockInterview ? window.sensei.mock.onChanged(load) : () => undefined;
-    const offReal = FEATURES.contentRefresh ? window.sensei.content.onDebriefReviewsChanged(load) : () => undefined;
-    return () => { offMock(); offReal(); };
-  }, []);
+  const inputs = useTrendInputs();
   const { rows, change } = useMemo(() => reviewTrend(inputs ?? []), [inputs]);
   if (!rows.length) return null;
   return <Section id="learn-scores" title="How your answers score" count={rows.length} defaultOpen={true}>

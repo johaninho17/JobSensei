@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { reviewTrend } from "../src/shared/review-trend";
+import { improvement, reviewTrend } from "../src/shared/review-trend";
 
 const temps: string[] = [];
 afterEach(async () => { await Promise.all(temps.splice(0).map((dir) => rm(dir, { recursive: true, force: true }))); });
@@ -25,5 +25,20 @@ describe("how answers score over time", () => {
     const at = (day: number) => `2026-11-${String(day).padStart(2, "0")}T10:00:00Z`;
     const { change } = reviewTrend([1, 2, 3, 4, 5].map((day) => ({ reviewedAt: at(day), source: "mock" as const, label: `m${day}`, answers: [scored(day < 3 ? 2 : 4, 3, 3)], verdict: null })));
     expect(change).toEqual({ structure: 2, specifics: 0, relevance: 0, recent: 3, earlier: 2 });
+  });
+});
+
+describe("the one line on improving (U208)", () => {
+  const rows = (scores: number[], answers = 3) => reviewTrend(scores.map((score, index) => ({ reviewedAt: `2026-11-${String(index + 10)}T10:00:00Z`, source: "mock" as const, label: `m${index}`, answers: Array.from({ length: answers }, () => scored(score, score, score)), verdict: null }))).rows;
+  it("compares the last three with up to three before them, from four interviews on", () => {
+    expect(improvement(rows([1, 2, 2, 2, 3, 3, 3]))).toEqual({ recent: 3, average: 3, earlier: 3, change: 1 });
+    expect(improvement(rows([4, 3, 3, 3]))).toEqual({ recent: 3, average: 3, earlier: 1, change: -1 });
+  });
+  it("gives only the last score while there are fewer than four, and nothing without one", () => {
+    expect(improvement(rows([2, 4]))).toEqual({ recent: 2, average: 4, earlier: 0, change: 0 });
+    expect(improvement([])).toBeNull();
+  });
+  it("leaves out a mock stopped after a minute", () => {
+    expect(improvement([...rows([3, 3, 3, 3]), ...rows([1, 1], 1)])).toMatchObject({ average: 3, change: 0 });
   });
 });

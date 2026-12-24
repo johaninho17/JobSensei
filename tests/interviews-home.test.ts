@@ -8,7 +8,7 @@ describe("Interviews home", () => {
     expect(home).toContain('label: "Current"');
     expect(home).toContain('label: "Get better"');
     expect(home).toContain('label: "Recordings"');
-    expect(home).toContain("<GetBetterView />");
+    expect(home).toContain("<GetBetterView ");
     // No role memory or interview voice files: Get better replaced them.
     expect(home).not.toMatch(/interview_voice|interview-memory|Role memory/);
     expect(home).not.toMatch(/label: "Learnings"/);
@@ -31,7 +31,16 @@ describe("Interviews home", () => {
   it("says what fills Get better: a recording Agy reads or a mock it reviews (#590)", () => {
     const better = readFileSync("src/renderer/GetBetter.tsx", "utf8");
     expect(better).not.toContain("first recorded interview");
-    expect(better).toMatch(/doc-inline-empty">Fills in after Agy reads an interview you add in Recordings or reviews a mock\./);
+    // Both ways to fill it are buttons (U208).
+    expect(better).toMatch(/onClick=\{onTryMock\}>Try a mock interview/);
+    expect(better).toMatch(/onClick=\{onAddRecording\}>Add a recording/);
+    expect(home).toContain('onAddRecording={() => setView("learned")}');
+  });
+  it("Get better asks about each fact once, above the list, and folds all but the first three (U208)", () => {
+    const better = readFileSync("src/renderer/GetBetter.tsx", "utf8");
+    expect(better).toContain("const FIRST = 3;");
+    expect(better.indexOf("<FactsToApprove />")).toBeLessThan(better.indexOf('className="better-first"'));
+    expect(home).toContain('{view !== "better" && <ContentNotice');
   });
   it("tells the interview window when files change, and it reads its rounds again (#587)", () => {
     const main = readFileSync("electron/main.ts", "utf8");
