@@ -27,7 +27,9 @@ describe("story codes with their titles", () => {
 
   it("only changes what is shown: the page draws titles, the saved list is read as is", () => {
     const page = readFileSync("src/renderer/GetBetter.tsx", "utf8");
-    expect(page).toContain("withStoryTitles(item.better, titles)");
+    expect(page).toContain("withStoryTitles(withoutCodeLists(item.how), titles)");
+    // A headline drops the code instead: the title would make it longer than the advice (U208).
+    expect(page).toContain("{withoutCodes(item.better)}");
     expect(readFileSync("electron/get-better-read.ts", "utf8")).not.toContain("withStoryTitles");
   });
 });

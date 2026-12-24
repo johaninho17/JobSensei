@@ -24,3 +24,17 @@ export function reviewTrend(inputs: TrendInput[]): { rows: TrendRow[]; change: T
   const delta = (dimension: (typeof DIMENSIONS)[number]) => round1(mean(recent.map((row) => row[dimension])) - mean(earlier.map((row) => row[dimension])));
   return { rows, change: { structure: delta("structure"), specifics: delta("specifics"), relevance: delta("relevance"), recent: recent.length, earlier: earlier.length } };
 }
+
+/** Reviews with fewer scored answers (a mock stopped after a minute) say nothing about improving. */
+export const TREND_MIN_ANSWERS = 3;
+export type Improvement = { recent: number; average: number; /** Interviews it is compared with; 0 when there are too few to compare. */ earlier: number; change: number };
+
+/** Get better's one line (U208): the last three interviews against up to three before them, from four interviews on. */
+export function improvement(rows: TrendRow[]): Improvement | null {
+  const scored = rows.filter((row) => row.answers >= TREND_MIN_ANSWERS);
+  if (!scored.length) return null;
+  if (scored.length < 4) return { recent: scored.length, average: scored.at(-1)!.score, earlier: 0, change: 0 };
+  const average = round1(mean(scored.slice(-3).map((row) => row.score)));
+  const before = scored.slice(-6, -3);
+  return { recent: 3, average, earlier: before.length, change: round1(average - round1(mean(before.map((row) => row.score)))) };
+}

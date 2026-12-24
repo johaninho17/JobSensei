@@ -1317,10 +1317,32 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .mock-evidence p, .mock-answers p { margin: 0 0 var(--space-1); }
 .mock-answers span { font-weight: 600; }
 /* Get better (U204): each item is what to do better, how, and the moment that shows it. */
-.get-better-list { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
-.get-better-item { padding-bottom: var(--space-3); border-bottom: 1px solid var(--line); font-size: var(--fs-13); }
-.get-better-item p { margin: var(--space-1) 0 0; }
-.get-better-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); }
+/* Get better (U208): the first three stand out, every other item is one line. */
+.better-score { margin: 0 0 var(--space-3); font-size: var(--fs-15); }
+.better-score .is-up { color: var(--leaf); }
+.better-score .is-down { color: var(--risk); }
+.better-work h2 { margin: 0; color: var(--muted); font: 600 var(--fs-13) var(--font-ui); }
+.better-work p { margin: var(--space-1) 0 0; font-size: var(--fs-13); }
+.better-first { display: grid; gap: var(--space-4); margin: var(--space-1) 0 0; padding: 0 0 0 1.4em; }
+.better-first > li::marker { color: var(--muted); font-size: var(--fs-18); font-weight: 600; }
+.better-work .better-first h3 { margin: 0; color: var(--ink); font: 600 var(--fs-18)/1.35 var(--font-ui); }
+.better-group { margin-top: var(--space-4); }
+.better-group > h2 { margin-bottom: var(--space-1); }
+.better-row { padding: var(--space-2) 0; border-top: 1px solid var(--line); }
+.better-row > summary { cursor: pointer; }
+.better-row > p { padding-left: var(--space-4); }
+.better-facts > p { margin: 0; }
+.better-facts ul { display: grid; margin: 0; padding: 0; list-style: none; }
+.better-facts li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--line); }
+.better-facts small { display: block; font-size: var(--fs-12); }
+.better-side { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; font-size: var(--fs-13); }
+.better-side li + li { padding-top: var(--space-2); border-top: 1px solid var(--line); }
+.better-side small { display: block; font-size: var(--fs-12); }
+.better-more > summary { cursor: pointer; color: var(--accent); font-size: var(--fs-13); }
+.better-more > ul { margin-top: var(--space-2); }
+.better-empty { display: grid; gap: var(--space-3); }
+.better-empty h2 { margin: 0; }
+.better-empty > div { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .update-line { margin: 0 0 var(--space-2); }
 .mock-evidence-actions { display: flex; gap: var(--space-2); align-items: center; margin-top: var(--space-1); }
 /* Mock interview (#263): live caption while speaking, the prep side panel, and Delete. */
