@@ -23,6 +23,22 @@ export const readinessItemSchema = z.object({
 });
 export type ReadinessItem = z.infer<typeof readinessItemSchema>;
 
+/** A section the user can type during setup when the resume has none; the file itself is not changed. */
+export type TypedSection = "skills" | "education";
+
+/** What the app read from the base resume, for the user to check (first setup). */
+export const resumeReadSchema = z.object({
+  name: z.string(),
+  jobs: z.array(z.object({ title: z.string(), detail: z.string().nullable() })),
+  skills: z.string(),
+  education: z.string(),
+  /** Said beside the jobs when one of them may hide another; null when every job reads clearly. */
+  note: z.string().nullable().default(null),
+  /** The one section the resume lacks and the user can type; null when nothing is missing. */
+  missing: z.enum(["skills", "education"]).nullable(),
+});
+export type ResumeRead = z.infer<typeof resumeReadSchema>;
+
 export const readinessSchema = z.object({
   items: z.array(readinessItemSchema),
   /** True when every required item is done: the app may send jobs to Agy. */
@@ -31,8 +47,42 @@ export const readinessSchema = z.object({
   blocker: z.string().nullable(),
   done: z.number().int().nonnegative(),
   total: z.number().int().nonnegative(),
+  /** What was read from the base resume, also when one section is missing; null when nothing could be read. */
+  resume: resumeReadSchema.nullable().default(null),
+  /** False when Agy's program isn't on this computer (as opposed to not signed in yet). */
+  agyInstalled: z.boolean().default(true),
 });
 export type Readiness = z.infer<typeof readinessSchema>;
 
 /** The words used everywhere a base resume can't be read (Get Started, Setup, the snapshot that Agy sees). Both editions read PDFs (#356). */
 export const RESUME_FORMAT_HELP = "JobSensei reads a base resume from a Word (.docx), Markdown (.md), or PDF file. A PDF must have selectable text (not a scan); check what JobSensei read after adding it.";
+
+/**
+ * Why a base resume can't be used yet (#579): only the first thing that is wrong, with the heading to add or the file
+ * to choose. One owner for Setup, first setup, the job queue, and the snapshot Agy sees.
+ */
+export const RESUME_PROBLEM = {
+  jobs: "JobSensei found no jobs on this resume. Put the heading Work Experience above the jobs, save the file, and choose it again.",
+  header: "This resume needs a name and a contact line, such as an email or phone, above its first heading. Add them, save the file, and choose it again.",
+  skills: "This resume has no Skills section. Add the heading Skills with the skills under it, save the file, and choose it again.",
+  education: "This resume has no Education section. Add the heading Education with a school or course under it, save the file, and choose it again.",
+  scan: "This PDF is a picture, so JobSensei can't read it. Choose the Word file, or save it as a PDF again from Word.",
+} as const;
+/** Not every job can be told apart on every resume; this says so instead of leaving one out without a word. */
+export const resumeJobsNote = (heading: string): string => `A job or its bullets may be missing. The lines under “${heading}” don't read as a bulleted list. If something is missing here, make them a bulleted list in Word, save the file, and choose it again.`;
+
+export type ResumeProblemCode = keyof typeof RESUME_PROBLEM;
+
+// First setup's own calls (#576). Declared here, beside the types they use, and merged into the window's API.
+declare module "./schemas" {
+  interface SenseiApi {
+    firstSetup: {
+      /** Copies a dropped resume into resumes/ and makes it the base resume. */
+      useResumeFile(path: string): Promise<import("./schemas").Settings>;
+      /** Saves a section the resume doesn't have; the file is not changed. */
+      saveResumeSection(section: TypedSection, text: string): Promise<void>;
+      /** Opens the page of the newest JobSensei download. */
+      downloadApp(): Promise<void>;
+    };
+  }
+}

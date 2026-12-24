@@ -15,6 +15,8 @@ npm run build && npm run drive -- --out <scratch-dir> "<step>" "<step>" ...
 
 The app runs on a scratch copy of `examples/demo-workspace` (fictional), never on `data/`. With `JOBSENSEI_EDITION=recruiter` (on both `build` and `drive`), the scratch copy is a recruiter root whose one candidate is the demo workspace. The run first prints the folder the app opened; if that folder is outside the scratch dir, it stops and exits 1. Steps run in order; each prints what it read. The run ends with any console errors and exits 1 when a step fails or the page logged an error.
 
+First setup: `HOME=<scratch-home> npm run drive -- --out <dir> --empty "<step>" …` starts on an empty workspace. Put a fake `agy` in `<scratch-home>/.local/bin`, or none to see a computer without Agy; the real one is never found.
+
 The app runs hidden (`scripts/quiet-window.cjs`), so a run never covers the user's screen; screenshots still work. Give any script of your own that starts Electron the same `-r` argument.
 
 | Step | Does |
@@ -32,6 +34,8 @@ The app runs hidden (`scripts/quiet-window.cjs`), so a run never covers the user
 | `open-menus` | list the open menus and popovers |
 | `wait <ms>` | wait for slow work (making a PDF) |
 | `put <workspace-path> <file>` | copy a fictional fixture into the scratch workspace (before the step that reads it) |
+| `remove <workspace-path>` | delete a scratch workspace file, e.g. the base resume, to see the app without it |
+| `drop <file>` / `pick <file>` | drop a file on the drop area / answer the next file pickers with it |
 | `clear-jobs` | remove every job from the scratch workspace (then `put jobs <folder>` for a fictional set) |
 | `drag <card text> -> <status>` | a real mouse drag of a board card; `lift <card text>` holds it, `release` lets go |
 | `double-click-row <n> <percent> [down]` | double-click a list row that far across (and down, 50 if left out); fails unless that row's job opens |

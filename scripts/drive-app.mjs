@@ -3,7 +3,9 @@
 // JOBSENSEI_EDITION=recruiter the scratch folder is a recruiter root whose one candidate is the demo workspace (#546).
 // Prints what each step read, then any console errors; exits 1 when a step fails, the page logged an error, or the app
 // opened a folder outside the scratch dir.
-// Usage: npm run build && npm run drive -- [--out <dir>] "<step>" "<step>" ...
+// Usage: npm run build && npm run drive -- [--out <dir>] [--empty] "<step>" "<step>" ...
+// --empty starts on an empty workspace, as on a first launch (#576). Set HOME to a scratch folder: its .local/bin/agy is a
+// fake Agy, or leave it out to see a computer without Agy. The app then looks nowhere else, so the real one never opens.
 // Steps:
 //   width <px>              window width (height 1000)
 //   page <name>             a sidebar page: Overview, Jobs, Job Search, Interviews, Profile, Agy, Docs
@@ -19,6 +21,9 @@
 //   wait <ms>               wait, e.g. for a PDF to be made ("wait 4000")
 //   click-at <x> <y>        click a point in the window (an empty spot, to close menus)
 //   open-menus              list the menus and popovers that are open
+//   remove <path>           delete a file of the scratch workspace, e.g. the base resume (then rescan or reopen the page)
+//   drop <file>             drop a file on the page's drop area, as from Finder
+//   pick <file>             the next file pickers answer with this file; run it before the click that opens one
 //   put <path> <file>       copy a fictional fixture file (or folder) into the scratch workspace at <path>
 //   clear-jobs              remove every job from the scratch workspace
 //   drag <card text> -> <status>  drag a board card with the mouse to a column (or Rejected, Withdrawn), e.g. "drag Nurse -> Applied"
@@ -29,7 +34,7 @@
 //   agy <open|closed>       the Agy panel
 //   shot <name>             screenshot to <out>/<name>.png
 import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { tmpdir, userInfo } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { _electron } from "playwright-core";
@@ -37,6 +42,8 @@ import { _electron } from "playwright-core";
 const args = process.argv.slice(2);
 let out = resolve("drive-output");
 if (args[0] === "--out") { out = resolve(args[1]); args.splice(0, 2); }
+const empty = args[0] === "--empty";
+if (empty) args.shift();
 if (!args.length) { console.error("Give steps, e.g. npm run drive -- \"page Jobs\" \"open-job 1\" \"tab Posting\" \"read\""); process.exit(2); }
 
 const root = process.cwd();
@@ -48,12 +55,20 @@ const demo = join(root, "examples", "demo-workspace");
 const { EDITION_MARKER, parseEdition } = require(join(root, "dist-electron", "src", "shared", "edition.js"));
 const edition = parseEdition(process.env.JOBSENSEI_EDITION);
 if (edition === "recruiter") await seedRecruiterRoot(workspace);
+else if (empty) await mkdir(workspace, { recursive: true });
 else await cp(demo, workspace, { recursive: true });
+const env = { ...process.env, SENSEI_WORKSPACE: workspace, SENSEI_USER_DATA: userData };
+if (empty) {
+  const home = process.env.HOME ?? "";
+  const real = userInfo().homedir;
+  if (!home || resolve(home) === resolve(real) || resolve(home).startsWith(`${resolve(real)}/`)) { console.error("--empty needs HOME set to a scratch folder outside your own, so the real Agy never opens."); process.exit(2); }
+  env.PATH = [join(home, ".local", "bin"), "/usr/bin", "/bin", "/usr/sbin", "/sbin"].join(":");
+}
 await mkdir(out, { recursive: true });
 const app = await _electron.launch({
   executablePath: require("electron"),
   args: ["-r", join(root, "scripts", "quiet-window.cjs"), join(root, "dist-electron", "electron", "main.js")],
-  env: { ...process.env, SENSEI_WORKSPACE: workspace, SENSEI_USER_DATA: userData },
+  env,
 });
 // The main process says why it refused a folder; keep its output to report that when the run stops.
 const mainLog = [];
@@ -113,8 +128,10 @@ try {
     page: sidebar,
     "add-posting": async (file) => {
       const text = await readFile(resolve(file), "utf8");
-      await sidebar("Jobs");
-      await page.getByRole("button", { name: "Add job", exact: true }).click(); await settle(300);
+      const firstJob = page.locator(".first-setup").getByRole("button", { name: "Add a job" });
+      if (await firstJob.count()) await firstJob.click();
+      else { await sidebar("Jobs"); await page.getByRole("button", { name: "Add job", exact: true }).click(); }
+      await settle(300);
       await page.getByRole("tab", { name: "Paste" }).click();
       await page.locator("#add-job-input").fill(text);
       await page.getByRole("button", { name: "Read posting" }).click(); await settle(1500);
@@ -164,6 +181,21 @@ try {
       await cp(resolve(source), target, { recursive: true });
       console.log(`  put ${dest}`);
     },
+    remove: async (path) => {
+      const target = resolve(workspace, path);
+      if (!target.startsWith(`${workspace}/`)) throw new Error("remove deletes only inside the scratch workspace");
+      await rm(target);
+      console.log(`  removed ${path}`);
+    },
+    drop: async (file) => {
+      const box = await page.locator(".drop-area").first().boundingBox();
+      if (!box) throw new Error("no drop area on this page");
+      const session = await page.context().newCDPSession(page);
+      const data = { items: [], files: [resolve(file)], dragOperationsMask: 1 };
+      for (const type of ["dragEnter", "dragOver", "drop"]) await session.send("Input.dispatchDragEvent", { type, x: box.x + box.width / 2, y: box.y + box.height / 2, data });
+      await settle(1500);
+    },
+    pick: async (file) => { await app.evaluate(({ dialog }, path) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] }); }, resolve(file)); },
     "clear-jobs": async () => { await rm(join(workspace, "jobs"), { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); await mkdir(join(workspace, "jobs")); await settle(1500); },
     lift,
     release: async () => { await page.mouse.up(); await settle(300); },
