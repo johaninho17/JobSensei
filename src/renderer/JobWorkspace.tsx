@@ -15,6 +15,7 @@ import { DRAFT_ACTION_ID, type JobAction } from "./job-actions";
 import { markdownHtml } from "./markdown";
 import { postingReading } from "../shared/posting-reading";
 import { InterviewView, RoundLine } from "./InterviewView";
+import { findingWords } from "../shared/check-wording";
 import { RECORDED_LABELS, dayWords, interviewSteps, interviewsOpen, openingStep, stepWhen } from "../shared/interview-progress";
 import { SubTabPanel, SubTabs } from "./SubTabs";
 import { DropArea } from "./DropArea";
@@ -994,13 +995,13 @@ const issueWhere = (artifact: string) => /resume/i.test(artifact) ? "Resume" : /
 
 /**
  * The last check's findings, grouped by kind (U137, #299): each group is one line with where it is and how many;
- * open it for the affected lines, one per row, with the fix only where something must change. Codes are in the
+ * open it for the affected lines, one per row, with what is wrong and what to do (`findingWords`, #581). Codes are in the
  * tooltip for builders.
  */
 /** One reason, said once: the same message with the line-specific names taken out is one reason. */
 function reasons(items: ApplicationValidationReport["issues"]): Map<string, ApplicationValidationReport["issues"]> {
   const out = new Map<string, ApplicationValidationReport["issues"]>();
-  for (const item of items) out.set(item.message, [...(out.get(item.message) ?? []), item]);
+  for (const item of items) { const { what } = findingWords(item); out.set(what, [...(out.get(what) ?? []), item]); }
   return out;
 }
 const plainLine = (text: string) => text.replace(/\*\*|__|`/g, "").replace(/\s+/g, " ").trim();
@@ -1018,6 +1019,8 @@ const matchedSkills = (issues: ApplicationValidationReport["issues"]) => issues.
 /** A passed check's line. A skill that rests on Agy's reading alone is named first, so nobody sends it unseen (#574). */
 export function validatedCopy(issues: ApplicationValidationReport["issues"]): string {
   const count = matchedSkills(issues).length;
+  // The same count as the header and the findings below (#581).
+  if (issues.length > count) return `Checked, with ${checkCountLabel(0, issues.length)} before you send it${count ? `, first the ${plural(count, "skill")} Agy matched in other words` : ""}.`;
   return count ? `Checked. Before you send it, look at the ${plural(count, "skill")} Agy matched in other words, below.` : "Checked and ready to send.";
 }
 
@@ -1050,7 +1053,7 @@ function CheckGroups({ issues }: { issues: ApplicationValidationReport["issues"]
         <ul>{[...reasons(items).entries()].map(([message, lines]) => <li key={message}>
           <span className="check-reason">{message}</span>
           {lines.some((line) => line.explanation?.sentence) && <ul className="check-lines">{lines.filter((line) => line.explanation?.sentence).map((line, index) => { const text = plainLine(line.explanation!.sentence!); return <li key={index} title={text}>{text}</li>; })}</ul>}
-          {lines.some((line) => line.severity === "error") && <small>{lines.find((line) => line.severity === "error")!.repairHint}</small>}
+          <small>{findingWords(lines.find((line) => line.severity === "error") ?? lines[0]!).todo}</small>
         </li>)}</ul>
       </details>;
     })}
