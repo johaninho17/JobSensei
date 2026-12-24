@@ -481,7 +481,6 @@
 .subtabs-panel:focus-visible { outline: none; }
 
 /* Interview round: flat sections (heading + hairline), a question rail, research with an index. */
-.iv-prep { max-width: var(--measure); }
 .iv-keystrip { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; counter-reset: key; }
 .iv-keystrip li { counter-increment: key; padding: var(--space-3); border-left: 3px solid var(--brass); background: var(--brass-tint); font-size: var(--fs-13); line-height: 1.45; }
 .iv-keystrip li::before { content: counter(key); display: block; margin-bottom: 2px; color: var(--brass); font: 700 var(--fs-12) var(--font-ui); }
@@ -687,7 +686,6 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 .jobs-table tr.is-selected td { background: var(--hover); }
 
 .setup-banner.is-blocking { border-color: var(--brass); }
-.setup-home { max-width: var(--form-max); }
 .setup-list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
 .setup-row { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: var(--space-3); align-items: start; padding: var(--space-3) 0; border-bottom: 1px solid var(--line); }
 .setup-state { justify-self: start; padding: 2px var(--space-2); border-radius: 999px; font-size: var(--fs-12); color: var(--muted); background: var(--sunken); }
@@ -720,7 +718,7 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 .setup-field input, .setup-field textarea { width: 100%; }
 
 .recording-list { display: grid; margin: 0; padding: 0; list-style: none; }
-.recording-list li { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto auto; gap: var(--space-3); align-items: center; padding: var(--space-2) 0; border-bottom: 1px solid var(--line); font-size: var(--fs-13); }
+.recording-list li { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; gap: 2px var(--space-3); align-items: center; padding: var(--space-2) 0; border-bottom: 1px solid var(--line); font-size: var(--fs-13); }
 .recording-list li small { display: block; color: var(--muted); }
 .tune-areas { display: grid; gap: var(--space-4); }
 .tune-list { display: grid; margin: var(--space-3) 0 0; padding: 0; list-style: none; }
@@ -1305,8 +1303,10 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .mock-turn { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); background: var(--raised); font-size: var(--fs-15); }
 .mock-turn span { display: block; font-size: var(--fs-12); font-weight: 650; color: var(--muted); }
 .mock-turn.is-candidate { background: var(--brass-tint); }
-.mock-history ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2); }
-.mock-history li { display: flex; gap: var(--space-3); align-items: baseline; flex-wrap: wrap; }
+.mock-history ul { margin: 0; padding: 0; list-style: none; display: grid; }
+.mock-history li { display: flex; gap: 2px var(--space-3); align-items: baseline; flex-wrap: wrap; padding: var(--space-2) 0; border-bottom: 1px solid var(--line); }
+.mock-history li:last-child { padding-bottom: 0; border-bottom: 0; }
+.mock-history li > .mock-review { margin-top: 2px; }
 .mock-review { flex-basis: 100%; margin-top: var(--space-2); font-size: var(--fs-13); }
 .mock-review summary { cursor: pointer; font-weight: 600; }
 .mock-review h3 { margin: var(--space-3) 0 var(--space-1); font-size: var(--fs-13); }
@@ -1368,22 +1368,27 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .iv-files-menu summary { list-style: none; cursor: pointer; }
 .iv-files-menu summary::-webkit-details-marker { display: none; }
 .iv-files-menu .menu { position: absolute; right: 0; z-index: 5; margin-top: var(--space-1); }
-.iv-debrief { display: grid; gap: var(--space-3); max-width: var(--form-max); }
+.iv-debrief { display: grid; gap: var(--space-3); }
 .iv-debrief textarea { width: 100%; }
 .mock-embedded { display: block; }
 /* Interviews home (#270): one card per interview process, its next round, mock scores, and one next action. */
 .process-row.is-closed { opacity: 0.75; }
-.process-main { flex: 1; display: grid; grid-template-columns: minmax(180px, 1.4fr) minmax(140px, 1fr) auto auto; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border: 0; background: none; text-align: left; cursor: pointer; color: inherit; font: inherit; }
+.process-main { flex: 1; display: grid; grid-template-columns: minmax(160px, 1.4fr) minmax(140px, 1fr) 104px 84px; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border: 0; background: none; text-align: left; cursor: pointer; color: inherit; font: inherit; }
 .process-title, .process-round { display: grid; }
 .process-title span, .process-round span { color: var(--muted); font-size: var(--fs-13); }
-.process-mock { display: flex; gap: var(--space-2); align-items: center; font-size: var(--fs-12); }
-.process-action { flex: none; }
+/* Every row is its own grid, so the columns after the names have set widths; otherwise a score in one row moves them. */
+.process-main .interview-row-steps { justify-content: flex-start; }
+.process-mock .mock-score { font-size: var(--fs-12); white-space: nowrap; }
+.process-side { flex: none; width: 172px; }
+.process-side .process-action { justify-content: center; width: 100%; text-align: center; }
 /* A narrow main column (Agy panel open on a small window): the job and its round stack, the action wraps under them, so no name or button is cut off (U207). */
 @container app-page (max-width: 700px) {
   .process-list .process-row { flex-wrap: wrap; padding-block: var(--space-2) var(--space-3); }
   .process-main { flex-basis: 100%; grid-template-columns: minmax(0, 1fr) auto; }
   .process-main .process-round { grid-column: 1; }
-  .process-action { margin-left: auto; }
+  .process-main .interview-row-steps:empty, .process-main .process-mock:empty { display: none; }
+  .process-main .process-mock { grid-area: 1 / 2; }
+  .process-side { width: auto; margin-left: auto; }
 }
 .learned { display: grid; gap: var(--space-5); }
 .job-debriefs ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-1); }
@@ -1395,6 +1400,7 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 
 /* Real debrief reviews (U134, #288): under the recording's row and on the job's Debrief tab, in the mock review view. */
 .recording-list li .recording-review { grid-column: 2 / -1; }
+.recording-list li .mock-review { margin-top: 2px; }
 .job-debrief-name { display: flex; align-items: center; gap: var(--space-2); }
 .debrief-review-state { font-size: var(--fs-13); }
 .debrief-review > p { margin: 0 0 var(--space-1); font-size: var(--fs-13); }
@@ -1472,7 +1478,7 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 
 /* Prep and research drawn from data (#307, U140): Bento panels and rows, no document sheet. */
 .ivd { display: grid; gap: var(--space-3); }
-.iv-prep > .ivd-panel { margin-top: var(--space-3); }
+.ivd > section { margin: 0; }
 .ivd-list { display: grid; gap: var(--space-2); margin: 0; padding-left: var(--space-4); font-size: var(--fs-13); line-height: 1.45; }
 .ivd-list li > span { display: block; }
 .ivd-meta { display: block; font-size: var(--fs-12); }
@@ -1567,7 +1573,7 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 
 /* Overview page (#490). */
 .ov-page { display: grid; gap: var(--card-gap); }
-.ov-needs { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); padding: var(--space-2) var(--space-3); border-left: 3px solid var(--brass); border-radius: var(--radius-m); background: var(--raised); font-size: var(--fs-13); }
+.ov-needs { margin-bottom: var(--space-3); display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); padding: var(--space-2) var(--space-3); border-left: 3px solid var(--brass); border-radius: var(--radius-m); background: var(--raised); font-size: var(--fs-13); }
 .ov-chart { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-2); align-items: end; }
 .ov-chart-col { display: grid; gap: var(--space-1); justify-items: center; }
 .ov-chart-bars { display: flex; align-items: flex-end; gap: 3px; height: 120px; width: 100%; justify-content: center; }
@@ -1579,12 +1585,11 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .ov-chart-label { font-size: var(--fs-12); color: var(--muted); }
 .ov-legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); margin: 0; color: var(--muted); font-size: var(--fs-12); }
 .ov-dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
-.ov-agy { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-5); }
+.ov-agy { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--space-5); }
 .ov-quota { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; font-size: var(--fs-13); }
 .ov-quota li { display: grid; grid-template-columns: minmax(0, 1fr) 90px auto; align-items: center; gap: var(--space-2); }
 .ov-meter { height: 6px; border-radius: 3px; background: var(--sunken); overflow: hidden; }
 .ov-meter > span { display: block; height: 100%; background: var(--accent); }
-@container app-page (max-width: 640px) { .ov-agy { grid-template-columns: 1fr; } }
 
 /* The posting drawn from its reading (#501). */
 .posting-section h3 { margin: var(--space-5) 0 var(--space-2); font-size: var(--fs-15); }
@@ -1614,6 +1619,9 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .add-job-read button { justify-self: start; }
 /* One drop area (#532): wherever files are added, a dashed area says they can be dropped and offers the file picker. */
 .drop-area { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px dashed var(--line-strong); border-radius: var(--radius-m); background: var(--raised); }
+/* Inside a panel the panel is the frame, so only the drop line itself is dashed. */
+.panel > .drop-area { padding: 0; border: 0; background: none; }
+.panel > .drop-area > .drop-area-line { padding: var(--space-3); border: 1px dashed var(--line-strong); border-radius: var(--radius-m); }
 .drop-area.is-over { border-color: var(--accent); background: var(--hover); }
 .drop-area-line { display: grid; justify-items: center; gap: var(--space-1); padding: var(--space-4) var(--space-3); color: var(--muted); text-align: center; }
 .drop-area > * + .drop-area-line { padding-top: var(--space-3); border-top: 1px solid var(--line); }
@@ -1891,28 +1899,36 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .round-date-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .round-date-form input { min-height: 32px; padding: 0 var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-s); color: var(--ink); background: var(--raised); font: inherit; }
 .round-date-form .inline-error { flex-basis: 100%; margin: 0; }
-.qa { display: grid; grid-template-columns: 280px minmax(0, 1fr); align-items: start; gap: var(--space-6); }
+/* The same panels and type as Prep and Research beside it: the list in one, the question in the other. */
+.qa { display: grid; grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); align-items: start; gap: var(--space-3); }
 .qa > * { min-width: 0; }
-.qa-side { position: sticky; top: var(--space-2); display: grid; gap: var(--space-2); }
+.qa-side, .qa-answer { margin: 0; }
+.qa-side { position: sticky; top: var(--space-2); }
 .qa-tools { display: flex; align-items: center; gap: var(--space-3); }
 .qa-tools .iv-search { flex: 1; }
-.qa-list { display: grid; max-height: calc(100vh - 220px); padding: 3px; overflow: auto; }
-.qa-list p { margin: 0; padding: var(--space-2) 10px var(--space-1); font-weight: 600; font-size: var(--fs-13); }
-.qa-list button { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); width: 100%; padding: 6px 10px; border: 0; border-radius: var(--radius-s); color: var(--muted); background: none; font: var(--fs-14)/1.4 var(--font-ui); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
-.qa-list button:hover, .qa-list button[aria-current] { color: var(--ink); background: var(--hover); }
+.qa-list { display: grid; max-height: calc(100vh - 220px); margin: 0 calc(-1 * var(--space-2)); padding: 3px; overflow: auto; }
+.qa-list p { margin: 0; padding: var(--space-2) 10px var(--space-1); color: var(--muted); font-weight: 600; font-size: var(--fs-13); }
+.qa-list button { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); width: 100%; padding: 6px 10px; border: 0; border-radius: var(--radius-s); color: var(--ink); background: none; font: var(--fs-13)/1.4 var(--font-ui); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.qa-list button:hover, .qa-list button[aria-current] { background: var(--hover); }
 .qa-list button[aria-current] { font-weight: 600; }
 .qa-list button:focus-visible { outline: none; box-shadow: var(--focus); }
 .qa-list .mock-score { flex: none; }
-.qa-answer { overflow-wrap: anywhere; }
-.qa-answer h2 { max-width: 40ch; margin: 0; font-size: var(--fs-22); line-height: 1.3; }
+.qa-answer { container: qa-answer / inline-size; }
+.qa-answer h2 { margin: 0; font-size: var(--fs-18); line-height: 1.35; }
 .qa-kind { margin: 0 0 var(--space-1); color: var(--muted); font-size: var(--fs-13); font-weight: 600; }
 .qa-step { display: none; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); }
 .qa-actions { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin-top: var(--space-5); font-size: var(--fs-13); }
-.answer-say { display: grid; gap: var(--space-2); max-width: var(--measure); margin: var(--space-4) 0 var(--space-5); padding-left: 1.1em; font-size: var(--fs-18); line-height: 1.45; }
+.answer-say { display: grid; gap: var(--space-2); max-width: var(--measure); margin: var(--space-3) 0 var(--space-4); padding-left: 1.1em; font-size: var(--fs-15); line-height: 1.45; }
 .answer-say li::marker { color: var(--muted); }
-.answer-land { max-width: var(--measure); margin: 0 0 var(--space-5); padding-left: var(--space-3); border-left: 3px solid var(--accent); font-size: var(--fs-18); font-weight: 600; }
+.answer-land { max-width: var(--measure); margin: 0 0 var(--space-4); padding-left: var(--space-3); border-left: 3px solid var(--accent); font-size: var(--fs-15); font-weight: 600; }
 .answer-details { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: var(--space-2) var(--space-3); max-width: var(--measure); margin: 0; padding-top: var(--space-4); border-top: 1px solid var(--line); }
-h2 + .answer-details { margin-top: var(--space-4); }
+/* Wide enough for both: the details stand beside what to say, so the right side isn't empty. */
+@container qa-answer (min-width: 720px) {
+  .answer { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-5); }
+  .answer-main:only-child, .answer-details:only-child { grid-column: 1 / -1; }
+  .answer-main + .answer-details { grid-template-columns: minmax(0, 1fr); gap: 2px; align-content: start; margin-top: var(--space-3); padding: 0 0 0 var(--space-5); border-top: 0; border-left: 1px solid var(--line); }
+  .answer-main + .answer-details dd + dt { margin-top: var(--space-3); }
+}
 .answer-details dt { color: var(--muted); }
 .answer-details dd { margin: 0; }
 .answer-details .is-careful { color: var(--risk); }

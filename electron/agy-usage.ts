@@ -88,13 +88,14 @@ export async function recordUsage(workspace: string, row: UsageRow): Promise<voi
   await appendFile(file, `${JSON.stringify(row)}\n`, "utf8");
 }
 
-export type TaskUsage = { task: AgyTask; runs: number; failed: number; fallbacks: number; totalTokens: number; seconds: number; lastModel: string | null; lastAt: string | null };
+export type TaskUsage = { task: AgyTask; runs: number; failed: number; fallbacks: number; totalTokens: number; /** The middle run. A run left open while the computer slept counts a day, which would ruin an average. */ typicalSeconds: number | null; lastModel: string | null; lastAt: string | null };
 
-/** Runs, tokens, seconds, fallbacks, and the last model per task over the last `days` days. */
+/** Runs, tokens, usual time, fallbacks, and the last model per task over the last `days` days. */
 export async function usageSummary(workspace: string, days = 7, now = Date.now()): Promise<TaskUsage[]> {
   const text = await readFile(join(workspace, USAGE_LOG), "utf8").catch(() => "");
   const since = now - days * 86_400_000;
-  const byTask = new Map<AgyTask, TaskUsage>(AGY_TASKS.map((task) => [task, { task, runs: 0, failed: 0, fallbacks: 0, totalTokens: 0, seconds: 0, lastModel: null, lastAt: null }]));
+  const byTask = new Map<AgyTask, TaskUsage>(AGY_TASKS.map((task) => [task, { task, runs: 0, failed: 0, fallbacks: 0, totalTokens: 0, typicalSeconds: null, lastModel: null, lastAt: null }]));
+  const times = new Map<AgyTask, number[]>();
   for (const line of text.split("\n")) {
     let row: UsageRow;
     try { row = JSON.parse(line) as UsageRow; } catch { continue; }
@@ -104,9 +105,10 @@ export async function usageSummary(workspace: string, days = 7, now = Date.now()
     if (row.status !== "ok") entry.failed += 1;
     if (row.source === "fallback" || row.source === "agy-default") entry.fallbacks += 1;
     entry.totalTokens += row.totalTokens ?? 0;
-    entry.seconds += row.seconds ?? 0;
+    if (row.seconds !== null && row.seconds !== undefined) times.set(row.task, [...times.get(row.task) ?? [], row.seconds]);
     if (!entry.lastAt || row.at >= entry.lastAt) { entry.lastAt = row.at; entry.lastModel = row.model; }
   }
+  for (const [task, seconds] of times) byTask.get(task)!.typicalSeconds = seconds.sort((a, b) => a - b)[Math.floor((seconds.length - 1) / 2)]!;
   return [...byTask.values()];
 }
 

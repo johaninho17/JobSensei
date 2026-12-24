@@ -418,3 +418,20 @@ describe("the stale notice names what changed (U207)", () => {
     expect(staleCopy([])).toBe("Your career files changed after this draft was written. Draft it again to use them.");
   });
 });
+
+describe("pages keep one edge and one column line (#563)", () => {
+  const read = () => readFile("src/renderer/layout.css", "utf8");
+  it("gives every tab of an interview round the full width and the same panels", async () => {
+    const css = await read();
+    expect(css).not.toMatch(/\.iv-prep \{[^}]*max-width/);
+    expect(css).not.toMatch(/\.iv-debrief \{[^}]*max-width/);
+    const view = await readFile("src/renderer/InterviewView.tsx", "utf8");
+    expect(view).toContain('<div className="qa-side panel">');
+    expect(view).toContain('<article className="qa-answer panel">');
+  });
+  it("sets the width of the columns after the names, so a score in one row never moves them", async () => {
+    expect((await read()).match(/^\.process-main \{[^}]*\}/m)?.[0]).toMatch(/minmax\(160px, 1\.4fr\) minmax\(140px, 1fr\) 104px 84px;/);
+    // The score cell is drawn in every row, empty or not.
+    expect(await readFile("src/renderer/InterviewsHome.tsx", "utf8")).toContain('<span className="process-mock">{latest !== undefined');
+  });
+});

@@ -315,7 +315,7 @@ export function InterviewView({ job, overview: loaded, loading, initialRoundId, 
         : planned ? <p className="iv-empty">{onInsertPrompt ? "Not prepared yet. Agy writes the questions, your talking points and what to land on." : "Not prepared yet."}</p>
         : !cards.length ? <div className="iv-empty-state"><h3>No question bank for this round</h3><p>{round.artifactPaths.questionBank ? "The question bank has no question headings this view can read." : "Ask Agy to prepare this round to get questions, talking points, and what to land on."}</p>{round.artifactPaths.questionBank && <button className="btn-quiet" onClick={() => onOpenFile(round.artifactPaths.questionBank!)}>Open question bank</button>}</div>
         : <div className="qa">
-          <div className="qa-side">
+          <div className="qa-side panel">
             <div className="qa-tools">
               <label className="iv-search"><span className="sr-only">Search this round</span><input ref={searchRef} type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search this round  /" /></label>
               {[...scores.values()].some(Boolean) && <button className="btn-link" aria-pressed={weakFirst} onClick={() => setWeakFirst(!weakFirst)}>{weakFirst ? "Bank order" : "Weak first"}</button>}
@@ -326,7 +326,7 @@ export function InterviewView({ job, overview: loaded, loading, initialRoundId, 
               </div>)}
             </nav>
           </div>
-          {card ? <article className="qa-answer">
+          {card ? <article className="qa-answer panel">
             <div className="qa-step">
               <button className="btn-quiet" aria-label="Previous question" disabled={place === 0} onClick={() => setQuestionId(visible[place - 1]!.id)}>‹</button>
               <span className="tabular">{place + 1} of {visible.length}</span>
@@ -366,11 +366,14 @@ function ProofText({ value, stories }: { value: string; stories: Record<string, 
 function CardFields({ card, stories, live = false }: { card: InterviewCard; stories: Record<string, string>; live?: boolean }) {
   const [followQuestion, followCue] = (card.followUp ?? "").split(/\s*→\s*/);
   const details = Boolean(card.example || card.followUp || card.careful || card.why || card.gap || (card.notes && !live));
+  const main = Boolean(card.cues.length || card.approach.length || card.closest || card.ramp || card.landOn);
   return <div className="answer">
+    {main && <div className="answer-main">
     {card.cues.length > 0 && <ul className="answer-say" aria-label="Say">{card.cues.map((cue) => <li key={cue}>{cue}</li>)}</ul>}
     {card.approach.length > 0 && <ol className="answer-say" aria-label="Your approach">{card.approach.map((step) => <li key={step}>{step}</li>)}</ol>}
     {(card.closest || card.ramp) && <ul className="answer-say" aria-label="Say">{card.closest && <li><ProofText value={card.closest} stories={stories} /></li>}{card.ramp && <li>{card.ramp}</li>}</ul>}
     {card.landOn && <p className="answer-land"><span className="sr-only">Land on: </span>{card.landOn}</p>}
+    </div>}
     {details && <dl className="answer-details">
       {card.gap && <><dt>Requirement</dt><dd>{card.gap}</dd></>}
       {card.example && <><dt>Proof</dt><dd><ProofText value={card.example} stories={stories} /></dd></>}

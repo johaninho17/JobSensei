@@ -96,6 +96,15 @@ echo '{"status":"SUCCESS","conversation_id":"c-1","response":"{}","duration_seco
     expect(summary.find((row) => row.task === "ratings")).toMatchObject({ runs: 1, totalTokens: 125, lastModel: TASK_DEFAULTS.ratings.model });
   });
 
+  it("gives the usual time of a task, not an average one run left open overnight ruins", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "sensei-usage-"));
+    await mkdir(join(dir, ".sensei"), { recursive: true });
+    const at = new Date().toISOString();
+    await writeFile(join(dir, ".sensei", "usage.jsonl"), [82, 85734].map((seconds) => JSON.stringify({ at, task: "interviewPrep", model: null, source: "default", status: "ok", seconds, totalTokens: null })).join("\n"));
+    expect((await usageSummary(dir)).find((row) => row.task === "interviewPrep")).toMatchObject({ runs: 2, typicalSeconds: 82 });
+    expect((await usageSummary(dir)).find((row) => row.task === "answers")).toMatchObject({ runs: 0, typicalSeconds: null });
+  });
+
   it("moves a task whose model isn't on the account to its fallback", async () => {
     if (process.platform === "win32") return;
     const { dir, fake, calls } = await fakeAgy();

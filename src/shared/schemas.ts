@@ -1842,7 +1842,7 @@ export type LayoutPlan = { version: 1 | 2; moves: LayoutMove[]; conflicts: strin
 /** What the Agy page shows about models and usage (#110; built in electron/agy-usage.ts). */
 export type AgyUsageView = {
   limits: import("./agy-models").QuotaLimit[];
-  tasks: Array<{ task: import("./agy-models").AgyTask; runs: number; failed: number; fallbacks: number; totalTokens: number; seconds: number; lastModel: string | null; lastAt: string | null }>;
+  tasks: Array<{ task: import("./agy-models").AgyTask; runs: number; failed: number; fallbacks: number; totalTokens: number; typicalSeconds: number | null; lastModel: string | null; lastAt: string | null }>;
   picks: Record<import("./agy-models").AgyTask, import("./agy-models").ModelPick>;
   readAt: string;
 };

@@ -56,12 +56,14 @@ const require = createRequire(import.meta.url);
 const scratch = await realpath(await mkdtemp(join(tmpdir(), "sensei-drive-")));
 const workspace = join(scratch, "workspace");
 const userData = join(scratch, "user-data");
-const demo = join(root, "examples", "demo-workspace");
+// DRIVE_WORKSPACE copies another workspace instead, so a page is seen with full data. The original is only read; keep the pictures private.
+const demo = process.env.DRIVE_WORKSPACE ? resolve(process.env.DRIVE_WORKSPACE) : join(root, "examples", "demo-workspace");
 const { EDITION_MARKER, parseEdition } = require(join(root, "dist-electron", "src", "shared", "edition.js"));
 const edition = parseEdition(process.env.JOBSENSEI_EDITION);
 if (edition === "recruiter") await seedRecruiterRoot(workspace);
 else if (empty) await mkdir(workspace, { recursive: true });
 else await cp(demo, workspace, { recursive: true });
+if (process.env.DRIVE_WORKSPACE) await noSchedule(join(workspace, ".sensei", "job-search", "settings.json"));
 const env = { ...process.env, SENSEI_WORKSPACE: workspace, SENSEI_USER_DATA: userData };
 // A HOME outside the user's own folder is the caller's scratch HOME; otherwise the run makes one with a stub Agy.
 const real = await realpath(userInfo().homedir);
@@ -107,6 +109,12 @@ app.process().stderr?.on("data", (chunk) => mainLog.push(String(chunk)));
 
 // Asked again inside the app, which also looks in its own resources folder.
 await onlyStubAgy(await app.evaluate((_electron, path) => process.mainModule.require(path).resolveAgyExecutable(), terminalModule)).catch(async (error) => { await app.close(); throw error; });
+
+/** A copy of a real workspace keeps its search schedule off, so a run never searches or leaves a schedule behind. */
+async function noSchedule(path) {
+  const settings = await readFile(path, "utf8").then(JSON.parse, () => null);
+  if (settings?.schedule) await writeFile(path, JSON.stringify({ ...settings, schedule: { ...settings.schedule, enabled: false } }, null, 2));
+}
 
 async function within(what, ms, work) {
   let timer;
@@ -196,7 +204,7 @@ try {
       await page.locator(".tab-more-item").filter({ has: page.locator("strong", { hasText: new RegExp(`^${name}`) }) }).first().click(); await settle(800);
     },
     // A button, link, tab, or a row of an open menu (view switch groups use menuitemradio, #551).
-    click: async (name) => { await page.getByRole("button", { name }).or(page.getByRole("link", { name })).or(page.getByRole("tab", { name })).or(page.getByRole("menuitem", { name })).or(page.getByRole("menuitemradio", { name })).or(page.getByRole("checkbox", { name })).first().click(); await settle(); },
+    click: async (label) => { const exact = label.startsWith("="); const name = exact ? new RegExp(`^${label.slice(1).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`) : label; await page.getByRole("button", { name }).or(page.getByRole("link", { name })).or(page.getByRole("tab", { name })).or(page.getByRole("menuitem", { name })).or(page.getByRole("menuitemradio", { name })).or(page.getByRole("checkbox", { name })).first().click(); await settle(); },
     fill: async (text) => { const words = text.split(" "); const file = words.pop(); await page.getByLabel(words.join(" ")).first().fill(await readFile(resolve(file), "utf8")); await settle(300); },
     read: async (selector) => { const text = await page.locator(selector || "main, .app-main, body").first().innerText(); console.log(text.replace(/\n{3,}/g, "\n\n").slice(0, 3000).replace(/^/gm, "  | ")); },
     // Menus (#531): open a <details> menu by its summary's label or text, press a key, click a point, list what is open.

@@ -62,9 +62,9 @@ export function OverviewView({ jobs, onOpenJobs, onOpenInterviews }: { jobs: Job
 
     {usage && <Panel title="Agy">
       <div className="ov-agy">
-        <ul className="ov-quota">{usage.limits.map((limit) => <li key={`${limit.pool}-${limit.window}`}><span>{poolLabel(limit.pool)}, {limit.window === "weekly" ? "this week" : "5 hours"}</span><span className="ov-meter" aria-hidden="true"><span style={{ width: `${Math.max(0, Math.min(100, limit.remaining))}%` }} /></span><span className="tabular">{limit.remaining}% left</span></li>)}</ul>
-        {tasks.length > 0 && <table className="learn-table"><thead><tr><th>Task</th><th>Runs</th><th>Average time</th></tr></thead>
-          <tbody>{tasks.map((task) => <tr key={task.task}><td>{TASK_DEFAULTS[task.task].label}</td><td className="tabular">{task.runs}{task.failed ? ` · ${task.failed} failed` : ""}</td><td className="tabular">{task.runs ? formatElapsed(task.seconds / task.runs) : "—"}</td></tr>)}</tbody>
+        {usage.limits.length > 0 && <ul className="ov-quota">{usage.limits.map((limit) => <li key={`${limit.pool}-${limit.window}`}><span>{poolLabel(limit.pool)}, {limit.window === "weekly" ? "this week" : "5 hours"}</span><span className="ov-meter" aria-hidden="true"><span style={{ width: `${Math.max(0, Math.min(100, limit.remaining))}%` }} /></span><span className="tabular">{limit.remaining}% left</span></li>)}</ul>}
+        {tasks.length > 0 && <table className="learn-table"><thead><tr><th>Task</th><th>Runs</th><th>Usual time</th></tr></thead>
+          <tbody>{tasks.map((task) => <tr key={task.task}><td>{TASK_DEFAULTS[task.task].label}</td><td className="tabular">{task.runs}{task.failed ? ` · ${task.failed} failed` : ""}</td><td className="tabular">{task.typicalSeconds === null ? "—" : formatElapsed(task.typicalSeconds)}</td></tr>)}</tbody>
         </table>}
       </div>
     </Panel>}
