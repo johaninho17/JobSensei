@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { confirmDiscard } from "./confirm";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { askConfirm, confirmDiscard } from "./confirm";
 import { createPortal } from "react-dom";
 import { DEFAULT_PDF_TEXT_SIZE, type PdfFreshness, type ChallengeExercise, type ChallengePractice, type FilePreview, type PdfTextSize } from "../shared/schemas";
 // pdfjs-dist ships the browser runtime without declarations for this subpath.
@@ -14,6 +14,11 @@ import { formatBytes, messageOf, toast, useAnnounce } from "./app-shared";
 import { useUiState } from "./ui-state";
 import { dataViewOf } from "../shared/data-view";
 import { DataDocument } from "./DataDocument";
+import type { LineNote } from "../shared/line-notes";
+import { markLines } from "./line-marks";
+
+/** The check's reasons for a job's resume or letter, and what Keep and Use my base line do (U208). */
+export type DocumentNotes = { notes: LineNote[]; onFraming: (text: string, choice: "keep" | "revert") => void; /** Go to the first line that must be fixed once it is drawn; then onShown clears it. */ showFix?: boolean; onShown?: () => void };
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
@@ -41,7 +46,7 @@ export function usePdfFreshness(jobId: string | null): PdfFreshness[] {
   return items;
 }
 
-export function DocumentView({ preview, isBaseResume, focusAnchor, onExported, onDirtyChange, onSaved, exportHere = true }: { preview: FilePreview; isBaseResume: boolean; focusAnchor?: string; /** False on the job page, where the PDFs menu owns export (U89). */ exportHere?: boolean; onExported: () => void; onDirtyChange: (dirty: boolean) => void; onSaved: (preview: FilePreview) => Promise<void> }) {
+export function DocumentView({ preview, isBaseResume, focusAnchor, onExported, onDirtyChange, onSaved, exportHere = true, lineNotes }: { preview: FilePreview; lineNotes?: DocumentNotes; isBaseResume: boolean; focusAnchor?: string; /** False on the job page, where the main button makes the PDFs (U208). */ exportHere?: boolean; onExported: () => void; onDirtyChange: (dirty: boolean) => void; onSaved: (preview: FilePreview) => Promise<void> }) {
   if (!preview.canPreview) return <div className="unsupported-state"><div className="file-badge">{preview.fileType.toUpperCase()}</div><h2>Preview unavailable</h2><p>{preview.message}</p><div className="file-meta"><span>{formatBytes(preview.sizeBytes)}</span><span>Modified {new Date(preview.modifiedAt).toLocaleString()}</span></div>{isBaseResume && <span className="label verified">Configured base resume</span>}</div>;
   if (preview.contentType === "data-url" && preview.dataUrl) return preview.fileType === "pdf" ? <PdfDocument preview={preview} /> : <div className="image-document"><img src={preview.dataUrl} alt={preview.name} /></div>;
   if (preview.contentType === "html" && preview.content) return <article className="document rich-document"><div className="document-meta"><span>{preview.relativePath}</span><span>{formatBytes(preview.sizeBytes)} · {new Date(preview.modifiedAt).toLocaleDateString()}</span>{isBaseResume && <span className="label verified">Configured base resume</span>}</div><div dangerouslySetInnerHTML={{ __html: sanitizeHtml(preview.content) }} />{preview.message && <p className="preview-note">{preview.message}</p>}</article>;
@@ -50,7 +55,7 @@ export function DocumentView({ preview, isBaseResume, focusAnchor, onExported, o
   const dataView = preview.name.toLowerCase().endsWith(".json") && preview.content ? dataViewOf(preview.content) : null;
   if (dataView) return <DataDocument preview={preview} nodes={dataView} />;
   const isMarkdown = preview.name.toLowerCase().endsWith(".md");
-  if (isMarkdown) return <MarkdownDocument preview={preview} focusAnchor={focusAnchor} exportHere={exportHere} onExported={onExported} onDirtyChange={onDirtyChange} onSaved={onSaved} />;
+  if (isMarkdown) return <MarkdownDocument preview={preview} focusAnchor={focusAnchor} exportHere={exportHere} lineNotes={lineNotes} onExported={onExported} onDirtyChange={onDirtyChange} onSaved={onSaved} />;
   return <article className="document"><div className="document-meta"><span>{preview.relativePath}</span><span>{formatBytes(preview.sizeBytes)} · {new Date(preview.modifiedAt).toLocaleDateString()}</span>{isBaseResume && <span className="label verified">Configured base resume</span>}</div><pre>{preview.content}</pre></article>;
 }
 
@@ -182,7 +187,7 @@ function ChallengeList({ title, items }: { title: string; items: string[] }) {
   return <section className="challenge-section"><h4>{title}</h4><ul>{items.map((item) => <li key={item}>{item}</li>)}</ul></section>;
 }
 
-function MarkdownDocument({ preview, focusAnchor, exportHere, onExported, onDirtyChange, onSaved }: { preview: FilePreview; focusAnchor?: string; exportHere: boolean; onExported: () => void; onDirtyChange: (dirty: boolean) => void; onSaved: (preview: FilePreview) => Promise<void> }) {
+function MarkdownDocument({ preview, focusAnchor, exportHere, lineNotes, onExported, onDirtyChange, onSaved }: { lineNotes?: DocumentNotes; preview: FilePreview; focusAnchor?: string; exportHere: boolean; onExported: () => void; onDirtyChange: (dirty: boolean) => void; onSaved: (preview: FilePreview) => Promise<void> }) {
   const articleRef = useRef<HTMLElement>(null);
   const initialContent = preview.content ?? "";
   const [mode, setMode] = useState<"view" | "edit">("view");
@@ -202,6 +207,14 @@ function MarkdownDocument({ preview, focusAnchor, exportHere, onExported, onDirt
   const visibleMarkdown = isQuestionBank ? filterQuestionBank(draft, questionFilter) : draft;
   const questions = isQuestionBank ? parseQuestionBank(visibleMarkdown) : [];
   const questionKey = questions.map((question) => question.id).join("|");
+  const markedHtml = useMemo(() => lineNotes ? markLines(markdownHtml(draft), lineNotes.notes) : null, [lineNotes?.notes, draft]);
+  useEffect(() => {
+    if (!lineNotes?.showFix || !markedHtml) return;
+    const target = articleRef.current?.querySelector(".line-flag.is-fix, .line-note.is-fix");
+    if (!target) return;
+    target.scrollIntoView({ block: "center" });
+    lineNotes.onShown?.();
+  }, [lineNotes?.showFix, markedHtml]);
 
   useEffect(() => {
     if (!focusAnchor || mode !== "view" || !articleRef.current) return;
@@ -338,11 +351,11 @@ function MarkdownDocument({ preview, focusAnchor, exportHere, onExported, onDirt
         {mode === "edit" && <button className="editor-button" disabled={!dirty || state === "saving"} onClick={() => void save()}>{state === "saving" ? "Saving…" : "Save"}</button>}
         {mode === "edit" && <button className="editor-button" onClick={() => void reloadFromDisk()}>Reload</button>}
         {mode === "view" && canExport && exportHere && <MarkdownExportButton relativePath={preview.relativePath} onExported={onExported} />}
-        {/* On the job page the PDFs menu makes both PDFs; each document can save its own, in the job (#236, #303). */}
+        {/* On the job page the main button makes the PDFs; here each is dragged into the application (U208). */}
         {mode === "view" && canExport && !exportHere && preview.relativePath.startsWith("jobs/") && preview.name !== "submission_checklist.md" && <PdfChip source={preview.relativePath} />}
       
         {/* The file's path, size, and date live in the document's ⋯ menu, not a lone ? (U82, #324). */}
-        <details className="jobs-more doc-more"><summary aria-label="File details" title="File details">⋯</summary><div className="jobs-more-menu menu"><p className="menu-note">{preview.relativePath}</p><p className="menu-note">{formatBytes(new Blob([draft]).size)} · {new Date(expectedModifiedAt).toLocaleDateString()}{editable ? "" : " · source file, read only"}</p></div></details>
+        <details className="jobs-more doc-more"><summary aria-label="File details" title="File details">⋯</summary><div className="jobs-more-menu menu"><p className="menu-note">{preview.relativePath}</p><p className="menu-note">{formatBytes(new Blob([draft]).size)} · {new Date(expectedModifiedAt).toLocaleDateString()}{editable ? "" : " · source file, read only"}</p>{!exportHere && canExport && <PdfFileItems source={preview.relativePath} />}</div></details>
       </span>
     </div>
   <article ref={articleRef} className={`document markdown-document markdown-workspace ${isQuestionBank ? "question-bank-document" : ""}`}>
@@ -352,6 +365,8 @@ function MarkdownDocument({ preview, focusAnchor, exportHere, onExported, onDirt
       ? <div className="markdown-editor-grid"><div className="editor-pane"><div className="editor-pane-title">Markdown <span>Ctrl/⌘ S to save</span></div><textarea aria-label={`Edit ${preview.name}`} value={draft} spellCheck="true" onChange={(event) => { setDraft(event.target.value); setState("idle"); setMessage(""); }} /></div><div className="editor-preview"><div className="editor-pane-title">Live preview</div><div dangerouslySetInnerHTML={{ __html: markdownHtml(draft) }} /></div></div>
       : isEvaluation
         ? <EvaluationDocument markdown={visibleMarkdown} />
+        : markedHtml !== null
+          ? <div onClick={(event) => { const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button[data-framing]"); if (button) lineNotes!.onFraming(button.dataset.framing!, button.dataset.choice === "revert" ? "revert" : "keep"); }} dangerouslySetInnerHTML={{ __html: markedHtml }} />
         : <div className={isQuestionBank ? "question-bank-content" : undefined} dangerouslySetInnerHTML={{ __html: markdownHtml(visibleMarkdown, questions) }} />}
     {isQuestionBank && backButtonPosition && createPortal(<button className="question-back-top" style={backButtonPosition} onClick={backToTop} aria-label="Back to top of question bank">↑ Top</button>, document.body)}
   </article></>;
@@ -514,27 +529,41 @@ export async function saveDocumentPdf(source: string, textSize: PdfTextSize = DE
 
 /**
  * The one way a PDF leaves the app for an application (#536): above the resume or letter, a chip you drag onto the
- * application's file field. No PDF yet: Make PDF. Older than the last edit: it says so, with Update; it still drags,
- * since the user may want the sent version. The PDFs menu rows use the same chip.
+ * application's file field. The job page's main button makes the PDFs (U208), so nothing shows before that. One older
+ * than the last edit says so, with Update; it still drags, since the user may want the sent version.
  */
-export function PdfChip({ source, item, compact = false }: { source: string; item?: PdfFreshness; compact?: boolean }) {
-  const jobId = source.split("/")[1] ?? null;
-  const fresh = usePdfFreshness(item ? null : jobId).find((entry) => entry.source === source);
-  const pdf = item ?? fresh;
+export function PdfChip({ source }: { source: string }) {
+  const pdf = usePdfFreshness(source.split("/")[1] ?? null).find((entry) => entry.source === source);
   const [working, setWorking] = useState(false);
+  if (!pdf?.pdf) return null;
   const make = () => { setWorking(true); void saveDocumentPdf(source).catch((caught: unknown) => toast(messageOf(caught, "Couldn't make the PDF."))).finally(() => setWorking(false)); };
-  const what = (pdf?.kind ?? (/cover/i.test(source) ? "cover-letter" : "resume")) === "resume" ? "resume" : "cover letter";
-  if (!pdf?.pdf) return <button className="editor-button" disabled={working} onClick={make} title={`Make the ${what} PDF in the job's PDFs folder`}>{working ? "Making PDF…" : "Make PDF"}</button>;
+  const what = pdf.kind === "resume" ? "resume" : "cover letter";
   const stale = pdf.state === "stale";
-  const name = pdf.pdf.split("/").pop();
-  return <span className={`pdf-chip${stale ? " is-stale" : ""}${compact ? " is-compact" : ""}`}>
-    <span className="pdf-chip-file" draggable title={stale ? `Made before your last edit. Drag it onto a file field, or Update first.` : "Drag onto the application's file field"}
+  return <span className={`pdf-chip${stale ? " is-stale" : ""}`}>
+    <span className="pdf-chip-file" draggable title={stale ? `Made before your last edit. Drag it onto a file field, or Update first.` : `${pdf.pdf.split("/").pop()}: drag onto the application's file field`}
       onDragStart={(event) => { event.preventDefault(); window.sensei.files.startPdfDrag(pdf.pdf!); }}>
       <svg aria-hidden="true" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><path d="M5 2h7l4 4v12H5z" /><path d="M12 2v4h4" /></svg>
-      <span className="pdf-chip-text"><strong>{compact ? (what === "resume" ? "Resume PDF" : "Cover letter PDF") : name}</strong>{(stale || !compact) && <small>{stale ? "Out of date" : "Drag into the application"}</small>}</span>
+      <span className="pdf-chip-text"><strong>{what === "resume" ? "Resume PDF" : "Cover letter PDF"}</strong><small>{stale ? "Out of date" : "Drag into the application"}</small></span>
     </span>
     {stale && <button className="editor-button" disabled={working} onClick={make} aria-label={`Update the ${what} PDF`}>{working ? "Updating…" : "Update"}</button>}
   </span>;
+}
+
+/** A finished PDF's file actions, in its document's ⋯ menu (#127, U208). Copying an out-of-date one asks first. */
+function PdfFileItems({ source }: { source: string }) {
+  const item = usePdfFreshness(source.split("/")[1] ?? null).find((entry) => entry.source === source);
+  if (!item?.pdf) return null;
+  const pdf = item.pdf;
+  const kind = item.kind === "resume" ? "resume" : "cover letter";
+  async function copyPath() {
+    if (item!.state === "stale" && !await askConfirm({ title: `Copy the out-of-date ${kind} PDF?`, body: "It was made before your last edit, so it has the old text. Update it first to send the new one.", confirmLabel: "Copy anyway" })) return;
+    try { await window.sensei.files.copyPdfPath(pdf); toast(`The ${kind} PDF's path is copied.`); }
+    catch (caught) { toast(messageOf(caught, "Couldn't copy the path.")); }
+  }
+  return <>
+    <button className="menu-item" onClick={() => void window.sensei.files.revealPdf(pdf).catch((caught: unknown) => toast(messageOf(caught, "Couldn't show the PDF.")))}>Show the PDF in {navigator.userAgent.includes("Mac") ? "Finder" : "Explorer"}</button>
+    <button className="menu-item" onClick={() => void copyPath()}>Copy the PDF's path</button>
+  </>;
 }
 
 function MarkdownExportButton({ relativePath, onExported }: { relativePath: string; onExported: () => void }) {
