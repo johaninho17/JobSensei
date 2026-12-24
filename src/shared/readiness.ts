@@ -36,8 +36,8 @@ export const resumeReadSchema = z.object({
   note: z.string().nullable().default(null),
   /** The one section the resume lacks and the user can type; null when nothing is missing. */
   missing: z.enum(["skills", "education"]).nullable(),
-  /** The sections the user typed because the resume lacks them, as saved, so setup can open them for editing (#598). */
-  typed: z.object({ skills: z.string().optional(), education: z.string().optional() }).default({}),
+  /** The sections the user typed because the resume lacks them, as saved, so setup can open them for editing (#598). Education is null when there is none to list (#610). */
+  typed: z.object({ skills: z.string().optional(), education: z.string().nullable().optional() }).default({}),
 });
 export type ResumeRead = z.infer<typeof resumeReadSchema>;
 
@@ -71,7 +71,9 @@ export const RESUME_PROBLEM = {
   scan: "This PDF is a picture, so JobSensei can't read it. Choose the Word file, or save it as a PDF again from Word.",
 } as const;
 /** Not every job can be told apart on every resume; this says so instead of leaving one out without a word. */
-export const resumeJobsNote = (heading: string): string => `A job or its bullets may be missing. The lines under “${heading}” don't read as a bulleted list. If something is missing here, make them a bulleted list in Word, save the file, and choose it again.`;
+export const resumeJobsNote = (heading: string, pdf: boolean): string => `A job or its bullets may be missing. The lines under “${heading}” don't read as a bulleted list. If something is missing here, make them a bulleted list ${pdf ? "in the document this PDF was made from, save it as a PDF again," : "in the file, save it,"} and choose it again.`;
+/** A .doc can't be read; said in one line wherever a resume is chosen (#610). */
+export const OLD_WORD_FILE = "This is an old Word file (.doc). Open it in Word, save it as .docx or PDF, and choose that file.";
 
 export type ResumeProblemCode = keyof typeof RESUME_PROBLEM;
 
@@ -81,8 +83,8 @@ declare module "./schemas" {
     firstSetup: {
       /** Copies a dropped resume into resumes/ and makes it the base resume. */
       useResumeFile(path: string): Promise<import("./schemas").Settings>;
-      /** Saves a section the resume doesn't have; the file is not changed. */
-      saveResumeSection(section: TypedSection, text: string): Promise<void>;
+      /** Saves a section the resume doesn't have; the file is not changed. Null: no education to list. */
+      saveResumeSection(section: TypedSection, text: string | null): Promise<void>;
       /** Opens the page of the newest JobSensei download. */
       downloadApp(): Promise<void>;
     };

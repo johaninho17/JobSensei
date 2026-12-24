@@ -1937,6 +1937,8 @@ h2 + .answer-details { margin-top: var(--space-4); }
 .first-setup-field label { font-size: var(--fs-14); font-weight: 600; }
 .first-setup-field small { color: var(--muted); font-size: var(--fs-14); }
 .first-setup-field input, .first-setup-field textarea { width: 100%; font-size: var(--fs-15); }
+.first-setup-field .first-setup-none { display: inline-flex; gap: var(--space-2); align-items: center; font-weight: 400; }
+.first-setup-field .first-setup-none input { width: auto; }
 .first-setup-read { display: grid; gap: 10px; margin: 0; }
 .first-setup-read > div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: var(--space-3); }
 .first-setup-read dt { color: var(--muted); }

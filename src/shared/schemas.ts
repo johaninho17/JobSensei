@@ -732,8 +732,9 @@ export const canonicalResumeBaselineSchema = z.object({
   skillsHeadingLine: z.string().min(1),
   professionalHeadingLine: z.string().min(1),
   employers: z.array(canonicalResumeEmployerSchema).min(1),
-  educationHeadingLine: z.string().min(1),
-  educationLines: z.array(z.string().min(1)).min(1),
+  /** Absent, with no lines, when the candidate said there is no education to list (#610). */
+  educationHeadingLine: z.string().min(1).optional(),
+  educationLines: z.array(z.string().min(1)),
   /** The base resume's own section order ("summary", "skills", "experience", "education", "extra:N"); kept on every draft. */
   sectionOrder: z.array(z.string().regex(/^(?:summary|skills|experience|education|extra:\d+)$/)).optional(),
   /** Other sections (licenses, certifications, projects…), kept word for word. */
@@ -755,7 +756,8 @@ export const applicationDraftSchema = z.object({
     skillsLines: z.array(z.string().min(1)).min(1),
     employers: z.array(z.object({
       name: z.string().min(1),
-      bullets: z.array(z.string().min(1)).min(1),
+      /** Empty for a job the base resume lists without bullets (#610). */
+      bullets: z.array(z.string().min(1)),
     }).strict()).min(1),
   }).strict(),
   coverLetter: z.object({
@@ -858,8 +860,8 @@ export const applicationResumePlanSchema = z.object({
     employer: z.string().min(1),
     /** Bullets in the base resume for this role. */
     baseBullets: z.number().int().nonnegative().optional(),
-    /** The most bullets this role may have (base, or one more when more evidence is routed than it has bullets). */
-    maxBullets: z.number().int().min(1).max(30),
+    /** The most bullets this role may have (base, 0 for a job written as one line, or one more when more evidence is routed than it has bullets). */
+    maxBullets: z.number().int().min(0).max(30),
     /** The most of its bullets that may be rewritten for this job; 0 keeps the role as in the base resume. The setting is the most for all roles together. */
     rewriteUpTo: z.number().int().nonnegative().optional(),
   }))).min(1),

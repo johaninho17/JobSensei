@@ -95,7 +95,8 @@ export function plural(count: number, noun: string): string { return `${count} $
 export function checkCountLabel(errors: number, warnings: number): string {
   return [errors ? `${errors} to fix` : "", warnings ? `${warnings} to check` : ""].filter(Boolean).join(" · ");
 }
-export function messageOf(caught: unknown, fallback: string): string { return caught instanceof Error ? caught.message : fallback; }
+/** An error in the app's own words, without the prefix Electron puts before a message from the main process. */
+export function messageOf(caught: unknown, fallback: string): string { return caught instanceof Error ? caught.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") : fallback; }
 export function workspaceLabel(path: string): string { return path.split("/").filter(Boolean).pop() ?? "data"; }
 export function filePaths(nodes: FileTreeNode[]): string[] { return nodes.flatMap((node) => node.kind === "directory" ? filePaths(node.children ?? []) : [node.relativePath]); }
 export function fileNodes(nodes: FileTreeNode[]): FileTreeNode[] { return nodes.flatMap((node) => node.kind === "directory" ? fileNodes(node.children ?? []) : [node]); }

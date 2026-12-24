@@ -6,7 +6,7 @@ import { buildContextManifest } from "./context";
 import { updateCandidateProfileSources } from "./candidate-profile";
 import { importContextFiles } from "./context-import";
 import { saveRecruiterNotes } from "./candidates";
-import { copyIntoResumes } from "./resume-files";
+import { copyIntoResumes, refuseOldWordFile } from "./resume-files";
 import { checkBaseResume } from "./setup-readiness";
 import type { SettingsStore } from "./settings";
 
@@ -18,6 +18,7 @@ const RESUME_TYPES = new Set([".docx", ".md", ".pdf"]);
 /** Copies the resume into the candidate's `resumes/` folder (never overwriting) and returns its workspace path. */
 async function copyResume(folder: string, source: string): Promise<string> {
   const extension = extname(source).toLowerCase();
+  refuseOldWordFile(source);
   if (!RESUME_TYPES.has(extension)) throw new Error("Choose the resume as a Word (.docx), Markdown (.md), or PDF file.");
   const info = await stat(source).catch(() => null);
   if (!info?.isFile()) throw new Error("That resume file can't be read.");

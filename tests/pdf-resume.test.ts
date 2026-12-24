@@ -113,6 +113,21 @@ describe("PDF base resumes", { timeout: 30_000 }, () => {
     });
   }
 
+  it("keeps each one-line job and its brackets, and gives advice for a PDF (#610)", async () => {
+    const top = "Renata Sample\nrenata@example.com\n\n**Skills**\nBudgeting, audit\n\n**Experience**\n";
+    const end = "\n\n**Education**\nBSc Accounting, Example College\n";
+    await writeFile(join(folder, "one-line.pdf"), resumePdf(`${top}Controller, Hollis Parts (a $240M manufacturer), 2011 - 2018\nAudit Senior, Fenwick & Rowe LLP, 2002 - 2011${end}`));
+    const read = (await checkBaseResume(folder, "one-line.pdf")).read;
+    expect(read?.jobs).toEqual([
+      { title: "Controller", detail: "Hollis Parts (a $240M manufacturer) · 2011 - 2018" },
+      { title: "Audit Senior", detail: "Fenwick & Rowe LLP · 2002 - 2011" },
+    ]);
+    await writeFile(join(folder, "doubt.pdf"), resumePdf(`${top}Controller, Hollis Parts, 2011 - 2018\nMoon Weaver, Fenwick, 2002 - 2011${end}`));
+    const note = (await checkBaseResume(folder, "doubt.pdf")).read?.note;
+    expect(note).toContain("save it as a PDF again");
+    expect(note).not.toContain("Word");
+  });
+
   it("shows what was read from a PDF in the regular app's resume check", async () => {
     delete process.env.JOBSENSEI_EDITION;
     const markdown = await readFile(join(fixtures, "one-page-summary-sales.md"), "utf8");
