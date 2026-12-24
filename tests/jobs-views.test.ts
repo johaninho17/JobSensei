@@ -34,7 +34,7 @@ describe("Jobs page views and filters (#518)", () => {
   it("defaults to the list, offers a board by status, and drops \"Not prepared\"", async () => {
     const page = await readFile(join(process.cwd(), "src/renderer/JobsHome.tsx"), "utf8");
     expect(page).toContain('useUiState<JobsView>("sensei-jobs-view", "list"');
-    expect(page).toMatch(/renderBoard[\s\S]*jobs-board-column[\s\S]*TRACKER_LABELS\[status\]/);
+    expect(page).toMatch(/renderBoard[\s\S]*jobs-board-column[\s\S]*statusGroupLabel\(status\)/);
     expect(page).not.toContain("Not prepared");
     // Interview prep shows in the peek on an interviewing job, never as a list column (#551, U202).
     expect(page).toContain('effectiveStatus(peekJob) === "interviewing" && peekJob.interviewRoundLabel');

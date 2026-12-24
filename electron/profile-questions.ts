@@ -14,6 +14,7 @@ import { updateJobTracker } from "./tracker";
 import { buildAgyInputs } from "./agy-inputs";
 import { readStoryFields } from "../src/shared/profile-fields";
 import { STARTER_CATEGORY_LABEL, STARTER_QUESTIONS, pickStarterQuestions, starterCount, starterCoverage } from "../src/shared/starter-questions";
+import { localDay } from "../src/shared/dates";
 
 /**
  * Questions for you (shown on the Profile page) and their answers. Questions are computed from the user's own files;
@@ -24,7 +25,6 @@ import { STARTER_CATEGORY_LABEL, STARTER_QUESTIONS, pickStarterQuestions, starte
 const QUESTIONS_FILE = ".sensei/today-questions.json";
 
 const path = (workspace: string, relative: string) => assertInsideWorkspace(workspace, join(workspace, relative));
-const day = (date: Date) => date.toISOString().slice(0, 10);
 
 
 async function readQuestions(workspace: string): Promise<CareerQuestion[]> {
@@ -64,7 +64,7 @@ export async function refreshQuestions(workspace: string, input: { jobs: JobFold
       knownTerms,
       searchTitlesWithoutMatches: recentRuns.length >= 3 ? settings.titles.filter((title) => !recentItems.some((item) => item.title && fitsSearchTitles(item.title, [title]))) : [],
       blankLogistics: (Object.keys(logistics) as Array<keyof typeof logistics>).filter((key) => !logistics[key].trim()),
-      hasUpcomingInterview: dates.some((date) => date >= day(now)) || input.jobs.some((job) => effectiveStatus(job) === "interviewing" && furthestRecordedStage(job) !== null),
+      hasUpcomingInterview: dates.some((date) => date >= localDay(now)) || input.jobs.some((job) => effectiveStatus(job) === "interviewing" && furthestRecordedStage(job) !== null),
       now,
     });
     // The first batch of starter questions comes on its own the first time (#120); later batches come from "Ask me more".
@@ -116,7 +116,7 @@ export async function answerQuestion(workspace: string, id: string, answer: stri
     const result = { Rejected: "rejected", Offer: "offer", "I withdrew": "withdrew" }[text] as "rejected" | "offer" | "withdrew" | undefined;
     if (result) {
       const status = result === "offer" ? "offer" : result === "withdrew" ? "withdrawn" : "rejected";
-      await updateJobTracker(workspace, question.subject, { status, outcome: { stageReached: null, result, reason: "", date: day(now) } }, now);
+      await updateJobTracker(workspace, question.subject, { status, outcome: { stageReached: null, result, reason: "", date: localDay(now) } }, now);
     }
   } else if (question.kind === "search-title") {
     if (text !== "Keep it") {

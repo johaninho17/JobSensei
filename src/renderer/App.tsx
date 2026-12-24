@@ -6,11 +6,11 @@ import { goTarget, neighborJob, statusKeyAction } from "../shared/shortcuts";
 import { isRecordingPath } from "../shared/recordings";
 import { activeInterviews } from "../shared/interview-progress";
 import { createPortal } from "react-dom";
-import { TRACKER_STATUSES, type JobQueue, type JobTrackerUpdate, type RunStatus, type ApplicationStatus, type CandidateProfile, type ContextManifest, type FilePreview, type FileTreeNode, type InterviewOverview, type JobFolderSummary, type SearchResult, type Settings, type WorkspaceSummary } from "../shared/schemas";
+import { TRACKER_STATUSES, type JobQueue, type JobTrackerUpdate, type TrackerStatus, type RunStatus, type ApplicationStatus, type CandidateProfile, type ContextManifest, type FilePreview, type FileTreeNode, type InterviewOverview, type JobFolderSummary, type SearchResult, type Settings, type WorkspaceSummary } from "../shared/schemas";
 import { advanceQueue, afterQuotaHit, agyReadiness, newQueueItem, promptForItem, quotaHitOnRunning } from "../shared/job-queue";
 import { taskForAction } from "../shared/agy-models";
 import { jobsToCsv } from "../shared/jobs-csv";
-import { TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, isArchived, liveApplicationCount, readyToSend } from "../shared/tracker";
+import { TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, isArchived, liveApplicationCount, readyToSend, undoMove } from "../shared/tracker";
 import { type Readiness, type ReadinessItem } from "../shared/readiness";
 import { DRAFT_ACTION_ID, buildJobActions, type JobAction } from "./job-actions";
 import { SearchPalette, type PaletteAction } from "./SearchPalette";
@@ -38,7 +38,9 @@ import { autoDraftPicks, searchProgressText, type SearchRun, type SearchStatus }
 import { IS_MAC, type JobWorkspaceTab, type PromptRequest, displayJobName, filePaths, findNode, messageOf, onFavoritesChanged, plural, storedFavoriteJobIds, workspaceLabel } from "./app-shared";
 import { RUN_KIND_LABEL, RUN_STATE_LABEL, TerminalPanel } from "./TerminalPanel";
 import { CSV_COLUMNS, JobsHome, SetupLine, jobsTabsWithCounts } from "./JobsHome";
-import { ContextAdder, ContextHome, Onboarding, SetupHome } from "./SetupAndContext";
+import { ContextAdder, ContextHome, SetupHome } from "./SetupAndContext";
+import { FirstSetup } from "./FirstSetup";
+import { setupShell } from "../shared/first-setup";
 import { DocumentView } from "./Documents";
 import { DocInline, JobWorkspaceDashboard } from "./JobWorkspace";
 import { INTERVIEWS_VIEW_KEY, InterviewsHome } from "./InterviewsHome";
@@ -46,6 +48,7 @@ import { leaveRequest, OPEN_JOB_REQUEST, readSaved, takeRequest, useScrollMemory
 import { useDismiss } from "./menu-dismiss";
 import { MockInterviewView } from "./MockInterviewView";
 import { UNNAMED_CLIENT } from "../shared/posting-company";
+import { movedLine, undoApplies, withoutMovesOf } from "./move-toasts";
 import { AddJobPanel, addedToast, type AddJobPrefill } from "./AddJobPanel";
 
 const emptyWorkspace: WorkspaceSummary = { path: "", repositoryRoot: "", status: "unconfigured", contextFileCount: 0, jobCount: 0, hasIndex: false, hasCandidateProfile: false, hasBaseResume: false, agyAvailable: false, warnings: [] };
@@ -177,11 +180,14 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   const [readiness, setReadiness] = useState<Readiness | null>(null);
   // The first-run flow is finished once (per computer); existing workspaces with jobs never see it.
   const [onboardingDone, setOnboardingDone] = useState(() => { try { return readSaved("sensei-onboarding-done") === "1"; } catch { return false; } });
-  function finishOnboarding(destination: "jobs" | "context") {
+  function finishOnboarding() {
     setOnboardingDone(true);
     writeSaved("sensei-onboarding-done", "1");
-    showPage(destination === "context" ? "context-home" : "jobs-home");
+    showPage("jobs-home");
   }
+  // Agy's own screen beside the setup page, while the user signs in there (#576). Never the saved panel state.
+  // Counts the starts, so "Start over" moves the keyboard to Agy's screen again; 0 is closed.
+  const [agySigningIn, setAgySigningIn] = useState(0);
   async function loadReadiness() { try { const next = await window.sensei.setup.readiness(); setReadiness(next); return next; } catch { return null; } }
   /** A job the user already has is asked about before it is added again (#456: a new posting never lands in an old job). */
   async function confirmNotDuplicate(incoming: { url?: string | null; company?: string | null; title?: string | null }): Promise<boolean> {
@@ -724,6 +730,8 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   }
 
   function openSearchResult(result: SearchResult) {
+    // A Job result is the job itself, not a file in its folder (#580).
+    if (result.kind === "job" && result.jobId) { void openJob(result.jobId); return; }
     if (!result.relativePath) return;
     if (result.jobId) setActiveJobId(result.jobId);
     setTreeRevealPath(result.relativePath);
@@ -792,24 +800,38 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     } catch (caught) { setError(messageOf(caught, "Unable to send this job for drafts.")); }
   }
 
-  async function updateTracker(jobId: string, update: JobTrackerUpdate, options: { quiet?: boolean } = {}) {
+  // Read by Undo, which runs after later renders.
+  const jobsRef = useRef(jobs);
+  jobsRef.current = jobs;
+
+  /** Saves tracker fields. A status move returns its Undo. `undoOf` is the status an Undo takes back: a job moved again since then keeps its later status (#586). */
+  async function updateTracker(jobId: string, update: JobTrackerUpdate, options: { quiet?: boolean; undoOf?: TrackerStatus } = {}): Promise<(() => Promise<void>) | undefined> {
+    const now = jobsRef.current.find((candidate) => candidate.id === jobId);
+    if (!undoApplies(now, options.undoOf)) return;
     setError(null);
     try {
       const job = jobs.find((candidate) => candidate.id === jobId);
-      const previousStatus = job ? effectiveStatus(job) : null;
       // The first save keeps the derived status and applied date, so editing a note never resets a job to Saved.
-      const seeded: JobTrackerUpdate = job && !job.tracker ? { status: effectiveStatus(job), appliedAt: effectiveAppliedAt(job), ...update } : update;
+      const derived = job && !job.tracker ? effectiveAppliedAt(job) : null;
+      const seeded: JobTrackerUpdate = job && !job.tracker ? { status: effectiveStatus(job), ...(derived ? { appliedAt: derived } : {}), ...update } : update;
       const tracker = await window.sensei.jobs.updateTracker(jobId, seeded);
       setJobs((current) => current.map((job) => job.id === jobId ? { ...job, tracker } : job));
-      if (!options.quiet && job && update.status && previousStatus && update.status !== previousStatus) {
-        showToast(`${job.company ?? displayJobName(job.name)}: ${TRACKER_LABELS[update.status]}`, () => void updateTracker(jobId, { status: previousStatus }, { quiet: true }));
+      if (now && tracker.status !== effectiveStatus(now)) setToasts((current) => withoutMovesOf(current, jobId));
+      if (!job || !update.status) return;
+      const undo = async () => {
+        const current = jobsRef.current.find((candidate) => candidate.id === jobId)?.tracker ?? tracker;
+        await updateTracker(jobId, undoMove(job, tracker, current), { quiet: true, undoOf: tracker.status });
+      };
+      if (!options.quiet && update.status !== effectiveStatus(job)) {
+        showToast(movedLine({ ...job, tracker }), () => void undo(), undefined, jobId);
       }
+      return undo;
     } catch (caught) { setError(messageOf(caught, "Unable to save the job status.")); }
   }
 
-  function showToast(message: string, undo?: () => void, open?: () => void) {
+  function showToast(message: string, undo?: () => void, open?: () => void, movedJobId?: string) {
     const id = Date.now() + Math.random();
-    setToasts((current) => [...current.slice(-2), { id, message, undo, open }]);
+    setToasts((current) => [...current.slice(-2), { id, message, undo, open, movedJobId }]);
     window.setTimeout(() => setToasts((current) => current.filter((toast) => toast.id !== id)), undo || open ? 8000 : 5000);
   }
 
@@ -875,8 +897,8 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     if (!FEATURES.pdfsMarkApplied || !job || !readyToSend(job)) return;
     const now = new Date();
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-    void updateTracker(jobId, { status: "applied", appliedAt: today }, { quiet: true }).then(() =>
-      showToast(`${job.company ?? displayJobName(job.name)}: PDFs made, marked as applied`, () => void updateTracker(jobId, { status: "saved", appliedAt: null }, { quiet: true })));
+    void updateTracker(jobId, { status: "applied", appliedAt: today }, { quiet: true }).then((undo) =>
+      showToast(`${job.company ?? displayJobName(job.name)}: PDFs made, marked as applied`, undo && (() => void undo()), undefined, jobId));
   };
   useEffect(() => {
     const onPdfs = (event: Event) => pdfsCreatedRef.current(String((event as CustomEvent).detail ?? ""));
@@ -948,16 +970,17 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
 
   async function chooseResume(role: "base" | "secondary" | "linkedin") {
     setError(null);
-    try {
-      const nextSettings = await window.sensei.settings.chooseResume(role);
-      setResumeSettings(nextSettings);
-      setBaseResume(nextSettings.baseResumePath);
-      const nextCareerPaths = [...new Set([...selectedCareerPaths, nextSettings.baseResumePath, ...nextSettings.secondaryResumePaths, nextSettings.linkedinProfilePath]
-        .filter((path): path is string => Boolean(path)))];
-      setSelectedCareerPaths(nextCareerPaths);
-      await updateContext(nextCareerPaths, selectedJobFiles);
-      await refresh();
-    } catch (caught) { setError(messageOf(caught, "Unable to update resume sources.")); }
+    try { await applyResumeSettings(await window.sensei.settings.chooseResume(role)); }
+    catch (caught) { setError(messageOf(caught, "Unable to update resume sources.")); }
+  }
+  async function applyResumeSettings(nextSettings: Settings) {
+    setResumeSettings(nextSettings);
+    setBaseResume(nextSettings.baseResumePath);
+    const nextCareerPaths = [...new Set([...selectedCareerPaths, nextSettings.baseResumePath, ...nextSettings.secondaryResumePaths, nextSettings.linkedinProfilePath]
+      .filter((path): path is string => Boolean(path)))];
+    setSelectedCareerPaths(nextCareerPaths);
+    await updateContext(nextCareerPaths, selectedJobFiles);
+    await refresh();
   }
 
   /** What each Setup action does in the app (Setup page and the first-run flow). */
@@ -1073,6 +1096,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   const resumeReady = readiness ? readiness.items.find((item) => item.id === "resume")?.state === "done" : workspace.hasBaseResume;
   // The Recruiter Edition has no first-run steps: a candidate is ready once their resume is in (recruiter plan R8).
   const needsSetup = configured && (FEATURES.candidates ? !resumeReady : !workspace.hasCandidateProfile || !resumeReady || (!onboardingDone && workspace.jobCount === 0));
+  const setupView = setupShell({ needsSetup, candidates: FEATURES.candidates, jobCount: workspace.jobCount, signingIn: agySigningIn > 0, panelOpen: rightPanelOpen, onProfile: navigationHistory[navigationIndex]?.kind === "setup-home" });
   const activeJobIds = contextManifest?.selectedJobIds ?? [];
   const activeJobs = activeJobIds.map((id) => jobs.find((job) => job.id === id)).filter((job): job is JobFolderSummary => Boolean(job));
   const viewedPath = preview?.relativePath ?? selectedPath;
@@ -1185,8 +1209,8 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   const activeInterviewCount = activeInterviews(jobs).length;
   const activePage = currentLocation.kind === "document" ? currentLocation.returnTo.kind : currentLocation.kind;
   const shellStyle = {
-    "--right-panel-width": `${rightPanelOpen ? rightPanelWidth : 0}px`,
-    "--right-resizer-width": rightPanelOpen ? "7px" : "0px",
+    "--right-panel-width": setupView.signIn ? "min(520px, 44vw)" : `${setupView.panel ? rightPanelWidth : 0}px`,
+    "--right-resizer-width": setupView.panel && !setupView.signIn ? "7px" : "0px",
     // The sidebar's width, dragged by its edge and remembered (#12); closing it or a narrow window still wins in CSS.
     "--sidebar-user-w": `${leftPanelWidth}px`,
   } as CSSProperties;
@@ -1195,9 +1219,9 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   const recruiterNotesBlock = FEATURES.candidates ? <RecruiterNotes name={candidateProfile?.identity.fullName ?? null} onSaved={(path) => void checkContextPath(path)} /> : null;
   // Setup is the Profile page's first tab (U78); the Recruiter Edition shows it in its own candidate profile.
   const setupHomeBlock = <SetupHome embedded onToast={showToast} readiness={readiness} profile={candidateProfile} onProfileSaved={(next) => { if (next) setCandidateProfile(next); }} onRefresh={() => void loadReadiness()} onAction={runSetupAction} onReveal={(path) => void selectFile(path)} onAddLinkedin={() => void chooseResume("linkedin").then(() => loadReadiness())} />;
-  return <main className={`shell ${leftPanelOpen ? "" : "is-sidebar-closed"}`} style={shellStyle}>
-    {leftPanelOpen && <div className="panel-resizer sidebar-resizer" role="separator" aria-label="Resize sidebar" aria-orientation="vertical" aria-valuemin={LEFT_PANEL_MIN} aria-valuemax={panelMaximum("left")} aria-valuenow={leftPanelWidth} tabIndex={0} onPointerDown={(event) => beginPanelResize("left", event)} onKeyDown={(event) => resizePanelWithKeyboard("left", event)} onDoubleClick={() => setLeftPanelWidth(236)} title="Drag to resize; double-click to reset" />}
-    <nav className="app-sidebar" aria-label="Main" aria-hidden={!leftPanelOpen}>
+  return <main className={`shell ${leftPanelOpen && !setupView.firstRun ? "" : "is-sidebar-closed"}`} style={shellStyle}>
+    {leftPanelOpen && !setupView.firstRun && <div className="panel-resizer sidebar-resizer" role="separator" aria-label="Resize sidebar" aria-orientation="vertical" aria-valuemin={LEFT_PANEL_MIN} aria-valuemax={panelMaximum("left")} aria-valuenow={leftPanelWidth} tabIndex={0} onPointerDown={(event) => beginPanelResize("left", event)} onKeyDown={(event) => resizePanelWithKeyboard("left", event)} onDoubleClick={() => setLeftPanelWidth(236)} title="Drag to resize; double-click to reset" />}
+    <nav className="app-sidebar" aria-label="Main" aria-hidden={!leftPanelOpen || setupView.firstRun}>
       <button className="wordmark" aria-label={`${EDITION.productName}: all jobs`} onClick={showJobsHome}><span className="wordmark-mark" aria-hidden="true">S</span><span className="wordmark-name">Sensei{EDITION.subtitle && <small className="wordmark-edition">{EDITION.subtitle}</small>}</span></button>
       {FEATURES.candidates && candidates && <>
         {/* Recruiter Edition (plan Q1): the recruiter's own pages, then the open candidate's workspace. */}
@@ -1233,6 +1257,8 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     </nav>
     <div className="shell-main">
       <header className="topbar">
+        {/* First setup (U210): only the name and quick settings; the sidebar, history, search and Agy lead nowhere yet. */}
+        {setupView.firstRun ? <><span className="wordmark"><span className="wordmark-mark" aria-hidden="true">S</span><span className="wordmark-name">Sensei</span></span><span className="topbar-spacer" /></> : <>
         {!leftPanelOpen && <button className="topbar-home" aria-label={`${EDITION.productName}: all jobs`} title="All jobs" onClick={showJobsHome}><span className="wordmark-mark" aria-hidden="true">S</span>{EDITION.badge && <span className="edition-badge" title={EDITION.productName}>{EDITION.badge}</span>}</button>}
         <button className="topbar-icon" aria-label={leftPanelOpen ? "Hide sidebar" : "Show sidebar"} aria-pressed={leftPanelOpen} title={leftPanelOpen ? "Hide sidebar" : "Show sidebar"} onClick={() => setLeftPanelOpen((open) => !open)}><NavIcon name="sidebar" /></button>
         <nav className="history-controls" aria-label="History">
@@ -1243,6 +1269,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
         <span className="topbar-spacer" />
         {update && <button className="update-pill" onClick={() => void window.sensei.app.openRelease(update.url)} title="Open the release page to download it">Version {update.version} is available</button>}
         <button className="topbar-toggle" aria-pressed={rightPanelOpen} title={`Agy terminal. Context: ${activeContextDetail}`} onClick={() => setRightPanelOpen((open) => !open)}><span className={`status-dot ${configured ? "is-ready" : ""}`} aria-hidden="true" />Agy</button>
+        </>}
         <TopbarMenu
           theme={theme}
           onToggleTheme={() => setTheme(theme === "dark" ? "light" : "dark")}
@@ -1252,7 +1279,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
           onShowShortcuts={() => setShortcutsOpen(true)}
         />
       </header>
-      <SearchPalette open={searchOpen} actions={paletteActions} onClose={() => setSearchOpen(false)} onOpenResult={openSearchResult} />
+      <SearchPalette open={searchOpen && !setupView.firstRun} actions={paletteActions} onClose={() => setSearchOpen(false)} onOpenResult={openSearchResult} />
       {FEATURES.candidates ? settingsModalOpen && <RecruiterSettingsDialog onClose={() => setSettingsModalOpen(false)} /> : <SettingsModal
         open={settingsModalOpen}
         onClose={() => setSettingsModalOpen(false)}
@@ -1263,10 +1290,13 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
         onOpenFile={(path) => { setSettingsModalOpen(false); void selectFile(path); }}
       />}
       <section className="viewer-panel" ref={viewerRef}>
-        {needsSetup ? FEATURES.candidates ? <CandidateResumeCard name={candidateProfile?.identity.fullName ?? null} problem={readiness?.items.find((item) => item.id === "resume")?.state === "problem" ? readiness.items.find((item) => item.id === "resume")!.detail : null} onChoose={async () => { await chooseResume("base"); await loadReadiness(); }} /> : <Onboarding workspace={workspace} profile={candidateProfile} readiness={readiness} onProfileCreated={async (profile) => { setCandidateProfile(profile); await refresh(); await loadReadiness(); }} onProfileSaved={(next) => { if (next) setCandidateProfile(next); }} onChooseBase={async () => { await chooseResume("base"); await loadReadiness(); }} onOpenAgy={() => setRightPanelOpen(true)} onRefresh={() => void loadReadiness()} onAction={runSetupAction} onFinish={finishOnboarding} /> : preview ? <>
+        {setupView.page ? FEATURES.candidates ? <CandidateResumeCard name={candidateProfile?.identity.fullName ?? null} problem={readiness?.items.find((item) => item.id === "resume")?.state === "problem" ? readiness.items.find((item) => item.id === "resume")!.detail : null} onChoose={async () => { await chooseResume("base"); await loadReadiness(); }} /> : <FirstSetup profile={candidateProfile} readiness={readiness} hasJobs={workspace.jobCount > 0} signingIn={agySigningIn > 0} onSigningIn={(open) => setAgySigningIn((starts) => open ? starts + 1 : 0)}
+          onChooseResume={async (path) => { if (path) await applyResumeSettings(await window.sensei.firstSetup.useResumeFile(path)); else await chooseResume("base"); await loadReadiness(); }}
+          onProfile={async (profile) => { setCandidateProfile(profile); await refresh(); await loadReadiness(); }}
+          onRefresh={loadReadiness} onAddJob={() => openAddJob(null)} /> : preview ? <>
           <div className="viewer-header"><div><h1>{preview.name}</h1>{preview.jobCompany && <p className="viewer-subtitle">{[preview.jobCompany, preview.jobTitle].filter(Boolean).join(", ")}</p>}</div><div className="viewer-header-actions"><span className={`label ${preview.canPreview ? "source" : "muted"}`}>{preview.fileType.toUpperCase()}</span><button className="btn-quiet" onClick={closeDocument}>Close</button></div></div>
           <DocumentView key={`${preview.relativePath}:${currentLocation.kind === "document" ? currentLocation.anchor ?? "" : ""}`} preview={preview} isBaseResume={preview.relativePath === baseResume} focusAnchor={currentLocation.kind === "document" ? currentLocation.anchor : undefined} onExported={() => void refresh()} onDirtyChange={setEditorDirty} onSaved={markdownSaved} />
-        </> : currentLocation.kind === "job" && viewedJob ? <JobWorkspaceDashboard evaluationRequest={evaluationRequest} onOpenJobs={() => void showPage("jobs-home")} job={viewedJob} status={applicationStatus} applicationLoading={applicationLoading} overview={interviewOverview} interviewLoading={interviewLoading} jobTree={jobTree} jobActions={jobActions} onStatus={setApplicationStatus} onSelect={selectFile} activeTab={currentLocation.tab} activeRoundId={currentLocation.roundId} onNavigate={openJobView} onInsertPrompt={insertJobPrompt} onUpdateTracker={(update) => updateTracker(viewedJob.id, update)} onJobChanged={(next) => { setJobs((current) => current.map((job) => job.id === next.id ? next : job)); showToast(`${next.company ?? displayJobName(next.name)}: details saved`); }} onJobRenamed={(oldId, next) => { setJobs((current) => current.map((job) => job.id === oldId ? next : job)); openJobView(next.id, currentLocation.tab); showToast(next.id === oldId ? "The folder already matches" : `Renamed to ${next.id}`); }} />
+        </> : currentLocation.kind === "job" && viewedJob ? <JobWorkspaceDashboard evaluationRequest={evaluationRequest} onOpenJobs={() => void showPage("jobs-home")} job={viewedJob} status={applicationStatus} applicationLoading={applicationLoading} overview={interviewOverview} interviewLoading={interviewLoading} jobTree={jobTree} jobActions={jobActions} onStatus={setApplicationStatus} onSelect={selectFile} activeTab={currentLocation.tab} activeRoundId={currentLocation.roundId} onNavigate={openJobView} onInsertPrompt={insertJobPrompt} onUpdateTracker={async (update) => { await updateTracker(viewedJob.id, update); }} onJobChanged={(next) => { setJobs((current) => current.map((job) => job.id === next.id ? next : job)); showToast(`${next.company ?? displayJobName(next.name)}: details saved`); }} onJobRenamed={(oldId, next) => { setJobs((current) => current.map((job) => job.id === oldId ? next : job)); openJobView(next.id, currentLocation.tab); showToast(next.id === oldId ? "The folder already matches" : `Renamed to ${next.id}`); }} />
           : FEATURES.jobSearch && currentLocation.kind === "search-home" ? <JobSearchView key={currentLocation.focus ?? ""} ranking={effectiveBehavior(candidateProfile?.preferences.agy).search} status={searchStatus} focusId={currentLocation.focus} onQueueFound={(id, auto) => queueJob({ kind: "found", id, auto }, !auto)} onQueueSaved={(jobId) => queueJob({ kind: "saved", jobId }, true)} onOpenJob={openJob} onToast={showToast} />
           : FEATURES.mockInterview && currentLocation.kind === "mock-home" ? <MockInterviewView jobs={jobs.filter((job) => effectiveStatus(job) === "interviewing" && !isArchived(job)).sort((a, b) => Date.parse(b.modifiedAt) - Date.parse(a.modifiedAt))} onToast={showToast} onOpenFile={(path) => void selectFile(path)} />
           : FEATURES.interviews && currentLocation.kind === "interviews-home" ? <InterviewsHome allJobs={jobs} onSendPrompt={insertJobPrompt} onOpenFile={(path) => void selectFile(path)} onOpen={(jobId, roundId) => openJobView(jobId, "interview", roundId)} onOpenMock={FEATURES.mockInterview ? openMockInterview : undefined} />
@@ -1327,15 +1357,15 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
         {error && <p className="error-copy viewer-error">{error}</p>}
       </section>
     </div>
-    <div className={`panel-resizer is-right ${rightPanelOpen ? "" : "is-collapsed"}`} role="separator" aria-label="Resize terminal panel" aria-orientation="vertical" aria-valuemin={RIGHT_PANEL_MIN} aria-valuemax={panelMaximum("right")} aria-valuenow={rightPanelWidth} tabIndex={rightPanelOpen ? 0 : -1} onPointerDown={(event) => beginPanelResize("right", event)} onKeyDown={(event) => resizePanelWithKeyboard("right", event)} />
+    <div className={`panel-resizer is-right ${setupView.panel && !setupView.signIn ? "" : "is-collapsed"}`} role="separator" aria-label="Resize terminal panel" aria-orientation="vertical" aria-valuemin={RIGHT_PANEL_MIN} aria-valuemax={panelMaximum("right")} aria-valuenow={rightPanelWidth} tabIndex={rightPanelOpen ? 0 : -1} onPointerDown={(event) => beginPanelResize("right", event)} onKeyDown={(event) => resizePanelWithKeyboard("right", event)} />
     <ConfirmHost />
     {dropping && workspace.status === "ready" && <div className="drop-anywhere" aria-hidden="true"><span>Drop to add: job postings, career files, recordings</span></div>}
     {addJob && <AddJobPanel key={addJob.key} jobs={jobs} queue={jobQueue} prefill={addJob.prefill} onClose={() => setAddJob(null)} onQueueJob={queueJob}
-      onAdded={(count, ahead, how, existing) => { setAddJob(null); void refresh(true); showToast(addedToast(count, ahead, how, jobQueue.autoRun, existing), undefined, existing.length === 1 ? () => void openJob(existing[0]!.jobId) : undefined); }} />}
+      onAdded={(count, ahead, how, existing) => { setAddJob(null); if (setupView.firstRun) finishOnboarding(); void refresh(true); showToast(addedToast(count, ahead, how, jobQueue.autoRun, existing), undefined, existing.length === 1 ? () => void openJob(existing[0]!.jobId) : undefined); }} />}
     <ToastRegion toasts={toasts} onDismiss={(id) => setToasts((current) => current.filter((toast) => toast.id !== id))} />
     {shortcutsOpen && <ShortcutsPanel onClose={() => setShortcutsOpen(false)} />}
     {companyAsk && <CompanyDialog title={companyAsk.title} via={companyAsk.via} onDone={(company) => { companyAsk.resolve(company); setCompanyAsk(null); }} />}
-    <TerminalPanel latestRun={latestRun} onQueueJob={queueJob} onAddJob={FEATURES.candidates ? null : openAddJob} busyLabel={busyJobLabel} cwd={workspace.repositoryRoot || workspace.path} historyKey={workspace.path} selectedJobFiles={selectedJobFiles} selectedCareerPaths={selectedCareerPaths} theme={theme} visible={rightPanelOpen && !needsSetup} onClose={() => setRightPanelOpen(false)} jobActions={jobActions} promptRequest={promptRequest} onPromptHandled={(id) => setPromptRequest((request) => request?.id === id ? null : request)} onInsertPrompt={insertJobPrompt} onOpenRun={(run) => { if (run.jobId && jobs.some((job) => job.id === run.jobId)) openJobView(run.jobId, run.kind === "interview" ? "interview" : "application", run.roundId ?? undefined); }} />
+    <TerminalPanel latestRun={latestRun} onQueueJob={queueJob} onAddJob={FEATURES.candidates ? null : openAddJob} busyLabel={busyJobLabel} cwd={workspace.repositoryRoot || workspace.path} historyKey={workspace.path} selectedJobFiles={selectedJobFiles} selectedCareerPaths={selectedCareerPaths} theme={theme} visible={setupView.panel} signIn={setupView.signIn} signInStarts={agySigningIn} onClose={() => setRightPanelOpen(false)} jobActions={jobActions} promptRequest={promptRequest} onPromptHandled={(id) => setPromptRequest((request) => request?.id === id ? null : request)} onInsertPrompt={insertJobPrompt} onOpenRun={(run) => { if (run.jobId && jobs.some((job) => job.id === run.jobId)) openJobView(run.jobId, run.kind === "interview" ? "interview" : "application", run.roundId ?? undefined); }} />
   </main>;
 }
 
@@ -1357,7 +1387,7 @@ function NavIcon({ name }: { name: "reports" | "jobs" | "search" | "interviews" 
   return <svg className="nav-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d={paths[name]} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }
 
-type Toast = { id: number; message: string; undo?: () => void; /** Opens the one job the message names. */ open?: () => void };
+type Toast = { id: number; message: string; undo?: () => void; /** Opens the one job the message names. */ open?: () => void; /** The job whose status this toast's Undo takes back. */ movedJobId?: string };
 
 /** Short confirmations with Undo, announced to screen readers. */
 function ToastRegion({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id: number) => void }) {

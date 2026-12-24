@@ -1,5 +1,6 @@
 import type { JobFolderSummary } from "./schemas";
 import { effectiveAppliedAt, statusLabel } from "./tracker";
+import { localDay } from "./dates";
 
 const ALL_COLUMNS = ["Company", "Title", "Status", "Applied", "Fit", "Interview", "Location", "Added", "Notes", "Job ID"] as const;
 /** The interview column exists only where interviews do (the Recruiter Edition stops at applying). */
@@ -38,7 +39,7 @@ function fullRow(job: JobFolderSummary): Array<string | number | null> {
     job.rating === null ? "" : job.rating.toFixed(1),
     job.interviewRoundLabel ?? "",
     job.location ?? "",
-    job.createdAt.slice(0, 10),
+    localDay(new Date(job.createdAt)),
     job.tracker?.notes ?? "",
     job.id,
   ];

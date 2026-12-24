@@ -1,6 +1,7 @@
 import { agyInputsSchema, type AgyInputs } from "./agy-inputs";
 import { LETTER_STYLES, letterStyleSetupsSchema } from "./letter-styles";
 import { z } from "zod";
+import { FILE_PREFIX_PATTERN } from "./file-prefix";
 import { agyEvaluationSchema, evaluationViewSchema } from "./evaluation";
 import { agyBehaviorSchema, settingsScoreSchema } from "./agy-behavior";
 import { SENIORITY_LEVELS, WORK_MODES, type PostingRecord } from "./posting";
@@ -143,7 +144,7 @@ export const candidateProfileSchema = z.object({
   schemaVersion: z.literal(1),
   identity: z.object({
     fullName: z.string().min(1),
-    artifactPrefix: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]*$/),
+    artifactPrefix: z.string().regex(FILE_PREFIX_PATTERN),
     email: z.string().nullable().default(null),
     phone: z.string().nullable().default(null),
     location: z.string().nullable().default(null),
@@ -229,7 +230,7 @@ export type CandidateProfile = z.infer<typeof candidateProfileSchema>;
 
 export const candidateProfileCreateSchema = z.object({
   fullName: z.string().trim().min(1).max(120),
-  artifactPrefix: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9_-]*$/),
+  artifactPrefix: z.string().trim().regex(FILE_PREFIX_PATTERN),
   narrativePillars: candidateNarrativePillarsSchema.optional(),
   transitionSummary: z.string().trim().max(600).optional(),
 });
@@ -723,7 +724,8 @@ export const canonicalResumeBaselineSchema = z.object({
   sourcePath: z.string().min(1),
   sourceSha256: z.string().min(1),
   structureSource: z.enum(["markdown", "docx", "pdf"]),
-  headerLines: z.array(z.string().min(1)).min(2),
+  /** Name and contact, as written: usually two lines or more, sometimes one. */
+  headerLines: z.array(z.string().min(1)).min(1),
   /** Optional summary section between the header and Skills ("Summary", "Professional Summary", "Profile", "About"). */
   summaryHeadingLine: z.string().min(1).optional(),
   originalSummaryLines: z.array(z.string().min(1)).optional(),

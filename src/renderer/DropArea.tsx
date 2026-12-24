@@ -5,7 +5,7 @@ import { useRef, useState, type ReactNode } from "react";
  * opens the file picker, with the types it takes. Every page that adds files uses it; a drop here is handled here,
  * never by the window-wide drop router (U149), because `preventDefault` marks it handled.
  */
-export function DropArea({ onFiles, onChoose, chooseLabel = "Choose files", types, busy = false, label, hint, className, children }: {
+export function DropArea({ onFiles, onChoose, chooseLabel = "Choose files", types, busy = false, label, prompt, hint, className, children }: {
   /** Paths of the files dropped. */
   onFiles: (paths: string[]) => void;
   /** Opens the system file picker. */
@@ -16,6 +16,8 @@ export function DropArea({ onFiles, onChoose, chooseLabel = "Choose files", type
   busy?: boolean;
   /** Names the area for screen readers. */
   label: string;
+  /** A page whose one task is this file: these words instead of "Drop files here", above a main button. */
+  prompt?: string;
   /** One short line under the types, when the area needs it. */
   hint?: ReactNode;
   className?: string;
@@ -40,7 +42,7 @@ export function DropArea({ onFiles, onChoose, chooseLabel = "Choose files", type
     {children}
     <div className="drop-area-line">
       <span className="drop-area-icon" aria-hidden="true">↥</span>
-      <span className="drop-area-text"><strong>{over ? "Drop to add" : "Drop files here"}</strong> or <button type="button" className="btn-quiet" disabled={busy} onClick={onChoose}>{busy ? "Reading…" : chooseLabel}</button></span>
+      <span className="drop-area-text"><strong>{over ? "Drop to add" : prompt ?? "Drop files here"}</strong>{prompt ? " " : " or "}<button type="button" className={prompt ? "btn-primary" : "btn-quiet"} disabled={busy} onClick={onChoose}>{busy ? "Reading…" : chooseLabel}</button></span>
       <small className="drop-area-types">{types}</small>
       {hint && <small className="drop-area-hint">{hint}</small>}
     </div>

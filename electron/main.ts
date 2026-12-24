@@ -30,8 +30,8 @@ import { readJobQueue, saveJobQueue } from "./job-queue";
 import { RunWatcher } from "./run-watcher";
 import { createAgyHomeCache, prepareAgyHome, pruneHeadlessConversations, writeSenseiLauncher } from "./agy-home";
 import { reachedInterview } from "../src/shared/tracker";
-import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
-import { copyFile, mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import type { Settings } from "../src/shared/schemas";
 import { markdownSaveInputSchema, pdfExportRequestSchema } from "../src/shared/schemas";
 import { SettingsStore } from "./settings";
@@ -60,6 +60,8 @@ import { addJobFiles } from "./job-files";
 import { createCandidateProfile, migrateRemovedVoiceKnobs, readCandidateProfile, updateCandidateProfileDetails, updateCandidateProfilePreferences, updateCandidateProfileSources } from "./candidate-profile";
 import { compactStyleRules, profileInstructionLines } from "./evidence-snapshot";
 import { loadCanonicalResumeBaseline } from "./canonical-resume";
+import { copyIntoResumes } from "./resume-files";
+import { saveResumeAddition } from "./resume-additions";
 import { buildAgyInputs } from "./agy-inputs";
 import { postingRecordFor, readPostingRecord } from "./posting-record";
 import { POSTING_FILE_EXTENSIONS, stagePostingFile } from "./posting-file";
@@ -314,24 +316,15 @@ ipcMain.handle("settings:save", async (_event, input: Pick<Settings, "baseResume
   await updateCandidateProfileSources(requireWorkspace(), next);
   return next;
 });
-ipcMain.handle("settings:choose-resume", async (_event, role: "base" | "secondary" | "linkedin") => {
-  if (role !== "base" && role !== "secondary" && role !== "linkedin") throw new Error("Resume role is invalid.");
-  if (!mainWindow) throw new Error("The Sensei window is not ready.");
+/** Makes a chosen or dropped file one of the workspace's resumes: copied into resumes/ unless it is already there. */
+async function useResumeFile(path: string, role: "base" | "secondary" | "linkedin"): Promise<Settings> {
   const resumesRoot = assertInsideWorkspace(requireWorkspace(), join(requireWorkspace(), "resumes"));
   await mkdir(resumesRoot, { recursive: true });
-  const result = await dialog.showOpenDialog(mainWindow, { title: role === "base" ? "Choose base resume" : role === "linkedin" ? "Add your LinkedIn export" : "Add secondary resume", defaultPath: resumesRoot, properties: ["openFile"], filters: [{ name: role === "linkedin" ? "LinkedIn export" : "Resume files", extensions: role === "linkedin" ? ["pdf", "md", "txt", "csv", "docx"] : ["md", "pdf", "docx"] }] });
-  if (result.canceled || !result.filePaths[0]) return settingsStore.get();
-  const selected = resolve(result.filePaths[0]);
+  const selected = resolve(path);
   let target = selected;
   const selectedRelative = relative(requireWorkspace(), selected).replaceAll("\\", "/");
   if (!selectedRelative || selectedRelative.startsWith("..") || !selectedRelative.startsWith(`resumes/`)) {
-    const originalName = basename(selected);
-    const extension = extname(originalName);
-    const stem = basename(originalName, extension).replace(/[^a-zA-Z0-9._-]+/g, "-") || "resume";
-    target = join(resumesRoot, `${stem}${extension.toLowerCase()}`);
-    let suffix = 2;
-    while (await stat(target).then(() => true).catch(() => false)) { target = join(resumesRoot, `${stem}-${suffix}${extension.toLowerCase()}`); suffix += 1; }
-    await copyFile(selected, target);
+    target = await copyIntoResumes(resumesRoot, selected);
   }
   const relativeTarget = relative(requireWorkspace(), target).replaceAll("\\", "/");
   const current = await settingsStore.get();
@@ -340,6 +333,33 @@ ipcMain.handle("settings:choose-resume", async (_event, role: "base" | "secondar
     : await settingsStore.save({ baseResumePath: current.baseResumePath, secondaryResumePaths: [...new Set([...current.secondaryResumePaths, relativeTarget])] });
   await updateCandidateProfileSources(requireWorkspace(), next);
   return next;
+}
+ipcMain.handle("settings:choose-resume", async (_event, role: "base" | "secondary" | "linkedin") => {
+  if (role !== "base" && role !== "secondary" && role !== "linkedin") throw new Error("Resume role is invalid.");
+  if (!mainWindow) throw new Error("The Sensei window is not ready.");
+  const resumesRoot = assertInsideWorkspace(requireWorkspace(), join(requireWorkspace(), "resumes"));
+  await mkdir(resumesRoot, { recursive: true });
+  const result = await dialog.showOpenDialog(mainWindow, { title: role === "base" ? "Choose base resume" : role === "linkedin" ? "Add your LinkedIn export" : "Add secondary resume", defaultPath: resumesRoot, properties: ["openFile"], filters: [{ name: role === "linkedin" ? "LinkedIn export" : "Resume files", extensions: role === "linkedin" ? ["pdf", "md", "txt", "csv", "docx"] : ["md", "pdf", "docx"] }] });
+  if (result.canceled || !result.filePaths[0]) return settingsStore.get();
+  return useResumeFile(result.filePaths[0], role);
+});
+// First setup (#576): a dropped resume, a section typed because the resume has none, and a fresh copy of the app.
+ipcMain.handle("first-setup:use-resume-file", async (_event, path: unknown) => {
+  if (typeof path !== "string" || !isAbsolute(path) || !(await stat(path).catch(() => null))?.isFile()) throw new Error("That isn't a file JobSensei can open.");
+  if (![".docx", ".pdf", ".md"].includes(extname(path).toLowerCase())) throw new Error("Choose a Word (.docx) or PDF file.");
+  return useResumeFile(path, "base");
+});
+ipcMain.handle("first-setup:save-resume-section", async (_event, section: unknown, text: unknown) => {
+  if ((section !== "skills" && section !== "education") || typeof text !== "string") throw new Error("That section can't be saved.");
+  const workspace = requireWorkspace();
+  const resumePath = (await readCandidateProfile(workspace))?.sources.baseResumePath ?? (await settingsStore.get()).baseResumePath;
+  if (!resumePath) throw new Error("Choose your resume first.");
+  await saveResumeAddition(workspace, resumePath, section, text);
+});
+ipcMain.handle("first-setup:download-app", async () => {
+  const repository = await releaseRepository();
+  if (!repository) throw new Error("This copy of JobSensei doesn't say where it is downloaded from.");
+  await shell.openExternal(`https://github.com/${repository}/releases/latest`);
 });
 ipcMain.handle("settings:remove-secondary", async (_event, path: string) => {
   if (typeof path !== "string" || !path.startsWith("resumes/")) throw new Error("Secondary resume path is invalid.");

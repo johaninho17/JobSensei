@@ -2,6 +2,7 @@ import { readFile, readdir, stat } from "node:fs/promises";
 import { missingSkills } from "./skills-inventory";
 import { singleInstanceBullets } from "./single-instance";
 import { STORY_LED_STYLES } from "../src/shared/letter-styles";
+import { FILE_PREFIX } from "../src/shared/file-prefix";
 import { postingRecordFor } from "./posting-record";
 import { basename, join, resolve } from "node:path";
 import {
@@ -1070,7 +1071,7 @@ export function resumeFileIn(files: string[], artifactPrefix: string | null | un
   const escapedPrefix = artifactPrefix?.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const resumePattern = escapedPrefix
     ? new RegExp(`^${escapedPrefix}_[A-Za-z0-9][A-Za-z0-9_-]*_Resume\\.md$`)
-    : /^[A-Za-z0-9][A-Za-z0-9_-]*_[A-Za-z0-9][A-Za-z0-9_-]*_Resume\.md$/;
+    : new RegExp(`^${FILE_PREFIX}_[A-Za-z0-9][A-Za-z0-9_-]*_Resume\\.md$`, "u");
   return files.find((name) => resumePattern.test(name)) ?? null;
 }
 

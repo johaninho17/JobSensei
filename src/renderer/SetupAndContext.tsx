@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { LogisticsForm, PrivateNamesField, StoryFieldsForm, VoiceFileField } from "./ProfileFields";
 import { type CandidateProfile, type WorkspaceSummary, type InterviewLogistics } from "../shared/schemas";
 import { type Readiness, type ReadinessItem } from "../shared/readiness";
-import { PrivacyDialog } from "./Privacy";
 import { Section } from "./Section";
 import { WorkspaceFolders } from "./WorkspaceFolders";
 import { logisticsUpdate, parseNames, readLogistics, readStoryFields, storyUpdate, type StoryFields } from "../shared/profile-fields";
@@ -11,131 +10,6 @@ import { DocInline } from "./JobWorkspace";
 import { AppPage, ViewSwitch } from "./Templates";
 import { useUiState } from "./ui-state";
 import { DropArea } from "./DropArea";
-
-type OnboardingStep = "profile" | "resume" | "agy" | "better";
-const ONBOARDING_STEPS: Array<{ id: OnboardingStep; label: string }> = [
-  { id: "profile", label: "Your name" },
-  { id: "resume", label: "Base resume" },
-  { id: "agy", label: "Agy" },
-  { id: "better", label: "Make it better" },
-];
-
-/**
- * First run: the required steps one at a time, each done inside the app (name, base resume, Agy), then the
- * recommended steps with Skip, ending on adding the first job. Readiness (electron/setup-readiness.ts) decides
- * when each step is done; this screen never keeps its own copy of those rules.
- */
-export function Onboarding({ workspace, profile, readiness, onProfileCreated, onProfileSaved, onChooseBase, onOpenAgy, onRefresh, onAction, onFinish }: { workspace: WorkspaceSummary; profile: CandidateProfile | null; readiness: Readiness | null; onProfileCreated: (profile: CandidateProfile) => Promise<void>; onProfileSaved: (profile: CandidateProfile | null) => void; onChooseBase: () => Promise<void>; onOpenAgy: () => void; onRefresh: () => void; onAction: (action: ReadinessItem["action"]) => void; onFinish: (destination: "jobs" | "context") => void }) {
-  const [privacyOpen, setPrivacyOpen] = useState(false);
-  const [editing, setEditing] = useState<ReadinessItem["action"] | null>(null);
-  const item = (id: string) => readiness?.items.find((entry) => entry.id === id) ?? null;
-  const resume = item("resume");
-  const agy = item("agy");
-  const [step, setStep] = useState<OnboardingStep>("profile");
-  // The starting step is chosen once the profile and readiness have loaded: the first one not done yet.
-  const started = useRef(false);
-  useEffect(() => {
-    if (started.current || !readiness) return;
-    started.current = true;
-    setStep(!profile ? "profile" : resume?.state !== "done" ? "resume" : "agy");
-  }, [readiness, profile]);
-  const [fullName, setFullName] = useState("");
-  const [artifactPrefix, setArtifactPrefix] = useState("");
-  const [state, setState] = useState<"idle" | "saving">("idle");
-  const [message, setMessage] = useState("");
-  // On the Agy step, check every 3 seconds so the step turns green soon after sign-in.
-  useEffect(() => {
-    if (step !== "agy" || agy?.state === "done") return;
-    const timer = window.setInterval(onRefresh, 3000);
-    return () => window.clearInterval(timer);
-  }, [step, agy?.state]);
-  // Move back to an earlier step if its requirement stops being met (for example, the resume file was removed).
-  useEffect(() => { if (started.current && !profile && step !== "profile") setStep("profile"); }, [profile, step]);
-  function updateName(value: string) {
-    setFullName(value);
-    if (!artifactPrefix) setArtifactPrefix(value.trim().replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, ""));
-  }
-  async function createProfile() {
-    if (!fullName.trim() || !artifactPrefix.trim()) return;
-    setState("saving");
-    setMessage("");
-    try {
-      await onProfileCreated(await window.sensei.profile.create({ fullName, artifactPrefix }));
-      setStep("resume");
-    } catch (caught) {
-      setMessage(messageOf(caught, "Unable to save your name."));
-    } finally { setState("idle"); }
-  }
-  async function chooseResume() {
-    setState("saving");
-    try { await onChooseBase(); } finally { setState("idle"); }
-  }
-  const current = ONBOARDING_STEPS.findIndex((entry) => entry.id === step);
-  const recommended = (readiness?.items ?? []).filter((entry) => entry.level === "recommended" && entry.state !== "later");
-  return <section className="get-started onboarding" aria-labelledby="onboarding-title">
-    <div className="get-started-copy">
-      <h1 id="onboarding-title">Get JobSensei ready</h1>
-      <p>A few steps, all inside the app. Your files stay on this computer, in your workspace folder; nothing is uploaded except what Agy reads to draft for you. <button className="btn-link" onClick={() => setPrivacyOpen(true)}>Privacy and terms</button></p>
-      {privacyOpen && <PrivacyDialog onClose={() => setPrivacyOpen(false)} />}
-    </div>
-    <ol className="onboarding-steps" aria-label="Setup steps">{ONBOARDING_STEPS.map((entry, index) => <li key={entry.id} className={index < current ? "is-complete" : index === current ? "is-current" : ""} aria-current={index === current ? "step" : undefined}><span>{index < current ? "✓" : index + 1}</span>{entry.label}</li>)}</ol>
-    <div className="setup-card onboarding-card">
-      {step === "profile" && profile && <>
-        <h2>Your name</h2>
-        <p>Saved as <strong>{profile.identity.fullName}</strong>; your files start with <code>{profile.identity.artifactPrefix}</code>. You can change it later in Settings.</p>
-        <div className="onboarding-actions"><button className="btn-primary" onClick={() => setStep(resume?.state === "done" ? "agy" : "resume")}>Continue</button></div>
-      </>}
-      {step === "profile" && !profile && <>
-        <h2>Your name</h2>
-        <p>It goes on every resume and cover letter. The file prefix names your files, like <code>{artifactPrefix || "Alex_Morgan"}_Resume.md</code>.</p>
-        <label>Full name<input autoFocus value={fullName} onChange={(event) => updateName(event.target.value)} placeholder="Alex Morgan" /></label>
-        <label>File prefix<input value={artifactPrefix} onChange={(event) => setArtifactPrefix(event.target.value.replace(/[^A-Za-z0-9_-]/g, ""))} placeholder="Alex_Morgan" /></label>
-        <div className="onboarding-actions"><button className="btn-primary" disabled={!fullName.trim() || !artifactPrefix.trim() || state === "saving"} onClick={() => void createProfile()}>{state === "saving" ? "Saving…" : "Continue"}</button></div>
-      </>}
-      {step === "resume" && <>
-        <h2>Your base resume</h2>
-        <p>Choose your best resume as a Word (.docx), Markdown (.md), or PDF file. Every tailored resume keeps its layout, order, and dates.</p>
-        {resume && resume.state !== "missing" && <div className={`onboarding-result is-${resume.state}`} role="status">
-          <strong>{resume.state === "done" ? "Here is what JobSensei read" : "This resume can't be used yet"}</strong>
-          <p>{resume.detail}</p>
-          {resume.lines.length > 0 && <ul>{resume.lines.map((line) => <li key={line}>{line}</li>)}</ul>}
-        </div>}
-        <div className="onboarding-actions">
-          {resume?.state === "done" && <button className="btn-primary" onClick={() => setStep("agy")}>Looks right</button>}
-          <button className={resume?.state === "done" ? "btn-quiet" : "btn-primary"} disabled={state === "saving"} onClick={() => void chooseResume()}>{resume?.state === "missing" || !resume ? "Choose your resume" : "Choose another"}</button>
-        </div>
-      </>}
-      {step === "agy" && <>
-        <h2>Sign in to Agy</h2>
-        <p>Agy writes your drafts and interview prep. JobSensei gives Agy its own private home, so you sign in once here, even if you use Agy elsewhere.</p>
-        <div className={`onboarding-result is-${agy?.state === "done" ? "done" : agy?.state === "problem" ? "problem" : "missing"}`} role="status">
-          <strong>{agy?.state === "done" ? "Agy is signed in" : agy?.state === "problem" ? "Agy is waiting for you" : "Not signed in yet"}</strong>
-          <p>{agy?.state === "done" ? agy.detail.replace("Agy is ready.", "You're ready to add jobs.") : agy?.detail ?? "Checking…"}</p>
-        </div>
-        <div className="onboarding-actions">
-          {agy?.state === "done" ? <button className="btn-primary" onClick={() => setStep("better")}>Continue</button> : <>
-            <button className="btn-primary" disabled={!workspace.agyAvailable} onClick={onOpenAgy}>Open Agy and sign in</button>
-            <button className="btn-link" onClick={() => setStep("better")}>Do this later</button>
-          </>}
-        </div>
-        {agy?.state !== "done" && <p className="muted onboarding-note">This page checks again every few seconds. Jobs you add before signing in wait in the queue.</p>}
-      </>}
-      {step === "better" && <>
-        <h2>Make your drafts better</h2>
-        <p>None of these are required. Each one makes resumes, letters, or interview prep more yours. You can do them any time from Setup in the sidebar.</p>
-        <ul className="onboarding-better">{recommended.map((entry) => <li key={entry.id} className={`is-${entry.state}`}>
-          <span className="setup-state">{entry.state === "done" ? "Done" : "To do"}</span>
-          <div><strong>{entry.title}</strong><small>{entry.improves}</small></div>
-          {entry.state !== "done" && entry.action !== "none" && editing !== entry.action && <button className="btn-quiet" onClick={() => INLINE_SETUP.has(entry.action) ? setEditing(entry.action) : entry.action === "context" ? onFinish("context") : onAction(entry.action)}>{INLINE_SETUP.has(entry.action) ? "Fill in" : entry.action === "context" ? "Add files" : ACTION_LABEL[entry.action] ?? "Open"}</button>}
-          {editing === entry.action && <div className="setup-row-editor"><SetupEditor action={entry.action} profile={profile} onSaved={(next) => { onProfileSaved(next); onRefresh(); }} onClose={() => setEditing(null)} /></div>}
-        </li>)}</ul>
-        <div className="onboarding-actions"><button className="btn-primary" onClick={() => onFinish("jobs")}>Add your first job</button></div>
-      </>}
-      {message && <p className="inline-error" role="alert">{message}</p>}
-    </div>
-    {current > 0 && <button className="btn-link onboarding-back" onClick={() => setStep(ONBOARDING_STEPS[current - 1]!.id)}>Back</button>}
-  </section>;
-}
 
 /** Setup items that are filled in right in the row instead of in Settings. */
 const INLINE_SETUP: ReadonlySet<ReadinessItem["action"]> = new Set(["story", "logistics", "private-names", "voice", "targets", "facts"]);

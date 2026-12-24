@@ -11,6 +11,11 @@ const api: SenseiApi = {
     browser: () => ipcRenderer.invoke("app:browser"),
     setBrowser: (choice) => ipcRenderer.invoke("app:set-browser", choice),
   },
+  firstSetup: {
+    useResumeFile: (path) => ipcRenderer.invoke("first-setup:use-resume-file", path),
+    saveResumeSection: (section, text) => ipcRenderer.invoke("first-setup:save-resume-section", section, text),
+    downloadApp: () => ipcRenderer.invoke("first-setup:download-app"),
+  },
   setup: {
     readiness: () => ipcRenderer.invoke("setup:readiness"),
     onChanged: (callback) => { const listener = () => callback(); ipcRenderer.on("setup:changed", listener); return () => ipcRenderer.removeListener("setup:changed", listener); },
