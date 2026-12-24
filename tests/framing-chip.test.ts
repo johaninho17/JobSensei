@@ -16,7 +16,7 @@ describe("the check's reasons under their lines (U208, keeps U74)", () => {
   });
   it("places a note on its line despite bold marks, curly quotes, and a quote cut short", () => {
     const notes = documentNotes([finding("RESUME_GROUNDING_INVALID", "upgrades ownership", about("Led **escalation** triage for partners")), finding("RESUME_SINGLE_INSTANCE", 'The bullet "Relayed the customer\'s needs to…" is about one instance.', { severity: "error" })], [], "resume");
-    expect(notes[0]).toMatchObject({ mustFix: true, what: "This bullet is about one instance." });
+    expect(notes[0]).toMatchObject({ mustFix: true, what: "This line tells about one time, not work you do regularly." });
     expect(notes[1]).toMatchObject({ mustFix: false, says: "Took turns on escalations.", todo: "" });
     expect(placeNotes(["Relayed the customer’s needs to engineering.", "Led escalation triage for partners every week."], notes)).toEqual([0, 1]);
   });

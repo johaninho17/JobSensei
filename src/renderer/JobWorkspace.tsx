@@ -14,9 +14,9 @@ import { DRAFT_ACTION_ID, type JobAction } from "./job-actions";
 import type { QueuePlace } from "../shared/job-queue";
 import { markdownHtml } from "./markdown";
 import { postingReading } from "../shared/posting-reading";
-import { InterviewView, RoundLine } from "./InterviewView";
+import { InterviewView, RoundLine, openRoundView } from "./InterviewView";
 import { findingWords } from "../shared/check-wording";
-import { RECORDED_LABELS, dayWords, interviewSteps, interviewsOpen, openingStep, stepWhen } from "../shared/interview-progress";
+import { RECORDED_LABELS, dayWords, interviewSteps, interviewsOpen, openingStep, roundAction, stepWhen } from "../shared/interview-progress";
 import { useNarrowPage } from "./shell-layout";
 import { SubTabPanel, SubTabs } from "./SubTabs";
 import { DropArea } from "./DropArea";
@@ -138,10 +138,12 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     } catch (caught) { toast(`PDF creation failed: ${messageOf(caught, "unknown error")}`); }
     finally { setMakingPdfs(false); }
   }
-  const main = mainAction({ next, closed: isArchived(job) || trackerStatus === "rejected" || trackerStatus === "withdrawn", ready, errors: errorCount, pdf: resumeMarkdown ? pdfState : null, letter: Boolean(coverLetterMarkdown), marksApplied: FEATURES.pdfsMarkApplied });
+  const nowStep = steps.find((step) => step.state === "now");
+  const main = mainAction({ next, closed: isArchived(job) || trackerStatus === "rejected" || trackerStatus === "withdrawn", ready, errors: errorCount, pdf: resumeMarkdown ? pdfState : null, letter: Boolean(coverLetterMarkdown), marksApplied: FEATURES.pdfsMarkApplied, round: nowStep ? roundAction(nowStep, FEATURES.mockInterview) : undefined });
   const [showFix, setShowFix] = useState(false);
   function runMain() {
     if (main?.kind === "agy" && next) onInsertPrompt(next);
+    else if (main?.kind === "round" && nowStep) { openRoundView(job.id, main.label === "Debrief" ? "debrief" : "questions"); navigateRound(nowStep.id); }
     else if (main?.kind === "pdfs") void makePdfs();
     else if (main?.kind === "applied") void onUpdateTracker({ status: "applied", appliedAt: localDay() });
     else if (main?.kind === "review") {
@@ -936,22 +938,27 @@ function fileTypeLabel(file: FileTreeNode): string {
 const MATCHED_SKILLS = "Skills Agy matched in other words";
 const ISSUE_KINDS: Array<[RegExp, string]> = [
   [/GROUNDING|BEYOND_EVIDENCE|PAST_FRAMING/, "Lines your evidence doesn't clearly back"],
-  [/PLAN_MISMATCH|DENSITY/, "Resume length differs from the plan"],
-  [/COVER_LETTER/, "Cover letter"],
-  [/FIT_SCORING|EVALUATION/, "Fit evaluation"],
+  [/PLAN_MISMATCH|DENSITY/, "Resume length differs from your base resume"],
+  [/RESUME_TAILORING/, "Little changed from your base resume"],
+  [/SINGLE_INSTANCE/, "Lines about one time"],
+  [/CONFIDENTIAL_NAME/, "Private client or partner names"],
+  [/RESUME_CONTENT_INVALID/, "Resume doesn't match your base resume"],
+  [/COVER_/, "Cover letter"],
+  [/FIT_|EVALUATION/, "Fit evaluation"],
   [/ATS/, "PDF text for applicant systems"],
   // The draft's own records, each named by what is wrong (U207): a bare "Draft files" with a count said nothing.
   [/MANIFEST_STALE|CANONICAL_BASELINE_STALE/, "Career files changed after drafting"],
   [/RUN_STOPPED/, "Draft run stopped before it finished"],
+  [/VALIDATION_BUDGET/, "Agy's check on this draft is used up"],
   // These compare the draft's record IDs (run, snapshot, evidence map), never line text, so only a new draft fixes them.
-  [/RUN_|SNAPSHOT_MISSING|INPUT_MISSING|JOB_ID_MISSING|EVIDENCE_MAP_MISMATCH/, "This draft's records are out of step. Draft it again"],
+  [/RUN_|SNAPSHOT_|INPUT_|JOB_ID_|EVIDENCE_MAP_MISMATCH|CANONICAL_BASELINE_(?!MISSING)/, "This draft's records are out of step. Draft it again"],
   // The evidence map is missing: the drafts stay reviewable, their lines just weren't machine-checked.
   [/EVIDENCE_MAP_INCOMPLETE/, "Lines weren't checked against your evidence"],
   [/KEYWORD_REWORDED/, MATCHED_SKILLS],
-  [/KEYWORDS_MISSING/, "Keywords the resume leaves out"],
+  [/KEYWORDS_MISSING|SKILL_MISSING/, "Keywords the resume leaves out"],
   [/STALE|MISSING/, "Missing or out-of-date document"],
 ];
-export const issueKind = (code: string) => ISSUE_KINDS.find(([pattern]) => pattern.test(code))?.[1] ?? code.toLowerCase().replace(/_/g, " ").replace(/^\w/, (letter) => letter.toUpperCase());
+export const issueKind = (code: string) => ISSUE_KINDS.find(([pattern]) => pattern.test(code))?.[1] ?? "Other things to check";
 const issueWhere = (artifact: string) => /resume/i.test(artifact) ? "Resume" : /cover/i.test(artifact) ? "Cover letter" : /evaluation/i.test(artifact) ? "Evaluation" : null;
 
 /**

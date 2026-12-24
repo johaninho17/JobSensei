@@ -1,3 +1,4 @@
+import { localDay } from "../src/shared/dates";
 import { randomBytes } from "node:crypto";
 import { fencePosting, POSTING_DATA_RULE } from "../src/shared/prompt-fence";
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
@@ -129,7 +130,7 @@ export function buildSearchPrompt(settings: JobSearchSettings, recent: string[],
     `- Where: ${list(settings.locations, "anywhere in the United States")}; work setup: ${settings.workSetups.join(", ") || "any"}`,
     `- Level: ${list(settings.levels, "any")}${settings.payFloor ? `; base pay at least $${settings.payFloor.toLocaleString("en-US")} a year when stated` : ""}`,
     settings.needsSponsorship ? "- The candidate needs visa sponsorship: skip companies that say they don't sponsor." : "",
-    `- Hiring within the last ${settings.postedWithinDays} days (today is ${today.toISOString().slice(0, 10)}).`,
+    `- Hiring within the last ${settings.postedWithinDays} days (today is ${localDay(today)}).`,
     settings.includeKeywords.length ? `- Should involve: ${settings.includeKeywords.join(", ")}` : "",
     settings.excludeKeywords.length ? `- Leave out roles about: ${settings.excludeKeywords.join(", ")}` : "",
     settings.excludeTitleWords.length ? `- Leave out roles whose title includes: ${settings.excludeTitleWords.join(", ")}` : "",

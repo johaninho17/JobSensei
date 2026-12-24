@@ -1,4 +1,5 @@
 // Candidate list IPC (Recruiter Edition, recruiter plan R1). Loaded only when the edition has `features.candidates`.
+import { localDay } from "../src/shared/dates";
 import { ipcMain } from "electron";
 import { artifactPrefixFor, candidateStatusSchema, type CandidateOverview, type CandidatesState } from "../src/shared/candidates";
 import { effectiveStatus, readyToSend } from "../src/shared/tracker";
@@ -159,7 +160,7 @@ export function registerCandidateIpc(ctx: CandidateContext): void {
     const roster = await readRoster(ctx.root());
     const entry = roster.candidates.find((candidate) => candidate.id === id(candidateId));
     if (!entry) throw new Error("That candidate isn't on the list.");
-    const stamp = new Date().toISOString().slice(0, 10);
+    const stamp = localDay();
     const target = await ctx.chooseSavePath(`${artifactPrefixFor(entry.displayName)}_${stamp}.zip`);
     if (!target) return null;
     const files = await zipFolder(await candidatePath(ctx.root(), entry.id), target, artifactPrefixFor(entry.displayName));

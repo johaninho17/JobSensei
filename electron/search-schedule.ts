@@ -3,6 +3,7 @@
  * macOS (a run missed while the Mac slept runs when it wakes), a per-user Task Scheduler task on Windows (missed
  * runs start as soon as possible). Nothing needs administrator rights.
  */
+import { localDay } from "../src/shared/dates";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
@@ -81,7 +82,7 @@ const RESUME_QUERY = "<QueryList><Query Id=\"0\" Path=\"System\"><Select Path=\"
 
 export function windowsTaskXml(target: ScheduleTarget, schedule: JobSearchSettings["schedule"], today = new Date(), user = ""): string {
   const days = (schedule.days.length ? [...new Set(schedule.days)].sort() : [0, 1, 2, 3, 4, 5, 6]).map((day) => `<${WEEKDAYS[day]} />`).join("");
-  const date = today.toISOString().slice(0, 10);
+  const date = localDay(today);
   // Daily mode: at the set time (a missed one starts when the PC is back), at sign-in, and when the PC resumes from
   // sleep (Power-Troubleshooter event 1). The runner decides whether the window still needs its search.
   const triggers = schedule.mode === "daily" ? [

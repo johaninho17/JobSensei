@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { CheckIssues, validatedCopy } from "../src/renderer/JobWorkspace";
-import { BUILDER_WORDS, findingWords } from "../src/shared/check-wording";
+import { CheckIssues, issueKind, validatedCopy } from "../src/renderer/JobWorkspace";
+import { BUILDER_WORDS, findingWords, hasOwnWords } from "../src/shared/check-wording";
 import { validationIssueSchema } from "../src/shared/schemas";
 
 const issue = (code: string, message: string, severity: "error" | "warning" = "warning") => validationIssueSchema.parse({ code, artifact: "cover_letter.md", message, repairHint: "Stop and leave the drafts pending review; do not patch identifiers.", severity });
@@ -17,7 +17,7 @@ describe("the application check in plain words", () => {
     ] }));
     expect(html).toContain("how your earlier work led to what you do now");
     expect(html).toContain("your career files show it only as past work");
-    expect(html).toContain("Read the line.");
+    expect(html).toContain("Read it through, and reword anything");
   });
 
   it("no code the check can give shows a builder's word", () => {
@@ -28,11 +28,26 @@ describe("the application check in plain words", () => {
       const words = findingWords(issue(code, "The JSON audit references a stale evidence snapshot.", severity));
       expect(`${words.what} ${words.todo}`, code).not.toMatch(BUILDER_WORDS);
       expect(words.todo.length, code).toBeGreaterThan(5);
+      // Its own words, not the check's message for Agy, and a group title that is not the code (#581).
+      expect(hasOwnWords(code), code).toBe(true);
+      expect(`${words.what} ${words.todo}`, code).not.toMatch(/\bcandidate|grounded|this run|next run|planned|couldn't check this part/i);
+      expect(issueKind(code), code).not.toBe("Other things to check");
     }
   });
 
-  it("keeps a message that is already plain", () => {
-    expect(findingWords(issue("RESUME_KEYWORDS_MISSING", "The posting asks for Excel.")).what).toBe("The posting asks for Excel.");
+  it("keeps the skills and the user's own line, and a message that is already plain", () => {
+    expect(findingWords(issue("RESUME_KEYWORDS_MISSING", "The posting asks for Excel, Node.js. The candidate's evidence shows them, but the resume doesn't say so.")).what).toBe("Your career files show Excel, Node.js, but the resume doesn't say so.");
+    expect(findingWords(issue("COVER_LETTER_RESTATES_REQUIREMENT", "A letter sentence restates a requirement instead of telling your work: “I design database schemas.”.")).what).toBe("This sentence repeats what the posting asks for instead of telling your work: “I design database schemas.”");
+    expect(findingWords(issue("SOMETHING_NEW", "The file is open in another app.")).what).toBe("The file is open in another app.");
+  });
+
+  it("never says to read a line it doesn't show, and says how long a long letter is", () => {
+    const words = findingWords(issue("COVER_GROUNDING_INVALID", "Every factual claim needs evidence IDs and source paths."));
+    expect(words.what).toBe("The app couldn't match a line here to your career files.");
+    expect(words.todo).not.toMatch(/^Read the line/);
+    expect(findingWords(issue("RESUME_GROUNDING_INVALID", "Corroboration-required evidence for `Led onboarding for partners` is missing.")).what).toContain("“Led onboarding for partners”");
+    expect(findingWords(issue("COVER_GROUNDING_INVALID", "The cover-letter JSON audit must connect prior work to a documented transition or current stage.")).todo).toMatch(/^Add a sentence/);
+    expect(findingWords(issue("COVER_LETTER_INVALID", "The cover letter has 512 words; the hard limit is 450.")).what).toBe("The cover letter is too long: 512 words, and the limit is 450.");
   });
 
   it("the summary never says ready while something is open, and gives the same count", () => {

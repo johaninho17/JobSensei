@@ -1,3 +1,4 @@
+import { localDay } from "./dates";
 import { z } from "zod";
 
 // Mock interview (#255–#258, decision U125): a spoken mock with Gemini Live as the interviewer. This file owns the
@@ -136,7 +137,7 @@ const slugPart = (value: string | null | undefined) => (value ?? "").toLowerCase
 
 /** `mock-<company>-<round>-<date>`; the round without its number ("recruiter-screen"). */
 export function mockFileBase(company: string | null, roundId: string, startedAt: string): string {
-  return ["mock", slugPart(company) || "interview", slugPart(roundId.replace(/^\d+-/, "")) || "round", startedAt.slice(0, 10)].join("-");
+  return ["mock", slugPart(company) || "interview", slugPart(roundId.replace(/^\d+-/, "")) || "round", localDay(new Date(startedAt))].join("-");
 }
 
 const MOCK_END_LINE: Record<MockSession["endedBy"], string> = {
@@ -152,7 +153,7 @@ export function renderMockMarkdown(session: MockSession): string {
   const minutes = Math.max(1, Math.round((Date.parse(session.endedAt) - Date.parse(session.startedAt)) / 60_000));
   return [
     `# Mock interview: ${[session.company, session.title].filter(Boolean).join(", ") || session.jobId} (${session.roundLabel})`,
-    `Date: ${session.startedAt.slice(0, 10)}`,
+    `Date: ${localDay(new Date(session.startedAt))}`,
     `Length: ${minutes} min. ${MOCK_END_LINE[session.endedBy]}`,
     ...(session.instructions.trim() ? [`Your instructions: ${session.instructions.trim()}`] : []),
     "",

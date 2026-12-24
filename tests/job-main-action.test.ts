@@ -6,6 +6,13 @@ const act = (id: string, label: string): JobAction => ({ id, label, prompt: "", 
 const base = { next: undefined, closed: false, ready: true, errors: 0, pdf: "none" as const, letter: true, marksApplied: true };
 
 describe("the job page's one main button (U208)", () => {
+  it("follows the round's own button: Debrief after its day, its prep on the day (#587)", () => {
+    const interview = { ...base, ready: false, next: act("start-current-mock", "Mock interview: recruiter") };
+    expect(mainAction({ ...interview, round: "mock" })?.label).toBe("Mock interview: recruiter");
+    expect(mainAction({ ...interview, round: "debrief" })).toEqual({ kind: "round", label: "Debrief" });
+    expect(mainAction({ ...interview, round: "live" })).toEqual({ kind: "round", label: "Open prep" });
+  });
+
   it("follows the job from draft to interview", () => {
     expect(mainAction({ ...base, ready: false, next: act("draft-application", "Draft application") })?.label).toBe("Draft with Agy");
     expect(mainAction({ ...base, errors: 3 })).toEqual({ kind: "review", label: "Review 3 to fix" });
