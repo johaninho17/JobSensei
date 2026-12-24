@@ -224,7 +224,7 @@ describe("job check findings (U137, #299)", () => {
   it("are grouped by kind with plain titles, codes only in the tooltip", async () => {
     const { readFileSync } = await import("node:fs");
     const page = readFileSync("src/renderer/JobWorkspace.tsx", "utf8");
-    expect(page).toContain("<CheckIssues issues={issues} />");
+    expect(page).toContain("<CheckIssues issues={issues} sent={sent} />");
     expect(page).toContain('[/GROUNDING|BEYOND_EVIDENCE|PAST_FRAMING/, "Lines your evidence doesn\'t clearly back"]');
     expect(page).not.toContain("{issue.code} · {issue.artifact}");
     expect(page).not.toContain('className="application-issue-explanation"');

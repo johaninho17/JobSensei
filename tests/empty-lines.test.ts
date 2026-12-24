@@ -36,7 +36,7 @@ describe("check findings on the job page", () => {
   it("hides counts on an undrafted job, groups findings by fix/check, and puts Draft first", () => {
     const view = source("JobWorkspace.tsx");
     expect(view).toContain("const allIssues = job.hasApplicationMaterials && !isArchived(job) ? status?.validation?.issues ?? [] : [];");
-    expect(view).toContain("{issues.length > 0 && job.hasApplicationMaterials && <CheckIssues issues={issues} />}");
+    expect(view).toContain("{issues.length > 0 && job.hasApplicationMaterials && <CheckIssues issues={issues} sent={sent} />}");
     expect(view).toContain('<h3 className="check-band">{checkCountLabel(errors.length, 0)}</h3>');
     expect(view).toContain('{status.state === "stale" ? "Draft again" : "Draft application"}');
     expect(view).toContain('className={onDraft ? "btn-quiet" : "btn-primary"}');
@@ -46,7 +46,7 @@ describe("check findings on the job page", () => {
 describe("one next step and an honest drafted count (U207)", () => {
   it("hides the Next line when Draft is the primary button, and the Overview says drafted, not sent", () => {
     const workspace = readFileSync("src/renderer/JobWorkspace.tsx", "utf8");
-    expect(workspace).toContain('{!onDraft && <p className="app-check-next">');
+    expect(workspace).toContain('{!onDraft && !sent && <p className="app-check-next">');
     expect(readFileSync("src/renderer/OverviewView.tsx", "utf8")).toContain('"drafted, not sent"');
   });
 });
