@@ -203,7 +203,7 @@ describe("Job Actions", () => {
 
 describe("design system (Phase 3)", () => {
   it("has one owner for color tokens and no all-caps UI labels", async () => {
-    const [styles, tokens, app, settings] = await Promise.all(["styles.css", "tokens.css", "App.tsx", "SettingsModal.tsx"].map((file) => readFile(join(process.cwd(), "src/renderer", file), "utf8")));
+    const [styles, tokens, app, settings] = await Promise.all(["styles.css", "tokens.css", "App.tsx", "SettingsView.tsx"].map((file) => readFile(join(process.cwd(), "src/renderer", file), "utf8")));
 
     expect(tokens).toMatch(/--canvas:[\s\S]*--brass:[\s\S]*:root\[data-theme="light"\]/);
     expect(styles).not.toMatch(/--(?:canvas|ink|brass|leaf|sensei-[a-z-]+):/);

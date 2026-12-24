@@ -1124,13 +1124,6 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 .document-toolbar { justify-content: flex-end; padding: 0 0 var(--space-2); }
 
 /* Settings: tabs as a vertical list on the left, one line each (U82, #167). */
-.settings-modal { display: grid; grid-template-columns: 180px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "head head" "nav body" "foot foot"; }
-.settings-header { grid-area: head; }
-.settings-nav { grid-area: nav; flex-direction: column; gap: 2px; padding: var(--space-3) var(--space-2); overflow-y: auto; border-bottom: 0; border-right: 1px solid var(--line); }
-.settings-nav button { padding: var(--space-2) var(--space-3); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.settings-body { grid-area: body; }
-.settings-footer { grid-area: foot; }
-@media (max-width: 640px) { .settings-modal { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "head" "nav" "body" "foot"; } .settings-nav { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); } }
 
 /* Job page (U89, #184): the last check as a count chip; the PDFs button carries a check or a stale dot; its menu
    holds each PDF (drag it, show it, copy its path). */
@@ -1227,11 +1220,7 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .agy-action-row:disabled { color: var(--muted); cursor: default; }
 
 /* Settings: one preset dropdown and its one-line summary (#243). */
-.settings-select { min-height: 36px; max-width: 360px; padding: 0 var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-m); color: var(--ink); background: var(--raised); font: var(--fs-15) var(--font-ui); }
-.settings-select:focus-visible { outline: none; box-shadow: var(--focus); }
 .settings-preset-line { margin: var(--space-2) 0 0; color: var(--muted); font-size: var(--fs-13); }
-.settings-group-title .info-tip, .settings-group-title button { vertical-align: middle; }
-.settings-group-title { display: flex; align-items: center; gap: var(--space-2); }
 
 /* Settings → Mock interviews (#256): the key field and its button on one row. */
 .gemini-key-row { display: flex; gap: var(--space-2); align-items: center; }
@@ -1746,12 +1735,33 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .stat.is-button:hover { border-color: var(--line-strong); }
 .stat-label, .stat-note { color: var(--muted); font-size: var(--fs-13); }
 .stat-value { font: 650 var(--fs-28)/1.1 var(--font-ui); }
-.settings-row { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); }
+.settings-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); }
 .settings-row:last-child { border-bottom: 0; }
-.settings-row-text { display: grid; gap: 1px; min-width: 0; }
+.settings-row-title { display: flex; align-items: center; gap: var(--space-2); }
+.settings-row:not(.is-wide) > .settings-row-control label { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--muted); font-size: var(--fs-13); }
+.settings-row-control input[type="number"] { width: 76px; }
+.settings-row-control select { max-width: 280px; }
+.settings-row.is-wide { display: grid; gap: var(--space-3); }
+.settings-row.is-wide > .settings-row-control { display: block; margin-left: 0; }
+.settings-row.is-wide textarea { width: 100%; }
+/* A section list with the open section beside it. */
+.section-page { display: flex; align-items: flex-start; gap: var(--space-6); }
+.section-page > .section-nav { position: sticky; top: 0; }
+.section-page-main { display: grid; flex: 1; gap: var(--space-3); min-width: 0; }
+.section-page-main > h2 { margin: 0; font: 600 var(--fs-18)/1.3 var(--font-ui); }
+.section-page-main > .muted { margin: 0; }
+.section-page-main .profile-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--space-3); }
+.section-page-main .profile-fields > .muted, .section-page-main .setup-field:has(textarea) { grid-column: 1 / -1; margin: 0; }
+.section-page-main > .panel { padding: 0; }
+@container app-page (max-width: 720px) {
+  .section-page { flex-direction: column; gap: var(--space-4); }
+  .section-page > .section-nav { position: static; display: flex; flex-wrap: wrap; width: auto; }
+  .section-page-main { width: 100%; }
+}
+.settings-row-text { display: grid; flex: 1 1 220px; gap: 1px; min-width: 0; }
 .settings-row-text strong, .settings-row-text label { font-weight: 600; }
 .settings-row-text span { color: var(--muted); font-size: var(--fs-13); }
-.settings-row-control { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; flex: none; }
+.settings-row-control { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; max-width: 100%; }
 .section-nav { display: grid; align-content: start; gap: 1px; width: var(--nav-w); flex: none; }
 .section-nav button { display: block; width: 100%; min-height: 30px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-s); color: var(--muted); background: none; font: 500 var(--fs-13) var(--font-ui); text-align: left; cursor: pointer; }
 .section-nav button:hover { background: var(--hover); color: var(--ink); }

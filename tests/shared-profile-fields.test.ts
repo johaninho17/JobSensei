@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { updateCandidateProfileDetails } from "../electron/candidate-profile";
 
 const setup = readFileSync("src/renderer/SetupAndContext.tsx", "utf8");
-const settings = readFileSync("src/renderer/SettingsModal.tsx", "utf8");
+const settings = readFileSync("src/renderer/SettingsView.tsx", "utf8");
 
 describe("one form per profile field (#22)", () => {
   it("Setup and Settings both use the shared logistics, private-names, and voice fields", () => {

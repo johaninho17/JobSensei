@@ -1,6 +1,7 @@
 // Settings → Interview → Mock interviews (#256): the Gemini API key, saved at once to this computer's keychain (not with
 // the rest of Settings, and never shown again). Owner: electron/gemini-key.ts.
 import { useEffect, useState } from "react";
+import { SettingsRow } from "./Templates";
 import { toast } from "./app-shared";
 
 const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason)).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
@@ -23,14 +24,11 @@ export function GeminiKeySetting() {
     setStatus(await window.sensei.mock.clearKey());
     toast("Gemini key removed.");
   }
-  return <div className="settings-group">
-    <h3 className="settings-group-title" id="settings-mock-interviews">Mock interviews</h3>
-    <p className="settings-group-desc">A free Gemini API key from Google AI Studio runs spoken mock interviews. On the free tier, Google may use the conversations to improve its products.</p>
-    {status.saved ? <div className="gemini-key-row"><span className="doc-state is-ready">Key saved</span><button type="button" className="btn-link" onClick={() => void remove()}>Remove</button></div>
+  return <SettingsRow title="Gemini key for mock interviews" note={problem ? <span className="inline-error" role="alert">{problem}</span> : "Free from Google AI Studio"}
+    tip="It runs spoken mock interviews and stays in this computer's keychain. On the free tier, Google may use the conversations to improve its products."
+    control={status.saved ? <><span className="doc-state is-ready">Key saved</span><button type="button" className="btn-link" onClick={() => void remove()}>Remove</button></>
       : <form className="gemini-key-row" onSubmit={(event) => { event.preventDefault(); if (key.trim()) void save(); }}>
-        <input type="password" autoComplete="off" spellCheck={false} value={key} onChange={(event) => setKey(event.target.value)} placeholder="Paste your Gemini API key" aria-labelledby="settings-mock-interviews" />
-        <button type="submit" className="btn-quiet btn-small" disabled={busy || !key.trim()}>{busy ? "Checking…" : "Save"}</button>
-      </form>}
-    {problem && <p className="inline-error" role="alert">{problem}</p>}
-  </div>;
+        <input type="password" autoComplete="off" spellCheck={false} value={key} onChange={(event) => setKey(event.target.value)} placeholder="Paste your key" aria-label="Gemini API key" />
+        <button type="submit" className="btn-quiet" disabled={busy || !key.trim()}>{busy ? "Checking…" : "Save key"}</button>
+      </form>} />;
 }

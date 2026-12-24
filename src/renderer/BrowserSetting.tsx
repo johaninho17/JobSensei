@@ -1,6 +1,7 @@
 // Settings → Privacy and data → "Open links in": the browser web links open in on this computer (saved at once, not
 // with the rest of Settings, because it belongs to the computer, not the profile). Owner: electron/browser-choice.ts.
 import { useEffect, useState } from "react";
+import { SettingsRow } from "./Templates";
 import { toast } from "./app-shared";
 
 export function BrowserSetting() {
@@ -12,11 +13,8 @@ export function BrowserSetting() {
     setState((current) => current && { ...current, choice: next });
     toast("Saved.");
   }
-  return <div className="settings-group">
-    <h3 className="settings-group-title" id="settings-open-links-in">Open links in</h3>
-    <p className="settings-group-desc">Job postings, research sources, and other web links open in this browser on this computer. If it can't start, the default browser is used.</p>
-    <select className="settings-browser" value={state.choice} aria-labelledby="settings-open-links-in" onChange={(event) => void choose(event.target.value)}>
+  return <SettingsRow title="Open links in" htmlFor="settings-open-links-in" note="If it can't start, your default browser is used"
+    control={<select id="settings-open-links-in" value={state.choice} onChange={(event) => void choose(event.target.value)}>
       {state.options.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
-    </select>
-  </div>;
+    </select>} />;
 }

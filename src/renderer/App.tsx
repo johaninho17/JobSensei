@@ -14,7 +14,7 @@ import { TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, isArchived, liveAp
 import { agySignedIn, type Readiness, type ReadinessItem } from "../shared/readiness";
 import { DRAFT_ACTION_ID, buildJobActions, type JobAction } from "./job-actions";
 import { SearchPalette, type PaletteAction } from "./SearchPalette";
-import { SettingsModal } from "./SettingsModal";
+import { SettingsView } from "./SettingsView";
 import { InterviewView } from "./InterviewView";
 import { BaseResumeTab, CandidateSettingsTab, ProfilePage } from "./CandidateProfile";
 import { RecruiterSettingsDialog } from "./RecruiterSettings";
@@ -60,7 +60,7 @@ const LEFT_PANEL_MAX = 560;
 const RIGHT_PANEL_MIN = 300;
 const RIGHT_PANEL_MAX = 900;
 type JobLocation = { kind: "job"; jobId: string; tab: JobWorkspaceTab; roundId?: string };
-type PageLocation = { kind: "overview-home" } | { kind: "jobs-home" } | { kind: "search-home"; focus?: string } | { kind: "interviews-home" } | { kind: "mock-home" } | { kind: "context-home" } | { kind: "setup-home" } | { kind: "pipeline-home" } | { kind: "docs-home" } | { kind: "agy-home" } | { kind: "postings-home" } | { kind: "reports-home" };
+type PageLocation = { kind: "overview-home" } | { kind: "jobs-home" } | { kind: "search-home"; focus?: string } | { kind: "interviews-home" } | { kind: "mock-home" } | { kind: "context-home" } | { kind: "setup-home" } | { kind: "pipeline-home" } | { kind: "docs-home" } | { kind: "settings-home" } | { kind: "agy-home" } | { kind: "postings-home" } | { kind: "reports-home" };
 type WorkspaceLocation =
   | PageLocation
   | JobLocation
@@ -410,7 +410,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       if (event.defaultPrevented || target?.matches("input, textarea, select, [contenteditable='true']")) return;
       const mod = event.metaKey || event.ctrlKey;
       if (mod && event.key.toLowerCase() === "j") { event.preventDefault(); setRightPanelOpen((open) => !open); return; }
-      if (mod && event.key === ",") { event.preventDefault(); setSettingsModalOpen(true); return; }
+      if (mod && event.key === ",") { event.preventDefault(); openSettings(); return; }
       if (mod || event.altKey || document.querySelector("[aria-modal='true']")) return;
       if (event.key === "?") { event.preventDefault(); setShortcutsOpen(true); return; }
       if (event.key === "g") { goPrefix.current = Date.now(); return; }
@@ -711,7 +711,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
 
   function currentReturnLocation(jobId: string | null): JobLocation | PageLocation {
     const current = navigationHistory[navigationIndex];
-    if (current?.kind === "job" || current?.kind === "search-home" || current?.kind === "interviews-home" || current?.kind === "mock-home" || current?.kind === "context-home" || current?.kind === "setup-home" || current?.kind === "pipeline-home" || current?.kind === "docs-home" || current?.kind === "agy-home" || current?.kind === "postings-home" || current?.kind === "reports-home" || current?.kind === "overview-home") return current;
+    if (current?.kind === "job" || current?.kind === "search-home" || current?.kind === "interviews-home" || current?.kind === "mock-home" || current?.kind === "context-home" || current?.kind === "setup-home" || current?.kind === "pipeline-home" || current?.kind === "docs-home" || current?.kind === "settings-home" || current?.kind === "agy-home" || current?.kind === "postings-home" || current?.kind === "reports-home" || current?.kind === "overview-home") return current;
     if (current?.kind === "document") return current.returnTo;
     return jobId ? { kind: "job", jobId, tab: "overview" } : { kind: "jobs-home" };
   }
@@ -774,6 +774,8 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     if (currentLocation.kind === kind) return;
     pushLocation({ kind });
   }
+  /** Settings is a page (#561); the Recruiter Edition keeps its small dialog. */
+  function openSettings() { if (FEATURES.candidates) setSettingsModalOpen(true); else void showPage("settings-home"); }
   function showJobsHome() { showPage("jobs-home"); }
   /** Opens Jobs on one status view with only the given quick filter on, so the list is the jobs a count named. */
   function showJobsList(tab: JobsTab, filter: JobsFilter = "all") {
@@ -1013,7 +1015,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     else if (action === "agy") setRightPanelOpen(true);
     else if (action === "context") showPage("context-home");
     else if (action === "folder") void window.sensei.files.reveal("").catch(() => undefined);
-    else if (action !== "none") setSettingsModalOpen(true);
+    else if (action !== "none") openSettings();
   }
 
   /** Files added from the app are copied into context, checked for Agy, and not flagged as "new" (the user just chose them). */
@@ -1239,10 +1241,10 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     {
       id: "open-settings",
       shortcut: IS_MAC ? "⌘," : "Ctrl ,",
-      title: FEATURES.candidates ? "Settings" : "Preferences & Voice Settings",
-      subtitle: FEATURES.candidates ? "Candidate details, resume tailoring, what Agy sees, privacy" : "Customize tone, resume tailoring, reusable bullets, and identity",
+      title: FEATURES.candidates ? "Settings" : "Settings",
+      subtitle: FEATURES.candidates ? "Candidate details, resume tailoring, what Agy sees, privacy" : "Writing, private names, interview prep, resume, identity, privacy",
       keywords: "settings preferences tone voice bullets summary",
-      run: () => setSettingsModalOpen(true),
+      run: () => openSettings(),
     },
   ];
   // Sidebar: the jobs the user starred in Jobs (#13), newest first; recent jobs still feed the status bar and search.
@@ -1298,7 +1300,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       <div className="side-foot">
         {FEATURES.agyPage && <button aria-current={activePage === "agy-home" ? "page" : undefined} onClick={() => showPage("agy-home")}><NavIcon name="agy" /><span className="side-label">Agy</span></button>}
         <button aria-current={activePage === "docs-home" ? "page" : undefined} onClick={() => showPage("docs-home")}><NavIcon name="docs" /><span className="side-label">Docs</span></button>
-        <button onClick={() => setSettingsModalOpen(true)} disabled={!configured}><NavIcon name="settings" /><span className="side-label">Settings</span></button>
+        <button aria-current={activePage === "settings-home" ? "page" : undefined} onClick={openSettings} disabled={!configured}><NavIcon name="settings" /><span className="side-label">Settings</span></button>
       </div>
     </nav>
     <div className="shell-main">
@@ -1326,15 +1328,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
         />
       </header>
       <SearchPalette open={searchOpen && !setupView.firstRun} actions={paletteActions} onClose={() => setSearchOpen(false)} onOpenResult={openSearchResult} />
-      {FEATURES.candidates ? settingsModalOpen && <RecruiterSettingsDialog onClose={() => setSettingsModalOpen(false)} /> : <SettingsModal
-        open={settingsModalOpen}
-        onClose={() => setSettingsModalOpen(false)}
-        profile={candidateProfile}
-        settings={resumeSettings}
-        onProfileUpdated={(updated) => setCandidateProfile(updated)}
-        onSettingsUpdated={(updated) => setResumeSettings(updated)}
-        onOpenFile={(path) => { setSettingsModalOpen(false); void selectFile(path); }}
-      />}
+      {FEATURES.candidates && settingsModalOpen && <RecruiterSettingsDialog onClose={() => setSettingsModalOpen(false)} />}
       <section className="viewer-panel" ref={viewerRef}>
         {setupView.page ? FEATURES.candidates ? <CandidateResumeCard name={candidateProfile?.identity.fullName ?? null} problem={readiness?.items.find((item) => item.id === "resume")?.state === "problem" ? readiness.items.find((item) => item.id === "resume")!.detail : null} onChoose={async () => { await chooseResume("base"); await loadReadiness(); }} /> : <FirstSetup profile={candidateProfile} readiness={readiness} hasJobs={workspace.jobCount > 0} signingIn={agySigningIn > 0} onSigningIn={(open) => setAgySigningIn((starts) => open ? starts + 1 : 0)}
           onChooseResume={async (path) => { if (path) await applyResumeSettings(await window.sensei.firstSetup.useResumeFile(path)); else await chooseResume("base"); await loadReadiness(); }}
@@ -1366,6 +1360,9 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
           }} />
           : FEATURES.overview && currentLocation.kind === "overview-home" ? <OverviewView jobs={jobs} onOpenJobs={showJobsHome} onOpenList={showJobsList} onOpenInterviews={() => showPage("interviews-home")} />
           : currentLocation.kind === "docs-home" ? <DocsView />
+          : !FEATURES.candidates && currentLocation.kind === "settings-home" ? <SettingsView profile={candidateProfile} settings={resumeSettings}
+            onProfileUpdated={(updated) => setCandidateProfile(updated)} onSettingsUpdated={(updated) => setResumeSettings(updated)}
+            onDirtyChange={setEditorDirty} onOpenFile={(path) => void selectFile(path)} />
           : FEATURES.agyPage && currentLocation.kind === "agy-home" ? <AgyView busyLabel={busyJobLabel} onRun={runAgyAction} onOpenActivity={(open) => { if (open.jobId) openJobView(open.jobId, open.tab ?? "overview", open.roundId); else if (open.page) void showPage(open.page); }} onShowAgy={() => setRightPanelOpen(true)} saved={agyBehaviorSchema.parse(candidateProfile?.preferences.agy ?? {})} onSaveBehavior={async (agy) => {
             if (!candidateProfile) throw new Error("No profile yet.");
             setCandidateProfile(await window.sensei.profile.updatePreferences({ ...candidateProfile.preferences, agy }));
