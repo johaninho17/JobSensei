@@ -39,22 +39,23 @@ describe("dates the app stamps", () => {
   });
 });
 
-// Undo of a move to Applied puts the earlier date back (#577).
+// Undo of a move to Applied puts the earlier date back (#577). Local times (no Z): on Windows the zone set above can
+// still apply after it is removed.
 describe("Undo of a status move", () => {
   const workspace = async () => {
     const root = await mkdtemp(join(tmpdir(), "sensei-undo-"));
     await mkdir(join(root, "jobs", "northstar-analyst"), { recursive: true });
     await writeFile(join(root, "jobs", "northstar-analyst", "original_jd.md"), "# Support Analyst\n");
-    return (input: unknown, at = "2026-12-22T12:00:00Z") => updateJobTracker(root, "northstar-analyst", input, new Date(at));
+    return (input: unknown, at = "2026-12-22T12:00:00") => updateJobTracker(root, "northstar-analyst", input, new Date(at));
   };
-  const job = <T,>(tracker: T) => ({ tracker, hasApplicationMaterials: false, interviewRoundLabel: null, createdAt: "2026-12-01T12:00:00Z" });
+  const job = <T,>(tracker: T) => ({ tracker, hasApplicationMaterials: false, interviewRoundLabel: null, createdAt: "2026-12-01T12:00:00" });
 
   it("leaves no date on a job that had none, so a later application gets its own", async () => {
     const save = await workspace();
     const before = await save({ status: "saved" });
     const moved = await save({ status: "applied" });
     expect((await save(undoMove(job(before), moved))).appliedAt).toBeNull();
-    expect((await save({ status: "applied" }, "2027-01-02T12:00:00Z")).appliedAt).toBe("2027-01-02");
+    expect((await save({ status: "applied" }, "2027-01-02T12:00:00")).appliedAt).toBe("2027-01-02");
   });
 
   it("puts back a date the user typed, and keeps one typed after the move", async () => {
