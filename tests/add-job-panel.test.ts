@@ -1,9 +1,9 @@
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { readStagedPosting, saveStagedJob, setStagedFacts, stagePastedJobDescription, withHeaderFacts } from "../electron/jd-fetch";
+import { loadStagedJobDescription, readStagedPosting, saveStagedJob, setStagedFacts, stagePastedJobDescription, withHeaderFacts } from "../electron/jd-fetch";
 import { postingRecordFor } from "../electron/posting-record";
 import { addedToast, draftWarnings } from "../src/renderer/AddJobPanel";
 import { listJobFolders } from "../electron/job-folders";
@@ -103,6 +103,18 @@ describe("Save job without Agy", () => {
     expect(await listJobFolders(root)).toHaveLength(1);
   });
 
+  it("drafts a waiting job from its folder, so an edit made while it waited is kept (#578)", async () => {
+    const root = await mkdtemp(join(tmpdir(), "sensei-save-wait-"));
+    await stagePastedJobDescription(root, POSTING, "paste-wait0001");
+    await setStagedFacts(root, "paste-wait0001", { title: "Solutions Engineer", company: "Northstar Labs" });
+    const { jobId } = await saveStagedJob(root, "paste-wait0001");
+    const file = join(root, "jobs", jobId, "original_jd.md");
+    await writeFile(file, `${await readFile(file, "utf8")}\nAdded by hand while waiting.\n`);
+    const loaded = await loadStagedJobDescription(root, "paste-wait0001");
+    expect(loaded.markdown).toContain("Added by hand while waiting.");
+    expect(loaded.meta.suggestedJobId).toBe(jobId);
+  });
+
   it("says a job is already in Jobs, by name, instead of saying it was saved", () => {
     const one = [{ jobId: "northstar-labs-solutions-engineer", label: "Northstar Labs, Solutions Engineer" }];
     expect(addedToast(0, 0, "saved", true, one)).toBe("Northstar Labs, Solutions Engineer is already in Jobs. Nothing was added.");
@@ -128,7 +140,7 @@ describe("Queue from Add job", () => {
   });
 
   it("calls a waiting job Paused while the queue is paused", () => {
-    expect(readFileSync("src/renderer/JobsHome.tsx", "utf8")).toContain('item.status === "queued" && !queue.autoRun ? "Paused"');
+    expect(readFileSync("src/renderer/JobsHome.tsx", "utf8")).toContain('item.status === "queued" && !queue.autoRun && !item.manual ? "Paused"');
   });
 
   // The pause switch lived in the form, so a box left ticked while adding one job resumed the whole queue.

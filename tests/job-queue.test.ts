@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { readJobQueue, saveJobQueue } from "../electron/job-queue";
-import { advanceQueue, afterQuotaHit, agyReadiness, classifyAgyScreen, newQueueItem, nextAgyScreen, promptForItem, quotaHitOnRunning } from "../src/shared/job-queue";
+import { advanceQueue, afterQuotaHit, agyReadiness, classifyAgyScreen, joinQueue, queuePlace, setQueuePaused, withoutJob, newQueueItem, nextAgyScreen, promptForItem, quotaHitOnRunning } from "../src/shared/job-queue";
 import { isAgyQuotaNotice } from "../src/shared/agy-models";
 import type { JobQueue, RunStatus } from "../src/shared/schemas";
 
@@ -206,5 +206,50 @@ describe("Agy's screen state over a run", () => {
       "uto · Hydrogen · medium",
       "\n> ? for shortcuts auto · Gemini Hydrogen · medium",
     ])).toEqual(["blocked", "blocked", "ready"]);
+  });
+});
+
+describe("a job waits in the line once, and says what holds it up (#595)", () => {
+  const waiting = (id: string, jobId: string, status: JobQueue["items"][number]["status"] = "queued") => ({ ...item(id, status), jobId, label: `${jobId} label` });
+
+  it("refuses a second press while the job waits or runs, and takes a stopped job back", () => {
+    for (const status of ["queued", "running"] as const) {
+      const queue: JobQueue = { autoRun: true, items: [waiting("job-aaaa", "northstar-analyst", status)] };
+      expect(joinQueue(queue, waiting("job-bbbb", "northstar-analyst"))).toEqual({ queue, added: false, ahead: 0 });
+    }
+    const stopped: JobQueue = { autoRun: true, items: [waiting("job-aaaa", "northstar-analyst", "needs_attention"), waiting("job-cccc", "brightway-lead")] };
+    const again = joinQueue(stopped, waiting("job-bbbb", "northstar-analyst"));
+    expect(again).toMatchObject({ added: true, ahead: 1 });
+    expect(again.queue.items.map((entry) => entry.id)).toEqual(["job-cccc", "job-bbbb"]);
+    expect(advanceQueue(again.queue, null, Date.now()).send?.id).toBe("job-cccc");
+  });
+
+  it("keeps items without a job apart and drops the oldest finished ones past 50", () => {
+    expect(joinQueue({ autoRun: true, items: [item("job-aaaa")] }, item("job-bbbb")).queue.items).toHaveLength(2);
+    const full: JobQueue = { autoRun: true, items: [...Array(50)].map((_, index) => item(`job-${1000 + index}`, index < 2 ? "done" : "queued")) };
+    const joined = joinQueue(full, item("job-new1")).queue.items;
+    expect(joined).toHaveLength(50);
+    expect(joined[0]!.id).toBe("job-1001");
+  });
+
+  it("names the job that stopped the line on every job behind it", () => {
+    const queue: JobQueue = { autoRun: true, items: [waiting("job-aaaa", "northstar-analyst", "needs_attention"), waiting("job-bbbb", "brightway-lead")] };
+    expect(queuePlace(queue, "brightway-lead")).toEqual({ state: "waiting", text: "Waiting: northstar-analyst label stopped the queue.", link: "Try it again or remove it" });
+    expect(queuePlace(queue, "northstar-analyst")?.state).toBe("stopped");
+    expect(queuePlace(queue, "elsewhere")).toBeNull();
+    expect(queuePlace({ autoRun: false, items: [{ ...waiting("job-bbbb", "brightway-lead"), manual: false }] }, "brightway-lead")?.text).toBe("Waiting: the queue is paused.");
+  });
+
+  it("pausing holds jobs sent by hand too, and one sent by hand after that still goes", () => {
+    const paused = setQueuePaused({ autoRun: true, items: [{ ...waiting("job-aaaa", "northstar-analyst"), manual: true }] }, true);
+    expect(advanceQueue(paused, null, Date.now()).send).toBeNull();
+    const sent = joinQueue(paused, { ...waiting("job-bbbb", "brightway-lead"), manual: true });
+    expect(advanceQueue(sent.queue, null, Date.now()).send?.id).toBe("job-bbbb");
+  });
+
+  it("drops a trashed job from the line unless Agy is already on it", () => {
+    const items = [waiting("job-aaaa", "northstar-analyst"), waiting("job-bbbb", "brightway-lead", "running")];
+    expect(withoutJob({ autoRun: true, items }, "northstar-analyst").items.map((entry) => entry.id)).toEqual(["job-bbbb"]);
+    expect(withoutJob({ autoRun: true, items }, "brightway-lead").items).toHaveLength(2);
   });
 });

@@ -873,6 +873,8 @@ export async function saveStagedJob(workspacePath: string, id: string): Promise<
   const form = await readFile(stagedPaths(workspacePath, id).form, "utf8").catch(() => null);
   if (form) await writeTextAtomic(join(jobPath, APPLICATION_FORM_FILE), form);
   if (meta.earlierJobId && meta.earlierJobId !== jobId) await writeTextAtomic(join(jobPath, EARLIER_POSTING_FILE), `${JSON.stringify({ jobId: meta.earlierJobId }, null, 2)}\n`);
+  // The folder is the original from here on: a draft that waited reads it, with any edit made meanwhile (#589, #578).
+  await writeJsonAtomic(stagedPaths(workspacePath, id).meta, { ...meta, savedJobId: jobId });
   return { jobId, alreadySaved: false };
 }
 

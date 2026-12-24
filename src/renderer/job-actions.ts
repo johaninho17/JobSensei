@@ -37,13 +37,14 @@ function stageWords(stage: InterviewStage): string {
 /** The action the app runs itself (the job goes to the queue) instead of sending its text to Agy. */
 export const DRAFT_ACTION_ID = "draft-application";
 
-export function buildJobActions(job: JobFolderSummary | null, interview: InterviewOverview | null, application: ApplicationStatus | null): JobAction[] {
+export function buildJobActions(job: JobFolderSummary | null, interview: InterviewOverview | null, application: ApplicationStatus | null, /** Waiting for Agy or being drafted: no action offers to draft it again (#595). */ inLine = false): JobAction[] {
   if (!job) return [];
   const company = companyName(job);
   // Company + title + job ID, so two jobs at the same company can never be confused.
   const named = job.title ? `${company} ${job.title}` : company;
   const actions: JobAction[] = [];
   const add = (id: string, label: string, text: string, group: JobActionGroup, recommended = false) => {
+    if (inLine && id === DRAFT_ACTION_ID) return;
     const prompt = `${text} (job: ${job.id})`;
     if (!actions.some((action) => action.prompt.toLowerCase() === prompt.toLowerCase())) {
       actions.push({ id, label, prompt, group, recommended, jobId: job.id, company });
