@@ -43,16 +43,16 @@ export function installMenuDismiss(root: Document = document): void {
   }, true);
 }
 
-/** For a menu shown by state: an outside pointer-down or Escape calls `onClose` while `open`. */
-export function useDismiss(ref: RefObject<HTMLElement | null>, open: boolean, onClose: () => void): void {
+/** For a menu shown by state: an outside pointer-down or Escape calls `onClose` while `open`. `trigger`: its button, when that sits outside `ref`. */
+export function useDismiss(ref: RefObject<HTMLElement | null>, open: boolean, onClose: () => void, trigger?: RefObject<HTMLElement | null>): void {
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {
     if (!open) return;
-    const outside = (event: PointerEvent) => { if (ref.current && popoversToClose([ref.current], event.target).length) close.current(); };
+    const outside = (event: PointerEvent) => { if (ref.current && !trigger?.current?.contains(event.target as globalThis.Node) && popoversToClose([ref.current], event.target).length) close.current(); };
     const escape = (event: KeyboardEvent) => { if (event.key === "Escape" && !event.defaultPrevented) { event.preventDefault(); close.current(); } };
     document.addEventListener("pointerdown", outside, true);
     document.addEventListener("keydown", escape);
     return () => { document.removeEventListener("pointerdown", outside, true); document.removeEventListener("keydown", escape); };
-  }, [open, ref]);
+  }, [open, ref, trigger]);
 }

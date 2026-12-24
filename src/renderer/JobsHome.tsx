@@ -9,6 +9,7 @@ import { jobsToCsv } from "../shared/jobs-csv";
 import { STALE_DAYS, STATUS_GROUPS, TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, statusGroupLabel, statusGroupOf, liveApplicationCount, readyToSend, statusLabel, reachedInterview, staleApplications, isArchived, type StatusGroup } from "../shared/tracker";
 import { agySignedIn, type Readiness } from "../shared/readiness";
 import { CompanyStrip, JobFilters, SavedViews, storeJobViews, storedJobViews } from "./JobOrganize";
+import { NARROW_PAGE } from "./shell-layout";
 import { AppPage, CompanyMark, GroupHead, PeekPanel, PeekSection, ViewSwitch } from "./Templates";
 import { GROUPINGS, NO_FACETS, countWithin, facetChips, settingsSortKey, groupJobs, matchesFacets, type Grouping, type JobFacets, type JobView } from "../shared/job-organize";
 import { FitBadge, type JobWorkspaceTab, type QueueJob, displayJobName, formatJobDate, messageOf, plural, saveFavoriteJobIds, storedFavoriteJobIds } from "./app-shared";
@@ -278,11 +279,17 @@ export function JobsHome({ jobs, onOrderChange, onOpenJob, onOpenJobView, onOpen
   const menuHandlers = (job: JobFolderSummary): JobMenuHandlers => ({ onOpen: () => onOpenJob(job.id), onOpenEvaluation: () => onOpenEvaluation(job.id), onOpenInterview: job.interviewRoundLabel ? () => onOpenJobView(job.id, "interview") : null, onMoveToTrash: () => onMoveToTrash(job.id), onSetStatus: (status) => void onUpdateTracker(job.id, { status: statusOfGroup(status) }), onArchive: (archive) => void archiveJob(job, archive), favorite: favorites.has(job.id), onToggleFavorite: () => toggleFavorite(job.id) });
   const filterLabels: Record<JobsFilter, string> = { all: "All", active: "Active", interviewing: "Interviewing", review: "Needs review", favorites: "Favorites" };
   const name = (job: JobFolderSummary) => job.company ?? displayJobName(job.name);
-  // Peek (#551, mock A): a click shows the job at the right; a double-click, Enter, or Open job opens it.
+  // Peek (#551, mock A): a click shows the job at the right; a double-click, Enter, or Open job opens it. Where the page
+  // has no room for the peek, the click opens the job (U211).
   const [peekId, setPeekId] = useUiState<string | null>("jobs:peek", null);
   const peekJob = peekId ? visibleJobs.find((job) => job.id === peekId) ?? null : null;
   const peekedBy = useRef<string | null>(null);
-  const rowClick = (job: JobFolderSummary, event: MouseEvent | React.KeyboardEvent) => { if (selecting || event.metaKey || event.ctrlKey) toggleSelected(job.id, event as { shiftKey?: boolean }); else { peekedBy.current = event.type === "click" ? job.id : null; setPeekId(job.id); } };
+  const openAtOnce = (jobId: string) => {
+    // The second press of a double-click would land on the job page's own buttons.
+    window.addEventListener("click", (event) => { if (event.detail > 1) { event.preventDefault(); event.stopPropagation(); } }, { capture: true, once: true });
+    onOpenJob(jobId);
+  };
+  const rowClick = (job: JobFolderSummary, event: MouseEvent | React.KeyboardEvent) => { if (selecting || event.metaKey || event.ctrlKey) toggleSelected(job.id, event as { shiftKey?: boolean }); else if ((event.currentTarget as Element).closest(".app-page")!.clientWidth < NARROW_PAGE) openAtOnce(job.id); else { peekedBy.current = event.type === "click" ? job.id : null; setPeekId(job.id); } };
   const openJobRef = useRef(onOpenJob);
   openJobRef.current = onOpenJob;
   useEffect(() => {

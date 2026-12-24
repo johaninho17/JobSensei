@@ -47,6 +47,7 @@ The app runs hidden (`scripts/quiet-window.cjs`), so a run never covers the user
 | `double-click-row <n> <percent> [down]` | double-click a list row that far across (and down, 50 if left out); fails unless that row's job opens |
 | `mark-as <status>` | in select mode, set the status of the selected jobs |
 | `spills` | text drawn wider than its board card |
+| `widths` | the width of the sidebar, page and Agy panel, and whether the page scrolls sideways |
 | `focused` | the element that has the focus |
 | `theme <light\|dark>`, `agy <open\|closed>` | the theme, the Agy panel |
 | `shot <name>` | a screenshot in the out dir |

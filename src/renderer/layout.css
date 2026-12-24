@@ -57,6 +57,20 @@
 .shell-main { display: grid; grid-template-rows: 48px minmax(0, 1fr); min-width: 0; min-height: 0; }
 .shell .viewer-panel { min-height: 0; overflow: auto; padding: var(--space-4) var(--space-5) var(--space-6); }
 .shell .terminal-panel, .shell .panel-resizer { min-height: 0; }
+/* Each part names its column, so one that leaves the grid moves no other. */
+.shell-main { grid-area: 1 / 2; }
+.shell .panel-resizer.is-right { grid-area: 1 / 3; }
+.shell .terminal-panel { grid-area: 1 / 4; }
+/* A narrow window (#585, U211; widths in shell-layout.ts): the sidebar opens over the page, and Agy can fill the window. */
+.shell.is-sidebar-floating .app-sidebar { position: absolute; z-index: 30; top: 48px; bottom: 0; left: 0; width: var(--sidebar-user-w); max-width: 100%; visibility: visible; border-right-color: var(--line-strong); box-shadow: var(--shadow); }
+.shell.is-sidebar-floating .app-sidebar > .wordmark { display: none; }
+.shell.is-agy-cover .terminal-panel { grid-area: auto; position: absolute; z-index: 25; inset: 48px 0 0; border-left: 0; }
+.shell.is-agy-cover .viewer-panel { visibility: hidden; }
+/* The panel's header stays on one row down to its smallest width. */
+.shell.is-agy-slim .terminal-header { flex-wrap: nowrap; gap: var(--space-2); padding-inline: 12px 10px; }
+.shell.is-agy-slim .terminal-header-title-group { gap: var(--space-2); }
+.shell.is-agy-slim .view-toggle-btn { padding-inline: 6px; }
+.shell.is-agy-slim .terminal-more > summary { padding-inline: 7px; }
 
 .app-sidebar { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; min-height: 0; overflow: auto; padding: var(--space-3) var(--space-2) var(--space-4); border-right: 1px solid var(--line); background: var(--sunken); }
 .app-sidebar .wordmark { display: inline-flex; align-items: center; gap: var(--space-2); align-self: flex-start; padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--radius-s); color: var(--ink); background: none; font: 650 var(--fs-15)/1.2 var(--font-display); cursor: pointer; }
@@ -1836,6 +1850,13 @@ summary.run-status-line::-webkit-details-marker { display: none; }
   .job-list-head, .job-row { grid-template-columns: var(--job-grid-tiny); }
   .job-col-mid { display: none; }
 }
+/* No room beside the list: a click opens the job instead (U211), so a preview left open by a wider window hides. The job's main button goes under its title. */
+@container app-page (max-width: 699.98px) {
+  .peek-panel { display: none; }
+  .workspace-tabs-row .workspace-tabs { gap: var(--space-3); }
+  .job-head-name { flex-basis: 100%; }
+  .job-head-title > .job-head-action, .job-head-name .job-head-action { margin-left: 0; }
+}
 .app-page-toolbar .workspace-search { flex: 0 1 300px; min-height: 30px; padding: 0 var(--space-2); }
 .app-page-toolbar .workspace-search input { min-height: 28px; padding: 0; font-size: var(--fs-13); }
 .app-page-toolbar .workspace-search span { font-size: var(--fs-15); }
@@ -1958,6 +1979,4 @@ h2 + .answer-details { margin-top: var(--space-4); }
 .topbar > .wordmark { display: inline-flex; align-items: center; gap: var(--space-2); font: 600 var(--fs-15) var(--font-ui); }
 .terminal-sign-in-title { margin: 0; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); background: var(--raised); font-size: var(--fs-14); }
 .terminal-sign-in-title span { color: var(--muted); font-weight: 400; }
-/* No divider to drag here, so the panel names its own column. */
-.shell .terminal-panel.is-sign-in { grid-column: 4; }
 .terminal-panel.is-sign-in .terminal-host:focus-within { outline: 2px solid var(--term-brass); outline-offset: -2px; }
