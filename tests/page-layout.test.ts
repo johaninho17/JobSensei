@@ -54,16 +54,15 @@ describe("The job page, compact (U79, #157)", () => {
   it("the job page's next step and check count sit in the header card, and the Fit card doesn't repeat the score", async () => {
     const page = await readFile("src/renderer/JobWorkspace.tsx", "utf8");
     const head = page.slice(page.indexOf('<header className="job-head">'), page.indexOf("</header>", page.indexOf('<header className="job-head">')));
-    // #221: the next step is a split button in the header's line, not a band.
-    expect(head).toContain('className="next-split job-head-action"');
     // #225: the next step is the one primary action, on the title's line, under a breadcrumb.
-    expect(head).toMatch(/<div className="job-head-title">\s*<div className="job-head-name">\s*<CompanyMark [^>]*\/>\s*<h1>[^\n]*<\/h1>\s*<\/div>[\s\S]*next-split job-head-action/);
+    expect(head).toMatch(/<div className="job-head-title">\s*<div className="job-head-name">\s*<CompanyMark [^>]*\/>\s*<h1>[^\n]*<\/h1>\s*<\/div>[\s\S]*<div className="job-head-action">/);
     expect(head).toContain('className="job-head-crumbs"');
-    expect(head).toContain("check-chip");
+    // Counts live on the tabs, and the PDFs have no menu here (U208).
+    expect(head).not.toMatch(/check-chip|pdf-menu|next-split/);
+    expect(page).toContain("aria-hidden=\"true\">+{item.badge.count}</span>");
     expect(page).not.toContain('className="review-line"');
     expect(page).not.toContain('className="next-bar"');
-    expect(page.match(/className="next-split[ "]/g)).toHaveLength(1);
-    expect(page).not.toContain("job.rating.toFixed(1)}</strong> of 5");
+    expect(head.match(/className="btn-primary"/g)).toHaveLength(1);
     expect(page).not.toContain('className="fit-bar"');
   });
 
@@ -118,10 +117,9 @@ describe("Quieter job page (U82, #166)", () => {
     expect(head).not.toContain("<StatusPill");
     expect(head).toContain("locationLine(job.location, job.role?.workMode ?? null)");
     expect(head).not.toContain("Settings <strong");
-    const fit = page.slice(page.indexOf("<h2>Fit</h2>"), page.indexOf("</section>", page.indexOf("<h2>Fit</h2>")));
-    expect(fit).toContain("Settings <strong");
+    const fit = page.slice(page.indexOf("function FitPanel"), page.indexOf("function JobProgress"));
+    expect(fit).toContain("Settings {settingsScoreLabel(score)}");
     expect(head).toMatch(/<details className="jobs-more job-head-more">[\s\S]*Added \{formatJobDate[\s\S]*Edit details/);
-    expect(page).toContain('<details className="jobs-more pdf-menu">');
     expect(page.match(/<PdfTextSizeSelect/g)).toHaveLength(1);
   });
 
@@ -181,18 +179,13 @@ describe("Show less, reveal on demand: job page (U89, #184)", () => {
     for (const label of ['"Overview"', '"Resume"', '"Cover letter"', '"Posting"', '"Checks and fit"', '"Files"']) expect(dashboard).toContain(`label: ${label}`);
   });
 
-  it("finished PDFs are a check on the button and a toast, not a sentence; PDF file actions live in its menu", async () => {
+  it("the main button makes the PDFs; each one's file actions are in its document's menu (U208)", async () => {
     const page = await readFile("src/renderer/JobWorkspace.tsx", "utf8");
-    expect(page).not.toContain("PDFs saved\"");
-    expect(page).not.toContain("Resume and cover letter PDFs saved");
-    expect(page).not.toContain("function JobPdfFiles");
-    expect(page).not.toContain('className="job-pdf-files"');
-    const button = page.slice(page.indexOf("function JobPdfExportButton"), page.indexOf("function ArtifactTableLocation"));
-    expect(button).toContain('className="pdf-state"');
-    expect(button).toContain('toast(coverLetterPath ? "PDFs saved." : "Resume PDF saved.")');
-    expect(button).toContain("<PdfChip "); // the drag itself lives in PdfChip (#536)
-    expect(button).toContain("copyPdfPath");
-    expect(button).not.toContain("export-message");
+    const docs = await readFile("src/renderer/Documents.tsx", "utf8");
+    expect(page).not.toContain("function JobPdfExportButton");
+    expect(page).toContain('toast(coverLetterMarkdown ? "PDFs saved." : "Resume PDF saved.")');
+    expect(docs.slice(docs.indexOf("export function PdfChip"), docs.indexOf("function PdfFileItems"))).toContain("if (!pdf?.pdf) return null;");
+    expect(docs.slice(docs.indexOf("function PdfFileItems"))).toContain("copyPdfPath");
   });
 });
 
@@ -216,12 +209,10 @@ describe("Show less, reveal on demand: Agy panel (U89, #186)", () => {
 });
 
 describe("Show less, reveal on demand: documents (U89, #185)", () => {
-  it("flagged lines open from a review chip instead of a card above the document", async () => {
+  it("a flagged line has its reason under it, not a chip or card above the document (U208)", async () => {
     const page = await readFile("src/renderer/JobWorkspace.tsx", "utf8");
-    const framing = page.slice(page.indexOf("function FramingLines"), page.indexOf("const STRETCH_LABEL"));
-    expect(framing).toContain('<details className="framing-review"');
-    expect(framing).toContain("past your framing setting</span>");
-    expect(framing).not.toContain('<section className="framing-lines"');
+    expect(page).not.toContain("framing-review");
+    expect(page.match(/lineNotes=\{\{ notes: (?:resume|letter)Notes/g)).toHaveLength(2);
   });
 
   it("the job page's documents have no second export control, and Saved is a toast", async () => {
@@ -261,7 +252,7 @@ describe("Job tabs: plain tabs and one More menu (#547, #550; U195, U199)", () =
     expect(page).not.toContain("<TabMenu");
     expect(page).toContain("...tabItems.filter((item) => !item.more).map(tabButton)");
     expect(page).toContain('<JobMoreMenu key="more"');
-    expect(page).toMatch(/<summary role="tab" id="job-tab-more"[^>]*>More</);
+    expect(page).toMatch(/<summary role="tab" id="job-tab-more"[^>]*>More\{waiting/);
     expect(page).toContain('role="menuitemradio" aria-checked={active?.id === item.id}');
   });
   it("the resume and letter offer Compare with base, not the posting beside them", async () => {
@@ -296,13 +287,12 @@ describe("Jobs page: one View menu, and sidebar counts that agree (#224)", () =>
   });
 });
 
-describe("Fit lists as tabs inside the card (#226)", () => {
-  it("the Fit card switches its lists with in-card tabs that show counts, not stacked fold-outs", async () => {
+describe("Fit is one list, gaps first (U208, changes U107)", () => {
+  it("shows blockers, then what to learn, and folds what is met", async () => {
     const page = await readFile("src/renderer/JobWorkspace.tsx", "utf8");
-    expect(page).toContain("<FitTabs ");
-    expect(page).not.toContain("function MustHaveGroups");
-    expect(page).toMatch(/role="tablist" aria-label="Fit details"/);
-    expect(page).toMatch(/<span>\{list\.label\}<\/span><strong className="tabular">\{list\.items\.length\}<\/strong>/);
+    expect(page).not.toContain("FitTabs");
+    expect(page).toMatch(/list\(of\("blocker"\)[^\n]*list\(of\("learnable"\)/);
+    expect(page).toContain('`${met.length} met`');
   });
 });
 
@@ -312,8 +302,7 @@ describe("Job page alignment (#235)", () => {
     expect(css).toMatch(/\.job-page \{ min-width: 0; \}/);
     expect(css).toMatch(/\.jobs-home \{ min-width: 0; \}/);
     expect(css).toMatch(/\.doc-inline \{ padding-top: var\(--space-3\); \}/);
-    expect(css).toMatch(/\.framing-review \{ max-width: var\(--measure\)/);
-    expect(css).toMatch(/\.job-head-meta \.check-chip, \.job-head-meta \.tracker-select select, \.job-head-meta \.pdf-menu > summary \{[^}]*height: 32px/);
+    expect(css).toMatch(/\.job-head-meta \.tracker-select select \{[^}]*height: 32px/);
   });
 });
 
@@ -373,26 +362,13 @@ describe("Job Search match card (#345)", () => {
 });
 
 describe("Fit card must-haves (U207)", () => {
-  it("counts each must-have once, so the parts add up to the total", async () => {
+  it("counts each must-have once, gaps first", async () => {
     const { mustHaveLine } = await import("../src/renderer/JobWorkspace");
     const statuses = ["met", "met", "met", "met", "learnable", "learnable", "learnable", "learnable"];
-    expect(mustHaveLine(statuses.map((status) => ({ status })))).toBe("4 of 8 met · 4 to learn");
-    expect(mustHaveLine([{ status: "met" }, { status: "blocker" }])).toBe("1 of 2 met · 1 blocker");
-  });
-});
-
-describe("Application progress strip (#547, U196)", () => {
-  it("marks done steps and the first open one as now", async () => {
-    const { jobProgressSteps } = await import("../src/renderer/JobWorkspace");
-    const drafted = jobProgressSteps({ issues: 2, pdf: "none", status: "saved" });
-    expect(drafted.map((step) => step.state)).toEqual(["done", "now", "later", "later", "later"]);
-    expect(drafted[1]!.note).toBe("2 to check");
-    // The header chip's words: a failed check says "to fix" in both places.
-    expect(jobProgressSteps({ issues: 3, errors: 3, pdf: "none", status: "saved" })[1]!.note).toBe("3 to fix");
-    // A warning is never counted as something to fix (U207): 1 error and 14 warnings read "1 to fix · 14 to check".
-    expect(jobProgressSteps({ issues: 15, errors: 1, pdf: "none", status: "saved" })[1]!.note).toBe("1 to fix · 14 to check");
-    const applied = jobProgressSteps({ issues: 0, pdf: "current", status: "applied" });
-    expect(applied.map((step) => step.state)).toEqual(["done", "done", "done", "done", "now"]);
+    expect(mustHaveLine(statuses.map((status) => ({ status })))).toBe("4 of 8 must-haves to learn");
+    expect(mustHaveLine([{ status: "met" }, { status: "blocker" }])).toBe("1 blocker in 2 must-haves");
+    expect(mustHaveLine([{ status: "learnable" }, { status: "blocker" }, { status: "met" }])).toBe("1 blocker and 1 to learn, of 3 must-haves");
+    expect(mustHaveLine([{ status: "met" }, { status: "met" }])).toBe("All 2 must-haves met");
   });
 });
 

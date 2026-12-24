@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatElapsed } from "../shared/duration";
-import { FitRing } from "./BentoPrimitives";
 import { CompanyMark, DetailColumns, Panel, PropertyList } from "./Templates";
 import { jobSettingsScore, settingsScoreLabel } from "../shared/agy-behavior";
 import { DEFAULT_PDF_TEXT_SIZE, INTERVIEW_ROUNDS, OUTCOME_RESULTS, TRACKER_STATUSES, type InterviewEvent, type InterviewRoundKind, type JobOutcome, type JobTrackerUpdate, type TrackerStatus, type ApplicationStatus, type ApplicationValidationReport, type FilePreview, type FileTreeNode, type InterviewOverview, type JobFolderSummary, type PdfTextSize, type QuestionsState, type FramingLine, type ApplicationQuestion, type QuestionAnswer } from "../shared/schemas";
@@ -10,7 +9,7 @@ import { overrideLabel } from "../shared/job-overrides";
 import { locationLine } from "../shared/posting-fields";
 import { PostingSections, usePostingReading } from "./PostingReading";
 import { PAY_SYMBOLS, normalPayText } from "../shared/pay";
-import { TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, draftedLabel, isArchived } from "../shared/tracker";
+import { TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, draftedLabel, isArchived, readyToSend } from "../shared/tracker";
 import { DRAFT_ACTION_ID, type JobAction } from "./job-actions";
 import { markdownHtml } from "./markdown";
 import { postingReading } from "../shared/posting-reading";
@@ -25,7 +24,9 @@ import { ReviewPanel } from "./Review";
 import type { BulletChange, ResumeChanges } from "../shared/resume-changes";
 import { TagEditor } from "./JobOrganize";
 import { type JobWorkspaceTab, FitBadge, checkCountLabel, TrackerPill, displayJobName, fileNodes, findNode, formatJobDate, formatRelativeDate, messageOf, plural, toast } from "./app-shared";
-import { DocumentView, PdfChip, PdfTextSizeSelect, documentsChanged, pdfsCreated, saveDocumentPdf, usePdfFreshness } from "./Documents";
+import { DocumentView, PdfTextSizeSelect, documentsChanged, pdfsCreated, usePdfFreshness, type DocumentNotes } from "./Documents";
+import { jobSteps, mainAction, type JobStep, type PdfState } from "./job-main-action";
+import { documentNotes, findingDocument, openFindings, type NoteDocument } from "../shared/line-notes";
 import { askConfirm } from "./confirm";
 import { CATEGORY_LABELS, CLASSIFICATION_LABELS, type EvaluationView } from "../shared/evaluation";
 import { answerSections } from "../shared/answer-bank";
@@ -84,13 +85,72 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
   const openStep = activeTab === "interview" ? openingStep(steps, activeRoundId, overview?.currentRoundId) : null;
   /** The round page puts its one main button on the title line, in place of the job's next step. */
   const [actionSlot, setActionSlot] = useState<HTMLElement | null>(null);
-  const [next, ...more] = jobActions;
+  const [next] = jobActions;
   const redraft = jobActions.find((action) => action.id === DRAFT_ACTION_ID);
   // After a run: the most important warnings from the last check, errors first.
   // A job with no drafts has nothing to check, and a rejected, withdrawn or archived one is over: neither shows check
   // counts (U207). The checks page still lists the findings of a closed job that has drafts.
   const allIssues = job.hasApplicationMaterials && !isArchived(job) ? status?.validation?.issues ?? [] : [];
-  const errorCount = allIssues.filter((issue) => issue.severity === "error").length;
+  // The lines past the framing setting, read again after Keep or a base line put back (U74): their findings go with them.
+  const [framing, setFraming] = useState<{ jobId: string; lines: FramingLine[] } | null>(null);
+  const hasFramingIssues = allIssues.some((issue) => /PAST_FRAMING|BEYOND_EVIDENCE/.test(issue.code));
+  useEffect(() => {
+    if (!hasFramingIssues) return;
+    let cancelled = false;
+    void window.sensei.jobs.framingLines(job.id).then((lines) => { if (!cancelled) setFraming({ jobId: job.id, lines }); }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [job.id, hasFramingIssues, status]);
+  const framingLines = framing?.jobId === job.id && hasFramingIssues ? framing.lines : null;
+  const issues = useMemo(() => openFindings(allIssues, framingLines), [status, job, framingLines]);
+  const errorCount = issues.filter((issue) => issue.severity === "error").length;
+  // Counts say what is left before sending, so they go once the application is sent (U208).
+  const ready = readyToSend(job);
+  const issuesOf = (document: NoteDocument | null) => issues.filter((issue) => findingDocument(issue) === document);
+  const showNotes = job.hasApplicationMaterials && (ready || trackerStatus === "applied");
+  const resumeNotes = useMemo(() => showNotes ? documentNotes(issues, framingLines ?? [], "resume") : [], [issues, framingLines, showNotes]);
+  const letterNotes = useMemo(() => showNotes ? documentNotes(issues, framingLines ?? [], "letter") : [], [issues, framingLines, showNotes]);
+  async function chooseFraming(text: string, choice: "keep" | "revert") {
+    try {
+      const lines = await window.sensei.jobs.framingChoice(job.id, text, choice);
+      setFraming({ jobId: job.id, lines });
+      if (choice === "revert") { setDocVersion((value) => value + 1); documentsChanged(); }
+    } catch (caught) { toast(messageOf(caught, "That didn't work.")); }
+  }
+  const questionsWaiting = useQuestionsWaiting(FEATURES.applicationQuestions && ready ? job.id : null);
+  // Both PDFs at once, from the main button or the header's menu (U208). Making them marks a drafted job applied (App.tsx, U62).
+  const freshness = usePdfFreshness(job.id).filter((item) => item.source.startsWith(`jobs/${job.id}/`));
+  const pdfState: PdfState | null = freshness.length === 0 ? null : freshness.some((item) => item.state === "none") ? "none" : freshness.some((item) => item.state === "stale") ? "stale" : "current";
+  const [makingPdfs, setMakingPdfs] = useState(false);
+  const [textSize, setTextSize] = useUiState<PdfTextSize>(`job:${job.id}:pdf-size`, DEFAULT_PDF_TEXT_SIZE);
+  // Recruiter Edition: start from the recruiter's default PDF text size (Settings → Defaults for every candidate).
+  useEffect(() => { if (FEATURES.candidates) void window.sensei.candidates.recruiterSettings().then((settings) => setTextSize(settings.defaults.pdfTextSize), () => undefined); }, []);
+  async function makePdfs() {
+    if (!resumeMarkdown || makingPdfs) return;
+    setMakingPdfs(true);
+    try {
+      await window.sensei.files.exportMarkdownPdf(resumeMarkdown.relativePath, textSize);
+      if (coverLetterMarkdown) await window.sensei.files.exportMarkdownPdf(coverLetterMarkdown.relativePath, textSize);
+      // A drafted job's toast says it was marked applied, with Undo; one toast is enough.
+      if (!(FEATURES.pdfsMarkApplied && ready)) toast(coverLetterMarkdown ? "PDFs saved." : "Resume PDF saved.");
+      pdfsCreated(resumeMarkdown.relativePath);
+      documentsChanged();
+    } catch (caught) { toast(`PDF creation failed: ${messageOf(caught, "unknown error")}`); }
+    finally { setMakingPdfs(false); }
+  }
+  const main = mainAction({ next, closed: isArchived(job) || trackerStatus === "rejected" || trackerStatus === "withdrawn", ready, errors: errorCount, pdf: resumeMarkdown ? pdfState : null, letter: Boolean(coverLetterMarkdown), marksApplied: FEATURES.pdfsMarkApplied });
+  const [showFix, setShowFix] = useState(false);
+  function runMain() {
+    if (main?.kind === "agy" && next) onInsertPrompt(next);
+    else if (main?.kind === "pdfs") void makePdfs();
+    else if (main?.kind === "applied") void onUpdateTracker({ status: "applied", appliedAt: localDay() });
+    else if (main?.kind === "review") {
+      const first = findingDocument(issues.find((issue) => issue.severity === "error")!);
+      setShowFix(first !== null);
+      if (first === "resume" && resumeMarkdown) openAppView("resume");
+      else if (first === "letter" && coverLetterMarkdown) openAppView("letter");
+      else openChecks();
+    }
+  }
   function navigateRound(roundId: string) {
     void window.sensei.interviews.setCurrentRound(job.id, roundId).catch(() => undefined);
     onNavigate(job.id, "interview", roundId);
@@ -135,18 +195,25 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
   useEffect(() => { if (activeTab === "application" && appView === "evaluation") document.getElementById("job-fit")?.scrollIntoView({ block: "start" }); }, [activeTab, appView]);
   // One tab row (U89, U195): the documents you work on are plain tabs; the pages you look up (Checks and fit, the
   // Posting) sit in one More menu (#550, U199). A tab or item shows only when there is something in it.
-  type JobTabItem = { id: string; label: string; count?: number | null; tab: JobWorkspaceTab; view?: ApplicationView; more?: string };
+  // A badge says "+2" for what still needs you there; its title says what, and red means it must be fixed (U208).
+  type TabBadge = { count: number; title: string; fix?: boolean };
+  const badgeOf = (document: NoteDocument): TabBadge | undefined => {
+    const found = ready ? issuesOf(document) : [];
+    const errors = found.filter((issue) => issue.severity === "error").length;
+    return found.length ? { count: found.length, title: checkCountLabel(errors, found.length - errors), fix: errors > 0 } : undefined;
+  };
+  type JobTabItem = { id: string; label: string; badge?: TabBadge; count?: number | null; tab: JobWorkspaceTab; view?: ApplicationView; more?: string };
   const tabItems: JobTabItem[] = [
     { id: "overview", label: "Overview", tab: "overview" },
     ...(FEATURES.candidates && resumeMarkdown ? [{ id: "review", label: "Review", tab: "application" as const, view: "review" as const }] : []),
-    ...(resumeMarkdown ? [{ id: "resume", label: "Resume", tab: "application" as const, view: "resume" as const }] : []),
-    ...(FEATURES.coverLetters && (coverLetterMarkdown || letterSkipped) ? [{ id: "letter", label: "Cover letter", tab: "application" as const, view: "letter" as const }] : []),
-    ...(FEATURES.applicationQuestions && job.hasApplicationMaterials ? [{ id: "questions", label: "Questions", tab: "application" as const, view: "questions" as const }] : []),
-    ...(job.hasApplicationMaterials || allIssues.length || evaluation ? [{ id: "checks", label: "Checks and fit", count: allIssues.length || null, tab: "application" as const, view: "checks" as const, more: "What the last check found, and how well you fit" }] : []),
+    ...(resumeMarkdown ? [{ id: "resume", label: "Resume", badge: badgeOf("resume"), tab: "application" as const, view: "resume" as const }] : []),
+    ...(FEATURES.coverLetters && (coverLetterMarkdown || letterSkipped) ? [{ id: "letter", label: "Cover letter", badge: badgeOf("letter"), tab: "application" as const, view: "letter" as const }] : []),
+    ...(FEATURES.applicationQuestions && job.hasApplicationMaterials ? [{ id: "questions", label: "Questions", badge: questionsWaiting ? { count: questionsWaiting, title: `${questionsWaiting} ${questionsWaiting === 1 ? "needs" : "need"} your answer` } : undefined, tab: "application" as const, view: "questions" as const }] : []),
+    ...(job.hasApplicationMaterials || allIssues.length || evaluation ? [{ id: "checks", label: "Checks and fit", count: issuesOf(null).length || null, tab: "application" as const, view: "checks" as const, more: "What the last check found, and how well you fit" }] : []),
     ...(jobDescription ? [{ id: "posting", label: "Posting", tab: "application" as const, view: "posting" as const, more: "The job posting as it was saved" }] : []),
-    ...(FEATURES.interviews ? [{ id: "interview", label: "Interview", count: rounds.length || null, tab: "interview" as const }] : []),
-    // A narrow page keeps its tabs on one row (U211).
-    { id: "files", label: "Files", count: files.length, tab: "files", ...(narrowPage ? { more: "Everything saved for this job" } : {}) },
+    ...(FEATURES.interviews ? [{ id: "interview", label: "Interview", tab: "interview" as const, ...(narrowPage && ready ? { more: "Rounds and prep, once you are invited" } : {}) }] : []),
+    // A narrow page keeps its tabs on one row (U211); a drafted job's badges need the room Interview has.
+    { id: "files", label: "Files", tab: "files", ...(narrowPage ? { more: "Everything saved for this job" } : {}) },
   ];
   const isActive = (item: JobTabItem) => item.tab === activeTab && (item.tab !== "application" || item.view === view);
   const anyActive = tabItems.some(isActive);
@@ -161,78 +228,63 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
             <CompanyMark name={job.company ?? displayJobName(job.name)} size="l" />
             <h1>{job.title ?? "Role not recorded"}</h1>
           </div>
-            {/* The next step is a split button at the right of the title line: the page's one primary action (#221, #225). */}
-            {openStep && <span className="job-head-action" ref={setActionSlot} />}
-            {!openStep && next?.recommended && trackerStatus !== "rejected" && trackerStatus !== "withdrawn" && <span className="next-split job-head-action" role="group" aria-label="Next step">
-              <button className="btn-primary" title={`Sends this request to Agy for ${job.company ?? displayJobName(job.name)}, ${job.title ?? "this job"}.`} onClick={() => onInsertPrompt(next)}><span className="next-split-label">Next</span> {next.label}</button>
-              {more.length > 0 && <details className="jobs-more next-split-more"><summary aria-label="Other next steps">▾</summary><div className="jobs-more-menu menu">{more.slice(0, 6).map((action) => <button key={action.id} className="menu-item" onClick={() => onInsertPrompt(action)}>{action.label}</button>)}</div></details>}
-            </span>}
+            {/* One main button that follows the job (U208): what it says is mainAction in job-main-action.ts. */}
+            <div className="job-head-action">
+              {openStep ? <span ref={setActionSlot} /> : main && !(FEATURES.candidates && activeTab === "application" && view === "review") && <button className="btn-primary" disabled={makingPdfs} title={main.kind === "agy" && next ? `Sends this request to Agy for ${job.company ?? displayJobName(job.name)}, ${job.title ?? "this job"}.` : undefined} onClick={runMain}>{makingPdfs ? "Making PDFs…" : main.label}</button>}
+              {/* Added date, corrected fields, and Edit details live in the header's menu (U82). */}
+              <details className="jobs-more job-head-more">
+                <summary aria-label="Job details">⋯</summary>
+                <div className="jobs-more-menu menu">
+                  <p className="menu-note">Added {formatJobDate(job.createdAt)}</p>
+                  {/* A new posting of a role you had before gets its own job; this opens the earlier one (#456). */}
+                  {job.earlierJobId && <button className="menu-item" onClick={(event) => { (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); onNavigate(job.earlierJobId!, "overview"); }}>Open the earlier posting</button>}
+                  {job.editedFields.length > 0 && <p className="menu-note job-edited" title="You corrected these; re-reading the posting never changes them.">Edited: {job.editedFields.map((field) => overrideLabel(field).toLowerCase()).join(", ")}</p>}
+                  {!editingDetails && <button className="menu-item" onClick={(event) => { (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); setEditingDetails(true); }}>Edit details</button>}
+                  {resumeMarkdown && <><button className="menu-item" disabled={makingPdfs} onClick={(event) => { (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); void makePdfs(); }}>{pdfState === "current" || pdfState === "stale" ? "Make the PDFs again" : "Make the PDFs"}</button>
+                    <PdfTextSizeSelect value={textSize} onChange={setTextSize} disabled={makingPdfs} /></>}
+                  {/* After a corrected company or title, the folder and resume file can follow it (#115). */}
+                  {onJobRenamed && job.editedFields.some((field) => field === "company" || field === "title") && <button className="menu-item" onClick={(event) => {
+                    (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open");
+                    void window.sensei.jobs.renameFolder(job.id).then((next) => onJobRenamed(job.id, next), (error: unknown) => setRenameError(error instanceof Error ? error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") : String(error)));
+                  }}>Rename folder to match</button>}
+                  <button className="menu-item" onClick={(event) => { (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); void onUpdateTracker({ archivedAt: job.tracker?.archivedAt ? null : localDay() }); }}>{job.tracker?.archivedAt ? "Unarchive" : "Archive"}</button>
+                </div>
+              </details>
+            </div>
         </div>
         <div className="job-head-meta">
           <label className={`tracker-select is-${trackerStatus}`}><span className="sr-only">Application status</span><select value={trackerStatus} onChange={(event) => void onUpdateTracker({ status: event.target.value as TrackerStatus })}>{TRACKER_STATUSES.map((value) => <option key={value} value={value}>{value === "saved" && job.hasApplicationMaterials ? draftedLabel() : TRACKER_LABELS[value]}</option>)}</select></label>
           {job.rating !== null && (evaluation
-            ? <button className="job-head-fit" title={`Fit ${job.rating.toFixed(1)} of 5 · open the evaluation`} aria-label={`Fit ${job.rating.toFixed(1)} of 5, open the evaluation`} onClick={() => openAppView("evaluation")}><FitRing rating={job.rating} size={36} /></button>
-            : <span className="job-head-fit" title={`Fit ${job.rating.toFixed(1)} of 5`}><FitRing rating={job.rating} size={36} /></span>)}
+            ? <button className="job-head-fit" aria-label={`Fit ${job.rating.toFixed(1)} of 5, open the evaluation`} onClick={() => openAppView("evaluation")}>Fit <strong>{job.rating.toFixed(1)}</strong></button>
+            : <span>Fit <strong>{job.rating.toFixed(1)}</strong></span>)}
           {locationLine(job.location, job.role?.workMode ?? null) && <span>{locationLine(job.location, job.role?.workMode ?? null)}</span>}
-          {/* The last check's result is a count you can open, not a sentence (U89). */}
-          {allIssues.length > 0 && <button className={`check-chip ${allIssues.some((issue) => issue.severity === "error") ? "is-error" : ""}`} title="From the last check of this application" onClick={openChecks}>{checkCountLabel(errorCount, allIssues.length - errorCount)}</button>}
-          {/* One PDFs control in the header line, so the tab row stays one line (U89). */}
-          {resumeMarkdown && <JobPdfExportButton jobId={job.id} resumePath={resumeMarkdown.relativePath} coverLetterPath={coverLetterMarkdown?.relativePath ?? null} />}
-          {/* Added date, corrected fields, and Edit details live in the header's menu (U82). */}
-          <details className="jobs-more job-head-more">
-            <summary aria-label="Job details">⋯</summary>
-            <div className="jobs-more-menu menu">
-              <p className="menu-note">Added {formatJobDate(job.createdAt)}</p>
-              {/* A new posting of a role you had before gets its own job; this opens the earlier one (#456). */}
-              {job.earlierJobId && <button className="menu-item" onClick={(event) => { (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); onNavigate(job.earlierJobId!, "overview"); }}>Open the earlier posting</button>}
-              {job.editedFields.length > 0 && <p className="menu-note job-edited" title="You corrected these; re-reading the posting never changes them.">Edited: {job.editedFields.map((field) => overrideLabel(field).toLowerCase()).join(", ")}</p>}
-              {!editingDetails && <button className="menu-item" onClick={(event) => { (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); setEditingDetails(true); }}>Edit details</button>}
-              {/* After a corrected company or title, the folder and resume file can follow it (#115). */}
-              {onJobRenamed && job.editedFields.some((field) => field === "company" || field === "title") && <button className="menu-item" onClick={(event) => {
-                (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open");
-                void window.sensei.jobs.renameFolder(job.id).then((next) => onJobRenamed(job.id, next), (error: unknown) => setRenameError(error instanceof Error ? error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") : String(error)));
-              }}>Rename folder to match</button>}
-              <button className="menu-item" onClick={(event) => { (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); void onUpdateTracker({ archivedAt: job.tracker?.archivedAt ? null : localDay() }); }}>{job.tracker?.archivedAt ? "Unarchive" : "Archive"}</button>
-            </div>
-          </details>
         </div>
       </div>
     </header>
     {renameError && <p className="inline-error" role="alert">{renameError}</p>}
     {editingDetails && <EditJobDetails job={job} onClose={() => setEditingDetails(false)} onSaved={(next) => { onJobChanged(next); setEditingDetails(false); }} />}
     {showRounds ? interviewLoading ? <div className="round-line" aria-busy="true" /> : <RoundLine steps={steps} currentId={openStep?.id ?? null} onSelect={navigateRound} onAdd={steps.some((step) => step.round?.status === "planned") || ["offer", "rejected", "withdrawn"].includes(trackerStatus ?? "") ? undefined : () => onInsertPrompt({ prompt: `Prepare ${job.company ?? job.name} ${job.title ?? ""} next interview round (job: ${job.id})`.replace(/\s+/g, " "), label: "Prepare next round" })} />
-      : job.hasApplicationMaterials && trackerStatus !== "rejected" && trackerStatus !== "withdrawn" && <JobProgress jobId={job.id} status={trackerStatus} issues={allIssues.length} errors={errorCount} onChecks={openChecks} />}
+      : job.hasApplicationMaterials && trackerStatus !== "rejected" && trackerStatus !== "withdrawn" && <JobProgress steps={jobSteps({ issues: issues.length, errors: errorCount, pdf: pdfState, applied: trackerStatus !== "saved", appliedOn: effectiveAppliedAt(job) ? formatJobDate(effectiveAppliedAt(job)!) : null, marksApplied: FEATURES.pdfsMarkApplied, interviews: FEATURES.interviews })} onChecks={openChecks} onPdfs={() => openAppView("resume")} />}
     <div className="workspace-tabs-row">
       {/* Plain tabs (U195), then one More menu for the pages you look up (#550, U199). */}
       <nav className="workspace-tabs" role="tablist" aria-label="Job sections">{(() => {
         const go = (item: JobTabItem) => { if (item.view) setAppView(item.view); onNavigate(job.id, item.tab, item.tab === "interview" ? activeRoundId : undefined); };
-        const tabButton = (item: JobTabItem) => { const active = isActive(item) || (!anyActive && item.id === "overview"); return <button key={item.id} role="tab" id={`job-tab-${item.id}`} aria-selected={active} className={active ? "is-active" : ""} onClick={() => go(item)}>{item.label}{item.count ? <span>{item.count}</span> : null}</button>; };
+        const tabButton = (item: JobTabItem) => { const active = isActive(item) || (!anyActive && item.id === "overview"); return <button key={item.id} role="tab" id={`job-tab-${item.id}`} aria-selected={active} className={active ? "is-active" : ""} onClick={() => go(item)}>{item.label}{item.badge ? <span className={`tab-badge${item.badge.fix ? " is-fix" : ""}`} title={item.badge.title}><span aria-hidden="true">+{item.badge.count}</span><span className="sr-only">, {item.badge.title}</span></span> : null}</button>; };
         const more = tabItems.filter((item) => item.more);
         return [
           ...tabItems.filter((item) => !item.more).map(tabButton),
-          more.length > 0 && <JobMoreMenu key="more" items={more} active={more.find(isActive) ?? null} onPick={go} />,
+          more.length > 0 && <JobMoreMenu key="more" items={more} active={more.find(isActive) ?? null} waiting={ready ? issuesOf(null).length : 0} onPick={go} />,
         ];
       })()}</nav>
       {showCompare && <button className="btn-quiet btn-small compare-toggle" aria-pressed={comparing} title={`Show what changed from your base ${view === "resume" ? "resume" : "cover letter"}`} onClick={() => setComparing(!comparing)}>{comparing ? `Show the ${view === "resume" ? "resume" : "letter"}` : "Compare with base"}{!comparing && compareChanges?.changed ? <span className="count">{plural(compareChanges.changed, "change")}</span> : null}</button>}
     </div>
     {activeTab === "overview" && <div className="job-overview">
       {FEATURES.interviews && (trackerStatus === "rejected" || trackerStatus === "withdrawn" || trackerStatus === "interviewing" || trackerStatus === "offer") && <DebriefPanel job={job} prepared={rounds.filter((round) => round.status !== "planned").length} closed={trackerStatus === "rejected" || trackerStatus === "withdrawn"} onUpdateTracker={onUpdateTracker} onInsertPrompt={onInsertPrompt} />}
+      {/* What decides the job comes first: the gaps, then the job itself. An unrated job has only the job to read (U208). */}
       <div className="overview-cols">
+        {job.rating !== null && <div className="overview-col"><FitPanel job={job} /></div>}
         <div className="overview-col">
           <RolePanel job={job} />
-        </div>
-        <div className="overview-col">
-          <section className="panel">
-            <h2>Fit</h2>
-            {job.rating === null ? <p className="muted">Not rated yet. Ask Agy to evaluate this job.</p> : <>
-              {/* The score itself is the header's fit ring (U79); this card explains it. */}
-              <p className="fit-score" title={job.ratingConfidence ? CONFIDENCE_MEANING[job.ratingConfidence] : undefined}>{job.ratingConfidence ? `${job.ratingConfidence[0]!.toUpperCase()}${job.ratingConfidence.slice(1)} confidence` : "Rated"}</p>
-              {/* Agy's settings when these drafts were made: a detail of the fit, not a header fact (#221). */}
-              {job.hasApplicationMaterials && (() => { const score = jobSettingsScore(job.settingsScore); return <span className={`settings-score fit-settings is-${score.band}`} title={`Agy's settings when these drafts were made: ${score.score} of 100 (${settingsScoreLabel(score).split(" ")[1]}). Higher means more lenient. See Agy → Behavior.`}>Settings <strong className="tabular">{score.score}</strong> {settingsScoreLabel(score).split(" ")[1]}</span>; })()}
-              {job.stretch && <StretchSummary stretch={job.stretch} />}
-              <FitTabs mustHaves={job.mustHaves} gaps={job.requirementGaps.length ? job.requirementGaps : job.ratingGaps.filter((item) => !/^none\b/i.test(item)).map((item) => item.replace(/^(?:must|req):\d+\s*/i, ""))} strengths={job.mustHaves.length === 0 ? job.ratingHighlights.slice(0, 4) : []} />
-            </>}
-          </section>
           {/* Shown once there are rounds; the Interview tab has the empty state (#223). */}
           {FEATURES.interviews && (interviewLoading || rounds.length > 0) && <section className="panel">
             <h2>Interviews</h2>
@@ -240,13 +292,14 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
           </section>}
           <TrackerPanel job={job} onUpdate={onUpdateTracker} />
         </div>
+        {job.rating === null && <div className="overview-col"><FitPanel job={job} /></div>}
       </div>
     </div>}
     {activeTab === "application" && <>
       <div role="tabpanel" aria-label="Application document" className="app-doc-panel">
         {FEATURES.candidates && view === "review" && <ReviewPanel job={job} onUpdateTracker={onUpdateTracker} onOpenResume={() => setAppView("resume")} />}
-        {view === "resume" && (comparing && resumeChanges ? <ChangesView changes={resumeChanges} base="resume" /> : <DocAlone><FramingLines jobId={job.id} artifact="resume" onReverted={() => setDocVersion((value) => value + 1)} /><DocInline key={docVersion} path={resumeMarkdown?.relativePath ?? null} label="resume" /></DocAlone>)}
-        {view === "letter" && (letterSkipped ? <p className="muted doc-skipped">No cover letter: {letterSkipped}</p> : comparing && letterChanges ? <ChangesView changes={letterChanges} base="cover letter" /> : <DocAlone><FramingLines jobId={job.id} artifact="cover-letter" onReverted={() => undefined} /><DocInline path={coverLetterMarkdown?.relativePath ?? null} label="cover letter" /></DocAlone>)}
+        {view === "resume" && (comparing && resumeChanges ? <ChangesView changes={resumeChanges} base="resume" /> : <DocAlone><DocInline key={docVersion} path={resumeMarkdown?.relativePath ?? null} label="resume" lineNotes={{ notes: resumeNotes, onFraming: (text, choice) => void chooseFraming(text, choice), showFix, onShown: () => setShowFix(false) }} /></DocAlone>)}
+        {view === "letter" && (letterSkipped ? <p className="muted doc-skipped">No cover letter: {letterSkipped}</p> : comparing && letterChanges ? <ChangesView changes={letterChanges} base="cover letter" /> : <DocAlone><DocInline key={docVersion} path={coverLetterMarkdown?.relativePath ?? null} label="cover letter" lineNotes={{ notes: letterNotes, onFraming: (text, choice) => void chooseFraming(text, choice), showFix, onShown: () => setShowFix(false) }} /></DocAlone>)}
         {FEATURES.applicationQuestions && view === "questions" && <QuestionsPanel jobId={job.id} />}
         {/* The posting with the facts rail beside it (#551, mock C): fit and must-haves while you read. */}
         {view === "posting" && <DetailColumns main={<PostingView path={jobDescription?.relativePath ?? null} />} rail={<>
@@ -351,6 +404,11 @@ function FormFactEditor({ jobId, question, answer, disabled, onAnswerAnyway }: {
   </div>;
 }
 
+/** A form question the profile couldn't answer: only the user can. */
+function needsYou(question: QuestionsState["questions"][number], answer: QuestionsState["answers"][number] | undefined): boolean {
+  return answer?.decision === "skip" && Boolean(question.logistics) && !question.force;
+}
+
 /**
  * Written questions from the posting's application form (or pasted here), answered by a background Agy that never
  * touches the terminal. Agy skips logistics and questions nothing real can answer (shown greyed, with "Answer
@@ -434,19 +492,18 @@ function QuestionsPanel({ jobId }: { jobId: string }) {
       const ids = [...(answer?.storyIds ?? []), ...(answer?.evidenceIds ?? [])];
       const limit = question.sentenceLimit ? `${question.sentenceLimit} sentences` : question.wordLimit ? `${question.wordLimit} words` : null;
       const formFact = Boolean(question.logistics) && !question.force;
-      const needsYou = skipped && formFact;
       return <li key={question.id} className={`question-card ${question.writeYourself ? "is-yourself" : ""} ${skipped ? "is-skipped" : ""}`}>
         <div className="question-head">
           <h3>{question.label}</h3>
           {question.writeYourself && <span className="fit-chip is-learnable">Write yourself</span>}
-          {needsYou ? <span className="fit-chip is-learnable">Needs you</span> : skipped && <span className="fit-chip">Skipped</span>}
+          {needsYou(question, answer) ? <span className="fit-chip is-learnable">Needs you</span> : skipped && <span className="fit-chip">Skipped</span>}
           {answer?.source === "profile" && <span className="fit-chip is-met">From your profile</span>}
           {answer?.source === "you" && <span className="fit-chip">Your answer</span>}
           {answer?.source === "bank" && <span className="fit-chip is-met">Saved answer</span>}
         </div>
         {question.writeYourself
           ? <div className="question-notes"><p>The employer asks you to write this one. Notes to draw from:</p><ul>{(answer?.notes ?? []).map((note) => <li key={note}>{note}</li>)}</ul></div>
-          : needsYou ? <FormFactEditor jobId={jobId} question={question} answer={answer!} disabled={running} onAnswerAnyway={() => void window.sensei.questions.answerAnyway(jobId, question.id).then(() => setRunning(true))} />
+          : needsYou(question, answer) ? <FormFactEditor jobId={jobId} question={question} answer={answer!} disabled={running} onAnswerAnyway={() => void window.sensei.questions.answerAnyway(jobId, question.id).then(() => setRunning(true))} />
           : skipped ? <p className="question-skip">{answer?.reason ?? "Not a question to answer here."} <button className="btn-link" disabled={running} onClick={() => void window.sensei.questions.answerAnyway(jobId, question.id).then(() => setRunning(true))}>Answer anyway</button></p>
           : formFact && answer?.source ? <FormFactEditor jobId={jobId} question={question} answer={answer} disabled={running} />
           : text ? <div className="question-answer iv-markdown" dangerouslySetInnerHTML={{ __html: markdownHtml(text, [], { readable: true }) }} />
@@ -508,34 +565,33 @@ function FilesTab({ jobId, files, onSelect }: { jobId: string; files: FileTreeNo
   </>;
 }
 
-/** What the job is: research summary or responsibilities, company line, and the facts (computed in role-facts.ts). */
+/** What the job is: what the work is, then its facts as one list (computed in role-facts.ts). */
 function RolePanel({ job }: { job: JobFolderSummary }) {
   const role = job.role;
   if (!role) return null;
   const points = role.summary.length ? role.summary : role.responsibilities;
-  // Pay, work setup, and experience always show: a value, or "Not in the posting" (never a silent gap).
-  const notStated = <span className="role-missing">Not in the posting</span>;
-  const facts = ([
+  // Pay, place, and experience always show: a value, or "Not in the posting" (never a silent gap).
+  const notStated = <span className="muted">Not in the posting</span>;
+  const rows = ([
     // Formatted like everywhere else (#209): pay through formatPay, the place and setup as one line, plus a schedule
     // detail ("3 days in office") only when the posting gives one.
     ["Pay", normalPayText(role.pay) ?? notStated],
-    ["Work", [locationLine(job.location, role.workMode), role.workArrangement && /\b(?:day|week|%|travel|hours?)\b/i.test(role.workArrangement) ? role.workArrangement : null].filter(Boolean).join(" · ") || notStated],
+    ["Where", [locationLine(job.location, role.workMode), role.workArrangement && /\b(?:day|week|%|travel|hours?)\b/i.test(role.workArrangement) ? role.workArrangement : null].filter(Boolean).join(" · ") || notStated],
     ["Experience", role.experience ?? notStated],
     ["Level", role.seniority ? role.seniority[0]!.toUpperCase() + role.seniority.slice(1) : null],
     ["Travel", role.travel],
     ["Authorization", role.workAuthorization],
-    ["Must-haves", role.requiredCount ? `${role.requiredCount} in the posting` : null],
     ["Tools", role.tools.length ? role.tools.slice(0, 8).join(", ") : null],
+    ["Added", formatJobDate(job.createdAt)],
     ["Posting", role.source ? <a href={role.source} title={role.source}>{role.source.replace(/^https?:\/\/(www\.)?/, "").split("/")[0]}</a> : null],
-  ] as Array<[string, React.ReactNode]>).filter((entry) => Boolean(entry[1]));
-  return <section className="panel role-panel">
-    <h2>Role</h2>
+  ] as Array<[string, React.ReactNode]>).filter((entry) => Boolean(entry[1])).map(([label, value]) => ({ label, value }));
+  return <Panel title="The job" className="role-panel">
     {role.company && <p className="role-company">{role.company}</p>}
     {points.length > 0 && <ul className="role-points">{points.slice(0, 2).map((point) => <li key={point}>{point}</li>)}</ul>}
     {points.length > 2 && <details className="must-group"><summary>{points.length - 2} more</summary><ul>{points.slice(2).map((point) => <li key={point}>{point}</li>)}</ul></details>}
-    {facts.length > 0 && <dl className="role-facts">{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
+    <PropertyList rows={rows} />
     {role.process.length > 0 && <details className="must-group"><summary>Interview process</summary><ul>{role.process.map((step) => <li key={step}>{step}</li>)}</ul></details>}
-  </section>;
+  </Panel>;
 }
 
 const RESULT_LABELS: Record<NonNullable<JobOutcome["result"]>, string> = { rejected: "Rejected", withdrew: "I withdrew", no_reply: "No reply", offer: "Offer", accepted: "Accepted", declined: "Declined the offer" };
@@ -606,9 +662,9 @@ function DocAlone({ children }: { children: React.ReactNode }) {
  * The More menu (#550, U199): one tab named "More" whose menu lists the pages you look up, each with a line saying
  * what it holds and a ✓ on the open one. The tab stays "More" and shows as selected while one of them is open.
  */
-function JobMoreMenu({ items, active, onPick }: { items: Array<{ id: string; label: string; count?: number | null; more?: string }>; active: { id: string } | null; onPick: (item: any) => void }) {
+function JobMoreMenu({ items, active, waiting, onPick }: { /** Findings about neither document. */ waiting: number; items: Array<{ id: string; label: string; count?: number | null; more?: string }>; active: { id: string } | null; onPick: (item: any) => void }) {
   return <details className={`tab-more${active ? " is-active" : ""}`}>
-    <summary role="tab" id="job-tab-more" aria-selected={Boolean(active)} aria-haspopup="menu">More<span aria-hidden="true" className="tab-more-caret">▾</span></summary>
+    <summary role="tab" id="job-tab-more" aria-selected={Boolean(active)} aria-haspopup="menu">More{waiting ? <span className="tab-badge" title={`${waiting} to look at in Checks and fit`}><span aria-hidden="true">+{waiting}</span><span className="sr-only">, {waiting} to look at in Checks and fit</span></span> : null}<span aria-hidden="true" className="tab-more-caret">▾</span></summary>
     <div className="menu menu-panel tab-more-menu" role="menu" aria-label="More pages">
       {items.map((item) => <button key={item.id} role="menuitemradio" aria-checked={active?.id === item.id} className="menu-item tab-more-item" onClick={(event) => { (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); onPick(item); }}>
         <span className="tab-more-check" aria-hidden="true">{active?.id === item.id ? "✓" : ""}</span>
@@ -693,7 +749,7 @@ function EvaluationPanel({ jobId, view }: { jobId: string; view: EvaluationView 
   </div>;
 }
 
-export function DocInline({ path, label }: { path: string | null; label: string }) {
+export function DocInline({ path, label, lineNotes }: { path: string | null; label: string; lineNotes?: DocumentNotes }) {
   const [preview, setPreview] = useState<FilePreview | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -707,7 +763,7 @@ export function DocInline({ path, label }: { path: string | null; label: string 
   if (!path) return <p className="doc-inline-empty">No {label} yet. Ask Agy to draft the application.</p>;
   if (failed) return <p className="doc-inline-empty">The {label} could not be read.</p>;
   if (!preview || preview.relativePath !== path) return <p className="doc-inline-empty">Reading the {label}…</p>;
-  return <div className="doc-inline"><DocumentView key={`${preview.relativePath}:${preview.modifiedAt}`} preview={preview} isBaseResume={false} exportHere={false} onExported={() => undefined} onDirtyChange={() => undefined} onSaved={async (saved) => setPreview(saved)} /></div>;
+  return <div className="doc-inline"><DocumentView key={`${preview.relativePath}:${preview.modifiedAt}`} preview={preview} isBaseResume={false} exportHere={false} lineNotes={lineNotes} onExported={() => undefined} onDirtyChange={() => undefined} onSaved={async (saved) => setPreview(saved)} /></div>;
 }
 
 /**
@@ -777,52 +833,7 @@ function EditJobDetails({ job, onClose, onSaved }: { job: JobFolderSummary; onCl
   </section>;
 }
 
-/**
- * Lines that reach further than the framing setting (#97), as one closed chip above the resume or letter (#195): each
- * line with its reason, Keep, and (when the base resume has a line in the same place) Revert. Nothing shows once every
- * line is decided. The validator decides the lines; this only asks.
- */
-function FramingLines({ jobId, artifact, onReverted }: { jobId: string; artifact: FramingLine["artifact"]; onReverted: () => void }) {
-  const [lines, setLines] = useState<FramingLine[] | null>(null);
-  const [busy, setBusy] = useState("");
-  const [problem, setProblem] = useState("");
-  useEffect(() => {
-    let cancelled = false;
-    setLines(null);
-    setProblem("");
-    void window.sensei.jobs.framingLines(jobId).then((next) => { if (!cancelled) setLines(next); }).catch(() => { if (!cancelled) setLines([]); });
-    return () => { cancelled = true; };
-  }, [jobId]);
-  async function choose(line: FramingLine, choice: "keep" | "revert") {
-    setBusy(line.text);
-    setProblem("");
-    try {
-      setLines(await window.sensei.jobs.framingChoice(jobId, line.text, choice));
-      if (choice === "revert") onReverted();
-    } catch (caught) { setProblem(messageOf(caught, "That didn't work.")); } finally { setBusy(""); }
-  }
-  const open = (lines ?? []).filter((line) => line.artifact === artifact && !line.kept);
-  // Nothing to decide, nothing shown (#195): kept lines need no reminder.
-  if (!open.length) return null;
-  const plain = (text: string) => text.replace(/[*_`]/g, "");
-  // A chip that opens the lines, not a card above the document (U89, Teal's review panel). Closed until asked.
-  return <details className="framing-review" aria-label="Lines past your framing setting">
-    <summary title={`Further than your framing setting. Keep a line you can explain in an interview${artifact === "resume" ? ", or revert it to your base resume's line" : ""}.`}><span className="check-chip">{plural(open.length, "line")} past your framing setting</span></summary>
-    <div className="framing-lines">
-      <ul>{open.map((line) => <li key={line.text}>
-        <p className="framing-line-text">{plain(line.text)}</p>
-        <p className="muted">{line.reason}{line.revertTo ? <> Revert puts back: “{plain(line.revertTo)}”</> : null}</p>
-        <div className="framing-line-actions">
-          {line.revertTo && <button className="btn-quiet" disabled={Boolean(busy)} onClick={() => void choose(line, "revert")}>{busy === line.text ? "Working…" : "Revert"}</button>}
-          <button className="btn-link" disabled={Boolean(busy)} onClick={() => void choose(line, "keep")}>Keep</button>
-        </div>
-      </li>)}</ul>
-      {problem && <p className="inline-error" role="alert">{problem}</p>}
-    </div>
-  </details>;
-}
-
-const STRETCH_LABEL = { low: "Low", medium: "Medium", high: "High" } as const;
+const STRETCH_LABEL = { low: "low", medium: "medium", high: "high" } as const;
 /** What the rating's confidence means, in the words of the rating rubric (rating-rubric.md owns the rule). */
 const CONFIDENCE_MEANING: Record<string, string> = {
   high: "How sure the rating is. High: most of the posting's key requirements match your experience directly.",
@@ -834,127 +845,71 @@ const STRETCH_LEVEL = ["As evidence", "Reworded", "Framed stronger", "Not suppor
 /** How far the drafts reach past the evidence: shown beside fit, never part of it. */
 function StretchSummary({ stretch }: { stretch: NonNullable<JobFolderSummary["stretch"]> }) {
   return <details className={`stretch-summary is-${stretch.level}`}>
-    <summary title="How far the resume and letter reach past your evidence. Open for the lines."><span className="stretch-label">Stretch: {STRETCH_LABEL[stretch.level]}</span><span className="muted"> · {stretch.tailoredPercent}% of the resume tailored</span></summary>
+    <summary title="How far the resume and letter reach past your evidence. Open for the lines.">Stretch {STRETCH_LABEL[stretch.level]}, {stretch.tailoredPercent}% of the resume tailored</summary>
     <p className="muted">How far the resume and letter reach past your evidence. {stretch.counts.unsupported} not supported, {stretch.counts.framed} framed stronger, {stretch.counts.reworded} reworded, {stretch.counts.asEvidence} as the evidence says.</p>
     {stretch.top.length > 0 && <ul className="stretch-lines">{stretch.top.map((line) => <li key={line.text}><span className="stretch-tag">{STRETCH_LEVEL[line.level]}</span> {line.text.replace(/[*_`]/g, "")}<span className="muted"> ({line.artifact === "resume" ? "resume" : "letter"}) {line.reason}</span></li>)}</ul>}
   </details>;
 }
 
-/** The posting's required items as rated, grouped so blockers and learnable gaps are seen first. */
-/** Must-haves as one line, with the groups (blockers, to learn, gaps, met) folded away until opened. */
-/**
- * The Fit card's lists as tabs built into the card (#226; Attune reference): Blockers, To learn, Met, Gaps, and
- * Strengths when there are no must-haves, each with its count; the active list shows below. Blockers open first.
- */
-/** The must-haves line: every must-have is counted once, so the parts add up to the total ("4 of 8 met · 4 to learn"). */
+/** The must-haves in one line, gaps first: "3 of 9 must-haves to learn", "1 blocker and 2 to learn, of 9 must-haves". */
 export function mustHaveLine(mustHaves: Array<{ status: string }>): string {
   const count = (status: string) => mustHaves.filter((item) => item.status === status).length;
-  return [`${count("met")} of ${mustHaves.length} met`, count("learnable") ? `${count("learnable")} to learn` : "", count("blocker") ? plural(count("blocker"), "blocker") : ""].filter(Boolean).join(" · ");
+  const [blockers, learn, total] = [count("blocker"), count("learnable"), mustHaves.length];
+  if (!blockers && !learn) return total === 1 ? "The one must-have is met" : `All ${total} must-haves met`;
+  if (blockers && learn) return `${plural(blockers, "blocker")} and ${learn} to learn, of ${plural(total, "must-have")}`;
+  return blockers ? `${plural(blockers, "blocker")} in ${plural(total, "must-have")}` : `${learn} of ${plural(total, "must-have")} to learn`;
 }
 
-function FitTabs({ mustHaves, gaps = [], strengths = [] }: { mustHaves: JobFolderSummary["mustHaves"]; gaps?: string[]; strengths?: string[] }) {
-  const lists: Array<{ id: string; label: string; tone: string; items: string[] }> = [
-    { id: "blocker", label: "Blockers", tone: "blocker", items: mustHaves.filter((item) => item.status === "blocker").map((item) => item.requirement) },
-    { id: "learnable", label: "To learn", tone: "learnable", items: mustHaves.filter((item) => item.status === "learnable").map((item) => item.requirement) },
-    { id: "met", label: "Met", tone: "met", items: mustHaves.filter((item) => item.status === "met").map((item) => item.requirement) },
-    // Gaps come from the whole evaluation, not the must-have list, so with must-haves shown they say so (U207).
-    { id: "gap", label: mustHaves.length ? "Other gaps" : "Gaps", tone: "gap", items: gaps.slice(0, 6) },
-    { id: "strength", label: "Strengths", tone: "met", items: strengths },
-  ].filter((list) => list.items.length > 0);
-  const [picked, setPicked] = useState<string | null>(null);
-  if (!lists.length) return null;
-  const active = lists.find((list) => list.id === picked) ?? lists[0]!;
-  return <div className="fit-tabs">
-    {mustHaves.length > 0 && <p className="must-line"><strong>Must-haves</strong> {mustHaveLine(mustHaves)}</p>}
-    <div className="fit-tabs-row" role="tablist" aria-label="Fit details">{lists.map((list) => <button key={list.id} role="tab" aria-selected={list.id === active.id} className={`fit-tab is-${list.tone}`} onClick={() => setPicked(list.id)}><span>{list.label}</span><strong className="tabular">{list.items.length}</strong></button>)}</div>
-    <ul className="fit-tabs-list" role="tabpanel" aria-label={active.label}>{active.items.map((item) => <li key={item}>{item}</li>)}</ul>
-  </div>;
+/** How well the candidate fits, as one list with the gaps first; what is met is one line that opens (U208). */
+function FitPanel({ job }: { job: JobFolderSummary }) {
+  if (job.rating === null) return <Panel title="Fit" className="fit-panel"><p className="muted">{job.hasApplicationMaterials ? "Not rated yet." : "Rated when the job is drafted."}</p></Panel>;
+  const score = jobSettingsScore(job.settingsScore);
+  const gate = score.behavior.fit.gate;
+  const listed = new Set(job.mustHaves.map((item) => item.requirement.toLowerCase()));
+  // These come from the whole evaluation, not the must-have list, so with must-haves shown they say so (U207).
+  const gaps = (job.requirementGaps.length ? job.requirementGaps : job.ratingGaps.filter((item) => !/^none\b/i.test(item)).map((item) => item.replace(/^(?:must|req):\d+\s*/i, ""))).filter((gap) => !listed.has(gap.toLowerCase())).slice(0, 6);
+  const of = (status: string) => job.mustHaves.filter((item) => item.status === status).map((item) => item.requirement);
+  const met = job.mustHaves.length ? of("met") : job.ratingHighlights.slice(0, 4);
+  const list = (items: string[], tone: "blocker" | "learnable" | "met", mark: string, says: string) => items.map((item) => <li key={item} className={`is-${tone}`}><span aria-hidden="true">{mark}</span><span><span className="sr-only">{says}: </span>{item}</span></li>);
+  return <Panel title="Fit" className="fit-panel">
+    <p className="fit-line"><strong className="tabular">{job.rating.toFixed(1)}</strong> <span className="muted">of 5, {job.rating >= gate ? "at or above your bar" : `below your bar of ${gate.toFixed(1)}`}</span></p>
+    {job.mustHaves.length > 0 && <p className="fit-needs">{mustHaveLine(job.mustHaves)}</p>}
+    <ul className="fit-list">{list(of("blocker"), "blocker", "✕", "Blocker")}{list(of("learnable"), "learnable", "○", "To learn")}{!job.mustHaves.length && list(gaps, "learnable", "○", "Gap")}</ul>
+    {job.mustHaves.length > 0 && gaps.length > 0 && <details className="fit-fold"><summary>{plural(gaps.length, "other gap")}</summary><ul className="fit-list">{list(gaps, "learnable", "○", "Gap")}</ul></details>}
+    {met.length > 0 && <details className="fit-fold"><summary>{job.mustHaves.length ? `${met.length} met` : plural(met.length, "strength")}</summary><ul className="fit-list">{list(met, "met", "✓", "Met")}</ul></details>}
+    <div className="fit-foot">
+      {job.ratingConfidence && <span title={CONFIDENCE_MEANING[job.ratingConfidence]}>{job.ratingConfidence[0]!.toUpperCase()}{job.ratingConfidence.slice(1)} confidence</span>}
+      {/* Agy's settings when these drafts were made: a detail of the fit, not a header fact (#221). */}
+      {job.hasApplicationMaterials && <span title={`Agy's settings when these drafts were made: ${score.score} of 100. Higher means more lenient. See Agy → Behavior.`}>Settings {settingsScoreLabel(score)}</span>}
+      {job.stretch && <StretchSummary stretch={job.stretch} />}
+    </div>
+  </Panel>;
 }
 
-/**
- * Where this application stands (#547, U196): Drafted · Checked · PDF ready · Applied · Interview, each a ✓ when done,
- * the first one not done marked as now. It reads state the page already has and adds no new action: the checks step
- * opens Checks, everything else is done where it lives (the PDF chip, the status picker).
- */
-export function jobProgressSteps(input: { issues: number; errors?: number; pdf: "none" | "stale" | "current"; status: string }) {
-  const applied = ["applied", "interviewing", "offer"].includes(input.status);
-  const interviewing = ["interviewing", "offer"].includes(input.status);
-  const steps = [
-    { id: "drafted", label: "Drafted", done: true, note: "Resume and letter" },
-    { id: "checked", label: "Checked", done: input.issues === 0, // The same words as the check chip in the header.
-    note: input.issues === 0 ? "Nothing to check" : checkCountLabel(input.errors ?? 0, input.issues - (input.errors ?? 0)) },
-    { id: "pdf", label: "PDF ready", done: input.pdf === "current", note: input.pdf === "current" ? "Drag it into the form" : input.pdf === "stale" ? "Out of date" : "Make it above the resume" },
-    { id: "applied", label: "Applied", done: applied, note: applied ? "Sent" : "Mark when sent" },
-    { id: "interview", label: "Interview", done: interviewing, note: interviewing ? "In progress" : "Prep when invited" },
-  ];
-  const now = steps.findIndex((step) => !step.done);
-  return steps.map((step, index) => ({ ...step, state: step.done ? "done" as const : index === now ? "now" as const : "later" as const }));
-}
-
-function JobProgress({ jobId, status, issues, errors, onChecks }: { jobId: string; status: string; issues: number; errors: number; onChecks: () => void }) {
-  const freshness = usePdfFreshness(jobId).filter((item) => item.kind === "resume");
-  const pdf = freshness.length === 0 || freshness.some((item) => item.state === "none") ? "none" : freshness.some((item) => item.state === "stale") ? "stale" : "current";
+/** Where this application stands, in one thin line (#547, U196, U208): what is done, and what each other step still needs. */
+function JobProgress({ steps, onChecks, onPdfs }: { steps: JobStep[]; onChecks: () => void; onPdfs: () => void }) {
   return <ol className="job-progress" aria-label="Application progress">
-    {jobProgressSteps({ issues, errors, pdf, status }).map((step) => <li key={step.id} className={`is-${step.state}`} aria-current={step.state === "now" ? "step" : undefined}>
-      <span className="job-progress-label"><span aria-hidden="true">{step.state === "done" ? "✓" : step.state === "now" ? "●" : "○"}</span>{step.id === "checked" && !step.done ? <button className="btn-link" onClick={onChecks}>{step.label}</button> : step.label}</span>
-      <span className="job-progress-note">{step.note}</span>
-    </li>)}
+    {steps.map((step) => {
+      const open = step.id === "checked" && !step.done ? onChecks : step.id === "pdf" && (step.done || step.note === "out of date") ? onPdfs : null;
+      return <li key={step.id} className={step.fix ? "is-fix" : step.done ? "is-done" : step.now ? "is-now" : ""} aria-current={step.now ? "step" : undefined}>
+        {step.done && <><span aria-hidden="true">✓ </span><span className="sr-only">Done: </span></>}<span className="job-progress-label">{step.label}</span>{step.note && <>, {open ? <button className="btn-link" onClick={open}>{step.note}</button> : step.note}</>}
+      </li>;
+    })}
   </ol>;
 }
 
-/**
- * One PDFs control for the job (U82, U89): a check on the button when the PDFs are current, a dot when one is older
- * than its document, and a toast when they are made. Its menu holds the PDFs themselves (#127: drag onto an
- * application's file field, show in Finder/Explorer, copy the path; copying an out-of-date one asks first,
- * `electron/pdf-freshness.ts` owns the rule), the text size, and Create/Update.
- */
-function JobPdfExportButton({ jobId, resumePath, coverLetterPath }: { jobId: string; resumePath: string | null; coverLetterPath: string | null }) {
-  const freshness = usePdfFreshness(jobId);
-  const pdfs = freshness.filter((item): item is typeof item & { pdf: string } => Boolean(item.pdf));
-  const stale = freshness.filter((item) => item.state === "stale");
-  const current = pdfs.length > 0 && pdfs.every((item) => item.state === "current");
-  const [working, setWorking] = useState(false);
-  const [textSize, setTextSize] = useState<PdfTextSize>(DEFAULT_PDF_TEXT_SIZE);
-  // Recruiter Edition: start from the recruiter's default PDF text size (Settings → Defaults for every candidate).
-  useEffect(() => { if (FEATURES.candidates) void window.sensei.candidates.recruiterSettings().then((settings) => setTextSize(settings.defaults.pdfTextSize), () => undefined); }, []);
-  // A job may have no cover letter (recruiter plan R7); the resume alone is then exported.
-  const missing = !resumePath;
-  const folderApp = navigator.userAgent.includes("Mac") ? "Finder" : "Explorer";
-  const label = (kind: string) => kind === "resume" ? "Resume PDF" : "Cover letter PDF";
-  async function exportApplicationPdfs() {
-    if (!resumePath) return;
-    setWorking(true);
-    try {
-      await window.sensei.files.exportMarkdownPdf(resumePath, textSize);
-      if (coverLetterPath) await window.sensei.files.exportMarkdownPdf(coverLetterPath, textSize);
-      toast(coverLetterPath ? "PDFs saved." : "Resume PDF saved.");
-      pdfsCreated(resumePath);
-      documentsChanged();
-    } catch (caught) {
-      toast(`PDF creation failed: ${messageOf(caught, "unknown error")}`);
-    } finally { setWorking(false); }
-  }
-  async function copyPath(pdf: string, kind: string, isStale: boolean) {
-    if (isStale && !await askConfirm({ title: `Copy the out-of-date ${kind === "resume" ? "resume" : "cover letter"} PDF?`, body: "It was made before your last edit, so it has the old text. Update PDFs first to send the new one.", confirmLabel: "Copy anyway" })) return;
-    try { await window.sensei.files.copyPdfPath(pdf); toast(`${label(kind)} path copied.`); }
-    catch (caught) { toast(messageOf(caught, "Couldn't copy the path.")); }
-  }
-  const title = working ? "Creating PDFs" : stale.length ? (stale.length === 1 ? `The ${stale[0]!.kind === "resume" ? "resume" : "cover letter"} PDF is older than your last edit` : "The PDFs are older than your last edits") : current ? "PDFs are up to date" : "Create PDFs";
-  return <details className="jobs-more pdf-menu">
-    <summary className={stale.length ? "is-stale" : current ? "is-current" : undefined} title={title} aria-label={`PDFs: ${title}`}>
-      {working ? "Creating…" : "PDFs"}{!working && current && <span className="pdf-state" aria-hidden="true">✓</span>}{!working && stale.length > 0 && <span className="pdf-state is-stale" aria-hidden="true">●</span>}
-    </summary>
-    <div className="jobs-more-menu menu menu-panel">
-      {pdfs.map((item) => { const isStale = item.state === "stale"; return <div key={item.pdf} className={`pdf-row ${isStale ? "is-stale" : ""}`}>
-        <PdfChip source={item.source} item={item} compact />
-        <button className="icon-button" title={`Show in ${folderApp}`} aria-label={`Show ${label(item.kind)} in ${folderApp}`} onClick={() => void window.sensei.files.revealPdf(item.pdf).catch((caught: unknown) => toast(messageOf(caught, "Couldn't show the PDF.")))}>↗</button>
-        <button className="icon-button" title="Copy path" aria-label={`Copy ${label(item.kind)} path`} onClick={() => void copyPath(item.pdf, item.kind, isStale)}>⧉</button>
-      </div>; })}
-      {pdfs.length > 0 && <p className="menu-note">Drag a PDF onto an application's file field.</p>}
-      <PdfTextSizeSelect value={textSize} onChange={setTextSize} disabled={working} />
-      <button className="btn-primary" disabled={missing || working} title={missing ? "A tailored resume is required" : coverLetterPath ? "Create PDFs for this job's resume and cover letter" : "Create a PDF of this job's resume"} onClick={(event) => { (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); void exportApplicationPdfs(); }}>{stale.length || current ? "Update PDFs" : "Create PDFs"}</button>
-    </div>
-  </details>;
+/** How many form questions only the user can answer; the Questions tab's badge. */
+function useQuestionsWaiting(jobId: string | null): number {
+  const [found, setFound] = useState<{ jobId: string; count: number } | null>(null);
+  useEffect(() => {
+    if (!jobId) return;
+    let cancelled = false;
+    const read = (state: QuestionsState | null) => { if (!cancelled) setFound({ jobId, count: state?.questions.filter((question) => needsYou(question, state.answers.find((answer) => answer.id === question.id))).length ?? 0 }); };
+    void window.sensei.questions.get(jobId).then((result) => read(result.state)).catch(() => undefined);
+    const stop = window.sensei.questions.onUpdated((updated, next) => { if (updated === jobId) read(next); });
+    return () => { cancelled = true; stop(); };
+  }, [jobId]);
+  return found && found.jobId === jobId ? found.count : 0;
 }
 
 /** "San Francisco, CA (Remote / Telecommute - United States)" → "San Francisco, CA · Remote"; the full text is the
