@@ -63,7 +63,7 @@ export function OverviewView({ jobs, onOpenJobs, onOpenList, onOpenInterviews }:
 
     {FEATURES.learnings && <LearningsView learn={learn} layout={layout} />}
     {/* Your results first; how Agy's runs went comes last. */}
-    {usage && <Panel title="Agy">
+    {usage && (usage.limits.length > 0 || tasks.length > 0) && <Panel title="Agy">
       <div className="ov-agy">
         {usage.limits.length > 0 && <ul className="ov-quota">{usage.limits.map((limit) => <li key={`${limit.pool}-${limit.window}`}><span>{poolLabel(limit.pool)}, {limit.window === "weekly" ? "this week" : "5 hours"}</span><span className="ov-meter" aria-hidden="true"><span style={{ width: `${Math.max(0, Math.min(100, limit.remaining))}%` }} /></span><span className="tabular">{limit.remaining}% left</span></li>)}</ul>}
         {tasks.length > 0 && <table className="learn-table"><thead><tr><th>Task</th><th>Runs</th><th>Usual time</th></tr></thead>

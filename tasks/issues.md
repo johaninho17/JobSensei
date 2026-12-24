@@ -20,7 +20,6 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | # | Issue | Features | Blocked |
 |---|---|---|---|
 | #559 | Fewer Agy conversations without spending more quota | FEAT-006 |  |
-| #561 | Settings as a page with a section list | FEAT-009 |  |
 | #563 | Job Search, Interviews, round, Profile and Overview content from the approved mocks | FEAT-009 |  |
 | #567 | Settings hold preferences only; the five early voice knobs are removed | FEAT-008 |  |
 | #572 | Agy's drafting rules contradict each other | FEAT-003 | yes |
@@ -34,4 +33,4 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #626 | Put an interview round in your calendar with a file, no sign-in | FEAT-005 |  |
 | #628 | A match with no company is saved with its job title as the company | FEAT-013 |  |
 
-12 open, 0 of them for later.
+11 open, 0 of them for later.

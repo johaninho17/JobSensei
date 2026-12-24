@@ -178,9 +178,9 @@ describe("Lists that repeat themselves (U82, #167)", () => {
   it("unsaved edits are never dropped in silence: the same page asks nothing, and closing the window asks (#561)", async () => {
     const app = await readFile("src/renderer/App.tsx", "utf8");
     const show = app.slice(app.indexOf("async function showPage("), app.indexOf("pushLocation({ kind });"));
-    expect(show.indexOf("currentLocation.kind === kind")).toBeLessThan(show.indexOf("setEditorDirty(false)"));
+    expect(show.indexOf("currentLocation.kind === kind")).toBeLessThan(show.indexOf("leaveEdits()"));
     const main = await readFile("electron/main.ts", "utf8");
-    expect(main).toContain('webContents.on("will-prevent-unload"');
+    expect(main).toContain('contents.on("will-prevent-unload"');
     expect(main).not.toMatch(/on\("before-quit"[^\n]*terminal\.stop/);
   });
 

@@ -12,6 +12,7 @@ import { BrowserSetting } from "./BrowserSetting";
 import { GeminiKeySetting } from "./GeminiKeySetting";
 import { PrivacyAndTerms } from "./Privacy";
 import { IdentityForm, LogisticsForm, PrivateNamesField, VoiceFileField } from "./ProfileFields";
+import { useUnsavedEdits } from "./unsaved";
 import { AppPage, Panel, SectionNav, SettingsRow } from "./Templates";
 import { readSaved, writeSaved } from "./ui-state";
 
@@ -52,13 +53,12 @@ export function keepEdits<T extends object>(draft: T, saved: T, next: T): T {
   return { ...next, ...Object.fromEntries(edited.map((key) => [key, draft[key]])) };
 }
 
-export function SettingsView({ profile, settings, onProfileUpdated, onSettingsUpdated, onDirtyChange, onOpenFile }: {
+export function SettingsView({ profile, settings, onProfileUpdated, onSettingsUpdated, onOpenFile }: {
   profile: CandidateProfile | null;
   settings: Settings;
   onProfileUpdated: (updated: CandidateProfile) => void;
   onSettingsUpdated: (updated: Settings) => void;
   /** Unsaved changes: leaving the page asks first, as the file editor does. */
-  onDirtyChange: (dirty: boolean) => void;
   /** Opens a workspace file in the app's viewer and editor (the base letter, #469). */
   onOpenFile: (path: string) => void;
 }) {
@@ -88,8 +88,7 @@ export function SettingsView({ profile, settings, onProfileUpdated, onSettingsUp
     setDraft((current) => keepEdits(current, before, next));
   }
 
-  useEffect(() => { onDirtyChange(dirty); }, [dirty]);
-  useEffect(() => () => onDirtyChange(false), []);
+  useUnsavedEdits(dirty);
   useEffect(() => {
     let current = true;
     receive({ ...draftOf(profile), voice: savedNow.current.voice });

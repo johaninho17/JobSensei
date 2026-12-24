@@ -7,6 +7,7 @@ import { WorkspaceFolders } from "./WorkspaceFolders";
 import { logisticsUpdate, parseNames, readLogistics, readStoryFields, storyUpdate, type StoryFields } from "../shared/profile-fields";
 import { messageOf } from "./app-shared";
 import { DocInline } from "./JobWorkspace";
+import { whenSaved } from "./unsaved";
 import { AppPage, ViewSwitch } from "./Templates";
 import { useUiState } from "./ui-state";
 import { DropArea } from "./DropArea";
@@ -203,7 +204,7 @@ export function ContextHome({ notice, setup, sources, findings, savedAnswers, bu
     views={<ViewSwitch<ContextView>
       label="Career context sections"
       value={view}
-      onChange={setView}
+      onChange={(next) => whenSaved(() => setView(next))}
       views={[...(setup ? [{ id: "setup" as const, label: "Setup" }] : []), { id: "sources" as const, label: "Sources", group: "Career files" }, ...(findings ? [{ id: "findings" as const, label: "Findings", group: "Your data" }] : []), ...(savedAnswers ? [{ id: "answers" as const, label: "Saved answers", group: "Your data" }] : []), ...(bullets ? [{ id: "bullets" as const, label: "Reusable bullets", group: "Your data" }] : []), ...(notes ? [{ id: "notes" as const, label: "Recruiter notes", group: "Career files" }] : []), { id: "resumes" as const, label: "Resumes", group: "Career files" }, { id: "jobs" as const, label: "Job files", group: "Career files" }, ...(FEATURES.interviewProfile ? [{ id: "stories" as const, label: "Story bank", group: "Interview" }] : [])]}
     />}>
       {/* Setup is the checklist first, then questions and one line per list (#566). Without a Setup tab the lines lead every tab. */}
