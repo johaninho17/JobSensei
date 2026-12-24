@@ -5,9 +5,9 @@
  */
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { homedir, userInfo } from "node:os";
-import { join } from "node:path";
+import { mkdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
+import { homedir, tmpdir, userInfo } from "node:os";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import type { JobSearchSettings } from "../src/shared/job-search";
 
 export type ScheduleTarget = {
@@ -24,6 +24,15 @@ export type ScheduleInfo = { supported: boolean; installed: boolean; label: stri
 /** One schedule per app data folder, so a test profile never replaces the real one. */
 export function scheduleLabel(userData: string): string {
   return `com.jobsensei.jobsearch.${createHash("sha256").update(userData).digest("hex").slice(0, 8)}`;
+}
+
+/** App data in the computer's temporary folder belongs to a test run. A schedule for it would outlive the run and start real searches. */
+async function isTemporary(folder: string): Promise<boolean> {
+  // A folder not made yet is placed by its nearest folder that exists (macOS links /var to /private/var).
+  const real = async (path: string): Promise<string> => realpath(path).catch(async () => (dirname(path) === path ? path : join(await real(dirname(path)), basename(path))));
+  const path = await real(resolve(folder));
+  const roots = await Promise.all([tmpdir(), ...(process.platform === "win32" ? [] : ["/tmp", "/var/tmp"])].map(real));
+  return roots.some((root) => { const inside = relative(root, path); return inside === "" || (!inside.startsWith("..") && !isAbsolute(inside)); });
 }
 
 const xml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -155,7 +164,7 @@ export async function installSchedule(target: ScheduleTarget, schedule: JobSearc
 /**
  * Makes the OS schedule match the settings: installs it when on and missing or out of date (a moved workspace or
  * app, changed times), removes it when off, and leaves a matching one alone (reinstalling would start a check).
- * Called when Search settings are saved and when the app starts.
+ * Called when Search settings are saved and when the app starts. A test run's app data never gets a schedule.
  */
 export async function ensureSchedule(target: ScheduleTarget, schedule: JobSearchSettings["schedule"]): Promise<{ info: ScheduleInfo; changed: "installed" | "removed" | null }> {
   const current = await scheduleInfo(target.userData);
@@ -163,6 +172,7 @@ export async function ensureSchedule(target: ScheduleTarget, schedule: JobSearch
     if (!current.installed) return { info: current, changed: null };
     return { info: await removeSchedule(target.userData), changed: "removed" };
   }
+  if (await isTemporary(target.userData)) return { info: current, changed: null };
   const label = scheduleLabel(target.userData);
   const sameDay = (text: string) => text.replace(/<StartBoundary>\d{4}-\d{2}-\d{2}T/g, "<StartBoundary>T").replace(/^﻿/, "");
   let existing: string | null = null;
