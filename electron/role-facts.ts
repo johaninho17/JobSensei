@@ -68,7 +68,7 @@ export function roleFacts(posting: string, research = ""): RoleFacts {
   const companyResearch = section(research, /what they sell/i).split("\n").map(clean).find((line) => line.length > 30) ?? null;
   const work = record.workSetup;
   const workArrangement = work ? work.text && work.mode && !new RegExp(work.mode === "onsite" ? "on[- ]?site|in[- ]office|in[- ]person" : work.mode, "i").test(work.text) ? `${work.mode === "onsite" ? "On-site" : work.mode[0]!.toUpperCase() + work.mode.slice(1)}: ${work.text}` : work.text : null;
-  const pay = payResearch ? short(payResearch) : record.pay ? (/^[^:$]{2,30}:\s*[$£€]/.test(record.pay.line) && record.pay.line.length <= 160 ? record.pay.line.replace(/^[^:]{2,30}:\s*/, "") : record.pay.text) : null;
+  const pay = payResearch ? short(payResearch) : record.pay ? (!/\bOTE\b/.test(record.pay.text) && /^[^:$]{2,30}:\s*[$£€]/.test(record.pay.line) && record.pay.line.length <= 160 ? record.pay.line.replace(/^[^:]{2,30}:\s*/, "") : record.pay.text) : null;
   return {
     summary: (decoded.length ? decoded : record.summary).slice(0, MAX_SUMMARY).map(short),
     responsibilities: record.responsibilities.slice(0, MAX_RESPONSIBILITIES).map((item) => short(clean(item))),

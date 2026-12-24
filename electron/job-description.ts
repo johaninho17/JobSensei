@@ -1,7 +1,7 @@
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import { assertInsideWorkspace } from "./workspace";
-import { normalLocation } from "../src/shared/posting-fields";
+import { normalLocation, US_STATES } from "../src/shared/posting-fields";
 
 export type JobDescriptionMetadata = {
   company: string | null;
@@ -49,13 +49,47 @@ function namedCompany(name: string, markdown: string): boolean {
   return (markdown.match(new RegExp(`\\b${word}\\b`, "g")) ?? []).length >= 3;
 }
 
+/** Role words the opening block also accepts; a title without one leaves the company empty rather than guessed. */
+const MORE_ROLES = /\b(?:trainer|driver|clerk|partner|worker|supervisor|instructor|therapist|cashier|mechanic|electrician|welder|chef|cook|barista|foreman|planner)s?\b/i;
+const isRole = (text: string) => ROLE_WORD.test(text) || MORE_ROLES.test(text);
+const REGIONS = [...Object.keys(US_STATES), ...Object.values(US_STATES), "USA", "US", "United States", "UK", "United Kingdom", "Canada", "Ireland", "Germany", "France", "Spain", "Netherlands", "India", "Australia", "Mexico", "Brazil", "Japan", "Singapore", "Poland"].join("|");
+const CITY_LINE = new RegExp(`^[A-Z][\\p{L}.'’ -]{1,40},\\s*(?:${REGIONS})(?:,\\s*(?:${REGIONS}))?$`, "u");
+
+/** A line that is only a place ("Tacoma, WA (Hybrid)", "Remote (US)"), in the normal form, or null. */
+function placeLine(text: string | undefined): string | null {
+  const bare = (text ?? "").replace(/\s*\([^)]*\)\s*$/, "").trim();
+  return CITY_LINE.test(bare) || /^remote$/i.test(bare) ? normalLocation(text) : null;
+}
+
+/** Words of a posting's own parts, never a company on its own line. */
+const NOT_A_NAME = /\b(?:team|department|shift|schedule|about|overview|summary|requirements|responsibilities|description|posted|apply|salary|pay|full|part|time|location|job|role|position|hiring)\b/i;
+const companyLine = (text: string | undefined) => Boolean(text && text.length >= 2 && text.length <= 60 && /^[A-Z0-9]/.test(text) && text.split(/\s+/).length <= 6
+  && !text.includes(":") && !/[!?]$/.test(text) && !isRole(text) && !NOT_A_COMPANY.test(text) && !NOT_A_NAME.test(text) && !placeLine(text));
+
+/**
+ * The block a plain paste opens with (#609): "Title / Company / City, ST", "Title / Company · City, ST (Hybrid)" or
+ * "Company / Title / City, ST". A company is read only beside a place, so it need not be named again.
+ */
+function openingBlock(lines: string[]): { title: string | null; company: string | null; location: string | null } {
+  const [first = "", second = "", third = ""] = lines;
+  const [name, ...rest] = second.split(/\s+[·•|—–-]\s+/);
+  const beside = rest.map(placeLine).find(Boolean) ?? null;
+  if (isRole(first) && beside && companyLine(name)) return { title: first, company: name!, location: beside };
+  const below = placeLine(third);
+  if (isRole(first) && below && companyLine(second)) return { title: first, company: second, location: below };
+  if (below && companyLine(first) && isRole(second) && !/[.!?]$/.test(second)) return { title: second, company: first, location: below };
+  return { title: null, company: null, location: isRole(first) ? placeLine(second) ?? beside : null };
+}
+
+const openingLines = (markdown: string) => markdown.replace(/\r\n?/g, "\n").split("\n").map((value) => value.replace(/^#+\s*/, "").replace(/\*\*/g, "").trim()).filter(Boolean).slice(0, 5);
+
 /**
  * The role and company a plain paste opens with (#503; replaces U26's "a short first line is the title"):
  * "Solutions Engineer, Northstar" or "Solutions Engineer at Northstar" gives both when the posting names that company;
  * a first line that is the company ("Northstar" over "Solutions Engineer") is never the title.
  */
 export function pastedIdentity(markdown: string): { title: string | null; company: string | null } {
-  const lines = markdown.replace(/\r\n?/g, "\n").split("\n").map((value) => value.replace(/^#+\s*/, "").replace(/\*\*/g, "").trim()).filter(Boolean).slice(0, 5);
+  const lines = openingLines(markdown);
   for (const line of lines) {
     const split = /^(.{3,80}?)\s*(?:,|\s+at\s+|\s*@\s*)\s*([^,|@]{2,40}?)\s*$/.exec(line);
     if (split && line.length <= 120 && ROLE_WORD.test(split[1]!) && namedCompany(split[2]!.trim(), markdown)) return { title: split[1]!.trim(), company: split[2]!.trim() };
@@ -65,7 +99,8 @@ export function pastedIdentity(markdown: string): { title: string | null; compan
     const role = lines.slice(1).find((line) => line.length <= 90 && ROLE_WORD.test(line) && !/[.!?]$/.test(line) && !/^[^:]{1,30}:\s/.test(line));
     return { title: role ?? null, company: first };
   }
-  return { title: first, company: null };
+  const block = openingBlock(lines);
+  return block.company ? { title: block.title, company: block.company } : { title: first, company: null };
 }
 
 /** Words after "About" that name a part of the posting, never its employer. */
@@ -132,7 +167,8 @@ export function parseJobDescriptionMetadata(markdown: string, options: { heading
   return {
     company: labeledValue(markdown, ["Company", "Employer"]) ?? pasted?.company ?? (options.headingFallback ? aboutHeadingCompany(markdown) : null),
     title: labeledValue(markdown, ["Job Title", "Role", "Position"]) ?? (options.headingFallback ? headingTitle(markdown) ?? pasted?.title ?? null : null),
-    location: labeledLocation(markdown) ?? (options.headingFallback ? placeIn(locationHeadingLine(markdown) ?? "") : null),
+    location: labeledLocation(markdown) ?? (options.headingFallback ? placeIn(locationHeadingLine(markdown) ?? "") : null)
+      ?? (pasted ? openingBlock(openingLines(markdown)).location : null),
     jobId: labeledValue(markdown, ["Job ID", "Requisition ID"]),
     url: [labeledValue(markdown, ["Source URL", "Job URL", "URL"]), labeledValue(markdown, ["Source"])].find((value) => value && /^https?:\/\//i.test(value)) ?? null,
   };

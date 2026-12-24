@@ -99,7 +99,7 @@ describe("posting record: golden postings", () => {
     ]);
     expect(record.requirements.map((item) => item.id)).toEqual(["req:1", "req:2"]);
     expect(record.benefits).toContain("Early access to new product capabilities");
-    expect(record.pay).toMatchObject({ text: "$83,000–$116,000/year", min: 83000, max: 116000, currency: "USD", period: "year" });
+    expect(record.pay).toMatchObject({ text: "$83,000–$116,000/year · OTE $118,500–$150,500", min: 83000, max: 116000, currency: "USD", period: "year" });
     // The board's tag sets the mode; the perks bullet "in-office employee experience" is not the work setup.
     expect(record.workSetup).toEqual({ mode: "hybrid", daysInOffice: null, text: "Hybrid" });
     expect(record.travel).toBe("The role requires some travel, at most 30% at peak times.");
