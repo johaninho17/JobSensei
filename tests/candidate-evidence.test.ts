@@ -162,7 +162,7 @@ describe("unchanged base lines count for the current role (decision T8, found li
   it("counts base-resume bullets kept under a current role as backed by that role's record", async () => {
     const { currentEmployerRecencyStats } = await import("../electron/application-artifacts");
     const kept = ["Run discovery and product demos for operations buyers.", "Write proposals with legal and finance."];
-    const markdown = `**Northstar Labs** — Account Executive | Feb 2022 - Present\n- Manage about 40 mid-market accounts.\n- ${kept[0]}\n- ${kept[1]}\n\n**EDUCATION**\n**Example University**`;
+    const markdown = `**EXPERIENCE**\n**Northstar Labs** — Account Executive | Feb 2022 - Present\n- Manage about 40 mid-market accounts.\n- ${kept[0]}\n- ${kept[1]}\n\n**EDUCATION**\n**Example University**`;
     const audit = { claimMappings: [
       { publicText: "Manage about 40 mid-market accounts.", claimType: "candidate", evidenceIds: ["file:notes:1"] },
       ...kept.map((publicText) => ({ publicText, claimType: "baseline", evidenceIds: [] })),

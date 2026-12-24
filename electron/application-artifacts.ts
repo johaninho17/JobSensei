@@ -1,12 +1,14 @@
 import { denylistHits } from "../src/shared/denylist";
 import { FILE_PREFIX } from "../src/shared/file-prefix";
 import { basename } from "node:path";
-import { resumeSections } from "./resume-sections";
+import { experienceBulletLines, resumeSections } from "./resume-sections";
+import { baseText, namesTerm, rewordedSkill, singularNames, spelledOutIn, usableRows } from "./keyword-check";
 import {
   coverLetterAuditJsonSchema,
   resumeAuditJsonSchema,
   type CoverLetterAuditJson,
   type EvidenceSnapshot,
+  type PostingKeyword,
   type ResumeFootprint,
   type ResumeAuditJson,
   type ValidationIssueExplanation,
@@ -33,6 +35,8 @@ export interface ArtifactValidationOptions {
   selectedBroadPaths?: string[];
   changePlanMarkdown?: string | null;
   resumeFootprint?: ResumeFootprint | null;
+  /** The base resume has a summary section, so the draft keeps one. */
+  baseHasSummary?: boolean;
   /** The candidate's hard word limit for the letter (coverLetterBrief.hardWordMax). */
   letterHardWordMax?: number | null;
 }
@@ -57,6 +61,8 @@ export interface MachineAuditValidationOptions {
   leanEvidenceMap?: boolean;
   /** When set, line-level claim failures are collected here instead of stopping at the first one. */
   claimFailures?: ClaimFailure[];
+  /** The posting's keywords Agy listed, checked (#574). */
+  keywords?: PostingKeyword[];
   /** The candidate's base cover letter (#383, #395): its sentences, copied unchanged, are their own approved wording. */
   baseLetter?: string[];
 }
@@ -87,9 +93,6 @@ const RESUME_NAME = new RegExp(`^${FILE_PREFIX}_[A-Za-z0-9][A-Za-z0-9_-]*_Resume
 const COVER_NAME = "cover_letter.md";
 const CHECKLIST_NAME = "submission_checklist.md";
 
-export const MIN_RESUME_BULLETS = 10;
-export const MAX_RESUME_BULLETS = 14;
-export const MIN_CURRENT_EMPLOYER_BULLETS = 5;
 // Defaults only: each candidate's letter length comes from their settings through coverLetterBrief
 // (buildCoverLetterBrief owns letter shape); the checks read the brief's hardWordMax when there is one.
 export const MAX_COVER_LETTER_WORDS = 330;
@@ -114,17 +117,10 @@ export function validateApplicationArtifact(markdown: string, artifactType: Appl
   const wordCount = countWords(markdown);
 
   if (artifactType === "resume") {
-    if (SUMMARY_SECTION.test(markdown)) throw new Error("The resume cannot add a summary section because the canonical resume has none.");
+    if (!options.baseHasSummary && SUMMARY_SECTION.test(markdown)) throw new Error("The resume cannot add a summary section because the canonical resume has none.");
     validateResumeStructure(markdown, options.baselineMarkdown);
-    const bulletCount = experienceBulletCount(markdown);
-    const currentEmployer = options.baselineMarkdown ? firstEmployerName(options.baselineMarkdown) : firstEmployerName(markdown);
-    const currentEmployerBulletCount = currentEmployer ? employerBullets(markdown, currentEmployer).length : 0;
-    if (bulletCount < MIN_RESUME_BULLETS || bulletCount > MAX_RESUME_BULLETS) {
-      throw new Error(`The resume has ${bulletCount} bullets; the required range is ${MIN_RESUME_BULLETS}-${MAX_RESUME_BULLETS}.`);
-    }
-    if (currentEmployerBulletCount < MIN_CURRENT_EMPLOYER_BULLETS) {
-      throw new Error(`The current-employer section has ${currentEmployerBulletCount} bullets; at least ${MIN_CURRENT_EMPLOYER_BULLETS} are required.`);
-    }
+    // How many bullets is right depends on the base resume (ledger R3): RESUME_BULLET_PLAN_MISMATCH judges that (#591).
+    const { bulletCount, currentEmployerBulletCount } = resumeArtifactStats(markdown);
     const experienceBulletChanges = options.baselineMarkdown ? countExperienceBulletChanges(options.baselineMarkdown, markdown) : null;
     const skillChanges = options.baselineMarkdown ? countSkillChanges(options.baselineMarkdown, markdown) : null;
     if (options.requireResumeRelevance && options.baselineMarkdown && hasSupportedJobEvidence(options.jobMatchMarkdown)) {
@@ -152,7 +148,7 @@ export function validateResumeAuditJson(input: unknown, options: MachineAuditVal
     throw new Error(`The resume audit must use schemaVersion ${options.requireAuditSchemaVersion} for a pinned application run.`);
   }
   validateMachineAudit(audit, options);
-  const publicBullets = experienceBullets(options.publicMarkdown).map(normalizeResumeText);
+  const publicBullets = experienceBulletLines(options.publicMarkdown).all.map(normalizeResumeText);
   const publicSkills = skillSectionLines(options.publicMarkdown).map(normalizeResumeText);
   for (const mapping of audit.claimMappings) {
     // Uncited lines (non-factual) get their own message in validateClaimMapping.
@@ -293,7 +289,7 @@ function validateClaimMapping(mapping: ResumeAuditJson["claimMappings"][number],
     || skillSectionLines(options.publicMarkdown).some((line) => normalizeResumeText(line) === normalizeResumeText(mapping.publicText));
   if (artifactType === "resume" && isSkillsLine) {
     if (mapping.evidenceIds.length) validateMappedEvidence(mapping.evidenceIds, mapping.sourcePaths, options.snapshot, "candidate", mapping.publicText);
-    validateSkillTerms(mapping.publicText, mapping.evidenceIds, options.snapshot);
+    validateSkillTerms(mapping.publicText, mapping.evidenceIds, options.snapshot, options.keywords);
     return;
   }
   if (mapping.claimType === "non-factual") {
@@ -321,7 +317,8 @@ function validateClaimMapping(mapping: ResumeAuditJson["claimMappings"][number],
     validateSemanticSupport(mapping.publicText, mapping.evidenceIds, options.snapshot);
     return;
   }
-  validateNamedTermSupport(mapping.publicText, mapping.evidenceIds, options.snapshot, claimType);
+  if (artifactType === "resume") validateWorkTools(mapping.publicText, options.snapshot, options.keywords);
+  validateNamedTermSupport(mapping.publicText, mapping.evidenceIds, options.snapshot, claimType, options.keywords);
   validateMappedMetrics(mapping.publicText, mapping.evidenceIds, options.snapshot);
   validateOwnership(mapping.publicText, mapping.evidenceIds, options.snapshot);
   if (mapping.timeline === "current") validateCurrentEvidence(mapping.evidenceIds, options.snapshot, mapping.publicText);
@@ -448,12 +445,10 @@ function normalizedEmployer(value: string): string {
 
 function validateCurrentEmployerRecency(audit: ResumeAuditJson, options: MachineAuditValidationOptions): void {
   const { total: currentBulletCount, recent: recentCount } = currentEmployerRecencyStats(options.publicMarkdown, audit, options.snapshot);
-  const currentEmployer = options.snapshot.canonicalResume?.employers[0]?.name;
-  const currentBullets = currentEmployer ? employerBullets(options.publicMarkdown, currentEmployer) : [];
-  if (currentBullets.length === 0) return;
-  const requiredRecent = Math.max(3, Math.ceil(currentBulletCount * 2 / 3));
+  if (currentBulletCount === 0) return;
+  const requiredRecent = Math.ceil(currentBulletCount * 2 / 3);
   if (recentCount < requiredRecent) {
-    throw new Error(`The current-employer section has ${recentCount} current/recent evidence-backed bullets; ${requiredRecent} are required for ${currentBullets.length} bullets.`);
+    throw new Error(`The current-employer section has ${recentCount} current/recent evidence-backed bullets; ${requiredRecent} are required for ${currentBulletCount} bullets.`);
   }
 }
 
@@ -470,7 +465,7 @@ const GENERIC_TERM_WORDS = new Set([
 ]);
 
 function termTokens(value: string): string[] {
-  return normalizeResumeText(value).split(/[^a-z0-9+#.-]+/)
+  return normalizeResumeText(singularNames(value)).split(/[^a-z0-9+#.-]+/)
     .map((token) => token.replace(/^[.-]+|[.-]+$/g, ""))
     .filter(Boolean)
     .map((token) => /(?:ss|sh|ch|x)es$/.test(token) ? token.slice(0, -2) : token.length > 3 && /[^su]s$/.test(token) && !/(?:ysis|asis|esis|osis|axis)$/.test(token) ? token.slice(0, -1) : token)
@@ -478,32 +473,41 @@ function termTokens(value: string): string[] {
 }
 
 /** What a line may name: its cited rows, the base resume (ledger T5), the candidate's employers, and the target company. */
-function groundingVocabulary(evidenceIds: string[], snapshot: EvidenceSnapshot): { text: string; tokens: Set<string> } {
+function groundingVocabulary(evidenceIds: string[], snapshot: EvidenceSnapshot, keywords: PostingKeyword[] = []): { text: string; tokens: Set<string> } {
   const rows = evidenceIds.flatMap((id) => snapshot.evidenceRows.filter((row) => row.evidenceId === id && row.evidenceId !== `job:${snapshot.jobId}:original-jd`));
   const jd = snapshot.evidenceRows.find((row) => row.evidenceId === `job:${snapshot.jobId}:original-jd`)?.claim ?? "";
   const company = /\*\*Company:\*\*\s*([^\n]+)/i.exec(jd)?.[1] ?? /^#\s+.+?\s+-\s+([^\n]+)/m.exec(jd)?.[1] ?? "";
   const text = [
     ...rows.map((row) => `${row.claim} ${row.scope} ${row.project} ${row.employer ?? ""}`),
+    ...spelledOutIn(rows, keywords),
     ...(snapshot.canonicalResume?.originalSkillsLines ?? []),
     ...(snapshot.canonicalResume?.employers.flatMap((employer) => [employer.name, ...employer.originalBullets]) ?? []),
     company,
   ].join(" \n ");
   const expanded = text.replace(/[-/]/g, " ");
-  return { text: ` ${normalizeResumeText(text)} `, tokens: new Set([...termTokens(text), ...termTokens(expanded)]) };
+  // A short name inside a product's name is shown by it: GitHub shows Git, PostgreSQL shows SQL.
+  const inNames = termTokens((text.match(/\w*[a-z][A-Z]\w*/g) ?? []).join(" ").replace(/([a-z])(?=[A-Z])/g, "$1 ")).filter((token) => token.length <= 3);
+  return { text: ` ${normalizeResumeText(text)} `, tokens: new Set([...termTokens(text), ...termTokens(expanded), ...inNames]) };
 }
 
 function termSupported(term: string, vocabulary: { text: string; tokens: Set<string> }): boolean {
   // "45M+" and "over 45M" say the same thing: a plus after a number is wording, not a different figure.
   if (/\d[A-Za-z]*\+$/.test(term)) return termSupported(term.slice(0, -1), vocabulary);
   const normalized = normalizeResumeText(term);
-  if (normalized && vocabulary.text.includes(normalized)) return true;
+  // A short term is matched as a word below: "AP" is not in "apply".
+  if (normalized.length > 3 && vocabulary.text.includes(normalized)) return true;
   const words = termTokens(term.replace(/[-/]/g, " ")).filter((token) => !GENERIC_TERM_WORDS.has(token));
   return words.every((word) => vocabulary.tokens.has(word));
 }
 
-/** Each skill as its spellings: "Google Agent Development Kit (ADK)" is supported by either form. */
+/**
+ * Each skill as its spellings: "Google Agent Development Kit (ADK)" is supported by either form. Only one word in
+ * brackets is a spelling: a longer name can be an employer's, which every row carries ("CCRN (Cedar Valley Hospital)").
+ */
 function skillTerms(line: string): string[][] {
   const body = stripMarkdown(line).replace(/^[^:]{1,60}:\s*/, "")
+    // The mark on a skill that was only studied (electron/resume-guards.ts) is no skill of its own.
+    .replace(/\s*\(studied\)|,\s*studied(?=\))/gi, "")
     .replace(/([^,;|(]+?)\s*\(([A-Z][A-Za-z0-9.+#-]*)\)/g, "$1 \u0000 $2")
     .replace(/\(([^)]*)\)/g, ", $1");
   return body
@@ -534,28 +538,38 @@ function namedTerms(publicText: string, jobDescription: string): string[] {
   return [...terms];
 }
 
-/** Everything a skills line may name: eligible rows routed to this job, its cited rows, and the base resume. */
-function skillsVocabulary(evidenceIds: string[], snapshot: EvidenceSnapshot): { text: string; tokens: Set<string> } {
-  const routed = snapshot.applicationRouting?.selectedEvidenceIds;
-  const eligibleIds = snapshot.evidenceRows
-    .filter((row) => row.eligibility === "eligible" && (!routed || routed.includes(row.evidenceId)))
-    .map((row) => row.evidenceId);
-  return groundingVocabulary([...new Set([...evidenceIds, ...eligibleIds])], snapshot);
+/**
+ * Whether a skills line may name a skill, given as its spellings (ledger R15): an eligible row routed to this job, a
+ * cited row or the base resume names it, a row spells out the abbreviation Agy listed, or it is a `reworded` keyword (rewordedSkill). What it means is Agy's call:
+ * a keyword Agy marks not backed stays out, and so does an adjacent one the evidence never names.
+ */
+function skillSupport(evidenceIds: string[], snapshot: EvidenceSnapshot, keywords: PostingKeyword[]): (forms: string[]) => boolean {
+  const rows = usableRows(snapshot);
+  const base = baseText(snapshot);
+  const vocabulary = groundingVocabulary([...new Set([...evidenceIds, ...rows.map((row) => row.evidenceId)])], snapshot, keywords);
+  const ruledOut = (form: string) => keywords.some(({ term, status }) => {
+    if ((status !== "not_backed" && status !== "adjacent") || !namesTerm(form, term) || namesTerm(base, term)) return false;
+    const same = namesTerm(term, form);
+    // A longer skill that holds the keyword stays when a row names it in full.
+    return (status === "not_backed" && same) || ((status === "not_backed" || same) && !rows.some((row) => namesTerm(row.claim, form)));
+  });
+  // Either spelling carries a skill, unless one is ruled out: "Docker (Kubernetes)" can't bring Kubernetes in.
+  return (forms) => !forms.some(ruledOut) && forms.some((form) => termSupported(form, vocabulary) || rewordedSkill(form, rows, keywords));
 }
 
 /**
  * Drops each skills term no evidence supports (the same check as `validateSkillTerms`), keeping the
  * label and the order. Returns the line ("" when nothing supported is left) and what was removed.
  */
-export function pruneUnsupportedSkills(line: string, evidenceIds: string[], snapshot: EvidenceSnapshot): { text: string; removed: string[] } {
-  const vocabulary = skillsVocabulary(evidenceIds, snapshot);
+export function pruneUnsupportedSkills(line: string, evidenceIds: string[], snapshot: EvidenceSnapshot, keywords: PostingKeyword[] = []): { text: string; removed: string[] } {
+  const supports = skillSupport(evidenceIds, snapshot, keywords);
   const label = /^\s*(?:\*\*[^*]+:\*\*|\*\*[^*]+\*\*:|[^:*]{1,60}:)\s*/.exec(line)?.[0] ?? "";
   const body = line.slice(label.length).trim();
   const period = body.endsWith(".");
   const segments = body.replace(/\.$/, "").split(/,\s*(?![^()]*\))/).map((segment) => segment.trim()).filter(Boolean);
   const removed: string[] = [];
   const kept = segments.filter((segment) => {
-    const supported = skillTerms(`x: ${segment}`).every((forms) => forms.some((form) => termSupported(form, vocabulary)));
+    const supported = skillTerms(`x: ${segment}`).every(supports);
     if (!supported) removed.push(segment);
     return supported;
   });
@@ -564,15 +578,24 @@ export function pruneUnsupportedSkills(line: string, evidenceIds: string[], snap
 }
 
 /**
- * A skills line sums up the whole career, so each term must appear in an eligible row routed
- * to this job (or the base resume), not only in the rows the line happens to cite.
+ * A skills line sums up the whole career, so each term may come from any eligible row or the base
+ * resume, not only from the rows the line happens to cite (skillSupport owns what counts).
  */
-function validateSkillTerms(publicText: string, evidenceIds: string[], snapshot: EvidenceSnapshot): void {
-  const vocabulary = skillsVocabulary(evidenceIds, snapshot);
-  const missing = skillTerms(publicText).filter((forms) => !forms.some((form) => termSupported(form, vocabulary))).map((forms) => forms.join(" / "));
+function validateSkillTerms(publicText: string, evidenceIds: string[], snapshot: EvidenceSnapshot, keywords: PostingKeyword[] = []): void {
+  const supports = skillSupport(evidenceIds, snapshot, keywords);
+  const missing = skillTerms(publicText).filter((forms) => !supports(forms)).map((forms) => forms.join(" / "));
   if (missing.length) {
     throw new ClaimValidationError(`Skills not found in any eligible evidence row or the base resume: ${missing.join(", ")}.`, claimExplanation(publicText, "skills", evidenceIds, snapshot));
   }
+}
+
+/** A work bullet may not name a keyword Agy itself lists as only studied, only close, shown in other words, or not backed (#574). */
+export function validateWorkTools(publicText: string, snapshot: EvidenceSnapshot, keywords: PostingKeyword[] = []): void {
+  const base = baseText(snapshot);
+  const wrong = keywords.find((keyword) => keyword.status !== "backed" && namesTerm(publicText, keyword.term) && !namesTerm(base, keyword.term));
+  if (!wrong) return;
+  const why = { studied: "only studied", adjacent: "only close to the evidence", reworded: "shown only in other words", not_backed: "not backed by the evidence" }[wrong.status as "studied" | "adjacent" | "reworded" | "not_backed"];
+  throw new ClaimValidationError(`Names terms Agy itself marked as ${why}: ${wrong.term}.`, claimExplanation(publicText, "candidate", [], snapshot));
 }
 
 /**
@@ -580,8 +603,8 @@ function validateSkillTerms(publicText: string, evidenceIds: string[], snapshot:
  * organization they lack. Metrics and ownership have their own checks.
  */
 /** Throws when a line names terms its cited rows don't mention (also used for application answers). */
-export function validateNamedTermSupport(publicText: string, evidenceIds: string[], snapshot: EvidenceSnapshot, claimType: string): void {
-  const vocabulary = groundingVocabulary(evidenceIds, snapshot);
+export function validateNamedTermSupport(publicText: string, evidenceIds: string[], snapshot: EvidenceSnapshot, claimType: string, keywords: PostingKeyword[] = []): void {
+  const vocabulary = groundingVocabulary(evidenceIds, snapshot, keywords);
   const jobDescription = snapshot.evidenceRows.find((row) => row.evidenceId === `job:${snapshot.jobId}:original-jd`)?.claim ?? "";
   const missing = namedTerms(publicText, jobDescription).filter((term) => !termSupported(term, vocabulary));
   if (missing.length) {
@@ -706,16 +729,14 @@ function lexicalSimilarity(left: string, right: string): number {
   return [...a].filter((token) => b.has(token)).length / union.size;
 }
 
+/** One employer's bullets, read under Experience only: a school can also be an employer (#591). */
 function employerBullets(markdown: string, employer: string): string[] {
-  const lines = markdown.replaceAll("\r\n", "\n").split("\n");
-  const employerIndex = lines.findIndex((line) => {
-    const plain = stripMarkdown(line).replace(/[|]/g, " ").trim();
-    return new RegExp(`\\b${employer.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&")}\\b`, "i").test(plain)
-      && /^\s*(?:#{1,6}\s*)?\*{0,2}[^\n]+\*{0,2}/.test(line);
-  });
-  if (employerIndex < 0) return [];
+  const lines = resumeSections(markdown).sections.find((section) => section.key === "experience")?.lines ?? [];
+  const name = new RegExp(`(?<![A-Za-z0-9])${employer.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z0-9])`, "i");
+  const start = lines.findIndex((line) => !/^\s*[-*+]\s+/.test(line) && name.test(stripMarkdown(line).replace(/[|]/g, " ").trim()));
+  if (start < 0) return [];
   const bullets: string[] = [];
-  for (const line of lines.slice(employerIndex + 1)) {
+  for (const line of lines.slice(start + 1)) {
     if (/^\s*[-*+]\s+/.test(line)) {
       bullets.push(line.replace(/^\s*[-*+]\s+/, "").trim());
     } else if (bullets.length > 0 && line.trim()) {
@@ -723,17 +744,6 @@ function employerBullets(markdown: string, employer: string): string[] {
     }
   }
   return bullets;
-}
-
-function firstEmployerName(markdown: string): string | null {
-  const lines = markdown.replaceAll("\r\n", "\n").split("\n");
-  const start = lines.findIndex((line) => /(?:professional\s+|work\s+|relevant\s+|employment\s+)?experience/i.test(stripMarkdown(line).trim()));
-  for (const line of lines.slice(Math.max(0, start + 1))) {
-    if (/(?:education|academic|credentials)/i.test(stripMarkdown(line).trim())) break;
-    const match = /^\s*(?:#{1,6}\s*)?\*\*([^*|]+)\*\*/.exec(line);
-    if (match?.[1]?.trim()) return match[1].trim();
-  }
-  return null;
 }
 
 export function countWords(markdown: string): number {
@@ -761,7 +771,7 @@ export function coverLetterBodyParagraphs(markdown: string): string[] {
 /**
  * The resume keeps the base resume's skills, experience, and education sections in the base's order, found by
  * meaning through `resumeSections` (so "Core Competencies" is the skills section). Without a base, experience and
- * education are required.
+ * education are required in any order; `canonicalResumeDrifts` compares the order with the base (#591).
  */
 function validateResumeStructure(markdown: string, baselineMarkdown?: string | null): void {
   const known = (text: string): string[] => resumeSections(text).sections.map((section) => section.key).filter((key) => key === "skills" || key === "experience" || key === "education");
@@ -769,23 +779,15 @@ function validateResumeStructure(markdown: string, baselineMarkdown?: string | n
   const present = known(markdown);
   let cursor = -1;
   for (const section of required) {
-    const next = present.indexOf(section, cursor + 1);
+    const next = present.indexOf(section, baselineMarkdown ? cursor + 1 : 0);
     if (next < 0) throw new Error(`The resume must preserve the canonical \`${section}\` section or employer.`);
     cursor = next;
   }
 }
 
-function experienceBulletCount(markdown: string): number {
-  const lines = markdown.replaceAll("\r\n", "\n").split("\n");
-  const start = lines.findIndex((line) => /(?:professional\s+|work\s+|relevant\s+|employment\s+)?experience/i.test(stripMarkdown(line).trim()));
-  const end = lines.findIndex((line, index) => index > start && /(?:education|academic|credentials)/i.test(stripMarkdown(line).trim()));
-  if (start < 0 || end < 0) throw new Error("The resume must preserve Professional Experience and Education sections.");
-  return lines.slice(start + 1, end).filter((line) => /^\s*[-*+]\s+/.test(line)).length;
-}
-
 function countExperienceBulletChanges(baseline: string, tailored: string): number {
-  const before = experienceBullets(baseline);
-  const after = experienceBullets(tailored);
+  const before = experienceBulletLines(baseline).all;
+  const after = experienceBulletLines(tailored).all;
   const length = Math.max(before.length, after.length);
   let changes = 0;
   for (let index = 0; index < length; index += 1) {
@@ -806,23 +808,11 @@ function countSkillChanges(baseline: string, tailored: string): number {
 }
 
 function skillSectionLines(markdown: string): string[] {
-  const lines = markdown.replaceAll("\r\n", "\n").split("\n");
-  const start = lines.findIndex((line) => /(?:skills|competencies|qualifications|expertise)/i.test(stripMarkdown(line)));
-  const end = lines.findIndex((line, index) => index > start && /(?:professional\s+|work\s+|relevant\s+|employment\s+)?experience/i.test(stripMarkdown(line).trim()));
-  if (start < 0 || end < 0) return [];
-  return lines.slice(start + 1, end)
+  return (resumeSections(markdown).sections.find((section) => section.key === "skills")?.lines ?? [])
     .filter((line) => line.trim())
     .filter((line) => !/^\s*\*\*[^*]+:\*\*\s*$/.test(line))
     .filter((line) => !/^languages\s*:/i.test(stripMarkdown(line)))
     .map((line) => line.trim());
-}
-
-function experienceBullets(markdown: string): string[] {
-  const lines = markdown.replaceAll("\r\n", "\n").split("\n");
-  const start = lines.findIndex((line) => /(?:professional\s+|work\s+|relevant\s+|employment\s+)?experience/i.test(stripMarkdown(line).trim()));
-  const end = lines.findIndex((line, index) => index > start && /(?:education|academic|credentials)/i.test(stripMarkdown(line).trim()));
-  if (start < 0 || end < 0) return [];
-  return lines.slice(start + 1, end).filter((line) => /^\s*[-*+]\s+/.test(line)).map((line) => line.replace(/^\s*[-*+]\s+/, ""));
 }
 
 function normalizeResumeText(value: string): string {
@@ -850,20 +840,19 @@ function stripMarkdown(value: string): string {
 }
 
 export function resumeArtifactStats(markdown: string): { wordCount: number; experienceWordCount: number; averageExperienceBulletWords: number | null; bulletCount: number; currentEmployerBulletCount: number } {
-  const bullets = experienceBullets(markdown);
+  const { all: bullets, firstEmployer } = experienceBulletLines(markdown);
   const experienceWordCount = countWords(bullets.join(" "));
   return {
     wordCount: countWords(markdown),
     experienceWordCount,
     averageExperienceBulletWords: bullets.length ? experienceWordCount / bullets.length : null,
     bulletCount: bullets.length,
-    currentEmployerBulletCount: firstEmployerName(markdown) ? employerBullets(markdown, firstEmployerName(markdown)!).length : 0,
+    currentEmployerBulletCount: firstEmployer.length,
   };
 }
 
 export function currentEmployerRecencyStats(markdown: string, audit: ResumeAuditJson, snapshot: EvidenceSnapshot): { total: number; recent: number } {
-  const employer = snapshot.canonicalResume?.employers[0]?.name ?? firstEmployerName(markdown);
-  const currentBullets = employer ? employerBullets(markdown, employer) : [];
+  const currentBullets = experienceBulletLines(markdown).firstEmployer;
   const mappingByText = new Map(audit.claimMappings.map((mapping) => [normalizeResumeText(mapping.publicText), mapping]));
   // An unchanged base-resume line under the current role is that role's own record (decision T8), so it counts.
   const currentRole = snapshot.evidenceRows.find((row) => row.evidenceId === "base:r1:b1")?.recencyBand;

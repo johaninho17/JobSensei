@@ -61,6 +61,9 @@ describe("setup readiness", () => {
     await writeFile(join(dir, "resumes", "resume.pdf"), "%PDF-1.4 changed");
     const withCompanion = await computeReadiness(input({ profile: profile({ sources: { baseResumePath: "resumes/resume.pdf" } }) }));
     expect(item(withCompanion, "resume").state).toBe("done");
+    // The app says when another file stands in for the chosen PDF (#593).
+    expect(item(withCompanion, "resume").detail).toMatch(/^resume\.pdf: read \d+ jobs?, skills, and education from resume\.md, which has the same name\.$/);
+    expect(item(withCompanion, "resume").lines[0]).toBe("Note: Read from resume.md, the file with the same name as this PDF.");
     // Removing the companion is noticed even though the PDF itself didn't change.
     await rm(join(dir, "resumes", "resume.md"));
     expect(item(await computeReadiness(input({ profile: profile({ sources: { baseResumePath: "resumes/resume.pdf" } }) })), "resume").state).toBe("problem");

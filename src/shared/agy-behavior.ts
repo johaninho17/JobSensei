@@ -33,9 +33,9 @@ export const FRAMING_FLOOR = "an employer, job title, degree, credential, date, 
 export function framingInstruction(stop: FramingStop): string {
   const floor = `At every setting, never invent ${FRAMING_FLOOR}: those stay exactly as the cited rows state.`;
   switch (stop) {
-    case "as-written": return `Framing (the candidate's setting: as written): keep rewritten bullets close to the cited rows' own wording; reorder and trim for this job, but use no stronger verb, scope, or ownership than the rows. ${floor}`;
+    case "as-written": return `Framing (the candidate's setting: as written): keep rewritten bullets close to the cited rows' own wording, and use no stronger verb, scope, or ownership than the rows. ${floor}`;
     case "reworded": return `Framing (the candidate's setting: reworded): reword rewritten bullets for this job at the same strength as the cited rows; plainer or more relevant words are fine, a stronger verb, scope, or ownership is not. ${floor}`;
-    case "beyond": return `Framing (the candidate's setting: beyond the evidence): you may present adjacent or partial experience as directly relevant and use stronger ownership and scope words than the rows state; the app marks every such line so the candidate can keep or revert it. ${floor}`;
+    case "beyond": return `Framing (the candidate's setting: beyond the evidence): you may present partial experience as directly relevant and use stronger ownership and scope words than the rows state, but never name an \`adjacent\` or \`not_backed\` keyword; the app marks every such line so the candidate can keep or revert it. ${floor}`;
     default: return `Framing (the candidate's setting: framed at its strongest): frame rewritten bullets with the same confidence as the base resume: describe the kind of work clearly and strongly, but every rewritten claim must trace to evidenceRows. ${floor}`;
   }
 }
@@ -69,7 +69,7 @@ export const agyBehaviorSchema = z.object({
       learning: z.number().int().min(0).max(100).default(5),
     }).prefault({}).refine((weights) => Object.values(weights).reduce((sum, value) => sum + value, 0) === 100, { message: "The category weights must add up to 100." }),
   }).prefault({})),
-  /** Most current-role bullets reworked per resume (#38). */
+  /** Most bullets reworked per resume, all roles together (#38, #574). */
   linesReworked: z.number().int().min(0).max(12).default(4),
   /**
    * How Job Search orders matches (#39), in fit points: fit multiplier, points for a posting from today (none at 30
@@ -146,7 +146,7 @@ export function leniencyParts(behavior: AgyBehavior): Record<BehaviorSetting, nu
     "fit-credit": clamp(credit <= DEFAULT_CREDIT ? (credit / DEFAULT_CREDIT) * 5 : 5 + ((credit - DEFAULT_CREDIT) / (1 - DEFAULT_CREDIT)) * 5),
     // Today's gate (3.2) is 5; each point lower is 5 more lenient.
     "fit-gate": clamp(5 + (DEFAULT_AGY_BEHAVIOR.fit.gate - behavior.fit.gate) * 5),
-    // Reworking none is 0; today's 3–4 lines is 5; 8 or more is 10.
+    // Reworking none is 0; today's 4 lines is 5; 8 or more is 10.
     "lines-reworked": clamp(behavior.linesReworked * 1.25),
   };
 }

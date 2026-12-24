@@ -11,7 +11,7 @@ const report = (issues: ValidationIssue[]): ApplicationValidationReport => ({
   status: "failed", jobId: "northstar-labs-support-engineer", runId: "run-1", snapshotId: "snap-1", manifestHash: "m",
   fitScore: 3.9, fitConfidence: "medium", gateStatus: "accepted", coverLetterSkipped: null, settingsScore: null, ats: null,
   keywordClasses: Array.from({ length: 200 }, (_, index) => ({ term: `term ${index}`, classification: "supported" as const, evidenceIds: ["context:work:a"] })),
-  stretch: null, framingLines: [], issues,
+  stretch: null, framingLines: [], putBack: [], keywordNotes: [], issues,
 });
 
 describe("finalize output (#475)", () => {
@@ -25,6 +25,11 @@ describe("finalize output (#475)", () => {
     expect(text.indexOf("RESUME_BULLET_COUNT")).toBeLessThan(400);
     expect(parsed.report.issues[0].severity).toBe("error");
     expect(parsed.durationSeconds).toBe(120);
+  });
+
+  it("says what the app put back, and nothing when it put nothing back (#574)", () => {
+    expect(JSON.parse(finalizeOutput({ ...report([]), putBack: ["The base bullet is back."] }, 60)).putBack).toEqual(["The base bullet is back."]);
+    expect(JSON.parse(finalizeOutput(report([]), 60))).not.toHaveProperty("putBack");
   });
 
   it("has an empty mustFix on a passed run", () => {
