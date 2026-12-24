@@ -4,8 +4,11 @@
 // Prints what each step read, then any console errors; exits 1 when a step fails, the page logged an error, or the app
 // opened a folder outside the scratch dir.
 // Usage: npm run build && npm run drive -- [--out <dir>] [--empty] "<step>" "<step>" ...
-// --empty starts on an empty workspace, as on a first launch (#576). Set HOME to a scratch folder: its .local/bin/agy is a
-// fake Agy, or leave it out to see a computer without Agy. The app then looks nowhere else, so the real one never opens.
+// The real Agy never starts (#603): the app gets a scratch HOME whose .local/bin/agy is a stub that waits and logs its
+// calls. A HOME you set outside your own folder is kept: its .local/bin/agy is your fake, or leave it out to see a computer
+// without Agy.
+// --empty starts on an empty workspace, as on a first launch (#576).
+// A step that takes over 60 s (a wait: its own time more) fails the run and closes the app; DRIVE_STEP_MS changes the limit.
 // Steps:
 //   width <px>              window width (height 1000)
 //   page <name>             a sidebar page: Overview, Jobs, Job Search, Interviews, Profile, Agy, Docs
@@ -34,7 +37,7 @@
 //   theme <light|dark>      the app's theme (reloads the window)
 //   agy <open|closed>       the Agy panel
 //   shot <name>             screenshot to <out>/<name>.png
-import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { chmod, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir, userInfo } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { createRequire } from "node:module";
@@ -59,12 +62,37 @@ if (edition === "recruiter") await seedRecruiterRoot(workspace);
 else if (empty) await mkdir(workspace, { recursive: true });
 else await cp(demo, workspace, { recursive: true });
 const env = { ...process.env, SENSEI_WORKSPACE: workspace, SENSEI_USER_DATA: userData };
-if (empty) {
-  const home = process.env.HOME ?? "";
-  const real = userInfo().homedir;
-  if (!home || resolve(home) === resolve(real) || resolve(home).startsWith(`${resolve(real)}/`)) { console.error("--empty needs HOME set to a scratch folder outside your own, so the real Agy never opens."); process.exit(2); }
-  env.PATH = [join(home, ".local", "bin"), "/usr/bin", "/bin", "/usr/sbin", "/sbin"].join(":");
+// A HOME outside the user's own folder is the caller's scratch HOME; otherwise the run makes one with a stub Agy.
+const real = await realpath(userInfo().homedir);
+const given = process.env.HOME ? await realpath(process.env.HOME).catch(() => null) : null;
+const ownHome = !given || given === real || given.startsWith(`${real}/`);
+const home = ownHome ? join(scratch, "home") : given;
+const agyLog = join(scratch, "agy-calls.log");
+const stub = join(home, ".local", "bin", "agy");
+if (ownHome) {
+  await mkdir(dirname(stub), { recursive: true });
+  // It waits only in a terminal, so the app's quick questions to Agy still get an (empty) answer.
+  await writeFile(stub, `#!/bin/sh\necho "$*" >> "${agyLog}"\nif [ -t 0 ]; then echo "Stub Agy (npm run drive)."; exec sleep 3600; fi\n`);
+  await chmod(stub, 0o755);
 }
+env.HOME = env.USERPROFILE = home;
+if (empty) env.PATH = [dirname(stub), "/usr/bin", "/bin", "/usr/sbin", "/sbin"].join(":");
+
+/** Stops the run unless the Agy the app would start is the scratch HOME's own (or, with a caller's HOME, there is none). */
+async function onlyStubAgy(found) {
+  const path = found ? await realpath(found) : null;
+  if (path ? path === stub : !ownHome) return;
+  console.error(`STOPPED: the app would start ${path ?? "an Agy found nowhere"}, not the stub at ${stub}.`);
+  process.exitCode = 1;
+  throw new Error("Not the stub Agy.");
+}
+const terminalModule = join(root, "dist-electron", "electron", "terminal.js");
+const before = { HOME: process.env.HOME, PATH: process.env.PATH };
+Object.assign(process.env, { HOME: env.HOME, PATH: env.PATH });
+const expected = require(terminalModule).resolveAgyExecutable();
+Object.assign(process.env, before);
+// Checked before the app opens, so another Agy never starts.
+await onlyStubAgy(expected);
 await mkdir(out, { recursive: true });
 const app = await _electron.launch({
   executablePath: require("electron"),
@@ -75,6 +103,15 @@ const app = await _electron.launch({
 const mainLog = [];
 app.process().stdout?.on("data", (chunk) => mainLog.push(String(chunk)));
 app.process().stderr?.on("data", (chunk) => mainLog.push(String(chunk)));
+
+// Asked again inside the app, which also looks in its own resources folder.
+await onlyStubAgy(await app.evaluate((_electron, path) => process.mainModule.require(path).resolveAgyExecutable(), terminalModule)).catch(async (error) => { await app.close(); throw error; });
+
+async function within(what, ms, work) {
+  let timer;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`"${what}" did not finish within ${ms} ms.`)), ms); });
+  try { return await Promise.race([work, late]); } finally { clearTimeout(timer); }
+}
 
 /** A recruiter root in scratch: the roster names one fictional candidate, whose folder is the demo workspace. */
 async function seedRecruiterRoot(folder) {
@@ -252,14 +289,16 @@ try {
     const run = steps[verb];
     console.log(`> ${step}`);
     if (!run) { console.log(`  unknown step "${verb}"; steps: ${Object.keys(steps).join(", ")}`); failed = true; break; }
-    try { await run(rest.join(" ")); } catch (error) { console.log(`  FAILED: ${String(error?.message ?? error).split("\n")[0]}`); failed = true; break; }
+    try { await within(step, Number(process.env.DRIVE_STEP_MS || 60_000) + (verb === "wait" ? Number(rest[0]) || 0 : 0), run(rest.join(" "))); } catch (error) { console.log(`  FAILED: ${String(error?.message ?? error).split("\n")[0]}`); failed = true; break; }
   }
 } catch (error) {
   if (!(error instanceof FolderEscape)) throw error;
   console.log(`STOPPED: ${error.message}`);
   failed = true;
 } finally {
-  await app.close();
+  // A dialog or a stuck window can keep the app from closing, so it is ended after 10 s.
+  await within("closing the app", 10_000, app.close()).catch((error) => { console.log(error.message); failed = true; app.process().kill("SIGKILL"); });
+  if (ownHome) console.log(`Stub Agy calls: ${(await readFile(agyLog, "utf8").catch(() => "")).split("\n").filter(Boolean).length}`);
   await rm(scratch, { recursive: true, force: true }).catch(() => undefined);
 }
 console.log(errors.length ? `Console errors (${errors.length}):\n${errors.map((error) => `  ${error}`).join("\n")}` : "No console errors.");
