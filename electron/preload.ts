@@ -199,6 +199,7 @@ const api: SenseiApi = {
     getOverview: (jobId) => ipcRenderer.invoke("interviews:get-overview", jobId),
     listRounds: (jobId) => ipcRenderer.invoke("interviews:list-rounds", jobId),
     setCurrentRound: (jobId, roundId) => ipcRenderer.invoke("interviews:set-current-round", { jobId, roundId }),
+    setRoundDate: (jobId, roundId, day) => ipcRenderer.invoke("interviews:set-round-date", { jobId, roundId, day }),
     refreshDashboard: (jobId) => ipcRenderer.invoke("interviews:refresh-dashboard", jobId),
     pendingDocs: (jobId, roundId) => ipcRenderer.invoke("interviews:pending-docs", { jobId, roundId }),
     docData: (jobId, roundId) => ipcRenderer.invoke("interviews:doc-data", { jobId, roundId }),

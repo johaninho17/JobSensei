@@ -222,7 +222,8 @@ function startWorkspaceWatcher(path: string): void {
       if (workspaceWatchTimer) clearTimeout(workspaceWatchTimer);
       workspaceWatchTimer = setTimeout(() => {
         invalidateSearchIndex(path);
-        mainWindow?.webContents.send("workspace:changed", [...workspaceChangedPaths]);
+        // The interview window shows the same rounds, so it hears of a change too (#587).
+        for (const window of [mainWindow, ...featureWindows()]) window?.webContents.send("workspace:changed", [...workspaceChangedPaths]);
         workspaceChangedPaths.clear();
       }, 350);
     });

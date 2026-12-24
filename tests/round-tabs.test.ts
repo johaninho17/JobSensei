@@ -12,10 +12,38 @@ describe("interview round page", () => {
 
   it("has Prep, Research, Questions, Mock and Debrief tabs, and no Files tab", () => {
     expect(view).toContain('type RoundView = "prep" | "research" | "questions" | "mock" | "debrief";');
-    expect(view).toMatch(/\{ id: "research", label: "Research"/);
+    expect(view).toMatch(/\{ id: "research" as const, label: "Research"/);
     expect(view).not.toMatch(/\{ id: "files"/);
     expect(view).toContain("Company research");
     expect(view).toContain('className="iv-files-menu"');
+  });
+
+  // #587: one question at a time, rounds on the top line, one main button, a date the user can set.
+  it("shows one question beside the list, keeps the search, and has no cards to open", () => {
+    expect(view).toContain('<nav className="qa-list" aria-label="Questions"');
+    expect(view).toContain('<article className="qa-answer">');
+    expect(view).toContain('placeholder="Search this round  /"');
+    expect(view).not.toMatch(/icard|Expand all|aria-expanded=\{hasDetail/);
+    const css = readFileSync("src/renderer/layout.css", "utf8");
+    expect(css).not.toMatch(/\.icard|\.iv-rail|\.iv-qlayout|\.iv-stepper/);
+  });
+
+  it("puts one main button on the title line, by the rule the Interviews page uses", () => {
+    expect(view).toContain("roundAction(step!, FEATURES.mockInterview, today)");
+    const job = readFileSync("src/renderer/JobWorkspace.tsx", "utf8");
+    expect(job).toContain("{!openStep && next?.recommended");
+    expect(job).toMatch(/showRounds \? interviewLoading \? .*<RoundLine steps=\{steps\}/);
+  });
+
+  it("shows the rounds, not the application steps, once sent, and wherever a round page is open", () => {
+    const job = readFileSync("src/renderer/JobWorkspace.tsx", "utf8");
+    expect(job).toContain('steps.length > 0 && (trackerStatus === "applied" || activeTab === "interview")');
+  });
+
+  it("saves a typed date only on Save, never on each key", () => {
+    expect(view).toContain('<input type="date" autoFocus value={value}');
+    expect(view).toContain("setRoundDate(jobId, step.id, day)");
+    expect(view).toMatch(/onChange=\{\(event\) => setValue\(event\.target\.value\)\} \/><\/label>\s*<button className="btn-quiet" disabled=\{!value\}>Save/);
   });
 
   it("embeds this round's mock and a debrief for it", () => {

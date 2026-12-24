@@ -17,6 +17,9 @@ import {
 } from "../src/shared/schemas";
 import { assertInsideWorkspace } from "./workspace";
 import { writeJsonAtomic } from "./persistence";
+import { jobLock, withWriteLock } from "./write-lock";
+import { localDay, parseDay } from "../src/shared/dates";
+import { PLANNED_ROUNDS } from "../src/shared/interview-progress";
 import { debriefAnalysisSchema } from "../src/shared/interview-docs";
 
 type JsonRecord = Record<string, unknown>;
@@ -398,30 +401,53 @@ async function legacyOverview(workspacePath: string, jobId: string, job: JsonRec
   });
 }
 
+/**
+ * Round folders with prep that `interview.json` doesn't list (#587), so the round pages show the same rounds the job
+ * page counts. Nothing is written: a round is registered when its prep is checked or its date is entered.
+ */
+async function unlistedRounds(jobId: string, interviewRoot: string, listed: Set<string>): Promise<InterviewRound[]> {
+  const entries = await readdir(interviewRoot, { withFileTypes: true }).catch(() => []);
+  const names = entries.filter((entry) => entry.isDirectory() && /^\d{2}-[a-z0-9-]+$/.test(entry.name) && !listed.has(entry.name)).map((entry) => entry.name).sort();
+  const rounds = await Promise.all(names.map(async (id) => {
+    const first = async (...paths: string[]) => { for (const path of paths) if (await exists(join(interviewRoot, path))) return `jobs/${jobId}/interviews/${path}`; return null; };
+    const own = {
+      prep: await first(`${id}/prep.md`),
+      questionBank: await first(`${id}/question_bank.md`),
+      challengeBrief: await first(`${id}/challenge/challenge_brief.md`, `${id}/challenge_brief.md`),
+      practiceLabs: await first(`${id}/challenge/practice_labs.json`, `${id}/practice_labs.json`),
+      debriefAnalysis: await first(`${id}/debrief_analysis.md`),
+    };
+    if (!Object.values(own).some(Boolean)) return null;
+    return parseRound(jobId, { id, sequence: Number(id.slice(0, 2)) || 1, stage: id, status: "prep_ready", artifactPaths: { ...own, research: await first("company_research.md", `${id}/research.md`) } }, 0);
+  }));
+  return rounds.filter((round): round is InterviewRound => Boolean(round));
+}
+
 export async function getInterviewOverview(workspacePath: string, jobId: string, refreshDashboard = false): Promise<InterviewOverview | null> {
   if (!/^[a-zA-Z0-9._-]+$/.test(jobId)) throw new Error("Job identifier is invalid.");
   const jobRoot = assertInsideWorkspace(workspacePath, join(workspacePath, "jobs", jobId));
   const interviewRoot = assertInsideWorkspace(workspacePath, join(jobRoot, "interviews"));
   const interview = await readJson(join(interviewRoot, "interview.json"));
-  if (!interview) return null;
+  const unlisted = interview && !Array.isArray(interview.rounds) ? [] : await unlistedRounds(jobId, interviewRoot, new Set((interview?.rounds as JsonRecord[] | undefined)?.map((round) => String(round?.id))));
+  if (!interview && !unlisted.length) return null;
   const job = await readJson(join(jobRoot, ".sensei", "job.json"))
     ?? await readJson(join(jobRoot, "job.json"))
     ?? {};
 
-  if (interview.schemaVersion === 2 && Array.isArray(interview.rounds)) {
-    const rounds = interview.rounds.flatMap((round, index) => {
+  if (!interview || (interview.schemaVersion === 2 && Array.isArray(interview.rounds))) {
+    const rounds = [...(interview?.rounds as unknown[] | undefined ?? []).flatMap((round, index) => {
       const parsed = parseRound(jobId, round, index);
       return parsed ? [parsed] : [];
-    }).sort((a, b) => a.sequence - b.sequence);
+    }), ...unlisted].sort((a, b) => a.sequence - b.sequence);
     const enrichedRounds = await Promise.all(rounds.map(async (round) => ({ ...round, dashboardBrief: refreshDashboard || !round.dashboardBrief ? await buildDashboardBrief(workspacePath, round, jobId) : round.dashboardBrief })));
     return interviewOverviewSchema.parse({
       schemaVersion: 2,
       jobId,
-      company: text(interview.company) ?? text(job.company),
-      role: text(interview.role) ?? text(job.title) ?? text(job.role),
-      currentRoundId: text(interview.currentRoundId),
+      company: text(interview?.company) ?? text(job.company),
+      role: text(interview?.role) ?? text(job.title) ?? text(job.role),
+      currentRoundId: text(interview?.currentRoundId),
       rounds: enrichedRounds,
-      knownProcess: parseKnownProcess(interview.knownProcess),
+      knownProcess: parseKnownProcess(interview?.knownProcess),
       isLegacy: false,
     });
   }
@@ -444,11 +470,54 @@ export async function listInterviewRounds(workspacePath: string, jobId: string):
 export async function setCurrentInterviewRound(workspacePath: string, jobId: string, roundId: string): Promise<InterviewOverview | null> {
   if (!/^[a-zA-Z0-9._-]+$/.test(jobId) || !/^[a-zA-Z0-9._-]+$/.test(roundId)) throw new Error("Interview identifiers are invalid.");
   const interviewPath = assertInsideWorkspace(workspacePath, join(workspacePath, "jobs", jobId, "interviews", "interview.json"));
-  const interview = await readJson(interviewPath);
-  if (!interview || !Array.isArray(interview.rounds)) throw new Error("This job does not have selectable interview rounds.");
-  if (!interview.rounds.some((round) => Boolean(round && typeof round === "object" && !Array.isArray(round) && (round as JsonRecord).id === roundId))) {
-    throw new Error("The selected interview round does not exist.");
-  }
-  await writeJsonAtomic(interviewPath, { ...interview, currentRoundId: roundId });
+  await withWriteLock(jobLock(jobId), async () => {
+    const interview = await readJson(interviewPath);
+    if (!interview || !Array.isArray(interview.rounds)) throw new Error("This job does not have selectable interview rounds.");
+    if (!interview.rounds.some((round) => isRound(round, roundId))) throw new Error("The selected interview round does not exist.");
+    await writeJsonAtomic(interviewPath, { ...interview, currentRoundId: roundId });
+  });
+  return getInterviewOverview(workspacePath, jobId);
+}
+
+const isRound = (value: unknown, roundId: string): value is JsonRecord => Boolean(value && typeof value === "object" && !Array.isArray(value) && (value as JsonRecord).id === roundId);
+
+/**
+ * The day of a round, entered by the user (#587): `scheduledDate` of that round in the job's `interview.json`, as
+ * YYYY-MM-DD; null clears it. A round with no prep yet is listed as planned under the ID its prep will use, so
+ * `interview:check` keeps the date. Clearing the date of a round that holds nothing else takes it off the list again.
+ */
+export async function setInterviewRoundDate(workspacePath: string, jobId: string, roundId: string, day: string | null): Promise<InterviewOverview | null> {
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(jobId) || !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(roundId)) throw new Error("Interview identifiers are invalid.");
+  if (day !== null && (!/^\d{4}-\d{2}-\d{2}$/.test(day) || localDay(parseDay(day)) !== day)) throw new Error("Enter a full date.");
+  const jobRoot = assertInsideWorkspace(workspacePath, join(workspacePath, "jobs", jobId));
+  if (!await stat(jobRoot).then((info) => info.isDirectory(), () => false)) throw new Error("This job no longer exists.");
+  const interviewPath = assertInsideWorkspace(workspacePath, join(jobRoot, "interviews", "interview.json"));
+  await withWriteLock(jobLock(jobId), async () => {
+    const interview = await readJson(interviewPath);
+    // Never replace a file that is there but can't be read.
+    if (!interview && await exists(interviewPath)) throw new Error("The interview file for this job can't be read, so the date wasn't saved.");
+    const found = (await getInterviewOverview(workspacePath, jobId))?.rounds.find((round) => round.id === roundId);
+    // The oldest layout holds one round, with its date at the top of the file.
+    if (interview && !Array.isArray(interview.rounds)) {
+      if (!found) throw new Error("The selected interview round does not exist.");
+      await writeJsonAtomic(interviewPath, { ...interview, scheduledDate: day });
+      return;
+    }
+    const rounds = (interview?.rounds as unknown[] | undefined) ?? [];
+    const planned = Object.values(PLANNED_ROUNDS).find((round) => round.id === roundId);
+    if (!found && !planned) throw new Error("The selected interview round does not exist.");
+    const { dashboardBrief: _brief, ...record } = found ?? { ...planned!, sequence: Number(roundId.slice(0, 2)), interviewer: null, format: null, status: "planned", artifactPaths: {}, debriefSourcePaths: [], dashboardBrief: null };
+    const listed = rounds.some((round) => isRound(round, roundId));
+    const next = (listed ? rounds : [...rounds, record]).map((round) => isRound(round, roundId) ? { ...round, scheduledDate: day } : round);
+    const empty = day === null && (!found || (found.status === "planned" && !found.interviewer && !found.format && !found.debriefSourcePaths.length && !Object.values(found.artifactPaths).some(Boolean)));
+    const kept = empty ? next.filter((round) => !isRound(round, roundId)) : next;
+    if (!interview && !kept.length) return;
+    await writeJsonAtomic(interviewPath, {
+      schemaVersion: 2, jobId, company: null, role: null, currentRoundId: null, knownProcess: [],
+      ...interview,
+      ...(empty && interview?.currentRoundId === roundId ? { currentRoundId: null } : {}),
+      rounds: kept,
+    });
+  });
   return getInterviewOverview(workspacePath, jobId);
 }

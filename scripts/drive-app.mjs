@@ -45,7 +45,7 @@ else await cp(demo, workspace, { recursive: true });
 await mkdir(out, { recursive: true });
 const app = await _electron.launch({
   executablePath: require("electron"),
-  args: [join(root, "dist-electron", "electron", "main.js")],
+  args: ["-r", join(root, "scripts", "quiet-window.cjs"), join(root, "dist-electron", "electron", "main.js")],
   env: { ...process.env, SENSEI_WORKSPACE: workspace, SENSEI_USER_DATA: userData },
 });
 // The main process says why it refused a folder; keep its output to report that when the run stops.
