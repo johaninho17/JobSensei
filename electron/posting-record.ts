@@ -12,7 +12,7 @@ import { postingReading } from "../src/shared/posting-reading";
 import { POSTING_BOARDS, POSTING_EXPECTED_FIELDS, type PostingBlock, type PostingSection, type PostingSectionKind, POSTING_SCHEMA_VERSION, postingRecordSchema, type PostingPay, type PostingRecord, type PostingWorkSetup } from "../src/shared/posting";
 
 /** Bump when any parsing rule changes: saved records with an older version are rebuilt. */
-export const POSTING_PARSER_VERSION = 17;
+export const POSTING_PARSER_VERSION = 18;
 export const POSTING_RECORD_FILE = ".sensei/posting.json";
 
 type SectionKind = PostingSectionKind;
@@ -267,8 +267,48 @@ function payScore(line: string): number {
   return score;
 }
 
+const OTE_WORD = String.raw`(?:\bOTE\b|\bon[- ]target[- ]earnings\b)\)?`;
+const OTE_FIGURE = String.raw`(${AMOUNT}(?:\s*(?:[-–—]|to|and)\s*[$£€]?\s?\d[\d,]*(?:\.\d+)?\s*[kK]?)?)`;
+/** "OTE: $95,000" and "$120k OTE" (the amount right beside the word), then "On-target earnings for this role is $130K". */
+const OTE_PATTERNS = [
+  String.raw`${OTE_WORD}\s*(?:range|of|is|at|between|from|up to)?\s*[:\-–—]?\s*${OTE_FIGURE}`,
+  String.raw`${OTE_FIGURE}\s*(?:USD|GBP|EUR)?\s*${OTE_WORD}`,
+  String.raw`${OTE_WORD}[^$£€\d.;,/(]{0,30}${OTE_FIGURE}`,
+].map((source) => new RegExp(source, "gi"));
+/** An amount that is the variable part, not the base. */
+const VARIABLE = new RegExp(String.raw`${AMOUNT}\s*(?:in\s+|of\s+)?(?:commission|variable|bonus)\w*`, "gi");
+
+/**
+ * The posting's pay. Commission pay keeps the base as the pay (its min and max), with the on-target total named beside
+ * it: "… · OTE $130,000–$140,000". A posting stating only the total is labelled "OTE …" and has no base amounts (#611).
+ */
 export function parsePay(posting: string): PostingPay | null {
-  const originals = posting.split("\n").map((value) => clean(value.replace(BULLET, "$1"))).filter(Boolean);
+  const lines = posting.split("\n").map((value) => clean(value.replace(BULLET, "$1"))).filter(Boolean);
+  let ote: { figure: string; line: string } | null = null;
+  const rest = lines.map((value) => {
+    let left = withSigns(value);
+    let found = false;
+    for (const pattern of OTE_PATTERNS) {
+      left = left.replace(pattern, (whole, figure: string) => {
+        if ((amount(new RegExp(AMOUNT).exec(figure)![0]) ?? 0) < 1000) return whole;
+        found = true;
+        ote ??= { figure: figure.trim().replace(/[,.]+$/, "").replace(/\s*(?:[-–—]|\bto\b|\band\b)\s*/i, "–"), line: value };
+        return " ";
+      });
+    }
+    return found ? left.replace(VARIABLE, " ") : value;
+  });
+  if (!ote) return basePay(lines);
+  const total: { figure: string; line: string } = ote;
+  // Beside an OTE, only a line that speaks of pay gives the base, and the total repeated on a "Pay:" line is not one.
+  const base = basePay(rest.filter((value) => PAY_LABEL.test(value) || PAY_WORDS.test(value)));
+  const [low, high = low] = [...total.figure.matchAll(/\d[\d,]*(?:\.\d+)?\s*[kK]?/g)].map((match) => amount(match[0]));
+  const repeated = base && base.min === low && base.max === high;
+  return base && !repeated ? { ...base, text: `${base.text} · OTE ${total.figure}`, line: short(total.line) }
+    : { text: `OTE ${total.figure}`, min: null, max: null, currency: currencyOf(total.figure), period: "year", line: short(total.line) };
+}
+
+function basePay(originals: string[]): PostingPay | null {
   // The line most likely to state pay, never the first money in the posting ("scaled sales from $0 to $30M in ARR").
   // Read with currency codes as signs; the posting's own wording is what `line` keeps.
   let line: string | null = null;

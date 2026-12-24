@@ -436,6 +436,8 @@ export const DEFAULT_RANKING: RankingWeights = DEFAULT_AGY_BEHAVIOR.search;
 /** The highest yearly amount in a pay line ("$120K–$150K", "$55/hr" ≈ $114K), or null. */
 export function yearlyPay(pay: string | null): number | null {
   if (!pay) return null;
+  // Base only: the on-target total is never compared or ranked as base pay (#611).
+  pay = pay.replace(/\bOTE [$£€].*$/, "");
   const amounts = [...pay.matchAll(/\$\s?(\d[\d,]*(?:\.\d+)?)\s*([kK])?/g)].map((match) => Number(match[1]!.replace(/,/g, "")) * (match[2] ? 1000 : 1));
   if (!amounts.length) return null;
   const top = Math.max(...amounts);
