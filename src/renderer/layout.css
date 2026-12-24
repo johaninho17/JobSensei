@@ -1042,7 +1042,7 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 .run-card-head { display: flex; align-items: baseline; gap: var(--space-3); min-width: 0; }
 .run-card-head strong { flex: 1; min-width: 0; font: 600 var(--fs-14) var(--font-ui); color: var(--ink); overflow-wrap: anywhere; }
 .run-card-state { flex: none; font: 600 var(--fs-12) var(--font-ui); color: var(--leaf); }
-.run-card.is-running .run-card-state { color: var(--brass); }
+.run-card.is-running .run-card-state, .run-card.is-part .run-card-state { color: var(--brass); }
 .run-card.is-failed .run-card-state { color: var(--risk); }
 .run-card-time { flex: none; color: var(--muted); font: var(--fs-13) var(--font-ui); }
 .run-card-foot { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); margin: 0; color: var(--muted); font: var(--fs-13)/1.45 var(--font-ui); }

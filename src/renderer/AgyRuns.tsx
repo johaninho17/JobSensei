@@ -23,7 +23,7 @@ const resetText = (iso: string | null) => {
 /** One run: what it was, how it went, and for a draft where its time was spent. */
 export function RunCard({ entry, now, onOpen }: { entry: AgyActivity; now: number; onOpen?: (open: AgyActivity["open"]) => void }) {
   const seconds = entry.result === "running" ? (now - Date.parse(entry.at)) / 1000 : entry.durationSeconds;
-  return <li className={`run-card is-${entry.result}`}>
+  return <li className={`run-card is-${entry.kind === "search" && entry.result === "warnings" ? "part" : entry.result}`}>
     <div className="run-card-head">
       <span className="run-card-state">{resultLabel(entry)}</span>
       <strong>{entry.label}</strong>
