@@ -238,6 +238,12 @@ async function userAreas(workspacePath: string): Promise<string[]> {
   return areasFor(places);
 }
 
+/** The place Job Search showed for each job saved from a match (#592). */
+async function searchPlaces(workspacePath: string): Promise<Map<string, string>> {
+  const state = await readJsonFile<{ items?: Array<{ jobId?: unknown; location?: unknown }> }>(join(workspacePath, ".sensei", "job-search", "state.json")).catch(() => null);
+  return new Map((Array.isArray(state?.items) ? state.items : []).flatMap((item) => typeof item.jobId === "string" && typeof item.location === "string" ? [[item.jobId, item.location] as const] : []));
+}
+
 export async function listJobFolders(workspacePath: string): Promise<JobFolderSummary[]> {
   const root = assertInsideWorkspace(workspacePath, join(workspacePath, "jobs"));
   const entries = await readdir(root, { withFileTypes: true }).catch(() => []);
@@ -252,8 +258,8 @@ export async function listJobFolders(workspacePath: string): Promise<JobFolderSu
     return summary;
   }));
   // Many offices show as the user's area plus "Multiple locations" (#249); the posting keeps the full list.
-  const areas = await userAreas(workspacePath);
-  return summaries.map((summary) => ({ ...summary, location: focusLocation(summary.location, areas) }))
+  const [areas, found] = await Promise.all([userAreas(workspacePath), searchPlaces(workspacePath)]);
+  return summaries.map((summary) => ({ ...summary, location: focusLocation(summary.location ?? normalLocation(found.get(summary.id)), areas) }))
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || a.name.localeCompare(b.name));
 }
 
@@ -317,7 +323,7 @@ async function readJobSummary(path: string, name: string): Promise<JobFolderSumm
     rating,
     ...insights,
     // Shown clean everywhere, without rewriting old postings (#209); a setup note in it fills the work setup.
-    location: normalLocation(stringValue(metadata.location, legacyStatus.location)),
+    location: normalLocation(stringValue(metadata.location, legacyStatus.location, posting?.location)),
     interviewRoundLabel,
     interviewRoundCount,
     role: await (async () => {
