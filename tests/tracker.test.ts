@@ -84,12 +84,14 @@ describe("job tracker", () => {
 });
 
 describe("closed jobs that reached interviews", () => {
-  it("counts prepared rounds, a current round, or a tracker that was ever Interviewing or Offer", async () => {
+  it("counts a recorded interview or a tracker that was ever Interviewing or Offer, never prep alone", async () => {
     const { reachedInterview } = await import("../src/shared/tracker");
     const base = { interviewRoundLabel: null, interviewRoundCount: 0, tracker: { status: "rejected" as const, history: [{ status: "applied" as const }, { status: "rejected" as const }] } };
     expect(reachedInterview(base)).toBe(false);
-    expect(reachedInterview({ ...base, interviewRoundCount: 1 })).toBe(true);
-    expect(reachedInterview({ ...base, interviewRoundLabel: "Recruiter screen" })).toBe(true);
+    const prepped = { ...base, interviewRoundCount: 1, interviewRoundLabel: "Recruiter screen" };
+    expect(reachedInterview(prepped)).toBe(false);
+    expect(reachedInterview({ ...prepped, tracker: null })).toBe(false);
+    expect(reachedInterview({ ...base, tracker: { ...base.tracker, interviews: [{ round: "recruiter" }] } })).toBe(true);
     expect(reachedInterview({ ...base, tracker: { status: "rejected", history: [{ status: "interviewing" }, { status: "rejected" }] } })).toBe(true);
     expect(reachedInterview({ ...base, tracker: null })).toBe(false);
   });

@@ -107,7 +107,7 @@ describe("job record file and tracker", () => {
     const tracker = await updateJobTracker(dir, "northstar", { status: "rejected", interviews: [{ round: "recruiter", date: "2026-10-02" }], outcome: { stageReached: "recruiter", result: "rejected", reason: "went with an internal hire" } });
     expect(tracker.interviews).toEqual([{ round: "recruiter", date: "2026-10-02", note: "", source: "user" }]);
     expect(tracker.outcome?.reason).toBe("went with an internal hire");
-    expect(reachedInterview({ interviewRoundLabel: null, interviewRoundCount: 0, tracker })).toBe(true);
+    expect(reachedInterview({ tracker })).toBe(true);
     await expect(updateJobTracker(dir, "northstar", { interviews: [{ round: "phone" }] })).rejects.toThrow();
   });
 });

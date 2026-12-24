@@ -4,7 +4,6 @@ import { capabilitiesIn } from "../src/shared/capabilities";
 import { bulletBankSchema } from "../src/shared/schemas";
 import { bulletBankRelativePath } from "./bullet-bank";
 import { readJson, writeJsonAtomic } from "./persistence";
-import { countInterviewRounds } from "./job-folders";
 import { reachedInterview as sharedReachedInterview } from "../src/shared/tracker";
 import type { TrackerStatus } from "../src/shared/schemas";
 
@@ -29,11 +28,10 @@ async function readBank(workspace: string): Promise<ProvenBank> {
   return saved && Array.isArray(saved.lines) && Array.isArray(saved.jobs) ? saved : { schemaVersion: 1, lines: [], jobs: [] };
 }
 
-/** The shared rule (`reachedInterview`, tracker.ts, #490): recorded interviews, prepared rounds, or ever Interviewing or Offer. */
+/** The shared rule (`reachedInterview`, tracker.ts, #490): a recorded interview, or ever Interviewing or Offer. */
 async function reachedInterview(workspace: string, jobId: string): Promise<boolean> {
   const tracker = await readJson<{ status?: TrackerStatus; history?: Array<{ status?: TrackerStatus }>; interviews?: unknown[] }>(join(workspace, "jobs", jobId, ".sensei", "tracker.json")).catch(() => null);
-  const rounds = await countInterviewRounds(join(workspace, "jobs", jobId));
-  return sharedReachedInterview({ interviewRoundLabel: null, interviewRoundCount: rounds, tracker: tracker ? { status: tracker.status ?? "saved", history: tracker.history, interviews: tracker.interviews } : null });
+  return sharedReachedInterview({ tracker: tracker ? { status: tracker.status ?? "saved", history: tracker.history, interviews: tracker.interviews } : null });
 }
 
 /**
