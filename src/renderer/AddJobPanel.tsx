@@ -23,8 +23,9 @@ export function draftWarnings(fields: Fields, reading: StagedReading): string[] 
   if (!fields.title.trim()) warnings.push("No title was read. Enter the role's title.");
   else if (fields.company.trim() && fields.title.trim().toLowerCase() === fields.company.trim().toLowerCase()) warnings.push("The title is the company name. Enter the role's title.");
   if (!fields.company.trim()) warnings.push("No company was read. Enter the employer's name.");
-  if (!reading.reading.requirements) warnings.push("No requirements or duties were found, so the fit score has little to go on. Check this is the whole posting.");
-  else if (reading.reading.characters < SHORT_POSTING) warnings.push("This posting is short. Check it is the whole description.");
+  const { requirements, duties } = reading.reading;
+  if (!requirements && !duties) warnings.push("No requirements or duties were found, so the fit score has little to go on. Check this is the whole posting.");
+  else if ((!requirements || !duties) && reading.reading.characters < SHORT_POSTING) warnings.push("This posting is short. Check it is the whole description.");
   return [...new Set(warnings)];
 }
 

@@ -30,7 +30,7 @@ What we look for
 
 const reading = (patch: Partial<StagedReading["reading"]> = {}, meta: Partial<StagedReading["meta"]> = {}): StagedReading => ({
   meta: { url: "pasted", title: "Solutions Engineer", company: "Northstar Labs", location: null, suggestedJobId: null, ...meta },
-  reading: { title: "Solutions Engineer", company: "Northstar Labs", location: null, workSetup: null, pay: null, requirements: 6, characters: 2400, sections: [], ...patch },
+  reading: { title: "Solutions Engineer", company: "Northstar Labs", location: null, workSetup: null, pay: null, requirements: 6, duties: 5, characters: 2400, sections: [], ...patch },
 });
 const fields = { title: "Solutions Engineer", company: "Northstar Labs", location: "", workSetup: "", pay: "" };
 
@@ -59,8 +59,9 @@ describe("the add-job panel", () => {
     expect(draftWarnings(fields, reading())).toEqual([]);
     expect(draftWarnings({ ...fields, title: "" }, reading())).toEqual(["No title was read. Enter the role's title."]);
     expect(draftWarnings({ ...fields, title: "Northstar Labs" }, reading())).toEqual(["The title is the company name. Enter the role's title."]);
-    expect(draftWarnings(fields, reading({ requirements: 0 }))[0]).toMatch(/No requirements or duties/);
-    expect(draftWarnings(fields, reading({ characters: 900 }))[0]).toMatch(/short/);
+    expect(draftWarnings(fields, reading({ requirements: 0, duties: 0 }))[0]).toMatch(/No requirements or duties/);
+    expect(draftWarnings(fields, reading({ characters: 900, duties: 0 }))[0]).toMatch(/short/);
+    expect(draftWarnings(fields, reading({ characters: 900 }))).toEqual([]);
     expect(draftWarnings({ ...fields, company: "" }, reading())).toEqual(["No company was read. Enter the employer's name."]);
   });
 

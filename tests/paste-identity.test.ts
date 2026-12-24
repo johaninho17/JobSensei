@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { stagePastedJobDescription } from "../electron/jd-fetch";
-import { pastedIdentity } from "../electron/job-description";
+import { parseJobDescriptionMetadata, pastedIdentity } from "../electron/job-description";
+import { postingRecordFor } from "../electron/posting-record";
 import { normalLocation } from "../src/shared/posting-fields";
 
 // A paste's title is never its company (#503). Fictional postings only (Northstar Labs).
@@ -57,5 +58,38 @@ describe("a paste's title and company", () => {
 describe("locations in words", () => {
   it.each([["san_francisco", "San Francisco"], ["new-york", "New York"], ["Austin, TX", "Austin, TX"]])("%s reads %s", (raw, words) => {
     expect(normalLocation(raw)).toBe(words);
+  });
+});
+
+// The opening block, with the company named nowhere else (#609).
+const duties = "\n\nWhat you will do\n- Partner with the CEO and the sponsor.\n- Run the weekly plan for two sites.\n\nRequirements\n- 3+ years leading a team";
+
+describe("a paste's opening block", () => {
+  it.each([
+    ["Warehouse Lead\nHarbor Freightways\nTacoma, WA", "Warehouse Lead", "Harbor Freightways", "Tacoma, WA"],
+    ["Registered Nurse\nLakeside Health · Tucson, AZ (Hybrid)", "Registered Nurse", "Lakeside Health", "Tucson, AZ"],
+    ["Corporate Trainer\nBrightpath Learning | Remote", "Corporate Trainer", "Brightpath Learning", "Remote"],
+    ["Harbor Freightways\nWarehouse Lead\nTacoma, WA", "Warehouse Lead", "Harbor Freightways", "Tacoma, WA"],
+  ])("reads %j", (top, title, company, location) => {
+    expect(parseJobDescriptionMetadata(`${top}${duties}`)).toMatchObject({ title, company, location });
+  });
+
+  it.each([
+    "Warehouse Lead\nSecond Shift\nTacoma, WA",
+    "Warehouse Lead\nOperations Team\nTacoma, WA",
+    "Warehouse Lead\nHarbor Freightways",
+    "Harbor Freightways\nBarista\nSales, Marketing",
+  ])("leaves the company of %j empty", (top) => {
+    expect(parseJobDescriptionMetadata(`${top}${duties}`).company).toBeNull();
+  });
+
+  it("does not take a sponsor named in a duty for work authorization", () => {
+    expect(postingRecordFor(`Warehouse Lead${duties}`).workAuthorization).toBeNull();
+    for (const line of ["We are unable to sponsor visas.", "Visa sponsorship is not available.", "We do not sponsor.", "No sponsorship.", "Requires authorization to work in the United States without employer sponsorship."]) {
+      expect(postingRecordFor(`Warehouse Lead${duties}\n\n${line}`).workAuthorization).toContain("sponsor");
+    }
+    for (const line of ["Conference sponsorship and book reimbursement.", "Earn trust with the leaders who sponsor them."]) {
+      expect(postingRecordFor(`Warehouse Lead${duties}\n\n${line}`).workAuthorization).toBeNull();
+    }
   });
 });

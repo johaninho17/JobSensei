@@ -12,7 +12,7 @@ import { postingReading } from "../src/shared/posting-reading";
 import { POSTING_BOARDS, POSTING_EXPECTED_FIELDS, type PostingBlock, type PostingSection, type PostingSectionKind, POSTING_SCHEMA_VERSION, postingRecordSchema, type PostingPay, type PostingRecord, type PostingWorkSetup } from "../src/shared/posting";
 
 /** Bump when any parsing rule changes: saved records with an older version are rebuilt. */
-export const POSTING_PARSER_VERSION = 15;
+export const POSTING_PARSER_VERSION = 16;
 export const POSTING_RECORD_FILE = ".sensei/posting.json";
 
 type SectionKind = PostingSectionKind;
@@ -366,7 +366,8 @@ export function seniorityOf(title: string | null, experience: string | null): Po
   return years >= 7 ? "senior" : years >= 2 ? "mid" : "junior";
 }
 
-const AUTHORIZATION = /\b(?:sponsor(?:ship)?|visa|work authori[sz]ation|authori[sz]ed to work|citizen(?:ship)?|security clearance|clearance|green card|permanent resident)\b/i;
+// "Sponsor" counts only as immigration sponsorship: a duty naming a sponsor (a project's or an investor) is not (#609).
+const AUTHORIZATION = /\b(?:visa|work authori[sz]ation|authori[sz]ation to work|authori[sz]ed to work|(?:without|employer) sponsorship|citizen(?:ship)?|security clearance|clearance|green card|permanent resident|(?:immigration|employment|work|no) sponsorship|sponsorship (?:is |will )?(?:not )?(?:be )?(?:available|offered|provided)|(?:offer|provide|require|need)s? (?:\w+ ){0,2}sponsorship|(?:not|cannot|can't|unable to|able to|can|will|do|does) (?:not )?sponsor(?!\w* (?:the|a|an|our|this) )(?:ship)?|sponsor(?:ship)? (?:for )?(?:work )?visas?)\b/i;
 const TRAVEL = /\btravel\b/i;
 const NOT_TOOLS = new Set(["US", "USA", "UK", "EU", "EEO", "OTE", "PTO", "HR", "CEO", "CTO", "CFO", "COO", "VP", "II", "III", "IV", "LLC", "INC", "NYC", "SF", "LA", "AM", "PM", "ID", "OK", "TBD", "FAQ", "MS", "BS", "BA", "MBA", "PHD", "GPA", "ADA", "B2B", "B2C", "KPI", "KPIs", "ROI", "AE", "SME", "SOP", "POC"]);
 

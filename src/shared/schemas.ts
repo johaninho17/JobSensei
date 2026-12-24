@@ -1421,7 +1421,7 @@ export type ContextImportResult = { added: string[]; skipped: Array<{ name: stri
 /** A staged posting as the add-job panel shows it (#516). */
 export interface StagedReading {
   meta: { url: string; title: string | null; company: string | null; location: string | null; suggestedJobId: string | null; via?: string | null; earlierJobId?: string | null; unsure?: string[]; warnings?: string[] };
-  reading: { title: string | null; company: string | null; location: string | null; workSetup: string | null; pay: string | null; requirements: number; characters: number; sections: import("./posting").PostingSection[] };
+  reading: { title: string | null; company: string | null; location: string | null; workSetup: string | null; pay: string | null; requirements: number; duties: number; characters: number; sections: import("./posting").PostingSection[] };
 }
 
 export interface SenseiApi {
