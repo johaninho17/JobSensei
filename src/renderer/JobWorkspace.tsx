@@ -276,7 +276,8 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     <div className="workspace-tabs-row">
       {/* Plain tabs (U195), then one More menu for the pages you look up (#550, U199). */}
       <nav className="workspace-tabs" role="tablist" aria-label="Job sections">{(() => {
-        const go = (item: JobTabItem) => whenSaved(() => { if (item.view) setAppView(item.view); onNavigate(job.id, item.tab, item.tab === "interview" ? activeRoundId : undefined); });
+        // The tab already open: nothing is left, so nothing is asked.
+        const go = (item: JobTabItem) => isActive(item) ? undefined : whenSaved(() => { if (item.view) setAppView(item.view); onNavigate(job.id, item.tab, item.tab === "interview" ? activeRoundId : undefined); });
         const tabButton = (item: JobTabItem) => { const active = isActive(item) || (!anyActive && item.id === "overview"); return <button key={item.id} role="tab" id={`job-tab-${item.id}`} aria-selected={active} className={active ? "is-active" : ""} onClick={() => go(item)}>{item.label}{item.badge ? <span className={`tab-badge${item.badge.fix ? " is-fix" : ""}`} title={item.badge.title}><span aria-hidden="true">+{item.badge.count}</span><span className="sr-only">, {item.badge.title}</span></span> : null}</button>; };
         const more = tabItems.filter((item) => item.more);
         return [
@@ -562,7 +563,7 @@ function FilesTab({ jobId, files, onSelect }: { jobId: string; files: FileTreeNo
       tabs={(["application", "interview", "other"] as const).map((id) => ({ id, label: id === "application" ? "Application" : id === "interview" ? "Interview" : "Other", count: files.filter((file) => group(file) === id).length }))}
     />
     <SubTabPanel idPrefix="files" value={view}>
-      <section className="panel"><ArtifactTable files={shown} onSelect={(path) => whenSaved(() => setOpenPath(path))} empty="No files in this group." /></section>
+      <section className="panel"><ArtifactTable files={shown} onSelect={(path) => { if (path !== open) whenSaved(() => setOpenPath(path)); }} empty="No files in this group." /></section>
       {/* Add files to this job (#548): they land in its files folder, listed under Other. */}
       <DropArea label="Add files to this job" onFiles={(paths) => void addFiles(paths)} onChoose={() => void addFiles()} busy={adding} types="PDF, Word, Markdown or text: notes, the offer, emails you saved" />
       {open && <section className="panel files-preview" aria-label="File preview">
@@ -757,18 +758,19 @@ function EvaluationPanel({ jobId, view }: { jobId: string; view: EvaluationView 
   </div>;
 }
 
-export function DocInline({ path, label, lineNotes }: { path: string | null; label: string; lineNotes?: DocumentNotes }) {
+export function DocInline({ path, label, lineNotes, missing }: { path: string | null; label: string; lineNotes?: DocumentNotes; /** What to say while the file does not exist yet. */ missing?: string }) {
   const [preview, setPreview] = useState<FilePreview | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<false | "missing" | "unread">(false);
   useEffect(() => {
     let cancelled = false;
     setPreview(null);
     setFailed(false);
     if (!path) return;
-    void window.sensei.files.preview(path).then((next) => { if (!cancelled) setPreview(next); }).catch(() => { if (!cancelled) setFailed(true); });
+    void window.sensei.files.preview(path).then((next) => { if (!cancelled) setPreview(next); }).catch((caught) => { if (!cancelled) setFailed(/ENOENT|not found|no such file/i.test(messageOf(caught, "")) ? "missing" : "unread"); });
     return () => { cancelled = true; };
   }, [path]);
   if (!path) return <p className="doc-inline-empty">No {label} yet. Ask Agy to draft the application.</p>;
+  if (failed === "missing" && missing) return <p className="doc-inline-empty">{missing}</p>;
   if (failed) return <p className="doc-inline-empty">The {label} could not be read.</p>;
   if (!preview || preview.relativePath !== path) return <p className="doc-inline-empty">Reading the {label}…</p>;
   return <div className="doc-inline"><DocumentView key={`${preview.relativePath}:${preview.modifiedAt}`} preview={preview} isBaseResume={false} exportHere={false} lineNotes={lineNotes} onExported={() => undefined} onSaved={async (saved) => setPreview(saved)} /></div>;

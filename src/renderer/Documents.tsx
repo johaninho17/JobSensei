@@ -231,7 +231,7 @@ function MarkdownDocument({ preview, focusAnchor, exportHere, lineNotes, onExpor
     });
   }, [focusAnchor, mode, questionKey]);
 
-  useUnsavedEdits(dirty);
+  useUnsavedEdits(dirty, () => { setDraft(baseline); setState("idle"); setMessage(""); });
 
   async function save() {
     if (!editable || !dirty || state === "saving") return;

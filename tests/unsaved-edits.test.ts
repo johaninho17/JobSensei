@@ -15,15 +15,19 @@ describe("unsaved edits are never dropped in silence (#450)", () => {
   });
 
   it("asks while an editor holds unsaved text, and stays on Cancel", async () => {
-    const release = holdEdits();
+    let text = "typed";
+    const release = holdEdits(() => { text = "saved"; });
     let left = 0;
     whenSaved(() => { left += 1; });
     expect(left).toBe(0);
     confirmQueue.answer(false);
+    expect(text).toBe("typed");
     const leaving = leaveEdits();
     confirmQueue.answer(true);
     expect(await leaving).toBe(true);
     expect(left).toBe(0);
+    // The editor may still be on screen, so it holds the saved text again.
+    expect(text).toBe("saved");
     // Discarded once: the same move is not asked about again on its way.
     expect(await leaveEdits()).toBe(true);
     expect(confirmQueue.size()).toBe(0);
@@ -33,7 +37,7 @@ describe("unsaved edits are never dropped in silence (#450)", () => {
 
   it("the editor and Settings report it themselves, so no page can forget to", () => {
     for (const file of readdirSync("src/renderer").filter((name) => name.endsWith(".tsx"))) expect(read(`src/renderer/${file}`), file).not.toContain("onDirtyChange");
-    for (const file of ["Documents", "SettingsView"]) expect(read(`src/renderer/${file}.tsx`), file).toContain("useUnsavedEdits(dirty);");
+    for (const file of ["Documents", "SettingsView"]) expect(read(`src/renderer/${file}.tsx`), file).toContain("useUnsavedEdits(dirty, ");
   });
 
   it("the job page asks before its view changes, not only before its tab does", () => {

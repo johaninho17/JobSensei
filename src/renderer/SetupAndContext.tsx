@@ -217,6 +217,6 @@ export function ContextHome({ notice, setup, sources, findings, savedAnswers, bu
       {view === "notes" && notes}
       {view === "resumes" && resumes}
       {view === "jobs" && jobFiles}
-      {FEATURES.interviewProfile && view === "stories" && <DocInline path="profile/story_bank.md" label="story bank (it is made on your first interview prep)" />}
+      {FEATURES.interviewProfile && view === "stories" && <DocInline path="profile/story_bank.md" label="story bank" missing="No story bank yet. It is made on your first interview prep." />}
   </AppPage>;
 }

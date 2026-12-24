@@ -88,7 +88,7 @@ export function SettingsView({ profile, settings, onProfileUpdated, onSettingsUp
     setDraft((current) => keepEdits(current, before, next));
   }
 
-  useUnsavedEdits(dirty);
+  useUnsavedEdits(dirty, () => setDraft(savedNow.current));
   useEffect(() => {
     let current = true;
     receive({ ...draftOf(profile), voice: savedNow.current.voice });
