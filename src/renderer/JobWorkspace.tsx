@@ -182,9 +182,10 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     writeSession(`job:${job.id}:evaluation-request`, evaluationRequest.at);
     setAppView("evaluation");
   }, [evaluationRequest?.at, job.id]);
-  function openChecks() { setAppView("checks"); onNavigate(job.id, "application"); }
+  function openChecks() { openAppView("checks"); }
   // The posting and the evaluation open inside the job page (Application tab), keeping the header and tabs (#21).
-  function openAppView(view: ApplicationView) { setAppView(view); onNavigate(job.id, "application"); }
+  // The view changes before the page does, so the question comes first (#450).
+  function openAppView(view: ApplicationView) { whenSaved(() => { setAppView(view); onNavigate(job.id, "application"); }); }
   // Compare with base (#550, U198): the resume or letter against the base it started from, in place of the document.
   const [comparing, setComparing] = useUiState<boolean>(`job:${job.id}:compare`, false);
   const [letterChanges, setLetterChanges] = useState<ResumeChanges | null>(null);
@@ -275,7 +276,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     <div className="workspace-tabs-row">
       {/* Plain tabs (U195), then one More menu for the pages you look up (#550, U199). */}
       <nav className="workspace-tabs" role="tablist" aria-label="Job sections">{(() => {
-        const go = (item: JobTabItem) => { if (item.view) setAppView(item.view); onNavigate(job.id, item.tab, item.tab === "interview" ? activeRoundId : undefined); };
+        const go = (item: JobTabItem) => whenSaved(() => { if (item.view) setAppView(item.view); onNavigate(job.id, item.tab, item.tab === "interview" ? activeRoundId : undefined); });
         const tabButton = (item: JobTabItem) => { const active = isActive(item) || (!anyActive && item.id === "overview"); return <button key={item.id} role="tab" id={`job-tab-${item.id}`} aria-selected={active} className={active ? "is-active" : ""} onClick={() => go(item)}>{item.label}{item.badge ? <span className={`tab-badge${item.badge.fix ? " is-fix" : ""}`} title={item.badge.title}><span aria-hidden="true">+{item.badge.count}</span><span className="sr-only">, {item.badge.title}</span></span> : null}</button>; };
         const more = tabItems.filter((item) => item.more);
         return [
@@ -304,7 +305,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     </div>}
     {activeTab === "application" && <>
       <div role="tabpanel" aria-label="Application document" className="app-doc-panel">
-        {FEATURES.candidates && view === "review" && <ReviewPanel job={job} onUpdateTracker={onUpdateTracker} onOpenResume={() => setAppView("resume")} />}
+        {FEATURES.candidates && view === "review" && <ReviewPanel job={job} onUpdateTracker={onUpdateTracker} onOpenResume={() => openAppView("resume")} />}
         {view === "resume" && (comparing && resumeChanges ? <ChangesView changes={resumeChanges} base="resume" /> : <DocAlone><DocInline key={docVersion} path={resumeMarkdown?.relativePath ?? null} label="resume" lineNotes={{ notes: resumeNotes, onFraming: (text, choice) => void chooseFraming(text, choice), showFix, onShown: () => setShowFix(false) }} /></DocAlone>)}
         {view === "letter" && (letterSkipped ? <p className="muted doc-skipped">No cover letter: {letterSkipped}</p> : comparing && letterChanges ? <ChangesView changes={letterChanges} base="cover letter" /> : <DocAlone><DocInline key={docVersion} path={coverLetterMarkdown?.relativePath ?? null} label="cover letter" lineNotes={{ notes: letterNotes, onFraming: (text, choice) => void chooseFraming(text, choice), showFix, onShown: () => setShowFix(false) }} /></DocAlone>)}
         {FEATURES.applicationQuestions && view === "questions" && <QuestionsPanel jobId={job.id} />}

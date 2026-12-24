@@ -727,10 +727,10 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   }
 
   async function navigateHistory(direction: -1 | 1) {
-    if (!(await leaveEdits())) return;
     const nextIndex = navigationIndex + direction;
     const next = navigationHistory[nextIndex];
     if (!next) return;
+    if (!(await leaveEdits())) return;
    
     setNavigationIndex(nextIndex);
     void applyLocation(next);

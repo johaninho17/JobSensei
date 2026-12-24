@@ -24,6 +24,9 @@ describe("unsaved edits are never dropped in silence (#450)", () => {
     confirmQueue.answer(true);
     expect(await leaving).toBe(true);
     expect(left).toBe(0);
+    // Discarded once: the same move is not asked about again on its way.
+    expect(await leaveEdits()).toBe(true);
+    expect(confirmQueue.size()).toBe(0);
     release();
     expect(hasUnsavedEdits()).toBe(false);
   });
@@ -31,6 +34,13 @@ describe("unsaved edits are never dropped in silence (#450)", () => {
   it("the editor and Settings report it themselves, so no page can forget to", () => {
     for (const file of readdirSync("src/renderer").filter((name) => name.endsWith(".tsx"))) expect(read(`src/renderer/${file}`), file).not.toContain("onDirtyChange");
     for (const file of ["Documents", "SettingsView"]) expect(read(`src/renderer/${file}.tsx`), file).toContain("useUnsavedEdits(dirty);");
+  });
+
+  it("the job page asks before its view changes, not only before its tab does", () => {
+    const page = read("src/renderer/JobWorkspace.tsx");
+    const calls = page.split("\n").filter((line) => /setAppView\((?!"evaluation")/.test(line));
+    expect(calls.length).toBeGreaterThan(0);
+    for (const line of calls) expect(line).toMatch(/whenSaved\(\(\) => \{.*setAppView\(/);
   });
 
   it("every way of moving in the app asks first, job tabs included", () => {

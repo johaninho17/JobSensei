@@ -25,13 +25,16 @@ export function useUnsavedEdits(dirty: boolean): void {
   }, [dirty]);
 }
 
-/** True when nothing is unsaved, or the user chose to discard it. */
+/** True when nothing is unsaved, or the user chose to discard it. Discarded text is let go, so one move asks once. */
 export async function leaveEdits(): Promise<boolean> {
-  return !hasUnsavedEdits() || confirmDiscard();
+  if (!hasUnsavedEdits()) return true;
+  const discard = await confirmDiscard();
+  if (discard) holding.clear();
+  return discard;
 }
 
 /** Does it at once when nothing is unsaved; asks first otherwise. */
 export function whenSaved(act: () => void): void {
   if (!hasUnsavedEdits()) act();
-  else void confirmDiscard().then((yes) => { if (yes) act(); });
+  else void leaveEdits().then((leave) => { if (leave) act(); });
 }
