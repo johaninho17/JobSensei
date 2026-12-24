@@ -64,6 +64,22 @@ export function contentWordsOf(text: string, company: string | null = null): Set
 /** A question too short to match on its words ("What was the problem?") matches only itself. */
 const MIN_MATCH_WORDS = 2;
 
+const OPTION_LABEL = /^(?:option|choice|part|section|prompt)\s+(?:[a-z]|\d+)\s*(?:[-\u2013\u2014:.)]|$)/i;
+
+/**
+ * False for a form's option label ("Option A \u2014 First 30 Days") and for a sub-prompt that only makes sense under the
+ * question above it ("What was the problem?", "What outcome did it produce?"). Such entries are never saved or reused (#568).
+ */
+export function standsAlone(question: string): boolean {
+  const text = question.trim();
+  if (!text || OPTION_LABEL.test(text)) return false;
+  if (/^(?:what|how|why|when|who|which|where)\b.*\b(?:was|were|did)\b/i.test(text) && contentWordsOf(text).size < MIN_MATCH_WORDS) return false;
+  if (/^(?:what|how)\b(?:(?!\band\b)[^.?!,])*\bdid it\b/i.test(text)) return false;
+  // "that system" with no system named before it.
+  const back = /\bthat (system|project|problem|situation|decision|experience|work|role|result|outcome)\b/i.exec(text);
+  return !back || text.slice(0, back.index).toLowerCase().includes(back[1]!.toLowerCase());
+}
+
 /** 1 for the same question; otherwise content words shared over the larger set. */
 export function questionSimilarity(a: string, b: string, companyA: string | null = null, companyB: string | null = null): number {
   const left = questionKey(a, companyA);
