@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fileAnswers, queueAnswer, readAnswerInbox } from "../electron/answer-filing";
 import { reviewMock } from "../electron/mock-review";
 import { saveMock } from "../electron/mock-interview";
@@ -45,7 +45,11 @@ describe("filing waits for a running draft", () => {
 describe("background writes wait for a draft that started during the Agy call", () => {
   const RECORD = "context/structured/northwind.md";
   const TIMING = "jobs/northwind-se/.sensei/run_timing.json";
-  const pause = (ms = 40) => new Promise((resolve) => setTimeout(resolve, ms));
+  /** The draft has started (on a busy computer that takes longer), and the write had time to go ahead wrongly. */
+  const draftStarted = async (root: string) => {
+    await vi.waitFor(() => readFile(join(root, TIMING), "utf8").then((text) => JSON.parse(text)), { timeout: 4_000, interval: 5 });
+    await new Promise((resolve) => setTimeout(resolve, 40));
+  };
   const running = () => JSON.stringify({ startedAt: new Date().toISOString() });
   const finished = () => JSON.stringify({ startedAt: new Date(Date.now() - 60_000).toISOString(), finalizedAt: new Date().toISOString() });
   async function workspace() {
@@ -64,7 +68,7 @@ describe("background writes wait for a draft that started during the Agy call", 
       await writeFile(join(root, TIMING), running());
       return { conversationId: null, response: JSON.stringify({ skipped: [], filings: [{ answerId: first.id, action: "add", file: RECORD, evidenceId: "context:northwind:sql", year: "2021", project: "Support", claim: "Wrote SQL for support reports.", scope: "Reports.", publicUse: "eligible" }] }) };
     }, new Date(), 5);
-    await pause();
+    await draftStarted(root);
     expect(await readFile(join(root, RECORD), "utf8")).toBe(before);
     // Still pending on disk, so closing the app here loses nothing: the next start files it.
     expect((await readAnswerInbox(root))[0]!.status).toBe("pending");
@@ -89,7 +93,7 @@ describe("background writes wait for a draft that started during the Agy call", 
         evidenceProposals: [{ id: "ev-1", kind: "tool", fact: "Wrote SQL queries at Northwind to find failed webhook retries.", quote: said }],
       }) };
     }, new Date(), 5);
-    await pause();
+    await draftStarted(root);
     expect(await readGetBetter(root)).toBeNull();
     await expect(readFile(join(root, "context/structured/interview-stories.md"), "utf8")).rejects.toThrow();
     await writeFile(join(root, TIMING), finished());

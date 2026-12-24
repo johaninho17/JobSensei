@@ -73,6 +73,12 @@ export function SettingsView({ profile, settings, onProfileUpdated, onSettingsUp
   const [problem, setProblem] = useState<string | null>(null);
   const voicePath = profile?.sources.applicationVoicePath ?? "context/application_voice_profile.md";
 
+  /** A section opens at its top, however far down the last one was read. */
+  function openSection(next: Section) {
+    setSection(next);
+    writeSaved("sensei-settings-section", next);
+    document.querySelector(".viewer-panel")?.scrollTo({ top: 0 });
+  }
   const savedNow = useRef(saved);
   /** The workspace is read again whenever a file changes, so a new read must not wipe an edit. */
   function receive(next: Draft) {
@@ -147,7 +153,7 @@ export function SettingsView({ profile, settings, onProfileUpdated, onSettingsUp
     status={dirty ? "Unsaved changes" : null}
     actions={<button className="btn-primary" disabled={!dirty || saving || !profile} onClick={() => void save()}>{saving ? "Saving…" : "Save"}</button>}>
     <div className="section-page">
-      <SectionNav label="Settings sections" items={SECTIONS} value={section} onChange={(next) => { setSection(next); writeSaved("sensei-settings-section", next); }} />
+      <SectionNav label="Settings sections" items={SECTIONS} value={section} onChange={openSection} />
       <div className="section-page-main">
         <h2>{SECTIONS.find((item) => item.id === section)!.label}</h2>
         {problem && <p className="inline-error" role="alert">{problem}</p>}

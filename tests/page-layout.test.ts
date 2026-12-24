@@ -169,6 +169,7 @@ describe("Lists that repeat themselves (U82, #167)", () => {
     const app = await readFile("src/renderer/App.tsx", "utf8");
     expect(page).toContain('<SectionNav label="Settings sections"');
     expect(page).not.toContain('role="dialog"');
+    expect(page).toMatch(/function openSection[\s\S]*?scrollTo\(\{ top: 0 \}\)/);
     expect(app).toContain('currentLocation.kind === "settings-home" ? <SettingsView');
     expect(css).not.toMatch(/\.settings-(?:overlay|modal|header|nav|body|footer|group|close-btn|save-btn)\b/);
     for (const file of ["BrowserSetting", "BackupSetting", "GeminiKeySetting"]) expect(await readFile(`src/renderer/${file}.tsx`, "utf8"), file).toContain("return <SettingsRow");
