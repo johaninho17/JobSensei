@@ -1,6 +1,7 @@
 // Questions for you, on the Profile page: asked only from real gaps (src/shared/profile-questions.ts). Nothing shows
 // when no question is open. Skill answers are filed into the matching career record by Agy (electron/answer-filing.ts).
 import { useEffect, useState } from "react";
+import { useUiState } from "./ui-state";
 import type { CareerQuestion, QuestionsView } from "../shared/profile-questions";
 
 export function ProfileQuestions({ onToast }: { onToast: (message: string) => void }) {
@@ -23,7 +24,8 @@ export function ProfileQuestions({ onToast }: { onToast: (message: string) => vo
 }
 
 function QuestionRow({ question, onDone }: { question: CareerQuestion; onDone: (message: string) => void }) {
-  const [text, setText] = useState("");
+  // Half-typed answers outlive a switch to another tab or page.
+  const [text, setText] = useUiState(`profile-question:${question.id}`, "");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   async function answer(value: string) {
@@ -31,6 +33,7 @@ function QuestionRow({ question, onDone }: { question: CareerQuestion; onDone: (
     setProblem("");
     try {
       const result = await window.sensei.profileQuestions.answer(question.id, value);
+      setText("");
       onDone(result.queued ? "Saved. Agy will add it to the matching career record." : "Saved.");
     } catch (reason) {
       setProblem(reason instanceof Error ? reason.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : String(reason));

@@ -38,7 +38,7 @@ import { autoDraftPicks, searchProgressText, type SearchRun, type SearchStatus }
 import { IS_MAC, type JobWorkspaceTab, type PromptRequest, displayJobName, jobCompany, filePaths, findNode, messageOf, OPEN_SETTINGS_EVENT, onFavoritesChanged, plural, storedFavoriteJobIds, workspaceLabel } from "./app-shared";
 import { RUN_KIND_LABEL, RUN_STATE_LABEL, TerminalPanel } from "./TerminalPanel";
 import { CSV_COLUMNS, JobsHome, SetupLine, jobsTabsWithCounts, type JobsFilter, type JobsTab } from "./JobsHome";
-import { ContextAdder, ContextHome, type ContextView, SetupHome } from "./SetupAndContext";
+import { ContextAdder, ContextHome, SetupHome } from "./SetupAndContext";
 import { FirstSetup } from "./FirstSetup";
 import { setupShell } from "../shared/first-setup";
 import { DocumentView } from "./Documents";
@@ -765,7 +765,6 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   /** Profile on its Sources tab, also when Profile is already open on another tab (it remembers the last one). */
   async function openSources() {
     if (!(await leaveEdits())) return;
-    writeSession<ContextView>("profile:view", "sources");
     setProfileVisit((visit) => visit + 1);
     if (currentLocation.kind !== "context-home") pushLocation({ kind: "context-home" });
   }
@@ -1392,7 +1391,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
           />
           : currentLocation.kind === "context-home" || currentLocation.kind === "setup-home" ? <ContextHome key={`${currentLocation.kind}:${profileVisit}`}
             setup={setupHomeBlock}
-            startView={currentLocation.kind === "setup-home" ? "setup" : null}
+            startView={currentLocation.kind === "setup-home" ? "setup" : "sources"}
             onOpen={(path) => void selectFile(path)}
             notes={recruiterNotesBlock}
             notice={(show) => <>{FEATURES.profileQuestions && <ProfileQuestions onToast={showToast} />}<section className="panel list-lines" aria-label="Your lists">{FEATURES.contentRefresh && <ContentNotice onOpenFindings={FEATURES.mockInterview ? openMockInterview : undefined} />}{FEATURES.dataAnalysis && <DataAnalysisLine onOpen={() => show("findings")} />}{FEATURES.applicationQuestions && <SavedAnswersLine onOpen={() => show("answers")} />}</section>{FEATURES.newFilesNotice && newContextFiles.length > 0 && <section className="panel new-files" aria-labelledby="new-files-title">

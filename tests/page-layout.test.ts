@@ -23,6 +23,10 @@ describe("Profile page (U78)", () => {
     const [app, context] = await Promise.all(["src/renderer/App.tsx", "src/renderer/SetupAndContext.tsx"].map((path) => readFile(path, "utf8")));
     expect(app).toContain('currentLocation.kind === "context-home" || currentLocation.kind === "setup-home" ? <ContextHome key={`${currentLocation.kind}:${profileVisit}`}');
     expect(app).toContain("setup={setupHomeBlock}");
+    // Open Sources and Forward land on Sources, whichever Profile tab was shown last.
+    expect(app).toContain('startView={currentLocation.kind === "setup-home" ? "setup" : "sources"}');
+    // A half-typed answer outlives a switch to another tab.
+    expect(await readFile("src/renderer/ProfileQuestions.tsx", "utf8")).toContain("useUiState(`profile-question:${question.id}`");
     expect(app).toContain("const setupHomeBlock = <SetupHome embedded ");
     expect(context).toContain('...(setup ? [{ id: "setup" as const, label: "Setup" }] : [])');
     expect(context).toContain('<AppPage className="context-home" title={setup ? "Profile" : "Career context"}');
