@@ -222,7 +222,7 @@ export function InterviewView({ job, overview: loaded, loading, initialRoundId, 
   const card = visible.find((candidate) => candidate.id === questionId) ?? visible[0] ?? null;
 
   // A recruiter round with prep opens on the call sheet (#643); every other round on its first question.
-  const hasSheet = Boolean(round && recruiterCall(round)) && Boolean(files.prep || data.prep || round.artifactPaths.prep);
+  const hasSheet = Boolean(round && recruiterCall(round) && (files.prep || data.prep || round.artifactPaths.prep));
   const firstLive = hasSheet ? -1 : 0;
 
   function selectRound(nextId: string) {
