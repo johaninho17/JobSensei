@@ -79,10 +79,10 @@ export function InterviewsHome({ allJobs, onSendPrompt, onOpen, onOpenFile, onOp
         <button className="process-main" onClick={() => onOpen(job.id, step?.round ? step.id : undefined)}>
           <span className="process-title"><strong>{job.company ?? displayJobName(job.name)}</strong><span>{job.title ?? "Role not recorded"}</span></span>
           <span className="process-round">{step ? <><strong>{step.label}</strong><span>{roundNote(steps, step)}</span></> : <strong>No rounds yet</strong>}</span>
-          <span className="interview-row-steps" aria-label={plural(steps.length, "round")} title={steps.map((candidate) => `${candidate.label}: ${stepWhen(candidate, today)}`).join("\n")}>{steps.map((candidate) => <i key={candidate.id} className={`${candidate.state === "done" ? "is-completed" : candidate.round ? `is-${candidate.round.status}` : ""} ${candidate === step ? "is-current" : ""}`} />)}</span>
-          {latest !== undefined && <span className="process-mock" title={`Mock scores, oldest first: ${scores.map((value) => value.toFixed(1)).join(", ")}`}><span className={`mock-score ${latest >= 4 ? "is-good" : latest >= 3 ? "is-mid" : "is-low"}`}>Mock {latest.toFixed(1)}</span>{scores.length > 1 && <span className="muted">{scores.slice(-4).map((value) => value.toFixed(1)).join(" → ")}</span>}</span>}
+          <span className="interview-row-steps" aria-label={plural(steps.length, "round")} title={steps.map((candidate) => `${candidate.label}: ${stepWhen(candidate, today)}`).join("\n")}>{steps.length > 1 && steps.map((candidate) => <i key={candidate.id} className={`${candidate.state === "done" ? "is-completed" : candidate.round ? `is-${candidate.round.status}` : ""} ${candidate === step ? "is-current" : ""}`} />)}</span>
+          <span className="process-mock">{latest !== undefined && <span className={`mock-score ${latest >= 4 ? "is-good" : latest >= 3 ? "is-mid" : "is-low"}`} title={`Mock scores, oldest first: ${scores.map((value) => value.toFixed(1)).join(", ")}`}>Mock {latest.toFixed(1)}</span>}</span>
         </button>
-        {!interviewIsPast(job) && action && <button className="btn-quiet btn-small process-action" onClick={action.run}>{action.label}</button>}
+        {!interviewIsPast(job) && <span className="process-side">{action && <button className="btn-quiet btn-small process-action" onClick={action.run}>{action.label}</button>}</span>}
       </li>;
     })}</ul>}
     {!list.length && <p className="doc-inline-empty">Nothing here.</p>}

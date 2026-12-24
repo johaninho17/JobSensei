@@ -21,6 +21,8 @@ The real Agy never starts: without a scratch `HOME` of your own, each run makes 
 
 A step that takes over 60 s (a `wait`: its own time more) fails the run and closes the app; `DRIVE_STEP_MS` changes the limit.
 
+A layout change is judged on full data: `DRIVE_WORKSPACE=<folder>` copies that workspace into scratch instead of the demo (the original is only read, its search schedule is off in the copy). Start with `wait 6000` so it finishes loading, look at every tab of the page with `agy open` and `agy closed`, and keep pictures of a real workspace out of the repository. `theme` reloads the app, so set it first.
+
 The app runs hidden (`scripts/quiet-window.cjs`), so a run never covers the user's screen; screenshots still work. Give any script of your own that starts Electron the same `-r` argument.
 
 | Step | Does |
@@ -31,7 +33,7 @@ The app runs hidden (`scripts/quiet-window.cjs`), so a run never covers the user
 | `queue` | Save and draft with Agy (after `add-posting`) |
 | `open-job 1` / `open-job <text>` | open a job from the Jobs list |
 | `tab Posting` | a job tab or document (Overview, Interview, Files, Posting, Resume, Cover letter, Evaluation) |
-| `click <name>` | a button, link, tab, menu choice or checkbox by its accessible name |
+| `click <name>` | a button, link, tab, menu choice or checkbox by its accessible name (`click =Prep`: exactly that name) |
 | `fill <label> -> <text>` | replace the text of a field, found by its label |
 | `read [selector]` | the page's visible text, or one element's |
 | `summary <label>` | open a `<details>` menu (PDFs, File details, …) |

@@ -21,7 +21,7 @@ describe("interview round page", () => {
   // #587: one question at a time, rounds on the top line, one main button, a date the user can set.
   it("shows one question beside the list, keeps the search, and has no cards to open", () => {
     expect(view).toContain('<nav className="qa-list" aria-label="Questions"');
-    expect(view).toContain('<article className="qa-answer">');
+    expect(view).toContain('<article className="qa-answer panel">');
     expect(view).toContain('placeholder="Search this round  /"');
     expect(view).not.toMatch(/icard|Expand all|aria-expanded=\{hasDetail/);
     const css = readFileSync("src/renderer/layout.css", "utf8");
