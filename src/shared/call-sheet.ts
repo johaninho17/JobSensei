@@ -54,6 +54,11 @@ export function callSheet({ job, logistics, points, stories, questions }: {
   };
 }
 
+/** A recruiter is on the call: the recruiter screen, or a round named for one ("Recruiter / hiring manager call"). */
+export function recruiterCall(round: { stage: string; label: string }): boolean {
+  return round.stage === "recruiter_screen" || /\brecruit(?:er|ing|ment)\b/i.test(round.label);
+}
+
 /** The job's tailored resume among its files: the one the job page shows. */
 export function resumeFile<File extends { name: string }>(files: File[]): File | undefined {
   return files.find((file) => /_Resume\.md$/i.test(file.name)) ?? files.find((file) => /resume\.md$/i.test(file.name));

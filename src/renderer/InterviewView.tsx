@@ -1,7 +1,7 @@
 // One interview round of a job: one question at a time with the list beside it, prep, research, mock, debrief, live mode.
 // Content comes from the round's files (prep.md, question_bank.md, research) and profile/story_bank.md.
 import { jobCompany, jobLabel } from "../shared/job-company";
-import { callSheet, resumeFile, type CallSheet } from "../shared/call-sheet";
+import { callSheet, recruiterCall, resumeFile, type CallSheet } from "../shared/call-sheet";
 import { readLogistics } from "../shared/profile-fields";
 import { effectiveStatus, isArchived } from "../shared/tracker";
 import { localDay } from "../shared/dates";
@@ -222,7 +222,7 @@ export function InterviewView({ job, overview: loaded, loading, initialRoundId, 
   const card = visible.find((candidate) => candidate.id === questionId) ?? visible[0] ?? null;
 
   // A recruiter round with prep opens on the call sheet (#643); every other round on its first question.
-  const hasSheet = round?.stage === "recruiter_screen" && Boolean(files.prep || data.prep || round.artifactPaths.prep);
+  const hasSheet = Boolean(round && recruiterCall(round)) && Boolean(files.prep || data.prep || round.artifactPaths.prep);
   const firstLive = hasSheet ? -1 : 0;
 
   function selectRound(nextId: string) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { callSheet, resumeFile } from "../src/shared/call-sheet";
+import { callSheet, recruiterCall, resumeFile } from "../src/shared/call-sheet";
 import { NO_COMPANY } from "../src/shared/job-company";
 import { EMPTY_INTERVIEW_LOGISTICS } from "../src/shared/schemas";
 
@@ -34,5 +34,11 @@ describe("call sheet (#643)", () => {
   it("picks the tailored resume over another resume file", () => {
     expect(resumeFile([{ name: "resume.md" }, { name: "Alex_Morgan_Resume.md" }])?.name).toBe("Alex_Morgan_Resume.md");
     expect(resumeFile([{ name: "cover_letter.md" }])).toBeUndefined();
+  });
+
+  it("is for calls a recruiter is on, by stage or by the round's name", () => {
+    expect(recruiterCall({ stage: "recruiter_screen", label: "First call" })).toBe(true);
+    expect(recruiterCall({ stage: "hiring_manager", label: "Recruiter / hiring manager call" })).toBe(true);
+    expect(recruiterCall({ stage: "hiring_manager", label: "Hiring manager" })).toBe(false);
   });
 });
