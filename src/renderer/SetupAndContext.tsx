@@ -7,7 +7,7 @@ import { WorkspaceFolders } from "./WorkspaceFolders";
 import { logisticsUpdate, parseNames, readLogistics, readStoryFields, storyUpdate, type StoryFields } from "../shared/profile-fields";
 import { messageOf } from "./app-shared";
 import { DocInline } from "./JobWorkspace";
-import { whenSaved } from "./unsaved";
+import { useUnsavedEdits, whenSaved } from "./unsaved";
 import { AppPage, ViewSwitch } from "./Templates";
 import { useUiState } from "./ui-state";
 import { DropArea } from "./DropArea";
@@ -50,6 +50,9 @@ function SetupEditor({ action, profile, onSaved, onClose }: { action: ReadinessI
   const [approval, setApproval] = useState(() => profile?.preferences.targets.approval ?? false);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState("");
+  // Anything typed or ticked in this form; leaving it asks first (U219).
+  const [edited, setEdited] = useState(false);
+  useUnsavedEdits(edited, onClose);
   const voicePath = profile?.sources.applicationVoicePath ?? "context/application_voice_profile.md";
   useEffect(() => {
     if (action !== "voice") return;
@@ -93,7 +96,7 @@ function SetupEditor({ action, profile, onSaved, onClose }: { action: ReadinessI
   const field = (key: string, label: string, hint: string, multiline = false) => <label key={key} className="setup-field"><span>{label}</span>
     {multiline ? <textarea rows={2} value={values[key]} onChange={set(key)} placeholder={hint} /> : <input value={values[key]} onChange={set(key)} placeholder={hint} />}
   </label>;
-  return <div className="setup-editor">
+  return <div className="setup-editor" onChange={() => setEdited(true)}>
     {action === "story" && <StoryFieldsForm values={values as unknown as StoryFields} onChange={(next) => setValues((current) => ({ ...current, ...next }))} />}
     {action === "logistics" && <LogisticsForm values={values as unknown as InterviewLogistics} onChange={(next) => setValues((current) => ({ ...current, ...next }))} />}
     {action === "private-names" && <PrivateNamesField value={values.names!} onChange={(names) => setValues((current) => ({ ...current, names }))} />}
@@ -153,7 +156,7 @@ export function SetupHome({ readiness, profile, onProfileSaved, onRefresh, onAct
       // A to-do is one line: what it is and what's missing; why it helps is the row's tooltip (#240).
       : <div className="setup-text" title={item.improves}><strong>{item.title}</strong> <span className="muted">{item.detail}</span>{item.lines.length > 0 && <ul className="setup-lines">{item.lines.map((line) => <li key={line}>{line}</li>)}</ul>}</div>}
     <span className="setup-actions">
-      {INLINE_SETUP.has(item.action) ? editing !== item.action && <button className={item.state === "done" ? "btn-link" : "btn-quiet"} onClick={() => setEditing(item.action)}>{item.state === "done" ? "Edit" : "Fill in"}</button>
+      {INLINE_SETUP.has(item.action) ? editing !== item.action && <button className={item.state === "done" ? "btn-link" : "btn-quiet"} onClick={() => whenSaved(() => setEditing(item.action))}>{item.state === "done" ? "Edit" : "Fill in"}</button>
         // Two ways to add other resumes share one Add menu (#240).
         : item.action === "other-resumes" && item.state !== "done" ? <details className="jobs-more add-menu"><summary className="btn-quiet">Add ▾</summary><div className="jobs-more-menu menu"><button className="menu-item" onClick={(event) => { (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); onAction(item.action); }}>A resume</button><button className="menu-item" onClick={(event) => { (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); onAddLinkedin(); }}>LinkedIn export</button></div></details>
         : item.state !== "done" && item.action !== "none" && ACTION_LABEL[item.action] && <button className={item.level === "required" ? "btn-primary" : "btn-quiet"} onClick={() => onAction(item.action)}>{ACTION_LABEL[item.action]}</button>}
