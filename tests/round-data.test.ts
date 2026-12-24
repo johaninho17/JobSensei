@@ -100,7 +100,7 @@ describe("round page draws data (#307)", () => {
 
   it("Research is a tab beside Prep, and the Live window is gone", () => {
     const view = readFileSync("src/renderer/InterviewView.tsx", "utf8");
-    expect(view).toContain('{ id: "research", label: "Research"');
+    expect(view).toContain('{ id: "research" as const, label: "Research"');
     expect(view).not.toContain("Live window");
     expect(view).not.toContain("LiveWindow");
     expect(view).toContain("Start live mode");

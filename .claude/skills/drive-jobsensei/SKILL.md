@@ -33,6 +33,7 @@ The app runs hidden (`scripts/quiet-window.cjs`), so a run never covers the user
 | `key <key>` / `click-at <x> <y>` | press a key; click a point (an empty spot closes menus) |
 | `open-menus` | list the open menus and popovers |
 | `wait <ms>` | wait for slow work (making a PDF) |
+| `window <n>` | work in the nth open window, such as the interview window after Open in window; `window 1` goes back |
 | `put <workspace-path> <file>` | copy a fictional fixture into the scratch workspace (before the step that reads it) |
 | `remove <workspace-path>` | delete a scratch workspace file, e.g. the base resume, to see the app without it |
 | `drop <file>` / `pick <file>` | drop a file on the drop area / answer the next file pickers with it |

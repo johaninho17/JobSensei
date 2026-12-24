@@ -14,7 +14,8 @@ import { TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, draftedLabel, isAr
 import { DRAFT_ACTION_ID, type JobAction } from "./job-actions";
 import { markdownHtml } from "./markdown";
 import { postingReading } from "../shared/posting-reading";
-import { InterviewView } from "./InterviewView";
+import { InterviewView, RoundLine } from "./InterviewView";
+import { RECORDED_LABELS, dayWords, interviewSteps, interviewsOpen, openingStep, stepWhen } from "../shared/interview-progress";
 import { SubTabPanel, SubTabs } from "./SubTabs";
 import { DropArea } from "./DropArea";
 import { readSession, useUiState, writeSession } from "./ui-state";
@@ -50,7 +51,7 @@ function TrackerPanel({ job, onUpdate }: { job: JobFolderSummary; onUpdate: (upd
   </section>;
 }
 
-export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, status, applicationLoading, overview, interviewLoading, jobTree, jobActions, onStatus, onSelect, activeTab, activeRoundId, onNavigate, onInsertPrompt, onUpdateTracker, onJobChanged, onJobRenamed }: { evaluationRequest?: { jobId: string; at: number } | null; onOpenJobs?: () => void; job: JobFolderSummary; status: ApplicationStatus | null; applicationLoading: boolean; overview: InterviewOverview | null; interviewLoading: boolean; jobTree: FileTreeNode[]; jobActions: JobAction[]; onStatus: (status: ApplicationStatus) => void; onSelect: (path: string, anchor?: string) => void; activeTab: JobWorkspaceTab; activeRoundId?: string; onNavigate: (jobId: string, tab: JobWorkspaceTab, roundId?: string) => void; onInsertPrompt: (action: Pick<JobAction, "prompt" | "label">) => void; onUpdateTracker: (update: JobTrackerUpdate) => Promise<void>; onJobChanged: (job: JobFolderSummary) => void; onJobRenamed?: (oldId: string, job: JobFolderSummary) => void }) {
+export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, status, applicationLoading, overview: loadedOverview, interviewLoading: overviewLoading, jobTree, jobActions, onStatus, onSelect, activeTab, activeRoundId, onNavigate, onInsertPrompt, onUpdateTracker, onJobChanged, onJobRenamed }: { evaluationRequest?: { jobId: string; at: number } | null; onOpenJobs?: () => void; job: JobFolderSummary; status: ApplicationStatus | null; applicationLoading: boolean; overview: InterviewOverview | null; interviewLoading: boolean; jobTree: FileTreeNode[]; jobActions: JobAction[]; onStatus: (status: ApplicationStatus) => void; onSelect: (path: string, anchor?: string) => void; activeTab: JobWorkspaceTab; activeRoundId?: string; onNavigate: (jobId: string, tab: JobWorkspaceTab, roundId?: string) => void; onInsertPrompt: (action: Pick<JobAction, "prompt" | "label">) => void; onUpdateTracker: (update: JobTrackerUpdate) => Promise<void>; onJobChanged: (job: JobFolderSummary) => void; onJobRenamed?: (oldId: string, job: JobFolderSummary) => void }) {
   const [editingDetails, setEditingDetails] = useState(false);
   const [renameError, setRenameError] = useState<string | null>(null);
   const trackerStatus = effectiveStatus(job);
@@ -65,7 +66,20 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
   const letterSkipped = status?.validation?.coverLetterSkipped ?? null;
   const evaluation = files.find((file) => file.name.toLowerCase() === "evaluation.md");
   const jobDescription = files.find((file) => /^original_jd\./i.test(file.name));
+  // The rounds stay on screen while they are read again after a change, so a page doesn't blink or lose the focus.
+  const [kept, setKept] = useState<{ jobId: string; overview: InterviewOverview | null } | null>(null);
+  const read = loadedOverview?.jobId === job.id ? loadedOverview : null;
+  useEffect(() => { if (!overviewLoading) setKept({ jobId: job.id, overview: read }); }, [overviewLoading, read, job.id]);
+  const overview = kept?.jobId === job.id ? kept.overview : read;
+  const interviewLoading = overviewLoading && !overview;
   const rounds = overview?.rounds ?? [];
+  const steps = useMemo(() => interviewSteps(overview, job.tracker?.interviews ?? [], interviewsOpen(job)), [overview, job]);
+  // The line at the top shows the job's rounds, not the application's steps (#587): always while interviewing, once the
+  // application is sent if there is a round or a recorded interview (#590), and on the Interview tab of any job, where it is how you change rounds.
+  const showRounds = FEATURES.interviews && (trackerStatus === "interviewing" || trackerStatus === "offer" ? interviewLoading || steps.length > 0 : steps.length > 0 && (trackerStatus === "applied" || activeTab === "interview"));
+  const openStep = activeTab === "interview" ? openingStep(steps, activeRoundId, overview?.currentRoundId) : null;
+  /** The round page puts its one main button on the title line, in place of the job's next step. */
+  const [actionSlot, setActionSlot] = useState<HTMLElement | null>(null);
   const [next, ...more] = jobActions;
   const redraft = jobActions.find((action) => action.id === DRAFT_ACTION_ID);
   // After a run: the most important warnings from the last check, errors first.
@@ -143,7 +157,8 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
             <h1>{job.title ?? "Role not recorded"}</h1>
           </div>
             {/* The next step is a split button at the right of the title line: the page's one primary action (#221, #225). */}
-            {next?.recommended && trackerStatus !== "rejected" && trackerStatus !== "withdrawn" && <span className="next-split job-head-action" role="group" aria-label="Next step">
+            {openStep && <span className="job-head-action" ref={setActionSlot} />}
+            {!openStep && next?.recommended && trackerStatus !== "rejected" && trackerStatus !== "withdrawn" && <span className="next-split job-head-action" role="group" aria-label="Next step">
               <button className="btn-primary" title={`Sends this request to Agy for ${job.company ?? displayJobName(job.name)}, ${job.title ?? "this job"}.`} onClick={() => onInsertPrompt(next)}><span className="next-split-label">Next</span> {next.label}</button>
               {more.length > 0 && <details className="jobs-more next-split-more"><summary aria-label="Other next steps">▾</summary><div className="jobs-more-menu menu">{more.slice(0, 6).map((action) => <button key={action.id} className="menu-item" onClick={() => onInsertPrompt(action)}>{action.label}</button>)}</div></details>}
             </span>}
@@ -180,7 +195,8 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     </header>
     {renameError && <p className="inline-error" role="alert">{renameError}</p>}
     {editingDetails && <EditJobDetails job={job} onClose={() => setEditingDetails(false)} onSaved={(next) => { onJobChanged(next); setEditingDetails(false); }} />}
-    {job.hasApplicationMaterials && trackerStatus !== "rejected" && trackerStatus !== "withdrawn" && <JobProgress jobId={job.id} status={trackerStatus} issues={allIssues.length} errors={errorCount} onChecks={openChecks} />}
+    {showRounds ? interviewLoading ? <div className="round-line" aria-busy="true" /> : <RoundLine steps={steps} currentId={openStep?.id ?? null} onSelect={navigateRound} onAdd={steps.some((step) => step.round?.status === "planned") || ["offer", "rejected", "withdrawn"].includes(trackerStatus ?? "") ? undefined : () => onInsertPrompt({ prompt: `Prepare ${job.company ?? job.name} ${job.title ?? ""} next interview round (job: ${job.id})`.replace(/\s+/g, " "), label: "Prepare next round" })} />
+      : job.hasApplicationMaterials && trackerStatus !== "rejected" && trackerStatus !== "withdrawn" && <JobProgress jobId={job.id} status={trackerStatus} issues={allIssues.length} errors={errorCount} onChecks={openChecks} />}
     <div className="workspace-tabs-row">
       {/* Plain tabs (U195), then one More menu for the pages you look up (#550, U199). */}
       <nav className="workspace-tabs" role="tablist" aria-label="Job sections">{(() => {
@@ -195,7 +211,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
       {showCompare && <button className="btn-quiet btn-small compare-toggle" aria-pressed={comparing} title={`Show what changed from your base ${view === "resume" ? "resume" : "cover letter"}`} onClick={() => setComparing(!comparing)}>{comparing ? `Show the ${view === "resume" ? "resume" : "letter"}` : "Compare with base"}{!comparing && compareChanges?.changed ? <span className="count">{plural(compareChanges.changed, "change")}</span> : null}</button>}
     </div>
     {activeTab === "overview" && <div className="job-overview">
-      {FEATURES.interviews && (trackerStatus === "rejected" || trackerStatus === "withdrawn" || trackerStatus === "interviewing" || trackerStatus === "offer") && <DebriefPanel job={job} closed={trackerStatus === "rejected" || trackerStatus === "withdrawn"} onUpdateTracker={onUpdateTracker} onInsertPrompt={onInsertPrompt} />}
+      {FEATURES.interviews && (trackerStatus === "rejected" || trackerStatus === "withdrawn" || trackerStatus === "interviewing" || trackerStatus === "offer") && <DebriefPanel job={job} prepared={rounds.filter((round) => round.status !== "planned").length} closed={trackerStatus === "rejected" || trackerStatus === "withdrawn"} onUpdateTracker={onUpdateTracker} onInsertPrompt={onInsertPrompt} />}
       <div className="overview-cols">
         <div className="overview-col">
           <RolePanel job={job} />
@@ -215,7 +231,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
           {/* Shown once there are rounds; the Interview tab has the empty state (#223). */}
           {FEATURES.interviews && (interviewLoading || rounds.length > 0) && <section className="panel">
             <h2>Interviews</h2>
-            {interviewLoading ? <p className="muted">Reading rounds…</p> : rounds.length ? <ol className="round-list">{rounds.map((round) => <li key={round.id}><button className="btn-link" onClick={() => navigateRound(round.id)}>{round.label}</button><span className={`round-state is-${round.status}`}>{round.scheduledDate ?? round.status.replace("_", " ")}</span></li>)}</ol> : <p className="muted">No rounds yet.</p>}
+            {interviewLoading ? <p className="muted">Reading rounds…</p> : <ol className="round-list">{steps.map((step) => <li key={step.id}>{step.round ? <button className="btn-link" onClick={() => navigateRound(step.id)}>{step.label}</button> : <span>{step.label}</span>}<span className={`round-state is-${step.state}`}>{stepWhen(step)}</span></li>)}</ol>}
           </section>}
           <TrackerPanel job={job} onUpdate={onUpdateTracker} />
         </div>
@@ -251,7 +267,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
         </div>}
       </div>
     </>}
-    {FEATURES.interviews && activeTab === "interview" && <InterviewView job={job} overview={overview} loading={interviewLoading} initialRoundId={activeRoundId} onRoundChange={navigateRound} onOpenFile={(path) => onSelect(path)} onInsertPrompt={(text, label) => onInsertPrompt({ prompt: text, label })} />}
+    {FEATURES.interviews && activeTab === "interview" && <InterviewView job={job} overview={overview} loading={interviewLoading} initialRoundId={activeRoundId} actionSlot={actionSlot} onOverview={(next) => setKept({ jobId: job.id, overview: next })} onRoundChange={navigateRound} onOpenFile={(path) => onSelect(path)} onInsertPrompt={(text, label) => onInsertPrompt({ prompt: text, label })} />}
     {activeTab === "files" && <FilesTab jobId={job.id} files={files} onSelect={onSelect} />}
   </section>;
 }
@@ -517,14 +533,13 @@ function RolePanel({ job }: { job: JobFolderSummary }) {
   </section>;
 }
 
-const ROUND_LABELS: Record<InterviewRoundKind, string> = { recruiter: "Recruiter", hiring_manager: "Hiring manager", practical: "Practical", final: "Final panel", other: "Other" };
 const RESULT_LABELS: Record<NonNullable<JobOutcome["result"]>, string> = { rejected: "Rejected", withdrew: "I withdrew", no_reply: "No reply", offer: "Offer", accepted: "Accepted", declined: "Declined the offer" };
 
 /**
  * What happened with a job, for learning: the real interviews (prep alone never counts) and, once closed, how it ended
  * and why. Saved in the tracker (`interviews`, `outcome`); an older "Outcome: …" note is read once and moved over.
  */
-function DebriefPanel({ job, closed, onUpdateTracker, onInsertPrompt }: { job: JobFolderSummary; closed: boolean; onUpdateTracker: (update: JobTrackerUpdate) => Promise<void>; onInsertPrompt: (action: Pick<JobAction, "prompt" | "label">) => void }) {
+function DebriefPanel({ job, prepared, closed, onUpdateTracker, onInsertPrompt }: { job: JobFolderSummary; /** Rounds with prep, from the same list the interview pages show. */ prepared: number; closed: boolean; onUpdateTracker: (update: JobTrackerUpdate) => Promise<void>; onInsertPrompt: (action: Pick<JobAction, "prompt" | "label">) => void }) {
   const notes = job.tracker?.notes ?? "";
   const interviews = job.tracker?.interviews ?? [];
   const legacyReason = /^Outcome: (.*)$/m.exec(notes)?.[1] ?? "";
@@ -552,15 +567,14 @@ function DebriefPanel({ job, closed, onUpdateTracker, onInsertPrompt }: { job: J
     void onUpdateTracker({ interviews: events, ...(outcome ? { outcome: { ...outcome, stageReached: furthestOf(events) } } : {}) });
   }
   const company = job.company ?? displayJobName(job.name);
-  const prepared = job.interviewRoundCount ?? 0;
   return <section className="debrief-panel" aria-labelledby="debrief-title">
     <h2 id="debrief-title">What happened? <small>{interviews.length ? `${plural(interviews.length, "interview")} recorded` : prepared ? `Prep for ${plural(prepared, "round")}; record the interviews you actually had` : "Record any interviews you had"}</small></h2>
     {interviews.length > 0 && <ul className="interview-events">{interviews.map((event, index) => <li key={`${event.round}-${index}`}>
-      <span>{ROUND_LABELS[event.round]}</span>{event.date && <span className="muted">{event.date}</span>}
-      <button className="btn-link" aria-label={`Remove the ${ROUND_LABELS[event.round].toLowerCase()} interview`} onClick={() => void onUpdateTracker({ interviews: interviews.filter((_, other) => other !== index) })}>Remove</button>
+      <span>{RECORDED_LABELS[event.round]}</span>{event.date && <span className="muted">{dayWords(event.date)}</span>}
+      <button className="btn-link" aria-label={`Remove the ${RECORDED_LABELS[event.round].toLowerCase()} interview`} onClick={() => void onUpdateTracker({ interviews: interviews.filter((_, other) => other !== index) })}>Remove</button>
     </li>)}</ul>}
     <div className="interview-add">
-      <label><span>Interview</span><select value={round} onChange={(event) => setRound(event.target.value as InterviewRoundKind)}>{INTERVIEW_ROUNDS.map((value) => <option key={value} value={value}>{ROUND_LABELS[value]}</option>)}</select></label>
+      <label><span>Interview</span><select value={round} onChange={(event) => setRound(event.target.value as InterviewRoundKind)}>{INTERVIEW_ROUNDS.map((value) => <option key={value} value={value}>{RECORDED_LABELS[value]}</option>)}</select></label>
       <label><span>Date (optional)</span><input type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label>
       <button className="btn-quiet" onClick={addInterview}>Add interview</button>
     </div>
