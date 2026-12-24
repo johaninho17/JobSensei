@@ -82,9 +82,9 @@
 .side-nav { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .side-nav button, .side-foot button { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 32px; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-s); color: var(--muted); background: none; font: 500 var(--fs-14) var(--font-ui); text-align: left; cursor: pointer; }
 .side-nav button:hover, .side-foot button:hover:not(:disabled), .side-recent button:hover { background: var(--hover); }
-.side-nav button[aria-current="page"] { color: var(--ink); background: var(--raised); box-shadow: 0 0 0 1px var(--line); font-weight: 600; }
+.side-nav button[aria-current="page"], .side-foot button[aria-current="page"] { color: var(--ink); background: var(--raised); box-shadow: 0 0 0 1px var(--line); font-weight: 600; }
 .nav-icon { flex: 0 0 auto; color: var(--muted); }
-.side-nav button[aria-current="page"] .nav-icon { color: var(--accent); }
+.side-nav button[aria-current="page"] .nav-icon, .side-foot button[aria-current="page"] .nav-icon { color: var(--accent); }
 /* Labels shrink with an ellipsis so counts never overlap at the narrowest width (#12). */
 .side-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-nav .nav-icon, .side-count, .side-due { flex: none; }
@@ -1746,7 +1746,10 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .settings-row.is-wide textarea { width: 100%; }
 /* A section list with the open section beside it. */
 .section-page { display: flex; align-items: flex-start; gap: var(--space-6); }
-.section-page > .section-nav { position: sticky; top: 0; }
+.section-page > .section-nav { position: sticky; top: 52px; }
+/* Save stays in reach however long the section is. */
+.settings-page > .app-page-head { position: sticky; top: calc(-1 * var(--space-4)); z-index: 20; margin-top: calc(-1 * var(--space-4)); padding-top: var(--space-4); background: var(--canvas); }
+.settings-row-text .inline-error { display: block; margin: var(--space-1) 0 0; }
 .section-page-main { display: grid; flex: 1; gap: var(--space-3); min-width: 0; }
 .section-page-main > h2 { margin: 0; font: 600 var(--fs-18)/1.3 var(--font-ui); }
 .section-page-main > .muted { margin: 0; }

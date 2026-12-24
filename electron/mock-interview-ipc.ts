@@ -16,7 +16,7 @@ import { hasStoredGeminiKey, readGeminiKey, removeGeminiKey, saveGeminiKey } fro
 
 async function geminiKey(): Promise<string> {
   const key = await readGeminiKey();
-  if (!key) throw new Error("Add your Gemini API key in Settings → Interview first.");
+  if (!key) throw new Error("Add your Gemini API key in Settings → Interview prep first.");
   return key;
 }
 

@@ -325,7 +325,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
           if (cancelled) return;
           if (status === "needed") {
             baseLetterGate.current = "writing";
-            notify("Writing your base cover letter", "Every letter starts from it. Edit it in Settings → Cover letter.");
+            notify("Writing your base cover letter", "Every letter starts from it. Edit it in Settings → Writing.");
             void window.sensei.baseLetter.write().then((result) => {
               baseLetterGate.current = "done";
               if (result.error) notify("Couldn't write a base cover letter", result.error);
@@ -769,9 +769,10 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   }
 
   async function showPage(kind: PageLocation["kind"]) {
+    // Already there: nothing is left, so nothing is asked or marked as saved.
+    if (currentLocation.kind === kind) return;
     if (editorDirty && !(await confirmDiscard())) return;
     setEditorDirty(false);
-    if (currentLocation.kind === kind) return;
     pushLocation({ kind });
   }
   /** Settings is a page (#561); the Recruiter Edition keeps its small dialog. */

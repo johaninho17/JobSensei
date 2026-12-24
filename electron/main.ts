@@ -107,6 +107,11 @@ function createWindow(): void {
   mainWindow.webContents.on("did-fail-load", (_event, code, description, url) => console.error(`Sensei renderer failed to load (${code}): ${description} ${url}`));
   mainWindow.webContents.on("render-process-gone", (_event, details) => console.error(`Sensei renderer exited: ${details.reason}`));
   mainWindow.webContents.on("console-message", (event) => console.error(`Sensei renderer: ${event.message}`));
+  // The page holds the window open while an edit is unsaved. Without this question the window just didn't close.
+  mainWindow.webContents.on("will-prevent-unload", (event) => {
+    const leave = dialog.showMessageBoxSync(mainWindow!, { type: "question", message: "Close without saving?", detail: "Your edits since the last save will be lost.", buttons: ["Keep editing", "Close without saving"], defaultId: 0, cancelId: 0 });
+    if (leave === 1) event.preventDefault();
+  });
   mainWindow.on("closed", () => { terminal.stop(); runWatcher.stop(); mainWindow = undefined; });
   runWatcher.start();
   if (process.env.SENSEI_SMOKE_OUT) runSmokeCheck(mainWindow, process.env.SENSEI_SMOKE_OUT);
@@ -1014,6 +1019,6 @@ app.on("web-contents-created", (_event, contents) => {
   });
 });
 
-app.on("will-quit", () => globalShortcut.unregisterAll());
-app.on("before-quit", () => { workspaceWatcher?.close(); if (workspaceWatchTimer) clearTimeout(workspaceWatchTimer); terminal.stop(); });
+// Not on before-quit: the user can still keep the app open there, and a running draft must go on.
+app.on("will-quit", () => { globalShortcut.unregisterAll(); workspaceWatcher?.close(); if (workspaceWatchTimer) clearTimeout(workspaceWatchTimer); terminal.stop(); });
 app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });

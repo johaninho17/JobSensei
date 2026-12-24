@@ -174,6 +174,15 @@ describe("Lists that repeat themselves (U82, #167)", () => {
     for (const file of ["BrowserSetting", "BackupSetting", "GeminiKeySetting"]) expect(await readFile(`src/renderer/${file}.tsx`, "utf8"), file).toContain("return <SettingsRow");
   });
 
+  it("unsaved edits are never dropped in silence: the same page asks nothing, and closing the window asks (#561)", async () => {
+    const app = await readFile("src/renderer/App.tsx", "utf8");
+    const show = app.slice(app.indexOf("async function showPage("), app.indexOf("pushLocation({ kind });"));
+    expect(show.indexOf("currentLocation.kind === kind")).toBeLessThan(show.indexOf("setEditorDirty(false)"));
+    const main = await readFile("electron/main.ts", "utf8");
+    expect(main).toContain('webContents.on("will-prevent-unload"');
+    expect(main).not.toMatch(/on\("before-quit"[^\n]*terminal\.stop/);
+  });
+
   it("a workspace read never wipes what is being typed in Settings (#561)", () => {
     const saved = { min: 200, names: "Orbit", identity: { email: "" } };
     const draft = { ...saved, names: "Orbit, Falcon" };

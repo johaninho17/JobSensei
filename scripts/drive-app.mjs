@@ -317,6 +317,8 @@ try {
   failed = true;
 } finally {
   // A dialog or a stuck window can keep the app from closing, so it is ended after 10 s.
+  // Unsaved edits ask before closing; the answer here is to close, with no question on the user's screen.
+  await app.evaluate(({ dialog }) => { dialog.showMessageBoxSync = (_window, options) => { console.log(`Asked: ${options.message}`); return 1; }; }).catch(() => undefined);
   await within("closing the app", 10_000, app.close()).catch((error) => { console.log(error.message); failed = true; app.process().kill("SIGKILL"); });
   if (ownHome) console.log(`Stub Agy calls: ${(await readFile(agyLog, "utf8").catch(() => "")).split("\n").filter(Boolean).length}`);
   await rm(scratch, { recursive: true, force: true }).catch(() => undefined);
