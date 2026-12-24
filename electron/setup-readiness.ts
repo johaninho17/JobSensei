@@ -3,9 +3,12 @@
 import { workspaceFile } from "./workspace";
 import { readdir, stat } from "node:fs/promises";
 import { dirname, extname, join, resolve, sep } from "node:path";
-import { readinessSchema, RESUME_FORMAT_HELP, type Readiness, type ReadinessItem } from "../src/shared/readiness";
-import type { CandidateProfile, ContextManifest, Settings } from "../src/shared/schemas";
-import { loadCanonicalResumeBaseline } from "./canonical-resume";
+import { readinessSchema, RESUME_FORMAT_HELP, RESUME_PROBLEM, resumeJobsNote, type Readiness, type ReadinessItem, type ResumeRead } from "../src/shared/readiness";
+import type { CandidateProfile, CanonicalResumeEmployer, ContextManifest, Settings } from "../src/shared/schemas";
+import { BaseResumeProblem, loadCanonicalResumeBaseline, nameOnResume } from "./canonical-resume";
+import { RESUME_ADDITIONS_PATH } from "./resume-additions";
+import { jobMayHideMore, jobReadBack } from "./resume-heading";
+import { displayText } from "./resume-sections";
 import { featuresFor, type Features } from "../src/shared/edition";
 import { currentEdition } from "./edition";
 
@@ -20,20 +23,22 @@ export type ReadinessInput = {
   features?: Features;
 };
 
-type ResumeCheck = { ok: true; employers: number; lines: string[] } | { ok: false; message: string };
+type ResumeCheck = { ok: true; employers: number; lines: string[]; read: ResumeRead } | { ok: false; message: string; read: ResumeRead | null };
 const resumeCache = new Map<string, { key: string; check: ResumeCheck }>();
 
 /** Whether the base resume's structure can be read, cached by path and modification time. */
 export async function checkBaseResume(workspacePath: string, relativePath: string): Promise<ResumeCheck> {
   const absolute = resolve(workspacePath, relativePath);
-  if (absolute !== resolve(workspacePath) && !absolute.startsWith(`${resolve(workspacePath)}${sep}`)) return { ok: false, message: "The base resume must be inside the workspace's resumes folder. Choose it again in Profile → Setup." };
+  if (absolute !== resolve(workspacePath) && !absolute.startsWith(`${resolve(workspacePath)}${sep}`)) return { ok: false, read: null, message: "The base resume must be inside the workspace's resumes folder. Choose it again in Profile → Setup." };
   const info = await stat(absolute).catch(() => null);
-  if (!info?.isFile()) return { ok: false, message: `The base resume file is missing (${relativePath}). Choose it again in Setup.` };
-  // A PDF's structure comes from the .docx/.md beside it, so those files are part of the cache key.
+  if (!info?.isFile()) return { ok: false, read: null, message: `The base resume file is missing (${relativePath}). Choose it again in Setup.` };
+  // A PDF's structure comes from the .docx/.md with its name beside it, so those files are part of the cache key.
   const companions = extname(absolute).toLowerCase() === ".pdf"
     ? await Promise.all((await readdir(dirname(absolute)).catch(() => [] as string[])).filter((name) => /\.(?:md|docx)$/i.test(name)).sort().map(async (name) => `${name}@${(await stat(join(dirname(absolute), name)).catch(() => null))?.mtimeMs ?? 0}`))
     : [];
-  const key = `${info.mtimeMs}:${info.size}:${companions.join("|")}`;
+  // Skills or education typed in setup are part of what was read.
+  const typed = (await stat(workspaceFile(workspacePath, RESUME_ADDITIONS_PATH)).catch(() => null))?.mtimeMs ?? 0;
+  const key = `${info.mtimeMs}:${info.size}:${typed}:${companions.join("|")}`;
   const cached = resumeCache.get(absolute);
   if (cached?.key === key) return cached.check;
   let check: ResumeCheck;
@@ -41,17 +46,34 @@ export async function checkBaseResume(workspacePath: string, relativePath: strin
     const baseline = await loadCanonicalResumeBaseline(workspacePath, relativePath);
     // What the app read, so the user can confirm it before any job runs.
     const lines = [
-      ...baseline.employers.map((employer) => [employer.name, employer.title, employer.dateRange].filter(Boolean).join(" · ") + ` (${employer.originalBulletCount} bullet${employer.originalBulletCount === 1 ? "" : "s"})`),
+      ...baseline.employers.map((employer) => {
+        const { title, detail } = jobReadBack(employer.protectedLines);
+        return `${[title, detail].filter(Boolean).join(" · ")} (${employer.originalBulletCount} bullet${employer.originalBulletCount === 1 ? "" : "s"})`;
+      }),
       `Skills: ${baseline.originalSkillsLines.length} line${baseline.originalSkillsLines.length === 1 ? "" : "s"} · Education: ${baseline.educationLines.length} line${baseline.educationLines.length === 1 ? "" : "s"}${baseline.originalSummaryLines?.length ? " · Summary" : ""}`,
+      ...[jobsNote(baseline.employers)].flatMap((note) => note ? [`Note: ${note}`] : []),
       ...baseline.warnings.filter((warning) => !/^Linked PDF baseline/.test(warning)).slice(0, 3).map((warning) => `Note: ${warning}`),
     ];
-    check = { ok: true, employers: baseline.employers.length, lines };
+    check = { ok: true, employers: baseline.employers.length, lines, read: readBack({ headerLines: baseline.headerLines, employers: baseline.employers, skillsLines: baseline.originalSkillsLines, educationLines: baseline.educationLines }, null) };
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    check = { ok: false, message: `JobSensei couldn't read your base resume's sections (${reason}). It needs a header, a skills section, an experience section with at least one job, and an education section. ${RESUME_FORMAT_HELP}` };
+    // A known problem names the one thing to fix (#579); anything else says the file couldn't be opened and what can be.
+    check = error instanceof BaseResumeProblem
+      ? { ok: false, message: reason, read: error.read && (error.code === "skills" || error.code === "education") ? readBack(error.read, error.code) : null }
+      : { ok: false, read: null, message: reason === RESUME_PROBLEM.scan || reason === RESUME_FORMAT_HELP ? reason : `JobSensei couldn't open this resume. ${RESUME_FORMAT_HELP}` };
   }
   resumeCache.set(absolute, { key, check });
   return check;
+}
+
+function jobsNote(employers: CanonicalResumeEmployer[]): string | null {
+  const doubtful = employers.find(jobMayHideMore);
+  return doubtful ? resumeJobsNote(jobReadBack(doubtful.protectedLines.slice(0, 1)).title) : null;
+}
+
+function readBack(read: NonNullable<BaseResumeProblem["read"]>, missing: ResumeRead["missing"]): ResumeRead {
+  const text = (lines: string[]) => lines.map((line) => displayText(line.replace(/^[-*+]\s+/, ""))).filter(Boolean).join(" · ");
+  return { name: nameOnResume(read.headerLines), jobs: read.employers.map((employer) => jobReadBack(employer.protectedLines)), skills: text(read.skillsLines), education: text(read.educationLines), note: jobsNote(read.employers), missing };
 }
 
 const filled = (value: string | null | undefined) => Boolean(value && value.trim());
@@ -85,7 +107,7 @@ export async function computeReadiness(input: ReadinessInput): Promise<Readiness
   add({
     id: "agy", level: "required", state: !input.agy.installed ? "missing" : input.agy.signedIn === true ? "done" : input.agy.signedIn === false ? "problem" : "missing", action: "agy", path: null,
     title: "Agy signed in",
-    detail: !input.agy.installed ? "Agy isn't installed. Reinstall JobSensei, or install Agy and add it to PATH."
+    detail: !input.agy.installed ? "Agy comes with JobSensei, but it is missing on this computer. Download JobSensei again and install it over this one; your resume and jobs stay."
       : input.agy.signedIn === true ? (input.agy.plan ? `Agy is ready. ${input.agy.plan}.` : "Agy is ready.")
       : input.agy.signedIn === false ? "Agy is waiting for you: open the Agy panel and finish signing in."
       : "Installed. Open the Agy panel once and sign in (JobSensei gives Agy its own home, so this happens once).",
@@ -201,8 +223,10 @@ export async function computeReadiness(input: ReadinessInput): Promise<Readiness
   return readinessSchema.parse({
     items,
     ready: !firstMissing,
-    blocker: firstMissing ? `Finish setup first: ${firstMissing.title.charAt(0).toLowerCase()}${firstMissing.title.slice(1)}. ${firstMissing.detail}` : null,
+    blocker: firstMissing ? firstMissing.id === "agy" ? `Finish setup first. ${firstMissing.detail}` : `Finish setup first: ${firstMissing.title.charAt(0).toLowerCase()}${firstMissing.title.slice(1)}. ${firstMissing.detail}` : null,
     done: items.filter((item) => item.state === "done").length,
     total: items.length,
+    resume: resume?.read ?? null,
+    agyInstalled: input.agy.installed,
   });
 }

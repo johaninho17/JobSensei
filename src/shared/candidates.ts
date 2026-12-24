@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { DEFAULT_PDF_TEXT_SIZE, agyInstructionsSchema, pdfTextSizeSchema, type PdfTextSize } from "./schemas";
 import { agyBehaviorSchema } from "./agy-behavior";
+import { filePrefixFrom } from "./file-prefix";
 
 export const RECRUITER_DIR = "recruiter";
 export const CANDIDATES_DIR = "candidates";
@@ -94,6 +95,6 @@ export type CandidatesState = { candidates: CandidateEntry[]; activeId: string |
 
 /** File prefix for a new candidate's documents: `Alex_Morgan` (accents dropped; "Candidate" when nothing is left). */
 export function artifactPrefixFor(displayName: string): string {
-  const prefix = displayName.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40).replace(/_+$/, "");
+  const prefix = [...filePrefixFrom(displayName)].slice(0, 40).join("").replace(/_+$/, "");
   return prefix || "Candidate";
 }

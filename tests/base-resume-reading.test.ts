@@ -1,0 +1,221 @@
+// The base resume says the one thing that is missing, and reads a one-line job heading once (#579). Fictional resumes.
+import { experienceBulletLines, mammothHtmlToMarkdown } from "../electron/resume-sections";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { canonicalResumeDrifts, composeCanonicalResume, loadCanonicalResumeBaseline } from "../electron/canonical-resume";
+import { saveResumeAddition } from "../electron/resume-additions";
+import { jobHeadingParts, jobReadBack } from "../electron/resume-heading";
+import { copyIntoResumes } from "../electron/resume-files";
+import { pdfLinesToMarkdown } from "../electron/pdf-resume";
+import { checkBaseResume } from "../electron/setup-readiness";
+import { RESUME_PROBLEM } from "../src/shared/readiness";
+
+const HEADER = "**Rosa Delgado**\nTucson, AZ | rosa@example.com\n\n";
+const JOBS = "**WORK EXPERIENCE**\n\nShift Supervisor, Northside Freight, Columbus OH, 2019 - present\n\n- Ran a crew of nine.\n- Cut late loads by a third.\n\nDock Worker, Bluefin Storage, Dayton OH, 2016 to 2019\n\n- Loaded trucks.\n\n";
+const SKILLS = "**SKILLS**\n\nForklift, scheduling, Spanish\n\n";
+const EDUCATION = "**EDUCATION**\n\nHigh School Diploma, Eastfield High, 2015\n";
+const FILE = "resumes/Rosa.md";
+
+let root = "";
+beforeEach(async () => { root = await mkdtemp(join(tmpdir(), "resume-read-")); await mkdir(join(root, "resumes")); });
+afterEach(async () => { await rm(root, { recursive: true, force: true }); });
+const write = (text: string) => writeFile(join(root, FILE), text);
+const check = async (text: string) => { await write(text); return checkBaseResume(root, FILE); };
+
+describe("a resume that can't be used says the one thing to fix", () => {
+  it.each([
+    ["no Skills", HEADER + JOBS + EDUCATION, "skills", "Skills"],
+    ["no Education", HEADER + SKILLS + JOBS, "education", "Education"],
+    ["no jobs", HEADER + SKILLS + EDUCATION, "jobs", "Work Experience"],
+    ["no contact line", "**Rosa Delgado**\n\n" + SKILLS + JOBS + EDUCATION, "header", "name and a contact line"],
+  ] as const)("%s", async (_name, text, code, heading) => {
+    const result = await check(text);
+    expect(result).toMatchObject({ ok: false, message: RESUME_PROBLEM[code] });
+    const message = (result as { message: string }).message;
+    expect(message).toContain(heading);
+    for (const other of ["Skills", "Education", "Work Experience"].filter((name) => name !== heading)) expect(message).not.toContain(other);
+  });
+
+  it("still shows the rest of what it read when only Skills is missing", async () => {
+    expect((await check(HEADER + JOBS + EDUCATION)).read).toMatchObject({ name: "Rosa Delgado", missing: "skills", jobs: [{ title: "Shift Supervisor" }, { title: "Dock Worker" }], education: "High School Diploma, Eastfield High, 2015" });
+  });
+
+  it("leaves the name empty when the resume starts with an address", async () => {
+    expect((await check("14 Palm Street, Tucson\nrosa@example.com\n\n" + SKILLS + JOBS + EDUCATION)).read?.name).toBe("");
+  });
+});
+
+describe("skills typed in setup", () => {
+  it("make the resume usable, headed like the jobs, without changing the file", async () => {
+    const text = HEADER + JOBS + EDUCATION;
+    await write(text);
+    expect((await checkBaseResume(root, FILE)).ok).toBe(false);
+    await saveResumeAddition(root, FILE, "skills", "food safety\n- ordering\n**Spanish**\n");
+    const read = await checkBaseResume(root, FILE);
+    expect(read).toMatchObject({ ok: true, read: { skills: "food safety, ordering, Spanish", missing: null } });
+    expect(await readFile(join(root, FILE), "utf8")).toBe(text);
+    const baseline = await loadCanonicalResumeBaseline(root, FILE);
+    const resume = composeCanonicalResume(baseline, { skillsLines: baseline.originalSkillsLines, employers: baseline.employers.map(({ name, originalBullets }) => ({ name, bullets: originalBullets })) });
+    expect(resume).toContain("**SKILLS**\n\nfood safety, ordering, Spanish\n\n**WORK EXPERIENCE**");
+    expect(canonicalResumeDrifts(resume, baseline)).toEqual([]);
+  });
+
+  it("never read as a heading, and never replace a Skills section the file has", async () => {
+    await write(HEADER + JOBS + EDUCATION);
+    await saveResumeAddition(root, FILE, "skills", "LEADERSHIP\nCPR");
+    expect((await checkBaseResume(root, FILE)).read).toMatchObject({ skills: "LEADERSHIP, CPR." });
+    await saveResumeAddition(root, FILE, "skills", "Expertise");
+    expect((await checkBaseResume(root, FILE)).ok).toBe(true);
+    expect((await check(HEADER + SKILLS + JOBS + EDUCATION)).read?.skills).toBe("Forklift, scheduling, Spanish");
+  });
+
+  it("asks for one section at a time, and refuses an empty answer", async () => {
+    await write(HEADER + JOBS);
+    await expect(saveResumeAddition(root, FILE, "skills", " \n- ")).rejects.toThrow("Type at least one skill.");
+    await saveResumeAddition(root, FILE, "skills", "Forklift");
+    expect((await checkBaseResume(root, FILE)).read?.missing).toBe("education");
+    await saveResumeAddition(root, FILE, "education", "High School Diploma, 2015");
+    expect(await checkBaseResume(root, FILE)).toMatchObject({ ok: true, read: { skills: "Forklift", education: "High School Diploma, 2015" } });
+  });
+});
+
+describe("a job written on one line", () => {
+  it("names each part once and keeps the line as written on the resume", async () => {
+    const result = await check(HEADER + SKILLS + JOBS + EDUCATION);
+    expect(result.read?.jobs).toEqual([
+      { title: "Shift Supervisor", detail: "Northside Freight, Columbus OH · 2019 - present" },
+      { title: "Dock Worker", detail: "Bluefin Storage, Dayton OH · 2016 to 2019" },
+    ]);
+    expect((result as { lines: string[] }).lines[0]).toBe("Shift Supervisor · Northside Freight, Columbus OH · 2019 - present (2 bullets)");
+    const baseline = await loadCanonicalResumeBaseline(root, FILE);
+    expect(baseline.employers[0]).toMatchObject({ name: "Northside Freight", title: "Shift Supervisor", dateRange: "2019 - present", location: "Columbus OH", protectedLines: ["Shift Supervisor, Northside Freight, Columbus OH, 2019 - present"] });
+    expect(composeCanonicalResume(baseline, { skillsLines: ["Forklift"], employers: baseline.employers.map(({ name, originalBullets }) => ({ name, bullets: originalBullets })) })).toContain("\nShift Supervisor, Northside Freight, Columbus OH, 2019 - present\n- Ran a crew");
+  });
+
+  it.each([
+    [["**Larkfield Home Goods** — Shift Lead | Aug 2022 – Present"], "Shift Lead", "Larkfield Home Goods · Aug 2022 – Present"],
+    [["**Registered Nurse**, Mercy Clinic, Dayton, OH\tMar 2020 - Jun 2022"], "Registered Nurse", "Mercy Clinic, Dayton, OH · Mar 2020 - Jun 2022"],
+    [["Acme Tools, Inc., Remote", "Sales Manager, 2018 – 2020"], "Sales Manager", "Acme Tools, Inc., Remote · 2018 – 2020"],
+    [["Director of Nursing | Harbor Hospital | 01/2019 - 02/2021"], "Director of Nursing", "Harbor Hospital · 01/2019 - 02/2021"],
+  ])("reads %s", (lines, title, detail) => { expect(jobReadBack(lines)).toEqual({ title, detail }); });
+
+  it("shows the line once, as written, when the parts can't be told apart", async () => {
+    for (const line of ["Wonder Weaver, Moon Loft, 2019 - 2021", "Manager, Sales, Acme Tools, 2019 - 2021", "Store Manager, Home Depot Manager, 2019 - 2021"]) {
+      expect(jobHeadingParts([line]), line).toBeNull();
+      expect(jobReadBack([line])).toEqual({ title: line, detail: null });
+    }
+    await write(HEADER + SKILLS + "**Experience**\n\nWonder Weaver, Moon Loft, 2019 - 2021\n\n- Wove.\n\n" + EDUCATION);
+    expect((await loadCanonicalResumeBaseline(root, FILE)).employers[0]).toMatchObject({ name: "Wonder Weaver, Moon Loft", dateRange: "2019 - 2021" });
+  });
+});
+
+describe("bullets typed as a character in a Word file", () => {
+  it("are read as bullets, so the next job is still a job", () => {
+    const markdown = mammothHtmlToMarkdown("<p><strong>Experience</strong></p><p>Line Cook, Harbor Grill, 2021 - 2024</p><p>\t•\tCooked 120 covers a night.</p><p>Prep Cook, Juniper Cafe, 2019 - 2021</p><p>• Prepared sauces.</p>");
+    expect(experienceBulletLines(markdown)).toEqual({ all: ["Cooked 120 covers a night.", "Prepared sauces."], firstEmployer: ["Cooked 120 covers a night."] });
+  });
+});
+
+const twoJobs = (bullet: string) => `<p><strong>Experience</strong></p><p>Foreman, Harbor Works, 2021 - 2024</p><p>${bullet}Ran a crew of nine</p><p>${bullet}Cut late loads by a third</p><p>Dock Worker, Bluefin Storage, 2016 - 2019</p><p>${bullet}Loaded trucks</p>`;
+
+describe("bullets typed as any other character (tester round 8)", () => {
+  it.each(["➢ ", "✓\t", "◆", "– ", "o\t", "o ", "\uF0D8 ", "\uF0A7", "§\t", "Ø ", "ü\t", "v\t", "<strong>➢</strong> ", "<strong>o</strong>\t"])("%j keeps both jobs, in Word and Markdown", async (bullet) => {
+    const markdown = mammothHtmlToMarkdown(twoJobs(bullet));
+    const result = await check(HEADER + SKILLS + markdown + "\n\n" + EDUCATION);
+    expect(result.read?.jobs.map((job) => job.title)).toEqual(["Foreman", "Dock Worker"]);
+    expect(result.read?.note).toBeNull();
+    expect((await loadCanonicalResumeBaseline(root, FILE)).employers.map((job) => job.originalBullets)).toEqual([["Ran a crew of nine", "Cut late loads by a third"], ["Loaded trucks"]]);
+  });
+
+  it("keeps bold words in a bullet, and lines that only look like one", async () => {
+    await check(HEADER + SKILLS + "**Experience**\n\nOverlook Works\nForeman\n– 2019 to 2021\n\n➢ **Safety:** no accidents\n\n" + EDUCATION);
+    expect((await loadCanonicalResumeBaseline(root, FILE)).employers).toMatchObject([{ protectedLines: ["Overlook Works", "Foreman", "– 2019 to 2021"], originalBullets: ["**Safety:** no accidents"] }]);
+  });
+
+  it("are read from a PDF too", () => {
+    const line = (text: string, x: number) => ({ segments: [{ text, bold: false }], x, size: 10, page: 1 });
+    for (const glyph of ["◆ ", "o ", "\uF0D8 ", "➢ "]) {
+      expect(pdfLinesToMarkdown([line("Foreman, Harbor Works, 2021 - 2024", 50), line(`${glyph}Ran a crew`, 60), line("Dock Worker, Bluefin, 2016 - 2019", 50), line(`${glyph}Loaded trucks`, 60)]))
+        .toBe("Foreman, Harbor Works, 2021 - 2024\n- Ran a crew\nDock Worker, Bluefin, 2016 - 2019\n- Loaded trucks");
+    }
+  });
+});
+
+describe("a job that can't be read is said, not left out in silence", () => {
+  const read = async (jobs: string) => (await check(HEADER + SKILLS + "**Experience**\n\n" + jobs + "\n\n" + EDUCATION));
+  it.each([
+    ["an unknown bullet mark", "Foreman, Harbor Works, 2021 - 2024\n»» Ran a crew\n»» Cut late loads\nDock Worker, Bluefin Storage, 2016 - 2019\n»» Loaded trucks"],
+    ["plain sentences between two jobs", "Foreman, Harbor Works, 2021 - 2024\nRan a crew of nine.\nCut late loads by a third.\nDock Worker, Bluefin Storage, 2016 - 2019\n- Loaded trucks"],
+    ["one job with plain sentences", "Foreman, Harbor Works, 2021 - 2024\nRan a crew of nine and cut late loads by a third."],
+  ])("%s", async (_name, jobs) => {
+    const result = await read(jobs);
+    expect(result.read?.note).toContain("A job or its bullets may be missing. The lines under “Foreman” don't");
+    expect((result as { lines: string[] }).lines.some((line) => line.startsWith("Note: A job or its bullets may be missing."))).toBe(true);
+  });
+  it.each([
+    ["dates of the employer above the role's", "**Acme Tools, Inc.** 2015 – 2022\nColumbus, OH\nManager, 2019 – 2022\n- Led a team."],
+    ["a company line under the heading", "**Acme Tools** | 2015 – 2022\nA regional maker of hand tools with nine shops in three states.\n- Led a team."],
+    ["a job without bullets", "Foreman, Harbor Works, 2021 - 2024\n- Ran a crew.\n\nDock Worker, Bluefin Storage, 2016 - 2019"],
+  ])("is not said for %s", async (_name, jobs) => { expect((await read(jobs)).read?.note).toBeNull(); });
+});
+
+describe("headings that are sections, not jobs", () => {
+  const jobsOf = (result: Awaited<ReturnType<typeof check>>) => result.read?.jobs.map((job) => job.title);
+  it("Academic Background is Education, and Key Competencies is Skills", async () => {
+    const result = await check(HEADER + SKILLS.replace("SKILLS", "KEY COMPETENCIES") + JOBS + EDUCATION.replace("EDUCATION", "ACADEMIC BACKGROUND"));
+    expect(result).toMatchObject({ ok: true, read: { skills: "Forklift, scheduling, Spanish", education: "High School Diploma, Eastfield High, 2015" } });
+    expect(jobsOf(result)).toEqual(["Shift Supervisor", "Dock Worker"]);
+  });
+  it("Qualifications is Education when it names the schooling and nothing else does", async () => {
+    const result = await check(HEADER + SKILLS + JOBS + EDUCATION.replace("EDUCATION", "QUALIFICATIONS"));
+    expect(result).toMatchObject({ ok: true, read: { education: "High School Diploma, Eastfield High, 2015" } });
+    expect(jobsOf(result)).toEqual(["Shift Supervisor", "Dock Worker"]);
+  });
+  it("Qualifications is otherwise a section kept as written, wherever it is", async () => {
+    const own = "**QUALIFICATIONS**\n\nCalm under pressure; MS Office\n\n";
+    for (const text of [HEADER + SKILLS + JOBS + own + EDUCATION, HEADER + own + SKILLS + JOBS + EDUCATION]) {
+      expect(jobsOf(await check(text))).toEqual(["Shift Supervisor", "Dock Worker"]);
+      const baseline = await loadCanonicalResumeBaseline(root, FILE);
+      expect(baseline.headerLines).toHaveLength(2);
+      expect(baseline.extraSections).toEqual([{ headingLine: "**QUALIFICATIONS**", lines: ["Calm under pressure; MS Office"] }]);
+      const resume = composeCanonicalResume(baseline, { skillsLines: baseline.originalSkillsLines, employers: baseline.employers.map(({ name, originalBullets }) => ({ name, bullets: originalBullets })) });
+      expect(resume).toContain("**QUALIFICATIONS**\n\nCalm under pressure; MS Office");
+      expect(canonicalResumeDrifts(resume, baseline)).toEqual([]);
+    }
+  });
+});
+
+describe("the name and contact lines", () => {
+  it.each([
+    ["Pat Doe | pat@example.com | 555-0100", "Pat Doe"],
+    ["**Pat Doe** pat@example.com", "Pat Doe"],
+    ["Pat Doe, Phone: (555) 010-0199", "Pat Doe"],
+    ["ŁUKASZ WÓJCIK • lukasz@example.com", "Łukasz Wójcik"],
+    ["CURRICULUM VITAE\nPat Doe\npat@example.com", "Pat Doe"],
+    ["# Curriculum Vitae\n**PAT DOE** | pat@example.com", "Pat Doe"],
+  ])("%j", async (header, name) => {
+    const result = await check(`${header}\n\n${SKILLS}${JOBS}${EDUCATION}`);
+    expect(result).toMatchObject({ ok: true, read: { name } });
+    // The line stays as written on every resume.
+    const baseline = await loadCanonicalResumeBaseline(root, FILE);
+    expect(composeCanonicalResume(baseline, { skillsLines: ["Forklift"], employers: baseline.employers.map(({ name: employer, originalBullets }) => ({ name: employer, bullets: originalBullets })) }).startsWith(`${header}\n\n`)).toBe(true);
+  });
+  it("still asks when one of the two is missing", async () => {
+    for (const header of ["Pat Doe", "pat@example.com | 555-010-0100"]) expect(await check(`${header}\n\n${SKILLS}${JOBS}${EDUCATION}`)).toMatchObject({ ok: false, message: RESUME_PROBLEM.header });
+  });
+});
+
+describe("the name a chosen resume gets in resumes/", () => {
+  it("never pairs it with another format's file, never replaces one, and keeps every letter", async () => {
+    const source = join(root, "from");
+    await mkdir(source);
+    const add = async (name: string) => { await writeFile(join(source, name), name); return basename(await copyIntoResumes(join(root, "resumes"), join(source, name))); };
+    expect(await add("alex.docx")).toBe("alex.docx");
+    expect(await add("alex.PDF")).toBe("alex-2.pdf");
+    expect(await add("alex.docx")).toBe("alex-3.docx");
+    expect(await add("Łukasz CV.docx")).toBe("Łukasz-CV.docx");
+    expect(await readFile(join(root, "resumes", "alex.docx"), "utf8")).toBe("alex.docx");
+  });
+});

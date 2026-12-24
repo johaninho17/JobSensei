@@ -24,6 +24,6 @@ export function skipInBackup(relativePath: string): boolean {
 
 /** The backup's file name: `<prefix>_JobSensei_backup_<date>.zip`. */
 export function backupName(artifactPrefix: string | null | undefined, date = new Date()): string {
-  const prefix = (artifactPrefix ?? "").replace(/[^A-Za-z0-9_-]/g, "");
+  const prefix = (artifactPrefix ?? "").replace(/[^\p{L}\p{N}\p{M}_-]/gu, "");
   return `${prefix ? `${prefix}_` : ""}JobSensei_backup_${date.toISOString().slice(0, 10)}.zip`;
 }

@@ -2,12 +2,15 @@
 // One owner for turning PDF text into resume lines: bullets, wrapped lines, bold runs, column gaps, headings.
 // Both editions read a PDF base resume this way (#356).
 
+import { RESUME_PROBLEM } from "../src/shared/readiness";
+import { TYPED_BULLET_START } from "./resume-sections";
+
 export type PdfSegment = { text: string; bold: boolean };
 export type PdfLine = { segments: PdfSegment[]; x: number; size: number; page: number };
 
 type Item = { text: string; x: number; y: number; width: number; size: number; bold: boolean };
 
-const BULLET = /^[•●▪‣◦○■□➢►✓✔·•●▪‣⁃*–-]\s*/;
+const BULLET = new RegExp(`${TYPED_BULLET_START.source}|^[*–-]\\s*`);
 const BOLD_FONT = /bold|black|heavy|semibold|demi/i;
 
 /** Text items of each page with position, size, and whether the font is bold. */
@@ -165,7 +168,7 @@ export async function pdfResumeMarkdown(buffer: Buffer): Promise<{ markdown: str
   const pages = await pdfItems(buffer);
   const lines = pages.flatMap((items, index) => linesFromItems(items, index + 1));
   if (!lines.length) {
-    throw new Error("This PDF has no text JobSensei can read (it may be a scanned image). Use the Word (.docx) or Markdown (.md) version.");
+    throw new Error(RESUME_PROBLEM.scan);
   }
   return { markdown: pdfLinesToMarkdown(lines), warnings: ["Read from a PDF: check each role, its dates, and its bullets in What JobSensei read."] };
 }
