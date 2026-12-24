@@ -56,8 +56,10 @@ export function normalPayText(text: string | null | undefined): string | null {
   // "base · OTE total", or "OTE total" alone: each side is formatted and the label stays (#611).
   const ote = /^(.*?)(?:\s*·\s*)?\bOTE (?=[$£€])(.+)$/.exec(value);
   if (ote) return [ote[1] ? normalPayText(ote[1]) : null, `OTE ${normalPayText(ote[2])}`].filter(Boolean).join(" · ");
-  // What a mistyped amount was meant to be is not ours to say: the posting's own words stay.
-  if ((value.match(/\d[\d,]*/g) ?? []).some(mistypedAmount)) return value;
+  // What a mistyped amount was meant to be is not ours to say: the posting's own figures stay, without the text around them.
+  if ((value.match(/\d[\d,]*/g) ?? []).some(mistypedAmount)) {
+    return /[$£€]?\s?\d[\d,]*(?:\.\d+)?\s?[kK]?(?:\s*(?:-|–|—|to)\s*[$£€]?\s?\d[\d,]*(?:\.\d+)?\s?[kK]?)?(?:\s?\/\s?(?:year|yr|hour|hr|month|mo)\b)?/.exec(value)![0].trim();
+  }
   const found = [...value.matchAll(/([$£€])?\s?(\d[\d,]*(?:\.\d+)?)\s*([kK])?\b/g)]
     .map((match) => ({ symbol: match[1] ?? null, k: Boolean(match[3]), amount: Number(match[2]!.replace(/,/g, "")) * (match[3] ? 1000 : 1) }))
     .filter((entry) => entry.amount >= 5);

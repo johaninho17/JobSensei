@@ -12,6 +12,7 @@ describe("an amount with its commas in the wrong places", () => {
   });
   it("shows as written", () => {
     expect(normalPayText("$106,000–$142,00/year")).toBe("$106,000–$142,00/year");
+    expect(normalPayText("$106,000-$142,00 In addition to the base pay, 15% variable.")).toBe("$106,000-$142,00");
     expect(normalPayText("$106,000–$142,000/year")).toBe("$106,000 – $142,000 a year");
   });
 });
