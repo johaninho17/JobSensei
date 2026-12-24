@@ -1,4 +1,4 @@
-import { stoppedItem } from "../shared/job-queue";
+import { setQueuePaused, stoppedItem } from "../shared/job-queue";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent } from "react";
 import { jobSettingsScore } from "../shared/agy-behavior";
 import { looksLikePastedPosting } from "../shared/paste-limits";
@@ -579,7 +579,7 @@ function JobQueueBox({ open, focus, queue, jobs, agyReady, onOpenAgy, onSave, on
     {visible.length > 0 && <ol className="queue-list" aria-label="Job queue">{visible.map((item) => {
       const job = item.jobId ? jobs.find((candidate) => candidate.id === item.jobId) : null;
       return <li key={item.id} className={`queue-item is-${item.status}`}>
-        <span className="queue-state">{item.status === "queued" && !queue.autoRun ? "Paused" : QUEUE_LABEL[item.status]}</span>
+        <span className="queue-state">{item.status === "queued" && !queue.autoRun && !item.manual ? "Paused" : QUEUE_LABEL[item.status]}</span>
         <span className="queue-url">{nameOf(item)}{item.status === "needs_attention" && item.reason ? <span className="muted"> · {item.reason}</span> : null}</span>
         <span className="queue-actions">
           {job && <button className="btn-link" onClick={() => onOpenJob(job.id)}>Open job</button>}
@@ -602,7 +602,7 @@ function JobQueueBox({ open, focus, queue, jobs, agyReady, onOpenAgy, onSave, on
     {QUEUE_LIST}
     {waitsForAgy && <p className="queue-wait">{waiting} waiting for Agy. The queue starts by itself once Agy is open and signed in. <button className="btn-link" onClick={onOpenAgy}>Open Agy</button></p>}
     {/* The queue's one pause switch, in both editions, beside the queue it controls (U207). Add job never changes it. */}
-    {stopped && waiting > 0 ? <p className="queue-switch"><strong>Queue stopped</strong> · {nameOf(stopped)} needs attention. Try it again or remove it, and the {waiting === 1 ? "waiting job goes" : `${waiting} waiting jobs go`} on.</p> : <p className="queue-switch"><strong>{queue.autoRun ? "Queue running" : "Queue paused"}</strong>{queue.autoRun ? (waitsForAgy ? " ·" : " · the next job goes to Agy when it is free.") : " · nothing goes to Agy until you start it."} <button className="btn-link" onClick={() => onSave({ ...queue, autoRun: !queue.autoRun })}>{queue.autoRun ? "Pause the queue" : waiting > 0 ? `Start the queue (${waiting})` : "Start the queue"}</button></p>}
+    {stopped && waiting > 0 ? <p className="queue-switch"><strong>Queue stopped</strong> · {nameOf(stopped)} needs attention. Try it again or remove it, and the {waiting === 1 ? "waiting job goes" : `${waiting} waiting jobs go`} on.</p> : <p className="queue-switch"><strong>{queue.autoRun ? "Queue running" : "Queue paused"}</strong>{queue.autoRun ? (waitsForAgy ? " ·" : " · the next job goes to Agy when it is free.") : queue.items.some((item) => item.status === "queued" && item.manual) ? " · only a job you sent since then goes to Agy." : " · nothing goes to Agy until you start it."} <button className="btn-link" onClick={() => onSave(setQueuePaused(queue, queue.autoRun))}>{queue.autoRun ? "Pause the queue" : waiting > 0 ? `Start the queue (${waiting})` : "Start the queue"}</button></p>}
   </section>;
 }
 

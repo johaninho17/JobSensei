@@ -140,7 +140,7 @@ describe("Queue from Add job", () => {
   });
 
   it("calls a waiting job Paused while the queue is paused", () => {
-    expect(readFileSync("src/renderer/JobsHome.tsx", "utf8")).toContain('item.status === "queued" && !queue.autoRun ? "Paused"');
+    expect(readFileSync("src/renderer/JobsHome.tsx", "utf8")).toContain('item.status === "queued" && !queue.autoRun && !item.manual ? "Paused"');
   });
 
   // The pause switch lived in the form, so a box left ticked while adding one job resumed the whole queue.

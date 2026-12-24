@@ -231,7 +231,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
           </div>
             {/* One main button that follows the job (U208): what it says is mainAction in job-main-action.ts. */}
             <div className="job-head-action">
-              {queuePlace && (queuePlace.state !== "stopped" || main?.kind === "agy") && <p className="job-head-waiting" role="status">{queuePlace.text}{queuePlace.state !== "running" && onOpenJobs && <> <button className="btn-link" onClick={onOpenJobs}>See the queue</button></>}</p>}
+              {queuePlace && (queuePlace.state !== "stopped" || main?.kind === "agy") && <p className="job-head-waiting" role="status">{queuePlace.text}{queuePlace.state !== "running" && onOpenJobs && <> <button className="btn-link" onClick={onOpenJobs}>{queuePlace.link}</button></>}</p>}
               {openStep ? <span ref={setActionSlot} /> : queuePlace && queuePlace.state !== "stopped" ? null : main && !(FEATURES.candidates && activeTab === "application" && view === "review") && <button className="btn-primary" disabled={makingPdfs} title={main.kind === "agy" && next ? `Sends this request to Agy for ${job.company ?? displayJobName(job.name)}, ${job.title ?? "this job"}.` : undefined} onClick={runMain}>{makingPdfs ? "Making PDFs…" : main.label}</button>}
               {/* Added date, corrected fields, and Edit details live in the header's menu (U82). */}
               <details className="jobs-more job-head-more">

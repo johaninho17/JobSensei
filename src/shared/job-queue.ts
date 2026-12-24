@@ -87,19 +87,29 @@ export function joinQueue(queue: JobQueue, item: JobQueueItem): { queue: JobQueu
   return { queue: { ...queue, items: [...items.filter((candidate) => !dropped.has(candidate)), item] }, added: true, ahead };
 }
 
-export type QueuePlace = { state: "waiting" | "running" | "stopped"; text: string };
+/** Pausing holds every waiting job, the ones sent by hand too; one sent by hand after that still goes (it was asked for). */
+export function setQueuePaused(queue: JobQueue, paused: boolean): JobQueue {
+  return { ...queue, autoRun: !paused, items: paused ? queue.items.map((item) => item.status === "queued" ? { ...item, manual: false } : item) : queue.items };
+}
+
+/** The queue without a job that was moved to the Trash, so Agy never drafts it back. A run already under way ends by itself. */
+export function withoutJob(queue: JobQueue, jobId: string): JobQueue {
+  return { ...queue, items: queue.items.filter((item) => item.jobId !== jobId || item.status === "running") };
+}
+
+export type QueuePlace = { state: "waiting" | "running" | "stopped"; text: string; /** What the link to the queue says. */ link: string };
 
 /** What a job's page says while the job is in the line, or null when it is not (#595). */
 export function queuePlace(queue: JobQueue, jobId: string): QueuePlace | null {
   const item = queueItemFor(queue, jobId);
   if (!item) return null;
-  if (item.status === "running") return { state: "running", text: "Agy is drafting this job" };
-  if (item.status === "needs_attention") return { state: "stopped", text: item.reason ?? "The last draft didn't finish" };
+  if (item.status === "running") return { state: "running", text: "Agy is drafting this job", link: "See the queue" };
+  if (item.status === "needs_attention") return { state: "stopped", text: item.reason ?? "The last draft didn't finish", link: "See the queue" };
   const stopped = stoppedItem(queue);
-  if (stopped) return { state: "waiting", text: `Waiting: ${stopped.label ?? stopped.url ?? "another job"} stopped the queue` };
-  if (!queue.autoRun && !item.manual) return { state: "waiting", text: "Waiting: the queue is paused" };
+  if (stopped) return { state: "waiting", text: `Waiting: ${stopped.label ?? stopped.url ?? "another job"} stopped the queue.`, link: "Try it again or remove it" };
+  if (!queue.autoRun && !item.manual) return { state: "waiting", text: "Waiting: the queue is paused.", link: "Start the queue" };
   const ahead = queue.items.slice(0, queue.items.indexOf(item)).filter((candidate) => candidate.status === "queued" || candidate.status === "running").length;
-  return { state: "waiting", text: ahead ? `Waiting for Agy, ${ahead} ahead` : "Waiting for Agy" };
+  return { state: "waiting", text: ahead ? `Waiting for Agy, ${ahead} ahead` : "Waiting for Agy", link: "See the queue" };
 }
 
 /** Whether Agy reported a used-up quota after the running item was sent (#430). */

@@ -7,7 +7,7 @@ import { isRecordingPath } from "../shared/recordings";
 import { activeInterviews } from "../shared/interview-progress";
 import { createPortal } from "react-dom";
 import { TRACKER_STATUSES, type JobQueue, type JobTrackerUpdate, type TrackerStatus, type RunStatus, type ApplicationStatus, type CandidateProfile, type ContextManifest, type FilePreview, type FileTreeNode, type InterviewOverview, type JobFolderSummary, type SearchResult, type Settings, type WorkspaceSummary } from "../shared/schemas";
-import { advanceQueue, afterQuotaHit, agyReadiness, newQueueItem, promptForItem, quotaHitOnRunning, joinQueue, queueItemFor, queuePlace } from "../shared/job-queue";
+import { advanceQueue, afterQuotaHit, agyReadiness, newQueueItem, promptForItem, quotaHitOnRunning, joinQueue, queueItemFor, queuePlace, withoutJob } from "../shared/job-queue";
 import { taskForAction } from "../shared/agy-models";
 import { jobsToCsv } from "../shared/jobs-csv";
 import { TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, isArchived, liveApplicationCount, readyToSend, undoMove } from "../shared/tracker";
@@ -199,13 +199,16 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   async function confirmNotDuplicate(incoming: { url?: string | null; company?: string | null; title?: string | null }): Promise<boolean> {
     const found = findDuplicateJob(jobs, incoming);
     if (!found) return true;
+    // The same posting, still in the line: adding it again could only be refused later (#595).
+    const inLine = found.samePosting ? queueItemFor(queueRef.current, found.job.id) : null;
+    if (inLine && inLine.status !== "needs_attention") throw new Error("This job is already waiting for Agy.");
     if (shortcutAdding.current) notify("JobSensei has a question", "You may already have this job. Open JobSensei to finish adding it.");
     const existing = found.job;
     const which = `${[existing.company, existing.title].filter(Boolean).join(", ") || existing.name} (${TRACKER_LABELS[effectiveStatus(existing)].toLowerCase()}, added ${new Date(existing.createdAt).toLocaleDateString()})`;
     // An applied or archived job is never drafted over: a new posting, or the same one after applying, gets its own job (#456).
     if (found.samePosting) return askConfirm({ title: "You already have this job", body: `${which}. Add it again anyway? If you applied or archived it, the new drafts get their own job.`, confirmLabel: "Add it again" });
     if (found.samePosting === false) return askConfirm({ title: "An earlier posting of this role", body: `${which}. This posting is added as its own job; the earlier one stays as it is.`, confirmLabel: "Add as a new job" });
-    return askConfirm({ title: "You have a job with this company and title", body: `${which}. A new posting is added as its own job; the earlier one stays as it is.`, confirmLabel: "Add" });
+    return askConfirm({ title: "You have a job with this company and title", body: `${which}. If this is a new posting, it gets its own job and the earlier one stays as it is.`, confirmLabel: "Add" });
   }
   async function queueJob(input: { kind: "link"; url: string; batch?: { index: number; size: number } } | { kind: "paste"; text: string; note?: string; html?: string } | { kind: "found"; id: string; auto?: boolean } | { kind: "saved"; jobId: string } | { kind: "staged"; id: string; url: string | null; company: string; title: string }, manual: boolean): Promise<number> {
     // The app says what setup is missing before a job reaches Agy (electron/setup-readiness.ts owns the rules).
@@ -1096,6 +1099,8 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       const nextCareerPaths = selectedCareerPaths.filter((candidate) => candidate !== path && !candidate.startsWith(deletedPrefix));
       const nextJobFiles = selectedJobFiles.filter((candidate) => candidate !== path && !candidate.startsWith(deletedPrefix));
       await window.sensei.files.deletePath(path);
+      const trashedJob = jobs.find((job) => job.relativePath === path);
+      if (trashedJob && queueItemFor(queueRef.current, trashedJob.id)) await saveQueue(withoutJob(queueRef.current, trashedJob.id));
       if (selectedPath === path || selectedPath?.startsWith(deletedPrefix)) { setSelectedPath(null); setPreview(null); setEditorDirty(false); }
       setSelectedCareerPaths(nextCareerPaths);
       setSelectedJobFiles(nextJobFiles);
