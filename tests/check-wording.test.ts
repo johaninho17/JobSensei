@@ -42,6 +42,10 @@ describe("the application check in plain words", () => {
   });
 
   it("never says to read a line it doesn't show, and says how long a long letter is", () => {
+    const past = findingWords(issue("LINE_PAST_FRAMING_SETTING", '"Led the rollout for every client" reaches further than your framing setting (balanced): it was one client.'));
+    expect(past.what).toBe("This goes further than your career files show: “Led the rollout for every client”");
+    const several = findingWords(issue("LINES_BEYOND_EVIDENCE", '2 lines go past the evidence, as your framing setting allows: "Led the rollout"; "Owned the roadmap".'));
+    expect(several.what).toBe("These go further than your career files show: “Led the rollout”, “Owned the roadmap”");
     const words = findingWords(issue("COVER_GROUNDING_INVALID", "Every factual claim needs evidence IDs and source paths."));
     expect(words.what).toBe("The app couldn't match a line here to your career files.");
     expect(words.todo).not.toMatch(/^Read the line/);

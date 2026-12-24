@@ -4,7 +4,7 @@ import type { RoundAction } from "../shared/interview-progress";
 import { DRAFT_ACTION_ID } from "./job-actions";
 
 export type PdfState = "none" | "stale" | "current";
-export type MainAction = { kind: "agy" | "review" | "pdfs" | "applied" | "round"; label: string } | null;
+export type MainAction = { kind: "agy" | "review" | "pdfs" | "applied" | "round"; label: string; /** For a round: the tab its button opens. */ tab?: "debrief" | "questions" | "mock" } | null;
 
 export function mainAction(input: { next: JobAction | undefined; closed: boolean; ready: boolean; errors: number; /** null until read */ pdf: PdfState | null; letter: boolean; marksApplied: boolean; /** What the round that is next needs today (`roundAction`). */ round?: RoundAction }): MainAction {
   const { next, closed, ready, errors, pdf, letter, marksApplied, round } = input;
@@ -16,8 +16,12 @@ export function mainAction(input: { next: JobAction | undefined; closed: boolean
     if (pdf !== "current") return { kind: "pdfs", label: `${pdf === "stale" ? "Update" : "Make"} ${letter ? "PDFs" : "PDF"}${marksApplied ? " and mark applied" : ""}` };
     return { kind: "applied", label: "Mark applied" };
   }
-  // The header follows the round's own button (#587): after its day it is Debrief, on the day its prep.
-  if (next?.recommended && next.id === "start-current-mock" && (round === "debrief" || round === "live")) return { kind: "round", label: round === "debrief" ? "Debrief" : "Open prep" };
+  // The header does what the round's own button does (#587): Debrief after its day, its prep on the day, else the mock.
+  if (next?.recommended && next.id === "start-current-mock") {
+    if (round === "debrief") return { kind: "round", label: "Debrief", tab: "debrief" };
+    if (round === "live") return { kind: "round", label: "Open prep", tab: "questions" };
+    if (round === "mock") return { kind: "round", label: next.label, tab: "mock" };
+  }
   return next?.recommended ? { kind: "agy", label: next.label } : null;
 }
 

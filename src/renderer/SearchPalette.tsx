@@ -40,6 +40,13 @@ export function SearchPalette({ open, actions, onClose, onOpenResult }: { open: 
   const [error, setError] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
 
+  const listRef = useRef<HTMLDivElement>(null);
+  /** The arrow keys keep the marked result in sight; the mouse never scrolls the list. */
+  const move = (to: number) => {
+    setActiveIndex(to);
+    window.requestAnimationFrame(() => listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" }));
+  };
+
   useEffect(() => {
     if (!open) return;
     setQuery("");
@@ -116,15 +123,15 @@ export function SearchPalette({ open, actions, onClose, onOpenResult }: { open: 
           aria-label="Search jobs, context, artifacts, and actions"
           onChange={(event) => { setQuery(event.target.value); setActiveIndex(0); }}
           onKeyDown={(event) => {
-            if (event.key === "ArrowDown") { event.preventDefault(); setActiveIndex((index) => Math.min(entries.length - 1, index + 1)); }
-            if (event.key === "ArrowUp") { event.preventDefault(); setActiveIndex((index) => Math.max(0, index - 1)); }
+            if (event.key === "ArrowDown") { event.preventDefault(); move(Math.min(entries.length - 1, activeIndex + 1)); }
+            if (event.key === "ArrowUp") { event.preventDefault(); move(Math.max(0, activeIndex - 1)); }
             if (event.key === "Enter" && entries[activeIndex]) { event.preventDefault(); choose(entries[activeIndex]); }
             if (event.key === "Escape") onClose();
           }}
         />
         <kbd>Esc</kbd>
       </div>
-      <div className="search-results" role="listbox" aria-label="Search results">
+      <div className="search-results" ref={listRef} role="listbox" aria-label="Search results">
         {loading && <p className="search-state">Searching local workspace…</p>}
         {error && <p className="search-state is-error">{error}</p>}
         {!loading && !error && resultGroups.map(([kind, label]) => {

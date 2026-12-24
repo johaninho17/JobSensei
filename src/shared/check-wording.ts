@@ -6,6 +6,8 @@ export type FindingWords = { what: string; todo: string };
 const DRAFT_AGAIN = "Draft this job again.";
 const READ_LINE = "Read the line. Keep it if it is true and you can explain it in an interview; reword it if not.";
 
+/** Lines the check rates past what the evidence shows. */
+const PAST_EVIDENCE = /^LINES_BEYOND_EVIDENCE|^LINE_PAST_FRAMING/;
 /** For a finding whose line wasn't kept: "Read the line" would point at nothing. */
 const READ_ALL = "The check didn't note which line. Read it through, and reword anything you can't back up.";
 
@@ -27,7 +29,6 @@ const withQuote = (what: string) => (message: string) => quoted(message) ? `${wh
 const skillsAsked = (message: string) => { const skills = message.match(/asks for (.+?)(?:, which|\.(?: |$))/)?.[1]; return `Your career files show ${skills ?? "skills the posting asks for"}, but the resume doesn't say so.`; };
 
 const WORDS: Array<[RegExp, { what: string | ((message: string) => string); todo: string }]> = [
-  [/^LINES_BEYOND_EVIDENCE|^LINE_PAST_FRAMING/, { what: "This goes further than your career files show.", todo: READ_LINE }],
   [/^EVIDENCE_MAP_INCOMPLETE/, { what: "The app couldn't compare the lines with your career files.", todo: "Read the drafts closely before you send them, or draft this job again." }],
   [/^MANIFEST_STALE|^CANONICAL_BASELINE_STALE/, { what: "Your resume or career files changed after this was drafted.", todo: `${DRAFT_AGAIN.slice(0, -1)} to use them.` }],
   [/^CANONICAL_BASELINE_MISSING/, { what: "Your base resume couldn't be read.", todo: "Choose it again in Profile, then draft this job again." }],
@@ -71,11 +72,20 @@ const WORDS: Array<[RegExp, { what: string | ((message: string) => string); todo
 export const BUILDER_WORDS = /\b(?:JSON|audit|schema|snapshot|manifest|canonical|baseline|machine|evidence (?:row|map|ID)s?|cited rows?|pinned|provenance|classified|repair loop|explicit run|evidenceIds)\b/i;
 
 /** Whether a code has its own words. The check may give no code without them (tests/check-wording.test.ts). */
-export const hasOwnWords = (code: string): boolean => /GROUNDING/.test(code) || WORDS.some(([pattern]) => pattern.test(code));
+export const hasOwnWords = (code: string): boolean => /GROUNDING/.test(code) || PAST_EVIDENCE.test(code) || WORDS.some(([pattern]) => pattern.test(code));
 
 export function findingWords({ code, message, repairHint, severity, explanation }: Finding): FindingWords {
   const coded = WORDS.find(([pattern]) => pattern.test(code))?.[1];
   if (coded) return { what: typeof coded.what === "string" ? coded.what : coded.what(message), todo: coded.todo };
+  if (PAST_EVIDENCE.test(code)) {
+    // Several lines in one finding: name each one the check named.
+    const several = message.match(/ past the evidence, as your framing setting allows: "([\s\S]+)"\.$/)?.[1]?.split('"; "');
+    if (several) return { what: `${several.length === 1 ? "This goes" : "These go"} further than your career files show: ${several.map((line) => `“${line}”`).join(", ")}`, todo: several.length === 1 ? READ_LINE : "Read each one. Keep it if it is true and you can explain it in an interview; reword it if not." };
+    // The check puts the line first, in quotes, cut at 120 characters; the notes beside a line pass the reason alone.
+    const quoted = message.match(/^"([\s\S]+)" reaches further/)?.[1];
+    const line = quoted && quoted.length >= 120 ? `${quoted}…` : quoted;
+    return { what: `This goes further than your career files show${line ? `: “${line}”` : "."}`, todo: line || !/^LINES_/.test(code) ? READ_LINE : READ_ALL };
+  }
   if (/GROUNDING/.test(code)) {
     if (/documented transition|career[- ](?:arc|stage)/i.test(message)) return { what: "The letter doesn't clearly tell how your earlier work led to what you do now.", todo: "Add a sentence that says it, or leave the letter if you think it already does." };
     const what = LINE_WORDS.find(([pattern]) => pattern.test(message))?.[1] ?? "The app couldn't match this to your career files.";
