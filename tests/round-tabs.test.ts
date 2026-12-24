@@ -42,8 +42,8 @@ describe("interview round page", () => {
 
   it("saves a typed date only on Save, never on each key", () => {
     expect(view).toContain('<input type="date" autoFocus value={value}');
-    expect(view).toContain("setRoundDate(jobId, step.id, day)");
-    expect(view).toMatch(/onChange=\{\(event\) => setValue\(event\.target\.value\)\} \/><\/label>\s*<button className="btn-quiet" disabled=\{!value\}>Save/);
+    expect(view).toContain("setRoundDate(jobId, step.id, day, day ? time || null : null)");
+    expect(view).toMatch(/onChange=\{\(event\) => setValue\(event\.target\.value\)\} \/><\/label>\s*<label className="round-date-time">Time<input type="time" value=\{time\} onChange=\{\(event\) => setTime\(event\.target\.value\)\} \/><\/label>\s*<button className="btn-quiet" disabled=\{!value\}>Save/);
   });
 
   it("embeds this round's mock and a debrief for it", () => {

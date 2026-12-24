@@ -3,7 +3,7 @@
 import { jobLabel } from "../shared/job-company";
 import { effectiveStatus, isArchived } from "../shared/tracker";
 import { localDay } from "../shared/dates";
-import { interviewSteps, interviewsOpen, openingStep, roundAction, roundDay, stepWhen, type InterviewStep } from "../shared/interview-progress";
+import { canAddToCalendar, interviewSteps, interviewsOpen, openingStep, roundAction, roundDay, stepWhen, type InterviewStep } from "../shared/interview-progress";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import type { InterviewOverview, InterviewRound, JobFolderSummary } from "../shared/schemas";
@@ -70,6 +70,7 @@ export function RoundLine({ steps, currentId, onSelect, onAdd }: { steps: Interv
 function RoundDate({ jobId, step, today, onSaved }: { jobId: string; step: InterviewStep; today: string; onSaved: (overview: InterviewOverview | null) => void }) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState("");
+  const [time, setTime] = useState("");
   const [problem, setProblem] = useState("");
   const openRef = useRef<HTMLButtonElement>(null);
   const returning = useRef(false);
@@ -77,12 +78,20 @@ function RoundDate({ jobId, step, today, onSaved }: { jobId: string; step: Inter
   // The focus goes back to the date once it is on the page again.
   useEffect(() => { if (!editing && returning.current) { returning.current = false; openRef.current?.focus(); } }, [editing]);
   async function save(day: string | null) {
-    try { onSaved(await window.sensei.interviews.setRoundDate(jobId, step.id, day)); close(); toast(day ? "Interview date saved." : "Interview date cleared."); }
+    try { onSaved(await window.sensei.interviews.setRoundDate(jobId, step.id, day, day ? time || null : null)); close(); toast(day ? "Interview date saved." : "Interview date cleared."); }
     catch (reason) { setProblem(errorText(reason)); }
   }
-  if (!editing) return <button ref={openRef} className="btn-link round-date" onClick={() => { setValue(roundDay(step.date) ?? ""); setEditing(true); }}>{step.date ? <>{stepWhen(step, today)}<span className="round-date-change">Change</span></> : "Add interview date"}</button>;
+  async function addToCalendar() {
+    try { await window.sensei.interviews.addToCalendar(jobId, step.id); toast("Calendar file opened."); }
+    catch (reason) { toast(errorText(reason)); }
+  }
+  if (!editing) return <>
+    <button ref={openRef} className="btn-link round-date" onClick={() => { setValue(roundDay(step.date) ?? ""); setTime(step.round?.scheduledTime ?? ""); setEditing(true); }}>{step.date ? <>{stepWhen(step, today)}<span className="round-date-change">Change</span></> : "Add interview date"}</button>
+    {canAddToCalendar(step, today) && <button className="btn-quiet" onClick={() => void addToCalendar()}>Add to calendar</button>}
+  </>;
   return <form className="round-date-form" onSubmit={(event) => { event.preventDefault(); if (value) void save(value); }} onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); } }}>
     <label><span className="sr-only">Interview date</span><input type="date" autoFocus value={value} max="9999-12-31" onChange={(event) => setValue(event.target.value)} /></label>
+    <label className="round-date-time">Time<input type="time" value={time} onChange={(event) => setTime(event.target.value)} /></label>
     <button className="btn-quiet" disabled={!value}>Save</button>
     {step.date && <button type="button" className="btn-link" onClick={() => void save(null)}>Clear</button>}
     <button type="button" className="btn-link" onClick={close}>Cancel</button>

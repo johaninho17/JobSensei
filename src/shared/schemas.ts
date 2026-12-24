@@ -551,6 +551,16 @@ export const interviewDashboardBriefSchema = z.object({
 });
 export type InterviewDashboardBrief = z.infer<typeof interviewDashboardBriefSchema>;
 
+export const clockTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Enter a time as HH:MM.");
+
+/** What the date form sends for a round (#587, #626). */
+export const roundDateInputSchema = z.object({
+  jobId: z.string().min(1),
+  roundId: z.string().min(1),
+  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a full date.").nullable(),
+  time: clockTimeSchema.nullable(),
+}).strict();
+
 export const interviewRoundSchema = z.object({
   id: z.string().min(1),
   sequence: z.number().int().positive(),
@@ -560,6 +570,8 @@ export const interviewRoundSchema = z.object({
   format: z.string().nullable().default(null),
   assessmentMode: challengeAssessmentModeSchema.nullable().default(null),
   scheduledDate: z.string().nullable().default(null),
+  /** Start time on that day, "HH:MM" where the user is (#626). */
+  scheduledTime: z.string().nullable().default(null),
   status: interviewRoundStatusSchema,
   legacy: z.boolean().default(false),
   artifactPaths: interviewArtifactPathsSchema,
@@ -1734,8 +1746,10 @@ export interface SenseiApi {
     getOverview(jobId: string): Promise<InterviewOverview | null>;
     listRounds(jobId: string): Promise<InterviewRound[]>;
     setCurrentRound(jobId: string, roundId: string): Promise<InterviewOverview | null>;
-    /** The day of a round (YYYY-MM-DD), entered by the user; null clears it (#587). */
-    setRoundDate(jobId: string, roundId: string, day: string | null): Promise<InterviewOverview | null>;
+    /** The day of a round (YYYY-MM-DD) and its start time (HH:MM), entered by the user; a null day clears both (#587, #626). */
+    setRoundDate(jobId: string, roundId: string, day: string | null, time: string | null): Promise<InterviewOverview | null>;
+    /** Writes the dated round as a calendar file and opens it with the computer's calendar app (#626). */
+    addToCalendar(jobId: string, roundId: string): Promise<void>;
     refreshDashboard(jobId: string): Promise<InterviewOverview | null>;
     /** Files with a new version waiting because they were edited by hand (#113): keys under `interviews/`, e.g. `01-recruiter-screen/prep.md`. */
     pendingDocs(jobId: string, roundId: string): Promise<string[]>;

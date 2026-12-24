@@ -3,7 +3,7 @@ import { toLogical } from "../src/shared/workspace-layout";
 import { basename, join, normalize } from "node:path";
 import {
   challengePracticeSchema,
-  interviewOverviewSchema,
+  clockTimeSchema, interviewOverviewSchema,
   interviewDashboardBriefSchema,
   type ChallengeAssessmentMode,
   type InterviewArtifactPaths,
@@ -299,6 +299,8 @@ function parseArtifactPaths(jobId: string, value: unknown): InterviewArtifactPat
   };
 }
 
+const clockTime = (value: unknown): string | null => clockTimeSchema.safeParse(value).data ?? null;
+
 function parseRound(jobId: string, value: unknown, index: number): InterviewRound | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const record = value as JsonRecord;
@@ -318,6 +320,7 @@ function parseRound(jobId: string, value: unknown, index: number): InterviewRoun
     format: text(record.format),
     assessmentMode: normalizeAssessmentMode(record.assessmentMode),
     scheduledDate: text(record.scheduledDate),
+    scheduledTime: clockTime(record.scheduledTime),
     status: normalizeStatus(record.status, Boolean(artifactPaths.debriefAnalysis)),
     legacy: record.legacy === true,
     artifactPaths,
@@ -383,6 +386,7 @@ async function legacyOverview(workspacePath: string, jobId: string, job: JsonRec
     format: text(interview.format),
     assessmentMode: normalizeAssessmentMode(interview.assessmentMode),
     scheduledDate: text(interview.scheduledDate),
+    scheduledTime: clockTime(interview.scheduledTime),
     status: normalizeStatus(interview.status, Boolean(artifactPaths.debriefAnalysis)),
     legacy: true,
     artifactPaths,
@@ -483,12 +487,13 @@ const isRound = (value: unknown, roundId: string): value is JsonRecord => Boolea
 
 /**
  * The day of a round, entered by the user (#587): `scheduledDate` of that round in the job's `interview.json`, as
- * YYYY-MM-DD; null clears it. A round with no prep yet is listed as planned under the ID its prep will use, so
+ * YYYY-MM-DD, with its start time in `scheduledTime` (HH:MM, or null); a null day clears both (#626). A round with no prep yet is listed as planned under the ID its prep will use, so
  * `interview:check` keeps the date. Clearing the date of a round that holds nothing else takes it off the list again.
  */
-export async function setInterviewRoundDate(workspacePath: string, jobId: string, roundId: string, day: string | null): Promise<InterviewOverview | null> {
+export async function setInterviewRoundDate(workspacePath: string, jobId: string, roundId: string, day: string | null, time: string | null = null): Promise<InterviewOverview | null> {
   if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(jobId) || !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(roundId)) throw new Error("Interview identifiers are invalid.");
   if (day !== null && (!/^\d{4}-\d{2}-\d{2}$/.test(day) || localDay(parseDay(day)) !== day)) throw new Error("Enter a full date.");
+  const scheduledTime = day === null || time === null ? null : clockTimeSchema.parse(time);
   const jobRoot = assertInsideWorkspace(workspacePath, join(workspacePath, "jobs", jobId));
   if (!await stat(jobRoot).then((info) => info.isDirectory(), () => false)) throw new Error("This job no longer exists.");
   const interviewPath = assertInsideWorkspace(workspacePath, join(jobRoot, "interviews", "interview.json"));
@@ -500,7 +505,7 @@ export async function setInterviewRoundDate(workspacePath: string, jobId: string
     // The oldest layout holds one round, with its date at the top of the file.
     if (interview && !Array.isArray(interview.rounds)) {
       if (!found) throw new Error("The selected interview round does not exist.");
-      await writeJsonAtomic(interviewPath, { ...interview, scheduledDate: day });
+      await writeJsonAtomic(interviewPath, { ...interview, scheduledDate: day, scheduledTime });
       return;
     }
     const rounds = (interview?.rounds as unknown[] | undefined) ?? [];
@@ -508,7 +513,7 @@ export async function setInterviewRoundDate(workspacePath: string, jobId: string
     if (!found && !planned) throw new Error("The selected interview round does not exist.");
     const { dashboardBrief: _brief, ...record } = found ?? { ...planned!, sequence: Number(roundId.slice(0, 2)), interviewer: null, format: null, status: "planned", artifactPaths: {}, debriefSourcePaths: [], dashboardBrief: null };
     const listed = rounds.some((round) => isRound(round, roundId));
-    const next = (listed ? rounds : [...rounds, record]).map((round) => isRound(round, roundId) ? { ...round, scheduledDate: day } : round);
+    const next = (listed ? rounds : [...rounds, record]).map((round) => isRound(round, roundId) ? { ...round, scheduledDate: day, scheduledTime } : round);
     const empty = day === null && (!found || (found.status === "planned" && !found.interviewer && !found.format && !found.debriefSourcePaths.length && !Object.values(found.artifactPaths).some(Boolean)));
     const kept = empty ? next.filter((round) => !isRound(round, roundId)) : next;
     if (!interview && !kept.length) return;
