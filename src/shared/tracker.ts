@@ -1,4 +1,5 @@
-import type { JobTracker, TrackerStatus } from "./schemas";
+import { localDay } from "./dates";
+import type { JobTracker, JobTrackerUpdate, TrackerStatus } from "./schemas";
 
 export const TRACKER_LABELS: Record<TrackerStatus, string> = { saved: "Saved", applied: "Applied", interviewing: "Interviewing", offer: "Offer", rejected: "Rejected", withdrawn: "Withdrawn" };
 
@@ -50,7 +51,7 @@ export function effectiveAppliedAt(job: TrackedJob): string | null {
   const status = effectiveStatus(job);
   if (status === "saved" || job.tracker) return null;
   const added = new Date(job.pdfsAt && status === "applied" ? job.pdfsAt : job.createdAt);
-  return `${added.getFullYear()}-${String(added.getMonth() + 1).padStart(2, "0")}-${String(added.getDate()).padStart(2, "0")}`;
+  return localDay(added);
 }
 
 /** True when the job got as far as interviews: recorded interviews, prepared rounds, or the tracker was ever Interviewing or Offer. */
@@ -82,4 +83,9 @@ export function isArchived(job: StatusInputs & { tracker: (StatusInputs["tracker
 /** The sidebar's Jobs number (#211): live applications only (Applied, Interviewing, Offer), never archived ones. */
 export function liveApplicationCount(jobs: Array<StatusInputs & { tracker: (StatusInputs["tracker"] & { archivedAt?: string | null }) | null }>): number {
   return jobs.filter((job) => !isArchived(job) && ["applied", "interviewing", "offer"].includes(effectiveStatus(job))).length;
+}
+
+/** Undo of a status move: the earlier status and applied date (#577). A date changed after the move is the user's, so it stays. */
+export function undoMove(before: TrackedJob, moved: Pick<JobTracker, "appliedAt">, current: Pick<JobTracker, "appliedAt"> = moved): JobTrackerUpdate {
+  return { status: effectiveStatus(before), ...(current.appliedAt === moved.appliedAt ? { appliedAt: effectiveAppliedAt(before) } : {}) };
 }

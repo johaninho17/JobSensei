@@ -1,11 +1,13 @@
 // A PDF base resume is read into the same structure as its Word/Markdown version, in both editions (#356).
 // The PDFs are made here from the fictional fixtures (tests/fixtures/resumes), so nothing real is involved.
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { loadCanonicalResumeBaseline } from "../electron/canonical-resume";
+import { copyIntoResumes } from "../electron/resume-files";
 import { checkBaseResume } from "../electron/setup-readiness";
+import { RESUME_PROBLEM } from "../src/shared/readiness";
 
 const fixtures = join(__dirname, "fixtures", "resumes");
 const CP1252: Record<string, number> = { "—": 0x97, "–": 0x96, "•": 0x95, "’": 0x92, "‘": 0x91, "“": 0x93, "”": 0x94 };
@@ -121,5 +123,26 @@ describe("PDF base resumes", { timeout: 30_000 }, () => {
       expect(check.employers).toBe(3);
       expect(check.lines.some((line) => /Read from a PDF/.test(line))).toBe(true);
     }
+  });
+
+  it("is the resume read once chosen, whatever other resumes the folder holds (tester round 8)", async () => {
+    const own = await mkdtemp(join(tmpdir(), "pdf-chosen-"));
+    try {
+      await writeFile(join(own, "alex.md"), await readFile(join(fixtures, "half-page-retail.md"), "utf8"));
+      const chosen = resumePdf(await readFile(join(fixtures, "two-page-nursing.md"), "utf8"));
+      await writeFile(join(own, "other.pdf"), chosen);
+      await writeFile(join(own, "scan.pdf"), resumePdf(""));
+      const expected = shape(await loadCanonicalResumeBaseline(fixtures, "two-page-nursing.md"));
+      expect(shape(await loadCanonicalResumeBaseline(own, "other.pdf"))).toEqual(expected);
+      expect(await checkBaseResume(own, "scan.pdf")).toMatchObject({ ok: false, message: RESUME_PROBLEM.scan });
+      // A PDF with the same name as the Word file gets a name of its own when it is chosen.
+      await mkdir(join(own, "from"));
+      await writeFile(join(own, "from", "alex.pdf"), chosen);
+      expect(shape(await loadCanonicalResumeBaseline(own, relative(own, await copyIntoResumes(own, join(own, "from", "alex.pdf")))))).toEqual(expected);
+    } finally { await rm(own, { recursive: true, force: true }); }
+  });
+
+  it("no fictional resume is doubted without cause", async () => {
+    for (const file of (await readdir(fixtures)).filter((name) => name.endsWith(".md") && name !== "README.md")) expect((await checkBaseResume(fixtures, file)).read?.note, file).toBeNull();
   });
 });
