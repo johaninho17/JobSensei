@@ -18,7 +18,7 @@ data/
 
 `profile/candidate.json` defines identity, artifact naming, source paths, chronology, and writing preferences. It organizes sources but does not replace detailed evidence.
 
-`profile/resume_additions.json` holds a Skills or Education section typed in setup because the base resume has none, under that resume's path. The resume file itself is not changed, and a section the file has always wins.
+`profile/resume_additions.json` holds a Skills or Education section typed in setup because the base resume has none, under that resume's path; `education: null` means there is none to list. The resume file itself is not changed, and a section the file has always wins.
 
 The configured base resume protects identity, chronology, section order, and presentation. Selected structured context is the factual authority for candidate claims. Broad context clarifies structured evidence. LinkedIn and secondary resumes provide lower-weight historical or corroborating support.
 

@@ -124,26 +124,3 @@ export function resumeSections(markdown: string): { headerLines: string[]; secti
 function sectionLines(key: SectionKey, lines: string[]): string[] {
   return key === "experience" ? lines.map(typedBulletsToMarkdown) : lines;
 }
-
-/** The bullets under Experience, as the parser reads them. */
-export function experienceBulletLines(markdown: string): { all: string[]; firstEmployer: string[] } {
-  const experience = resumeSections(markdown).sections.find((section) => section.key === "experience");
-  const all: string[] = [];
-  const firstEmployer: string[] = [];
-  let employers = 0;
-  let inBullets = false;
-  for (const raw of experience?.lines ?? []) {
-    const line = raw.trim();
-    if (!line) continue;
-    if (/^[-*+]\s+/.test(line)) {
-      if (!inBullets) employers += 1;
-      inBullets = true;
-      const bullet = line.replace(/^[-*+]\s+/, "").trim();
-      all.push(bullet);
-      if (employers === 1) firstEmployer.push(bullet);
-    } else {
-      inBullets = false;
-    }
-  }
-  return { all, firstEmployer };
-}

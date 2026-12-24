@@ -12,9 +12,10 @@ import type { TypedSection } from "../src/shared/readiness";
 export const RESUME_ADDITIONS_PATH = "profile/resume_additions.json";
 const additionsSchema = z.object({
   schemaVersion: z.literal(1),
-  resumes: z.record(z.string(), z.object({ skills: z.string().optional(), education: z.string().optional() })),
+  resumes: z.record(z.string(), z.object({ skills: z.string().optional(), education: z.string().nullable().optional() })),
 });
-export type ResumeAdditions = { skills?: string; education?: string };
+/** `education: null`: the user said there is none to list (#610). */
+export type ResumeAdditions = { skills?: string; education?: string | null };
 
 export async function readResumeAdditions(workspace: string, resumePath: string): Promise<ResumeAdditions> {
   const parsed = additionsSchema.safeParse(await readJson<unknown>(workspaceFile(workspace, RESUME_ADDITIONS_PATH)).catch(() => null));
@@ -29,15 +30,16 @@ function plainLines(text: string): string[] {
 }
 const notHeading = (line: string) => line === line.toUpperCase() || resumeSections(line).sections.length ? `${line.replace(/[.:]+$/, "")}.` : line;
 
-export async function saveResumeAddition(workspace: string, resumePath: string, section: TypedSection, text: string): Promise<void> {
-  const lines = plainLines(text.slice(0, 2000));
+export async function saveResumeAddition(workspace: string, resumePath: string, section: TypedSection, text: string | null): Promise<void> {
+  const lines = plainLines((text ?? "").slice(0, 2000));
+  const none = section === "education" && text === null;
   const value = section === "skills" ? lines.length ? notHeading(lines.join(", ")) : "" : lines.map(notHeading).join("\n");
-  if (!value) throw new Error(section === "skills" ? "Type at least one skill." : "Type what your Education section should say.");
+  if (!value && !none) throw new Error(section === "skills" ? "Type at least one skill." : "Type what your Education section should say.");
   const path = workspaceFile(workspace, RESUME_ADDITIONS_PATH);
   const current = additionsSchema.safeParse(await readJson<unknown>(path).catch(() => null));
   const resumes = current.success ? current.data.resumes : {};
   await mkdir(dirname(path), { recursive: true });
-  await writeJsonAtomic(path, { schemaVersion: 1, resumes: { ...resumes, [resumePath]: { ...resumes[resumePath], [section]: value } } });
+  await writeJsonAtomic(path, { schemaVersion: 1, resumes: { ...resumes, [resumePath]: { ...resumes[resumePath], [section]: none ? null : value } } });
 }
 
 /** The resume's text with the typed sections it lacks: Skills just above the jobs, Education at the end, headed like the jobs are. */

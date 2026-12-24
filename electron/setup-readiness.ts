@@ -7,7 +7,7 @@ import { readinessSchema, RESUME_FORMAT_HELP, RESUME_PROBLEM, resumeJobsNote, ty
 import type { CandidateProfile, CanonicalResumeEmployer, ContextManifest, Settings } from "../src/shared/schemas";
 import { BaseResumeProblem, loadCanonicalResumeBaseline, nameOnResume } from "./canonical-resume";
 import { RESUME_ADDITIONS_PATH, readResumeAdditions, type ResumeAdditions } from "./resume-additions";
-import { jobMayHideMore, jobReadBack } from "./resume-heading";
+import { doubtfulJob, jobReadBack } from "./resume-heading";
 import { displayText } from "./resume-sections";
 import { featuresFor, type Features } from "../src/shared/edition";
 import { currentEdition } from "./edition";
@@ -55,33 +55,34 @@ export async function checkBaseResume(workspacePath: string, relativePath: strin
         const { title, detail } = jobReadBack(employer.protectedLines);
         return `${[title, detail].filter(Boolean).join(" · ")} (${employer.originalBulletCount} bullet${employer.originalBulletCount === 1 ? "" : "s"})`;
       }),
-      `Skills: ${baseline.originalSkillsLines.length} line${baseline.originalSkillsLines.length === 1 ? "" : "s"} · Education: ${baseline.educationLines.length} line${baseline.educationLines.length === 1 ? "" : "s"}${baseline.originalSummaryLines?.length ? " · Summary" : ""}`,
-      ...[jobsNote(baseline.employers)].flatMap((note) => note ? [`Note: ${note}`] : []),
+      `Skills: ${baseline.originalSkillsLines.length} line${baseline.originalSkillsLines.length === 1 ? "" : "s"} · Education: ${baseline.educationHeadingLine ? `${baseline.educationLines.length} line${baseline.educationLines.length === 1 ? "" : "s"}` : "none"}${baseline.originalSummaryLines?.length ? " · Summary" : ""}`,
+      ...[jobsNote(baseline.employers, copy ?? relativePath)].flatMap((note) => note ? [`Note: ${note}`] : []),
       ...notes,
     ];
-    check = { ok: true, employers: baseline.employers.length, copy, lines, read: readBack({ headerLines: baseline.headerLines, employers: baseline.employers, skillsLines: baseline.originalSkillsLines, educationLines: baseline.educationLines }, null, additions) };
+    check = { ok: true, employers: baseline.employers.length, copy, lines, read: readBack({ headerLines: baseline.headerLines, employers: baseline.employers, skillsLines: baseline.originalSkillsLines, educationLines: baseline.educationLines }, null, additions, copy ?? relativePath) };
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     // A known problem names the one thing to fix (#579); anything else says the file couldn't be opened and what can be.
     check = error instanceof BaseResumeProblem
-      ? { ok: false, message: reason, read: error.read && (error.code === "skills" || error.code === "education") ? readBack(error.read, error.code, additions) : null }
+      ? { ok: false, message: reason, read: error.read && (error.code === "skills" || error.code === "education") ? readBack(error.read, error.code, additions, relativePath) : null }
       : { ok: false, read: null, message: reason === RESUME_PROBLEM.scan || reason === RESUME_FORMAT_HELP ? reason : `JobSensei couldn't open this resume. ${RESUME_FORMAT_HELP}` };
   }
   resumeCache.set(absolute, { key, check });
   return check;
 }
 
-function jobsNote(employers: CanonicalResumeEmployer[]): string | null {
-  const doubtful = employers.find(jobMayHideMore);
-  return doubtful ? resumeJobsNote(jobReadBack(doubtful.protectedLines.slice(0, 1)).title) : null;
+/** `file`: the one that was read, so the advice fits it. */
+function jobsNote(employers: CanonicalResumeEmployer[], file: string): string | null {
+  const doubtful = doubtfulJob(employers);
+  return doubtful ? resumeJobsNote(jobReadBack(doubtful.protectedLines.slice(0, 1)).title, extname(file).toLowerCase() === ".pdf") : null;
 }
 
-function readBack(read: NonNullable<BaseResumeProblem["read"]>, missing: ResumeRead["missing"], additions: ResumeAdditions): ResumeRead {
+function readBack(read: NonNullable<BaseResumeProblem["read"]>, missing: ResumeRead["missing"], additions: ResumeAdditions, file: string): ResumeRead {
   const text = (lines: string[]) => lines.map((line) => displayText(line.replace(/^[-*+]\s+/, ""))).filter(Boolean).join(" · ");
   // A typed section counts only while the resume lacks its own, so it must be what was read.
-  const used = (value: string | undefined, lines: string[]) => value && text(value.split("\n")) === text(lines) ? value : undefined;
-  const typed = { skills: used(additions.skills, read.skillsLines), education: used(additions.education, read.educationLines) };
-  return { typed, name: nameOnResume(read.headerLines), jobs: read.employers.map((employer) => jobReadBack(employer.protectedLines)), skills: text(read.skillsLines), education: text(read.educationLines), note: jobsNote(read.employers), missing };
+  const used = (value: string | null | undefined, lines: string[]) => value && text(value.split("\n")) === text(lines) ? value : undefined;
+  const typed = { skills: used(additions.skills, read.skillsLines), education: additions.education === null && !read.educationLines.length ? null : used(additions.education, read.educationLines) };
+  return { typed, name: nameOnResume(read.headerLines), jobs: read.employers.map((employer) => jobReadBack(employer.protectedLines)), skills: text(read.skillsLines), education: text(read.educationLines), note: jobsNote(read.employers, file), missing };
 }
 
 const filled = (value: string | null | undefined) => Boolean(value && value.trim());
@@ -107,7 +108,7 @@ export async function computeReadiness(input: ReadinessInput): Promise<Readiness
   add({
     id: "resume", level: "required", state: !resumePath ? "missing" : resume?.ok ? "done" : "problem", action: "resume", path: resumePath ?? "resumes",
     title: "Base resume (Word or Markdown)",
-    detail: !resumePath ? `Not chosen yet. ${RESUME_FORMAT_HELP}` : resume?.ok ? `${resumePath.split("/").pop()}: read ${resume.employers} job${resume.employers === 1 ? "" : "s"}, skills, and education${resume.copy ? ` from ${resume.copy}, which has the same name` : ""}.` : (resume as { message: string }).message,
+    detail: !resumePath ? `Not chosen yet. ${RESUME_FORMAT_HELP}` : resume?.ok ? `${resumePath.split("/").pop()}: read ${resume.employers} job${resume.employers === 1 ? "" : "s"}${resume.read.typed.education === null ? " and skills" : ", skills, and education"}${resume.copy ? ` from ${resume.copy}, which has the same name` : ""}.` : (resume as { message: string }).message,
     improves: "Every tailored resume keeps its layout, section order, dates, and length (its number of pages).",
     lines: resume?.ok ? resume.lines : [],
   });

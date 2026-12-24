@@ -449,7 +449,10 @@ export function bulletPlanLine(plan: NonNullable<ApplicationContext["resumePlan"
   const closed = earlier.filter((target) => !open.includes(target));
   const most = Math.max(current.rewriteUpTo ?? Math.min(4, baseOf(current)), ...open.map((target) => target.rewriteUpTo ?? 0));
   const names = (targets: Target[]) => targets.map((target) => target.employer).join(", ");
+  // A job written as one line has nothing to point at, and a role listed without bullets is refused (#610).
+  const bare = baseOf(current) === 0;
   if (most === 0) {
+    if (bare) return `Bullets (owner of this rule): leave every role out of the bundle; the app keeps them exactly as in the base resume. Tailor the skills lines only.`;
     return [
       `Bullets (owner of this rule): keep every ${current.employer} bullet as written ({"baseline": N}); tailor the skills lines only.`,
       ...(earlier.length ? [`${names(earlier)}: leave out of the bundle; the app keeps them exactly as in the base resume.`] : []),
@@ -460,7 +463,7 @@ export function bulletPlanLine(plan: NonNullable<ApplicationContext["resumePlan"
     ? `Reword the bullets closest to this job in the posting's words, keeping every fact and adding none. ${limit}.`
     : `Rewriting is the exception. Rewrite a bullet (as text) only when it shows a requirement or keyword of this job that the base resume misses and the evidence shows. A rewrite keeps everything its base bullet says and adds only what rows about the same work show; never join separate work in one bullet. ${limit}; this is a limit, not a target, and no rewrites is a good result.`;
   return [
-    `Bullets (owner of this rule): ${current.employer} has ${baseOf(current)} base bullets. ${rule} Keep the rest as {"baseline": N}${extraOf(current)}.`,
+    `Bullets (owner of this rule): ${current.employer} has ${bare ? "no bullets on the base resume: leave it out of the bundle" : `${baseOf(current)} base bullets`}. ${rule} Keep the rest as {"baseline": N}${extraOf(current)}.`,
     "A role never ends with fewer bullets than its base.",
     ...open.map((target) => `${target.employer} (earlier role, ${baseOf(target)} base bullets): the candidate has evidence for it beyond the base resume, so the same rule applies when that evidence shows something this job asks for. Every changed bullet cites that role's own rows and stays in the past; list all its bullets, or leave the role out when nothing in it changes${extraOf(target)}.`),
     ...(closed.length ? [`${names(closed)}: leave out of the bundle; the app keeps them exactly as in the base resume.`] : []),
