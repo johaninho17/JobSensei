@@ -69,7 +69,7 @@ describe("setup readiness", () => {
   it("Agy must be installed; a sign-in screen is reported as a problem", async () => {
     await workspace();
     await copyFile(DEMO_RESUME, join(dir, "resumes", "Alex_Morgan_Resume.md"));
-    expect((await computeReadiness(input({ profile: profile(), agy: { installed: false, signedIn: null } }))).blocker).toMatch(/agy signed in/i);
+    expect((await computeReadiness(input({ profile: profile(), agy: { installed: false, signedIn: null } }))).blocker).toBe("Finish setup first. Agy comes with JobSensei, but it is missing on this computer. Download JobSensei again and install it over this one; your resume and jobs stay.");
     // Installed but not yet seen signed in: shown as a step to do, but jobs can be queued (the queue waits for Agy).
     const unknown = await computeReadiness(input({ profile: profile(), agy: { installed: true, signedIn: null } }));
     expect(item(unknown, "agy").state).toBe("missing");

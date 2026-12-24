@@ -1,4 +1,5 @@
 import { denylistHits } from "../src/shared/denylist";
+import { FILE_PREFIX } from "../src/shared/file-prefix";
 import { basename } from "node:path";
 import { resumeSections } from "./resume-sections";
 import {
@@ -82,7 +83,7 @@ function checkLine(options: MachineAuditValidationOptions, line: ClaimLine, chec
 
 const INTERNAL_SECTION = /(?:^|\n)\s*(?:#{1,6}\s*)?(?:provenance|tailoring audit|timeline audit|excluded(?:[_\s-]+or[_\s-]+uncertain)? claims?|source hashes?|evidence ids?|generated\s*-\s*awaiting review)\b/i;
 const SUMMARY_SECTION = /(?:^|\n)\s*#{1,6}\s+(?:professional\s+)?summary\b/i;
-const RESUME_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*_[A-Za-z0-9][A-Za-z0-9_-]*_Resume\.md$/;
+const RESUME_NAME = new RegExp(`^${FILE_PREFIX}_[A-Za-z0-9][A-Za-z0-9_-]*_Resume\\.md$`, "u");
 const COVER_NAME = "cover_letter.md";
 const CHECKLIST_NAME = "submission_checklist.md";
 

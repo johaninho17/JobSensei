@@ -764,7 +764,6 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 .setup-field { display: grid; gap: 4px; font-size: var(--fs-13); }
 .setup-field span { color: var(--muted); }
 .setup-field input, .setup-field textarea { width: 100%; }
-.onboarding-better li .setup-row-editor { grid-column: 1 / -1; }
 
 .recording-list { display: grid; margin: 0; padding: 0; list-style: none; }
 .recording-list li { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto auto; gap: var(--space-3); align-items: center; padding: var(--space-2) 0; border-bottom: 1px solid var(--line); font-size: var(--fs-13); }
@@ -1879,3 +1878,48 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .job-row .tracker-select select { min-height: 26px; padding-block: 1px; font-size: var(--fs-12); }
 .group-head { background: color-mix(in srgb, var(--sunken) 60%, var(--raised)); }
 /* templates end */
+
+/* First setup (U210, #576): three steps on one page; Agy's own screen opens beside it for the sign-in. */
+.first-setup { display: block; width: min(640px, 100%); margin: 0 auto; padding: var(--space-6) 0; font-size: var(--fs-15); }
+.first-setup h1 { margin: 0; font-size: var(--fs-28); }
+.first-setup p { margin: 0; }
+.first-setup-lead { color: var(--muted); }
+.first-setup > .first-setup-lead { margin: var(--space-2) 0 var(--space-5); }
+.first-setup-steps { margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); list-style: none; }
+.first-setup-step { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 0 14px; align-items: center; padding: var(--space-4) 20px; }
+.first-setup-step + .first-setup-step { border-top: 1px solid var(--line); }
+.first-setup-dot { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--muted); border-radius: 50%; color: var(--muted); font-size: var(--fs-13); font-weight: 600; }
+.first-setup-step.is-open .first-setup-dot { border: 2px solid var(--accent); color: var(--accent); }
+.first-setup-step.is-done .first-setup-dot { border-color: var(--leaf); color: var(--leaf); background: var(--leaf-tint); }
+.first-setup-step h2 { margin: 0; border-radius: var(--radius-s); font-size: 16px; }
+.first-setup-step:not(.is-open, .is-done) h2 { color: var(--muted); font-weight: 500; }
+.first-setup-step h2 + p { font-size: var(--fs-14); }
+.first-setup-body { display: grid; grid-column: 2 / -1; gap: 14px; min-width: 0; padding: var(--space-2) 0 6px; }
+.first-setup-form { display: grid; gap: 14px; }
+.first-setup-actions { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); align-items: center; }
+.first-setup-field { display: grid; gap: 5px; }
+.first-setup-field label { font-size: var(--fs-14); font-weight: 600; }
+.first-setup-field small { color: var(--muted); font-size: var(--fs-14); }
+.first-setup-field input, .first-setup-field textarea { width: 100%; font-size: var(--fs-15); }
+.first-setup-read { display: grid; gap: 10px; margin: 0; }
+.first-setup-read > div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: var(--space-3); }
+.first-setup-read dt { color: var(--muted); }
+.first-setup-read dd { margin: 0; overflow-wrap: anywhere; }
+.first-setup-read ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.first-setup-note { margin: var(--space-2) 0 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-s); background: var(--brass-tint); font-size: var(--fs-14); }
+.first-setup-read li span { display: block; color: var(--muted); font-size: var(--fs-14); }
+.first-setup-how { display: grid; gap: var(--space-2); margin: 0; padding-left: 20px; }
+.first-setup-how li::marker { color: var(--muted); }
+.first-setup-wait { display: flex; gap: 10px; align-items: center; color: var(--muted); }
+.first-setup-wait::before { width: 10px; height: 10px; border-radius: 50%; background: var(--brass); animation: first-setup-wait 1.6s infinite; content: ""; }
+@keyframes first-setup-wait { 50% { opacity: .35; } }
+.first-setup-drop { padding: var(--space-3) var(--space-4); border-color: var(--muted); }
+.first-setup-drop .drop-area-icon { display: none; }
+.first-setup-drop .drop-area-text { display: grid; justify-items: center; gap: 10px; font-size: var(--fs-15); }
+.first-setup-drop .drop-area-types { margin-top: 6px; font-size: var(--fs-14); }
+.topbar > .wordmark { display: inline-flex; align-items: center; gap: var(--space-2); font: 600 var(--fs-15) var(--font-ui); }
+.terminal-sign-in-title { margin: 0; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); background: var(--raised); font-size: var(--fs-14); }
+.terminal-sign-in-title span { color: var(--muted); font-weight: 400; }
+/* No divider to drag here, so the panel names its own column. */
+.shell .terminal-panel.is-sign-in { grid-column: 4; }
+.terminal-panel.is-sign-in .terminal-host:focus-within { outline: 2px solid var(--term-brass); outline-offset: -2px; }
