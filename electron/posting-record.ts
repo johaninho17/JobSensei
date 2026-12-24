@@ -10,7 +10,7 @@ import { extractRequiredItems, extractResponsibilityItems, headingMeaning, isGro
 import { locationHeadingLine, parseJobDescriptionMetadata } from "./job-description";
 import { postingReading } from "../src/shared/posting-reading";
 import { POSTING_BOARDS, POSTING_EXPECTED_FIELDS, type PostingBlock, type PostingSection, type PostingSectionKind, POSTING_SCHEMA_VERSION, postingRecordSchema, type PostingPay, type PostingRecord, type PostingWorkSetup } from "../src/shared/posting";
-import { salaryInThousands, sharedThousands } from "../src/shared/pay";
+import { mistypedAmount, salaryInThousands, sharedThousands } from "../src/shared/pay";
 
 /** Bump when any parsing rule changes: saved records with an older version are rebuilt. */
 export const POSTING_PARSER_VERSION = 20;
@@ -226,6 +226,7 @@ const firstSentence = (text: string) => short((/^(.+?[.!?])(?:\s|$)/.exec(text)?
 const AMOUNT = String.raw`[$£€]\s?\d[\d,]*(?:\.\d+)?\s*[kK]?`;
 const RANGE = new RegExp(String.raw`(?:between\s+)?(${AMOUNT})\s*(?:USD|GBP|EUR)?\s*(?:[-–—]|to|and)\s*(${AMOUNT.replace("[$£€]\\s?", "[$£€]?\\s?")})(\s*(?:USD|GBP|EUR))?(\s*(?:\/|per|a|an)\s*(?:year|yr|annum|annually|hour|hr|month|mo)\b|\s*annually)?`, "i");
 const amount = (value: string) => {
+  if (mistypedAmount(value)) return null;
   const number = Number(value.replace(/[^\d.]/g, ""));
   return Number.isFinite(number) && number > 0 ? (/k\s*$/i.test(value) ? number * 1000 : number) : null;
 };

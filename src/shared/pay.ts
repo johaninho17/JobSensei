@@ -33,6 +33,12 @@ export function salaryInThousands(min: number, max: number | null, text: string)
   return /\b(?:year|yr|annum|annual(?:ly)?)\b/i.test(text);
 }
 
+/** An amount whose commas are in the wrong places ("$142,00", "$1210,000"): a typing mistake in the posting. */
+export function mistypedAmount(value: string): boolean {
+  const digits = /\d[\d,]*/.exec(value)?.[0].replace(/,+$/, "") ?? "";
+  return digits.includes(",") && !/^\d{1,3}(?:,\d{3})+$/.test(digits);
+}
+
 /** "$140–$180K": the "K" written once, after the range, covers its start too. */
 export function sharedThousands(min: number, max: number | null): boolean {
   return max !== null && max >= 1000 && min < 1000 && min * 1000 <= max;
@@ -50,6 +56,8 @@ export function normalPayText(text: string | null | undefined): string | null {
   // "base · OTE total", or "OTE total" alone: each side is formatted and the label stays (#611).
   const ote = /^(.*?)(?:\s*·\s*)?\bOTE (?=[$£€])(.+)$/.exec(value);
   if (ote) return [ote[1] ? normalPayText(ote[1]) : null, `OTE ${normalPayText(ote[2])}`].filter(Boolean).join(" · ");
+  // What a mistyped amount was meant to be is not ours to say: the posting's own words stay.
+  if ((value.match(/\d[\d,]*/g) ?? []).some(mistypedAmount)) return value;
   const found = [...value.matchAll(/([$£€])?\s?(\d[\d,]*(?:\.\d+)?)\s*([kK])?\b/g)]
     .map((match) => ({ symbol: match[1] ?? null, k: Boolean(match[3]), amount: Number(match[2]!.replace(/,/g, "")) * (match[3] ? 1000 : 1) }))
     .filter((entry) => entry.amount >= 5);
