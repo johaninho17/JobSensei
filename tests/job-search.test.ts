@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  DEFAULT_JOB_SEARCH_SETTINGS, autoDraftPicks, canonicalUrl, effectiveFit, jobKey, lightRatingPicks, locationFits, placesFor, rankInbox, shortDay, skippedSite, titleExcluded,
+  DEFAULT_JOB_SEARCH_SETTINGS, autoDraftPicks, canonicalUrl, effectiveFit, jobKey, joinPlaces, lightRatingPicks, locationFits, parsePlaces, placesFor, rankInbox, shortDay, skippedSite, titleExcluded,
   type InboxItem, type JobSearchState,
 } from "../src/shared/job-search";
 import {
@@ -456,5 +456,43 @@ describe("candidate areas (#347)", () => {
     const { candidateAreas } = await import("../src/shared/job-search");
     const areas = candidateAreas([], ["Alameda, CA, USA", "San Francisco Bay Area"]);
     for (const place of ["alameda", "san francisco", "oakland", "ca", "california"]) expect(areas, place).toContain(place);
+  });
+});
+
+describe("job search: countries and \"City, State\" (#588)", () => {
+  const fits = (locations: string[], posting: string) => locationFits({ locations: [posting], workplace: "onsite" }, { locations, workSetups: ["onsite"] }).fits;
+
+  it("keeps every US posting for a US country name", () => {
+    for (const name of ["USA", "US", "United States"]) {
+      expect(fits([name], "Washington, DC")).toBe(true);
+      expect(fits([name], "Miami, FL")).toBe(true);
+    }
+    expect(fits(["USA"], "Toronto, Canada")).toBe(false);
+  });
+
+  it("keeps \"City, State\" as one entry and separates the rest", () => {
+    expect(parsePlaces("Washington, DC")).toEqual(["Washington, DC"]);
+    expect(parsePlaces("Portland, OR, USA; Austin, Texas")).toEqual(["Portland, OR, USA", "Austin, Texas"]);
+    expect(parsePlaces("Denver, Austin, New York, NY")).toEqual(["Denver", "Austin", "New York, NY"]);
+    expect(parsePlaces("Washington, Oregon; CA, NY")).toEqual(["Washington", "Oregon", "CA", "NY"]);
+  });
+
+  it("never takes the other state's city", () => {
+    expect(fits(["Washington, DC"], "Washington, DC")).toBe(true);
+    expect(fits(["Washington, DC"], "Washington, D.C.")).toBe(true);
+    expect(fits(["Washington, DC"], "Arlington, VA")).toBe(true);
+    expect(fits(["Washington, DC"], "Seattle, WA")).toBe(false);
+    expect(fits(["Washington, DC"], "Seattle, Washington")).toBe(false);
+    expect(fits(["Portland, OR"], "Portland, ME")).toBe(false);
+    expect(fits(["Portland, OR"], "Portland, Oregon")).toBe(true);
+    expect(fits(["Portland, OR"], "Portland")).toBe(true);
+    expect(fits(["Texas"], "Austin, TX")).toBe(true);
+  });
+
+  it("reads a saved search whose entry was already split", () => {
+    expect(joinPlaces(["Portland", "OR", "USA"])).toEqual(["Portland, OR, USA"]);
+    expect(joinPlaces(["Denver", "Colorado"])).toEqual(["Denver", "Colorado"]);
+    expect(fits(["Washington", "DC"], "Washington, DC")).toBe(true);
+    expect(fits(["Washington", "DC"], "Seattle, WA")).toBe(false);
   });
 });
