@@ -7,6 +7,7 @@ import { readReview, reviewMock, undoMock } from "../electron/mock-review";
 import { readGetBetter } from "../electron/get-better-read";
 import { checkEvidence, mockScore, namedTerms, pacingFacts, previousFocus, weakQuestions } from "../src/shared/mock-review";
 import type { MockSession } from "../src/shared/mock-interview";
+import { localDay } from "../src/shared/dates";
 
 // #258: Agy's mock review, progress across mocks, and evidence only after approval (fictional candidate only).
 const HEADER = "| Evidence ID | Year | Project | Explicit claim | Scope note | Source locator | Confidence | Public use |\n| --- | --- | --- | --- | --- | --- | --- | --- |";
@@ -132,7 +133,7 @@ describe("review v2 and mock evidence in the records (#264)", () => {
     const header = text.split("\n").find((line) => line.startsWith("| Evidence ID"))!;
     const row = text.split("\n").find((line) => line.includes("Wrote SQL queries at Northwind"))!;
     expect(row.split("|").length).toBe(header.split("|").length);
-    expect(row).toContain(`Mock interview ${new Date().toISOString().slice(0, 10)} (debrief/mocks/${file.replace(".json", ".md")})`);
+    expect(row).toContain(`Mock interview ${localDay()} (debrief/mocks/${file.replace(".json", ".md")})`);
 
     const off = await workspace();
     await mkdir(join(off, "profile"), { recursive: true });

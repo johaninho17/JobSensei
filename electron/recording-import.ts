@@ -8,6 +8,7 @@ import { writeTextAtomic } from "./persistence";
 import { workspaceFile } from "./workspace";
 import { RECORDING_TEXT, jobAtCompany, recordingFolder, recordingName, stageOf, type RecordingKind } from "../src/shared/recordings";
 import { readdir } from "node:fs/promises";
+import { localDay } from "../src/shared/dates";
 
 /** Transcripts and notes: text, documents, and subtitle files. */
 export const RECORDING_EXTENSIONS = [".md", ".txt", ".pdf", ".docx", ".rtf", ".json", ".csv", ".vtt", ".srt"];
@@ -56,7 +57,7 @@ export async function importRecordingText(workspacePath: string, text: string, k
   const body = text.replace(/\r\n/g, "\n").trim();
   if (body.length < 20) throw new Error("Paste the notes or transcript first.");
   if (body.length > 400_000) throw new Error("That's too long to paste; add it as a file instead.");
-  const day = now.toISOString().slice(0, 10);
+  const day = localDay(now);
   const folder = recordingFolder(kind, jobId);
   const prefix = await namePrefix(workspacePath, jobId);
   // A debrief added from a round page (#268) is named for its round: `<company>-<stage>-notes-<date>`.
