@@ -6,7 +6,7 @@ import { goTarget, neighborJob, statusKeyAction } from "../shared/shortcuts";
 import { isRecordingPath } from "../shared/recordings";
 import { activeInterviews } from "../shared/interview-progress";
 import { createPortal } from "react-dom";
-import { TRACKER_STATUSES, type JobQueue, type JobTrackerUpdate, type RunStatus, type ApplicationStatus, type CandidateProfile, type ContextManifest, type FilePreview, type FileTreeNode, type InterviewOverview, type JobFolderSummary, type SearchResult, type Settings, type WorkspaceSummary } from "../shared/schemas";
+import { TRACKER_STATUSES, type JobQueue, type JobTrackerUpdate, type TrackerStatus, type RunStatus, type ApplicationStatus, type CandidateProfile, type ContextManifest, type FilePreview, type FileTreeNode, type InterviewOverview, type JobFolderSummary, type SearchResult, type Settings, type WorkspaceSummary } from "../shared/schemas";
 import { advanceQueue, afterQuotaHit, agyReadiness, newQueueItem, promptForItem, quotaHitOnRunning } from "../shared/job-queue";
 import { taskForAction } from "../shared/agy-models";
 import { jobsToCsv } from "../shared/jobs-csv";
@@ -46,6 +46,7 @@ import { leaveRequest, OPEN_JOB_REQUEST, readSaved, takeRequest, useScrollMemory
 import { useDismiss } from "./menu-dismiss";
 import { MockInterviewView } from "./MockInterviewView";
 import { UNNAMED_CLIENT } from "../shared/posting-company";
+import { movedLine, undoApplies, withoutMovesOf } from "./move-toasts";
 import { AddJobPanel, addedToast, type AddJobPrefill } from "./AddJobPanel";
 
 const emptyWorkspace: WorkspaceSummary = { path: "", repositoryRoot: "", status: "unconfigured", contextFileCount: 0, jobCount: 0, hasIndex: false, hasCandidateProfile: false, hasBaseResume: false, agyAvailable: false, warnings: [] };
@@ -798,8 +799,10 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   const jobsRef = useRef(jobs);
   jobsRef.current = jobs;
 
-  /** Saves tracker fields. A status move returns its Undo. */
-  async function updateTracker(jobId: string, update: JobTrackerUpdate, options: { quiet?: boolean } = {}): Promise<(() => Promise<void>) | undefined> {
+  /** Saves tracker fields. A status move returns its Undo. `undoOf` is the status an Undo takes back: a job moved again since then keeps its later status (#586). */
+  async function updateTracker(jobId: string, update: JobTrackerUpdate, options: { quiet?: boolean; undoOf?: TrackerStatus } = {}): Promise<(() => Promise<void>) | undefined> {
+    const now = jobsRef.current.find((candidate) => candidate.id === jobId);
+    if (!undoApplies(now, options.undoOf)) return;
     setError(null);
     try {
       const job = jobs.find((candidate) => candidate.id === jobId);
@@ -808,21 +811,22 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       const seeded: JobTrackerUpdate = job && !job.tracker ? { status: effectiveStatus(job), ...(derived ? { appliedAt: derived } : {}), ...update } : update;
       const tracker = await window.sensei.jobs.updateTracker(jobId, seeded);
       setJobs((current) => current.map((job) => job.id === jobId ? { ...job, tracker } : job));
+      if (now && tracker.status !== effectiveStatus(now)) setToasts((current) => withoutMovesOf(current, jobId));
       if (!job || !update.status) return;
       const undo = async () => {
         const current = jobsRef.current.find((candidate) => candidate.id === jobId)?.tracker ?? tracker;
-        await updateTracker(jobId, undoMove(job, tracker, current), { quiet: true });
+        await updateTracker(jobId, undoMove(job, tracker, current), { quiet: true, undoOf: tracker.status });
       };
       if (!options.quiet && update.status !== effectiveStatus(job)) {
-        showToast(`${job.company ?? displayJobName(job.name)}: ${TRACKER_LABELS[update.status]}`, () => void undo());
+        showToast(movedLine({ ...job, tracker }), () => void undo(), undefined, jobId);
       }
       return undo;
     } catch (caught) { setError(messageOf(caught, "Unable to save the job status.")); }
   }
 
-  function showToast(message: string, undo?: () => void, open?: () => void) {
+  function showToast(message: string, undo?: () => void, open?: () => void, movedJobId?: string) {
     const id = Date.now() + Math.random();
-    setToasts((current) => [...current.slice(-2), { id, message, undo, open }]);
+    setToasts((current) => [...current.slice(-2), { id, message, undo, open, movedJobId }]);
     window.setTimeout(() => setToasts((current) => current.filter((toast) => toast.id !== id)), undo || open ? 8000 : 5000);
   }
 
@@ -889,7 +893,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     const now = new Date();
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
     void updateTracker(jobId, { status: "applied", appliedAt: today }, { quiet: true }).then((undo) =>
-      showToast(`${job.company ?? displayJobName(job.name)}: PDFs made, marked as applied`, undo && (() => void undo())));
+      showToast(`${job.company ?? displayJobName(job.name)}: PDFs made, marked as applied`, undo && (() => void undo()), undefined, jobId));
   };
   useEffect(() => {
     const onPdfs = (event: Event) => pdfsCreatedRef.current(String((event as CustomEvent).detail ?? ""));
@@ -1371,7 +1375,7 @@ function NavIcon({ name }: { name: "reports" | "jobs" | "search" | "interviews" 
   return <svg className="nav-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d={paths[name]} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }
 
-type Toast = { id: number; message: string; undo?: () => void; /** Opens the one job the message names. */ open?: () => void };
+type Toast = { id: number; message: string; undo?: () => void; /** Opens the one job the message names. */ open?: () => void; /** The job whose status this toast's Undo takes back. */ movedJobId?: string };
 
 /** Short confirmations with Undo, announced to screen readers. */
 function ToastRegion({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id: number) => void }) {

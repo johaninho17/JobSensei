@@ -19,7 +19,14 @@
 //   wait <ms>               wait, e.g. for a PDF to be made ("wait 4000")
 //   click-at <x> <y>        click a point in the window (an empty spot, to close menus)
 //   open-menus              list the menus and popovers that are open
-//   put <path> <file>       copy a fictional fixture file into the scratch workspace at <path>
+//   put <path> <file>       copy a fictional fixture file (or folder) into the scratch workspace at <path>
+//   clear-jobs              remove every job from the scratch workspace
+//   drag <card text> -> <status>  drag a board card with the mouse to a column (or Rejected, Withdrawn), e.g. "drag Nurse -> Applied"
+//   lift <card text>        start dragging a board card and hold it, to look at the drop targets; "release" lets go
+//   double-click-row <n> <percent>  double-click the nth list row this far across its width; fails when the job doesn't open
+//   focused                 print the element that has the focus
+//   theme <light|dark>      the app's theme (reloads the window)
+//   agy <open|closed>       the Agy panel
 //   shot <name>             screenshot to <out>/<name>.png
 import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -92,6 +99,15 @@ try {
   await width(1480);
   const sidebar = async (name) => { await page.locator(".app-sidebar button", { hasText: name }).first().click(); await settle(800); };
 
+  // Mouse steps for the board (#586): real mouse moves, so the browser starts its own drag.
+  const lift = async (text) => {
+    const box = await page.locator(".job-card", { hasText: text }).first().locator("h3").boundingBox();
+    if (!box) throw new Error(`no card with "${text}"`);
+    await page.mouse.move(box.x + 12, box.y + 8);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 24, box.y + 20, { steps: 4 });
+    await settle(200);
+  };
   const steps = {
     width: async (px) => { await width(Number(px)); await settle(300); },
     page: sidebar,
@@ -145,9 +161,49 @@ try {
       const target = resolve(workspace, dest);
       if (!target.startsWith(`${workspace}/`)) throw new Error("put writes only inside the scratch workspace");
       await mkdir(dirname(target), { recursive: true });
-      await cp(resolve(source), target);
+      await cp(resolve(source), target, { recursive: true });
       console.log(`  put ${dest}`);
     },
+    "clear-jobs": async () => { await rm(join(workspace, "jobs"), { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); await mkdir(join(workspace, "jobs")); await settle(1500); },
+    lift,
+    release: async () => { await page.mouse.up(); await settle(300); },
+    drag: async (what) => {
+      const [text, status] = what.split(/\s*->\s*/);
+      await lift(text);
+      const box = await page.locator(`[data-group="${status.toLowerCase()}"]`).boundingBox();
+      if (!box) { await page.mouse.up(); throw new Error(`no ${status} to drop on`); }
+      const y = Math.min(Math.max(box.y + 20, 0) + 10, box.y + box.height - 5);
+      await page.mouse.move(box.x + box.width / 2, y, { steps: 8 }); await settle(200);
+      await page.mouse.up(); await settle(700);
+    },
+    "double-click-row": async (what) => {
+      const [n, percent, down = 50] = what.split(/\s+/).map(Number);
+      const row = page.locator(".job-row").nth(n - 1);
+      const role = (await row.locator(".job-row-role").innerText()).trim();
+      const box = await row.boundingBox();
+      const at = [box.x + (box.width * percent) / 100, box.y + (box.height * down) / 100];
+      // A hand leaves time between the presses, in which the preview opens and the rows may move.
+      await page.mouse.click(...at); await settle(150);
+      await page.mouse.move(...at); await page.mouse.down({ clickCount: 2 }); await page.mouse.up({ clickCount: 2 }); await settle(800);
+      const opened = await page.locator(".job-page").count() > 0;
+      console.log(`  ${opened ? "opened the job" : "the job did not open"}`);
+      if (!opened) throw new Error("the double-click did not open the job");
+      const title = (await page.locator(".job-page h1").first().innerText()).trim();
+      if (!title.includes(role)) throw new Error(`the double-click was on "${role}" but opened "${title}"`);
+    },
+    focused: async () => { console.log(`  focus: ${await page.evaluate(() => { const el = document.activeElement; return el ? `${el.tagName.toLowerCase()} "${el.getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 80) ?? ""}"` : "none"; })}`); },
+    // Text drawn wider than its card (#586).
+    spills: async () => {
+      const wide = await page.locator(".job-card").evaluateAll((cards) => cards.flatMap((card) => {
+        const edge = card.getBoundingClientRect().right;
+        return [...card.querySelectorAll("h3 span, p, .job-card-fact-text")].filter((el) => { const range = document.createRange(); range.selectNodeContents(el); return range.getBoundingClientRect().right > edge; }).map((el) => el.textContent.trim().slice(0, 60));
+      }));
+      console.log(`  text past its card: ${wide.length ? wide.join(" | ") : "none"}`);
+    },
+    // Select mode's "Mark as" buttons share their names with the sidebar's views, so they get their own step.
+    "mark-as": async (status) => { await page.locator(".select-bar-actions").getByRole("button", { name: status, exact: true }).click(); await settle(700); },
+    theme: async (name) => { await page.evaluate((value) => window.localStorage.setItem("sensei-theme-v2", value), name); await page.reload(); await settle(1500); },
+    agy: async (state) => { const toggle = page.locator(".topbar-toggle"); if ((await toggle.getAttribute("aria-pressed") === "true") !== (state === "open")) { await toggle.click(); await settle(600); } },
     shot: async (name) => { const path = join(out, `${name || "shot"}.png`); await page.screenshot({ path }); console.log(`  saved ${path}`); },
   };
 
