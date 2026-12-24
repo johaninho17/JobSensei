@@ -24,6 +24,7 @@
 //   remove <path>           delete a file of the scratch workspace, e.g. the base resume (then rescan or reopen the page)
 //   drop <file>             drop a file on the page's drop area, as from Finder
 //   pick <file>             the next file pickers answer with this file; run it before the click that opens one
+//   window <n>              work in the nth open window, e.g. 2 after "Open in window"; "window 1" goes back
 //   put <path> <file>       copy a fictional fixture file (or folder) into the scratch workspace at <path>
 //   clear-jobs              remove every job from the scratch workspace
 //   drag <card text> -> <status>  drag a board card with the mouse to a column (or Rejected, Withdrawn), e.g. "drag Nurse -> Applied"
@@ -98,7 +99,7 @@ class FolderEscape extends Error {}
 const errors = [];
 let failed = false;
 try {
-  const page = await app.firstWindow();
+  let page = await app.firstWindow();
   await page.waitForLoadState("domcontentloaded");
   // The app saves its workspace before it opens the window, so this is the folder it opened (#546).
   const opened = await openedFolder();
@@ -157,7 +158,7 @@ try {
       await page.locator(".tab-more-item").filter({ has: page.locator("strong", { hasText: new RegExp(`^${name}`) }) }).first().click(); await settle(800);
     },
     // A button, link, tab, or a row of an open menu (view switch groups use menuitemradio, #551).
-    click: async (name) => { await page.getByRole("button", { name }).or(page.getByRole("link", { name })).or(page.getByRole("tab", { name })).or(page.getByRole("menuitemradio", { name })).or(page.getByRole("checkbox", { name })).first().click(); await settle(); },
+    click: async (name) => { await page.getByRole("button", { name }).or(page.getByRole("link", { name })).or(page.getByRole("tab", { name })).or(page.getByRole("menuitem", { name })).or(page.getByRole("menuitemradio", { name })).or(page.getByRole("checkbox", { name })).first().click(); await settle(); },
     fill: async (text) => { const words = text.split(" "); const file = words.pop(); await page.getByLabel(words.join(" ")).first().fill(await readFile(resolve(file), "utf8")); await settle(300); },
     read: async (selector) => { const text = await page.locator(selector || "main, .app-main, body").first().innerText(); console.log(text.replace(/\n{3,}/g, "\n\n").slice(0, 3000).replace(/^/gm, "  | ")); },
     // Menus (#531): open a <details> menu by its summary's label or text, press a key, click a point, list what is open.
@@ -173,6 +174,13 @@ try {
       console.log(`  open menus: ${open.length ? open.join(" | ") : "none"}`);
     },
     // Fixtures (#553): copy a fictional file into the scratch workspace, e.g. `put jobs/<id>/interviews/company_research.json <file>`.
+    window: async (n) => {
+      const next = app.windows()[Number(n) - 1];
+      if (!next) throw new Error(`only ${app.windows().length} window(s) open`);
+      page = next;
+      await page.waitForLoadState("domcontentloaded");
+      await settle(300);
+    },
     put: async (paths) => {
       const [dest, source] = paths.split(/\s+/);
       const target = resolve(workspace, dest);
