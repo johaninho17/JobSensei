@@ -1935,6 +1935,7 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .answer-details .is-careful { color: var(--risk); }
 .live .answer-say, .live .answer-land { font-size: var(--fs-28); line-height: 1.35; }
 .live .answer-details { font-size: var(--fs-18); }
+.live .answer-details .iv-markdown, .live .answer-details .iv-markdown :is(p, li) { font-size: var(--fs-18); }
 /* Narrow: the list steps aside for ‹ 2 of 7 ›; the search stays. */
 @container app-page (max-width: 700px) {
   .round-line strong, .round-line button > span, .round-line div > span { white-space: normal; overflow-wrap: anywhere; }

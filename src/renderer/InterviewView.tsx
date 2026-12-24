@@ -375,10 +375,14 @@ function ProofText({ value, stories }: { value: string; stories: Record<string, 
  * An answer in the order it is needed: what to say and what to land on, large, then the details. A gap has no points
  * to say, so its closest experience and ramp plan take that place.
  */
-function CardFields({ card, stories, live = false }: { card: InterviewCard; stories: Record<string, string>; live?: boolean }) {
+export function CardFields({ card, stories, live = false }: { card: InterviewCard; stories: Record<string, string>; live?: boolean }) {
   const [followQuestion, followCue] = (card.followUp ?? "").split(/\s*→\s*/);
-  const details = Boolean(card.example || card.followUp || card.careful || card.why || card.gap || (card.notes && !live));
   const main = Boolean(card.cues.length || card.approach.length || card.closest || card.ramp || card.landOn);
+  // Live mode leaves out the notes and why they ask, unless that is all the card has: older cards keep their answer there.
+  const bare = !(main || card.example || card.followUp || card.careful || card.gap);
+  const showNotes = Boolean(card.notes && (!live || bare));
+  const showWhy = Boolean(card.why && (!live || (bare && !card.notes)));
+  const details = Boolean(card.example || card.followUp || card.careful || card.gap || showWhy || showNotes);
   return <div className="answer">
     {main && <div className="answer-main">
     {card.cues.length > 0 && <ul className="answer-say" aria-label="Say">{card.cues.map((cue) => <li key={cue}>{cue}</li>)}</ul>}
@@ -391,8 +395,8 @@ function CardFields({ card, stories, live = false }: { card: InterviewCard; stor
       {card.example && <><dt>Proof</dt><dd><ProofText value={card.example} stories={stories} /></dd></>}
       {card.followUp && <><dt>They may ask</dt><dd>{followQuestion}{followCue && <strong> → {followCue}</strong>}</dd></>}
       {card.careful && <><dt>Careful</dt><dd className="is-careful">{card.careful}</dd></>}
-      {card.why && !live && <><dt>Why they ask</dt><dd>{card.why}</dd></>}
-      {card.notes && !live && <><dt>Notes</dt><dd className="iv-markdown" dangerouslySetInnerHTML={{ __html: markdownHtml(card.notes, [], { readable: true }) }} /></>}
+      {showWhy && <><dt>Why they ask</dt><dd>{card.why}</dd></>}
+      {card.notes && showNotes && <><dt>Notes</dt><dd className="iv-markdown" dangerouslySetInnerHTML={{ __html: markdownHtml(card.notes, [], { readable: true }) }} /></>}
     </dl>}
   </div>;
 }
