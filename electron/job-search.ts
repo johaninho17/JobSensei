@@ -847,7 +847,7 @@ export async function removeDismissed(workspace: string, ids: string[]): Promise
   const state = await readSearchState(workspace);
   const wanted = new Set(ids);
   const gone = state.items.filter((item) => wanted.has(item.id) && item.status === "dismissed");
-  const keys = gone.flatMap((item) => [canonicalUrl(item.url), jobKey(item.company, item.title)].filter((key): key is string => Boolean(key)));
+  const keys = gone.flatMap((item) => [canonicalUrl(item.url), jobKey(item.company, item.title, item.location)].filter((key): key is string => Boolean(key)));
   return saveSearchState(workspace, { ...state, items: state.items.filter((item) => !gone.includes(item)), seen: [...state.seen, ...keys] });
 }
 

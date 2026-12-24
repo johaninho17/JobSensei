@@ -22,15 +22,15 @@ export function formatPay(min: number | null, max: number | null, currency = "US
 }
 
 /** Words for pay counted by something other than the year: such amounts stay as written. */
-const NOT_YEARLY = /\b(?:hour|hr|hourly|day|daily|week|weekly|month|monthly|mo|session|shift|visit|class|lesson|post|video|project)\b/i;
+const NOT_YEARLY = /\b(?:hour|hr|hourly|day|daily|week|weekly|month|monthly|mo|session|shift|visit|class|lesson|post|video|project|bonus|stipend|allowance|review(?:s|ed)?)\b/i;
 
 /**
- * A salary range written without its "K" ("$140–$180 a year", "Pay: $200–$300") is in thousands. It is one when the
- * text says it is yearly, or names no unit and starts at 200 or more, above what hourly pay reads like.
+ * A salary range written without its "K" ("$140–$180 a year") is in thousands. Only when the text says it is yearly:
+ * "Pay: $200–$300" alone may be a day or an event, so it stays as written.
  */
 export function salaryInThousands(min: number, max: number | null, text: string): boolean {
   if (max === null || max <= min || min < 10 || max >= 1000 || NOT_YEARLY.test(text)) return false;
-  return /\b(?:year|yr|annum|annual(?:ly)?)\b/i.test(text) || min >= 200;
+  return /\b(?:year|yr|annum|annual(?:ly)?)\b/i.test(text);
 }
 
 /** "$140–$180K": the "K" written once, after the range, covers its start too. */

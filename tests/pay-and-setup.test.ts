@@ -47,13 +47,14 @@ describe("Lever's own fields", () => {
 describe("a yearly salary written without its K", () => {
   it("is read in thousands", () => {
     expect(parsePay("Pay: $140–$180/year")).toMatchObject({ min: 140_000, max: 180_000, period: "year", text: "$140K–$180K/year" });
-    expect(parsePay("Pay: $200-$300")).toMatchObject({ min: 200_000, max: 300_000, period: "year" });
     expect(parsePay("Salary: $140-$180K")).toMatchObject({ min: 140_000, max: 180_000, period: "year", text: "$140K–$180K/year" });
     expect(normalPayText("$120–$150/year")).toBe("$120,000 – $150,000 a year");
     expect(normalPayText("$140 - $180K")).toBe("$140,000 – $180,000 a year");
   });
   it("leaves hourly, daily, and monthly pay as written", () => {
     expect(parsePay("Pay: $120-$150 per hour")).toMatchObject({ min: 120, max: 150, period: "hour" });
+    expect(parsePay("Pay: $200-$300")).toMatchObject({ min: 200, max: 300 });
+    expect(normalPayText("$200–$400 annual stipend")).not.toContain("000");
     expect(parsePay("Compensation: $22 - $25")).toMatchObject({ min: 22, max: 25, period: "hour" });
     expect(normalPayText("Pay: $400–$600 per day")).toBe("$400 – $600");
     expect(normalPayText("$500–$800 a month")).toBe("$500 – $800 a month");
