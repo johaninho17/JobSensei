@@ -385,6 +385,13 @@ describe("job search: fixes from the first live check", () => {
     expect(jobKey("Acme", "Solutions Engineer - Austin, TX")).toBe(jobKey("Acme", "Solutions Engineer"));
     expect(jobKey("Acme", "Solutions Engineer")).not.toBe(jobKey("Acme", "Solutions Architect"));
   });
+
+  it("drops a title's trailing place when it is the posting's own", () => {
+    const role = jobKey("Northstar Labs", "Solutions Engineer", "Austin, TX");
+    expect(jobKey("Northstar Labs", "Solutions Engineer - Denver", "Denver, CO")).toBe(role);
+    expect(jobKey("Northstar Labs", "Solutions Engineer, New York City", "New York, NY")).toBe(role);
+    expect(jobKey("Northstar Labs", "Solutions Engineer, Partnerships", "Denver, CO")).not.toBe(role);
+  });
 });
 
 describe("job search: words to leave out of titles", () => {

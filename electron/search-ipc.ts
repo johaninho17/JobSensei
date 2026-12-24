@@ -15,7 +15,7 @@ import type { JobFolderSummary } from "../src/shared/schemas";
 import { reachedInterview } from "../src/shared/tracker";
 
 /** The user's jobs as the search needs them (company, title, whether one reached an interview). */
-const searchJobs = (jobs: JobFolderSummary[]) => jobs.map((job) => ({ id: job.id, company: job.company, title: job.title, reachedInterview: reachedInterview(job) }));
+const searchJobs = (jobs: JobFolderSummary[]) => jobs.map((job) => ({ id: job.id, company: job.company, title: job.title, location: job.location, reachedInterview: reachedInterview(job) }));
 const scheduleTarget = (ctx: FeatureContext, workspace: string) => ({ runtime: process.execPath, runner: join(ctx.appRoot(), "dist-electron", "electron", "job-search-runner.js"), workspace, userData: ctx.userDataPath() });
 let scheduleRepaired: "installed" | "removed" | null = null;
 
