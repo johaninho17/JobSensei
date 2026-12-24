@@ -126,7 +126,7 @@ const orList = (values: string[]) => values.length <= 1 ? values.join("") : `${v
 export function searchLooksFor(settings: Pick<JobSearchSettings, "titles" | "locations" | "workSetups" | "postedWithinDays">): string | null {
   if (!settings.titles.length) return null;
   const setups = settings.workSetups.length && settings.workSetups.length < WORK_SETUPS.length ? `${orList(settings.workSetups.map((mode) => mode === "onsite" ? "on-site" : mode))} ` : "";
-  const where = settings.locations.length ? ` in ${orList(settings.locations)}` : "";
+  const where = settings.locations.length ? ` in ${orList(joinPlaces(settings.locations))}` : "";
   return `Looks for ${setups}${orList(settings.titles)} jobs${where}, posted in the last ${settings.postedWithinDays} days.`;
 }
 
@@ -383,6 +383,75 @@ export function inUS(where: string): boolean {
 
 const namesAPlace = (where: string) => where.replace(NOT_A_PLACE, " ").trim().length > 0;
 
+const US_NAME = /^(?:us|usa|u\.s\.(?:a\.)?|united states(?: of america)?|america)$/i;
+const COUNTRY = /^(?:canada|united kingdom|uk|ireland|germany|france|spain|netherlands|india|australia|mexico|brazil|japan|singapore)$/i;
+const isCountry = (part: string) => US_NAME.test(part) || COUNTRY.test(part);
+const stateNames = Object.keys(STATE_CODES);
+const stateCodes = new Set(Object.values(STATE_CODES));
+/** The state code a part names ("DC", "Oregon"), or null. */
+const stateOf = (part: string) => stateCodes.has(part.toUpperCase().replace(/\./g, "")) ? part.toUpperCase().replace(/\./g, "")
+  : STATE_CODES[stateNames.find((name) => name.toLowerCase() === part.toLowerCase()) ?? ""] ?? null;
+
+/**
+ * Puts "City, State, Country" back together where commas split it (#588): a state code or a country belongs to the
+ * part before it. A full state name does too in typed text; in a saved list it stays its own place.
+ */
+export function joinPlaces(parts: string[], typed = false): string[] {
+  const places: string[] = [];
+  const all = parts.map((value) => value.trim()).filter(Boolean);
+  for (const [index, part] of all.entries()) {
+    const last = places.at(-1)?.split(",").at(-1)!.trim();
+    const state = stateOf(part);
+    const isCode = part.replace(/\./g, "").length === 2 && Boolean(state);
+    // "Austin, New York, NY": a name with a code after it is a city, not the state of the place before.
+    const isCity = stateCodes.has(all[index + 1]?.toUpperCase() ?? "");
+    const joins = last !== undefined && !isCountry(last) && (isCountry(part)
+      || (isCode && !(last.length === 2 && stateOf(last)))
+      || (typed && Boolean(state) && !isCode && !isCity && (!stateOf(last) || last.toLowerCase() === part.toLowerCase())));
+    if (joins) places[places.length - 1] += `, ${part}`;
+    else places.push(part);
+  }
+  return places;
+}
+
+/** The places typed in the Where box: ";" or a new line separates them, and so does a comma that isn't "City, State". */
+export const parsePlaces = (text: string) => text.split(/[;\n]/).flatMap((chunk) => joinPlaces(chunk.split(","), true));
+
+/** The states a posting's place names; none when it doesn't say. */
+function statesIn(where: string): string[] {
+  const text = where.replace(/\bD\.C\.?/gi, "DC");
+  const codes = [...text.matchAll(/,\s*([A-Za-z]{2})\b/g), ...text.matchAll(/\b([A-Z]{2})\b/g)].map((match) => match[1].toUpperCase()).filter((code) => stateCodes.has(code));
+  const named = stateNames.filter((name) => new RegExp(`,\\s*${name}\\b`, "i").test(text)).map((name) => STATE_CODES[name]);
+  return [...codes, ...named];
+}
+
+/** States a metro area reaches into, so "Washington, DC" still keeps Arlington, VA. */
+const METRO_STATES = [["CA"], ["NY", "NJ"], ["WA"], ["MA"], ["CA"], ["TX"], ["IL"], ["DC", "VA", "MD"], ["CO"]];
+
+const countryOnly = (entry: string) => entry.split(",").every((part) => isCountry(part.trim()));
+/** A place that names a town and nothing else ("Boise"), so its country is not known. */
+const bareCity = (where: string) => namesAPlace(where) && !where.includes(",") && !inUS(where) && !isCountry(where.replace(NOT_A_PLACE, " ").trim());
+
+/** Whether one posting place is inside one of the user's places. */
+function placeMatches(where: string, entry: string): boolean {
+  const parts = entry.replace(/\bD\.C\.?/gi, "DC").split(",").map((part) => part.trim()).filter(Boolean);
+  if (parts.every((part) => US_NAME.test(part))) return inUS(where);
+  while (parts.length > 1 && isCountry(parts.at(-1)!)) parts.pop();
+  const trailing = parts.length > 1 ? stateOf(parts.at(-1)!) : parts[0]?.match(/\s([A-Z]{2})$/)?.[1] ?? null;
+  const city = parts.length > 1 ? parts[0] : parts[0]?.replace(/\s[A-Z]{2}$/, "") ?? "";
+  const text = where.toLowerCase();
+  const named = statesIn(where);
+  const towns = placesFor(trailing ? `${city}, ${trailing}` : city);
+  if (!trailing) {
+    const alone = stateOf(city);
+    return towns.some((town) => text.includes(town)) || Boolean(alone && named.includes(alone));
+  }
+  const metro = Object.values(METRO_AREAS).findIndex((list) => towns.includes(list[0]));
+  const reach = metro >= 0 && METRO_STATES[metro].includes(trailing) ? METRO_STATES[metro] : [trailing];
+  // No state on the posting: unclear, so the job is kept.
+  return towns.some((town) => text.includes(town)) && (!named.length || named.some((state) => reach.includes(state)));
+}
+
 /** The places a user's entry covers: the entry itself plus a metro area's towns ("SF Bay Area" → San Francisco, Oakland…). */
 export function placesFor(entry: string): string[] {
   const text = entry.toLowerCase().replace(/\bsf\b/g, "san francisco").trim();
@@ -400,8 +469,9 @@ export function locationFits(job: { locations: string[]; workplace: "remote" | "
   const where = job.locations.join(" | ");
   const remote = job.workplace === "remote" || (!job.workplace && /\bremote\b/i.test(where) && !/\bhybrid\b/i.test(where));
   const accepts = (mode: "remote" | "hybrid" | "onsite") => !settings.workSetups.length || settings.workSetups.includes(mode);
-  const wanted = settings.locations.flatMap(placesFor);
-  const inWanted = wanted.length > 0 && wanted.some((place) => where.toLowerCase().includes(place));
+  const wanted = joinPlaces(settings.locations);
+  const places = job.locations.flatMap((value) => value.split(/[;|]|\s\/\s/));
+  const inWanted = wanted.some((entry) => places.some((place) => placeMatches(place, entry)));
   if (remote) {
     if (accepts("remote") && (inUS(where) || !namesAPlace(where) || inWanted)) return { fits: true, reason: "remote" };
     if (inWanted && (accepts("hybrid") || accepts("onsite"))) return { fits: true, reason: "in your area" };
@@ -411,7 +481,9 @@ export function locationFits(job: { locations: string[]; workplace: "remote" | "
   if (mode && !accepts(mode)) return { fits: false, reason: `${mode} (not in your work setups)` };
   if (!namesAPlace(where)) return { fits: true, reason: "place not stated" };
   if (!wanted.length) return inUS(where) ? { fits: true, reason: "any US place" } : { fits: false, reason: "outside the US" };
-  return inWanted ? { fits: true, reason: "in your area" } : { fits: false, reason: "outside your places" };
+  if (inWanted) return { fits: true, reason: "in your area" };
+  if (wanted.some(countryOnly) && places.some(bareCity)) return { fits: true, reason: "country not stated" };
+  return { fits: false, reason: "outside your places" };
 }
 
 /** Whether a job title has one of the user's left-out words, as a whole word ("Lead" never matches "Leading"). */
