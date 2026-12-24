@@ -1,3 +1,4 @@
+import { jobCompany } from "../src/shared/job-company";
 import { EARLIER_POSTING_FILE } from "./job-identity";
 import { readFile, readdir, stat } from "node:fs/promises";
 import { jobSettingsScore, settingsScoreSchema } from "../src/shared/agy-behavior";
@@ -411,7 +412,7 @@ export async function listJobTree(workspacePath: string): Promise<FileTreeNode[]
       const summary = summaries.get(entry.name);
       nodes.push({
         ...node,
-        displayName: summary?.company ?? node.name,
+        displayName: summary ? jobCompany(summary) : node.name,
         subtitle: summary?.title ?? undefined,
         rating: summary?.rating ?? null,
       });

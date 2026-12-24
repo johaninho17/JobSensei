@@ -2,6 +2,7 @@
 // - Insight from statuses: applications sent, this week against the weekly target, responses, interviews, offers.
 // - The weekly report: applications sent in a date range, as copy-ready email text and CSV rows.
 // - The approval shortlist: proposed jobs as text the recruiter sends the candidate.
+import { jobCompany } from "./job-company";
 import { effectiveAppliedAt, effectiveStatus } from "./tracker";
 import type { JobFolderSummary } from "./schemas";
 import { localDay } from "./dates";
@@ -46,7 +47,7 @@ export function reportRows(jobs: ReportJob[], from: string, to: string): ReportR
     .filter((entry): entry is { job: ReportJob; date: string } => Boolean(entry.date && entry.date >= from && entry.date <= to))
     .sort((a, b) => b.date.localeCompare(a.date))
     .map(({ job, date }) => ({
-      company: job.company ?? job.name, title: job.title ?? "", date,
+      company: jobCompany(job), title: job.title ?? "", date,
       via: job.submission?.platform ?? "", link: job.postingUrl ?? "",
       fit: job.rating === null ? "" : job.rating.toFixed(1), status: job.statusText,
     }));

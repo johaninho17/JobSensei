@@ -1,22 +1,27 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { jobCompany } from "../src/renderer/app-shared";
+import { jobCompany, jobLabel } from "../src/shared/job-company";
+import { companyOf } from "../src/shared/job-organize";
+
+const job = (title: string | null, name: string, company: string | null = null) => ({ company, title, name });
 
 describe("a job with no company (#628)", () => {
-  it("never shows its title as the company", () => {
-    expect(jobCompany({ company: null, title: "Help Desk Analyst", name: "help-desk-analyst" })).toBe("Company not recorded");
-    expect(jobCompany({ company: null, title: "Help Desk Analyst II (Remote)", name: "help-desk-analyst-ii-2" })).toBe("Company not recorded");
+  it("says so whatever its title and folder: accents, a second copy, a title changed later", () => {
+    for (const entry of [job("Help Desk Analyst", "help-desk-analyst"), job("Développeur Web", "developpeur-web"), job("Senior Data Analyst", "data-analyst-2")]) {
+      expect(jobCompany(entry)).toBe("Company not recorded");
+      expect(companyOf(entry)).toBe("Company not recorded");
+    }
+    expect(jobLabel(job("Help Desk Analyst", "help-desk-analyst-2"))).toBe("Help Desk Analyst");
   });
-  it("keeps a recorded company, and a folder that names one", () => {
-    expect(jobCompany({ company: "Northwind", title: "Help Desk Analyst", name: "northwind-help-desk-analyst" })).toBe("Northwind");
-    expect(jobCompany({ company: null, title: "Help Desk Analyst", name: "northwind-help-desk-analyst" })).toBe("Northwind Help Desk Analyst");
-    expect(jobCompany({ company: null, title: null, name: "northwind" })).toBe("Northwind");
+  it("keeps a recorded company, and a folder that is all there is", () => {
+    expect(jobCompany(job("Help Desk Analyst", "x", "Northwind"))).toBe("Northwind");
+    expect(jobLabel(job("Help Desk Analyst", "x", "Northwind"), " ")).toBe("Northwind Help Desk Analyst");
+    expect(jobCompany(job(null, "northwind"))).toBe("Northwind");
   });
-  it("every page names the company through it", () => {
-    for (const file of readdirSync("src/renderer").filter((name) => /\.tsx?$/.test(name))) {
-      const lines = readFileSync(`src/renderer/${file}`, "utf8").split("\n").filter((line) => /\.company \?\? displayJobName/.test(line) && !line.includes("overview?.company"));
-      // Agy's debrief request names the job by its folder when there is no company.
-      expect(lines.length, file).toBe(file === "JobWorkspace.tsx" ? 1 : 0);
+  it("nothing falls back to the folder name on its own", () => {
+    for (const dir of ["src/renderer", "src/shared", "electron"]) for (const file of readdirSync(dir).filter((name) => /\.tsx?$/.test(name))) {
+      const guesses = readFileSync(`${dir}/${file}`, "utf8").split("\n").filter((line) => /company(\?\.trim\(\))? (\?\?|\|\|) (displayJobName|(job|row|a|b|node)\.name\b)/.test(line) && !line.includes("overview?.company"));
+      expect(guesses, `${dir}/${file}`).toEqual([]);
     }
   });
 });

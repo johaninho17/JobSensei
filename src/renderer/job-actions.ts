@@ -1,3 +1,4 @@
+import { displayJobName } from "../shared/job-company";
 import type { ApplicationStatus, InterviewOverview, InterviewStage, JobFolderSummary } from "../shared/schemas";
 import { nextInterviewStep } from "../shared/interview-progress";
 import { effectiveStatus, isArchived, readyToSend } from "../shared/tracker";
@@ -15,7 +16,7 @@ export type JobAction = {
 };
 
 function companyName(job: JobFolderSummary): string {
-  return (job.company ?? job.name).replace(/,\s*(inc|llc|ltd)\.?$/i, "").trim();
+  return (job.company?.trim() || job.title || displayJobName(job.name)).replace(/,\s*(inc|llc|ltd)\.?$/i, "").trim();
 }
 
 function stageWords(stage: InterviewStage): string {
@@ -41,7 +42,7 @@ export function buildJobActions(job: JobFolderSummary | null, interview: Intervi
   if (!job) return [];
   const company = companyName(job);
   // Company + title + job ID, so two jobs at the same company can never be confused.
-  const named = job.title ? `${company} ${job.title}` : company;
+  const named = job.company?.trim() && job.title ? `${company} ${job.title}` : company;
   const actions: JobAction[] = [];
   const add = (id: string, label: string, text: string, group: JobActionGroup, recommended = false) => {
     if (inLine && id === DRAFT_ACTION_ID) return;

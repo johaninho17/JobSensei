@@ -1,5 +1,6 @@
 // One interview round of a job: one question at a time with the list beside it, prep, research, mock, debrief, live mode.
 // Content comes from the round's files (prep.md, question_bank.md, research) and profile/story_bank.md.
+import { jobLabel } from "../shared/job-company";
 import { effectiveStatus } from "../shared/tracker";
 import { localDay } from "../shared/dates";
 import { interviewSteps, interviewsOpen, openingStep, roundAction, roundDay, stepWhen, type InterviewStep } from "../shared/interview-progress";
@@ -225,14 +226,14 @@ export function InterviewView({ job, overview: loaded, loading, initialRoundId, 
 
   if (loading) return <p className="iv-empty">Reading interview rounds…</p>;
   const jobRef = `(job: ${job.id})`;
-  const company = job.company ?? job.name;
+  const named = jobLabel(job, " ");
   if (!round) {
     // The same rule as the progress strip's Interview step (U207): before an invite, preparing is offered, not urged.
     const invited = ["interviewing", "offer"].includes(effectiveStatus(job)) || Boolean(job.tracker?.interviews?.length);
     return <section className="iv-empty-state">
       {/* One line and its actions (#223, #324); the mock form opens on demand. What preparing writes is in Docs. */}
       {steps.length > 0 ? <p className="iv-empty">No prep for this job's interviews.</p> : <div className="empty-line"><span>{invited ? "No interview rounds yet." : "No interview rounds yet. Prepare once you're invited."}</span>
-        {onInsertPrompt && <button className={invited ? "btn-primary" : "btn-quiet"} onClick={() => onInsertPrompt(`Prepare ${company} ${job.title ?? ""} recruiter interview ${jobRef}`.replace(/\s+/g, " "), "Prepare recruiter interview")}>Prepare recruiter round</button>}
+        {onInsertPrompt && <button className={invited ? "btn-primary" : "btn-quiet"} onClick={() => onInsertPrompt(`Prepare ${named} recruiter interview ${jobRef}`.replace(/\s+/g, " "), "Prepare recruiter interview")}>Prepare recruiter round</button>}
         {FEATURES.mockInterview && <button className="btn-quiet" aria-expanded={mockOpen} onClick={() => setMockOpen(!mockOpen)}>{mockOpen ? "Hide mock" : "Practice a mock"}</button>}
       </div>}
       {/* A mock works before any prep (#268): the interviewer writes its own questions for the stage you pick. */}
@@ -245,7 +246,7 @@ export function InterviewView({ job, overview: loaded, loading, initialRoundId, 
   const roundFiles = artifacts.filter((entry): entry is [string, string] => Boolean(entry[1]));
   const checklist: Array<[string, boolean]> = [["Question bank written", Boolean(round.artifactPaths.questionBank)], ["Prep notes written", Boolean(round.artifactPaths.prep)], ["Company research", Boolean(round.artifactPaths.research)], ["Key points chosen", keyPoints.length > 0], ["Debrief after the call", Boolean(round.artifactPaths.debriefAnalysis) || round.status === "debriefed"]];
   const prompt = (text: string, label: string) => onInsertPrompt?.(text.replace(/\s+/g, " "), label);
-  const prepareRound = () => prompt(`Prepare ${company} ${job.title ?? ""} ${round.label} interview ${jobRef}`, `Prepare ${round.label.toLowerCase()}`);
+  const prepareRound = () => prompt(`Prepare ${named} ${round.label} interview ${jobRef}`, `Prepare ${round.label.toLowerCase()}`);
   const hasPrep = Boolean(files.prep || data.prep || round.artifactPaths.prep);
   const hasResearch = Boolean(files.research || data.research || data.researchProblems.length || round.artifactPaths.research);
   // A tab shows only when there is something in it; one that is gone falls back to the questions, or to the prep of a
@@ -282,7 +283,7 @@ export function InterviewView({ job, overview: loaded, loading, initialRoundId, 
         {meta && <span className="round-meta">{meta}</span>}
         {step!.state !== "done" && <RoundDate key={round.id} jobId={job.id} step={step!} today={today} onSaved={keepOverview} />}
         <details className="iv-files-menu"><summary className="btn-quiet" aria-label="More for this round">⋯</summary><div className="menu" role="menu" onClick={(event) => (event.currentTarget.parentElement as HTMLDetailsElement).removeAttribute("open")}>
-          {onInsertPrompt && !planned && <button role="menuitem" className="menu-item" onClick={() => prompt(`Refresh ${company} ${job.title ?? ""} ${round.label} interview prep with current research ${jobRef}`, "Update research")}>Update research</button>}
+          {onInsertPrompt && !planned && <button role="menuitem" className="menu-item" onClick={() => prompt(`Refresh ${named} ${round.label} interview prep with current research ${jobRef}`, "Update research")}>Update research</button>}
           {!standalone && !planned && <button role="menuitem" className="menu-item" onClick={() => void window.sensei.interviews.openWorkspaceWindow(job.id, round.id)}>Open in window</button>}
           {roundFiles.map(([label, path]) => <button key={label} role="menuitem" className="menu-item" onClick={() => onOpenFile(path)}>{label}</button>)}
         </div></details>
@@ -347,7 +348,7 @@ export function InterviewView({ job, overview: loaded, loading, initialRoundId, 
       {shown === "debrief" && <RoundDebrief job={job} round={round} debrief={data.debrief} onOpenFile={onOpenFile} />}
     </div>
 
-    {liveIndex !== null && liveCards[liveIndex] && <LiveMode cards={liveCards} index={liveIndex} stories={files.stories} reminder={reminders[0] ?? null} title={`${company}: ${round.label}`} onIndex={setLiveIndex} onClose={() => setLiveIndex(null)} />}
+    {liveIndex !== null && liveCards[liveIndex] && <LiveMode cards={liveCards} index={liveIndex} stories={files.stories} reminder={reminders[0] ?? null} title={`${job.company ?? named}: ${round.label}`} onIndex={setLiveIndex} onClose={() => setLiveIndex(null)} />}
   </section>;
 }
 

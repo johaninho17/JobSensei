@@ -1,5 +1,6 @@
 // Organizing the Jobs list: filters, grouping, saved views, tags, a company summary, and spotting a job that is
 // already there. Pure functions over job summaries; the Jobs page (App.tsx JobsHome) only draws the results.
+import { jobCompany } from "./job-company";
 import { postingKey } from "./posting-identity";
 import { z } from "zod";
 import type { JobFolderSummary } from "./schemas";
@@ -48,7 +49,7 @@ export const jobViewsSchema = z.array(jobViewSchema).max(20);
 const norm = (value: string | null | undefined) => (value ?? "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
 const companyKey = (value: string | null | undefined) => norm(value).replace(/\b(inc|llc|ltd|corp|corporation|co|company|labs?|technologies|the)\b/g, " ").replace(/\s+/g, " ").trim();
 
-export const companyOf = (job: Pick<JobFolderSummary, "company" | "name">) => job.company?.trim() || job.name;
+export const companyOf = (job: Pick<JobFolderSummary, "company" | "title" | "name">) => jobCompany(job);
 export const workModeOf = (job: Pick<JobFolderSummary, "role">): WorkMode => job.role?.workMode ?? "unknown";
 /** The status dot on a job card (U79; was a coloured edge in U78): interviewing or offer leaf, applied pine, a blocker
  * must-have risk while the job is still saved, otherwise none. The card also says it in words; colour is never alone. */

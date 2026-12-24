@@ -1,3 +1,4 @@
+import { jobLabel } from "./job-company";
 import { z } from "zod";
 import type { JobFolderSummary } from "./schemas";
 import { effectiveStatus } from "./tracker";
@@ -39,7 +40,7 @@ export type QuestionsView = {
   askMore: number;
 };
 
-const label = (job: Pick<JobFolderSummary, "company" | "title" | "name">) => [job.company ?? job.name, job.title].filter(Boolean).join(", ");
+const label = (job: Pick<JobFolderSummary, "company" | "title" | "name">) => jobLabel(job);
 
 /** Questions worth asking, from real gaps only. Days with no gap ask nothing. */
 export function candidateQuestions(input: {

@@ -67,17 +67,7 @@ export function useAnnounce() {
   return (message: string) => { if (!mounted.current) window.dispatchEvent(new CustomEvent("sensei-announce", { detail: message })); };
 }
 
-export function displayJobName(value: string): string {
-  return value.replaceAll(/[_-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
-}
-
-/** The company to show for a job. A folder named after the title alone (a match with no company) is not a company (#628). */
-export function jobCompany(job: { company: string | null; title: string | null; name: string }): string {
-  if (job.company) return job.company;
-  const words = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-  const folder = words(job.name).replace(/ \d+$/, "");
-  return job.title && words(job.title).replace(/ \d+$/, "").startsWith(folder) ? "Company not recorded" : displayJobName(job.name);
-}
+export { displayJobName, jobCompany, jobLabel } from "../shared/job-company";
 
 export function formatRelativeDate(value: string): string {
   const date = new Date(value);
