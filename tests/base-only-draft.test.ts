@@ -4,8 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildContextManifest } from "../electron/context";
-import { bulletPlanLine, createEvidenceSnapshot } from "../electron/evidence-snapshot";
+import { createEvidenceSnapshot } from "../electron/evidence-snapshot";
 import { finalizeApplication } from "../electron/application-finalize";
+import { workspace } from "./fixtures/sample-workspace";
 
 const current = ["Picked and packed customer orders for same-day shipping.", "Loaded and unloaded trailers at the dock.", "Counted stock and reported shortages.", "Kept aisles clear and followed site safety rules."];
 const earlier = ["Stocked shelves overnight.", "Helped customers find items."];
@@ -50,13 +51,23 @@ describe("a draft that rewrites no bullet", () => {
 });
 
 describe("a candidate with only a base resume still gets a close tailoring (T8)", () => {
-  it("the base resume rule asks for it, and the Bullets line does not forbid it", async () => {
+  it("the base resume rule and the Bullets line both ask for it", async () => {
     const root = await warehouse();
     await createEvidenceSnapshot(root, "sample-role");
     const { instructions } = JSON.parse(await readFile(join(root, "jobs", "sample-role", ".sensei", "application_context.json"), "utf8")) as { instructions: string[] };
     expect(instructions.join("\n")).toContain("so a base line reworded for this job may cite its own `base:` row. A candidate with only a base resume still gets a close tailoring: up to the `Bullets` limit, reword the bullets closest to this job in the posting's words, keeping every fact and adding none.");
-    const line = bulletPlanLine({ employerTargets: [{ employer: "Northstar Distribution", baseBullets: 4, maxBullets: 4, rewriteUpTo: 4 }] } as never);
-    expect(line).toContain("With only a base resume, the base resume rule decides which bullets to reword.");
+    const line = instructions.find((instruction) => instruction.startsWith("Bullets (owner"));
+    expect(line).toContain("Reword the bullets closest to this job in the posting's words, keeping every fact and adding none. At most 4. Keep the rest");
+    expect(line).not.toMatch(/exception|good result|not a target/);
+  });
+
+  it("anyone with other evidence keeps the usual rule, with no word about a base-only candidate", async () => {
+    const root = await workspace();
+    await createEvidenceSnapshot(root, "sample-role");
+    const { instructions } = JSON.parse(await readFile(join(root, "jobs", "sample-role", ".sensei", "application_context.json"), "utf8")) as { instructions: string[] };
+    const line = instructions.find((instruction) => instruction.startsWith("Bullets (owner"));
+    expect(line).toContain("Rewriting is the exception.");
+    expect(line).toContain("no rewrites is a good result. Keep the rest");
   });
 });
 

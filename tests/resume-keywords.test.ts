@@ -73,6 +73,8 @@ describe("one owner for skills and bullets", () => {
   it("licences are listed and never reworded, rewrites are the exception, and each rule stands once", () => {
     expect(SKILLS_INSTRUCTION).toContain("the tools, skills and kinds of work it asks for, and every licence and certification it names, held or not, in the posting's own words, whatever the field");
     expect(SKILLS_INSTRUCTION).toContain("`reworded` (a row shows the candidate did this kind of work in other words, with the row's whole sentence copied exactly as `inEvidence`; for the skills line only; never a licence, certification, product or named method)");
+    // A keyword shown only in other words is never `backed`: the app would remove the skill.
+    expect(SKILLS_INSTRUCTION).toContain("`backed` (a row names it, or spells it out, and says the candidate did, used or holds it; in other words is `reworded`)");
     // Every status but `not_backed` needs its rows.
     expect(SKILLS_INSTRUCTION).toContain("Cite the rows for the first four");
     const line = bulletPlanLine({ employerTargets: [{ employer: "Northstar Labs", baseBullets: 5, maxBullets: 5, rewriteUpTo: 4 }] } as never);
