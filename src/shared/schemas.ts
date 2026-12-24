@@ -1520,7 +1520,7 @@ export interface SenseiApi {
     /** Career files waiting to be read (#424); recordings are read on their own (U203). */
     waiting(): Promise<import("./content-waiting").ContentWaiting>;
     /** Each reviewable recording's reading (U203), keyed by recording path. */
-    debriefReviews(): Promise<Record<string, { review: import("./debrief-review").DebriefReview | null; state: "done" | "queued" | "reviewing" | "failed" | "none"; message: string | null }>>;
+    debriefReviews(): Promise<Record<string, { label: string; review: import("./debrief-review").DebriefReview | null; state: "done" | "queued" | "reviewing" | "failed" | "none"; message: string | null }>>;
     /** Read one recording again (Try again). */
     reviewDebrief(path: string): Promise<void>;
     /** Puts back what one recording changed (U204). */

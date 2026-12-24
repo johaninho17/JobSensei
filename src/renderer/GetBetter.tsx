@@ -8,6 +8,7 @@ import { TREND_MIN_ANSWERS, improvement, reviewTrend, type TrendInput } from "..
 import { toast } from "./app-shared";
 import { DetailColumns, Panel } from "./Templates";
 import { withStoryTitles } from "../shared/story-bank";
+import { isPracticeRecording } from "../shared/recordings";
 
 const day = (iso: string | null) => {
   if (!iso) return null;
@@ -27,7 +28,7 @@ export function useTrendInputs(): TrendInput[] | null {
       FEATURES.contentRefresh ? window.sensei.content.debriefReviews() : Promise.resolve({} as Awaited<ReturnType<typeof window.sensei.content.debriefReviews>>),
     ]).then(([mock, real]) => {
       const mocks: TrendInput[] = mock ? mock[0].flatMap((entry) => { const review = mock[1][entry.file]?.review; return review ? [{ reviewedAt: review.reviewedAt, source: "mock" as const, label: `${entry.session.company ?? "Mock"} · ${entry.session.roundLabel}`, answers: review.answers, verdict: review.overall.verdict }] : []; }) : [];
-      const reals: TrendInput[] = Object.entries(real).flatMap(([path, entry]) => entry.review ? [{ reviewedAt: entry.review.reviewedAt, source: "real" as const, label: (path.split("/").pop() ?? path).replace(/\.[^.]+$/, ""), answers: entry.review.answers, verdict: entry.review.overall?.verdict ?? null }] : []);
+      const reals: TrendInput[] = Object.entries(real).flatMap(([path, entry]) => entry.review ? [{ reviewedAt: entry.review.reviewedAt, source: isPracticeRecording(path) ? "mock" as const : "real" as const, label: entry.label, answers: entry.review.answers, verdict: entry.review.overall?.verdict ?? null }] : []);
       setInputs([...mocks, ...reals]);
     }).catch(() => setInputs([]));
     load();

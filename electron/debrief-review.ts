@@ -13,7 +13,7 @@ import { coachingForAgy } from "../src/shared/get-better";
 import { checkEvidence, checkStories, mockScore } from "../src/shared/mock-review";
 import { practiceCountsAsEvidence } from "../src/shared/practice-evidence";
 import { parseStoryBank, type Story } from "../src/shared/story-bank";
-import { RECORDING_TEXT, isPracticeRecording, isRecordingPath, stageOf } from "../src/shared/recordings";
+import { RECORDING_TEXT, isPracticeRecording, isRecordingPath, stageOf, recordingLabel } from "../src/shared/recordings";
 import { parseAgyJson } from "../src/shared/agy-json";
 import { recordFiles } from "./answer-filing";
 import { readCandidateProfile } from "./candidate-profile";
@@ -104,10 +104,7 @@ export async function saveAndFile(workspace: string, input: { path: string; data
   const facts = checkEvidence(reply.evidenceProposals, { candidateText: text, recordRows: records, declined: new Set() });
   const storyCheck = checkStories(reply.storyProposals, { candidateText: text, stories: input.stories, declined: new Set() });
   const date = await recordingDate(workspace, path, now.toISOString());
-  const stage = stageOf(path.split("/").pop() ?? "");
-  // "hiring-manager-summary" reads "Hiring manager summary".
-  const said = stage?.replace(/-/g, " ") ?? null;
-  const label = [input.company, said && said[0]!.toUpperCase() + said.slice(1)].filter(Boolean).join(" · ") || path.split("/").pop()!.replace(/\.[a-z0-9]+$/i, "");
+  const label = recordingLabel(path, input.company);
   const applied = await applyTranscript(workspace, {
     text, source: { path, label, date, what: "Interview debrief" }, coaching: reply.coaching, shown: input.shown ?? (await getBetter(workspace, now)).items.map((item) => item.id), questions: reply.questions,
     facts: facts.kept, dropFacts: reply.dropFacts, stories: storyCheck.kept, storyUpdates: storyCheck.updates,

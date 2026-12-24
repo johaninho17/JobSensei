@@ -92,6 +92,15 @@ export function stageOf(name: string): string | null {
   return /interview|intrerview|transcript/i.test(words) ? `interview${summary}` : null;
 }
 
+/** What a recording is called where its file name would mean little: "Company · Hiring manager", else the file name. The
+ * job ID in the name is left out before reading the stage, so a role such as "account manager" isn't read as a round. */
+export function recordingLabel(path: string, company: string | null, jobId: string | null = null): string {
+  const name = path.split("/").pop()!.replace(/\.[a-z0-9]+$/i, "");
+  // "hiring-manager-summary" reads "Hiring manager summary".
+  const said = stageOf(jobId && name.startsWith(`${jobId}-`) ? name.slice(jobId.length + 1) : name)?.replace(/-/g, " ") ?? null;
+  return [company, said && said[0]!.toUpperCase() + said.slice(1)].filter(Boolean).join(" · ") || name;
+}
+
 /** Whether a job ID is at this company: "product-board-ai-cse" matches "productboard" and "product-board" (#244). */
 export function jobAtCompany(jobId: string, company: string): boolean {
   const key = company.toLowerCase().replace(/[^a-z0-9]/g, "");
