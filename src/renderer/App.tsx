@@ -35,7 +35,7 @@ import type { AgyAction } from "../shared/agy-actions";
 import { findDuplicateJob, NO_FACETS } from "../shared/job-organize";
 import { isTypingTarget, routeFile, routePaste } from "../shared/drop-router";
 import { autoDraftPicks, searchProgressText, type SearchRun, type SearchStatus } from "../shared/job-search";
-import { IS_MAC, type JobWorkspaceTab, type PromptRequest, displayJobName, jobCompany, filePaths, findNode, messageOf, onFavoritesChanged, plural, storedFavoriteJobIds, workspaceLabel } from "./app-shared";
+import { IS_MAC, type JobWorkspaceTab, type PromptRequest, displayJobName, jobCompany, filePaths, findNode, messageOf, OPEN_SETTINGS_EVENT, onFavoritesChanged, plural, storedFavoriteJobIds, workspaceLabel } from "./app-shared";
 import { RUN_KIND_LABEL, RUN_STATE_LABEL, TerminalPanel } from "./TerminalPanel";
 import { CSV_COLUMNS, JobsHome, SetupLine, jobsTabsWithCounts, type JobsFilter, type JobsTab } from "./JobsHome";
 import { ContextAdder, ContextHome, SetupHome } from "./SetupAndContext";
@@ -766,6 +766,14 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   }
   /** Settings is a page (#561); the Recruiter Edition keeps its small dialog. */
   function openSettings() { if (FEATURES.candidates) setSettingsModalOpen(true); else void showPage("settings-home"); }
+  // Asked for from inside a page (the call sheet's blank answers, #643); leaving asks about unsaved edits as usual.
+  const openSettingsRef = useRef(openSettings);
+  openSettingsRef.current = openSettings;
+  useEffect(() => {
+    const open = () => openSettingsRef.current();
+    window.addEventListener(OPEN_SETTINGS_EVENT, open);
+    return () => window.removeEventListener(OPEN_SETTINGS_EVENT, open);
+  }, []);
   function showJobsHome() { showPage("jobs-home"); }
   /** Opens Jobs on one status view with only the given quick filter on, so the list is the jobs a count named. */
   function showJobsList(tab: JobsTab, filter: JobsFilter = "all") {
