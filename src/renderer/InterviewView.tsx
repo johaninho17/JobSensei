@@ -248,8 +248,10 @@ export function InterviewView({ job, overview: loaded, loading, initialRoundId, 
   const prepareRound = () => prompt(`Prepare ${company} ${job.title ?? ""} ${round.label} interview ${jobRef}`, `Prepare ${round.label.toLowerCase()}`);
   const hasPrep = Boolean(files.prep || data.prep || round.artifactPaths.prep);
   const hasResearch = Boolean(files.research || data.research || data.researchProblems.length || round.artifactPaths.research);
-  // A tab shows only when there is something in it; one that is gone falls back to the questions.
-  const shown: RoundView = (view === "prep" && !hasPrep) || (view === "research" && !hasResearch) || (view === "mock" && !FEATURES.mockInterview) ? "questions" : view;
+  // A tab shows only when there is something in it; one that is gone falls back to the questions, or to the prep of a
+  // round that was prepared without questions, such as a technical challenge.
+  const prepOnly = hasPrep && !filesLoading && !cards.length && !round.artifactPaths.questionBank;
+  const shown: RoundView = prepOnly && view === "questions" ? "prep" : (view === "prep" && !hasPrep) || (view === "research" && !hasResearch) || (view === "mock" && !FEATURES.mockInterview) ? (prepOnly ? "prep" : "questions") : view;
   const planned = round.status === "planned" && !cards.length;
   // One main button (#587). The page it opens has its own, so it steps aside there.
   const main = roundAction(step!, FEATURES.mockInterview, today);
@@ -270,7 +272,7 @@ export function InterviewView({ job, overview: loaded, loading, initialRoundId, 
     {(standalone || !actionSlot) && <div className="round-top">{standalone && <RoundLine steps={steps} currentId={round.id} onSelect={selectRound} />}{buttons}</div>}
     <div className="round-row">
       <ViewSwitch<RoundView> label="This round" value={shown} onChange={setView} views={[
-        { id: "questions", label: "Round questions", count: cards.length || null },
+        ...(prepOnly ? [] : [{ id: "questions" as const, label: "Round questions", count: cards.length || null }]),
         ...(hasPrep ? [{ id: "prep" as const, label: "Prep" }] : []),
         ...(hasResearch ? [{ id: "research" as const, label: "Research" }] : []),
         ...(FEATURES.mockInterview ? [{ id: "mock" as const, label: "Mock interview" }] : []),

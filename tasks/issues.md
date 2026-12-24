@@ -25,7 +25,6 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #561 | Settings as a page with a section list | FEAT-009 |  |
 | #563 | Job Search, Interviews, round, Profile and Overview content from the approved mocks | FEAT-009 |  |
 | #567 | Settings hold preferences only; the five early voice knobs are removed | FEAT-008 |  |
-| #568 | Saved answers keep form option labels and sub-prompts as questions | FEAT-003 |  |
 | #572 | Agy's drafting rules contradict each other | FEAT-003 | yes |
 | #581 | Application check: say in plain words what to fix, and do not say ready while items are open | FEAT-002, FEAT-003 |  |
 | #594 | No place to write how an interview went beside the interview | FEAT-002, FEAT-005 | yes |
@@ -37,5 +36,6 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #562 | Agy page as a chat with run cards | FEAT-012 |  |
 | #626 | Put an interview round in your calendar with a file, no sign-in | FEAT-005 |  |
 | #628 | A match with no company is saved with its job title as the company | FEAT-013 |  |
+| #630 | A round with prep but no questions opens on an empty tab, and search leaves the window's edges undimmed | FEAT-005 |  |
 
 16 open, 0 of them for later.

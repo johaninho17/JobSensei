@@ -1557,6 +1557,8 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .ov-chart-num small { color: var(--muted); }
 .ov-chart-label { font-size: var(--fs-12); color: var(--muted); }
 .ov-legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); margin: 0; color: var(--muted); font-size: var(--fs-12); }
+/* A dot never leaves its own words when the line wraps. */
+.ov-key { display: inline-flex; align-items: center; gap: var(--space-2); }
 .ov-dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
 .ov-agy { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--space-5); }
 .ov-quota { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; font-size: var(--fs-13); }
