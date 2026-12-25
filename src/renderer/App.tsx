@@ -266,6 +266,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       if (sent.proposed.length) showToast(`Waiting for approval from ${plural(sent.proposed.length, "candidate")}; send them the shortlist from All candidates`);
       if (!sent.active) return 0;
       item.id = sent.active.pasteId;
+      if (sent.active.jobId) { item.jobId = sent.active.jobId; void refresh(true); }
       item.label = sent.active.label;
       item.url = input.kind === "link" ? input.url : null;
     } else if (input.kind === "found") {
@@ -294,8 +295,8 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       item.label = [meta.company, meta.title ?? firstLine].filter(Boolean).join(", ") || null;
     }
     // Every posting is a job before it waits (#578), so it shows in Jobs and opens while Agy is busy or signed out.
-    // Without a company or title there is no folder to name yet; the draft run makes it. The Recruiter Edition keeps its
-    // own postings library.
+    // Without a company or title there is no folder to name yet; the draft run makes it. In the Recruiter
+    // Edition the postings library saves the job (#673).
     if (!FEATURES.candidates && !item.jobId) {
       const saved = await window.sensei.jobs.saveStaged(item.id).catch(() => null);
       if (saved) { item.jobId = saved.jobId; void refresh(true); }
@@ -1421,10 +1422,11 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
           : FEATURES.jobSearch && currentLocation.kind === "search-home" ? <JobSearchView key={currentLocation.focus ?? ""} ranking={effectiveBehavior(candidateProfile?.preferences.agy).search} status={searchStatus} focusId={currentLocation.focus} onQueueFound={(id, auto) => queueJob({ kind: "found", id, auto }, !auto)} onQueueSaved={(jobId) => queueJob({ kind: "saved", jobId }, true)} onOpenJob={openJob} onToast={showToast} />
           : FEATURES.mockInterview && currentLocation.kind === "mock-home" ? <MockInterviewView jobs={jobs.filter((job) => effectiveStatus(job) === "interviewing" && !isArchived(job)).sort((a, b) => Date.parse(b.modifiedAt) - Date.parse(a.modifiedAt))} onToast={showToast} onOpenFile={(path) => void selectFile(path)} />
           : FEATURES.interviews && currentLocation.kind === "interviews-home" ? <InterviewsHome allJobs={jobs} onSendPrompt={insertJobPrompt} onOpenFile={(path) => void selectFile(path)} onOpen={(jobId, roundId) => openJobView(jobId, "interview", roundId)} onOpenMock={FEATURES.mockInterview ? openMockInterview : undefined} />
-          : FEATURES.candidates && currentLocation.kind === "postings-home" ? <PostingsView activeId={candidates?.activeId ?? null} onToast={showToast} onActive={async (pasteId, label, url) => {
+          : FEATURES.candidates && currentLocation.kind === "postings-home" ? <PostingsView activeId={candidates?.activeId ?? null} onToast={showToast} onActive={async ({ pasteId, label, jobId }, url) => {
             const item = newQueueItem({ kind: "paste", label }, new Date(), false);
             item.id = pasteId;
             item.url = url;
+            if (jobId) { item.jobId = jobId; void refresh(true); }
             await addToQueue(item);
           }} />
           : FEATURES.candidates && currentLocation.kind === "reports-home" ? <ReportsView />

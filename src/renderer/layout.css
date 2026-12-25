@@ -900,7 +900,8 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 .btn-primary.is-danger { background: var(--risk); border-color: var(--risk); color: var(--on-accent); }
 
 /* Candidate intake (recruiter plan R8) */
-.intake-dialog { width: min(600px, calc(100vw - 32px)); max-height: calc(100vh - 64px); overflow: auto; }
+.intake-dialog { width: min(600px, calc(100vw - 32px)); max-height: 100%; margin-top: 0; overflow: auto; }
+.search-overlay:has(> .intake-dialog) { padding-block: 32px; grid-template-rows: minmax(0, 1fr); }
 .candidate-intake { display: grid; gap: var(--space-3); }
 .candidate-intake label small, .intake-label small { display: block; color: var(--muted); font-size: var(--fs-13); font-weight: 400; }
 .candidate-intake textarea { width: 100%; padding: var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-s); color: var(--ink); background: var(--canvas); font: inherit; resize: vertical; }

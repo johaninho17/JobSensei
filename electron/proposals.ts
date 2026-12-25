@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { newQueueItem } from "../src/shared/job-queue";
 import type { Proposal } from "../src/shared/recruiter-insight";
-import { STAGED_JDS_DIR } from "./jd-fetch";
+import { STAGED_JDS_DIR, saveCopiedPosting } from "./jd-fetch";
 import { readJobQueue, saveJobQueue } from "./job-queue";
 import { readJson, writeJsonAtomic } from "./persistence";
 
@@ -62,6 +62,8 @@ export async function approveProposal(folder: string, id: string, now = new Date
   const label = [entry.company, entry.title].filter(Boolean).join(", ").replace(/\s+/g, " ").slice(0, 200) || null;
   const item = { ...newQueueItem({ kind: "paste", label }, now), id };
   if (entry.url) item.url = entry.url;
+  const jobId = await saveCopiedPosting(folder, id).catch(() => null);
+  if (jobId) item.jobId = jobId;
   const queue = await readJobQueue(folder);
   await saveJobQueue(folder, { ...queue, items: [...queue.items.filter((existing) => existing.status !== "done").slice(-49), item] });
   await removeProposal(folder, id, false);

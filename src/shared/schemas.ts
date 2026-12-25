@@ -1539,7 +1539,7 @@ export interface SenseiApi {
     setPostingCompany(postingId: string, company: string): Promise<import("./candidate-match").LibraryPosting>;
     suggest(postingId: string): Promise<import("./candidate-match").CandidateSuggestion[]>;
     /** Returns the open candidate's queue item (the window adds it) and who else got it. */
-    send(postingId: string, candidateIds: string[]): Promise<{ active: { pasteId: string; label: string | null } | null; queued: string[]; proposed: string[] }>;
+    send(postingId: string, candidateIds: string[]): Promise<{ active: { pasteId: string; label: string | null; jobId: string | null } | null; queued: string[]; proposed: string[] }>;
     /** Every posting in the library with who it went to (Postings page). */
     library(): Promise<import("./candidate-match").LibraryEntry[]>;
   };
