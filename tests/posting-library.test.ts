@@ -49,7 +49,11 @@ describe("who a posting suits (matchCandidate)", () => {
   it("never suggests a candidate with no targets, and says how to add them", () => {
     const match = matchCandidate(posting, EMPTY_CANDIDATE_TARGETS);
     expect(match.suggested).toBe(false);
-    expect(match.reasons.at(-1)?.text).toMatch(/No brief yet/);
+    expect(match.reasons.at(-1)?.text).toBe("No brief yet");
+    // The latest job is told, never scored: a fitting one doesn't tick anyone.
+    const known = matchCandidate(posting, EMPTY_CANDIDATE_TARGETS, [], null, "Support Engineer");
+    expect(known).toMatchObject({ suggested: false, score: match.score });
+    expect(known.reasons.at(-1)?.text).toBe("Latest job: Support Engineer. No brief yet.");
   });
 
   it("turns hourly and monthly pay into yearly pay", () => {

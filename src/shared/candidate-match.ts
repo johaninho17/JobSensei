@@ -45,8 +45,11 @@ export function sameCompany(a: string | null | undefined, b: string | null | und
   return left.length >= 3 && right.length >= 3 && left === right;
 }
 
-/** `currentEmployer`: the employer the base resume lists as present; never applied to (recruiter plan R8 P3). */
-export function matchCandidate(posting: PostingFacts, targets: CandidateTargets, existing: ExistingPosting[] = [], currentEmployer: string | null = null): CandidateMatch {
+/**
+ * `currentEmployer`: the employer the base resume lists as present; never applied to (recruiter plan R8 P3).
+ * `latestJob`: the newest job title on it, only told, never scored (#686): the last job isn't always the next one wanted.
+ */
+export function matchCandidate(posting: PostingFacts, targets: CandidateTargets, existing: ExistingPosting[] = [], currentEmployer: string | null = null, latestJob: string | null = null): CandidateMatch {
   const reasons: MatchReason[] = [];
   let score = 0;
   const title = posting.title ?? "";
@@ -98,7 +101,7 @@ export function matchCandidate(posting: PostingFacts, targets: CandidateTargets,
   if (blocker) reasons.unshift({ good: false, text: blocker });
   if (duplicate) reasons.unshift({ good: false, text: duplicate });
   const hasTargets = Boolean(targets.roles.length || targets.workModes.length || targets.locations.length || targets.level || targets.salaryFloor);
-  if (!hasTargets) reasons.push({ good: false, text: "No brief yet (Profile → Overview → Brief)" });
+  if (!hasTargets) reasons.push({ good: false, text: latestJob ? `Latest job: ${latestJob}. No brief yet.` : "No brief yet" });
   return { score, suggested: hasTargets && !blocker && !duplicate && score >= 1, blocker, duplicate, reasons };
 }
 
