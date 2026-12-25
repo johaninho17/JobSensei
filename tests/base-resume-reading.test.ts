@@ -259,6 +259,11 @@ describe("headings people leave out or repeat (#668)", () => {
     // Bold job lines look like headings; the second job still belongs to the jobs.
     const bold = resumeSections(HEADER + first.replace(/^(Dock Worker.*)$/m, "**$1**") + EDUCATION).sections;
     expect(bold.map((section) => section.key)).toEqual(["experience", "education"]);
+    // A heading of its own below the line could be the next job: it is never taken for skills.
+    for (const next of ["### Dock Worker\nBluefin Storage, 2016 - 2019", "**Project Manager**\nBluefin Storage, 2016 - 2019", "Languages: Spanish\n\nVolunteer Work"]) {
+      const text = HEADER + "**WORK EXPERIENCE**\n\n### Shift Supervisor\nNorthside Freight, 2019 - present\n- Ran a crew.\nSkills: radio\n\n" + next + "\n- Loaded trucks.\n\n" + EDUCATION;
+      expect(resumeSections(text).sections.map((section) => section.key), next).not.toContain("skills");
+    }
     const both = HEADER + first + "Skills: loading\n\n" + EDUCATION;
     expect(resumeSections(both).sections.map((section) => section.key)).toEqual(["experience", "education"]);
     const more = HEADER + JOBS + EDUCATION + "Skills: forklift\nEvening course, bookkeeping, 2017\n";

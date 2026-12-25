@@ -131,10 +131,10 @@ function withPlainHeadings(source: string[]): string[] {
     const under = lines.slice(0, at).reverse().find((line) => !isBullet(line) && knownKey(displayText(line)));
     const [, name, list] = SKILLS_LINE.exec(displayText(lines[at]!))!;
     // With more lines below, those would be taken for skills. Under the last job, the only such line on the resume is the
-    // whole resume's (#684); under a job with another one below it, it is that job's own list.
+    // whole resume's (#684), when a known section or the end follows; anything else below could be another job.
     const inJobs = under !== undefined && knownKey(displayText(under)) === "experience";
     const after = lines.slice(at + 1).filter((line) => line.trim());
-    const end = after.findIndex((line) => knownKey(displayText(line)) || (inJobs ? startsOtherPart(line) : headingShaped(line)));
+    const end = after.findIndex((line) => knownKey(displayText(line)) || (!inJobs && headingShaped(line)));
     const listsOnly = (end < 0 ? after : after.slice(0, end)).every((line) => LABELLED_LIST.test(displayText(line)));
     if (lines.slice(0, at).some((line) => line.trim()) && listsOnly) lines = [...lines.slice(0, at), heading(name!), "", list!, ...lines.slice(at + 1)];
   }
