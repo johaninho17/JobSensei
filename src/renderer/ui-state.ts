@@ -108,6 +108,19 @@ export function useUiState<T>(key: string, initial: T | (() => T), keep: Keep<T>
   return [current.value, set];
 }
 
+const drafts = new Set<string>();
+
+/**
+ * Half-typed text that outlives its page, but not a reload. Its box may be off the screen, so opening another candidate
+ * looks here as well as at the editors (switch-candidate.ts, #717).
+ */
+export function useTypedDraft(key: string): [string, (next: SetStateAction<string>) => void] {
+  drafts.add(key);
+  return useUiState(key, "");
+}
+export const hasTypedDraft = () => [...drafts].some((key) => Boolean(readSession<string>(key)?.trim()));
+export const dropTypedDrafts = () => { for (const key of drafts) memory.delete(key); };
+
 /** Brings a scrolling element back to where it was the last time this key was shown (top when never shown). */
 export function useScrollMemory(key: string, ref: RefObject<HTMLElement | null>): void {
   useEffect(() => {

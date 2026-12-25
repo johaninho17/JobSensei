@@ -21,6 +21,11 @@ export function popoverForEscape<T>(open: readonly T[]): T | null {
   return open.length ? open[open.length - 1]! : null;
 }
 
+/** The popovers no dialog covers. A question asked from a menu is outside it, and Escape answers the question (#717). */
+export function notBehind<T extends Node>(open: readonly T[], dialogs: readonly Node[]): T[] {
+  return open.filter((popover) => dialogs.every((dialog) => popover.contains(dialog) || dialog.contains(popover)));
+}
+
 function openPopovers(root: Document): HTMLDetailsElement[] {
   return [...root.querySelectorAll<HTMLDetailsElement>("details[open]")].filter((details) =>
     [...details.children].some((child) => child.matches(POPOVER_BODY)));
@@ -33,7 +38,7 @@ export function installMenuDismiss(root: Document = document): void {
   }, true);
   root.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || event.defaultPrevented) return;
-    const details = popoverForEscape(openPopovers(root));
+    const details = popoverForEscape(notBehind(openPopovers(root), [...root.querySelectorAll("[aria-modal='true']")]));
     if (!details) return;
     // Escape closes the menu only, not the panel or page behind it.
     event.preventDefault();

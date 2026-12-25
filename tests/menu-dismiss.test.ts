@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { POPOVER_BODY, popoverForEscape, popoversToClose } from "../src/renderer/menu-dismiss";
+import { POPOVER_BODY, notBehind, popoverForEscape, popoversToClose } from "../src/renderer/menu-dismiss";
 
 const RENDERER = join(__dirname, "../src/renderer");
 const sources = readdirSync(RENDERER).filter((name) => /\.tsx?$/.test(name)).map((name) => ({ name, text: readFileSync(join(RENDERER, name), "utf8") }));
@@ -22,6 +22,17 @@ describe("menus close on a click outside and on Escape (#531)", () => {
   it("Escape closes the innermost open menu", () => {
     expect(popoverForEscape([pdfs, more])?.name).toBe("more");
     expect(popoverForEscape([])).toBeNull();
+  });
+
+  it("a question over a menu gets Escape; a menu inside a dialog, or holding one, still does (#717)", () => {
+    const question = box("question");
+    const menu = { name: "menu", contains: (target: unknown) => target === own };
+    const own = box("own dialog");
+    const around = { name: "around", contains: (target: unknown) => target === menu };
+    expect(notBehind([menu], [question])).toEqual([]);
+    expect(notBehind([menu], [own, around])).toEqual([menu]);
+    expect(notBehind([menu], [own, question])).toEqual([]);
+    expect(notBehind([menu], [])).toEqual([menu]);
   });
 
   // The installed listener finds a <details> menu by a body that is its direct child. A menu whose body is nested

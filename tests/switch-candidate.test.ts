@@ -191,6 +191,38 @@ describe("the window asks before the main process is told", () => {
     expect(r.document.body.inert).toBe(false);
   });
 
+  it("text left in Add jobs is asked about from any page, and only while it is there (#717)", async () => {
+    const r = await renderer();
+    const state = await import("../src/renderer/ui-state");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { createElement } = await import("react");
+    renderToStaticMarkup(createElement(() => { state.useTypedDraft("jobs:add-input"); return null; }));
+    state.writeSession("jobs:add-input", "https://example.com/job");
+    expect(await r.moveToCandidate("blair")).toBe(false);
+    const staying = r.openCandidate("blair");
+    expect(r.queue.first()?.title).toBe("Discard the text in Add jobs?");
+    r.queue.answer(false);
+    expect(await staying).toBe(false);
+    expect(state.hasTypedDraft()).toBe(true);
+    const leaving = r.openCandidate("blair");
+    r.queue.answer(true);
+    expect(await leaving).toBe(true);
+    expect(state.hasTypedDraft()).toBe(false);
+    expect(r.candidates.switchTo).toHaveBeenCalledOnce();
+  });
+
+  it("asks nothing more while a question is open", async () => {
+    const r = await renderer();
+    const { askConfirm } = await import("../src/renderer/confirm");
+    void askConfirm({ title: "Leave?", confirmLabel: "Leave", risk: "none" });
+    expect(await r.openCandidate("blair")).toBe(false);
+    expect(r.queue.size()).toBe(1);
+  });
+
+  it("Add jobs keeps its text as a draft the switch can see", () => {
+    expect(readFileSync("src/renderer/JobsHome.tsx", "utf8")).toContain('useTypedDraft("jobs:add-input")');
+  });
+
   it("the queue moving on by itself never asks and never leaves unsaved text", async () => {
     const r = await renderer();
     r.unsaved.holdEdits(() => undefined);

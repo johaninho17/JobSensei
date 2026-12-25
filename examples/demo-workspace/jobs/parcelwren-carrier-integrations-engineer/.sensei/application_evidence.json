@@ -242,11 +242,12 @@
         "ownership": "supported"
       },
       {
-        "publicText": "At Kinetics Data Platform, I moved into high-volume streaming ingestion across third-party feeds and query performance tuning, where I saw how quickly an upstream change can ripple into customer-facing issues.",
+        "publicText": "At Kinetics Data Platform, I moved into streaming ingestion across third-party feeds and query performance tuning, and built the signature checks and rate limits that protect partner webhooks.",
         "claimType": "framed",
         "evidenceIds": [
           "context:kinetics:2018:ingestion",
-          "context:kinetics:2019:postgres-perf"
+          "context:kinetics:2019:postgres-perf",
+          "context:kinetics:2020:hmac-ratelimit"
         ],
         "sourcePaths": [
           "context/structured/kinetics.md"
@@ -255,7 +256,7 @@
         "ownership": "supported"
       },
       {
-        "publicText": "That experience pushed me toward integration ownership at Meridian Cloud Systems, where I stepped into leading external partner connectivity across more than twenty-five partner connections.",
+        "publicText": "At Meridian Cloud Systems, I lead external partner connectivity across more than twenty-five partner connections.",
         "claimType": "framed",
         "evidenceIds": [
           "context:meridian:2021:connectors"
@@ -267,7 +268,7 @@
         "ownership": "supported"
       },
       {
-        "publicText": "Over time, I realized the work I care about most is closing the gap between deep debugging and practical partner collaboration so critical traffic keeps moving.",
+        "publicText": "I want to keep both sides of that work: deep debugging, and practical collaboration with partners so critical traffic keeps moving.",
         "claimType": "non-factual",
         "evidenceIds": [],
         "sourcePaths": [],
@@ -288,21 +289,32 @@
         "ownership": "supported"
       },
       {
-        "publicText": "During production incidents, I quantify which accounts and transactions are affected before prioritizing fixes, which has helped sustain 99.99% partner uptime and a 15-minute on-call response SLA.",
+        "publicText": "In production incidents, I have quantified which accounts and transactions were affected before prioritizing fixes.",
         "claimType": "framed",
         "evidenceIds": [
-          "context:meridian:2023:sql-scoping",
+          "context:meridian:2023:sql-scoping"
+        ],
+        "sourcePaths": [
+          "context/structured/meridian.md"
+        ],
+        "timeline": "prior",
+        "ownership": "supported"
+      },
+      {
+        "publicText": "Partner uptime has held at 99.99%, and I share an on-call rotation that answers within 15 minutes.",
+        "claimType": "framed",
+        "evidenceIds": [
           "context:meridian:2022:uptime-debug",
           "context:meridian:2024:oncall-sla"
         ],
         "sourcePaths": [
           "context/structured/meridian.md"
         ],
-        "timeline": "transition",
+        "timeline": "current",
         "ownership": "supported"
       },
       {
-        "publicText": "I pair that incident response with clearer triage workflows and integration documentation, which has cut enterprise onboarding cycles by 35%.",
+        "publicText": "I also set up the triage workflow for partner escalations and wrote integration guides that cut enterprise onboarding cycles by 35%.",
         "claimType": "framed",
         "evidenceIds": [
           "context:meridian:2024:partner-guides"
@@ -336,14 +348,15 @@
         "timeline": "prior",
         "evidenceIds": [
           "context:kinetics:2018:ingestion",
-          "context:kinetics:2019:postgres-perf"
+          "context:kinetics:2019:postgres-perf",
+          "context:kinetics:2020:hmac-ratelimit"
         ]
       },
       {
-        "stage": "Spearheaded the technical triage workflow for partner escalations, authoring architectural integration guides that reduced enterprise onboarding cycles by 35%.",
-        "timeline": "current",
+        "stage": "Executed ad-hoc PostgreSQL diagnostic queries during partner degradation events to quantify customer transaction impact and prioritize patch rollouts.",
+        "timeline": "prior",
         "evidenceIds": [
-          "context:meridian:2024:partner-guides"
+          "context:meridian:2023:sql-scoping"
         ]
       },
       {

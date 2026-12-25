@@ -2,6 +2,7 @@
 .env.*
 !.env.example
 data/
+data-backups/
 debrief/
 /.sensei/
 node_modules/
