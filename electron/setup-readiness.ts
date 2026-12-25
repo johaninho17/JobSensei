@@ -18,7 +18,7 @@ export type ReadinessInput = {
   settings: Settings | null;
   manifest: ContextManifest | null;
   contextFileCount: number;
-  agy: { installed: boolean; signedIn: boolean | null; /** From `agy models` in the app's Agy home, once signed in. */ plan?: string | null };
+  agy: { installed: boolean; /** Google's installer is running. */ installing?: boolean; signedIn: boolean | null; /** From `agy models` in the app's Agy home, once signed in. */ plan?: string | null };
   /** Defaults to this build's edition; items for left-out features are not listed. */
   features?: Features;
 };
@@ -116,7 +116,7 @@ export async function computeReadiness(input: ReadinessInput): Promise<Readiness
   add({
     id: "agy", level: "required", state: !input.agy.installed ? "missing" : input.agy.signedIn === true ? "done" : input.agy.signedIn === false ? "problem" : "missing", action: "agy", path: null,
     title: "Agy signed in",
-    detail: !input.agy.installed ? "Agy comes with JobSensei, but it is missing on this computer. Download JobSensei again and install it over this one; your resume and jobs stay."
+    detail: !input.agy.installed ? "Agy isn't on this computer yet. Open the Agy panel and press Get Agy from Google."
       : input.agy.signedIn === true ? (input.agy.plan ? `Agy is ready. ${input.agy.plan}.` : "Agy is ready.")
       : input.agy.signedIn === false ? "Agy is waiting for you: open the Agy panel and finish signing in."
       : "Installed. Open the Agy panel and sign in once.",
@@ -237,5 +237,6 @@ export async function computeReadiness(input: ReadinessInput): Promise<Readiness
     total: items.length,
     resume: resume?.read ?? null,
     agyInstalled: input.agy.installed,
+    agyInstalling: input.agy.installing ?? false,
   });
 }

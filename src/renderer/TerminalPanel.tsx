@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { AGY_PRIVACY, GetAgy } from "./GetAgy";
 import { looksLikePastedPosting } from "../shared/paste-limits";
 import type { AddJobPrefill } from "./AddJobPanel";
 import { formatElapsed } from "../shared/duration";
@@ -94,7 +95,7 @@ export const AGY_SCREEN_NOTE = "Agy, the AI that drafts your applications, needs
 /** Said on Chat while Agy still waits on its own screen (U207), so going back to Chat never hides that Agy is stuck. */
 export const AGY_WAITING_BANNER = "Agy needs you on its own screen before it can do anything.";
 
-export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, selectedCareerPaths, theme, visible, signIn = false, signInStarts = 0, onClose, jobActions, promptRequest, onPromptHandled, onInsertPrompt, onOpenRun, onQueueJob, onAddJob, busyLabel }: { latestRun: RunStatus | null; onOpenRun: (run: RunStatus) => void; onQueueJob: QueueJob; /** Opens the add-job panel (#516); null in the Recruiter Edition, which queues from the chat. */ onAddJob: ((prefill: AddJobPrefill) => void) | null; busyLabel: string | null; cwd: string; /** The open workspace (or candidate) folder: one chat history each. */ historyKey: string; selectedJobFiles: string[]; selectedCareerPaths: string[]; theme: "dark" | "light"; visible: boolean; /** First setup (#576): Agy's own screen alone, without the chat, run card and panel controls. */ signIn?: boolean; /** Changes each time the sign-in starts, to give Agy's screen the keyboard. */ signInStarts?: number; onClose: () => void; jobActions: JobAction[]; promptRequest: PromptRequest | null; onPromptHandled: (id: number) => void; onInsertPrompt: (action: JobAction) => void }) {
+export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, selectedCareerPaths, theme, visible, signIn = false, signInStarts = 0, agyMissing = false, agyInstalling = false, onClose, jobActions, promptRequest, onPromptHandled, onInsertPrompt, onOpenRun, onQueueJob, onAddJob, busyLabel }: { latestRun: RunStatus | null; onOpenRun: (run: RunStatus) => void; onQueueJob: QueueJob; /** Opens the add-job panel (#516); null in the Recruiter Edition, which queues from the chat. */ onAddJob: ((prefill: AddJobPrefill) => void) | null; busyLabel: string | null; cwd: string; /** The open workspace (or candidate) folder: one chat history each. */ historyKey: string; selectedJobFiles: string[]; selectedCareerPaths: string[]; theme: "dark" | "light"; visible: boolean; /** First setup (#576): Agy's own screen alone, without the chat, run card and panel controls. */ signIn?: boolean; /** Changes each time the sign-in starts, to give Agy's screen the keyboard. */ signInStarts?: number; /** Agy isn't on this computer: the panel offers to get it from Google (#646). */ agyMissing?: boolean; agyInstalling?: boolean; onClose: () => void; jobActions: JobAction[]; promptRequest: PromptRequest | null; onPromptHandled: (id: number) => void; onInsertPrompt: (action: JobAction) => void }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<Terminal | null>(null);
   const fitRef = useRef<FitAddon | null>(null);
@@ -112,6 +113,15 @@ export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, se
   // Once per waiting screen: switching back to Chat while it waits keeps Chat.
   const toldAboutScreen = useRef(false);
   const [agyWaiting, setAgyWaiting] = useState(false);
+  // Agy just arrived (#646): the panel ran a plain shell until now, so start Agy and show its screen for the sign-in.
+  const wasMissing = useRef(agyMissing);
+  useEffect(() => {
+    if (wasMissing.current && !agyMissing) {
+      terminalRef.current?.reset();
+      void window.sensei.terminal.restart().then((res) => { setAgyActive(Boolean(res?.agyStarted)); setViewMode("console"); }).catch(() => undefined);
+    }
+    wasMissing.current = agyMissing;
+  }, [agyMissing]);
   // Polled in both views and at once, so Chat shows the banner whatever its history holds (U207).
   useEffect(() => {
     const check = () => {
@@ -283,6 +293,14 @@ export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, se
    * Agy is free, the panel first moves to the task's model (#110); a restart waits until Agy is ready again.
    */
   const sendToAgy = (text: string, label?: string, attachedPaste?: PastedBlock, task: AgyPanelTask = "panel") => {
+    // Without Agy the panel runs a plain shell, which would run the message as a command (#646): keep the text instead.
+    if (agyMissing) {
+      setViewMode("chat");
+      setChatInput(text);
+      if (attachedPaste) setPastedAttachment(attachedPaste);
+      setChatEntries((prev) => [...prev, { id: `no-agy-${Date.now()}`, sender: "system", title: "Not sent", content: "Agy isn't on this computer yet. Get it above, then send this.", timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) }]);
+      return;
+    }
     if (busyLabel) {
       if (!window.confirm(`Agy is working on ${busyLabel}. Send this now? It interrupts that run. Choose Cancel to keep your message and send it when the run is done.`)) {
         setChatInput(text);
@@ -514,7 +532,7 @@ export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, se
   useEffect(() => {
     if (!visible || !terminalReady || !promptRequest || handledPromptId.current === promptRequest.id) return;
     handledPromptId.current = promptRequest.id;
-    if (viewMode === "chat") {
+    if (viewMode === "chat" || agyMissing) {
       sendToAgy(promptRequest.text, promptRequest.label, undefined, promptRequest.task ?? "panel");
       onPromptHandled(promptRequest.id);
     } else {
@@ -580,6 +598,7 @@ export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, se
         </div>
       </div>}
 
+      {!signIn && agyMissing && <section className="get-agy" aria-label="Get Agy"><GetAgy installing={agyInstalling} /><p className="muted">{AGY_PRIVACY}</p></section>}
       {/* Above the run card and the chat history, so a returning user sees it too (U207). */}
       {!signIn && <>
       {viewMode === "chat" && agyWaiting && <p className="console-note chat-agy-waiting" role="status">{AGY_WAITING_BANNER} <button className="btn-link" onClick={() => { setViewMode("console"); setConsoleNote(AGY_SCREEN_NOTE); window.setTimeout(() => fitRef.current?.fit(), 60); }}>Open Agy's screen</button></p>}
@@ -664,6 +683,7 @@ export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, se
                 <textarea
                   ref={textareaRef}
                   className="chat-textarea"
+                  aria-label="Message Agy"
                   value={chatInput}
                   rows={1}
                   onChange={(e) => setChatInput(e.target.value)}

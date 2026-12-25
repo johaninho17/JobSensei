@@ -13,6 +13,7 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | # | Issue | Features | Blocked |
 |---|---|---|---|
 | #515 | Cover-letter grounding warnings on every model (34 of 41 bench issues) | FEAT-003 |  |
+| #646 | Installers must not contain Agy: setup gets it from Google | FEAT-011 |  |
 
 ## P2
 
@@ -29,4 +30,4 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 |---|---|---|---|
 | #626 | Put an interview round in your calendar with a file, no sign-in | FEAT-005 |  |
 
-7 open, 0 of them for later.
+8 open, 0 of them for later.

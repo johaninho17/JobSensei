@@ -53,6 +53,8 @@ export const readinessSchema = z.object({
   resume: resumeReadSchema.nullable().default(null),
   /** False when Agy's program isn't on this computer (as opposed to not signed in yet). */
   agyInstalled: z.boolean().default(true),
+  /** Google's installer is running now (#646). */
+  agyInstalling: z.boolean().default(false),
 });
 export type Readiness = z.infer<typeof readinessSchema>;
 
@@ -85,8 +87,8 @@ declare module "./schemas" {
       useResumeFile(path: string): Promise<import("./schemas").Settings>;
       /** Saves a section the resume doesn't have; the file is not changed. Null: no education to list. */
       saveResumeSection(section: TypedSection, text: string | null): Promise<void>;
-      /** Opens the page of the newest JobSensei download. */
-      downloadApp(): Promise<void>;
+      /** Runs Google's own installer for Agy; ends when Agy is on this computer. */
+      installAgy(): Promise<void>;
     };
   }
 }

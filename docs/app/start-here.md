@@ -7,7 +7,7 @@ JobSensei tailors applications from your own files: your base resume, your caree
 
 1. **Your name**, read from your resume; correct it if needed. It goes on every document and starts every file name (Setup changes the file prefix).
 2. **A base resume** as Word (.docx), Markdown (.md), or PDF. Every tailored resume keeps its layout, sections, and length. A PDF needs selectable text (not a scan). The file you choose is the one used, whatever other resumes are in the folder.
-3. **Agy signed in**, with a Google account. Setup opens Agy's screen beside the directions. If you skipped it, open the Agy panel later and switch it to **Console** to sign in.
+3. **Agy, signed in** with a Google account. If Agy isn't on your computer, Setup's **Get Agy from Google** button runs Google's own installer. Setup then opens Agy's screen beside the directions. If you skipped it, open the Agy panel later and switch it to **Console** to sign in.
 
 ## What makes it much better
 
@@ -22,7 +22,7 @@ JobSensei Recruiter Edition tailors resumes for your candidates from their own f
 
 ## The minimum
 
-1. **Agy signed in, once.** Open the Agy panel and sign in with your account; every candidate uses it. If Agy asks you to pick a colour scheme or agree to its terms, switch the panel to **Console** to see and answer it.
+1. **Agy signed in, once.** Open the Agy panel. If Agy isn't on your computer, press **Get Agy from Google**, which runs Google's own installer. Then sign in with your account; every candidate uses it. If Agy asks you to pick a colour scheme or agree to its terms, switch the panel to **Console** to see and answer it.
 2. **A candidate with a base resume** (Candidates → Add candidate). The resume as Word (.docx), Markdown (.md), or a PDF with selectable text; every tailored resume keeps its sections and length. After adding a PDF, check Profile → Resume → What JobSensei read.
 
 ## What makes it much better

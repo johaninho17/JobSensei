@@ -6,6 +6,7 @@ import type { Readiness, ResumeRead, TypedSection } from "../shared/readiness";
 import { artifactPrefixFrom, setupSteps, type SetupStep } from "../shared/first-setup";
 import { messageOf, plural } from "./app-shared";
 import { DropArea } from "./DropArea";
+import { AGY_PRIVACY, GetAgy } from "./GetAgy";
 import { PrivacyDialog } from "./Privacy";
 
 const AGY = "Agy is the AI that writes your resumes and letters.";
@@ -147,11 +148,7 @@ export function FirstSetup({ profile, readiness, hasJobs, signingIn, onSigningIn
   </form>;
 
   const laterButton = <button className="btn-link" onClick={later}>Do this later</button>;
-  const agyBody = view === "missing" ? <>
-    <p>{AGY} It comes with JobSensei, but it is missing on this computer.</p>
-    <p>Download JobSensei again and install it over this one. Your resume and jobs stay.</p>
-    <div className="first-setup-actions"><button className="btn-primary" onClick={() => void run(() => window.sensei.firstSetup.downloadApp(), "Couldn't open the download page.")}>Download JobSensei</button><button className="btn-quiet" disabled={busy} onClick={() => void run(async () => { const next = await onRefresh(); if (next?.agyInstalled === false) setProblem({ field: "page", text: "Agy is still missing." }); }, "Couldn't check.")}>Check again</button>{laterButton}</div>
-  </> : view === "signing-in" ? <>
+  const agyBody = view === "missing" ? <GetAgy installing={readiness?.agyInstalling === true}>{laterButton}</GetAgy> : view === "signing-in" ? <>
     <ol className="first-setup-how" aria-label="How to sign in">
       <li>On Agy's screen, choose with ↑ and ↓ and press Enter. Any colors are fine.</li>
       <li>Choose <strong>Continue with Google</strong>. Your browser opens.</li>
@@ -161,6 +158,7 @@ export function FirstSetup({ profile, readiness, hasJobs, signingIn, onSigningIn
     <div className="first-setup-actions"><button className="btn-quiet" disabled={busy} onClick={() => void run(async () => { await window.sensei.terminal.restart(); onSigningIn(true); }, "Agy didn't start. Try again.")}>Start over</button>{laterButton}</div>
   </> : <>
     <p>{AGY} It's made by Google, so you sign in with a Google account. It's free, up to a weekly limit.</p>
+    <p className="muted">{AGY_PRIVACY}</p>
     <div className="first-setup-actions"><button className="btn-primary" disabled={busy} onClick={() => void signIn()}>Sign in to Agy</button>{laterButton}</div>
   </>;
 
@@ -180,7 +178,7 @@ export function FirstSetup({ profile, readiness, hasJobs, signingIn, onSigningIn
     {privacyOpen && <PrivacyDialog onClose={() => setPrivacyOpen(false)} />}
     <ol className="first-setup-steps">
       {step("resume", 1, "Your resume", { done: steps.resumeDone, summary: steps.resumeDone && read ? `${profile?.identity.fullName ?? name} · ${plural(read.jobs.length, "job")}, skills${read.education ? ", education" : ""}` : undefined, side: steps.resumeDone && <button className="btn-link" onClick={() => { onSigningIn(false); setReviewing(true); }}>Change</button>, body: resumeBody })}
-      {step("agy", 2, agyDone ? "Signed in to Agy" : agyMissing ? "Agy is missing" : "Sign in to Agy", { done: agyDone, summary: agySkipped && !agyMissing ? "Not signed in yet" : undefined, side: agySkipped && <button className="btn-quiet" disabled={busy} onClick={() => setAgyLater(false)}>{agyMissing ? "Fix" : "Sign in"}</button>, body: agyBody })}
+      {step("agy", 2, agyDone ? "Signed in to Agy" : agyMissing ? "Get Agy" : "Sign in to Agy", { done: agyDone, summary: agySkipped ? agyMissing ? "Not on this computer yet" : "Not signed in yet" : undefined, side: agySkipped && <button className="btn-quiet" disabled={busy} onClick={() => setAgyLater(false)}>{agyMissing ? "Fix" : "Sign in"}</button>, body: agyBody })}
       {!hasJobs && step("job", 3, "Add your first job", { done: false, body: <>
         <p>Use a link, the text of the posting, or a file.{agyDone ? "" : " Agy starts on it after you sign in."}</p>
         <div className="first-setup-actions"><button className="btn-primary" onClick={onAddJob}>Add a job</button></div>

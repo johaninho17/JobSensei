@@ -63,9 +63,6 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Fetch and bundle Antigravity CLI for ${{ matrix.platform }}
-        run: node scripts/prepare-bundled-binaries.mjs --platform=${{ matrix.platform }}
-
       # The suite covers both editions itself, so it runs without the job's edition (as in ci.yml); only the
       # build and packaging below use it. Forcing the whole suite into the Recruiter Edition fails the regular
       # app's own tests by design.
@@ -116,3 +113,9 @@ jobs:
       - name: Smoke-test the packaged app
         shell: bash
         run: node scripts/smoke-packaged.mjs
+
+      # JobSensei doesn't contain Agy; it runs Google's installer when the user asks (#646). This runs the app's own
+      # code for that on this OS, so a change on Google's side is seen here before a user meets it. No sign-in.
+      - name: Get Agy from Google the way the app does
+        shell: bash
+        run: node scripts/smoke-get-agy.mjs
