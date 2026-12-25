@@ -52,7 +52,7 @@ export function BaseResumeTab({ path, read, viewer, onReplace }: { path: string 
       <p className="muted">{path.split("/").pop()}. Every tailored resume keeps this layout and length.</p>
       {read.length > 0 && <details className="base-resume-read" open={read.some((line) => /^Note: Read from /.test(line))}><summary>What JobSensei read</summary><ul>{read.map((line) => <li key={line}>{line}</li>)}</ul></details>}
       {viewer}
-    </> : <p className="muted">No base resume yet. Choose a Word or Markdown resume to start tailoring.</p>}
+    </> : <p className="muted">No base resume yet. Choose a Word, Markdown or PDF resume to start tailoring.</p>}
   </section>;
 }
 

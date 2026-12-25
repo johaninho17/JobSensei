@@ -16,7 +16,7 @@ type Asking = { posting: LibraryPosting; remaining: number; resolve: (ids: strin
  * `onActive` adds the open candidate's copy to the window's queue (the window owns that queue); with no candidate
  * open, every chosen candidate's copy goes straight to their own queue.
  */
-export function PostingsView({ activeId, onActive, onToast }: { activeId: string | null; onActive?: (pasteId: string, label: string | null, url: string | null) => Promise<void>; onToast: (text: string) => void }) {
+export function PostingsView({ activeId, onActive, onToast }: { activeId: string | null; onActive?: (sent: { pasteId: string; label: string | null; jobId: string | null }, url: string | null) => Promise<void>; onToast: (text: string) => void }) {
   const [entries, setEntries] = useState<LibraryEntry[] | null>(null);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -31,7 +31,7 @@ export function PostingsView({ activeId, onActive, onToast }: { activeId: string
 
   async function send(posting: LibraryPosting, ids: string[], url: string | null) {
     const sent = await window.sensei.candidates.send(posting.id, ids);
-    if (sent.active && onActive) await onActive(sent.active.pasteId, sent.active.label, url);
+    if (sent.active && onActive) await onActive(sent.active, url);
     const queued = sent.queued.length + (sent.active ? 1 : 0);
     onToast([queued ? `Queued for ${plural(queued, "candidate")}` : "", sent.proposed.length ? `waiting for approval from ${plural(sent.proposed.length, "candidate")}` : ""].filter(Boolean).join("; "));
   }
@@ -87,13 +87,13 @@ export function PostingsView({ activeId, onActive, onToast }: { activeId: string
     {!entries && !error && <p className="muted">Reading postings…</p>}
     {entries && !entries.length && <p className="muted">No postings yet. Add one above.</p>}
     {entries && entries.length > 0 && <table className="pipeline-table postings-table">
-      <thead><tr><th scope="col">Company</th><th scope="col">Role</th><th scope="col">Added</th><th scope="col">Sent to</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+      <thead><tr><th scope="col">Company</th><th scope="col">Role</th><th scope="col">Added</th><th scope="col">Given to</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
       <tbody>{entries.map((entry) => <tr key={entry.id}>
         <td>{entry.url ? <a href={entry.url} target="_blank" rel="noreferrer">{entry.company ?? "Unknown company"}</a> : entry.company ?? "Unknown company"}</td>
         <td>{entry.title ?? ""}{entry.location ? <small className="muted"> · {entry.location}</small> : null}</td>
         <td>{entry.addedAt ? new Date(entry.addedAt).toLocaleDateString() : ""}</td>
         <td>{entry.sentTo.length ? [...new Map(entry.sentTo.map((send) => [send.candidateId, send])).values()].map((send) => `${send.name}${send.kind === "proposed" ? " (to approve)" : ""}`).join(", ") : <span className="muted">Nobody yet</span>}</td>
-        <td><button className="btn-link" onClick={() => void sendMore(entry)}>Send to candidates…</button></td>
+        <td><button className="btn-link" onClick={() => void sendMore(entry)}>Give to candidates…</button></td>
       </tr>)}</tbody>
     </table>}
     {asking && <WhoIsThisFor posting={asking.posting} remaining={asking.remaining} activeId={activeId} onDone={(ids, forRest) => { asking.resolve(ids, forRest); setAsking(null); }} />}

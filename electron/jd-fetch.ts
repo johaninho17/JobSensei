@@ -878,6 +878,18 @@ export async function saveStagedJob(workspacePath: string, id: string): Promise<
   return { jobId, alreadySaved: false };
 }
 
+/**
+ * Saves a posting copied in from another folder as a job here (Recruiter Edition, #673). It was placed in the postings
+ * library, so its place among this folder's own jobs is found again. Null when it names no company or title yet; the
+ * draft run then makes the folder.
+ */
+export async function saveCopiedPosting(workspacePath: string, id: string): Promise<string | null> {
+  const { meta, markdown } = await readStagedPosting(workspacePath, id);
+  const next = { ...meta, ...(await placed(workspacePath, suggestJobId(companyForJobId(meta.company, meta.via), meta.title), meta.url, markdown)) };
+  await writeJsonAtomic(stagedPaths(workspacePath, id).meta, next);
+  return next.suggestedJobId ? (await saveStagedJob(workspacePath, id)).jobId : null;
+}
+
 /** Network errors (no route out of a sandbox, DNS, reset), as opposed to a page that couldn't be read. */
 export function isNetworkError(message: string): boolean {
   return /\bfetch failed\b|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EPERM|UND_ERR|network/i.test(message);
