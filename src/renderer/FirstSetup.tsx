@@ -175,7 +175,7 @@ export function FirstSetup({ profile, readiness, hasJobs, signingIn, onSigningIn
   const agySkipped = !agyDone && steps.open === "job";
   return <section className="onboarding first-setup" aria-labelledby="onboarding-title">
     <h1 id="onboarding-title">Get JobSensei ready</h1>
-    <p className="first-setup-lead">Your files stay on this computer. Only what Agy reads to write for you is sent out. <button className="btn-link" onClick={() => setPrivacyOpen(true)}>Privacy and terms</button></p>
+    <p className="first-setup-lead">Your files are kept on this computer. What Agy reads to write for you goes to Google, and a few features send something too, such as spoken practice interviews. <button className="btn-link" onClick={() => setPrivacyOpen(true)}>Privacy and terms</button></p>
     {privacyOpen && <PrivacyDialog onClose={() => setPrivacyOpen(false)} />}
     <ol className="first-setup-steps">
       {step("resume", 1, "Your resume", { done: steps.resumeDone, summary: steps.resumeDone && read ? `${profile?.identity.fullName ?? name} · ${plural(read.jobs.length, "job")}, skills${read.education ? ", education" : ""}` : undefined, side: steps.resumeDone && <button className="btn-link" onClick={() => { onSigningIn(false); setReviewing(true); }}>Change</button>, body: resumeBody })}

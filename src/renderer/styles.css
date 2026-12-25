@@ -182,7 +182,7 @@ html, body, #root { width: 100%; height: 100%; overflow: hidden}
 .challenge-score p { margin: 0; color: var(--muted)}
 .challenge-back-top { right: max(24px, calc(var(--right-panel-width) + 24px)); bottom: 50px}
 @media (max-width: 900px) { .challenge-hero { flex-direction: column}.challenge-mode { width: 100%}.challenge-navigation { grid-template-columns: 1fr}.challenge-stepper { justify-content: space-between}.challenge-reset { justify-self: start}.challenge-relevance { grid-template-columns: 1fr; gap: 5px}.challenge-review-grid { grid-template-columns: 1fr}.challenge-review-grid .challenge-section { border-right: 0; border-bottom: 1px solid var(--line)}.challenge-score > div { grid-template-columns: 42px 1fr}.challenge-score p { grid-column: 2}.challenge-back-top { right: 24px} }
-.search-palette { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: min(680px, calc(100vh - 150px)); padding: 0; gap: 0; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 11px; background: var(--canvas); box-shadow: var(--shadow)}
+.dialog.search-palette { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: min(680px, calc(100vh - 150px)); padding: 0; gap: 0; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 11px; background: var(--canvas); box-shadow: var(--shadow)}
 .search-input-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 11px; padding: 14px 16px; border-bottom: 1px solid var(--line)}
 .search-input-row > span { color: var(--accent); font: var(--fs-18) var(--font-ui)}
 .search-input-row input { min-width: 0; border: 0; outline: 0; color: var(--ink); background: transparent; font: 500 var(--fs-15) var(--font-ui)}

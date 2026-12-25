@@ -161,3 +161,11 @@ describe("the words for what the files show", () => {
     }
   });
 });
+
+describe("the first screen promises no more than PRIVACY.md", () => {
+  it("doesn't say that only one thing leaves the computer: PRIVACY.md lists several", () => {
+    const lead = readFileSync(`${RENDERER}/FirstSetup.tsx`, "utf8").match(/className="first-setup-lead">([^<]*)/)![1]!;
+    expect(lead).toContain("goes to Google");
+    expect(lead).not.toMatch(/\b(?:only|never|nothing|always)\b|files stay/i);
+  });
+});
