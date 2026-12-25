@@ -6,7 +6,7 @@ import { callSheet, recruiterCall, resumeFile, type CallSheet } from "../shared/
 import { readLogistics } from "../shared/profile-fields";
 import { effectiveStatus, isArchived } from "../shared/tracker";
 import { localDay } from "../shared/dates";
-import { canAddToCalendar, interviewSteps, interviewsOpen, openingStep, roundAction, roundDay, stepWhen, type InterviewStep } from "../shared/interview-progress";
+import { addableRounds, canAddToCalendar, interviewSteps, interviewsOpen, openingStep, roundAction, roundDay, stepWhen, type InterviewStep } from "../shared/interview-progress";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { FileTreeNode, InterviewLogistics, InterviewOverview, InterviewRound, JobFolderSummary } from "../shared/schemas";
@@ -56,17 +56,42 @@ export function useToday(): string {
 }
 
 /** The thin line of a job's interviews (#587): done, next, and later. A round with a page opens it. */
-export function RoundLine({ steps, currentId, onSelect, onAdd }: { steps: InterviewStep[]; currentId: string | null; onSelect: (roundId: string) => void; onAdd?: () => void }) {
+export function RoundLine({ steps, currentId, onSelect, next }: { steps: InterviewStep[]; currentId: string | null; onSelect: (roundId: string) => void; /** The next interview: its date saved without Agy (#693), or its prep. */ next?: { jobId: string; onPrepare: () => void; onSaved: (overview: InterviewOverview | null, roundId: string) => void } }) {
   const today = useToday();
-  return <ol className="round-line" aria-label="Interview rounds">
+  const [adding, setAdding] = useState(false);
+  return <><ol className="round-line" aria-label="Interview rounds">
     {steps.map((step) => {
       const text = <><strong>{step.state === "done" && <span aria-hidden="true">✓ </span>}{step.label}{step.state === "done" && <span className="sr-only"> (done)</span>}</strong><span>{stepWhen(step, today)}</span></>;
       return <li key={step.id} className={`is-${step.state}`}>{step.round
         ? <button aria-current={step.id === currentId ? "step" : undefined} title={`${step.label}: ${stepWhen(step, today)}`} onClick={() => onSelect(step.id)}>{text}</button>
         : <div>{text}</div>}</li>;
     })}
-    {onAdd && <li className="is-later"><button title="Ask Agy to prepare the next round" onClick={onAdd}><strong>Next round</strong><span>Prepare with Agy</span></button></li>}
-  </ol>;
+    {next && <li className="is-later"><button aria-expanded={adding} onClick={() => setAdding(!adding)}><strong>Next round</strong><span>Add a date or prepare</span></button></li>}
+  </ol>
+    {next && adding && <NextRound jobId={next.jobId} rounds={addableRounds(steps)} onPrepare={() => { setAdding(false); next.onPrepare(); }} onSaved={(overview, roundId) => { setAdding(false); next.onSaved(overview, roundId); }} onClose={() => setAdding(false)} />}
+  </>;
+}
+
+/** Which interview comes next and when. Preparing it stays a choice of its own. The card or Escape closes it. */
+function NextRound({ jobId, rounds, onPrepare, onSaved, onClose }: { jobId: string; rounds: Array<{ id: string; label: string }>; onPrepare: () => void; onSaved: (overview: InterviewOverview | null, roundId: string) => void; onClose: () => void }) {
+  const [round, setRound] = useState(rounds[0]?.id ?? "");
+  const [day, setDay] = useState("");
+  const [time, setTime] = useState("");
+  const [problem, setProblem] = useState("");
+  async function save() {
+    try { onSaved(await window.sensei.interviews.setRoundDate(jobId, round, day, time || null), round); toast("Interview date saved."); }
+    catch (reason) { setProblem(errorText(reason)); }
+  }
+  return <form className="round-date-form next-round" aria-label="Next round" onSubmit={(event) => { event.preventDefault(); if (round && day) void save(); }} onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onClose(); } }}>
+    {rounds.length > 0 && <>
+      <label className="round-date-time">Interview<select autoFocus value={round} onChange={(event) => setRound(event.target.value)}>{rounds.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
+      <label className="round-date-time">Date<input type="date" value={day} max="9999-12-31" onChange={(event) => setDay(event.target.value)} /></label>
+      <label className="round-date-time">Time<input type="time" value={time} onChange={(event) => setTime(event.target.value)} /></label>
+      <button className="btn-quiet" disabled={!day}>Save</button>
+    </>}
+    <button type="button" className="btn-quiet" onClick={onPrepare}>Prepare with Agy</button>
+    {problem && <p className="inline-error" role="alert">{problem}</p>}
+  </form>;
 }
 
 /** The day of an upcoming round: words, and a field to enter, change or clear it. Typing saves nothing until Save. */
