@@ -188,7 +188,7 @@ function YourContent({ jobs, onOpenFile }: { jobs: JobFolderSummary[]; onOpenFil
   const recordings = [...(data?.recordings ?? [])].filter((recording) => recording.state !== "duplicate").sort((a, b) => b.addedAt.localeCompare(a.addedAt));
   const flagged = (data?.recordings ?? []).filter((recording) => recording.state === "duplicate");
   const working = Object.values(reviews).filter((entry) => entry.state === "queued" || entry.state === "reviewing" || entry.state === "none").length;
-  const why = (recording: RecordingInfo) => recording.state === "skipped" ? "Skipped" : recording.words < SHORT_RECORDING_WORDS ? `Too short to read (${recording.words} words)` : null;
+  const why = (recording: RecordingInfo) => recording.state === "skipped" ? "Skipped" : recording.words < SHORT_RECORDING_WORDS ? `Kept, not read: ${plural(recording.words, "word")}. Agy reads ${SHORT_RECORDING_WORDS} words or more.` : null;
   return <div className="your-content">
     <section className="panel">
       <h3>Add a recording</h3>
