@@ -229,15 +229,20 @@
             ]
           },
           {
-            "text": "During production incidents, I quantify which accounts and transactions are affected before prioritizing fixes, which has helped sustain 99.99% partner uptime and a 15-minute on-call response SLA.",
+            "text": "During production incidents, I quantify which accounts and transactions are affected before prioritizing fixes.",
             "evidenceIds": [
-              "context:meridian:2023:sql-scoping",
+              "context:meridian:2023:sql-scoping"
+            ]
+          },
+          {
+            "text": "Partner uptime has held at 99.99%, and I share an on-call rotation that answers within 15 minutes.",
+            "evidenceIds": [
               "context:meridian:2022:uptime-debug",
               "context:meridian:2024:oncall-sla"
             ]
           },
           {
-            "text": "I pair that incident response with clearer triage workflows and integration documentation, which has cut enterprise onboarding cycles by 35%.",
+            "text": "I also set up the triage workflow for partner escalations and wrote integration guides that cut enterprise onboarding cycles by 35%.",
             "evidenceIds": [
               "context:meridian:2024:partner-guides"
             ]

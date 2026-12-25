@@ -86,15 +86,15 @@
 ## Cover Letter Audit
 - **Artifact:** `cover_letter.md`
 - **Review status:** Passed
-- **Word count:** 279
+- **Word count:** 283
 - **Body paragraphs:** 4
-- **Mapped public claims:** 12
+- **Mapped public claims:** 13
 - **Evidence references:** 10
 - **Career-arc stages:** 3
 
 ### Career Arc
 - **prior:** Developed modular backend ingestion microservices in Node.js and TypeScript handling streaming data feeds across diverse third-party APIs.
-- **current:** Spearheaded the technical triage workflow for partner escalations, authoring architectural integration guides that reduced enterprise onboarding cycles by 35%.
+- **prior:** Executed ad-hoc PostgreSQL diagnostic queries during partner degradation events to quantify customer transaction impact and prioritize patch rollouts.
 - **transition:** Engineered core RESTful API services and database connectors supporting customer-facing web and mobile applications.
 
 ### Cover Letter Findings

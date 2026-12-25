@@ -192,10 +192,10 @@
   "stretch": {
     "level": "low",
     "tailoredPercent": 38,
-    "average": 0.77,
+    "average": 0.79,
     "counts": {
       "asEvidence": 6,
-      "reworded": 4,
+      "reworded": 5,
       "framed": 3,
       "unsupported": 0
     },
