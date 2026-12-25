@@ -571,7 +571,8 @@ export async function runSearch(deps: SearchDeps): Promise<{ state: JobSearchSta
       if (!place.fits) { skip("not in your places or setups"); continue; }
     }
     const { company: companyName, title } = nameJob(link, meta.company ?? record.company ?? null, meta.title ?? record.title ?? null);
-    const key = jobKey(companyName, title);
+    const place = board?.job.locations.join("; ") || meta.location || record.location || link.location || null;
+    const key = jobKey(companyName, title, place);
     if (key && (seen.has(key) || checked.has(key))) { skip("already seen"); continue; }
     if (key) checked.add(key);
     if (title && titleExcluded(title, settings.excludeTitleWords)) { skip("title has a word you left out"); continue; }
@@ -583,7 +584,7 @@ export async function runSearch(deps: SearchDeps): Promise<{ state: JobSearchSta
       url,
       title,
       company: companyName,
-      location: board?.job.locations.join("; ") || meta.location || record.location || link.location || null,
+      location: place,
       board: boardOf(url),
       postedAt: age !== null && postedDate ? new Date(Date.parse(postedDate)).toISOString().slice(0, 10) : null,
       foundAt: now().toISOString(),
@@ -633,8 +634,8 @@ const company = (link: FoundLink, board: Candidate["board"]) => link.company ?? 
  * postings are on Ashby/Greenhouse/Lever (watched automatically when `autoWatch` is on), with how many jobs each has
  * and whether one reached an interview. Used by Run now, the scheduled runner, and the watched-list suggestions.
  */
-export async function jobsForSearch(workspace: string, jobs: Array<{ id: string; company: string | null; title: string | null; reachedInterview: boolean }>): Promise<{ existingKeys: Set<string>; companies: WatchedSuggestion[] }> {
-  const existingKeys = new Set(jobs.map((job) => jobKey(job.company, job.title)).filter((key): key is string => Boolean(key)));
+export async function jobsForSearch(workspace: string, jobs: Array<{ id: string; company: string | null; title: string | null; location?: string | null; reachedInterview: boolean }>): Promise<{ existingKeys: Set<string>; companies: WatchedSuggestion[] }> {
+  const existingKeys = new Set(jobs.map((job) => jobKey(job.company, job.title, job.location)).filter((key): key is string => Boolean(key)));
   const found = new Map<string, WatchedSuggestion>();
   for (const job of jobs) {
     const posting = await readJson<{ url?: string | null }>(path(workspace, `jobs/${job.id}/.sensei/posting.json`));
@@ -846,7 +847,7 @@ export async function removeDismissed(workspace: string, ids: string[]): Promise
   const state = await readSearchState(workspace);
   const wanted = new Set(ids);
   const gone = state.items.filter((item) => wanted.has(item.id) && item.status === "dismissed");
-  const keys = gone.flatMap((item) => [canonicalUrl(item.url), jobKey(item.company, item.title)].filter((key): key is string => Boolean(key)));
+  const keys = gone.flatMap((item) => [canonicalUrl(item.url), jobKey(item.company, item.title, item.location)].filter((key): key is string => Boolean(key)));
   return saveSearchState(workspace, { ...state, items: state.items.filter((item) => !gone.includes(item)), seen: [...state.seen, ...keys] });
 }
 

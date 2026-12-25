@@ -111,8 +111,9 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
   const ready = readyToSend(job);
   const issuesOf = (document: NoteDocument | null) => issues.filter((issue) => findingDocument(issue) === document);
   const showNotes = job.hasApplicationMaterials && (ready || trackerStatus === "applied");
-  const resumeNotes = useMemo(() => showNotes ? documentNotes(issues, framingLines ?? [], "resume") : [], [issues, framingLines, showNotes]);
-  const letterNotes = useMemo(() => showNotes ? documentNotes(issues, framingLines ?? [], "letter") : [], [issues, framingLines, showNotes]);
+  const notesFor = (document: "resume" | "letter") => !showNotes ? [] : documentNotes(issues, framingLines ?? [], document).map((note) => ready ? note : { ...note, mustFix: false, sent: true });
+  const resumeNotes = useMemo(() => notesFor("resume"), [issues, framingLines, showNotes, ready]);
+  const letterNotes = useMemo(() => notesFor("letter"), [issues, framingLines, showNotes, ready]);
   async function chooseFraming(text: string, choice: "keep" | "revert") {
     // Reverting reads the document again from disk.
     if (choice === "revert" && !(await leaveEdits())) return;
@@ -993,7 +994,9 @@ export function staleCopy(changed: string[]): string {
 const matchedSkills = (issues: ApplicationValidationReport["issues"]) => issues.filter((issue) => issueKind(issue.code) === MATCHED_SKILLS);
 
 /** A passed check's line. A skill that rests on Agy's reading alone is named first, so nobody sends it unseen (#574). */
-export function validatedCopy(issues: ApplicationValidationReport["issues"]): string {
+export function validatedCopy(issues: ApplicationValidationReport["issues"], sent = false): string {
+  // Once applied there is nothing left to do before sending (U208): the findings stay, as notes.
+  if (sent) return issues.length ? `Checked. ${plural(issues.filter((issue) => issue.severity !== "error").length || issues.length, "note")} from the last check.` : "Checked.";
   const count = matchedSkills(issues).length;
   // The same count as the header and the findings below (#581).
   if (issues.length > count) return `Checked, with ${checkCountLabel(0, issues.length)} before you send it${count ? `, first the ${plural(count, "skill")} Agy matched in other words` : ""}.`;
@@ -1007,12 +1010,12 @@ export function KeywordNotes({ notes }: { notes: string[] }) {
 }
 
 /** The check's findings under the chip's own words (U207): "N to fix" (errors), then "N to check" (warnings). */
-export function CheckIssues({ issues }: { issues: ApplicationValidationReport["issues"] }) {
+export function CheckIssues({ issues, sent = false }: { issues: ApplicationValidationReport["issues"]; sent?: boolean }) {
   const errors = issues.filter((issue) => issue.severity === "error");
   const warnings = issues.filter((issue) => issue.severity !== "error");
   return <div className="check-issues" aria-label="Findings from the last check">
     {errors.length > 0 && <><h3 className="check-band">{checkCountLabel(errors.length, 0)}</h3><CheckGroups issues={errors} /></>}
-    {warnings.length > 0 && <><h3 className="check-band">{checkCountLabel(0, warnings.length)}</h3><CheckGroups issues={warnings} /></>}
+    {warnings.length > 0 && <><h3 className="check-band">{sent ? plural(warnings.length, "note") : checkCountLabel(0, warnings.length)}</h3><CheckGroups issues={warnings} /></>}
   </div>;
 }
 
@@ -1065,6 +1068,7 @@ function ApplicationHealth({ job, files, status, loading, onStatus, onDraft, onR
   if (!status) return null;
   const issues = lastReport?.issues ?? status.validation?.issues ?? [];
   const footprint = status.footprint;
+  const sent = effectiveStatus(job) !== "saved";
   const hasEvaluation = files.some((file) => file.name.toLowerCase() === "evaluation.md");
   const hasResume = files.some((file) => /resume\.md$/i.test(file.name));
   const hasCoverLetter = files.some((file) => file.name.toLowerCase() === "cover_letter.md");
@@ -1082,8 +1086,8 @@ function ApplicationHealth({ job, files, status, loading, onStatus, onDraft, onR
     not_started: "Not started. Ask Agy to evaluate this job first.",
     snapshot_ready: "Evidence gathered. Drafts are not written yet.",
     matched: "Evaluated. Drafts are not written yet.",
-    drafted: "Drafted. Run a check before you send it.",
-    validated: validatedCopy(issues),
+    drafted: sent ? "Not checked since it was drafted." : "Drafted. Run a check before you send it.",
+    validated: validatedCopy(issues, sent),
     stale: staleCopy(status.changedSources ?? []),
     invalid: "The last check found problems to fix.",
   };
@@ -1104,8 +1108,8 @@ function ApplicationHealth({ job, files, status, loading, onStatus, onDraft, onR
       {FEATURES.coverLetters && <li className={hasCoverLetter ? "is-ready" : ""}><span aria-hidden="true">{hasCoverLetter ? "✓" : "○"}</span>Cover letter</li>}
     </ul>
     {/* When Draft is the primary button it is the next step, so no second "Next" line (U207). */}
-    {!onDraft && <p className="app-check-next"><strong>Next:</strong> {recommendedAction}.</p>}
-    {issues.length > 0 && job.hasApplicationMaterials && <CheckIssues issues={issues} />}
+    {!onDraft && !sent && <p className="app-check-next"><strong>Next:</strong> {recommendedAction}.</p>}
+    {issues.length > 0 && job.hasApplicationMaterials && <CheckIssues issues={issues} sent={sent} />}
     {job.hasApplicationMaterials && <KeywordNotes notes={(lastReport ?? status.validation)?.keywordNotes ?? []} />}
     {/* Fit, strengths, and gaps live in Overview and Evaluation; Checks lists document checks only (#28). */}
     {(lastReport?.ats?.missingFields.length ?? 0) > 0 && <p className="app-check-message">ATS fields to review: {lastReport?.ats?.missingFields.join(", ")}</p>}

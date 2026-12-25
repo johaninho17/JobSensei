@@ -22,4 +22,10 @@ describe("remove dismissed matches (#210)", () => {
     expect(saved.seen).toContain(canonicalUrl("https://jobs.example.com/northstar/find-aaaa"));
     expect(saved.seen).toContain(jobKey("Northstar Labs", "Support Engineer find-aaaa"));
   });
+
+  it("keeps the key of a title that ends in its own city, so the role stays away in every city", async () => {
+    const root = await mkdtemp(join(tmpdir(), "sensei-dismissed-"));
+    await saveSearchState(root, { schemaVersion: 1, runs: [], seen: [], pendingDrafts: [], items: [{ ...found("find-aaaa", "dismissed"), title: "Support Engineer - Denver", location: "Denver, CO" }] });
+    expect((await removeDismissed(root, ["find-aaaa"])).seen).toContain(jobKey("Northstar Labs", "Support Engineer", "Austin, TX"));
+  });
 });

@@ -385,6 +385,17 @@ describe("job search: fixes from the first live check", () => {
     expect(jobKey("Acme", "Solutions Engineer - Austin, TX")).toBe(jobKey("Acme", "Solutions Engineer"));
     expect(jobKey("Acme", "Solutions Engineer")).not.toBe(jobKey("Acme", "Solutions Architect"));
   });
+
+  it("drops a title's trailing place when it is the posting's own", () => {
+    const role = jobKey("Northstar Labs", "Solutions Engineer", "Austin, TX");
+    expect(jobKey("Northstar Labs", "Solutions Engineer - Denver", "Denver, CO")).toBe(role);
+    expect(jobKey("Northstar Labs", "Solutions Engineer, New York City", "New York, NY")).toBe(role);
+    expect(jobKey("Northstar Labs", "Solutions Engineer, Partnerships", "Denver, CO")).not.toBe(role);
+    // A country or state can be a territory, so those stay separate jobs.
+    expect(jobKey("Northstar Labs", "Solutions Engineer - Germany", "Berlin, Germany")).not.toBe(jobKey("Northstar Labs", "Solutions Engineer - France", "Paris, France"));
+    expect(jobKey("Northstar Labs", "Solutions Engineer - Germany", "Germany")).not.toBe(role);
+    expect(jobKey("Northstar Labs", "Solutions Engineer, California", "San Diego, California")).not.toBe(role);
+  });
 });
 
 describe("job search: words to leave out of titles", () => {

@@ -6,6 +6,8 @@ import { findingWords } from "./check-wording";
 type Finding = ApplicationValidationReport["issues"][number];
 export type NoteDocument = "resume" | "letter";
 export type LineNote = {
+  /** The application is sent, so nothing is left to do about it. */
+  sent?: boolean;
   /** The line the finding names; null when it is about the whole document. */
   sentence: string | null;
   /** True for an error: it must be fixed before sending. */

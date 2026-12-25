@@ -46,7 +46,7 @@ export async function runScheduledSearch(deps: {
     const agyPath = withAgy ? resolveAgyExecutable() : null;
     const agyHome = agyPath ? await deps.agyHome().catch(() => null) : null;
     const allJobs = await listJobFolders(workspace).catch(() => []);
-    const { existingKeys, companies } = await jobsForSearch(workspace, allJobs.map((job) => ({ id: job.id, company: job.company, title: job.title, reachedInterview: reachedInterview(job) })));
+    const { existingKeys, companies } = await jobsForSearch(workspace, allJobs.map((job) => ({ id: job.id, company: job.company, title: job.title, location: job.location, reachedInterview: reachedInterview(job) })));
     const { run } = await runSearch({
       workspace,
       profile,

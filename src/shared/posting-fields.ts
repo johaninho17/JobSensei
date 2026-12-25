@@ -100,10 +100,18 @@ export function normalLocation(value: string | null | undefined): string | null 
   if (!text) return null;
   // A raw value ("san_francisco", "new-york") in words: "San Francisco", "New York" (#503).
   if (/^[a-z0-9]+(?:[_-][a-z0-9]+)+$/.test(text)) text = text.split(/[_-]/).map((word) => word.length <= 2 && word !== "of" ? word.toUpperCase() : `${word[0]!.toUpperCase()}${word.slice(1)}`).join(" ");
-  const remote = text.match(/^remote\b[\s,:\-–()]*(.*?)\)?$/i);
+  const remote = text.match(/^remote\b(.*)$/i);
   if (remote) {
-    const where = remote[1]!.trim().replace(/^(?:in|-)\s*/i, "");
-    return where ? `Remote (${COUNTRY.test(where) ? "US" : where})` : "Remote";
+    // "Remote (US) / New York City": a list of places, each in its own form.
+    const list = /^\s*(\([^()]*\))\s*\/\s*(.+)$/.exec(remote[1]!);
+    if (list) return [`Remote ${list[1]!}`, ...list[2]!.split(/\s+\/\s+/)].map((place) => normalLocation(place) ?? place).join(" / ");
+    // "Remote / Hybrid (US)", "Remote or Flexible (US)": the other setup is not part of the place.
+    const other = /^\s*(?:\/|or\b)\s*(hybrid|flexible)\b(.*)$/i.exec(remote[1]!);
+    const setup = other?.[1]!.toLowerCase() === "hybrid" ? "Remote or hybrid" : "Remote";
+    const where = (other ? other[2]! : remote[1]!).trim().replace(/^[\s,:\-–]+/, "").replace(/^\(([^()]*)\)$/, "$1").replace(/^in\s+/i, "")
+      // One pair of brackets only: "US East Coast (Eastern Time)" → "US East Coast, Eastern Time".
+      .replace(/\s*\(/g, ", ").replace(/\)/g, "").replace(/^[\s,]+/, "").trim();
+    return where ? `${setup} (${COUNTRY.test(where) ? "US" : where})` : setup;
   }
   // "Country - City" (Workday) becomes "City, Country".
   const dashed = text.match(/^([A-Za-z .]+?)\s+-\s+([A-Za-z .]+)$/);
