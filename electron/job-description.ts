@@ -25,6 +25,11 @@ function headingTitle(markdown: string): string | null {
   return heading && !/^(?:original\s+)?job\s+description$|evaluation/i.test(heading) ? heading : null;
 }
 
+/** A bare "Title:" label counts only among the first lines (#677): further down it can label anything. */
+function openingTitleLabel(markdown: string): string | null {
+  return labeledValue(markdown.split(/\r?\n/).filter((line) => line.trim()).slice(0, 10).join("\n"), ["Title"]);
+}
+
 /**
  * A pasted posting usually starts with the role name on its own line ("Customer Solutions Engineer"), with no `#`
  * heading. That line is the title when it is short, has no label, and is not a sentence.
@@ -170,7 +175,7 @@ export function parseJobDescriptionMetadata(markdown: string, options: { heading
   const pasted = options.headingFallback && !/^#\s/m.test(markdown) ? pastedIdentity(markdown) : null;
   return {
     company: labeledValue(markdown, ["Company", "Employer"]) ?? pasted?.company ?? (options.headingFallback ? aboutHeadingCompany(markdown) : null),
-    title: labeledValue(markdown, ["Job Title", "Role", "Position"]) ?? (options.headingFallback ? headingTitle(markdown) ?? pasted?.title ?? null : null),
+    title: labeledValue(markdown, ["Job Title", "Role", "Position"]) ?? (options.headingFallback ? headingTitle(markdown) ?? openingTitleLabel(markdown) ?? pasted?.title ?? null : null),
     location: labeledLocation(markdown) ?? (options.headingFallback ? placeIn(locationHeadingLine(markdown) ?? "") : null)
       ?? (pasted ? openingBlock(openingLines(markdown)).location : null),
     jobId: labeledValue(markdown, ["Job ID", "Requisition ID"]),
