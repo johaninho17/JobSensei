@@ -96,6 +96,13 @@ describe("posting library (recruiter plan R5)", () => {
     expect((await readJobQueue(alexFolder)).items).toEqual([]);
     const jordanQueue = await readJobQueue(jordanFolder);
     expect(jordanQueue.items).toHaveLength(1);
+    // Each has the job at once, without Agy, and the draft goes into it (#673).
+    for (const [folder, jobId] of [[alexFolder, sent.active!.jobId], [jordanFolder, jordanQueue.items[0]!.jobId]] as const) {
+      expect(jobId).toBeTruthy();
+      expect(await readFile(join(folder, "jobs", jobId!, "original_jd.md"), "utf8")).toContain("Support Engineer");
+    }
+    const { loadStagedJobDescription } = await import("../electron/jd-fetch");
+    expect((await loadStagedJobDescription(jordanFolder, jordanQueue.items[0]!.id)).meta.suggestedJobId).toBe(jordanQueue.items[0]!.jobId);
     expect(await readFile(join(jordanFolder, ".sensei", "staged-jds", `${jordanQueue.items[0]!.id}.md`), "utf8")).toContain("Support Engineer");
   });
 
@@ -103,9 +110,22 @@ describe("posting library (recruiter plan R5)", () => {
     const { root, alex, jordan } = await recruiterRoot();
     await stageLibraryPaste(root, JD, "paste-abc123");
     await sendPosting(root, "paste-abc123", [jordan.id], alex.id);
-    expect((await suggestCandidates(root, "paste-abc123")).find((row) => row.id === jordan.id)?.duplicate).toBe("Already queued for this posting");
+    expect((await suggestCandidates(root, "paste-abc123")).find((row) => row.id === jordan.id)?.duplicate).toMatch(/^Already has this job/);
     expect(await nextQueuedCandidate(root, alex.id)).toEqual({ id: jordan.id, name: "Jordan Lee", waiting: 1 });
     expect(await nextQueuedCandidate(root, jordan.id)).toBeNull();
+  });
+
+  it("a different job at the same company with the same title gets its own folder (#673)", async () => {
+    const { root, alex, jordan } = await recruiterRoot();
+    const folder = await candidatePath(root, jordan.id);
+    await mkdir(join(folder, "jobs", "northstar-labs-support-engineer", ".sensei"), { recursive: true });
+    const other = "# Support Engineer\n\n**Company:** Northstar Labs\n\n## Duties\n- Night shift hardware repairs in the Boise warehouse, lifting and soldering boards.\n";
+    await writeFile(join(folder, "jobs", "northstar-labs-support-engineer", "original_jd.md"), other);
+    await stageLibraryPaste(root, JD, "paste-abc123");
+    await sendPosting(root, "paste-abc123", [jordan.id], alex.id);
+    const jobId = (await readJobQueue(folder)).items[0]!.jobId!;
+    expect(jobId).not.toBe("northstar-labs-support-engineer");
+    expect(await readFile(join(folder, "jobs", "northstar-labs-support-engineer", "original_jd.md"), "utf8")).toBe(other);
   });
 
   it("flags a candidate with no base resume instead of queuing a run that would fail", async () => {

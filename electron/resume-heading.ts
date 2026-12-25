@@ -69,7 +69,7 @@ export function jobReadBack(lines: string[]): { title: string; detail: string | 
 }
 
 /** A whole job on one line: its own dates, and a title and an employer that can be told apart. */
-function isOneLineJob(line: string): boolean {
+export function isOneLineJob(line: string): boolean {
   const text = displayText(line);
   return headingDates(text) !== null && !/[.!;]$/.test(text) && !/^(?:promoted|moved|transferred|returned|formerly|previously|also)\b/i.test(text) && jobHeadingParts([line]) !== null;
 }

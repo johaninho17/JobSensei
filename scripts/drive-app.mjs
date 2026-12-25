@@ -212,12 +212,16 @@ try {
     },
     // A button, link, tab, or a row of an open menu (view switch groups use menuitemradio, #551).
     click: async (label) => { const exact = label.startsWith("="); const name = exact ? new RegExp(`^${label.slice(1).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`) : label; await page.getByRole("button", { name }).or(page.getByRole("link", { name })).or(page.getByRole("tab", { name })).or(page.getByRole("menuitem", { name })).or(page.getByRole("menuitemradio", { name })).or(page.getByRole("checkbox", { name })).first().click(); await settle(); },
-    fill: async (text) => { const words = text.split(" "); const file = words.pop(); await page.getByLabel(words.join(" ")).first().fill(await readFile(resolve(file), "utf8")); await settle(300); },
     read: async (selector) => { const text = await page.locator(selector || "main, .app-main, body").first().innerText(); console.log(text.replace(/\n{3,}/g, "\n\n").slice(0, 3000).replace(/^/gm, "  | ")); },
     // Menus (#531): open a <details> menu by its summary's label or text, press a key, click a point, list what is open.
     summary: async (name) => { await page.locator(`summary[aria-label^="${name}"], summary:has-text("${name}")`).first().click(); await settle(300); },
     wait: async (ms) => { await settle(Number(ms) || 1000); },
-    fill: async (arg) => { const [label, text] = arg.split(" -> "); await page.getByLabel(label).first().fill(text ?? ""); await settle(300); },
+    fill: async (arg) => {
+      // "<label> -> <text>", or "<label> <file>" for a text of several lines.
+      const words = arg.split(" ");
+      const [label, text] = arg.includes(" -> ") ? arg.split(" -> ") : [words.slice(0, -1).join(" "), await readFile(resolve(words.at(-1)), "utf8")];
+      await page.getByLabel(label).first().fill(text ?? ""); await settle(300);
+    },
     key: async (key) => { await page.keyboard.press(key); await settle(300); },
     "click-at": async (xy) => { const [x, y] = xy.split(/\s+/).map(Number); await page.mouse.click(x, y); await settle(300); },
     "open-menus": async () => {

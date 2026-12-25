@@ -9,7 +9,7 @@ import { RECRUITER_DIR } from "../src/shared/candidates";
 import { newQueueItem } from "../src/shared/job-queue";
 import { EMPTY_CANDIDATE_TARGETS, candidateProfileSchema, type CandidateTargets } from "../src/shared/schemas";
 import { candidatePath, readRoster } from "./candidates";
-import { STAGED_JDS_DIR, setStagedCompany, stageLinkJobDescription, stagePastedJobDescription } from "./jd-fetch";
+import { STAGED_JDS_DIR, saveCopiedPosting, setStagedCompany, stageLinkJobDescription, stagePastedJobDescription } from "./jd-fetch";
 import { readJobQueue, saveJobQueue } from "./job-queue";
 import { postingRecordFor } from "./posting-record";
 import { addProposal, readProposals } from "./proposals";
@@ -100,15 +100,16 @@ export async function suggestCandidates(root: string, id: string): Promise<Candi
 }
 
 /**
- * Copies the posting into each chosen candidate's folder under a new paste ID and adds it to their queue. The open
+ * Copies the posting into each chosen candidate's folder under a new paste ID, saves it there as a job (#673), and adds
+ * it to their queue. The open
  * candidate's queue belongs to the window (it saves the whole queue), so their item is returned for the window to
  * add instead of being written here.
  */
-export async function sendPosting(root: string, id: string, candidateIds: string[], activeId: string | null, now = new Date()): Promise<{ active: { pasteId: string; label: string | null } | null; queued: string[]; proposed: string[] }> {
+export async function sendPosting(root: string, id: string, candidateIds: string[], activeId: string | null, now = new Date()): Promise<{ active: { pasteId: string; label: string | null; jobId: string | null } | null; queued: string[]; proposed: string[] }> {
   const library = libraryPath(root);
   const meta = await libraryMeta(root, checkId(id));
   const roster = await readRoster(root);
-  let active: { pasteId: string; label: string | null } | null = null;
+  let active: { pasteId: string; label: string | null; jobId: string | null } | null = null;
   const queued: string[] = [];
   const proposed: string[] = [];
   let suggestions: CandidateSuggestion[] | null = null;
@@ -134,7 +135,9 @@ export async function sendPosting(root: string, id: string, candidateIds: string
         await copyFile(source, target);
       }
     }
-    if (candidateId === activeId) { active = { pasteId: item.id, label: item.label }; continue; }
+    const jobId = await saveCopiedPosting(folder, item.id).catch(() => null);
+    if (jobId) item.jobId = jobId;
+    if (candidateId === activeId) { active = { pasteId: item.id, label: item.label, jobId }; continue; }
     const queue = await readJobQueue(folder);
     await saveJobQueue(folder, { ...queue, items: [...queue.items.filter((existing) => existing.status !== "done").slice(-49), item] });
     queued.push(candidateId);

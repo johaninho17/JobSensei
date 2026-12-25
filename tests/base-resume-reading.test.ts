@@ -1,5 +1,5 @@
 // The base resume says the one thing that is missing, and reads a one-line job heading once (#579). Fictional resumes.
-import { mammothHtmlToMarkdown } from "../electron/resume-sections";
+import { mammothHtmlToMarkdown, resumeSections } from "../electron/resume-sections";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
@@ -197,6 +197,54 @@ describe("headings that are sections, not jobs", () => {
       expect(resume).toContain("**QUALIFICATIONS**\n\nCalm under pressure; MS Office");
       expect(canonicalResumeDrifts(resume, baseline)).toEqual([]);
     }
+  });
+});
+
+describe("headings people leave out or repeat (#668)", () => {
+  const OPEN = "DANA  REYES\ndana@example.com   |  555-0142 |  Columbus, OH\n\nWard Coordinator ,  Riverside General Hospital        March 2019 - present\n•  keep the bed board up to date\n-  answer phones, direct visitors\n\nReceptionist - Elm Street Clinic    2016–2019\n* booked appointments\n";
+  const REST = "EXPERIENCE (cont.)\nRetail Assistant, Parker Homewares  2012 to 2016\n\nEducation\nHigh school diploma 2009\nSkills: MS Word, Excel (basic), Epic\n";
+
+  it("jobs right under the contact line are Experience, and the file isn't changed", async () => {
+    const result = await check(OPEN + REST);
+    expect(result).toMatchObject({ ok: true });
+    expect(result.read).toMatchObject({ jobs: [{ title: "Ward Coordinator" }, { title: "Receptionist" }, { title: "Retail Assistant" }] });
+    expect(JSON.stringify(result.read)).not.toMatch(/cont\./);
+    expect(await readFile(join(root, FILE), "utf8")).toBe(OPEN + REST);
+    const baseline = await loadCanonicalResumeBaseline(root, FILE);
+    const resume = composeCanonicalResume(baseline, { skillsLines: baseline.originalSkillsLines, employers: baseline.employers.map(({ name, originalBullets }) => ({ name, bullets: originalBullets })) });
+    expect(resume).toMatch(/Work Experience\s+Ward Coordinator[\s\S]*Education\s+High school diploma 2009\s+Skills\s+MS Word, Excel \(basic\), Epic/);
+    expect(canonicalResumeDrifts(resume, baseline)).toEqual([]);
+  });
+
+  it("a repeated heading goes with a heading above it too, in the resume's own style", () => {
+    const text = HEADER + JOBS + "**EXPERIENCE, CONTINUED**\n\nPacker, Bluefin Storage, 2010 - 2012\n\n- Packed.\n\n" + SKILLS + EDUCATION;
+    const { sections } = resumeSections(text);
+    expect(sections.map((section) => section.headingLine)).toEqual(["**WORK EXPERIENCE**", "**SKILLS**", "**EDUCATION**"]);
+    expect(sections[0]!.lines.join("\n")).not.toMatch(/CONTINUED/);
+    expect(resumeSections(HEADER + JOBS.replace("**WORK EXPERIENCE**\n\n", "") + SKILLS + EDUCATION).sections[0]!.headingLine).toBe("**WORK EXPERIENCE**");
+  });
+
+  it("work under another heading is never read as a job", () => {
+    for (const heading of ["## Projects", "**VOLUNTEER WORK**", "Volunteer Work", "Selected Projects"]) {
+      const text = HEADER + `${heading}\n\nEvent Coordinator, Garden Map Project, 2020 - 2021\n\n- Planned six events.\n\n` + SKILLS + EDUCATION;
+      expect(resumeSections(text).sections.map((section) => section.key), heading).not.toContain("experience");
+    }
+  });
+
+  it("a Skills line is found under the contact line, and beside a Languages line", () => {
+    const top = resumeSections(HEADER + "Skills: forklift, radio\n\n" + JOBS + EDUCATION).sections;
+    expect(top.map((section) => section.key)).toEqual(["skills", "experience", "education"]);
+    const pair = resumeSections(HEADER + JOBS + EDUCATION + "Skills: forklift, radio\nLanguages: Spanish\n").sections;
+    expect(pair.at(-1)).toMatchObject({ key: "skills", lines: expect.arrayContaining(["forklift, radio", "Languages: Spanish"]) });
+  });
+
+  it("doesn't guess: a job's own skills, several skills lines, or text without a job stay as written", () => {
+    const perJob = HEADER + JOBS + "Skills: forklift, radio\n\n" + EDUCATION;
+    expect(resumeSections(perJob).sections.map((section) => section.key)).toEqual(["experience", "education"]);
+    const more = HEADER + JOBS + EDUCATION + "Skills: forklift\nEvening course, bookkeeping, 2017\n";
+    expect(resumeSections(more).sections.map((section) => section.key)).toEqual(["experience", "education"]);
+    const summary = HEADER + "Calm coordinator since 2019 - present\n\n" + SKILLS + EDUCATION;
+    expect(resumeSections(summary).sections.map((section) => section.key)).toEqual(["skills", "education"]);
   });
 });
 

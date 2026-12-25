@@ -59,7 +59,7 @@ function AddCandidateForm({ autoFocus = false, onCancel }: { autoFocus?: boolean
   }
   return <form className="candidate-add candidate-intake" onSubmit={(event) => void submit(event)}>
     <label><span>Candidate's full name</span><input value={name} onChange={(event) => setName(event.target.value)} autoFocus={autoFocus} maxLength={120} placeholder="Alex Morgan" /></label>
-    <DropArea label="Base resume" className="intake-drop" types="Word or Markdown" chooseLabel="Choose resume"
+    <DropArea label="Base resume" className="intake-drop" types="Word, Markdown or PDF" chooseLabel="Choose resume"
       onFiles={addResume} onChoose={() => void window.sensei.candidates.chooseFiles("resume").then(addResume)}>
       <span className="intake-label">Base resume <small>its layout is kept for every tailored resume</small></span>
       {resume && <span className="intake-file">{fileName(resume)} <button type="button" className="btn-link" onClick={() => setResume(null)}>Remove</button></span>}
