@@ -244,9 +244,23 @@ describe("headings people leave out or repeat (#668)", () => {
     expect(pair.at(-1)).toMatchObject({ key: "skills", lines: expect.arrayContaining(["forklift, radio", "Languages: Spanish"]) });
   });
 
+  it("the only Skills line, right under the last job, is the resume's skills (#684)", async () => {
+    const text = HEADER + JOBS.trimEnd() + "\nSkills: forklift, radio\n\n" + EDUCATION;
+    const { sections } = resumeSections(text);
+    expect(sections.map((section) => section.key)).toEqual(["experience", "skills", "education"]);
+    expect(sections[0]!.lines.join("\n")).not.toContain("forklift");
+    expect(await check(text)).toMatchObject({ ok: true, employers: 2 });
+  });
+
   it("doesn't guess: a job's own skills, several skills lines, or text without a job stay as written", () => {
-    const perJob = HEADER + JOBS + "Skills: forklift, radio\n\n" + EDUCATION;
+    const first = JOBS.replace("Dock Worker", "Skills: forklift, radio\n\nDock Worker");
+    const perJob = HEADER + first + EDUCATION;
     expect(resumeSections(perJob).sections.map((section) => section.key)).toEqual(["experience", "education"]);
+    // Bold job lines look like headings; the second job still belongs to the jobs.
+    const bold = resumeSections(HEADER + first.replace(/^(Dock Worker.*)$/m, "**$1**") + EDUCATION).sections;
+    expect(bold.map((section) => section.key)).toEqual(["experience", "education"]);
+    const both = HEADER + first + "Skills: loading\n\n" + EDUCATION;
+    expect(resumeSections(both).sections.map((section) => section.key)).toEqual(["experience", "education"]);
     const more = HEADER + JOBS + EDUCATION + "Skills: forklift\nEvening course, bookkeeping, 2017\n";
     expect(resumeSections(more).sections.map((section) => section.key)).toEqual(["experience", "education"]);
     const summary = HEADER + "Calm coordinator since 2019 - present\n\n" + SKILLS + EDUCATION;
