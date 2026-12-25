@@ -77,7 +77,7 @@ npm run dev
 
 `npm run typecheck`, `npm test`, and `npm run build` check a change; GitHub Actions runs them on macOS and Windows. Tests use made-up candidates only.
 
-To try it with a made-up person, `npm run demo:seed` copies [`examples/demo-workspace/`](examples/demo-workspace/) into `data/`, the private folder that Git ignores. `npm run demo:reset` empties `data/` first. Both stop when `data/` holds a profile, resume, or career file that isn't the demo's.
+To try it with a made-up person, `npm run demo:seed` copies [`examples/demo-workspace/`](examples/demo-workspace/) into an empty `data/`, the private folder that Git ignores. `npm run demo:reset` first moves what is there to `data-backups/`. Neither deletes a file.
 
 - [Workspace format](docs/workspace-format.md): the files the app reads and writes
 - [Security](SECURITY.md), and the [checklist](docs/privacy.md) to read before you publish a fork

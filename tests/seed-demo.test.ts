@@ -14,30 +14,44 @@ async function folder(files: Record<string, string> = {}): Promise<string> {
 }
 const run = (root: string, ...args: string[]) => spawnSync(process.execPath, [script, ...args], { cwd: root, encoding: "utf8" }).status;
 
-describe("the demo never replaces someone's own files (#702)", () => {
-  it.each(["resumes/Mine.docx", "resumes/Mine.pdf", "resumes/Mine.md", "context/broad/my-notes.txt", "context/structured/work.md", "jobs/acme-nurse/original_jd.md", "profile/story_bank.md"])("stops at %s", async (path) => {
-    for (const args of [[], ["--clean"]]) {
-      const root = await folder({ [path]: "my own" });
-      expect(run(root, ...args)).toBe(1);
-      expect(await readFile(join(root, "data", path), "utf8")).toBe("my own");
-      expect(await readdir(join(root, "data"))).toEqual([path.split("/")[0]]);
+const all = async (dir: string): Promise<Record<string, string>> => Object.fromEntries(await Promise.all((await readdir(dir, { recursive: true, withFileTypes: true }).catch(() => []))
+  .filter((entry) => entry.isFile()).map(async (entry) => { const path = join(entry.parentPath, entry.name); return [path.slice(dir.length + 1).replaceAll("\\", "/"), await readFile(path, "utf8")]; })));
+
+describe("the demo never deletes or overwrites a file (#702)", () => {
+  const own = {
+    "resumes/Mine.docx": "word", "resumes/Mine.pdf": "pdf", "context/broad/notes.txt": "notes", "career/broad/old.md": "tidy layout", "interviews/one.txt": "said",
+    "archive/x.md": "x", "loose.txt": "loose", "candidates/robin/note.md": "r", ".sensei/state.json": "{}",
+    // The demo's own files, edited, and a profile that can't be read.
+    "resumes/Alex_Morgan_Resume.md": "edited by me", "profile/candidate.json": "{ broken",
+  };
+  it("seeding stops at a folder with anything in it", async () => {
+    for (const [path, text] of Object.entries(own)) {
+      const root = await folder({ [path]: text });
+      expect([path, run(root)]).toEqual([path, 1]);
+      expect(await all(join(root, "data"))).toEqual({ [path]: text });
     }
   });
-  it("stops at another person's profile, and at a resume added to the demo", async () => {
-    const other = await folder({ "profile/candidate.json": JSON.stringify({ identity: { fullName: "Robin Vale" } }) });
-    expect(run(other, "--clean")).toBe(1);
-    const mixed = await folder();
-    expect(run(mixed)).toBe(0);
-    await writeFile(join(mixed, "data", "resumes", "Mine.docx"), "my own");
-    expect(run(mixed, "--clean")).toBe(1);
-    expect(await readFile(join(mixed, "data", "resumes", "Mine.docx"), "utf8")).toBe("my own");
+  it("a reset puts everything aside, and starts the demo", async () => {
+    const root = await folder(own);
+    expect(run(root, "--clean")).toBe(0);
+    const [aside] = await readdir(join(root, "data-backups"));
+    expect(await all(join(root, "data-backups", aside!))).toEqual(own);
+    expect(await all(join(root, "data"))).toEqual(await all(resolve("examples/demo-workspace")));
+    await writeFile(join(root, "data", "resumes", "Alex_Morgan_Resume.md"), "again");
+    expect(run(root, "--clean")).toBe(0);
+    const saved = await Promise.all((await readdir(join(root, "data-backups"))).map((name) => readFile(join(root, "data-backups", name, "resumes", "Alex_Morgan_Resume.md"), "utf8")));
+    expect(saved.sort()).toEqual(["again", "edited by me"]);
   });
-  it("seeds an empty folder and resets the demo, with jobs added while trying it", async () => {
+  it("someone else's workspace stays where it is", async () => {
+    const files = { "profile/candidate.json": JSON.stringify({ identity: { fullName: "Robin Vale" } }), "resumes/Mine.pdf": "pdf" };
+    const root = await folder(files);
+    expect([run(root), run(root, "--clean")]).toEqual([1, 1]);
+    expect(await all(join(root, "data"))).toEqual(files);
+  });
+  it("fills an empty or missing folder, and Git ignores what is put aside", async () => {
     const root = await folder();
     expect(run(root)).toBe(0);
-    await mkdir(join(root, "data", "jobs", "tried"), { recursive: true });
-    await writeFile(join(root, "data", "jobs", "tried", "original_jd.md"), "tried");
-    expect(run(root, "--clean")).toBe(0);
-    expect(await readdir(join(root, "data", "jobs"))).not.toContain("tried");
+    expect(await all(join(root, "data"))).toEqual(await all(resolve("examples/demo-workspace")));
+    expect(await readFile(".gitignore", "utf8")).toMatch(/^data-backups\/$/m);
   });
 });
