@@ -8,7 +8,7 @@ Type these in the Agy panel (Chat or Console). `/help` always shows the full cur
 | `/model` | Picks a model for this conversation only. The app sets each task's model itself: change it in Agy → Actions → Models |
 | `/effort` | Sets how hard Agy thinks in this conversation; each task's model already carries its level |
 | `/usage` | Shows how much of your quota is left (also in Agy → Actions → Usage) |
-| `/config` | Opens Agy's settings, including its colour scheme |
+| `/config` | Opens Agy's settings, including its colour scheme and **Enable Telemetry**: turn it off so Google doesn't use what Agy reads to improve its products |
 | `/resume` | Opens an earlier conversation<!-- feature:candidates --> (only the open candidate's)<!-- /feature --> |
 | `/clear` | Starts a fresh conversation (useful between jobs) |
 | `/skills` | Lists the skills Agy has (JobSensei's come with the app) |

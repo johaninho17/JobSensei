@@ -53,11 +53,19 @@ export const readinessSchema = z.object({
   resume: resumeReadSchema.nullable().default(null),
   /** False when Agy's program isn't on this computer (as opposed to not signed in yet). */
   agyInstalled: z.boolean().default(true),
+  /** Google's installer is running now (#646). */
+  agyInstalling: z.boolean().default(false),
 });
 export type Readiness = z.infer<typeof readinessSchema>;
 
 /** The words used everywhere a base resume can't be read (Get Started, Setup, the snapshot that Agy sees). Both editions read PDFs (#356). */
 export const RESUME_FORMAT_HELP = "JobSensei reads a base resume from a Word (.docx), Markdown (.md), or PDF file. A PDF must have selectable text (not a scan); check what JobSensei read after adding it.";
+
+/** True when getting Agy is the only required step left (#646), so the message is about Agy and not the resume or profile. */
+export function needsOnlyAgy(readiness: Pick<Readiness, "agyInstalled" | "items">): boolean {
+  const left = readiness.items.filter((item) => item.level === "required" && item.state !== "done");
+  return !readiness.agyInstalled && left.length > 0 && left.every((item) => item.id === "agy");
+}
 
 /**
  * Why a base resume can't be used yet (#579): only the first thing that is wrong, with the heading to add or the file
@@ -85,8 +93,8 @@ declare module "./schemas" {
       useResumeFile(path: string): Promise<import("./schemas").Settings>;
       /** Saves a section the resume doesn't have; the file is not changed. Null: no education to list. */
       saveResumeSection(section: TypedSection, text: string | null): Promise<void>;
-      /** Opens the page of the newest JobSensei download. */
-      downloadApp(): Promise<void>;
+      /** Runs Google's own installer for Agy; ends when Agy is on this computer. */
+      installAgy(): Promise<void>;
     };
   }
 }

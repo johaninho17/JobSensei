@@ -14,7 +14,7 @@ const api: SenseiApi = {
   firstSetup: {
     useResumeFile: (path) => ipcRenderer.invoke("first-setup:use-resume-file", path),
     saveResumeSection: (section, text) => ipcRenderer.invoke("first-setup:save-resume-section", section, text),
-    downloadApp: () => ipcRenderer.invoke("first-setup:download-app"),
+    installAgy: () => ipcRenderer.invoke("agy:install"),
   },
   setup: {
     readiness: () => ipcRenderer.invoke("setup:readiness"),

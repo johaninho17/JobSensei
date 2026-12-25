@@ -52,6 +52,7 @@ import { readJobOverrides, saveJobOverrides } from "./job-overrides";
 import { renameJobFolder } from "./job-rename";
 import type { JobOverridesInput } from "../src/shared/job-overrides";
 import { capWorkspaceNpmCache, initializeWorkspace, syncWorkspaceAgentFiles, type AgentSyncReport } from "./workspace-init";
+import { agyInstalling, installAgy } from "./agy-install";
 import { TerminalSession, appRoot as terminalAppRoot, resolveAgyExecutable } from "./terminal";
 import { buildContextManifest, contextSources, readActiveContextManifest, refreshActiveContextManifest } from "./context";
 import { exportMarkdownPdf } from "./pdf-export";
@@ -348,7 +349,7 @@ ipcMain.handle("settings:choose-resume", async (_event, role: "base" | "secondar
   if (result.canceled || !result.filePaths[0]) return settingsStore.get();
   return useResumeFile(result.filePaths[0], role);
 });
-// First setup (#576): a dropped resume, a section typed because the resume has none, and a fresh copy of the app.
+// First setup (#576): a dropped resume, and a section typed because the resume has none.
 ipcMain.handle("first-setup:use-resume-file", async (_event, path: unknown) => {
   if (typeof path !== "string" || !isAbsolute(path) || !(await stat(path).catch(() => null))?.isFile()) throw new Error("That isn't a file JobSensei can open.");
   refuseOldWordFile(path);
@@ -362,10 +363,8 @@ ipcMain.handle("first-setup:save-resume-section", async (_event, section: unknow
   if (!resumePath) throw new Error("Choose your resume first.");
   await saveResumeAddition(workspace, resumePath, section, text);
 });
-ipcMain.handle("first-setup:download-app", async () => {
-  const repository = await releaseRepository();
-  if (!repository) throw new Error("This copy of JobSensei doesn't say where it is downloaded from.");
-  await shell.openExternal(`https://github.com/${repository}/releases/latest`);
+ipcMain.handle("agy:install", async () => {
+  try { await installAgy(); } finally { mainWindow?.webContents.send("setup:changed"); }
 });
 ipcMain.handle("settings:remove-secondary", async (_event, path: string) => {
   if (typeof path !== "string" || !path.startsWith("resumes/")) throw new Error("Secondary resume path is invalid.");
@@ -710,7 +709,7 @@ async function readinessNow() {
   const signedIn = await agySignInState();
   const agyPath = signedIn ? resolveAgyExecutable() : null;
   const models = agyPath ? await listAgyModels(agyPath, await agyHomes.get(workspace).catch(() => null) ?? null).catch(() => []) : [];
-  return computeReadiness({ workspacePath: workspace, profile, settings, manifest, contextFileCount: summary.contextFileCount, agy: { installed: summary.agyAvailable, signedIn, plan: agyPlanLabel(models.map((model) => model.id)) } });
+  return computeReadiness({ workspacePath: workspace, profile, settings, manifest, contextFileCount: summary.contextFileCount, agy: { installed: summary.agyAvailable, installing: agyInstalling(), signedIn, plan: agyPlanLabel(models.map((model) => model.id)) } });
 }
 ipcMain.handle("setup:readiness", async () => readinessNow());
 // Workspace folders: preview, tidy, undo (electron/layout-migration.ts; names owned by src/shared/workspace-layout.ts).

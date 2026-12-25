@@ -64,7 +64,7 @@ JobSensei itself does not call a hosted AI provider. Agy is the only AI executio
 - npm
 - Agy on `PATH` for AI-assisted workflows
 
-The viewer, dashboards, local organization, Markdown editing, search, and PDF export remain useful without Agy. Application and interview generation require Agy to be installed and authenticated separately.
+The viewer, dashboards, local organization, Markdown editing, search, and PDF export remain useful without Agy. Application and interview generation require Agy, Google's command-line tool. The installers don't contain it: a **Get Agy from Google** button runs Google's own installer, and an Agy you already have is used as it is. You sign in with your own Google account.
 
 ## Install
 
@@ -184,7 +184,7 @@ GitHub Actions runs these checks on both macOS and Windows. Tests use fictional 
 ## Known Limitations
 
 - This is a source release, not a signed desktop installer.
-- Agy must be installed and authenticated separately for generated application material.
+- Generated application material needs Agy, from Google, signed in with your own account.
 - Context files are currently added through Finder, File Explorer, or the terminal.
 - DOCX preview quality depends on the source; older `.doc` files show metadata only.
 - Generated material requires human review and cannot guarantee ATS acceptance or employment outcomes.
