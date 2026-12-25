@@ -9,6 +9,8 @@ export type ConfirmRequest = {
   /** Button text for yes, e.g. "Discard changes" or "Move to Trash". */
   confirmLabel: string;
   cancelLabel?: string;
+  /** A third choice, and the one to take first: answers no, then does this instead. */
+  instead?: { label: string; act: () => void };
   /** Marks a destructive choice (red button). */
   danger?: boolean;
 };
@@ -48,7 +50,8 @@ export function ConfirmHost() {
       {request.body && <p id="confirm-dialog-body">{request.body}</p>}
       <div className="company-dialog-actions">
         <button type="button" className="btn-quiet" onClick={() => answer(false)}>{request.cancelLabel ?? "Cancel"}</button>
-        <button type="button" ref={confirmRef} className={request.danger ? "btn-primary is-danger" : "btn-primary"} onClick={() => answer(true)}>{request.confirmLabel}</button>
+        <button type="button" ref={request.instead ? undefined : confirmRef} className={request.instead ? "btn-quiet" : request.danger ? "btn-primary is-danger" : "btn-primary"} onClick={() => answer(true)}>{request.confirmLabel}</button>
+        {request.instead && <button type="button" ref={confirmRef} className="btn-primary" onClick={() => { const { act } = request.instead!; answer(false); act(); }}>{request.instead.label}</button>}
       </div>
     </div>
   </div>;

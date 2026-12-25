@@ -6,7 +6,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { finalizeApplication } from "../electron/application-finalize";
-import { validateJobApplication } from "../electron/application-validation";
+import { oldContactFindings, validateJobApplication } from "../electron/application-validation";
 import { saveApplicationFacts } from "../electron/candidate-facts";
 import { readCandidateProfile, updateCandidateProfileDetails, updateCandidateProfileSources } from "../electron/candidate-profile";
 import { loadCanonicalResumeBaseline } from "../electron/canonical-resume";
@@ -202,6 +202,8 @@ describe("a detail edited in Settings", () => {
     await rewrite(HEADER);
     await writeFile(join(root, "resumes", "base.pdf"), "%PDF-1.4 made up again");
     expect(await header("resumes/base.pdf")).toContain("555-020-0200");
+    // The copy is read and measured; the PDF itself is never opened.
+    expect((await loadCanonicalResumeBaseline(root, "resumes/base.pdf")).footprint).toMatchObject({ sourcePath: "resumes/base.pdf", format: "markdown", status: "reliable" });
     await rewrite(HEADER.replace("(555) 010-0100", "555-040-0400"));
     expect(await header("resumes/base.pdf")).toContain("555-040-0400");
   });
@@ -249,7 +251,12 @@ describe("drafts and the check", () => {
   }
   const files = async () => ({ resume: job((await readdir(job(""))).find((name) => name.endsWith("_Resume.md"))!), letter: job("cover_letter.md") });
   const issues = async () => (await validateJobApplication(root, "sample-role")).issues;
-  const old = async () => (await issues()).filter((issue) => issue.code === "OLD_CONTACT_DETAILS");
+  // The question before a PDF is made reads the same findings as the check.
+  const old = async () => {
+    const found = (await issues()).filter((issue) => issue.code === "OLD_CONTACT_DETAILS");
+    expect(await oldContactFindings(root, "sample-role")).toEqual(found);
+    return found;
+  };
   beforeEach(async () => {
     await person();
     await writeFile(join(root, "context", "denylist.md"), "# Career Claim Denylist\n");

@@ -542,6 +542,11 @@ function oldContactIssues(loaded: LoadedApplication): ValidationIssue[] {
   });
 }
 
+/** The same finding on its own, for the question before a PDF is made (src/renderer/pdf-question.ts). */
+export async function oldContactFindings(workspacePath: string, jobId: string): Promise<ValidationIssue[]> {
+  return oldContactIssues(await loadApplication(workspacePath, jobId));
+}
+
 function validateVisibleArtifacts(loaded: LoadedApplication, issues: ValidationIssue[]): void {
   issues.push(...oldContactIssues(loaded));
   issues.push(...confidentialNameIssues(

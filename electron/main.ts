@@ -57,7 +57,7 @@ import { TerminalSession, appRoot as terminalAppRoot, resolveAgyExecutable } fro
 import { buildContextManifest, contextSources, readActiveContextManifest, refreshActiveContextManifest } from "./context";
 import { exportMarkdownPdf } from "./pdf-export";
 import { invalidateSearchIndex, searchWorkspace } from "./search";
-import { getJobApplicationStatus, validateJobApplication } from "./application-validation";
+import { getJobApplicationStatus, oldContactFindings, validateJobApplication } from "./application-validation";
 import { computeReadiness } from "./setup-readiness";
 import { CONTEXT_EXTENSIONS, importContextFiles, type ContextKind } from "./context-import";
 import { addJobFiles } from "./job-files";
@@ -613,6 +613,7 @@ ipcMain.handle("jobs:field-edits", async (_event, jobId: unknown) => readFieldEd
 ipcMain.handle("jobs:save-field-edit", async (_event, jobId: unknown, key: unknown, text: unknown) => saveFieldEdit(requireWorkspace(), String(jobId), String(key), typeof text === "string" ? text : null));
 ipcMain.handle("jobs:validate-application", async (_event, jobId: string) => validateJobApplication(requireWorkspace(), jobId, false));
 // Keep or revert a line the framing setting flags (electron/framing-choices.ts, #97).
+ipcMain.handle("jobs:old-contact-details", async (_event, jobId: string) => oldContactFindings(requireWorkspace(), String(jobId)));
 ipcMain.handle("jobs:framing-lines", async (_event, jobId: string) => framingLinesFor(requireWorkspace(), String(jobId)));
 ipcMain.handle("jobs:resume-changes", async (_event, jobId: string) => resumeChangesFor(requireWorkspace(), String(jobId)));
 ipcMain.handle("jobs:letter-changes", async (_event, jobId: string) => letterChangesFor(requireWorkspace(), String(jobId)));

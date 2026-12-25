@@ -78,7 +78,7 @@ The narrower skills do not run automatically during a new-JD flow. This prevents
 
 ## Review And PDF Flow
 
-Generated Markdown is a draft for human review. Users can open and edit Markdown in the document viewer. PDF export begins only when the user clicks the export action.
+Generated Markdown is a draft for human review. Users can open and edit Markdown in the document viewer. PDF export begins only when the user clicks the export action. If the resume or letter still shows a phone, email or location the user has changed in Settings, the app asks before it makes the PDF.
 
 The exporter uses artifact-specific layouts, checks page count and extraction, and preserves the previous valid PDF if a new export fails. Evidence and internal warnings stay out of employer-facing files.
 

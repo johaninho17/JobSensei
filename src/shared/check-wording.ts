@@ -64,10 +64,18 @@ const WORDS: Array<[RegExp, { what: string | ((message: string) => string); todo
   [/^COVER_COMPANY_LINE_MISSING/, { what: "The letter doesn't say why you want this company.", todo: "Add one sentence about what the company does and why that matters to you." }],
   [/^COVER_COMPANY_LINE_PRODUCT/, { what: "The letter's opening names the company's tools or products.", todo: "Say what the company is trying to do and who it helps instead." }],
   [/^COVER_OPENING_REWRITTEN/, { what: "The letter's opening changed more than one line of your base letter.", todo: "Read it. Put your own opening back if you prefer it." }],
-  [/^OLD_CONTACT_DETAILS/, { what: (message) => { const [, document, details] = message.match(/^The (resume|letter) still shows the old (.+)\.$/) ?? []; return document ? `The ${document} still shows your old ${details}.` : "This still shows an old contact detail."; }, todo: "Change it in the document before you send it." }],
+  [/^OLD_CONTACT_DETAILS/, { what: (message) => oldContactWords([{ message }]), todo: "Change it in the document before you send it." }],
   [/^ATS_PDF_STALE/, { what: "The PDF is older than the resume.", todo: "Make the PDF again." }],
   [/^ATS_PDF/, { what: "The text of the PDF couldn't be read in full, so an employer's system may miss parts.", todo: "Make the PDF again, then run the check again." }],
 ];
+
+/** "The resume and letter still show your old phone.": what OLD_CONTACT_DETAILS found, in one sentence when it is the same in both. */
+export function oldContactWords(findings: Array<Pick<Finding, "message">>): string {
+  const found = findings.map(({ message }) => message.match(/^The (resume|letter) still shows the old (.+)\.$/)).filter((match) => match !== null);
+  if (!found.length) return "This still shows an old contact detail.";
+  if (found.length > 1 && found.every((match) => match[2] === found[0]![2])) return `The ${found.map((match) => match[1]).join(" and ")} still show your old ${found[0]![2]}.`;
+  return found.map((match) => `The ${match[1]} still shows your old ${match[2]}.`).join(" ");
+}
 
 /** Words only a builder knows; a message with one of them is never shown to the user. */
 export const BUILDER_WORDS = /\b(?:JSON|audit|schema|snapshot|manifest|canonical|baseline|machine|evidence (?:row|map|ID)s?|cited rows?|pinned|provenance|classified|repair loop|explicit run|evidenceIds)\b/i;

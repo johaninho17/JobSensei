@@ -1738,6 +1738,8 @@ export interface SenseiApi {
     previewArtifact(jobId: string, relativePath: string): Promise<FilePreview>;
     getApplicationStatus(jobId: string): Promise<ApplicationStatus>;
     validateApplication(jobId: string): Promise<ApplicationValidationReport>;
+    /** The resume or letter that still shows a contact detail the user changed, as the files are now (#705). */
+    oldContactDetails(jobId: string): Promise<ValidationIssue[]>;
     /** Lines the framing setting flags, as the files are now (#97). */
     framingLines(jobId: string): Promise<FramingLine[]>;
     /** What changed (#351): the tailored resume against the base resume, bullet by bullet; null when there is nothing to compare. */

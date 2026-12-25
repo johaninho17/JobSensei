@@ -228,10 +228,10 @@ export async function loadCanonicalResumeBaseline(workspacePath: string, relativ
   const sourcePath = assertInsideWorkspace(workspacePath, resolve(workspacePath, relativePath));
   const source = await readFile(sourcePath);
   const extension = extname(relativePath).toLowerCase();
-  const footprint = await profileBaseResume(workspacePath, relativePath);
+  const measure = () => profileBaseResume(workspacePath, relativePath);
   const typed: ResumeAdditions = await readResumeAdditions(workspacePath, relativePath, asWritten);
   if (extension === ".md") {
-    return parseCanonicalMarkdown(withTypedSections(source.toString("utf8"), typed), relativePath, sha256(source), "markdown", footprint, [], typed.education === null);
+    return parseCanonicalMarkdown(withTypedSections(source.toString("utf8"), typed), relativePath, sha256(source), "markdown", await measure(), [], typed.education === null);
   }
   if (extension === ".docx") {
     const converted = await mammoth.convertToHtml({ buffer: source });
@@ -240,7 +240,7 @@ export async function loadCanonicalResumeBaseline(workspacePath: string, relativ
       relativePath,
       sha256(source),
       "docx",
-      footprint,
+      await measure(),
       converted.messages.map((message) => message.message),
       typed.education === null,
     );
@@ -259,7 +259,8 @@ export async function loadCanonicalResumeBaseline(workspacePath: string, relativ
             ...companionBaseline,
             sourcePath: relativePath,
             sourceSha256: sha256(source),
-            footprint,
+            // Measured on the file that is read; the PDF itself is never opened.
+            footprint: { ...companionBaseline.footprint, sourcePath: relativePath },
             warnings: [
               // First, so the user is always told which file was read (#593).
               `Read from ${basename(companionRelative)}, the file with the same name as this PDF.`,
@@ -277,7 +278,7 @@ export async function loadCanonicalResumeBaseline(workspacePath: string, relativ
     }
     // No Word or Markdown copy beside it: read the PDF itself (#356, both editions).
     const { markdown, warnings } = await pdfResumeMarkdown(source);
-    return parseCanonicalMarkdown(withTypedSections(markdown, typed), relativePath, sha256(source), "pdf", footprint, warnings, typed.education === null);
+    return parseCanonicalMarkdown(withTypedSections(markdown, typed), relativePath, sha256(source), "pdf", await measure(), warnings, typed.education === null);
   }
   throw new Error(RESUME_FORMAT_HELP);
 }
