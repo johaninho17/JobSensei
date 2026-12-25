@@ -181,9 +181,7 @@ export function resumeSections(markdown: string): { headerLines: string[]; secti
   lines.forEach((line, index) => {
     if (index <= first || index === qualifications || known.has(index) || /^[-*+]\s/.test(line.trim())) return;
     const text = displayText(line);
-    // "Project Manager" with its employer and dates on the next line is a job, not a Projects section (#692).
-    const below = lines[index + 1] ?? "";
-    if (isJobTitle(text) && !isBullet(below) && headingDates(displayText(below))) return;
+    if (isTitledJob(text, lines.slice(index + 1))) return;
     if (headingShaped(line) && text.split(/\s+/).length <= 6 && EXTRA.test(text)) starts.push({ index, key: "extra" });
   });
   starts.sort((a, b) => a.index - b.index);
@@ -195,8 +193,16 @@ export function resumeSections(markdown: string): { headerLines: string[]; secti
   return { headerLines: lines.slice(0, first), sections };
 }
 
-/** A list a job ends with, such as "Skills: scheduling, radio" or "Technologies: …". */
-const JOB_LIST = /^(?:(?:technical|key|core|relevant)\s+)?(?:skills|languages|tools|technologies|tech\s+stack|software|equipment)(?:\s+used)?\s*:\s*\S/i;
+/** "Project Manager" with dates before its first bullet is a job, not a Projects section (#692). */
+function isTitledJob(text: string, below: string[]): boolean {
+  const title = text.replace(/\s*\([^)]*\)\s*$/, "").split(/\s*,\s*/)[0]!;
+  const filled = below.filter((line) => line.trim());
+  const bullet = filled.findIndex(isBullet);
+  return isJobTitle(title) && filled.slice(0, bullet < 0 ? 3 : Math.min(bullet, 3)).some((line) => headingDates(displayText(line)));
+}
+
+/** A list a job ends with, such as "Skills: scheduling, radio" or "Tools & technologies: …". */
+const JOB_LIST = /^(?:[a-z]+\s+(?:(?:&|and)\s+)?){0,2}(?:skills|languages|tools|technologies|tech\s+stack|software|systems|equipment|certifications?|licen[sc]es?)(?:\s+used)?\s*:\s*\S/i;
 
 /**
  * Under Experience a typed bullet is a bullet in every format, and so is a list right below a job's bullets: it belongs
@@ -205,19 +211,30 @@ const JOB_LIST = /^(?:(?:technical|key|core|relevant)\s+)?(?:skills|languages|to
 function sectionLines(key: SectionKey, lines: string[]): string[] {
   if (key !== "experience") return lines;
   const read: string[] = [];
-  let afterBullet = false;
-  lines.map(typedBulletsToMarkdown).forEach((line, index, all) => {
+  let bulletIndent = -1;
+  lines.map(typedBulletsToMarkdown).forEach((line, index) => {
     if (!line.trim()) { read.push(line); return; }
-    if (afterBullet && wrapsBullet(line, all[index + 1] ?? "") && isBullet(read.at(-1)!)) { read.push(`${read.pop()!.trimEnd()} ${line.trim()}`); return; }
-    const own = !isBullet(line) && afterBullet && JOB_LIST.test(displayText(line)) ? `- ${displayText(line)}` : line;
-    afterBullet = isBullet(own);
+    if (bulletIndent >= 0 && !isBullet(line) && isBullet(read.at(-1)!) && wrapsBullet(lines, index, bulletIndent, read.at(-1)!)) { read.push(`${read.pop()!.trimEnd()} ${line.trim()}`); return; }
+    const own = !isBullet(line) && bulletIndent >= 0 && JOB_LIST.test(displayText(line)) ? `- ${displayText(line)}` : line;
+    if (!isBullet(own)) bulletIndent = -1;
+    else if (isBullet(line)) bulletIndent = indentOf(lines[index]!);
     read.push(own);
   });
   return read;
 }
 
-/** An indented line right below a bullet that carries it on, and can't be the next job: no title, no dates, no bold. */
-function wrapsBullet(line: string, next: string): boolean {
+const indentOf = (line: string) => /^\s*/.exec(line)![0].replaceAll("\t", "    ").length;
+
+/** Whether the line right below a bullet carries it on. A line that could start the next job never does. */
+function wrapsBullet(lines: string[], index: number, bulletIndent: number, bullet: string): boolean {
+  const line = lines[index]!;
   const text = displayText(line);
-  return /^(?:\s{2,}|\t)[^\s#*_]/.test(line) && !isBullet(line) && !JOB_LIST.test(text) && !isJobTitle(text) && !headingDates(text) && (isBullet(next) || !headingDates(displayText(next)));
+  if (/^\s*[#*_]/.test(line) || JOB_LIST.test(text)) return false;
+  const small = /^[a-z]{2}|^[a-z]\s/.test(text);
+  const sentence = /[.;]$/.test(text) && !/\b(?:inc|llc|ltd|co|corp)\.$/i.test(text);
+  if (indentOf(line) > bulletIndent) return small || sentence || !isJobTitle(text) && !headingDates(text) && !headingDates(displayText(lines[index + 1] ?? ""));
+  // Not set in: only the rest of an open sentence, with no dates before the next gap or bullet.
+  const rest = lines.slice(index);
+  const end = rest.findIndex((next) => !next.trim() || isBullet(typedBulletsToMarkdown(next)));
+  return small && !/[.!?;:]$/.test(bullet.trim()) && !rest.slice(0, end < 0 ? rest.length : end).some((next) => headingDates(displayText(next)));
 }

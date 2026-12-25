@@ -274,6 +274,26 @@ describe("headings people leave out or repeat (#668)", () => {
     }
   });
 
+  it.each([
+    ["dates after a gap", "**Project Manager**\n\nCedar Print, 2015 - 2018"],
+    ["dates on a third line", "**Project Manager**\nCedar Print\n2015 - 2018"],
+    ["an addition in brackets", "**Volunteer Coordinator (Part-time)**\nCedar Print, 2015 - 2018"],
+    ["a team after the title", "**Training Specialist, Field Operations**\nCedar Print, 2015 - 2018"],
+  ])("a job whose title sounds like a section is kept with %s (#692)", (_name, job) => {
+    for (const jobs of [`${job}\n\n- Planned press runs.\n\n**Barista**\nBean Yard, 2014 - 2015\n- Made drinks.`, `**Barista**\nBean Yard, 2018 - 2019\n- Made drinks.\n\n${job}\n- Planned press runs.`]) {
+      const { sections } = resumeSections(`${HEADER}${SKILLS}## Experience\n\n${jobs}\n\n${EDUCATION}`);
+      expect(jobBlocks(sections.find((section) => section.key === "experience")!.lines)).toHaveLength(2);
+    }
+  });
+
+  it("in a resume set in throughout, the next employer is not the rest of a bullet (#692)", () => {
+    const { sections } = resumeSections("Marco Reyes\nFresno, CA | marco@example.com\n\nEXPERIENCE\n    Little Oaks Daycare\n    Lead Teacher\n    2020 - Present\n    • Planned lessons for a room of twelve and wrote\n        daily notes to their parents.\n    Sunny Valley Farm\n    Farmhand\n    2017 - 2020\n    • Fed stock and helped with the\n    spring lambing\n    Blue Heron Marina\n    Deckhand\n    2015 - 2017\n    • Tied up boats.\n\nEDUCATION\n    High School Diploma, 2015\n");
+    const blocks = jobBlocks(sections.find((section) => section.key === "experience")!.lines);
+    expect(blocks.map((block) => block.heading[0])).toContain("Sunny Valley Farm");
+    expect(blocks[0]!.bullets).toEqual(["Planned lessons for a room of twelve and wrote daily notes to their parents."]);
+    expect(blocks.some((block) => block.bullets.some((bullet) => /Marina|Farm/.test(bullet)))).toBe(false);
+  });
+
   it("the only Skills line, right under the last job, is the resume's skills (#684)", async () => {
     const text = HEADER + JOBS.trimEnd() + "\nSkills: forklift, radio\n\n" + EDUCATION;
     const { sections } = resumeSections(text);
