@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { copyFile, mkdir, readFile, readdir, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
+import { hasDebriefReview } from "./debrief-review-files";
 import { readJson, writeJsonAtomic } from "./persistence";
 import { toLogical } from "../src/shared/workspace-layout";
 import { assertInsideWorkspace, workspaceFile } from "./workspace";
@@ -105,6 +106,8 @@ export async function scanRecordings(workspacePath: string, jobIds: string[] = [
   }));
   const owner = new Map<string, string>();
   for (const [path, entry] of Object.entries(ledger.files)) if (!owner.has(entry.hash)) owner.set(entry.hash, path);
+  // Of identical files not imported yet, the reviewed one stands for them, whatever its name (#656).
+  for (const { path, hash } of hashed) if (!owner.has(hash) && await hasDebriefReview(root, path)) owner.set(hash, path);
   const recordings: Recording[] = [];
   for (const { path, size, hash, addedAt, words, kind } of hashed) {
     const known = ledger.files[path];
