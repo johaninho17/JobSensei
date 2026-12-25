@@ -2,6 +2,9 @@ import { contextBridge, ipcRenderer, webUtils } from "electron";
 import type { RunStatus, SenseiApi } from "../src/shared/schemas";
 import type { JobSearchState, SearchRun, SearchStatus } from "../src/shared/job-search";
 
+// Recruiter Edition: the window belongs to the candidate open now (electron/candidate-pages.ts, #717). Nobody listens in the regular app.
+ipcRenderer.send("page:opened");
+
 const api: SenseiApi = {
   app: {
     checkUpdate: () => ipcRenderer.invoke("app:check-update"),
@@ -92,6 +95,7 @@ const api: SenseiApi = {
     notes: () => ipcRenderer.invoke("candidates:notes"),
     saveNotes: (notes) => ipcRenderer.invoke("candidates:save-notes", notes),
     nextQueued: () => ipcRenderer.invoke("candidates:next-queued"),
+    busy: () => ipcRenderer.invoke("candidates:busy"),
     pipeline: () => ipcRenderer.invoke("pipeline:list"),
     review: (jobId) => ipcRenderer.invoke("review:get", jobId),
     saveFacts: (input) => ipcRenderer.invoke("candidates:save-facts", input),

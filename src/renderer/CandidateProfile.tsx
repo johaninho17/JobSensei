@@ -8,6 +8,7 @@ import { instructionLines, type CandidateProfile } from "../shared/schemas";
 import { instructionProblem } from "./RecruiterSettings";
 import { SubTabPanel, SubTabs } from "./SubTabs";
 import { AppPage } from "./Templates";
+import { useUnsavedEdits, whenSaved } from "./unsaved";
 
 export type ProfileTab = "overview" | "resume" | "files" | "resumes" | "notes" | "settings";
 
@@ -27,7 +28,7 @@ export function ProfilePage({ name, initial, overview, resume, files, resumes, n
       idPrefix="profile"
       label="Candidate profile sections"
       value={tab}
-      onChange={setTab}
+      onChange={(next) => whenSaved(() => setTab(next))}
       tabs={[{ id: "overview", label: "Overview" }, { id: "resume", label: "Resume" }, { id: "files", label: "Files" }, { id: "resumes", label: "Other resumes" }, { id: "notes", label: "Notes" }, { id: "settings", label: "Settings" }]}
     />
     <SubTabPanel idPrefix="profile" value={tab}>
@@ -75,6 +76,9 @@ export function CandidateSettingsTab({ profile, onSaved }: { profile: CandidateP
     void window.sensei.candidates.recruiterSettings().then((settings) => setDefaults(settings.defaults), () => setDefaults(null));
     void window.sensei.profile.preview().then(setPreview, () => setPreview(null));
   }, []);
+  const savedSummary = choiceOf(profile?.preferences.resume.includeSummary);
+  const savedInstructions = (profile?.preferences.agyInstructions ?? []).join("\n");
+  useUnsavedEdits(summary !== savedSummary || instructionLines(instructions).join("\n") !== savedInstructions, () => { setSummary(savedSummary); setInstructions(savedInstructions); });
   if (!profile) return <p className="muted">Reading the candidate's settings…</p>;
   const onOff = (value: boolean | undefined) => value === undefined ? "" : value ? " (on)" : " (off)";
   async function save() {

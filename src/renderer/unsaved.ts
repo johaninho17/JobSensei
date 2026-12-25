@@ -5,6 +5,10 @@ import { useEffect, useRef } from "react";
 import { confirmDiscard } from "./confirm";
 
 const holding = new Map<symbol, () => void>();
+let warnsOnClose = true;
+
+/** The window reloads after `leaveEdits` was answered (switch-candidate.ts), so it doesn't ask a second time. */
+export function stopCloseWarnings(): void { warnsOnClose = false; }
 
 /** `discard` puts the saved text back. */
 export function holdEdits(discard: () => void): () => void {
@@ -22,7 +26,7 @@ export function useUnsavedEdits(dirty: boolean, discard: () => void): void {
   useEffect(() => {
     if (!dirty) return;
     const release = holdEdits(() => latest.current());
-    const warnBeforeClosing = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    const warnBeforeClosing = (event: BeforeUnloadEvent) => { if (!warnsOnClose) return; event.preventDefault(); event.returnValue = ""; };
     window.addEventListener("beforeunload", warnBeforeClosing);
     return () => { release(); window.removeEventListener("beforeunload", warnBeforeClosing); };
   }, [dirty]);
@@ -32,7 +36,7 @@ export function useUnsavedEdits(dirty: boolean, discard: () => void): void {
 export function useCloseWarning(dirty: boolean): void {
   useEffect(() => {
     if (!dirty) return;
-    const warnBeforeClosing = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    const warnBeforeClosing = (event: BeforeUnloadEvent) => { if (!warnsOnClose) return; event.preventDefault(); event.returnValue = ""; };
     window.addEventListener("beforeunload", warnBeforeClosing);
     return () => window.removeEventListener("beforeunload", warnBeforeClosing);
   }, [dirty]);
@@ -43,9 +47,16 @@ export function useCloseWarning(dirty: boolean): void {
  * notes, tags, an interview's note, why a job ended. The app waits for that save before it quits (electron/main.ts).
  */
 export function leaveBoxOnClose(): () => void {
-  const leave = () => { const box = document.activeElement; if (box instanceof HTMLInputElement || box instanceof HTMLTextAreaElement) box.blur(); };
-  window.addEventListener("beforeunload", leave);
-  return () => window.removeEventListener("beforeunload", leave);
+  window.addEventListener("beforeunload", leaveBox);
+  return () => window.removeEventListener("beforeunload", leaveBox);
+}
+
+/** Leaves the box being typed in and returns it, or null when none is. */
+export function leaveBox(): HTMLInputElement | HTMLTextAreaElement | null {
+  const box = document.activeElement;
+  if (!(box instanceof HTMLInputElement || box instanceof HTMLTextAreaElement)) return null;
+  box.blur();
+  return box;
 }
 
 /** True when nothing is unsaved, or the user chose to discard it. Discarding puts the
@@ -53,12 +64,15 @@ export function leaveBoxOnClose(): () => void {
 export async function leaveEdits(): Promise<boolean> {
   if (!hasUnsavedEdits()) return true;
   const discard = await confirmDiscard();
-  if (discard) {
-    const editors = [...holding.values()];
-    holding.clear();
-    for (const reset of editors) reset();
-  }
+  if (discard) dropEdits();
   return discard;
+}
+
+/** Puts the saved text back in every editor. Asked for by itself only once what the user agreed to has really happened. */
+export function dropEdits(): void {
+  const editors = [...holding.values()];
+  holding.clear();
+  for (const reset of editors) reset();
 }
 
 /** Does it at once when nothing is unsaved; asks first otherwise. */

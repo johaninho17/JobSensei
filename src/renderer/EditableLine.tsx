@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
 import { NO_FIELD_EDITS, shownField, type FieldEdits } from "../shared/field-edits";
 import { toast } from "./app-shared";
+import { useUnsavedEdits } from "./unsaved";
 
 /** A job's field edits and a save that keeps them current. */
 export function useFieldEdits(jobId: string | null): { edits: FieldEdits; save: (key: string, text: string | null) => Promise<void> } {
@@ -29,6 +30,7 @@ export function EditableLine({ label, fieldKey, agy, edits, onSave, multiline = 
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  useUnsavedEdits(editing && draft !== (shown.text ?? ""), () => setEditing(false));
   function start() { setDraft(shown.text ?? ""); setEditing(true); }
   async function commit(text: string | null) {
     setBusy(true);

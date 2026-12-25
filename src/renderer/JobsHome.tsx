@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, 
 import { jobSettingsScore } from "../shared/agy-behavior";
 import { looksLikePastedPosting } from "../shared/paste-limits";
 import { askConfirm } from "./confirm";
-import { flag, oneOf, readSaved, useUiState, writeSaved } from "./ui-state";
+import { flag, oneOf, readSaved, useUiState, writeSaved, useTypedDraft } from "./ui-state";
 import { createPortal } from "react-dom";
 import { TRACKER_STATUSES, type JobQueue, type JobTrackerUpdate, type TrackerStatus, type JobFolderSummary } from "../shared/schemas";
 import { jobsToCsv } from "../shared/jobs-csv";
@@ -541,7 +541,7 @@ export function SetupLine({ readiness, onOpen }: { readiness: Readiness | null; 
 const QUEUE_LABEL: Record<JobQueue["items"][number]["status"], string> = { queued: "Waiting", running: "Running in Agy", done: "Done", needs_attention: "Needs attention" };
 
 function JobQueueBox({ open, focus, queue, jobs, agyReady, onOpenAgy, onSave, onQueueJob, onOpenJob }: { open: boolean; focus: boolean; queue: JobQueue; jobs: JobFolderSummary[]; agyReady: boolean; onOpenAgy: () => void; onSave: (queue: JobQueue) => void; onQueueJob: QueueJob; onOpenJob: (jobId: string) => void }) {
-  const [input, setInput] = useUiState("jobs:add-input", "");
+  const [input, setInput] = useTypedDraft("jobs:add-input");
   const [problem, setProblem] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const value = input.trim();

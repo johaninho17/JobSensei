@@ -12,6 +12,7 @@ import { messageOf, plural, type QueueJob } from "./app-shared";
 import { describeApplication } from "./OverviewView";
 import { PostingSections } from "./PostingReading";
 import { DropArea } from "./DropArea";
+import { useUnsavedEdits } from "./unsaved";
 
 export type AddJobPrefill = { kind: "link"; urls: string[] } | { kind: "paste"; text: string; html?: string } | { kind: "file"; paths: string[] };
 type Way = "link" | "paste" | "file";
@@ -86,6 +87,8 @@ export function AddJobPanel({ jobs, deletedJobs, queue, prefill, onClose, onQueu
   const [reading, setReading] = useState(false);
   const [adding, setAdding] = useState<"queue" | "save" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  // Every page keeps this panel open, but opening another candidate reloads the window (#717).
+  useUnsavedEdits(FEATURES.candidates && (Boolean(input.trim()) || drafts.length > 0), () => { setInput(""); setDrafts([]); });
   const companies = useId();
   const panelRef = useRef<HTMLElement>(null);
   const value = input.trim();

@@ -27,12 +27,16 @@ import { join } from "node:path";
 export type CandidateContext = {
   /** The recruiter folder that holds `recruiter/` and `candidates/`. */
   root: () => string;
-  /** Why switching must wait (a job running for the current candidate), or null. */
-  busyReason: () => Promise<string | null>;
+  /** The open candidate's folder, or undefined when none is open. */
+  openFolder: () => string | undefined;
+  /** Runs work that may change the open candidate, once nothing is under way for them (electron/candidate-pages.ts). */
+  change: <T>(work: () => Promise<T>) => Promise<T>;
   /** Re-points the app at a candidate's folder: settings, watcher, caches, Agy home. The renderer then reloads. */
-  openCandidate: (id: string, folder: string) => Promise<void>;
+  openCandidate: (folder: string) => Promise<void>;
   /** Leaves no candidate open (after archiving the active one). */
   closeCandidate: () => Promise<void>;
+  /** Why the open candidate can't be left now (a job running), or null. */
+  busyReason: () => Promise<string | null>;
   /** The app's data folder, which holds each candidate's Agy home. */
   userDataPath: () => string;
   /** Asks where to save a file; null when the user cancels. */
@@ -80,12 +84,25 @@ export function registerCandidateIpc(ctx: CandidateContext): void {
     }));
     return { candidates: roster.candidates, activeId: active?.id ?? null, waiting, overview };
   };
-  const switchTo = async (id: string) => {
-    const busy = await ctx.busyReason();
-    if (busy) throw new Error(busy);
-    const folder = await setActiveCandidate(ctx.root(), id);
-    await ctx.openCandidate(id, folder);
+  /** Every change of the open candidate. After an error the one who was open is open again, as the screen still shows (#717). */
+  const change = <T>(work: () => Promise<T>): Promise<T> => ctx.change(async () => {
+    const before = { id: (await readRecruiterSettings(ctx.root())).activeCandidateId, folder: ctx.openFolder() };
+    try { return await work(); } catch (error) {
+      await goBack(before).catch(async (caught) => {
+        console.error("The candidate who was open couldn't be opened again:", caught);
+        await closeOpen().catch(() => undefined);
+      });
+      throw error;
+    }
+  });
+  const goBack = async (before: { id: string | null; folder: string | undefined }) => {
+    const { activeCandidateId } = await readRecruiterSettings(ctx.root());
+    if (activeCandidateId === before.id && ctx.openFolder() === before.folder) return;
+    if (before.id && before.folder) await ctx.openCandidate(await setActiveCandidate(ctx.root(), before.id));
+    else await closeOpen();
   };
+  const closeOpen = async () => { await clearActiveCandidate(ctx.root()); await ctx.closeCandidate(); };
+  const open = async (id: string) => ctx.openCandidate(await setActiveCandidate(ctx.root(), id));
 
   ipcMain.handle("candidates:state", state);
   // The recruiter's own settings (plan Q2): name, agency, and defaults every candidate inherits.
@@ -94,9 +111,7 @@ export function registerCandidateIpc(ctx: CandidateContext): void {
   /** Adds a candidate (their folder and profile with name and file prefix), then opens them. */
   ipcMain.handle("candidates:choose-files", async (_event, kind: unknown) => ctx.chooseFiles(kind === "resume" ? "resume" : kind === "image" ? "image" : "files"));
   /** Adds a candidate with everything the recruiter has (name, base resume, extra files, notes), then opens them. */
-  ipcMain.handle("candidates:add", async (_event, name: unknown, intake: unknown) => {
-    const busy = await ctx.busyReason();
-    if (busy) throw new Error(busy);
+  ipcMain.handle("candidates:add", async (_event, name: unknown, intake: unknown) => change(async () => {
     const displayName = text(name, "candidate's name");
     const input = (intake && typeof intake === "object" ? intake : {}) as CandidateIntake;
     const files = Array.isArray(input.files) ? input.files.filter((path): path is string => typeof path === "string").slice(0, 50) : [];
@@ -107,13 +122,13 @@ export function registerCandidateIpc(ctx: CandidateContext): void {
     const store = candidateSettingsStore(folder);
     await createCandidateProfile(folder, { fullName: displayName, artifactPrefix: artifactPrefixFor(displayName) }, await store.get());
     const result = await applyIntake(folder, store, { resumePath, files, notes });
-    await switchTo(entry.id);
+    await open(entry.id);
     return { entry, ...result };
-  });
+  }));
   const activeFolder = async () => {
-    const { activeId } = await state();
-    if (!activeId) throw new Error("Open a candidate first.");
-    return candidatePath(ctx.root(), activeId);
+    const folder = ctx.openFolder();
+    if (!folder) throw new Error("Open a candidate first.");
+    return folder;
   };
   ipcMain.handle("candidates:save-facts", async (_event, input: unknown) => {
     const folder = await activeFolder();
@@ -177,14 +192,12 @@ export function registerCandidateIpc(ctx: CandidateContext): void {
     const entry = roster.candidates.find((candidate) => candidate.id === id(candidateId));
     if (!entry) throw new Error("That candidate isn't on the list.");
     if (typeof typedName !== "string" || typedName.trim() !== entry.displayName) throw new Error(`Type ${entry.displayName} exactly to delete them.`);
-    const current = await state();
-    if (current.activeId === entry.id) {
-      const busy = await ctx.busyReason();
-      if (busy) throw new Error(busy);
-      await ctx.closeCandidate();
-    }
-    const result = await deleteCandidate(ctx.root(), entry.id);
-    await removeCandidateHistory(ctx.userDataPath(), entry.id);
+    const remove = async () => {
+      const removed = await deleteCandidate(ctx.root(), entry.id);
+      await removeCandidateHistory(ctx.userDataPath(), entry.id);
+      return removed;
+    };
+    const result = (await state()).activeId === entry.id ? await change(async () => { await ctx.closeCandidate(); return remove(); }) : await remove();
     return { ...result, removed: [...result.removed, "Their Agy history"] };
   });
   ipcMain.handle("pipeline:list", async () => listPipeline(ctx.root()));
@@ -192,25 +205,16 @@ export function registerCandidateIpc(ctx: CandidateContext): void {
     if (!Array.isArray(entries)) throw new Error("Choose the jobs to change.");
     return setPipelineStatus(ctx.root(), entries.map((entry) => ({ candidateId: id((entry as { candidateId?: unknown }).candidateId), jobId: id((entry as { jobId?: unknown }).jobId) })), status);
   });
+  ipcMain.handle("candidates:busy", async () => ctx.busyReason());
   ipcMain.handle("candidates:next-queued", async () => nextQueuedCandidate(ctx.root(), (await state()).activeId));
   /** Closes the open candidate so the Candidates page shows (the recruiter's home). */
-  ipcMain.handle("candidates:show-all", async () => {
-    const busy = await ctx.busyReason();
-    if (busy) throw new Error(busy);
-    await clearActiveCandidate(ctx.root());
-    await ctx.closeCandidate();
-  });
-  ipcMain.handle("candidates:switch", async (_event, id: unknown) => switchTo(String(id ?? "")));
+  ipcMain.handle("candidates:show-all", async () => change(closeOpen));
+  ipcMain.handle("candidates:switch", async (_event, id: unknown) => change(() => open(String(id ?? ""))));
   ipcMain.handle("candidates:rename", async (_event, id: unknown, name: unknown) => renameCandidate(ctx.root(), String(id ?? ""), text(name, "candidate's name")));
   ipcMain.handle("candidates:set-status", async (_event, id: unknown, status: unknown) => {
     const next = candidateStatusSchema.parse(status);
-    const current = await state();
-    if (next === "archived" && current.activeId === id) {
-      const busy = await ctx.busyReason();
-      if (busy) throw new Error(busy);
-    }
-    const entry = await setCandidateStatus(ctx.root(), String(id ?? ""), next);
-    if (next === "archived" && current.activeId === id) await ctx.closeCandidate();
-    return entry;
+    const save = () => setCandidateStatus(ctx.root(), String(id ?? ""), next);
+    if (next !== "archived" || (await state()).activeId !== id) return save();
+    return change(async () => { await ctx.closeCandidate(); return save(); });
   });
 }

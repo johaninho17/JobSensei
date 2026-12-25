@@ -1,7 +1,8 @@
 // Recruiter Edition (recruiter plan R1): the candidate list, the first-candidate screen, and the switcher.
 // Rendered only when FEATURES.candidates is on, so the solo build leaves this file out.
-import { askConfirm } from "./confirm";
+import { askConfirm, ConfirmHost } from "./confirm";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { createPortal, flushSync } from "react-dom";
 import type { CandidateEntry, CandidatesState } from "../shared/candidates";
 import type { CandidateSuggestion, LibraryPosting } from "../shared/candidate-match";
 import { PrivacyDialog } from "./Privacy";
@@ -11,15 +12,13 @@ import { PostingsView } from "./Postings";
 import { ReportsView } from "./Reports";
 import { daysAgo, reportText, shortlistText, type Proposal, type ReportRow } from "../shared/recruiter-insight";
 import { AppPage } from "./Templates";
+import { toast } from "./app-shared";
 import { leaveRequest, OPEN_JOB_REQUEST, readSaved, useUiState } from "./ui-state";
 import { DropArea } from "./DropArea";
+import { addCandidate, deleteCandidate, openCandidate, reloadCandidates, renameCandidate, setCandidateStatus, showAllCandidates } from "./switch-candidate";
+import { useUnsavedEdits, whenSaved } from "./unsaved";
 
 const message = (caught: unknown) => (caught instanceof Error ? caught.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") : "Something went wrong.");
-
-/** Every switch reloads the window, so no screen keeps the previous candidate's jobs, files, or drafts. */
-function reloadForCandidate(): void {
-  window.location.reload();
-}
 
 /** Loads the candidate list first; with no candidate open, shows only the first-candidate screen. */
 export function CandidateGate({ children }: { children: (state: CandidatesState) => ReactNode }) {
@@ -40,25 +39,26 @@ export function CandidateGate({ children }: { children: (state: CandidatesState)
  * Adding a candidate is the whole setup (recruiter plan R8): name, base resume, and anything else the recruiter has.
  * Files can be chosen or dropped; nothing here asks the candidate to describe themselves.
  */
-function AddCandidateForm({ autoFocus = false, onCancel }: { autoFocus?: boolean; onCancel?: () => void }) {
+function AddCandidateForm({ onCancel }: { onCancel: () => void }) {
   const [name, setName] = useState("");
   const [resume, setResume] = useState<string | null>(null);
   const [files, setFiles] = useState<string[]>([]);
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // While it is being added the form's own text is not unsaved, so only other text is asked about.
+  useUnsavedEdits(!busy && Boolean(name.trim() || notes.trim() || resume || files.length), () => { setName(""); setNotes(""); setResume(null); setFiles([]); });
   const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
   const addResume = (paths: string[]) => { if (paths[0]) setResume(paths[0]); if (paths.length > 1) setFiles((current) => [...new Set([...current, ...paths.slice(1)])]); };
   const addFiles = (paths: string[]) => setFiles((current) => [...new Set([...current, ...paths])]);
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!name.trim()) return;
-    setBusy(true);
-    setError(null);
-    try { await window.sensei.candidates.add(name.trim(), { resumePath: resume, files, notes: notes.trim() || null }); reloadForCandidate(); } catch (caught) { setError(message(caught)); setBusy(false); }
+    flushSync(() => { setBusy(true); setError(null); });
+    try { if (!(await addCandidate(name.trim(), { resumePath: resume, files, notes: notes.trim() || null }))) setBusy(false); } catch (caught) { setError(message(caught)); setBusy(false); }
   }
   return <form className="candidate-add candidate-intake" onSubmit={(event) => void submit(event)}>
-    <label><span>Candidate's full name</span><input value={name} onChange={(event) => setName(event.target.value)} autoFocus={autoFocus} maxLength={120} placeholder="Alex Morgan" /></label>
+    <label><span>Candidate's full name</span><input value={name} onChange={(event) => setName(event.target.value)} autoFocus maxLength={120} placeholder="Alex Morgan" /></label>
     <DropArea label="Base resume" className="intake-drop" types="Word, Markdown or PDF" chooseLabel="Choose resume"
       onFiles={addResume} onChoose={() => void window.sensei.candidates.chooseFiles("resume").then(addResume)}>
       <span className="intake-label">Base resume <small>its layout is kept for every tailored resume</small></span>
@@ -72,11 +72,19 @@ function AddCandidateForm({ autoFocus = false, onCancel }: { autoFocus?: boolean
     <label><span>Recruiter notes <small>optional: what you learned from the candidate, one fact per line</small></span><textarea rows={3} value={notes} onChange={(event) => setNotes(event.target.value)} maxLength={50_000} placeholder={"- At Northstar Labs, ran onboarding calls for new accounts.\n- Uses Excel for weekly reporting."} /></label>
     <div className="onboarding-actions">
       <button className="btn-primary" type="submit" disabled={!name.trim() || busy}>{busy ? "Adding…" : "Add candidate"}</button>
-      {onCancel && <button className="btn-quiet" type="button" onClick={onCancel}>Cancel</button>}
+      <button className="btn-quiet" type="button" onClick={onCancel}>Cancel</button>
       {!resume && name.trim() && <small className="muted">You can add the resume later; tailoring starts once it's there.</small>}
     </div>
     {error && <p className="inline-error" role="alert">{error}</p>}
   </form>;
+}
+
+/** The form as a dialog. It is drawn on the page itself, so a menu or sidebar that closes doesn't take it along. */
+function AddCandidateDialog({ onClose }: { onClose: () => void }) {
+  const close = () => whenSaved(onClose);
+  return createPortal(<div className="search-overlay" role="presentation" onKeyDown={(event) => { if (event.key === "Escape") close(); }}>
+    <div className="company-dialog intake-dialog" role="dialog" aria-modal="true" aria-labelledby="intake-title"><h2 id="intake-title">Add a candidate</h2><AddCandidateForm onCancel={close} /></div>
+  </div>, document.body);
 }
 
 /**
@@ -93,8 +101,9 @@ function CandidatesHome({ state }: { state: CandidatesState }) {
   const [toast, setToast] = useState<string | null>(null);
   const listed = state.candidates.filter((candidate) => candidate.status !== "archived");
   const archived = state.candidates.filter((candidate) => candidate.status === "archived");
-  const open = (id: string) => void window.sensei.candidates.switchTo(id).then(reloadForCandidate, (caught) => setError(message(caught)));
+  const open = (id: string) => void openCandidate(id).catch((caught) => setError(message(caught)));
   const openJob = (id: string, jobId: string) => { leaveRequest(OPEN_JOB_REQUEST, jobId); open(id); };
+  const go = (next: typeof view) => whenSaved(() => setView(next));
   return <main className="candidates-home" aria-labelledby="candidates-title">
     <header className="candidates-top">
       <span className="candidates-brand">{EDITION.productName}</span>
@@ -102,10 +111,10 @@ function CandidatesHome({ state }: { state: CandidatesState }) {
     </header>
     {/* The recruiter's pages when no candidate is open (plan Q1); inside a candidate they are in the sidebar. */}
     <nav className="candidates-nav" aria-label="Recruiter">
-      <button aria-current={view === "candidates" ? "page" : undefined} onClick={() => setView("candidates")}>Candidates</button>
-      <button aria-current={view === "pipeline" ? "page" : undefined} onClick={() => setView("pipeline")}>Pipeline</button>
-      <button aria-current={view === "postings" ? "page" : undefined} onClick={() => setView("postings")}>Postings</button>
-      <button aria-current={view === "reports" ? "page" : undefined} onClick={() => setView("reports")}>Reports</button>
+      <button aria-current={view === "candidates" ? "page" : undefined} onClick={() => go("candidates")}>Candidates</button>
+      <button aria-current={view === "pipeline" ? "page" : undefined} onClick={() => go("pipeline")}>Pipeline</button>
+      <button aria-current={view === "postings" ? "page" : undefined} onClick={() => go("postings")}>Postings</button>
+      <button aria-current={view === "reports" ? "page" : undefined} onClick={() => go("reports")}>Reports</button>
     </nav>
     {view === "postings" && <section className="candidates-page"><PostingsView activeId={null} onToast={(text) => setToast(text)} />{toast && <p className="muted" role="status">{toast}</p>}</section>}
     {view === "reports" && <section className="candidates-page"><ReportsView initial={state} /></section>}
@@ -132,12 +141,11 @@ function CandidatesHome({ state }: { state: CandidatesState }) {
       </table>
       {archived.length > 0 && <ArchivedList candidates={archived} />}
     </AppPage>}
-    {adding && <div className="search-overlay" role="presentation" onKeyDown={(event) => { if (event.key === "Escape") setAdding(false); }}>
-      <div className="company-dialog intake-dialog" role="dialog" aria-modal="true" aria-labelledby="intake-home-title"><h2 id="intake-home-title">Add a candidate</h2><AddCandidateForm autoFocus onCancel={() => setAdding(false)} /></div>
-    </div>}
+    {adding && <AddCandidateDialog onClose={() => setAdding(false)} />}
     {privacy && <PrivacyDialog onClose={() => setPrivacy(false)} />}
     {settings && <RecruiterSettingsDialog onClose={() => setSettings(false)} />}
-    {approving && <ApprovalDialog candidate={approving} onClose={() => { setApproving(null); reloadForCandidate(); }} />}
+    {approving && <ApprovalDialog candidate={approving} onClose={() => { setApproving(null); void reloadCandidates(); }} />}
+    {createPortal(<ConfirmHost />, document.body)}
   </main>;
 }
 
@@ -146,7 +154,7 @@ const STATUS_LABEL: Record<CandidateEntry["status"], string> = { active: "Active
 
 function ArchivedList({ candidates }: { candidates: CandidateEntry[] }) {
   return <details className="candidate-archived"><summary>Archived ({candidates.length})</summary>
-    <ul>{candidates.map((candidate) => <li key={candidate.id}><span>{candidate.displayName}</span><button className="btn-link" onClick={() => void window.sensei.candidates.setStatus(candidate.id, "active").then(reloadForCandidate)}>Restore</button></li>)}</ul>
+    <ul>{candidates.map((candidate) => <li key={candidate.id}><span>{candidate.displayName}</span><button className="btn-link" onClick={() => void setCandidateStatus(candidate.id, "active")}>Restore</button></li>)}</ul>
   </details>;
 }
 
@@ -156,12 +164,13 @@ export function CandidateSwitcher({ state }: { state: CandidatesState }) {
   const others = state.candidates.filter((candidate) => candidate.id !== active.id && candidate.status !== "archived");
   const archived = state.candidates.filter((candidate) => candidate.status === "archived");
   const listed = state.candidates.filter((candidate) => candidate.status !== "archived");
-  const [mode, setMode] = useState<"menu" | "add" | "rename" | "delete">("menu");
+  const [mode, setMode] = useState<"menu" | "rename" | "delete">("menu");
+  const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [rename, setRename] = useState(active.displayName);
   const [error, setError] = useState<string | null>(null);
   const details = useRef<HTMLDetailsElement>(null);
-  const run = (task: Promise<unknown>) => task.then(reloadForCandidate, (caught) => setError(message(caught)));
+  const run = (task: Promise<unknown>) => task.catch((caught) => { if (details.current?.open) setError(message(caught)); else toast(message(caught)); });
   // ⌘/Ctrl + 1–9 opens the candidates in list order.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -169,50 +178,51 @@ export function CandidateSwitcher({ state }: { state: CandidatesState }) {
       const target = listed[Number(event.key) - 1];
       if (!target || target.id === active.id) return;
       event.preventDefault();
-      void run(window.sensei.candidates.switchTo(target.id));
+      void run(openCandidate(target.id));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [state, active.id]);
-  return <details className="candidate-switcher" ref={details} onToggle={() => { setMode("menu"); setError(null); }}>
+  return <>
+    {adding && <AddCandidateDialog onClose={() => setAdding(false)} />}
+    <details className="candidate-switcher" ref={details} onToggle={() => { setMode("menu"); setError(null); }}>
     <summary aria-label={`Candidate: ${active.displayName}. Switch candidate`}><small>Candidate</small><strong>{active.displayName}</strong></summary>
     <div className="jobs-more-menu candidate-menu menu" role="menu">
       {mode === "menu" && <>
         {others.map((candidate) => {
           const position = listed.findIndex((entry) => entry.id === candidate.id) + 1;
-          return <button key={candidate.id} role="menuitem" className="menu-item" onClick={() => void run(window.sensei.candidates.switchTo(candidate.id))}>
+          return <button key={candidate.id} role="menuitem" className="menu-item" onClick={() => void run(openCandidate(candidate.id))}>
             {candidate.displayName}<small>{STATUS_LABEL[candidate.status]}{state.waiting?.[candidate.id] ? ` · ${state.waiting[candidate.id]} waiting` : ""}{position <= 9 ? ` · ${SHORTCUT}${position}` : ""}</small>
           </button>;
         })}
         {others.length > 0 && <hr />}
-        <button role="menuitem" className="menu-item" onClick={() => void run(window.sensei.candidates.showAll())}>All candidates</button>
-        <button role="menuitem" className="menu-item" onClick={() => setMode("add")}>Add a candidate</button>
+        <button role="menuitem" className="menu-item" onClick={() => void run(showAllCandidates())}>All candidates</button>
+        <button role="menuitem" className="menu-item" onClick={() => { if (details.current) details.current.open = false; setAdding(true); }}>Add a candidate</button>
         <button role="menuitem" className="menu-item" onClick={() => setMode("rename")}>Rename {active.displayName}</button>
-        {(["paused", "placed"] as const).filter((status) => status !== active.status).map((status) => <button key={status} role="menuitem" className="menu-item" onClick={() => void window.sensei.candidates.setStatus(active.id, status).then(reloadForCandidate, (caught) => setError(message(caught)))}>Mark as {STATUS_LABEL[status].toLowerCase()}</button>)}
-        {active.status !== "active" && <button role="menuitem" className="menu-item" onClick={() => void run(window.sensei.candidates.setStatus(active.id, "active"))}>Mark as active</button>}
-        <button role="menuitem" className="menu-item" onClick={() => void askConfirm({ title: `Archive ${active.displayName}?`, body: "Their folder stays on this computer and you can restore them later.", confirmLabel: "Archive", risk: "none" }).then((yes) => { if (yes) void run(window.sensei.candidates.setStatus(active.id, "archived")); })}>Archive {active.displayName}</button>
+        {(["paused", "placed"] as const).filter((status) => status !== active.status).map((status) => <button key={status} role="menuitem" className="menu-item" onClick={() => void run(setCandidateStatus(active.id, status))}>Mark as {STATUS_LABEL[status].toLowerCase()}</button>)}
+        {active.status !== "active" && <button role="menuitem" className="menu-item" onClick={() => void run(setCandidateStatus(active.id, "active"))}>Mark as active</button>}
+        <button role="menuitem" className="menu-item" onClick={() => void askConfirm({ title: `Archive ${active.displayName}?`, body: "Their folder stays on this computer and you can restore them later.", confirmLabel: "Archive", risk: "none" }).then((yes) => { if (yes) void run(setCandidateStatus(active.id, "archived")); })}>Archive {active.displayName}</button>
         <button role="menuitem" className="menu-item" onClick={() => void window.sensei.candidates.exportCandidate(active.id).then((result) => setNotice(result ? `Saved ${result.files} files to ${result.path.split(/[\\/]/).pop()}` : null), (caught) => setError(message(caught)))}>Export {active.displayName} (.zip)</button>
         <button role="menuitem" className="menu-item is-danger" onClick={() => setMode("delete")}>Delete {active.displayName}…</button>
         {notice && <p className="muted" role="status">{notice}</p>}
         {archived.length > 0 && <ArchivedList candidates={archived} />}
       </>}
-      {mode === "add" && <div className="search-overlay" role="presentation" onKeyDown={(event) => { if (event.key === "Escape") setMode("menu"); }}>
-        <div className="company-dialog intake-dialog" role="dialog" aria-modal="true" aria-labelledby="intake-title"><h2 id="intake-title">Add a candidate</h2><AddCandidateForm autoFocus onCancel={() => setMode("menu")} /></div>
-      </div>}
       {mode === "delete" && <DeleteCandidateForm candidate={active} onCancel={() => setMode("menu")} />}
-      {mode === "rename" && <form className="candidate-add" onSubmit={(event) => { event.preventDefault(); void run(window.sensei.candidates.rename(active.id, rename)); }}>
+      {mode === "rename" && <form className="candidate-add" onSubmit={(event) => { event.preventDefault(); void run(renameCandidate(active.id, rename)); }}>
         <label><span>Name</span><input value={rename} onChange={(event) => setRename(event.target.value)} autoFocus maxLength={120} /></label>
         <div className="onboarding-actions"><button className="btn-primary" type="submit" disabled={!rename.trim()}>Save</button><button className="btn-quiet" type="button" onClick={() => setMode("menu")}>Cancel</button></div>
       </form>}
       {error && <p className="inline-error" role="alert">{error}</p>}
     </div>
-  </details>;
+    </details>
+  </>;
 }
 
 /** Recruiter plan R4: what the recruiter learned asking the candidate questions. Saved as a checked context file. */
 export function RecruiterNotes({ name, onSaved }: { name: string | null; onSaved: (path: string) => void }) {
   const [notes, setNotes] = useState<string | null>(null);
   const [saved, setSaved] = useState("");
+  useUnsavedEdits(notes !== null && notes !== saved, () => setNotes(saved));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { void window.sensei.candidates.notes().then((text) => { setNotes(text); setSaved(text); }, (caught) => setError(message(caught))); }, []);
@@ -283,16 +293,19 @@ function DeleteCandidateForm({ candidate, onCancel }: { candidate: CandidateEntr
   const [error, setError] = useState<string | null>(null);
   const [exported, setExported] = useState<string | null>(null);
   const [removed, setRemoved] = useState<string[] | null>(null);
+  // Answering the question about unsaved text closes the menu this form sits in; then nothing is left to show.
+  const shown = useRef(true);
+  useEffect(() => { shown.current = true; return () => { shown.current = false; }; }, []);
   async function remove(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError(null);
-    try { setRemoved((await window.sensei.candidates.deleteCandidate(candidate.id, typed)).removed); } catch (caught) { setError(message(caught)); } finally { setBusy(false); }
+    try { const lines = await deleteCandidate(candidate.id, typed); if (lines && !shown.current) void reloadCandidates(); else setRemoved(lines); } catch (caught) { setError(message(caught)); } finally { setBusy(false); }
   }
   if (removed) return <div className="candidate-add" role="status">
     <p><strong>{candidate.displayName} was deleted.</strong> Removed:</p>
     <ul>{removed.map((line) => <li key={line}>{line}</li>)}</ul>
-    <div className="onboarding-actions"><button className="btn-primary" onClick={reloadForCandidate}>Done</button></div>
+    <div className="onboarding-actions"><button className="btn-primary" onClick={() => void reloadCandidates()}>Done</button></div>
   </div>;
   return <form className="candidate-add" onSubmit={(event) => void remove(event)}>
     <p>This removes {candidate.displayName}'s folder (resume, career files, notes, jobs, and drafts), their Agy history, and their place on the list. It can't be undone.</p>

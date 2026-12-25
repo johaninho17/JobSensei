@@ -79,7 +79,7 @@ describe("one owner for remembered UI state", () => {
   it("Add jobs stays open across pages and restarts, and its text for the session", () => {
     const jobs = source("JobsHome.tsx");
     expect(jobs).toMatch(/const \[addOpen, setAddOpen\] = useUiState\("sensei-jobs-add-open", false, \{ saved: flag\(\) \}\)/);
-    expect(jobs).toMatch(/const \[input, setInput\] = useUiState\("jobs:add-input", ""\)/);
+    expect(jobs).toMatch(/const \[input, setInput\] = useTypedDraft\("jobs:add-input"\)/);
     expect(jobs).toMatch(/autoFocus=\{focus\}/);
   });
 

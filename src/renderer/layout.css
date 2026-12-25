@@ -903,6 +903,8 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 
 /* Candidate intake (recruiter plan R8) */
 .intake-dialog { width: min(600px, calc(100vw - 32px)); max-height: 100%; margin-top: 0; overflow: auto; }
+/* A question is asked over the dialog it is about, wherever that one is drawn (#717). */
+.search-overlay:has(> .confirm-dialog) { z-index: 1801; }
 .search-overlay:has(> .intake-dialog) { padding-block: 32px; grid-template-rows: minmax(0, 1fr); }
 .candidate-intake { display: grid; gap: var(--space-3); }
 .candidate-intake label small, .intake-label small { display: block; color: var(--muted); font-size: var(--fs-13); font-weight: 400; }
