@@ -137,6 +137,13 @@ describe("posting record: golden postings", () => {
     expect(read("1.5+ years of dispatch experience")).toBe("1.5+ years");
     expect(read("2-3.5 years of dispatch experience")).toBe("2-3.5 years");
     expect(read("5+ years of dispatch experience")).toBe("5+ years");
+    // Ranges in words, commas and halves (#707).
+    expect(read("3 to 5 years of dispatch experience")).toBe("3 to 5 years");
+    expect(read("Two to four years of dispatch experience")).toBe("Two to four years");
+    expect(read("1.5 to 2+ years of dispatch experience")).toBe("1.5 to 2+ years");
+    expect(read("1,5 years of dispatch experience")).toBe("1,5 years");
+    expect(read("2 1/2 years of dispatch experience")).toBe("2 1/2 years");
+    expect(read("At least 18 years of age")).toBeNull();
   });
 
   it("is deterministic and keyed to the posting text", () => {
