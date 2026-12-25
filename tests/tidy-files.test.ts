@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { applyWorkspaceTidy, jobFor, planTidy, planWorkspaceTidy, stageOf, undoWorkspaceTidy } from "../electron/tidy-files";
+import { applyWorkspaceTidy, canUndoWorkspaceTidy, jobFor, planTidy, planWorkspaceTidy, stageOf, undoWorkspaceTidy } from "../electron/tidy-files";
 import { matchJob } from "../electron/content-refresh";
 import { jobAtCompany, recordingFolder, recordingName } from "../src/shared/recordings";
 
@@ -130,5 +130,43 @@ describe("apply and undo on a workspace", () => {
     expect(JSON.parse(await readFile(join(root, ".sensei/debrief-reviews/northwind-recruiter.md.json"), "utf8"))).toEqual({ path: "debrief/northwind-recruiter.md", score: 3 });
     await undoWorkspaceTidy(root);
     expect(JSON.parse(await readFile(join(root, review), "utf8"))).toEqual({ path: "debrief/Northwind/Pat Lee Interview-recruiter.md", score: 3 });
+  });
+
+  it("offers Undo while it can be done whole, and never writes over what the user did since (#659)", async () => {
+    root = await mkdtemp(join(tmpdir(), "tidy-"));
+    const put = async (path: string, text: string) => { await mkdir(join(root, path, ".."), { recursive: true }); await writeFile(join(root, path), text); };
+    const old = "debrief/Northwind/Pat Lee Interview-recruiter.md";
+    await put("jobs/northwind-solutions-engineer/original_jd.md", "x");
+    await put(old, "transcript");
+    await put("context/structured/notes.md", `From ${old}`);
+    expect(await canUndoWorkspaceTidy(root)).toBe(false);
+    await applyWorkspaceTidy(root);
+    expect(await canUndoWorkspaceTidy(root)).toBe(true);
+    await put(old, "a new file with the old name");
+    expect(await canUndoWorkspaceTidy(root)).toBe(false);
+    await rm(join(root, old));
+    await put("context/structured/notes.md", "From debrief/northwind-recruiter.md. Added later.");
+    expect(await canUndoWorkspaceTidy(root)).toBe(true);
+    await undoWorkspaceTidy(root);
+    expect(await readFile(join(root, old), "utf8")).toBe("transcript");
+    expect(await readFile(join(root, "context/structured/notes.md"), "utf8")).toBe(`From ${old}. Added later.`);
+    expect(await canUndoWorkspaceTidy(root)).toBe(false);
+  });
+
+  it("an Undo does not replace a file put at the old name since", async () => {
+    root = await mkdtemp(join(tmpdir(), "tidy-"));
+    const old = join(root, "debrief/Northwind/Pat Lee Interview-recruiter.md");
+    await mkdir(join(root, "jobs/northwind-solutions-engineer"), { recursive: true });
+    await mkdir(join(old, ".."), { recursive: true });
+    await writeFile(old, "transcript");
+    await mkdir(join(root, ".sensei/debrief-reviews"), { recursive: true });
+    await writeFile(join(root, ".sensei/debrief-reviews/Northwind__Pat Lee Interview-recruiter.md.json"), JSON.stringify({ path: "debrief/Northwind/Pat Lee Interview-recruiter.md", score: 3 }));
+    await applyWorkspaceTidy(root);
+    await mkdir(join(old, ".."), { recursive: true });
+    await writeFile(old, "new");
+    await undoWorkspaceTidy(root);
+    expect(await readFile(old, "utf8")).toBe("new");
+    expect(await readFile(join(root, "debrief/northwind-recruiter.md"), "utf8")).toBe("transcript");
+    expect(await readdir(join(root, ".sensei/debrief-reviews"))).toEqual(["northwind-recruiter.md.json"]);
   });
 });
