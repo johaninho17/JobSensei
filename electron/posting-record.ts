@@ -13,7 +13,7 @@ import { POSTING_BOARDS, POSTING_EXPECTED_FIELDS, type PostingBlock, type Postin
 import { mistypedAmount, salaryInThousands, sharedThousands } from "../src/shared/pay";
 
 /** Bump when any parsing rule changes: saved records with an older version are rebuilt. */
-export const POSTING_PARSER_VERSION = 21;
+export const POSTING_PARSER_VERSION = 22;
 export const POSTING_RECORD_FILE = ".sensei/posting.json";
 
 type SectionKind = PostingSectionKind;
@@ -391,11 +391,17 @@ export function parseWorkSetup(text: string): PostingWorkSetup | null {
 }
 
 // ---- Smaller facts ---------------------------------------------------------------------------------------
-// "1.5+ years" is read whole, never as "5+ years" (#701).
-const YEARS = /(?<!\d|\d\.)(\d+(?:\.\d)?\s*(?:\+|[-–]\s*\d+(?:\.\d)?)?\s*(?:\+\s*)?years?)\b/i;
+// Read whole or not at all: "1.5+", "3 to 5" and "two to four" are never their last number (#701, #707).
+const YEAR_NUMBER = "(?:\\d+(?:[.,]\\d)?(?:\\s\\d/\\d)?|one|two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen)";
+// A word that ends a longer number ("twenty-five", "a hundred and five", "thirteen to fifteen") is not read at all: it
+// would show a number the posting doesn't ask for.
+const DASH = "\\u2010-\\u2015-";
+const LONGER_NUMBER = `\\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|dozen|half)[\\s${DASH}]+(?:(?:and|or|to|a)[\\s${DASH}]+)*`;
+const YEAR_COUNT = `(?<!\\d|\\d[.,/]|\\b\\d\\s\\d/|${LONGER_NUMBER})\\b(${YEAR_NUMBER}\\s*(?:(?:\\+\\s*)?(?:[${DASH}]\\s*(?:to\\s*[${DASH}]\\s*)?|(?:to|or)\\s+)${YEAR_NUMBER})?\\s*(?:\\+\\s*)?years?)`;
+const YEARS = new RegExp(`${YEAR_COUNT}\\b(?!\\s+(?:old|of age))`, "i");
+const YEARS_OF_EXPERIENCE = new RegExp(`${YEAR_COUNT}\\s+(?:of\\s+)?(?:professional\\s+|relevant\\s+)?experience`, "i");
 function experienceOf(required: string[], body: string): string | null {
-  const found = required.map((item) => YEARS.exec(item)?.[1]).find(Boolean)
-    ?? /(?<!\d|\d\.)(\d+(?:\.\d)?\s*(?:\+|[-–]\s*\d+(?:\.\d)?)?\s*years?)\s+(?:of\s+)?(?:professional\s+|relevant\s+)?experience/i.exec(body)?.[1];
+  const found = required.map((item) => YEARS.exec(item)?.[1]).find(Boolean) ?? YEARS_OF_EXPERIENCE.exec(body)?.[1];
   return found?.replace(/\s+/g, " ") ?? null;
 }
 

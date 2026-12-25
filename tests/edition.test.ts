@@ -81,6 +81,11 @@ describe("main process loads feature modules only on demand", () => {
     }
   });
 
+  it("lists every file of the interview folder, so the recruiter package holds none (#704)", async () => {
+    const files = (await readdir(join(repo, "electron", "interviews"))).map((file) => `interviews/${file.replace(/\.ts$/, "")}`);
+    expect(files.filter((name) => FEATURE_MODULES[name] !== "interviews")).toEqual([]);
+  });
+
   it("registers no interview, question, or content channels itself", () => {
     expect(main).not.toMatch(/ipcMain\.handle\("(?:interviews|questions|content):/);
   });
