@@ -62,7 +62,7 @@ export function computeOverview(jobs: JobFolderSummary[], deleted: JobFolderSumm
     active: liveApplicationCount(all),
     interviewingNow: all.filter((job) => effectiveStatus(job) === "interviewing" && !isArchived(job)).length,
     readyToSend: jobs.filter((job) => readyToSend(job) && !isArchived(job)).length,
-    stale: staleApplications(jobs.filter((job) => !isArchived(job)), now.getTime()).length,
+    stale: staleApplications(jobs, now.getTime()).length,
     months,
     byFit: bands.map(([label, match]) => { const group = applied.filter((job) => match(job.rating)); return { label, applied: group.length, interviewed: group.filter(reachedInterview).length }; }).filter((row) => row.applied > 0),
   };

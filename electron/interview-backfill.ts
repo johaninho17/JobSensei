@@ -60,7 +60,7 @@ export function mergeBackfill(current: JobTracker | null, entry: BackfillEntry, 
     outcome = { ...outcome, stageReached: furthestStage(interviews) };
     changes.push(`outcome stage → ${outcome.stageReached}`);
   }
-  const tracker = jobTrackerSchema.parse({ ...base, interviews, outcome, updatedAt: changes.length ? now.toISOString() : base.updatedAt });
+  const tracker = jobTrackerSchema.parse({ ...base, archivedAt: interviews.length > base.interviews.length ? null : base.archivedAt, interviews, outcome, updatedAt: changes.length ? now.toISOString() : base.updatedAt });
   return { tracker, changes };
 }
 

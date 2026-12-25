@@ -66,11 +66,16 @@ export function reachedInterview(job: { tracker: { status: TrackerStatus; histor
 
 export const STALE_DAYS = 30;
 
-/** Applied jobs (set or derived) whose applied date and last tracker change are both older than STALE_DAYS. */
-export function staleApplications<T extends TrackedJob & { tracker: (TrackedJob["tracker"] & { updatedAt?: string | null }) | null }>(jobs: T[], now = Date.now()): T[] {
-  const cutoff = now - STALE_DAYS * 86_400_000;
+type MaybeQuiet = TrackedJob & { interviewRoundCount?: number; tracker: (TrackedJob["tracker"] & Partial<Pick<JobTracker, "updatedAt" | "archivedAt" | "history" | "interviews">>) | null };
+/**
+ * Applications with no reply: Applied (set or derived), not archived, never in an interview process (none recorded,
+ * none prepared), and the applied date and last tracker change both older than `days`. The one rule for Overview's
+ * line, the Jobs filter, and archiving them (#650).
+ */
+export function staleApplications<T extends MaybeQuiet>(jobs: T[], now = Date.now(), days = STALE_DAYS): T[] {
+  const cutoff = now - days * 86_400_000;
   return jobs.filter((job) => {
-    if (effectiveStatus(job) !== "applied") return false;
+    if (effectiveStatus(job) !== "applied" || isArchived(job) || reachedInterview(job) || (job.interviewRoundCount ?? 0) > 0) return false;
     const appliedAt = effectiveAppliedAt(job);
     const lastTouch = Math.max(appliedAt ? Date.parse(appliedAt) : 0, job.tracker?.updatedAt ? Date.parse(job.tracker.updatedAt) : 0);
     return lastTouch > 0 && lastTouch < cutoff;
@@ -88,6 +93,6 @@ export function liveApplicationCount(jobs: Array<StatusInputs & { tracker: (Stat
 }
 
 /** Undo of a status move: the earlier status and applied date (#577). A date changed after the move is the user's, so it stays. */
-export function undoMove(before: TrackedJob, moved: Pick<JobTracker, "appliedAt">, current: Pick<JobTracker, "appliedAt"> = moved): JobTrackerUpdate {
-  return { status: effectiveStatus(before), ...(current.appliedAt === moved.appliedAt ? { appliedAt: effectiveAppliedAt(before) } : {}) };
+export function undoMove(before: TrackedJob & { tracker: (TrackedJob["tracker"] & { archivedAt?: string | null }) | null }, moved: Pick<JobTracker, "appliedAt">, current: Pick<JobTracker, "appliedAt"> = moved): JobTrackerUpdate {
+  return { status: effectiveStatus(before), ...(current.appliedAt === moved.appliedAt ? { appliedAt: effectiveAppliedAt(before) } : {}), ...(before.tracker?.archivedAt ? { archivedAt: before.tracker.archivedAt } : {}) };
 }

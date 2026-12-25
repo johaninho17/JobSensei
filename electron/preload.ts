@@ -174,6 +174,10 @@ const api: SenseiApi = {
   jobs: {
     list: () => ipcRenderer.invoke("jobs:list"),
     listDeleted: () => ipcRenderer.invoke("jobs:list-deleted"),
+    autoArchiveDays: () => ipcRenderer.invoke("jobs:auto-archive-days"),
+    setAutoArchiveDays: (days) => ipcRenderer.invoke("jobs:set-auto-archive-days", days),
+    archiveQuiet: (keep) => ipcRenderer.invoke("jobs:archive-quiet", keep),
+    undoArchive: (archived) => ipcRenderer.invoke("jobs:undo-archive", archived),
     forget: (jobId, deletedAt) => ipcRenderer.invoke("jobs:forget", jobId, deletedAt),
     listTree: () => ipcRenderer.invoke("jobs:list-tree"),
     listArtifacts: (jobId) => ipcRenderer.invoke("jobs:list-artifacts", jobId),
