@@ -25,9 +25,13 @@ function headingTitle(markdown: string): string | null {
   return heading && !/^(?:original\s+)?job\s+description$|evaluation/i.test(heading) ? heading : null;
 }
 
-/** A bare "Title:" label counts only among the first lines (#677): further down it can label anything. */
+/**
+ * A bare "Title:" label, for a posting that names its role nowhere else (#677): only among the first lines and with the
+ * value on the same line, since the label can also stand for something else ("Title: Exempt").
+ */
 function openingTitleLabel(markdown: string): string | null {
-  return labeledValue(markdown.split(/\r?\n/).filter((line) => line.trim()).slice(0, 10).join("\n"), ["Title"]);
+  const first = markdown.split(/\r?\n/).filter((line) => line.trim()).slice(0, 10);
+  return first.flatMap((line) => /^\s*(?:[-*+]\s+)?title\s*:\s*(\S.*)$/i.exec(line.replace(/\*\*/g, ""))?.[1]?.trim() ?? [])[0] ?? null;
 }
 
 /**
@@ -175,7 +179,7 @@ export function parseJobDescriptionMetadata(markdown: string, options: { heading
   const pasted = options.headingFallback && !/^#\s/m.test(markdown) ? pastedIdentity(markdown) : null;
   return {
     company: labeledValue(markdown, ["Company", "Employer"]) ?? pasted?.company ?? (options.headingFallback ? aboutHeadingCompany(markdown) : null),
-    title: labeledValue(markdown, ["Job Title", "Role", "Position"]) ?? (options.headingFallback ? headingTitle(markdown) ?? openingTitleLabel(markdown) ?? pasted?.title ?? null : null),
+    title: labeledValue(markdown, ["Job Title", "Role", "Position"]) ?? (options.headingFallback ? headingTitle(markdown) ?? pasted?.title ?? openingTitleLabel(markdown) : null),
     location: labeledLocation(markdown) ?? (options.headingFallback ? placeIn(locationHeadingLine(markdown) ?? "") : null)
       ?? (pasted ? openingBlock(openingLines(markdown)).location : null),
     jobId: labeledValue(markdown, ["Job ID", "Requisition ID"]),

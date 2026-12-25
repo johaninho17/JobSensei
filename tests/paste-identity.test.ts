@@ -56,6 +56,10 @@ describe("a paste's title and company", () => {
     const root = await mkdtemp(join(tmpdir(), "sensei-identity-"));
     const late = await stagePastedJobDescription(root, `Solutions Engineer\nNorthstar Labs${body}\n${"- A duty line.\n".repeat(12)}Title: Dr. Reyes`, "paste-ident4");
     expect(late.title).toBe("Solutions Engineer");
+    const other = await stagePastedJobDescription(root, `Front Desk Lead\nNorthstar Labs\nTulsa, OK\nTitle: Exempt${body}`, "paste-ident6");
+    expect(other.title).toBe("Front Desk Lead");
+    const empty = await stagePastedJobDescription(root, `Company: Northstar Labs\nTitle:\nLocation: Tulsa, OK${body}`, "paste-ident7");
+    expect(empty.title).toBeNull();
     const heading = await stagePastedJobDescription(root, `# Solutions Engineer\nCompany: Northstar Labs\nTitle: Reports to the VP${body}`, "paste-ident5");
     expect(heading.title).toBe("Solutions Engineer");
   });
