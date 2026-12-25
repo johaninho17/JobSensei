@@ -144,7 +144,7 @@ export function FirstSetup({ profile, readiness, hasJobs, signingIn, onSigningIn
       {read.missing === "education" && nothingToList(noEducation, setNoEducation)}
       {error("typed")}
     </div>}
-    <div className="first-setup-actions"><button className="btn-primary" disabled={busy}>{busy ? "Saving…" : read.missing ? "Save and continue" : "Looks right"}</button>{another}</div>
+    <div className="first-setup-actions"><button className="btn-primary" disabled={busy}>{busy ? "Saving…" : read.missing ? "Save and continue" : read.note ? "Use it anyway" : "Looks right"}</button>{another}</div>
   </form>;
 
   const laterButton = <button className="btn-link" onClick={later}>Do this later</button>;
