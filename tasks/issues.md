@@ -2,12 +2,6 @@
 
 Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; change the issue on GitHub and regenerate.
 
-## P0
-
-| # | Issue | Features | Blocked |
-|---|---|---|---|
-| #450 | Release 0.8.1 | FEAT-009 |  |
-
 ## P1
 
 | # | Issue | Features | Blocked |
@@ -22,7 +16,7 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #559 | Fewer Agy conversations without spending more quota | FEAT-006 |  |
 | #567 | Settings hold preferences only; the five early voice knobs are removed | FEAT-008 |  |
 | #572 | Agy's drafting rules contradict each other | FEAT-003 | yes |
-| #594 | No place to write how an interview went beside the interview | FEAT-002, FEAT-005 | yes |
+| #681 | Release 0.8.3 | FEAT-011 |  |
 
 ## P3
 
@@ -30,6 +24,6 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 |---|---|---|---|
 | #626 | Put an interview round in your calendar with a file, no sign-in | FEAT-005 |  |
 | #655 | Driven test runs sometimes fail to start on a busy computer | FEAT-009 |  |
-| #659 | Undo of Tidy files disappears after leaving Profile | FEAT-008 |  |
+| #677 | A pasted posting with a 'Title:' line is saved without its title | FEAT-003 |  |
 
-10 open, 0 of them for later.
+9 open, 0 of them for later.
