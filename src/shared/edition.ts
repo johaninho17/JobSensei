@@ -98,12 +98,12 @@ export const FEATURE_COMMANDS: Record<string, keyof Features> = {
 
 /** Compiled main-process modules that only a feature uses; the recruiter build leaves them out. */
 export const FEATURE_MODULES: Record<string, keyof Features> = {
-  "interview-ipc": "interviews",
-  "interviews": "interviews",
-  "interview-context": "interviews",
+  "interviews/interview-ipc": "interviews",
+  "interviews/interviews": "interviews",
+  "interviews/interview-context": "interviews",
   "calendar-event": "interviews",
-  "interview-check": "interviews",
-  "interview-backfill": "interviews",
+  "interviews/interview-check": "interviews",
+  "interviews/interview-backfill": "interviews",
   "question-ipc": "applicationQuestions",
   "question-agent": "applicationQuestions",
   "base-letter-ipc": "applicationQuestions",

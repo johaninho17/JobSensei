@@ -1,7 +1,7 @@
 // A round's prep notes and the job's company research as data (#113 part 2, ledger I22). Agy writes
 // `interviews/<round>/prep.json` and `interviews/company_research.json`; the app checks them and writes `prep.md` and
 // `company_research.md` from them, so the layout is the same every run. The interview pipeline skill and its
-// `references/research.md` own what goes in each field; `electron/interview-check.ts` owns the quality checks, which
+// `references/research.md` own what goes in each field; `electron/interviews/interview-check.ts` owns the quality checks, which
 // read the rendered Markdown like any other prep or research file.
 import { z } from "zod";
 import { FILLER } from "./field-edits";

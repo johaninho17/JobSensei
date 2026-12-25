@@ -1,16 +1,16 @@
-import { runModelFromEnv } from "../src/shared/agy-models";
-import { recordUsage } from "./agy-usage";
-import { denylistHits } from "../src/shared/denylist";
+import { runModelFromEnv } from "../../src/shared/agy-models";
+import { recordUsage } from "../agy-usage";
+import { denylistHits } from "../../src/shared/denylist";
 import { readFile, stat } from "node:fs/promises";
-import { DEBRIEF_JSON, PREP_JSON, RESEARCH_JSON, debriefAnalysisSchema } from "../src/shared/interview-docs";
-import { isRecordingPath } from "../src/shared/recordings";
-import { QUESTION_BANK_JSON } from "../src/shared/question-bank";
+import { DEBRIEF_JSON, PREP_JSON, RESEARCH_JSON, debriefAnalysisSchema } from "../../src/shared/interview-docs";
+import { isRecordingPath } from "../../src/shared/recordings";
+import { QUESTION_BANK_JSON } from "../../src/shared/question-bank";
 import { renderInterviewDoc, type RenderResult } from "./interview-render";
-import { withIdentityOverrides } from "./job-overrides";
+import { withIdentityOverrides } from "../job-overrides";
 import { basename, join, resolve } from "node:path";
-import { candidateProfileSchema, challengePracticeSchema, type EvidenceSnapshot } from "../src/shared/schemas";
-import { BANNED_PHRASES } from "./evidence-snapshot";
-import { parseMustHaves } from "./fit-scoring";
+import { candidateProfileSchema, challengePracticeSchema, type EvidenceSnapshot } from "../../src/shared/schemas";
+import { BANNED_PHRASES } from "../evidence-snapshot";
+import { parseMustHaves } from "../fit-scoring";
 import {
   EVIDENCE_ID_PATTERN,
   INTERVIEW_STAGES,
@@ -22,8 +22,8 @@ import {
   interviewEvidence,
   normalizeInterviewStage,
 } from "./interview-context";
-import { writeJsonAtomic, readTextFile } from "./persistence";
-import { assertInsideWorkspace, workspaceFile } from "./workspace";
+import { writeJsonAtomic, readTextFile } from "../persistence";
+import { assertInsideWorkspace, workspaceFile } from "../workspace";
 
 export interface InterviewCheckIssue {
   code: string;

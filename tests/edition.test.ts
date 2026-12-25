@@ -87,8 +87,8 @@ describe("main process loads feature modules only on demand", () => {
 
   it("no always-loaded module imports a feature-only one", async () => {
     const offModules = new Set(Object.keys(FEATURE_MODULES));
-    for (const file of await readdir(join(repo, "electron"))) {
-      const name = file.replace(/\.ts$/, "");
+    for (const file of await readdir(join(repo, "electron"), { recursive: true })) {
+      const name = file.replace(/\\/g, "/").replace(/\.ts$/, "");
       if (!file.endsWith(".ts") || offModules.has(name)) continue;
       const text = readFileSync(join(repo, "electron", file), "utf8");
       for (const off of offModules) expect(text, `${file} imports ${off}`).not.toMatch(new RegExp(`from "\\./${off}(?:\\.js)?"`));

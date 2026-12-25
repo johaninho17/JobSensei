@@ -7,8 +7,8 @@ import { join } from "node:path";
 import { MOCKS_DIR, mockFileBase, mockSessionSchema, renderMockMarkdown, type MockBrief, type MockSession } from "../src/shared/mock-interview";
 import { questionBankSchema, QUESTION_BANK_JSON } from "../src/shared/question-bank";
 import { researchSchema } from "../src/shared/interview-docs";
-import { INTERVIEW_STAGES, interviewContextData, normalizeInterviewStage, stageForRoundId } from "./interview-context";
-import { listInterviewRounds } from "./interviews";
+import { INTERVIEW_STAGES, interviewContextData, normalizeInterviewStage, stageForRoundId } from "./interviews/interview-context";
+import { listInterviewRounds } from "./interviews/interviews";
 import { readJson, writeJsonAtomic, writeTextAtomic } from "./persistence";
 import { assertInsideWorkspace, workspaceFile } from "./workspace";
 

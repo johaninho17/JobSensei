@@ -3,7 +3,7 @@
 import type { MockBrief } from "../src/shared/mock-interview";
 import { readCandidateProfile } from "./candidate-profile";
 import { getBetter } from "./get-better-read";
-import { INTERVIEW_STAGES } from "./interview-context";
+import { INTERVIEW_STAGES } from "./interviews/interview-context";
 
 /** The rounds a mock with no company can practice; `prepared` says whether there are asked questions to draw from. */
 export async function generalMockRounds(workspace: string): Promise<Array<{ id: string; label: string; prepared: boolean }>> {

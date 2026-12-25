@@ -1,14 +1,14 @@
 // One-time backfill of real interviews and outcomes into job trackers, from a plan file the user confirmed.
-// Usage: node dist-electron/electron/interview-backfill.js <plan.json> [--apply]
+// Usage: node dist-electron/electron/interviews/interview-backfill.js <plan.json> [--apply]
 // Without --apply it only prints what would change. It adds interviews and fills empty outcome fields; it never
 // removes an interview, never replaces a reason the user wrote, and never changes a status the user set.
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { z } from "zod";
-import { INTERVIEW_ROUNDS, interviewEventSchema, jobOutcomeSchema, jobTrackerSchema, OUTCOME_RESULTS, type InterviewEvent, type JobOutcome, type JobTracker, type TrackerStatus } from "../src/shared/schemas";
-import { readJobTracker } from "./tracker";
-import { writeJsonAtomic } from "./persistence";
-import { assertInsideWorkspace } from "./workspace";
+import { INTERVIEW_ROUNDS, interviewEventSchema, jobOutcomeSchema, jobTrackerSchema, OUTCOME_RESULTS, type InterviewEvent, type JobOutcome, type JobTracker, type TrackerStatus } from "../../src/shared/schemas";
+import { readJobTracker } from "../tracker";
+import { writeJsonAtomic } from "../persistence";
+import { assertInsideWorkspace } from "../workspace";
 
 const JOB_ID = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
 
@@ -92,7 +92,7 @@ if (require.main === module) {
   const [planPath] = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
   const apply = process.argv.includes("--apply");
   if (!planPath) {
-    process.stderr.write("Usage: node dist-electron/electron/interview-backfill.js <plan.json> [--apply]\n");
+    process.stderr.write("Usage: node dist-electron/electron/interviews/interview-backfill.js <plan.json> [--apply]\n");
     process.exitCode = 1;
   } else {
     const workspace = resolve(process.env.SENSEI_WORKSPACE ?? "data");

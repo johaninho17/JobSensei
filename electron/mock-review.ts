@@ -10,7 +10,7 @@ import { checkEvidence, declineKey, MOCK_REVIEW_JSON_SCHEMA, mockReviewReplySche
 import { coachingForAgy } from "../src/shared/get-better";
 import { questionBankSchema, QUESTION_BANK_JSON } from "../src/shared/question-bank";
 import { queueAnswer, recordFiles } from "./answer-filing";
-import { interviewContextData, normalizeInterviewStage, parseStoryBank, stageForRoundId, STORY_BANK_PATH } from "./interview-context";
+import { interviewContextData, normalizeInterviewStage, parseStoryBank, stageForRoundId, STORY_BANK_PATH } from "./interviews/interview-context";
 import type { AgyRunner } from "./question-agent";
 import { whenNoDraftRuns } from "./run-status";
 import { readJson, readTextFile, writeJsonAtomic } from "./persistence";

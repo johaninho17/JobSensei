@@ -851,7 +851,7 @@ ipcMain.handle("terminal:stop", async () => terminal.stop());
 
 // Feature-only IPC lives in its own modules, loaded only when this edition has the feature (src/shared/edition.ts);
 // the recruiter build leaves those modules out of the app entirely.
-let interviewIpc: typeof import("./interview-ipc.js") | null = null;
+let interviewIpc: typeof import("./interviews/interview-ipc.js") | null = null;
 const featureContext: FeatureContext = {
   requireWorkspace,
   mainWindow: () => mainWindow,
@@ -863,7 +863,7 @@ const featureContext: FeatureContext = {
 };
 function featureWindows(): BrowserWindow[] { return interviewIpc?.interviewWindows() ?? []; }
 async function registerFeatureIpc(): Promise<void> {
-  if (features.interviews) { const module = await import("./interview-ipc.js"); module.registerInterviewIpc(featureContext); interviewIpc = module; }
+  if (features.interviews) { const module = await import("./interviews/interview-ipc.js"); module.registerInterviewIpc(featureContext); interviewIpc = module; }
   if (features.applicationQuestions) (await import("./question-ipc.js")).registerQuestionIpc(featureContext);
   // A base letter for a candidate who has none (#469): the regular app only, as the Recruiter Edition writes no letters.
   if (features.applicationQuestions) (await import("./base-letter-ipc.js")).registerBaseLetterIpc(featureContext);
