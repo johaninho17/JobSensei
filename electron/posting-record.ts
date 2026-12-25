@@ -13,7 +13,7 @@ import { POSTING_BOARDS, POSTING_EXPECTED_FIELDS, type PostingBlock, type Postin
 import { mistypedAmount, salaryInThousands, sharedThousands } from "../src/shared/pay";
 
 /** Bump when any parsing rule changes: saved records with an older version are rebuilt. */
-export const POSTING_PARSER_VERSION = 20;
+export const POSTING_PARSER_VERSION = 21;
 export const POSTING_RECORD_FILE = ".sensei/posting.json";
 
 type SectionKind = PostingSectionKind;
@@ -391,10 +391,11 @@ export function parseWorkSetup(text: string): PostingWorkSetup | null {
 }
 
 // ---- Smaller facts ---------------------------------------------------------------------------------------
-const YEARS = /\b(\d+\s*(?:\+|[-–]\s*\d+)?\s*(?:\+\s*)?years?)\b/i;
+// "1.5+ years" is read whole, never as "5+ years" (#701).
+const YEARS = /(?<!\d|\d\.)(\d+(?:\.\d)?\s*(?:\+|[-–]\s*\d+(?:\.\d)?)?\s*(?:\+\s*)?years?)\b/i;
 function experienceOf(required: string[], body: string): string | null {
   const found = required.map((item) => YEARS.exec(item)?.[1]).find(Boolean)
-    ?? /\b(\d+\s*(?:\+|[-–]\s*\d+)?\s*years?)\s+(?:of\s+)?(?:professional\s+|relevant\s+)?experience/i.exec(body)?.[1];
+    ?? /(?<!\d|\d\.)(\d+(?:\.\d)?\s*(?:\+|[-–]\s*\d+(?:\.\d)?)?\s*years?)\s+(?:of\s+)?(?:professional\s+|relevant\s+)?experience/i.exec(body)?.[1];
   return found?.replace(/\s+/g, " ") ?? null;
 }
 
