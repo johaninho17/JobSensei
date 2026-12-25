@@ -46,6 +46,24 @@ describe("a paste's title and company", () => {
     expect(meta.unsure).toEqual(["location"]);
   });
 
+  it.each(["Title", "**Title**", "Job title", "Role", "Position"])("reads the title from a %s: line under the company (#677)", async (label) => {
+    const root = await mkdtemp(join(tmpdir(), "sensei-identity-"));
+    const meta = await stagePastedJobDescription(root, `Company: Northstar Labs\n${label}: Solutions Engineer\nLocation: Austin, TX${body}`, "paste-ident3");
+    expect(meta).toMatchObject({ title: "Solutions Engineer", company: "Northstar Labs", location: "Austin, TX" });
+  });
+
+  it("a Title: line further down, or under a heading, never replaces the title", async () => {
+    const root = await mkdtemp(join(tmpdir(), "sensei-identity-"));
+    const late = await stagePastedJobDescription(root, `Solutions Engineer\nNorthstar Labs${body}\n${"- A duty line.\n".repeat(12)}Title: Dr. Reyes`, "paste-ident4");
+    expect(late.title).toBe("Solutions Engineer");
+    const other = await stagePastedJobDescription(root, `Front Desk Lead\nNorthstar Labs\nTulsa, OK\nTitle: Exempt${body}`, "paste-ident6");
+    expect(other.title).toBe("Front Desk Lead");
+    const empty = await stagePastedJobDescription(root, `Company: Northstar Labs\nTitle:\nLocation: Tulsa, OK${body}`, "paste-ident7");
+    expect(empty.title).toBeNull();
+    const heading = await stagePastedJobDescription(root, `# Solutions Engineer\nCompany: Northstar Labs\nTitle: Reports to the VP${body}`, "paste-ident5");
+    expect(heading.title).toBe("Solutions Engineer");
+  });
+
   it("leaves a title that is the company empty and says so", async () => {
     const root = await mkdtemp(join(tmpdir(), "sensei-identity-"));
     const meta = await stagePastedJobDescription(root, `Job Title: Northstar Labs\nCompany: Northstar Labs${body}`, "paste-ident2");
