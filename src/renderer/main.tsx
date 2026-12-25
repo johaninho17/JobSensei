@@ -10,6 +10,9 @@ import "./styles.css";
 import "./layout.css";
 import "./frame.css";
 import "./parts.css";
+import "./jobs.css";
+import "./job.css";
+import "./record.css";
 
 // The page title is the window title: name the edition so the user always knows which build this is.
 document.title = EDITION.productName;

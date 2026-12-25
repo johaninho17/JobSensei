@@ -50,7 +50,7 @@ describe("Interviews home", () => {
     expect(notice).toContain('<Problem>{problem}</Problem>');
   });
   it("each recorded interview has a note, and a short recording says what length is read (#594)", () => {
-    const page = readFileSync("src/renderer/JobWorkspace.tsx", "utf8");
+    const page = readFileSync("src/renderer/JobDebrief.tsx", "utf8");
     expect(page).toMatch(/<InterviewNote round=.*latest\.current\.map/);
     // Add, Remove and the note all start from the last change, so a click that also saves a note loses neither.
     expect(page).not.toMatch(/interviews: interviews\.filter/);
