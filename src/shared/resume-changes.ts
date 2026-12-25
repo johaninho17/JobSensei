@@ -7,6 +7,8 @@ export type BulletChange =
   | { state: "reworded"; text: string; before: string; words: WordPart[] }
   | { state: "added"; text: string }
   | { state: "removed"; text: string };
+/** One section to compare. `exact` lines (contact, job headings, education) come first, and any difference in them counts. */
+export type ComparedSection = { name: string; exact?: string[]; lines: string[] };
 export type ResumeSection = { name: string; changes: BulletChange[] };
 export type ResumeChanges = { sections: ResumeSection[]; changed: number };
 
@@ -58,12 +60,12 @@ export function wordDiff(before: string, after: string): WordPart[] {
  * alike unpaired base bullet (reworded) or is added; base bullets left unpaired were removed. Tailored order is kept,
  * and a removed bullet shows where it stood in the base.
  */
-export function compareBullets(base: string[], tailored: string[]): BulletChange[] {
+export function compareBullets(base: string[], tailored: string[], same: (value: string) => string = key): BulletChange[] {
   const used = new Set<number>();
   const pairs = new Map<number, number>();
   tailored.forEach((line, index) => {
-    const same = base.findIndex((candidate, at) => !used.has(at) && key(candidate) === key(line));
-    if (same >= 0) { used.add(same); pairs.set(index, same); }
+    const match = base.findIndex((candidate, at) => !used.has(at) && same(candidate) === same(line));
+    if (match >= 0) { used.add(match); pairs.set(index, match); }
   });
   tailored.forEach((line, index) => {
     if (pairs.has(index)) return;
@@ -81,7 +83,7 @@ export function compareBullets(base: string[], tailored: string[]): BulletChange
     const text = plain(line);
     if (at === undefined) return { state: "added", text, order: index };
     const before = plain(base[at]!);
-    return key(before) === key(line) ? { state: "unchanged", text, order: index } : { state: "reworded", text, before, words: wordDiff(before, line), order: index };
+    return same(before) === same(line) ? { state: "unchanged", text, order: index } : { state: "reworded", text, before, words: wordDiff(before, line), order: index };
   });
   // A removed bullet sits after the tailored bullet that took the base bullet before it.
   base.forEach((line, at) => {
@@ -92,7 +94,7 @@ export function compareBullets(base: string[], tailored: string[]): BulletChange
   return out.sort((left, right) => left.order - right.order).map(({ order: _order, ...change }) => change as BulletChange);
 }
 
-export function compareResume(base: Array<{ name: string; lines: string[] }>, tailored: Array<{ name: string; lines: string[] }>): ResumeChanges {
+export function compareResume(base: ComparedSection[], tailored: ComparedSection[]): ResumeChanges {
   const sections: ResumeSection[] = [];
   const used = new Set<number>();
   for (const [index, section] of tailored.entries()) {
@@ -100,8 +102,8 @@ export function compareResume(base: Array<{ name: string; lines: string[] }>, ta
     let at = base[index] && key(base[index]!.name) === key(section.name) && !used.has(index) ? index : base.findIndex((candidate, position) => !used.has(position) && key(candidate.name) === key(section.name));
     if (at < 0 && base[index] && !used.has(index)) at = index;
     if (at >= 0) used.add(at);
-    sections.push({ name: section.name, changes: compareBullets(at >= 0 ? base[at]!.lines : [], section.lines) });
+    sections.push({ name: section.name, changes: [...compareBullets(at >= 0 ? base[at]!.exact ?? [] : [], section.exact ?? [], plain), ...compareBullets(at >= 0 ? base[at]!.lines : [], section.lines)] });
   }
-  base.forEach((section, at) => { if (!used.has(at)) sections.push({ name: section.name, changes: section.lines.map((text) => ({ state: "removed", text: plain(text) })) }); });
+  base.forEach((section, at) => { if (!used.has(at)) sections.push({ name: section.name, changes: [...section.exact ?? [], ...section.lines].map((text) => ({ state: "removed", text: plain(text) })) }); });
   return { sections, changed: sections.reduce((total, section) => total + section.changes.filter((change) => change.state !== "unchanged").length, 0) };
 }

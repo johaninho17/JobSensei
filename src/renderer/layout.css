@@ -963,6 +963,7 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 .review-resume-head { display: flex; justify-content: space-between; align-items: center; }
 .review-section li { margin: var(--space-1) 0; }
 .review-section li.is-changed > span { background: var(--leaf-tint); border-radius: var(--radius-s); padding: 0 var(--space-1); }
+.review-how { display: block; margin-top: 2px; font-size: var(--fs-13); color: var(--muted); }
 .review-section details { margin-top: 2px; font-size: var(--fs-13); color: var(--muted); }
 .review-section details small { font-weight: 600; margin-right: var(--space-1); }
 .form-answers ul { list-style: none; padding: 0 !important; display: grid; gap: var(--space-1); }

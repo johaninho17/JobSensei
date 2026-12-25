@@ -5,6 +5,7 @@ import mammoth from "mammoth";
 import type { FilePreview, FileTreeNode, MarkdownSaveInput } from "../src/shared/schemas";
 import { filePreviewSchema, markdownSaveInputSchema } from "../src/shared/schemas";
 import { writeTextAtomic } from "./persistence";
+import { recordUserSave } from "./user-edits";
 import { assertInsideWorkspace, logicalPath, workspaceFile } from "./workspace";
 
 /** Loaded only when needed: pipeline commands import this module in plain-runtime mode, where "electron" is unavailable. */
@@ -137,6 +138,8 @@ export async function saveMarkdownFile(workspacePath: string, input: MarkdownSav
     throw new Error("This file changed on disk. Reload it before saving so external edits are not overwritten.");
   }
 
+  // Without the record the check only says to look closer; that never stops the save itself.
+  await recordUserSave(workspaceRoot, safeRelativePath, currentContent, parsed.content).catch(() => undefined);
   await writeTextAtomic(actualPath, parsed.content);
   return previewFile(workspaceRoot, safeRelativePath);
 }
