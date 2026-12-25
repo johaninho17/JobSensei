@@ -3,6 +3,7 @@
 // ledger U62), so it lives in its own file and never pulls the rest of the Agy page into the Recruiter Edition.
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "./app-shared";
+import { useUnsavedEdits } from "./unsaved";
 import { CONNECTED, DEFAULT_AGY_BEHAVIOR, FRAMING_FLOOR, FRAMING_LABELS, FRAMING_STOPS, type FramingStop, agyBehaviorSchema, bandFor, effectiveBehavior, settingScore, type AgyBehavior, type BehaviorSetting } from "../shared/agy-behavior";
 import { FIT_STRICTNESS, FIT_STRICTNESS_LABELS, strictnessCredit, type FitStrictness } from "../shared/fit-credit";
 
@@ -29,6 +30,7 @@ export function AgyBehaviorSettings({ saved, onSave }: { saved: AgyBehavior; onS
   const parsedDraft = agyBehaviorSchema.safeParse(draft);
   const valid = parsedDraft.success;
   const changed = JSON.stringify(draft) !== JSON.stringify(saved);
+  useUnsavedEdits(changed, () => setDraft(saved));
   const weightTotal = Object.values(draft.fit.weights).reduce((sum, value) => sum + value, 0);
   const setWeight = (key: keyof AgyBehavior["fit"]["weights"], value: number) => { setDraft((current) => ({ ...current, fit: { ...current.fit, weights: { ...current.fit.weights, [key]: Math.round(value) } } })); setState("idle"); };
   const setFit = (key: keyof AgyBehavior["fit"], value: number) => { setDraft((current) => ({ ...current, fit: { ...current.fit, [key]: value } })); setState("idle"); };

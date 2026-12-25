@@ -6,6 +6,7 @@ import type { LibraryEntry, LibraryPosting } from "../shared/candidate-match";
 import { newQueueItem } from "../shared/job-queue";
 import { WhoIsThisFor } from "./Candidates";
 import { AppPage } from "./Templates";
+import { useUnsavedEdits } from "./unsaved";
 
 const message = (caught: unknown) => (caught instanceof Error ? caught.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") : "Something went wrong.");
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
@@ -19,6 +20,7 @@ type Asking = { posting: LibraryPosting; remaining: number; resolve: (ids: strin
 export function PostingsView({ activeId, onActive, onToast }: { activeId: string | null; onActive?: (sent: { pasteId: string; label: string | null; jobId: string | null }, url: string | null) => Promise<void>; onToast: (text: string) => void }) {
   const [entries, setEntries] = useState<LibraryEntry[] | null>(null);
   const [input, setInput] = useState("");
+  useUnsavedEdits(Boolean(input.trim()), () => setInput(""));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState<Asking | null>(null);

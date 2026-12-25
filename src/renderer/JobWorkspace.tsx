@@ -2,7 +2,7 @@ import { jobLabel } from "../shared/job-company";
 import { resumeFile } from "../shared/call-sheet";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatElapsed } from "../shared/duration";
-import { leaveEdits, whenSaved } from "./unsaved";
+import { leaveEdits, useUnsavedEdits, whenSaved } from "./unsaved";
 import { CompanyMark, DetailColumns, Panel, PropertyList } from "./Templates";
 import { jobSettingsScore, settingsScoreLabel } from "../shared/agy-behavior";
 import { DEFAULT_PDF_TEXT_SIZE, INTERVIEW_ROUNDS, OUTCOME_RESULTS, TRACKER_STATUSES, type InterviewEvent, type InterviewRoundKind, type JobOutcome, type JobTrackerUpdate, type TrackerStatus, type ApplicationStatus, type ApplicationValidationReport, type FilePreview, type FileTreeNode, type InterviewOverview, type JobFolderSummary, type PdfTextSize, type QuestionsState, type FramingLine, type ApplicationQuestion, type QuestionAnswer } from "../shared/schemas";
@@ -815,6 +815,7 @@ function EditJobDetails({ job, onClose, onSaved }: { job: JobFolderSummary; onCl
       setForm(initial);
     }).catch((caught) => setProblem(messageOf(caught, "The details could not be read.")));
   }, [job.id]);
+  useUnsavedEdits(Boolean(form && start) && JSON.stringify(form) !== JSON.stringify(start?.form), onClose);
   if (!form) return problem ? <p className="inline-error" role="alert">{problem}</p> : null;
   const set = (key: keyof NonNullable<typeof form>) => (event: { target: { value: string } }) => setForm({ ...form, [key]: event.target.value });
   // Pay is typed as digits and shown formatted ("$120,000"), in the form's currency.

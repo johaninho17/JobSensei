@@ -30,6 +30,7 @@ import { draftRunning, latestRun, stopRunningDraft } from "./run-status";
 import { readStagedPosting, saveStagedJob, setPageRenderer, setStagedCompany, setStagedFacts, stagePastedJobDescription, stageLinkJobDescription, stageSavedJob } from "./jd-fetch";
 import { renderPage } from "./page-render";
 import { readJobQueue, saveJobQueue } from "./job-queue";
+import { guardCandidatePages } from "./candidate-pages";
 import { RunWatcher } from "./run-watcher";
 import { createAgyHomeCache, prepareAgyHome, pruneHeadlessConversations, writeSenseiLauncher } from "./agy-home";
 import { reachedInterview } from "../src/shared/tracker";
@@ -90,6 +91,8 @@ if (process.argv.includes("--dev") && !process.env.VITE_DEV_SERVER_URL) {
 let mainWindow: BrowserWindow | undefined;
 let workspacePath: string;
 let settingsStore: SettingsStore;
+// Before any handler is registered, so every call from a page goes through it. The regular app has one workspace and no guard.
+const candidatePages = features.candidates ? guardCandidatePages(ipcMain, { openFolder: () => workspacePath, busyReason: () => candidateBusyReason() }) : null;
 let workspaceWatcher: FSWatcher | undefined;
 let workspaceWatchTimer: ReturnType<typeof setTimeout> | undefined;
 const workspaceChangedPaths = new Set<string>();
@@ -874,8 +877,9 @@ async function registerFeatureIpc(): Promise<void> {
   if (features.mockInterview) (await import("./mock-interview-ipc.js")).registerMockInterviewIpc(featureContext);
   if (features.candidates) (await import("./candidate-ipc.js")).registerCandidateIpc({
     root: () => { if (!recruiterRoot) throw new Error("The recruiter folder isn't open."); return recruiterRoot; },
-    busyReason: candidateBusyReason,
-    openCandidate: async (_id, folder) => { await closeCandidateFolder(); await openCandidateFolder(folder); },
+    openFolder: () => workspacePath,
+    change: (work) => { if (!candidatePages) throw new Error("The recruiter folder isn't open."); return candidatePages.change(work); },
+    openCandidate: async (folder) => { await closeCandidateFolder(); await openCandidateFolder(folder); },
     closeCandidate: closeCandidateFolder,
     userDataPath: () => app.getPath("userData"),
     chooseSavePath: async (defaultName) => {
@@ -927,6 +931,10 @@ async function closeCandidateFolder(): Promise<void> {
   await terminal.stopAndWait();
   workspaceWatcher?.close();
   workspaceWatcher = undefined;
+  // What was seen for this candidate is never sent to the next one's window.
+  if (workspaceWatchTimer) clearTimeout(workspaceWatchTimer);
+  workspaceChangedPaths.clear();
+  runWatcher.reset();
   workspacePath = undefined as unknown as string;
   agyHomeName = undefined;
   invalidateSearchIndex();

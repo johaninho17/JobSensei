@@ -44,6 +44,7 @@ import { FirstSetup } from "./FirstSetup";
 import { setupShell } from "../shared/first-setup";
 import { DocumentView } from "./Documents";
 import { DocInline, JobWorkspaceDashboard } from "./JobWorkspace";
+import { moveToCandidate, openCandidate, showAllCandidates } from "./switch-candidate";
 import { leaveBoxOnClose, leaveEdits, whenSaved } from "./unsaved";
 import { INTERVIEWS_VIEW_KEY, InterviewsHome } from "./InterviewsHome";
 import { leaveRequest, OPEN_JOB_REQUEST, readSaved, takeRequest, useScrollMemory, writeSaved, writeSession } from "./ui-state";
@@ -371,8 +372,11 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
           const next = await window.sensei.candidates.nextQueued().catch(() => null);
           if (next) {
             await saveQueue(queue);
-            notify("Moving to the next candidate", `${next.name}: ${plural(next.waiting, "job")} waiting`);
-            try { await window.sensei.candidates.switchTo(next.id); window.location.reload(); return; } catch { /* stays on this candidate */ }
+            const waiting = `${next.name}: ${plural(next.waiting, "job")} waiting`;
+            // With unsaved text on screen it stays here; the recruiter opens the next candidate when ready.
+            if (await moveToCandidate(next.id).catch(() => false)) { notify("Moving to the next candidate", waiting); return; }
+            notify("Open the next candidate when you're ready", waiting);
+            return;
           }
         }
         notify("Job queue finished", `${queue.items.filter((item) => item.status === "done").length} drafted, ${queue.items.filter((item) => item.status === "needs_attention").length} need attention`);
@@ -1362,7 +1366,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
         {/* Recruiter Edition (plan Q1): the recruiter's own pages, then the open candidate's workspace. */}
         <h2 className="side-group-title">Recruiter</h2>
         <ul className="side-nav">
-          <li><button onClick={() => void window.sensei.candidates.showAll().then(() => window.location.reload())}><NavIcon name="people" /><span className="side-label">Candidates</span><span className="side-count">{candidates.candidates.filter((candidate) => candidate.status !== "archived").length}</span></button></li>
+          <li><button onClick={() => void showAllCandidates().catch((caught) => setError(messageOf(caught, "Couldn't close this candidate.")))}><NavIcon name="people" /><span className="side-label">Candidates</span><span className="side-count">{candidates.candidates.filter((candidate) => candidate.status !== "archived").length}</span></button></li>
           <li><button aria-current={activePage === "pipeline-home" ? "page" : undefined} onClick={() => showPage("pipeline-home")}><NavIcon name="pipeline" /><span className="side-label">Pipeline</span></button></li>
           <li><button aria-current={activePage === "postings-home" ? "page" : undefined} onClick={() => showPage("postings-home")}><NavIcon name="jobs" /><span className="side-label">Postings</span></button></li>
           <li><button aria-current={activePage === "reports-home" ? "page" : undefined} onClick={() => showPage("reports-home")}><NavIcon name="reports" /><span className="side-label">Reports</span></button></li>
@@ -1441,10 +1445,10 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
             if (candidateId === candidates?.activeId) { openJob(jobId); return; }
             // Another candidate's job: open that candidate (the window reloads), then the job.
             leaveRequest(OPEN_JOB_REQUEST, jobId);
-            void window.sensei.candidates.switchTo(candidateId).then(() => window.location.reload(), (caught) => setError(messageOf(caught, "Couldn't open that candidate.")));
+            void openCandidate(candidateId).catch((caught) => setError(messageOf(caught, "Couldn't open that candidate.")));
           }} onOpenCandidate={(candidateId) => {
             if (candidateId === candidates?.activeId) { showPage("jobs-home"); return; }
-            void window.sensei.candidates.switchTo(candidateId).then(() => window.location.reload(), (caught) => setError(messageOf(caught, "Couldn't open that candidate.")));
+            void openCandidate(candidateId).catch((caught) => setError(messageOf(caught, "Couldn't open that candidate.")));
           }} />
           : FEATURES.overview && currentLocation.kind === "overview-home" ? <OverviewView jobs={jobs} onArchiveQuiet={archiveDays === null ? () => void startAutoArchive() : null} deleted={deletedJobs} onForget={(application) => void forgetApplication(application)} onOpenJobs={showJobsHome} onOpenList={showJobsList} onOpenInterviews={() => showPage("interviews-home")} />
           : currentLocation.kind === "docs-home" ? <DocsView />
@@ -1466,7 +1470,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
             files={contextSourcesBlock}
             resumes={contextResumesBlock}
             notes={recruiterNotesBlock}
-            settings={<CandidateSettingsTab profile={candidateProfile} onSaved={(next) => { setCandidateProfile(next); void loadReadiness(); }} />}
+            settings={<CandidateSettingsTab key={candidateProfile ? "read" : "reading"} profile={candidateProfile} onSaved={(next) => { setCandidateProfile(next); void loadReadiness(); }} />}
           />
           : currentLocation.kind === "context-home" || currentLocation.kind === "setup-home" ? <ContextHome key={`${currentLocation.kind}:${profileVisit}`}
             setup={setupHomeBlock}
