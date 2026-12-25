@@ -101,7 +101,9 @@ export function withoutJob(queue: JobQueue, jobId: string): JobQueue {
 export function withJobBack(queue: JobQueue, item: JobQueueItem, before: JobQueue): JobQueue {
   if (queueItemFor(queue, item.jobId)) return queue;
   const behind = new Set(before.items.slice(before.items.indexOf(item) + 1).map((candidate) => candidate.id));
-  const at = queue.items.findIndex((candidate) => behind.has(candidate.id));
+  const next = queue.items.findIndex((candidate) => behind.has(candidate.id));
+  // None of them left: before the first that joined later, so two moves undone in any order keep the line's order.
+  const at = next >= 0 ? next : queue.items.findIndex((candidate) => candidate.status === "queued" && candidate.addedAt > item.addedAt);
   return { ...queue, items: at < 0 ? [...queue.items, item] : [...queue.items.slice(0, at), item, ...queue.items.slice(at)] };
 }
 

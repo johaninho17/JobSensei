@@ -266,6 +266,9 @@ describe("a waiting job marked applied leaves the line (#678)", () => {
     expect(withJobBack(without, second!, before).items).toEqual([first, second, third]);
     // The ones behind it are done meanwhile: it goes last. Drafted by hand meanwhile: it isn't added twice.
     expect(withJobBack({ autoRun: true, items: [first!] }, second!, before).items).toEqual([first, second]);
+    // Two jobs moved and undone oldest first keep their order.
+    const later = { ...third!, addedAt: "2026-12-01T11:00:00.000Z" };
+    expect(withJobBack({ autoRun: true, items: [later] }, first!, { autoRun: true, items: [first!] }).items).toEqual([first, later]);
     const again = { autoRun: true, items: [item("paste-dddd", "brightway-lead")] };
     expect(withJobBack(again, second!, before)).toBe(again);
   });
