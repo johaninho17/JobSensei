@@ -115,4 +115,20 @@ describe("apply and undo on a workspace", () => {
     expect((await readdir(root)).includes("run.paste-rerun.json")).toBe(true);
     expect(await readFile(join(root, "context/structured/interview-stories.md"), "utf8")).toContain("debrief/Northwind/Pat Lee Interview-recruiter.md");
   });
+
+  it("leaves Mock Interview's own folder alone, and a renamed recording keeps its review (#656)", async () => {
+    root = await mkdtemp(join(tmpdir(), "tidy-"));
+    const put = async (path: string, text = "x") => { await mkdir(join(root, path, ".."), { recursive: true }); await writeFile(join(root, path), text); };
+    await put("jobs/northwind-solutions-engineer/original_jd.md");
+    const mocks = ["declined.json", "mock-northwind-recruiter-2026-12-03.json", "mock-northwind-recruiter-2026-12-03.md", "mock-northwind-recruiter-2026-12-03-review.json"];
+    for (const name of mocks) await put(`debrief/mocks/${name}`);
+    await put("debrief/Northwind/Pat Lee Interview-recruiter.md", "transcript");
+    const review = ".sensei/debrief-reviews/Northwind__Pat Lee Interview-recruiter.md.json";
+    await put(review, JSON.stringify({ path: "debrief/Northwind/Pat Lee Interview-recruiter.md", score: 3 }));
+    await applyWorkspaceTidy(root);
+    expect((await readdir(join(root, "debrief/mocks"))).sort()).toEqual([...mocks].sort());
+    expect(JSON.parse(await readFile(join(root, ".sensei/debrief-reviews/northwind-recruiter.md.json"), "utf8"))).toEqual({ path: "debrief/northwind-recruiter.md", score: 3 });
+    await undoWorkspaceTidy(root);
+    expect(JSON.parse(await readFile(join(root, review), "utf8"))).toEqual({ path: "debrief/Northwind/Pat Lee Interview-recruiter.md", score: 3 });
+  });
 });

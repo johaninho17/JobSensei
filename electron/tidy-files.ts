@@ -6,6 +6,7 @@
 // so nothing reads as new. Paths are logical (the layout maps them to disk).
 import { copyFile, mkdir, readFile, readdir, rename, rmdir, stat } from "node:fs/promises";
 import { dirname } from "node:path";
+import { moveDebriefReview } from "./debrief-review-files";
 import { readJson, writeJsonAtomic, writeTextAtomic } from "./persistence";
 import { assertInsideWorkspace, workspaceFile } from "./workspace";
 import { isPracticeRecording, jobAtCompany, stageOf } from "../src/shared/recordings";
@@ -15,7 +16,8 @@ export type TidyMove = { from: string; to: string; why: string };
 export type TidyPlan = { moves: TidyMove[]; toBackup: Array<{ path: string; why: string }> };
 export type TidyJob = { id: string; reached: boolean };
 
-const KEEP_FOLDERS = /^debrief\/interview-memory\//;
+/** The app's own folders: role notes, and Mock Interview's practice runs with their reviews (#656). */
+const KEEP_FOLDERS = /^debrief\/(?:interview-memory|mocks)\//;
 const TIDY_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*\.[a-z0-9]+$/;
 const NOTE_NAME = /\b(?:review|scan|index|readme|routing)\b/i;
 
@@ -209,6 +211,7 @@ export async function applyWorkspaceTidy(workspacePath: string, now = new Date()
     for (const step of done) if (ledger.files[step.from] !== undefined) { ledger.files[step.to] = ledger.files[step.from]; delete ledger.files[step.from]; }
     await writeJsonAtomic(workspaceFile(root, LEDGER), ledger);
   }
+  for (const step of done) await moveDebriefReview(root, step.from, step.to);
   // Career and profile notes that cite a recording by path follow it: only the paths change, never the words.
   const rewritten: NonNullable<Manifest["rewritten"]> = [];
   const notes = [...await walk(root, "context"), ...await walk(root, "profile")].filter((path) => path.endsWith(".md"));
@@ -247,6 +250,7 @@ export async function undoWorkspaceTidy(workspacePath: string): Promise<{ restor
     for (const step of manifest.moves) if (ledger.files[step.to] !== undefined) { ledger.files[step.from] = ledger.files[step.to]; delete ledger.files[step.to]; }
     await writeJsonAtomic(workspaceFile(root, LEDGER), ledger);
   }
+  for (const step of manifest.moves) await moveDebriefReview(root, step.to, step.from);
   await pruneEmpty(root, "debrief");
   await rename(workspaceFile(root, MANIFEST), workspaceFile(root, `${MANIFEST}.undone`)).catch(() => undefined);
   return { restored };

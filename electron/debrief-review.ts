@@ -25,16 +25,16 @@ import { readJson, readTextFile, writeJsonAtomic } from "./persistence";
 import type { AgyRunner } from "./question-agent";
 import { whenNoDraftRuns } from "./run-status";
 import { INTERVIEW_STORIES_RECORD, STORY_BANK_FILE } from "./story-bank-write";
+import { DEBRIEF_REVIEWS_DIR, reviewName } from "./debrief-review-files";
 import { assertInsideWorkspace, workspaceFile } from "./workspace";
 
 const GET_BETTER_WORKFLOW = ".agents/workflows/jobsensei-get-better.md";
 const WORKFLOW = ".agents/workflows/jobsensei-debrief-review.md";
-export const DEBRIEF_REVIEWS_DIR = ".sensei/debrief-reviews";
+export { DEBRIEF_REVIEWS_DIR };
 /** A transcript longer than this is cut for the review (about 15,000 words). */
 const MAX_CHARS = 90_000;
 
 const dir = (workspace: string) => assertInsideWorkspace(workspace, workspaceFile(workspace, DEBRIEF_REVIEWS_DIR));
-const reviewName = (path: string) => `${path.replace(/^debrief\//, "").replace(/[\\/]/g, "__")}.json`;
 const sha = (data: Buffer | string) => createHash("sha256").update(data).digest("hex");
 const readText = (workspace: string, file: string) => readTextFile(workspaceFile(workspace, file)).catch(() => "");
 function safePath(path: string): string {

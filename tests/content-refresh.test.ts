@@ -57,6 +57,17 @@ describe("recording ledger", () => {
     ]);
   });
 
+  it("of two identical new recordings, the reviewed one is shown, whatever its name (#656)", async () => {
+    await workspace();
+    await scanRecordings(dir);
+    await writeFile(join(dir, "debrief/lumen-screen-2.md"), "The same call.");
+    await writeFile(join(dir, "debrief/lumen-screen.md"), "The same call.");
+    await mkdir(join(dir, ".sensei/debrief-reviews"), { recursive: true });
+    await writeFile(join(dir, ".sensei/debrief-reviews/lumen-screen.md.json"), JSON.stringify({ path: "debrief/lumen-screen.md", score: 3 }));
+    const state = Object.fromEntries((await scanRecordings(dir)).map((recording) => [recording.path, recording.state]));
+    expect(state["debrief/lumen-screen.md"]).toBe("new");
+    expect(state["debrief/lumen-screen-2.md"]).toBe("duplicate");
+  });
   it("a fuller version of an imported recording counts as changed", async () => {
     await workspace();
     await scanRecordings(dir);
