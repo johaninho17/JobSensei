@@ -27,7 +27,7 @@ export const LOGISTICS_INTRO = "Used word for word in interview prep and applica
 export const LOGISTICS_FIELDS: Array<{ key: keyof InterviewLogistics; label: string; hint: string }> = [
   { key: "location", label: "Where you live or will work", hint: "e.g. Denver, CO; open to relocating" },
   { key: "workAuthorization", label: "Work authorization", hint: "e.g. US citizen; no sponsorship needed" },
-  { key: "compensation", label: "Pay target", hint: "e.g. $120,000–$140,000 base" },
+  { key: "compensation", label: "Pay target", hint: "e.g. $24 an hour, or $70,000 a year" },
   { key: "noticePeriod", label: "Start date or notice", hint: "e.g. two weeks' notice" },
   { key: "workArrangement", label: "Work setup you want", hint: "e.g. hybrid or on-site, up to 3 days" },
 ];

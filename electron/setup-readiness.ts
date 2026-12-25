@@ -119,7 +119,7 @@ export async function computeReadiness(input: ReadinessInput): Promise<Readiness
     detail: !input.agy.installed ? "Agy comes with JobSensei, but it is missing on this computer. Download JobSensei again and install it over this one; your resume and jobs stay."
       : input.agy.signedIn === true ? (input.agy.plan ? `Agy is ready. ${input.agy.plan}.` : "Agy is ready.")
       : input.agy.signedIn === false ? "Agy is waiting for you: open the Agy panel and finish signing in."
-      : "Installed. Open the Agy panel once and sign in (JobSensei gives Agy its own home, so this happens once).",
+      : "Installed. Open the Agy panel and sign in once.",
     improves: "Agy writes the drafts and interview prep.",
   });
 
@@ -129,8 +129,8 @@ export async function computeReadiness(input: ReadinessInput): Promise<Readiness
     id: "context", level: "recommended", state: careerPaths.length ? "done" : "missing", action: "context", path: "context",
     title: "Career evidence, checked for Agy",
     detail: careerPaths.length ? `${careerPaths.length} file${careerPaths.length === 1 ? "" : "s"} checked for Agy${input.contextFileCount > careerPaths.length ? ` (${input.contextFileCount - careerPaths.length} more not checked)` : ""}.`
-      : input.contextFileCount ? `${input.contextFileCount} file${input.contextFileCount === 1 ? "" : "s"} in the context folder, none checked for Agy. Tick them in Career context → Sources.`
-      : "None yet. In Career context → Sources, press Add files (or drop files) to add work records: projects, results, performance reviews.",
+      : input.contextFileCount ? `${input.contextFileCount} file${input.contextFileCount === 1 ? "" : "s"} in the context folder, none checked for Agy. Tick them in Sources.`
+      : "None yet. Add work records in Sources: projects, results, performance reviews.",
     improves: "What Agy is allowed to claim. Without it, drafts can only reuse your base resume's wording.",
   });
 
