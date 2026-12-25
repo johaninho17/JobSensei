@@ -1,7 +1,7 @@
 // The one reading of a resume's sections (ledger R3: each candidate's own format is kept, in any order).
 // Used by the canonical parser (canonical-resume.ts) and the length measurement (resume-footprint.ts), so the two
 // never disagree about where Experience starts or ends.
-import { isOneLineJob } from "./resume-heading";
+import { headingDates, isOneLineJob } from "./resume-heading";
 
 export function displayText(value: string): string {
   return value
@@ -114,7 +114,9 @@ function withPlainHeadings(source: string[]): string[] {
     const plain = text.replace(CONTINUED, "");
     const repeated = plain !== text && !isBullet(line) ? knownKey(plain) : null;
     if (!repeated) return [line];
-    return seen.has(repeated) || repeated === "experience" && firstOpenJob(source) >= 0 ? [] : (seen.add(repeated), [line.replace(text, plain)]);
+    // Jobs above a continued Experience that can't be read would be lost without a word: the resume is refused instead.
+    if (repeated === "experience" && !seen.has(repeated) && firstOpenJob(source.slice(0, source.indexOf(line))) < 0) return [line];
+    return seen.has(repeated) || repeated === "experience" ? [] : (seen.add(repeated), [line.replace(text, plain)]);
   });
   // A heading written like the resume's own ("**EDUCATION**" gives "**WORK EXPERIENCE**").
   const model = lines.find((line) => !isBullet(line) && knownKey(displayText(line))) ?? "**X**";
@@ -143,7 +145,12 @@ function firstOpenJob(lines: string[]): number {
   // Never the first line with text: that is the name's place.
   const end = text.findIndex((index, position) => position > 0 && !isBullet(lines[index]!) && knownKey(displayText(lines[index]!)) !== "summary" && (knownKey(displayText(lines[index]!)) !== null || startsOtherPart(lines[index]!)));
   const open = end < 0 ? text : text.slice(0, end);
-  return open.find((index, position) => position > 0 && open[position + 1] !== undefined && isBullet(lines[open[position + 1]!]!) && !isBullet(lines[index]!) && isOneLineJob(lines[index]!)) ?? -1;
+  const job = open.find((index, position) => position > 0 && open[position + 1] !== undefined && isBullet(lines[open[position + 1]!]!) && !isBullet(lines[index]!) && isOneLineJob(lines[index]!));
+  if (job === undefined) return -1;
+  // A date range or a loose bullet above it is a job that can't be read: it would be lost, so nothing is guessed.
+  const above = open.slice(1, open.indexOf(job)).map((index) => lines[index]!);
+  const summary = above.some((line) => knownKey(displayText(line)) === "summary");
+  return above.some((line) => isBullet(line) ? !summary : headingDates(displayText(line)) !== null) ? -1 : job;
 }
 
 /**

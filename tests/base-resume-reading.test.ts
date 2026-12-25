@@ -224,6 +224,12 @@ describe("headings people leave out or repeat (#668)", () => {
     expect(resumeSections(HEADER + JOBS.replace("**WORK EXPERIENCE**\n\n", "") + SKILLS + EDUCATION).sections[0]!.headingLine).toBe("**WORK EXPERIENCE**");
   });
 
+  it("a job above a continued Experience is never lost without a word", async () => {
+    const text = HEADER + "Northside Freight - Shift Supervisor\n2019 - present\n\n- Ran a crew of nine.\n\nEXPERIENCE (cont.)\n\nDock Worker, Bluefin Storage, 2015 - 2019\n\n- Loaded trucks.\n\n" + SKILLS + EDUCATION;
+    expect(await check(text)).toMatchObject({ ok: false, message: RESUME_PROBLEM.jobs });
+    expect(await check(text.replace("EXPERIENCE (cont.)\n\n", ""))).toMatchObject({ ok: false, message: RESUME_PROBLEM.jobs });
+  });
+
   it("work under another heading is never read as a job", () => {
     for (const heading of ["## Projects", "**VOLUNTEER WORK**", "Volunteer Work", "Selected Projects"]) {
       const text = HEADER + `${heading}\n\nEvent Coordinator, Garden Map Project, 2020 - 2021\n\n- Planned six events.\n\n` + SKILLS + EDUCATION;
