@@ -1,15 +1,10 @@
-// Gets Agy with the app's own code (electron/agy-install.ts) into an empty home folder and asks it for its version.
-// Used by the release workflow on macOS and Windows. It never signs in. Usage: node scripts/smoke-get-agy.mjs
+// Gets Agy with the app's own code (electron/agy-install.ts) and asks it for its version. The release workflow runs it
+// on macOS and Windows before smoke-packaged.mjs, which then starts Agy from the packaged app. It never signs in.
+// It installs Agy for the user who runs it, so it only runs on the workflow's throwaway computers.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync } from "node:fs";
 import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 
-const home = mkdtempSync(join(tmpdir(), "jobsensei-agy-"));
-const local = join(home, "AppData", "Local");
-mkdirSync(local, { recursive: true });
-Object.assign(process.env, { HOME: home, USERPROFILE: home, LOCALAPPDATA: local });
+if (!process.env.CI) { console.error("This installs Agy, so it only runs in the release workflow."); process.exit(1); }
 const require = createRequire(import.meta.url);
 const { installAgy } = require("../dist-electron/electron/agy-install.js");
 const { resolveAgyExecutable } = require("../dist-electron/electron/terminal.js");

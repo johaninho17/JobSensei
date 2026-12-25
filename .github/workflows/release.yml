@@ -110,12 +110,13 @@ jobs:
 
       # Opens the packaged app on this OS with an empty workspace and fails if the window doesn't render.
       # The release stays a draft until this passes on both platforms.
-      - name: Smoke-test the packaged app
-        shell: bash
-        run: node scripts/smoke-packaged.mjs
-
       # JobSensei doesn't contain Agy; it runs Google's installer when the user asks (#646). This runs the app's own
       # code for that on this OS, so a change on Google's side is seen here before a user meets it. No sign-in.
+      # The next step starts this Agy from the packaged app.
       - name: Get Agy from Google the way the app does
         shell: bash
         run: node scripts/smoke-get-agy.mjs
+
+      - name: Smoke-test the packaged app
+        shell: bash
+        run: node scripts/smoke-packaged.mjs
