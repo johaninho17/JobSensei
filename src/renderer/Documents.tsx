@@ -1,6 +1,7 @@
 import { useUnsavedEdits } from "./unsaved";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { askConfirm, confirmDiscard } from "./confirm";
+import { mayMakePdfs } from "./pdf-question";
 import { createPortal } from "react-dom";
 import { DEFAULT_PDF_TEXT_SIZE, type PdfFreshness, type ChallengeExercise, type ChallengePractice, type FilePreview, type PdfTextSize } from "../shared/schemas";
 // pdfjs-dist ships the browser runtime without declarations for this subpath.
@@ -514,12 +515,14 @@ export function PdfTextSizeSelect({ value, onChange, disabled }: { value: PdfTex
  */
 /**
  * One document's PDF, saved in the job's own folder (`jobs/<id>/pdfs/`), never copied elsewhere (U136, #303): a missing
- * or out-of-date PDF is made; a current one is left as it is. Returns the PDF's workspace path.
+ * or out-of-date PDF is made; a current one is left as it is. Returns the PDF's workspace path, or null when the user
+ * chose not to make it.
  */
-export async function saveDocumentPdf(source: string, textSize: PdfTextSize = DEFAULT_PDF_TEXT_SIZE): Promise<string> {
+export async function saveDocumentPdf(source: string, textSize: PdfTextSize = DEFAULT_PDF_TEXT_SIZE): Promise<string | null> {
   const jobId = source.split("/")[1] ?? "";
   const current = (await window.sensei.files.pdfFreshness(jobId).catch(() => [] as PdfFreshness[])).find((item) => item.source === source && item.state === "current" && item.pdf);
   if (current?.pdf) { toast("This PDF is already up to date in the job's PDFs."); return current.pdf; }
+  if (!await mayMakePdfs([source])) return null;
   const pdf = (await window.sensei.files.exportMarkdownPdf(source, textSize)).relativePath;
   pdfsCreated(source);
   documentsChanged();
@@ -556,7 +559,7 @@ function PdfFileItems({ source }: { source: string }) {
   const pdf = item.pdf;
   const kind = item.kind === "resume" ? "resume" : "cover letter";
   async function copyPath() {
-    if (item!.state === "stale" && !await askConfirm({ title: `Copy the out-of-date ${kind} PDF?`, body: "It was made before your last edit, so it has the old text. Update it first to send the new one.", confirmLabel: "Copy anyway" })) return;
+    if (item!.state === "stale" && !await askConfirm({ title: `Copy the out-of-date ${kind} PDF?`, body: "It was made before your last edit, so it has the old text. Update it first to send the new one.", confirmLabel: "Copy anyway", risk: "old" })) return;
     try { await window.sensei.files.copyPdfPath(pdf); toast(`The ${kind} PDF's path is copied.`); }
     catch (caught) { toast(messageOf(caught, "Couldn't copy the path.")); }
   }
@@ -577,6 +580,7 @@ function MarkdownExportButton({ relativePath, onExported }: { relativePath: stri
   async function exportPdf() {
     setState("working");
     try {
+      if (!await mayMakePdfs([relativePath])) { setState("idle"); return; }
       const result = await window.sensei.files.exportMarkdownPdf(relativePath, textSize);
       const pageUse = result.pageFillRatio === null ? "" : `, ${Math.round(result.pageFillRatio * 100)}% page use`;
       setState(result.validationStatus === "warning" ? "warning" : "done");

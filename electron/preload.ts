@@ -187,6 +187,7 @@ const api: SenseiApi = {
     previewArtifact: (jobId, relativePath) => ipcRenderer.invoke("jobs:preview-artifact", jobId, relativePath),
     getApplicationStatus: (jobId) => ipcRenderer.invoke("jobs:get-application-status", jobId),
     validateApplication: (jobId) => ipcRenderer.invoke("jobs:validate-application", jobId),
+    oldContactDetails: (jobId) => ipcRenderer.invoke("jobs:old-contact-details", jobId),
     framingLines: (jobId) => ipcRenderer.invoke("jobs:framing-lines", jobId),
     resumeChanges: (jobId) => ipcRenderer.invoke("jobs:resume-changes", jobId),
     letterChanges: (jobId) => ipcRenderer.invoke("jobs:letter-changes", jobId),

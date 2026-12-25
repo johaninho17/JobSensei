@@ -32,6 +32,7 @@ import { DocumentView, PdfTextSizeSelect, documentsChanged, pdfsCreated, usePdfF
 import { jobSteps, mainAction, type JobStep, type PdfState } from "./job-main-action";
 import { documentNotes, findingDocument, openFindings, type NoteDocument } from "../shared/line-notes";
 import { askConfirm } from "./confirm";
+import { mayMakePdfs } from "./pdf-question";
 import { CATEGORY_LABELS, CLASSIFICATION_LABELS, type EvaluationView } from "../shared/evaluation";
 import { answerSections } from "../shared/answer-bank";
 import { localDay } from "../shared/dates";
@@ -135,6 +136,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     if (!resumeMarkdown || makingPdfs) return;
     setMakingPdfs(true);
     try {
+      if (!await mayMakePdfs([resumeMarkdown, ...(coverLetterMarkdown ? [coverLetterMarkdown] : [])].map((file) => file.relativePath), openAppView)) return;
       await window.sensei.files.exportMarkdownPdf(resumeMarkdown.relativePath, textSize);
       if (coverLetterMarkdown) await window.sensei.files.exportMarkdownPdf(coverLetterMarkdown.relativePath, textSize);
       // A drafted job's toast says it was marked applied, with Undo; one toast is enough.
@@ -309,7 +311,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     </div>}
     {activeTab === "application" && <>
       <div role="tabpanel" aria-label="Application document" className="app-doc-panel">
-        {FEATURES.candidates && view === "review" && <ReviewPanel job={job} onUpdateTracker={onUpdateTracker} onOpenResume={() => openAppView("resume")} />}
+        {FEATURES.candidates && view === "review" && <ReviewPanel job={job} onUpdateTracker={onUpdateTracker} resume={resumeMarkdown?.relativePath ?? null} onOpen={openAppView} />}
         {view === "resume" && (comparing && resumeChanges ? <ChangesView changes={resumeChanges} base="resume" /> : <DocAlone><DocInline key={docVersion} path={resumeMarkdown?.relativePath ?? null} label="resume" lineNotes={{ notes: resumeNotes, onFraming: (text, choice) => void chooseFraming(text, choice), showFix, onShown: () => setShowFix(false) }} /></DocAlone>)}
         {view === "letter" && (letterSkipped ? <p className="muted doc-skipped">No cover letter: {letterSkipped}</p> : comparing && letterChanges ? <ChangesView changes={letterChanges} base="cover letter" /> : <DocAlone><DocInline key={docVersion} path={coverLetterMarkdown?.relativePath ?? null} label="cover letter" lineNotes={{ notes: letterNotes, onFraming: (text, choice) => void chooseFraming(text, choice), showFix, onShown: () => setShowFix(false) }} /></DocAlone>)}
         {FEATURES.applicationQuestions && view === "questions" && <QuestionsPanel jobId={job.id} />}
@@ -965,6 +967,7 @@ const ISSUE_KINDS: Array<[RegExp, string]> = [
   [/SINGLE_INSTANCE/, "Lines about one time"],
   [/CONFIDENTIAL_NAME/, "Private client or partner names"],
   [/RESUME_CONTENT_INVALID/, "Resume doesn't match your base resume"],
+  [/OLD_CONTACT/, "Old contact details"],
   [/COVER_/, "Cover letter"],
   [/FIT_|EVALUATION/, "Fit evaluation"],
   [/ATS/, "PDF text for applicant systems"],

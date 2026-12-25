@@ -434,6 +434,8 @@
 .company-dialog p { margin: 0; color: var(--muted); font-size: var(--fs-13); }
 .company-dialog input { min-height: 36px; padding: 0 var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-s); color: var(--ink); background: var(--canvas); font: inherit; }
 .company-dialog-actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
+/* Always ringed: after a mouse click the browser hides the focus, and then only the red answer stood out (#720). */
+.confirm-dialog button:focus { outline: none; box-shadow: var(--focus); }
 .shortcuts-panel header { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-3); }
 .shortcuts-panel h2 { margin: 0; }
 .shortcuts-panel dl { display: grid; gap: var(--space-2); margin: 0; }

@@ -48,7 +48,7 @@ The snapshot command stores a complete private verification archive. It also cre
 
 The finalizer then:
 
-- restores protected identity, contact details, employers, titles, dates, locations, education, and structure from the base-resume baseline;
+- restores protected identity, contact details, employers, titles, dates, locations, education, and structure from the base-resume baseline, with a phone, email or location the user has changed in Settings since, for as long as the resume file still shows the old one;
 - derives the hidden draft and evidence map without another AI pass;
 - calculates the authoritative score: Agy rates each of the posting's own requirements against your evidence, and the app sets the weights, checks each rating against the cited evidence and the posting's wording, caps a years ask by the years of matching work in your dated records, and derives the must-haves (met / to learn / blocker). A role you match only through transferable experience lands around 3.5 with the default credit; the gate is 3.2 by default. Both are yours to change in Agy → Behavior, and each job keeps the credit and gate it was rated under;
 - checks the posting's keywords Agy listed (each must be in the posting, and one marked as backed must be named in the evidence it cites or in your base resume) and the skills it picked for the job from your evidence (projects, career files, confirmed interview stories): it removes a skill that neither your evidence nor your base resume names, and one Agy itself marked as not backed. Agy judges what your evidence means; the app only looks for the words. A tool you only studied is marked `(studied)` in the skills, and a work bullet that names one gets a warning. A duty copied from the posting is taken out of the skills. A skill from your base resume comes back when the posting names it, when nothing else on the resume says it, or when its line has room;
@@ -78,7 +78,7 @@ The narrower skills do not run automatically during a new-JD flow. This prevents
 
 ## Review And PDF Flow
 
-Generated Markdown is a draft for human review. Users can open and edit Markdown in the document viewer. PDF export begins only when the user clicks the export action.
+Generated Markdown is a draft for human review. Users can open and edit Markdown in the document viewer. PDF export begins only when the user clicks the export action. If the resume or letter still shows a phone, email or location the user has changed in Settings, the app asks before it makes the PDF.
 
 The exporter uses artifact-specific layouts, checks page count and extraction, and preserves the previous valid PDF if a new export fails. Evidence and internal warnings stay out of employer-facing files.
 

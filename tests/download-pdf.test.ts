@@ -8,7 +8,7 @@ function sensei(state: "current" | "stale" | "none") {
   const calls: string[] = [];
   vi.stubGlobal("window", {
     addEventListener: () => undefined, removeEventListener: () => undefined, dispatchEvent: () => true,
-    sensei: { files: {
+    sensei: { jobs: { oldContactDetails: async () => [] }, files: {
       pdfFreshness: async () => [{ source: "jobs/northwind/Alex_Northwind_Resume.md", kind: "resume", pdf: state === "none" ? null : "jobs/northwind/pdfs/Alex_Northwind_Resume.pdf", state }],
       exportMarkdownPdf: async (source: string) => { calls.push(`export ${source}`); return { relativePath: "jobs/northwind/pdfs/Alex_Northwind_Resume.pdf" }; },
     } },

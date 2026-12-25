@@ -1,7 +1,7 @@
 // One form per profile field (#22), used by Setup, Settings, and the first-run steps, so each field has one label, one
 // instruction, and one way of saving (reading and saving: src/shared/profile-fields.ts).
-import type { InterviewLogistics } from "../shared/schemas";
-import type { StoryFields } from "../shared/profile-fields";
+import type { ContactKind, InterviewLogistics } from "../shared/schemas";
+import { keptOnResumeNote, type StoryFields } from "../shared/profile-fields";
 
 type Change<T> = (next: T) => void;
 
@@ -69,10 +69,12 @@ export const IDENTITY_FIELDS: Array<{ key: keyof IdentityValues; label: string; 
   { key: "location", label: "Location", hint: "Denver, CO" },
 ];
 
-export function IdentityForm({ values, onChange }: { values: IdentityValues; onChange: Change<IdentityValues> }) {
+/** `kept`: details just saved that new resumes don't get, said beside each until it is edited (#705). */
+export function IdentityForm({ values, onChange, kept = [] }: { values: IdentityValues; onChange: Change<IdentityValues>; kept?: ContactKind[] }) {
   return <div className="profile-fields">
     {IDENTITY_FIELDS.map((field) => <label key={field.key} className="setup-field"><span>{field.label}</span>
-      <input value={values[field.key]} placeholder={field.hint} onChange={(event) => onChange({ ...values, [field.key]: event.target.value })} />
+      <input aria-label={field.label} value={values[field.key]} placeholder={field.hint} onChange={(event) => onChange({ ...values, [field.key]: event.target.value })} />
+      {kept.filter((kind) => kind === field.key).map((kind) => <small key={kind} role="status">{keptOnResumeNote([kind], values)}</small>)}
     </label>)}
   </div>;
 }

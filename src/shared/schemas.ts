@@ -227,6 +227,9 @@ export const candidateProfileSchema = z.object({
   updatedAt: z.string(),
 });
 export type CandidateProfile = z.infer<typeof candidateProfileSchema>;
+export type ContactKind = "phone" | "email" | "location";
+/** What a save answers with: the profile, and the details it changed that new resumes don't get (#705), never stored. */
+export type SavedProfile = CandidateProfile & { keptOnResume?: ContactKind[] };
 
 export const candidateProfileCreateSchema = z.object({
   fullName: z.string().trim().min(1).max(120),
@@ -1528,7 +1531,7 @@ export interface SenseiApi {
     /** `path` from a drop; without one the app asks for the file. */
     addConfirmation(jobId: string, path?: string): Promise<import("./submission").Submission | null>;
     /** Saves the open candidate's application facts sheet (recruiter plan R8 P3). */
-    saveFacts(input: { email?: string; phone?: string; location?: string; links?: string[]; workAuthorization?: string; compensation?: string; noticePeriod?: string; workArrangement?: string; extra?: Array<{ label: string; value: string }> }): Promise<CandidateProfile>;
+    saveFacts(input: { email?: string; phone?: string; location?: string; links?: string[]; workAuthorization?: string; compensation?: string; noticePeriod?: string; workArrangement?: string; extra?: Array<{ label: string; value: string }> }): Promise<SavedProfile>;
     /** Every job across candidates (recruiter plan R5). */
     pipeline(): Promise<import("./candidate-match").PipelineRow[]>;
     /** Sets one status on several jobs; returns each job's status before, for Undo. */
@@ -1682,7 +1685,7 @@ export interface SenseiApi {
     saveVoice(text: string): Promise<string>;
     /** Letter files in cover-letters/, for the base cover letter setting (#383). */
     letterFiles(): Promise<string[]>;
-    updateDetails(details: { transitionSummary?: string; confidentialNames?: string[]; boundaries?: string[]; interviewLogistics?: Partial<InterviewLogistics>; practiceInterviewsAsEvidence?: boolean; identity?: { fullName?: string; artifactPrefix?: string; email?: string; phone?: string; location?: string } }): Promise<CandidateProfile>;
+    updateDetails(details: { transitionSummary?: string; confidentialNames?: string[]; boundaries?: string[]; interviewLogistics?: Partial<InterviewLogistics>; practiceInterviewsAsEvidence?: boolean; identity?: { fullName?: string; artifactPrefix?: string; email?: string; phone?: string; location?: string } }): Promise<SavedProfile>;
     /** What Agy will receive from the profile and voice profile on the next run. */
     preview(): Promise<{ styleRules: string[]; instructions: string[]; baseResumeHasSummary: boolean | null; interviewLogistics: string[]; storyBankPath: string | null; inputs: AgyInputs }>;
   };
@@ -1735,6 +1738,8 @@ export interface SenseiApi {
     previewArtifact(jobId: string, relativePath: string): Promise<FilePreview>;
     getApplicationStatus(jobId: string): Promise<ApplicationStatus>;
     validateApplication(jobId: string): Promise<ApplicationValidationReport>;
+    /** The resume or letter that still shows a contact detail the user changed, as the files are now (#705). */
+    oldContactDetails(jobId: string): Promise<ValidationIssue[]>;
     /** Lines the framing setting flags, as the files are now (#97). */
     framingLines(jobId: string): Promise<FramingLine[]>;
     /** What changed (#351): the tailored resume against the base resume, bullet by bullet; null when there is nothing to compare. */
