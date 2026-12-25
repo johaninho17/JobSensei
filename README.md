@@ -1,8 +1,53 @@
 # JobSensei
 
-**A local-first career workspace for grounded job applications and interview preparation.**
+**JobSensei is a free desktop app for people applying for jobs.** You give it your resume and notes about your work. For each job you add, it shows how well you fit, and drafts a tailored resume, a cover letter, and interview preparation for you to check and edit. Your files stay in a folder on your own computer.
 
-JobSensei brings a candidate's resume, career evidence, job applications, and interview materials into one desktop workspace. It combines a document viewer, job dashboard, embedded terminal, and reusable Agy workflows without uploading the local career library to a hosted application.
+![A job in JobSensei: how well the candidate fits, what is still to learn, and the facts from the posting](docs/images/job-overview.png)
+
+![The tailored resume compared with the original, line by line: what was reworded, added, and removed](docs/images/resume-changes.png)
+
+*The person, the employers, and the job in these pictures are made up.*
+
+## Download
+
+Read these two things first:
+
+- **Your computer will warn you once.** JobSensei is not signed with a paid Apple or Microsoft certificate yet, so macOS or Windows stops it the first time. [Open it the first time](#open-it-the-first-time) shows what to do.
+- **The drafts are written by Agy, Google's command-line tool.** It isn't in the download. During setup, a **Get Agy from Google** button runs Google's own installer, and you sign in with your Google account. What Agy reads to write a draft is sent to Google; [Privacy](PRIVACY.md) explains this. Without Agy you can still organize jobs, edit documents, and export PDFs.
+
+Then open the newest release and choose the file for your computer under **Assets**:
+
+| Your computer | File to choose |
+| --- | --- |
+| [**Apple silicon Macs**](https://github.com/johaninho17/JobSensei/releases/latest) (M1 or newer, macOS 13+) | `JobSensei-`*version*`-arm64.dmg` |
+| [**Windows**](https://github.com/johaninho17/JobSensei/releases/latest) (10 or 11) | `JobSensei-Setup-`*version*`.exe` |
+
+There is no version for Intel Macs.
+
+### Open it the first time
+
+**Mac**
+1. Open the `.dmg` and drag JobSensei to Applications.
+2. In Terminal, run this once to remove the download quarantine:
+
+   ```bash
+   xattr -cr /Applications/JobSensei.app
+   ```
+3. Open JobSensei normally. (Without the command: open it once, then System Settings → Privacy & Security → **Open Anyway**.)
+
+**Windows**
+1. Run the installer. If Windows shows "Windows protected your PC", click **More info** → **Run anyway**. No command is needed.
+2. If the file was blocked as downloaded from the internet (Properties shows an **Unblock** box), tick **Unblock**, or run this in PowerShell first:
+
+   ```powershell
+   Unblock-File -Path "$env:USERPROFILE\Downloads\JobSensei*.exe"
+   ```
+
+Packaged builds keep the workspace in your Documents folder (`Documents/JobSensei`).
+
+**What Agy can touch:** JobSensei runs Agy with its own settings folder (inside the app's settings), so your own Agy setup is never changed. Agy's file tools may read and write only inside your workspace, and its shell commands can't write anywhere else. The first time you open the Agy panel, sign in once. Maintainers: see `docs/release-signing.md` to sign and notarize releases so these steps go away.
+
+## Why It Exists
 
 I built JobSensei to solve a recurring problem in AI-assisted job searching: a resume is only a narrow summary of someone's experience, while the useful evidence is spread across project notes, older roles, education, and past work. JobSensei makes that broader context selectable, reviewable, and available to structured workflows.
 
@@ -57,43 +102,9 @@ The base resume protects identity, chronology, and presentation. Selected struct
 
 JobSensei itself does not call a hosted AI provider. Agy is the only AI execution layer in this release.
 
-## Requirements
+## Run From Source
 
-- macOS 13+ or Windows 10/11
-- Node.js 22+
-- npm
-- Agy on `PATH` for AI-assisted workflows
-
-The viewer, dashboards, local organization, Markdown editing, search, and PDF export remain useful without Agy. Application and interview generation require Agy, Google's command-line tool. The installers don't contain it: a **Get Agy from Google** button runs Google's own installer, and an Agy you already have is used as it is. You sign in with your own Google account.
-
-## Install
-
-### Download
-
-Get the installer for your system from the GitHub release. JobSensei is not yet signed with a paid Apple or Microsoft certificate, so each system asks you to trust it once.
-
-**macOS** (`.dmg` or `-mac.zip`)
-1. Open the `.dmg` and drag JobSensei to Applications.
-2. In Terminal, run this once to remove the download quarantine:
-
-   ```bash
-   xattr -cr /Applications/JobSensei.app
-   ```
-3. Open JobSensei normally. (Without the command: open it once, then System Settings → Privacy & Security → **Open Anyway**.)
-
-**Windows** (`Setup.exe` installer or portable `.exe`)
-1. Run the installer. If Windows shows "Windows protected your PC", click **More info** → **Run anyway**. No command is needed.
-2. If the file was blocked as downloaded from the internet (Properties shows an **Unblock** box), tick **Unblock**, or run this in PowerShell first:
-
-   ```powershell
-   Unblock-File -Path "$env:USERPROFILE\Downloads\JobSensei*.exe"
-   ```
-
-Packaged builds keep the workspace in your Documents folder (`Documents/JobSensei`).
-
-**What Agy can touch:** JobSensei runs Agy with its own settings folder (inside the app's settings), so your own Agy setup is never changed. Agy's file tools may read and write only inside your workspace, and its shell commands can't write anywhere else. The first time you open the Agy panel, sign in once. Maintainers: see `docs/release-signing.md` to sign and notarize releases so these steps go away.
-
-### From source
+You need macOS 13+ or Windows 10/11, Node.js 22+, and npm.
 
 ```bash
 git clone <your-repository-url>
