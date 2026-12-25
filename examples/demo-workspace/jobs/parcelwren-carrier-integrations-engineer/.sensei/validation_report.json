@@ -192,10 +192,10 @@
   "stretch": {
     "level": "low",
     "tailoredPercent": 38,
-    "average": 0.85,
+    "average": 0.77,
     "counts": {
-      "asEvidence": 5,
-      "reworded": 5,
+      "asEvidence": 6,
+      "reworded": 4,
       "framed": 3,
       "unsupported": 0
     },
@@ -210,7 +210,7 @@
         ]
       },
       {
-        "text": "That experience pushed me toward integration ownership at Meridian Cloud Systems, where I stepped into leading external partner connectivity across more than twenty-five partner connections.",
+        "text": "At Meridian Cloud Systems, I lead external partner connectivity across more than twenty-five partner connections.",
         "artifact": "cover-letter",
         "level": 2,
         "reason": "Stronger than its evidence: across.",

@@ -242,11 +242,12 @@
         "ownership": "supported"
       },
       {
-        "publicText": "At Kinetics Data Platform, I moved into high-volume streaming ingestion across third-party feeds and query performance tuning, where I saw how quickly an upstream change can ripple into customer-facing issues.",
+        "publicText": "At Kinetics Data Platform, I moved into streaming ingestion across third-party feeds and query performance tuning, and built the signature checks and rate limits that protect partner webhooks.",
         "claimType": "framed",
         "evidenceIds": [
           "context:kinetics:2018:ingestion",
-          "context:kinetics:2019:postgres-perf"
+          "context:kinetics:2019:postgres-perf",
+          "context:kinetics:2020:hmac-ratelimit"
         ],
         "sourcePaths": [
           "context/structured/kinetics.md"
@@ -255,7 +256,7 @@
         "ownership": "supported"
       },
       {
-        "publicText": "That experience pushed me toward integration ownership at Meridian Cloud Systems, where I stepped into leading external partner connectivity across more than twenty-five partner connections.",
+        "publicText": "At Meridian Cloud Systems, I lead external partner connectivity across more than twenty-five partner connections.",
         "claimType": "framed",
         "evidenceIds": [
           "context:meridian:2021:connectors"
@@ -267,7 +268,7 @@
         "ownership": "supported"
       },
       {
-        "publicText": "Over time, I realized the work I care about most is closing the gap between deep debugging and practical partner collaboration so critical traffic keeps moving.",
+        "publicText": "I want to keep both sides of that work: deep debugging, and practical collaboration with partners so critical traffic keeps moving.",
         "claimType": "non-factual",
         "evidenceIds": [],
         "sourcePaths": [],
@@ -336,7 +337,8 @@
         "timeline": "prior",
         "evidenceIds": [
           "context:kinetics:2018:ingestion",
-          "context:kinetics:2019:postgres-perf"
+          "context:kinetics:2019:postgres-perf",
+          "context:kinetics:2020:hmac-ratelimit"
         ]
       },
       {

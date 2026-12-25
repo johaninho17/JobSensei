@@ -86,10 +86,10 @@
 ## Cover Letter Audit
 - **Artifact:** `cover_letter.md`
 - **Review status:** Passed
-- **Word count:** 298
+- **Word count:** 279
 - **Body paragraphs:** 4
 - **Mapped public claims:** 12
-- **Evidence references:** 9
+- **Evidence references:** 10
 - **Career-arc stages:** 3
 
 ### Career Arc
