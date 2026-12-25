@@ -13,13 +13,13 @@
 Read these two things first:
 
 - **Your computer will warn you once.** JobSensei is not signed with a paid Apple or Microsoft certificate yet, so macOS or Windows stops it the first time. [Open it the first time](#open-it-the-first-time) shows what to do.
-- **The drafts are written by Agy, an AI helper from Google.** It isn't in the download. During setup, the **Get Agy from Google** button installs it, and you sign in with your Google account. How much you can draft in a day depends on Google's limits for that account. What Agy reads to write a draft is sent to Google; [Privacy](PRIVACY.md) explains this. Without Agy you can still organize jobs, edit documents, and make PDFs.
+- **The drafts are written by Agy, an AI helper from Google.** It isn't in the download. During setup, the **Get Agy from Google** button installs it, and you sign in with your Google account. How much you can draft in a day depends on Google's limits for that account. What Agy reads to write a draft is sent to Google, which may use it to improve its products unless you turn that off; [Privacy](PRIVACY.md) shows how. Without Agy you can still organize jobs, edit documents, and make PDFs.
 
 Then open the newest release, scroll down to the list of files called **Assets**, and click the one for your computer:
 
 | Your computer | File to choose |
 | --- | --- |
-| [**Apple silicon Macs**](https://github.com/johaninho17/JobSensei/releases/latest) (Apple menu → About This Mac shows "Chip: Apple M…") | `JobSensei-`*version*`-arm64.dmg` |
+| [**Apple silicon Macs**](https://github.com/johaninho17/JobSensei/releases/latest) (Apple menu → About This Mac shows "Chip: Apple M…", macOS 13 or newer) | `JobSensei-`*version*`-arm64.dmg` |
 | [**Windows**](https://github.com/johaninho17/JobSensei/releases/latest) (10 or 11) | `JobSensei-Setup-`*version*`.exe` |
 
 There is no version for Intel Macs.
@@ -77,7 +77,7 @@ npm run dev
 
 `npm run typecheck`, `npm test`, and `npm run build` check a change; GitHub Actions runs them on macOS and Windows. Tests use made-up candidates only.
 
-To try it with a made-up person, `npm run demo:seed` copies [`examples/demo-workspace/`](examples/demo-workspace/) into `data/`, the private folder that Git ignores. `npm run demo:reset` empties `data/` first. Both stop when they find someone else's profile or resume there.
+To try it with a made-up person, `npm run demo:seed` copies [`examples/demo-workspace/`](examples/demo-workspace/) into `data/`, the private folder that Git ignores. `npm run demo:reset` empties `data/` first. Both stop when `data/` holds a profile, resume, or career file that isn't the demo's.
 
 - [Workspace format](docs/workspace-format.md): the files the app reads and writes
 - [Security](SECURITY.md), and the [checklist](docs/privacy.md) to read before you publish a fork

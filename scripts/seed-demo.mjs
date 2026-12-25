@@ -1,6 +1,6 @@
 import { cp, mkdir, readFile, readdir, rm } from "node:fs/promises";
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 
 const root = process.cwd();
 const demoPath = join(root, "examples", "demo-workspace");
@@ -11,26 +11,26 @@ if (!existsSync(demoPath)) {
   process.exit(1);
 }
 
-// Safety check: Prevent accidental destruction of live user career data in data/
-let isRealCandidate = false;
-const candidateJson = join(dataPath, "profile", "candidate.json");
-if (existsSync(candidateJson)) {
-  try {
-    const parsed = JSON.parse(await readFile(candidateJson, "utf8"));
-    if (parsed.identity?.fullName && parsed.identity.fullName !== "Alex Morgan") {
-      isRealCandidate = true;
-    }
-  } catch {}
+// Safety check: anything in data/ that isn't the demo's stops this script (#702). It used to look at Markdown resumes and
+// the profile's name only, so a Word or PDF resume, or career files without a profile, were deleted or mixed with the demo.
+async function filesIn(folder) {
+  if (!existsSync(folder)) return [];
+  return (await readdir(folder, { recursive: true, withFileTypes: true }))
+    .filter((entry) => entry.isFile() && !entry.name.startsWith("."))
+    .map((entry) => relative(folder, join(entry.parentPath ?? entry.path, entry.name)));
 }
-const resumesDir = join(dataPath, "resumes");
-if (existsSync(resumesDir)) {
-  try {
-    const files = await readdir(resumesDir);
-    if (files.some((f) => f.endsWith(".md") && f !== "Alex_Morgan_Resume.md")) {
-      isRealCandidate = true;
-    }
-  } catch {}
+async function candidateName() {
+  try { return JSON.parse(await readFile(join(dataPath, "profile", "candidate.json"), "utf8")).identity?.fullName || null; } catch { return null; }
 }
+const name = await candidateName();
+const extra = [];
+for (const folder of ["resumes", "context", "profile"]) {
+  const demo = new Set(await filesIn(join(demoPath, folder)));
+  if (folder !== "profile" || name !== "Alex Morgan") extra.push(...(await filesIn(join(dataPath, folder))).filter((file) => !demo.has(file)));
+}
+// Without the demo's profile, jobs and interviews in the folder are somebody's own.
+if (name !== "Alex Morgan") extra.push(...(await filesIn(join(dataPath, "jobs"))), ...(await filesIn(join(dataPath, "debrief"))));
+const isRealCandidate = (name !== null && name !== "Alex Morgan") || extra.length > 0;
 if (isRealCandidate && !process.argv.includes("--allow-overwrite-personal-data")) {
   console.error("Safety guard: Refusing to seed demo data into data/. Real candidate data detected.");
   console.error("To test the demo workspace, point JobSensei directly to examples/demo-workspace/ or run in an isolated directory.");

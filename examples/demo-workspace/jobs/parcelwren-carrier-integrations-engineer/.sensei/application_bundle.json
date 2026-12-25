@@ -229,7 +229,7 @@
             ]
           },
           {
-            "text": "During production incidents, I quantify which accounts and transactions are affected before prioritizing fixes.",
+            "text": "In production incidents, I have quantified which accounts and transactions were affected before prioritizing fixes.",
             "evidenceIds": [
               "context:meridian:2023:sql-scoping"
             ]
