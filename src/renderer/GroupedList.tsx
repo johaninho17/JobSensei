@@ -1,4 +1,5 @@
-// A list in groups (U229): one line per row, with room for one line more; a row can open in place. The list holds the
+// A list in groups (U229): the group's name in the margin, one line per row with room for one line more; a row can open
+// in place. A group is as loud as what it wants from the person. The list holds the
 // person's place: when rows above open, close or leave, the row they are on stays where it was on the screen, and when
 // that row itself leaves, the focus goes to the one after it. A row that leads nowhere is text, not a button.
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
@@ -20,33 +21,48 @@ export type ListRow = {
   /** Buttons at the end of the row, such as its menu. */
   actions?: ReactNode;
 };
-export type ListGroup = { id: string; title: string; rows: ListRow[]; /** Starts closed: a group people rarely need. */ folded?: boolean; /** The rows need the person, so their state stands out. */ needs?: boolean };
+export type ListGroup = {
+  id: string;
+  title: string;
+  rows: ListRow[];
+  /** "needs": a decision waits. "look": worth a look, such as new jobs. "soon": something dated. Without it, a record. */
+  tone?: "needs" | "look" | "soon";
+  /** How many rows show until the person asks for the rest: 0 for a group people rarely open. */
+  first?: number;
+};
 
 export function GroupedList({ label, groups, storeKey, openId = null, onOpenRow }: {
   label: string;
   groups: ListGroup[];
-  /** Remembers which groups are open, while the app runs. */
+  /** Remembers which groups are shown whole, while the app runs. */
   storeKey: string;
   openId?: string | null;
   onOpenRow?: (id: string | null) => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const [opened, setOpened] = useUiState<Record<string, boolean>>(`list:${storeKey}`, {});
-  const isOpen = (group: ListGroup) => opened[group.id] ?? !group.folded;
-  const shown = groups.filter(isOpen).flatMap((group) => group.rows.map((row) => row.id));
+  const rowsOf = (group: ListGroup) => opened[group.id] || group.first === undefined ? group.rows : group.rows.slice(0, group.first);
+  const shown = groups.flatMap((group) => rowsOf(group).map((row) => row.id));
   useHeldPlace(root, shown);
   return <div className="grouped-list" ref={root} role="group" aria-label={label}>
-    {groups.filter((group) => group.rows.length > 0).map((group) => <section key={group.id} className={group.needs ? "list-group is-needed" : "list-group"}>
-      <h2><button type="button" aria-expanded={isOpen(group)} onClick={() => setOpened({ ...opened, [group.id]: !isOpen(group) })}>{group.title} <span>{group.rows.length}</span></button></h2>
-      {isOpen(group) && <ul>{group.rows.map((row) => <Row key={row.id} row={row} open={openId === row.id} onToggle={() => onOpenRow?.(openId === row.id ? null : row.id)} />)}</ul>}
-    </section>)}
+    {groups.filter((group) => group.rows.length > 0).map((group) => {
+      const rows = rowsOf(group);
+      const whole = Boolean(opened[group.id]);
+      return <section key={group.id} className={`list-group${group.tone ? ` is-${group.tone}` : ""}`} aria-label={group.title}>
+        <h2>{group.title}</h2>
+        <div>
+          {rows.length > 0 && <ul>{rows.map((row) => <Row key={row.id} row={row} open={openId === row.id} onToggle={() => onOpenRow?.(openId === row.id ? null : row.id)} />)}</ul>}
+          {group.first !== undefined && group.rows.length > group.first && <button type="button" className="btn-link list-more" aria-expanded={whole} onClick={() => setOpened({ ...opened, [group.id]: !whole })}>{whole ? group.first ? "Show the latest only" : `Hide ${group.title.toLowerCase()}` : `Show ${group.first ? "all " : ""}${group.title.toLowerCase()} (${group.rows.length})`}</button>}
+        </div>
+      </section>;
+    })}
   </div>;
 }
 
 function Row({ row, open, onToggle }: { row: ListRow; open: boolean; onToggle: () => void }) {
   const words = <><span className="list-title">{row.title}{row.more && <small>{row.more}</small>}</span><span className="list-place">{row.place}</span><span className="list-state">{row.state}</span></>;
-  return <li data-row={row.id} className={open ? "is-open" : undefined}>
-    <div className="list-row">
+  return <li data-row={row.id} className={[open && "is-open", row.detail !== undefined && "can-open"].filter(Boolean).join(" ") || undefined}>
+    <div className="group-row">
       {row.detail !== undefined ? <button type="button" className="list-open" aria-expanded={open} onClick={onToggle}>{words}</button>
         : row.onOpen ? <button type="button" className="list-open" onClick={row.onOpen}>{words}</button>
         : <div className="list-open">{words}</div>}

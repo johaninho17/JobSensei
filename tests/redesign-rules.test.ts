@@ -84,6 +84,9 @@ describe("a line says only what belongs to its words", () => {
     expect(lineChoices(line())).toEqual(["keep", "back", "reword"]);
     expect(lineChoices(line({ kind: "new", before: null, check: null }))).toEqual(["takeOut", "reword"]);
     expect(lineChoices(line({ before: null, check: null }))).toEqual(["reword"]);
+    // Agy's words on a request: the line waits, and what goes back is the line from before that request.
+    expect(lineChoices(line({ beforeAgy: "Cut updates.", check: null }))).toEqual(["keep", "undoAgy", "reword"]);
+    expect(lineLabel(line({ beforeAgy: "Cut updates." }))).toBe("Agy changed this line. Check it");
     expect([lineLabel(line()), lineLabel(line({ check: null })), lineLabel(line({ check: null, kind: "same" }))]).toEqual(["Check this line", "Changed", null]);
   });
 });

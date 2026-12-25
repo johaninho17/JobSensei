@@ -3,7 +3,7 @@ import { useEffect, useState, type RefObject } from "react";
 /**
  * Who gives way when the window is narrow (U211, U229). The document on screen keeps a readable width, so the Agy panel
  * stands beside the page only when both fit; then the page gets narrower, and the two-text layout folds its left list
- * (`listFolds`) before the document does. Without that room the panel is a drawer over the page. The panel width the
+ * (`listFolds`) before the document does. Without that room the panel is a drawer at the bottom of the window, as wide as the window. The panel width the
  * person dragged is only read here, never changed, so a wider window brings it back.
  */
 
@@ -16,8 +16,6 @@ export const AGY_MIN = 340;
 /** Below this the panel's header needs tighter spacing to stay on one row. */
 export const AGY_SLIM = 370;
 export const GRIP = 7;
-/** What stays visible of the page beside a drawer, so it reads as something lying on the page. */
-const DRAWER_EDGE = 48;
 /** The left list of the two-text layout, and the space between the two (parts.css). */
 export const LIST_MIN = 300;
 export const LIST_GAP = 32;
@@ -25,7 +23,7 @@ export const LIST_GAP = 32;
 export const NARROW_PAGE = 700;
 
 export type ShellLayout = {
-  /** The Agy panel lies over the page, because beside it the document would be too narrow to read. */
+  /** The Agy panel stands at the bottom, because beside it the document would be too narrow to read. */
   drawer: boolean;
   /** The Agy panel's width; 0 when it is closed. */
   agy: number;
@@ -35,7 +33,7 @@ export function shellLayout({ window, agyOpen, agyWidth }: { window: number; agy
   if (!agyOpen) return { drawer: false, agy: 0 };
   // Someone who dragged the panel below AGY_MIN keeps that width.
   const drawer = window < PAGE_MIN + GRIP + Math.min(AGY_MIN, agyWidth);
-  return { drawer, agy: Math.min(agyWidth, drawer ? window - DRAWER_EDGE : window - GRIP - PAGE_MIN) };
+  return { drawer, agy: drawer ? window : Math.min(agyWidth, window - GRIP - PAGE_MIN) };
 }
 
 /** Whether the two-text layout, given this much width, shows its list on request instead of beside the document. */

@@ -312,7 +312,7 @@ try {
         const view = document.querySelector(".viewer-panel");
         const head = document.querySelector(".terminal-header");
         const tabs = [...document.querySelectorAll(".workspace-tabs > *")].map((el) => Math.round(el.getBoundingClientRect().top));
-        return `window ${window.innerWidth} | page ${px(".viewer-panel")} | Agy ${px(".terminal-panel")} | sideways ${view ? view.scrollWidth - view.clientWidth : 0} | Agy ${document.querySelector(".is-agy-drawer") ? "over the page" : "beside the page"} | Agy header ${head ? Math.round(head.getBoundingClientRect().height) : 0} high, over by ${head ? head.scrollWidth - head.clientWidth : 0} | tab rows ${new Set(tabs).size}`;
+        return `window ${window.innerWidth} | page ${px(".viewer-panel")} | Agy ${px(".terminal-panel")} | sideways ${view ? view.scrollWidth - view.clientWidth : 0} | Agy ${document.querySelector(".is-agy-drawer") ? "below the page" : "beside the page"} | Agy header ${head ? Math.round(head.getBoundingClientRect().height) : 0} high, over by ${head ? head.scrollWidth - head.clientWidth : 0} | tab rows ${new Set(tabs).size}`;
       })}`);
     },
     // Brass means "do this next" and shows once (U229): what on screen has it as a colour of its own.

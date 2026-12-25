@@ -124,7 +124,6 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [rightPanelWidth, setRightPanelWidth] = useState(() => storedPanelNumber("sensei-right-panel-width", 430));
   const windowWidth = useWindowWidth();
-  const wasDrawer = useRef(false);
   // The Recruiter Edition starts with the Agy chat hidden (it still runs); the queue and job pages show progress.
   const [rightPanelOpen, setRightPanelOpen] = useState(() => FEATURES.candidates ? readSaved("sensei-right-panel-state") === "open" : storedPanelOpen("sensei-right-panel-state"));
   const [searchOpen, setSearchOpen] = useState(false);
@@ -611,7 +610,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   }, [navigationHistory, navigationIndex]);
 
   /** The widest the Agy panel can be: beside the page the document keeps its readable width. */
-  const agyMaximum = () => Math.max(AGY_PANEL_MIN, Math.min(AGY_PANEL_MAX, layout.drawer ? windowWidth : windowWidth - GRIP - PAGE_MIN));
+  const agyMaximum = () => Math.max(AGY_PANEL_MIN, Math.min(AGY_PANEL_MAX, windowWidth - GRIP - PAGE_MIN));
   const setAgyWidth = (width: number) => setRightPanelWidth(Math.round(Math.max(AGY_PANEL_MIN, Math.min(agyMaximum(), width))));
 
   function beginPanelResize(event: ReactPointerEvent<HTMLDivElement>) {
@@ -1214,10 +1213,6 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   const signInWidth = Math.min(520, windowWidth * 0.44);
   const layout = shellLayout({ window: windowWidth, agyOpen: setupView.panel, agyWidth: setupView.signIn ? signInWidth : rightPanelWidth });
   const drawer = layout.drawer && !setupView.signIn;
-  // Going to another page puts the drawer away, so that page can be seen. An Agy opened by the same step stays.
-  const shownLocation = navigationHistory[navigationIndex];
-  useEffect(() => { if (wasDrawer.current) setRightPanelOpen(false); }, [shownLocation]);
-  useEffect(() => { wasDrawer.current = drawer; });
   const activeJobIds = contextManifest?.selectedJobIds ?? [];
   const activeJobs = activeJobIds.map((id) => jobs.find((job) => job.id === id)).filter((job): job is JobFolderSummary => Boolean(job));
   const viewedPath = preview?.relativePath ?? selectedPath;
@@ -1318,7 +1313,6 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   const shellStyle = {
     "--right-panel-width": setupView.signIn ? "min(520px, 44vw)" : drawer ? "0px" : `${layout.agy}px`,
     "--right-resizer-width": layout.agy && !drawer && !setupView.signIn ? `${GRIP}px` : "0px",
-    "--drawer-width": `${layout.agy}px`,
   } as CSSProperties;
   const contextSourcesBlock = <section className="panel"><h2>{FEATURES.candidates ? "Candidate files" : "Career sources"}</h2><p>{FEATURES.candidates ? "Checked files are what Agy may use for this candidate." : "Checked files are what Agy reads as facts about you. Structured files are the strongest evidence."}</p><ContextAdder onAdd={(kind, paths) => void addContextFiles(kind, paths)} onReveal={() => undefined} /><div className="context-tree">{tree.length ? tree.map((node) => <TreeNode key={node.relativePath} node={node} selectedPath={selectedPath} baseResume={baseResume} onSelect={selectFile} selectedPaths={selectedCareerPaths} onTogglePath={togglePath} onDelete={deletePath} revealPath={treeRevealPath} />) : <EmptyLine>No career context folders found.</EmptyLine>}</div></section>;
   const contextResumesBlock = <section className="panel"><h2>Resumes</h2><ResumeSources settings={resumeSettings} selectedPath={selectedPath} onSelect={selectFile} onChoose={chooseResume} onRemoveSecondary={removeSecondary} /></section>;
@@ -1428,7 +1422,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
         {error && <Problem>{error}</Problem>}
       </section>
     </div>
-    {layout.agy > 0 && !setupView.signIn && <div className="panel-resizer is-right" role="separator" aria-label="Resize the Agy panel" aria-orientation="vertical" aria-valuemin={AGY_PANEL_MIN} aria-valuemax={agyMaximum()} aria-valuenow={layout.agy} tabIndex={0} onPointerDown={beginPanelResize} onKeyDown={resizePanelWithKeyboard} onDoubleClick={() => setAgyWidth(430)} title="Drag to resize; double-click to reset" />}
+    {layout.agy > 0 && !drawer && !setupView.signIn && <div className="panel-resizer is-right" role="separator" aria-label="Resize the Agy panel" aria-orientation="vertical" aria-valuemin={AGY_PANEL_MIN} aria-valuemax={agyMaximum()} aria-valuenow={layout.agy} tabIndex={0} onPointerDown={beginPanelResize} onKeyDown={resizePanelWithKeyboard} onDoubleClick={() => setAgyWidth(430)} title="Drag to resize; double-click to reset" />}
     <ConfirmHost />
     {dropping && workspace.status === "ready" && <div className="drop-anywhere" aria-hidden="true"><span>Drop to add: job postings, career files, recordings</span></div>}
     {addJob && <AddJobPanel key={addJob.key} jobs={jobs} deletedJobs={deletedJobs} queue={jobQueue} prefill={addJob.prefill} onClose={() => setAddJob(null)} onQueueJob={queueJob} onConfirmNotApplied={confirmNotApplied}

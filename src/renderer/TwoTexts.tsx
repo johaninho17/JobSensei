@@ -1,5 +1,5 @@
 // Two texts side by side (U229): what they ask at the left, the document at the right. Choosing one side marks the other
-// and brings it into view, without moving the focus. Where both don't fit, the list folds to a button (shell-layout.ts).
+// and brings it into view. The focus moves only when a line is asked for from outside. Where both don't fit, the list folds to a button (shell-layout.ts).
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { listFolds, useWidthRule } from "./shell-layout";
 import { changedLines, inOrder, pairOf, type Picked, type Request } from "./two-texts";
@@ -15,6 +15,7 @@ export function TwoTexts({ listTitle, list, picked, requests, children }: {
   listTitle: string;
   /** Usually a RequestList; it can be anything that stands beside the document, such as the full posting. */
   list: ReactNode;
+  /** Kept in state by the page: a new object, even for the same line, brings it into view again. */
   picked: Picked;
   requests: Request[];
   /** The document. Its lines carry `data-line` (LineCard does). */
@@ -25,16 +26,29 @@ export function TwoTexts({ listTitle, list, picked, requests, children }: {
   const [asked, setAsked] = useState(false);
   const listOn = !folded || asked;
   const pair = pairOf(picked, requests);
-  const key = picked && `${picked.side}:${picked.id}`;
+  const first = useRef(true);
   useEffect(() => {
+    const opening = first.current;
+    first.current = false;
     if (!picked) return;
-    if (picked.side === "line") { show(root.current, "request", pair.requests[0]); return; }
+    if (picked.side === "line") {
+      show(root.current, "request", pair.requests[0]);
+      if (root.current?.contains(document.activeElement)) return;
+      // Asked for from outside, by the next step or the Agy panel: the line comes into view and gets the focus, on its
+      // text, never on a choice.
+      setAsked(false);
+      const frame = requestAnimationFrame(() => {
+        show(root.current, "line", picked.id);
+        if (!opening) root.current?.querySelector<HTMLElement>(`[data-line="${CSS.escape(picked.id)}"] .line-why`)?.focus({ preventScroll: true });
+      });
+      return () => cancelAnimationFrame(frame);
+    }
     if (!pair.lines.length) return;
     // In one column the document comes back, with the line marked.
     setAsked(false);
     const frame = requestAnimationFrame(() => show(root.current, "line", pair.lines[0]));
     return () => cancelAnimationFrame(frame);
-  }, [key]);
+  }, [picked]);
   return <div className={folded ? "two-texts is-folded" : "two-texts"} ref={root}>
     {folded && <button type="button" className="btn-quiet two-texts-switch" aria-expanded={asked} onClick={() => setAsked(!asked)}>{asked ? "Back to the document" : listTitle}</button>}
     {listOn && <section className="two-texts-list" aria-label={listTitle}>{!folded && <h2>{listTitle}</h2>}{list}</section>}

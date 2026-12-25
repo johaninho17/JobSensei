@@ -1,17 +1,19 @@
-/* The app's frame (U229): the top bar, the row of pages under it, the page, and the Agy panel beside or over it.
+/* The app's frame (U229): the top bar, the row of pages under it, the page, and the Agy panel beside or below it.
    Who gives way in a narrow window is decided in shell-layout.ts; this file only draws it. */
 .shell { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) var(--right-resizer-width) var(--right-panel-width); width: 100%; height: 100%; min-height: 0; overflow: hidden; background: var(--canvas); }
 .frame-head { grid-area: 1 / 1 / 2 / -1; min-width: 0; container: frame / inline-size; }
 .shell-main { grid-area: 2 / 1; display: grid; grid-template-rows: minmax(0, 1fr); min-width: 0; min-height: 0; }
 .shell .viewer-panel { min-height: 0; overflow: auto; padding: var(--space-5) var(--page-pad) var(--space-7); }
 .shell .panel-resizer.is-right { grid-area: 2 / 2; min-height: 0; }
-.shell .terminal-panel { grid-area: 2 / 3; min-height: 0; }
+.shell .terminal-panel { grid-area: 2 / 3; min-height: 0; background: var(--raised); }
 @media (max-width: 860px) { .shell { --page-pad: var(--space-5); } }
 
-/* The drawer: only where the panel and a readable document don't fit side by side. The page stays in sight and in use. */
-.shell.is-agy-drawer .terminal-panel { grid-area: 2 / 1 / 3 / -1; justify-self: end; z-index: 25; width: var(--drawer-width); max-width: 100%; border-left: 1px solid var(--line-strong); box-shadow: var(--shadow); animation: drawer-in var(--move); }
-.shell.is-agy-drawer .panel-resizer.is-right { grid-area: 2 / 1 / 3 / -1; justify-self: end; z-index: 26; width: 7px; margin-right: calc(var(--drawer-width) - 4px); background: transparent; }
-@keyframes drawer-in { from { transform: translateX(24px); opacity: 0; } }
+/* The drawer: only where the panel and a readable document don't fit side by side. It stands below the page and takes
+   part of its height, so what the page shows can still be scrolled into view and nothing lies hidden under it. */
+.shell.is-agy-drawer { grid-template-rows: auto minmax(0, 1fr) minmax(220px, 46%); }
+.shell.is-agy-drawer .shell-main { grid-column: 1 / -1; }
+.shell.is-agy-drawer .terminal-panel { grid-area: 3 / 1 / 4 / -1; border-top: 1px solid var(--line-strong); border-left: 0; border-radius: var(--radius-m) var(--radius-m) 0 0; box-shadow: var(--shadow); animation: drawer-in var(--move); }
+@keyframes drawer-in { from { transform: translateY(24px); opacity: 0; } }
 /* The panel's header stays on one row down to its smallest width. */
 .shell.is-agy-slim .terminal-header { flex-wrap: nowrap; gap: var(--space-2); padding-inline: 12px 10px; }
 .shell.is-agy-slim .terminal-header-title-group { gap: var(--space-2); }

@@ -13,9 +13,8 @@ describe("the Agy panel and the document", () => {
     expect(content(window)).toBeGreaterThanOrEqual(DOC_READABLE);
   });
 
-  it("at 760 it is a drawer over the page, which stays in sight beside it", () => {
-    expect(at(760)).toEqual({ drawer: true, agy: 430 });
-    expect(at(760, 900).agy).toBeLessThan(760);
+  it("at 760 it is a drawer below the page, as wide as the window", () => {
+    expect(at(760)).toEqual({ drawer: true, agy: 760 });
   });
 
   it("changes exactly where a readable document and the narrowest panel no longer fit side by side", () => {
@@ -46,8 +45,8 @@ describe("the Agy panel and the document", () => {
     expect(readFileSync("src/renderer/layout.css", "utf8")).toContain("@container app-page (max-width: 699.98px) {\n  .peek-panel { display: none; }");
     expect(readFileSync("electron/main.ts", "utf8")).toContain("minWidth: 720");
     const frame = readFileSync("src/renderer/frame.css", "utf8");
-    // A drawer lies on the page; the page is never hidden behind it.
-    expect(frame).toContain(".shell.is-agy-drawer .terminal-panel { grid-area: 2 / 1 / 3 / -1; justify-self: end;");
+    // The drawer has a row of its own, so the page is never hidden behind it.
+    expect(frame).toContain(".shell.is-agy-drawer .terminal-panel { grid-area: 3 / 1 / 4 / -1;");
     expect(frame).not.toMatch(/visibility: hidden/);
     // Two equal answers to "is it narrow": the page's smallest width counts the padding the narrow window really has.
     expect(PAGE_MIN - DOC_READABLE).toBe(2 * 24);
