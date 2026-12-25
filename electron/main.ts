@@ -24,6 +24,7 @@ import type { FeatureContext } from "./feature-context";
 import { activeCandidatePath, ensureRecruiterRoot, readRoster } from "./candidates";
 import { watch, type FSWatcher } from "node:fs";
 import { updateJobTracker } from "./tracker";
+import { forgetApplication, listDeletedApplications, listJobs } from "./application-history";
 import { draftRunning, latestRun, stopRunningDraft } from "./run-status";
 import { readStagedPosting, saveStagedJob, setPageRenderer, setStagedCompany, setStagedFacts, stagePastedJobDescription, stageLinkJobDescription, stageSavedJob } from "./jd-fetch";
 import { renderPage } from "./page-render";
@@ -382,6 +383,8 @@ ipcMain.handle("files:save-markdown", async (_event, input) => {
 });
 ipcMain.handle("files:delete", async (_event, relativePath: string) => {
   const workspace = requireWorkspace();
+  // The application is remembered as it is now, before its job goes to the Trash (#648).
+  if (relativePath === "jobs" || relativePath.startsWith("jobs/")) await listJobs(workspace);
   await deleteWorkspacePath(workspace, relativePath);
   invalidateSearchIndex(workspace);
   const current = await settingsStore.get();
@@ -462,7 +465,9 @@ ipcMain.handle("files:export-markdown-pdf", async (_event, input) => {
   return exportMarkdownPdf(requireWorkspace(), request.relativePath, request.textSize);
 });
 
-ipcMain.handle("jobs:list", async () => listJobFolders(requireWorkspace()));
+ipcMain.handle("jobs:list", async () => listJobs(requireWorkspace()));
+ipcMain.handle("jobs:list-deleted", async () => listDeletedApplications(requireWorkspace()));
+ipcMain.handle("jobs:forget", async (_event, jobId: unknown, deletedAt: unknown) => forgetApplication(requireWorkspace(), String(jobId), String(deletedAt)));
 ipcMain.handle("jobs:list-tree", async () => listJobTree(requireWorkspace()));
 ipcMain.handle("jobs:list-artifacts", async (_event, jobId: string) => listJobArtifacts(requireWorkspace(), jobId));
 ipcMain.handle("jobs:preview-artifact", async (_event, jobId: string, relativePath: string) => {
@@ -563,6 +568,7 @@ ipcMain.handle("jobs:update-tracker", async (_event, jobId: unknown, update: unk
   const tracker = await updateJobTracker(workspace, String(jobId), update);
   // A job that reached an interview banks its resume lines for later drafts (#355; proven-lines.ts owns the rule).
   if (tracker.status === "interviewing" || tracker.status === "offer") void bankProvenLines(workspace, String(jobId)).catch(() => undefined);
+  void listJobs(workspace).catch(() => undefined);
   return tracker;
 });
 // The job page's Edit details (electron/job-overrides.ts, #114): returns the job as shown after the change.

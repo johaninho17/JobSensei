@@ -5,17 +5,26 @@ import { TASK_DEFAULTS, poolLabel } from "../shared/agy-models";
 import { formatElapsed } from "../shared/duration";
 import { computeLearnings } from "../shared/learnings";
 import { computeOverview, overviewLayout } from "../shared/overview";
-import { draftedLabel } from "../shared/tracker";
-import type { AgyUsageView, JobFolderSummary } from "../shared/schemas";
+import { asJob } from "../shared/application-history";
+import { TRACKER_LABELS, draftedLabel, effectiveAppliedAt, effectiveStatus } from "../shared/tracker";
+import type { AgyUsageView, JobFolderSummary, RememberedApplication } from "../shared/schemas";
+import { Section } from "./Section";
+import { formatJobDate } from "./app-shared";
 import { AppPage, Panel, PanelGrid, Stat } from "./Templates";
 import { LearningsView } from "./InterviewsHome";
 import type { JobsFilter, JobsTab } from "./JobsHome";
 
 const pct = (value: number | null) => value === null ? "—" : `${Math.round(value * 100)}%`;
 
-export function OverviewView({ jobs, onOpenJobs, onOpenList, onOpenInterviews }: { jobs: JobFolderSummary[]; onOpenJobs: () => void; /** Opens Jobs on exactly the jobs a line counts. */ onOpenList: (tab: JobsTab, filter?: JobsFilter) => void; onOpenInterviews: () => void }) {
-  const view = useMemo(() => computeOverview(jobs), [jobs]);
-  const learn = useMemo(() => computeLearnings(jobs), [jobs]);
+/** "Company, title (rejected, applied Dec 3)": one application in words. */
+export function describeApplication(job: JobFolderSummary): string {
+  const applied = effectiveAppliedAt(job);
+  return `${[job.company, job.title].filter(Boolean).join(", ") || job.name} (${[TRACKER_LABELS[effectiveStatus(job)].toLowerCase(), applied && `applied ${formatJobDate(applied)}`].filter(Boolean).join(", ")})`;
+}
+
+export function OverviewView({ jobs, deleted, onForget, onOpenJobs, onOpenList, onOpenInterviews }: { jobs: JobFolderSummary[]; /** Applications whose job was deleted: counted here, and listed at the end (#648). */ deleted: RememberedApplication[]; onForget: (application: RememberedApplication) => void; onOpenJobs: () => void; /** Opens Jobs on exactly the jobs a line counts. */ onOpenList: (tab: JobsTab, filter?: JobsFilter) => void; onOpenInterviews: () => void }) {
+  const view = useMemo(() => computeOverview(jobs, deleted.map(asJob)), [jobs, deleted]);
+  const learn = useMemo(() => computeLearnings([...jobs, ...deleted.map(asJob)]), [jobs, deleted]);
   const layout = overviewLayout(view, learn);
   const [usage, setUsage] = useState<AgyUsageView | null>(null);
   useEffect(() => { void window.sensei.terminal.usage?.().then(setUsage).catch(() => undefined); }, []);
@@ -62,6 +71,9 @@ export function OverviewView({ jobs, onOpenJobs, onOpenList, onOpenInterviews }:
     </PanelGrid>}
 
     {FEATURES.learnings && <LearningsView learn={learn} layout={layout} />}
+    {deleted.length > 0 && <Section id="overview-deleted" title="Deleted jobs, still counted" count={deleted.length} defaultOpen={false}>
+      <ul className="learn-fixes">{deleted.map((entry) => <li key={asJob(entry).id}><span>{describeApplication(asJob(entry))}</span><button className="btn-link" aria-label={`Forget ${describeApplication(asJob(entry))}`} onClick={() => onForget(entry)}>Forget</button></li>)}</ul>
+    </Section>}
     {/* Your results first; how Agy's runs went comes last. */}
     {usage && (usage.limits.length > 0 || tasks.length > 0) && <Panel title="Agy">
       <div className="ov-agy">

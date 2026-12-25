@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { OverviewView } from "./OverviewView";
+import { OverviewView, describeApplication } from "./OverviewView";
+import { asJob } from "../shared/application-history";
 import { ContentNotice } from "./ContentNotice";
 import { ConfirmHost, askConfirm } from "./confirm";
 import { goTarget, neighborJob, statusKeyAction } from "../shared/shortcuts";
 import { isRecordingPath } from "../shared/recordings";
 import { activeInterviews } from "../shared/interview-progress";
 import { createPortal } from "react-dom";
-import { TRACKER_STATUSES, type JobQueue, type JobTrackerUpdate, type TrackerStatus, type RunStatus, type ApplicationStatus, type CandidateProfile, type ContextManifest, type FilePreview, type FileTreeNode, type InterviewOverview, type JobFolderSummary, type SearchResult, type Settings, type WorkspaceSummary } from "../shared/schemas";
+import { TRACKER_STATUSES, type JobQueue, type JobTrackerUpdate, type TrackerStatus, type RunStatus, type ApplicationStatus, type CandidateProfile, type ContextManifest, type FilePreview, type FileTreeNode, type InterviewOverview, type JobFolderSummary, type RememberedApplication, type SearchResult, type Settings, type WorkspaceSummary } from "../shared/schemas";
 import { advanceQueue, afterQuotaHit, agyReadiness, newQueueItem, promptForItem, quotaHitOnRunning, joinQueue, queueItemFor, queuePlace, withoutJob } from "../shared/job-queue";
 import { taskForAction } from "../shared/agy-models";
 import { jobsToCsv } from "../shared/jobs-csv";
@@ -100,6 +101,8 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   const [preview, setPreview] = useState<FilePreview | null>(null);
   const [baseResume, setBaseResume] = useState<string | null>(null);
   const [jobs, setJobs] = useState<JobFolderSummary[]>([]);
+  /** Applications whose job was deleted (#648): Overview counts them, and adding the posting again says so. */
+  const [deletedJobs, setDeletedJobs] = useState<RememberedApplication[]>([]);
   const [selectedCareerPaths, setSelectedCareerPaths] = useState<string[]>([]);
   const [selectedJobFiles, setSelectedJobFiles] = useState<string[]>([]);
   const [selectionInitialized, setSelectionInitialized] = useState(false);
@@ -199,10 +202,23 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   // Counts the starts, so "Start over" moves the keyboard to Agy's screen again; 0 is closed.
   const [agySigningIn, setAgySigningIn] = useState(0);
   async function loadReadiness() { try { const next = await window.sensei.setup.readiness(); setReadiness(next); return next; } catch { return null; } }
+  /** An application whose job was deleted is still an application: adding the role again says so first (#648). */
+  async function confirmNotApplied(incoming: { url?: string | null; company?: string | null; title?: string | null }): Promise<boolean> {
+    const found = findDuplicateJob(deletedJobs.map(asJob), incoming);
+    if (!found) return true;
+    if (shortcutAdding.current) notify("JobSensei has a question", "You may have applied to this job before. Open JobSensei to finish adding it.");
+    return askConfirm({ title: found.samePosting === false ? "You applied to an earlier posting of this role" : "You applied to this before", body: `${describeApplication(found.job)}. You deleted that job, but it still counts as an application.`, confirmLabel: "Add it again" });
+  }
+  async function forgetApplication(application: RememberedApplication) {
+    const job = asJob(application);
+    if (!(await askConfirm({ title: `Forget ${[job.company, job.title].filter(Boolean).join(", ") || job.name}?`, body: "It leaves your numbers, and JobSensei won't know you applied. This can't be undone.", confirmLabel: "Forget", danger: true }))) return;
+    try { await window.sensei.jobs.forget(application.id, application.deletedAt!); setDeletedJobs(await window.sensei.jobs.listDeleted()); }
+    catch (caught) { setError(messageOf(caught, "Couldn't forget that application.")); }
+  }
   /** A job the user already has is asked about before it is added again (#456: a new posting never lands in an old job). */
   async function confirmNotDuplicate(incoming: { url?: string | null; company?: string | null; title?: string | null }): Promise<boolean> {
     const found = findDuplicateJob(jobs, incoming);
-    if (!found) return true;
+    if (!found) return confirmNotApplied(incoming);
     // The same posting, still in the line: adding it again could only be refused later (#595).
     const inLine = found.samePosting ? queueItemFor(queueRef.current, found.job.id) : null;
     if (inLine && inLine.status !== "needs_attention") throw new Error("This job is already waiting for Agy.");
@@ -654,6 +670,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
         setBaseResume(nextBase);
         setResumeSettings(nextSettings);
         setJobs(nextJobs);
+        setDeletedJobs(FEATURES.overview ? await window.sensei.jobs.listDeleted().catch(() => []) : []);
         setJobTree(nextJobTree);
         setCandidateProfile(nextProfile);
         const defaultCareerPaths = selectionInitialized ? selectedCareerPaths : [...filePaths(nextTree).filter((path) => path.startsWith("context/structured/") && path !== "context/structured/README.md"), ...[nextSettings.baseResumePath, ...nextSettings.secondaryResumePaths, nextSettings.linkedinProfilePath].filter((path): path is string => Boolean(path))];
@@ -1105,7 +1122,8 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   }
 
   async function deletePath(path: string) {
-    if (!(await askConfirm({ title: `Move ${path} to Trash?`, body: "You can recover it from your system Trash or Recycle Bin.", confirmLabel: "Move to Trash", danger: true }))) return;
+    const applied = FEATURES.overview && jobs.some((job) => job.relativePath === path && effectiveStatus(job) !== "saved");
+    if (!(await askConfirm({ title: `Move ${path} to Trash?`, body: `You can recover it from your system Trash or Recycle Bin.${applied ? " It still counts as an application on Overview." : ""}`, confirmLabel: "Move to Trash", danger: true }))) return;
     setError(null);
     try {
       const deletedPrefix = `${path}/`;
@@ -1369,7 +1387,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
             if (candidateId === candidates?.activeId) { showPage("jobs-home"); return; }
             void window.sensei.candidates.switchTo(candidateId).then(() => window.location.reload(), (caught) => setError(messageOf(caught, "Couldn't open that candidate.")));
           }} />
-          : FEATURES.overview && currentLocation.kind === "overview-home" ? <OverviewView jobs={jobs} onOpenJobs={showJobsHome} onOpenList={showJobsList} onOpenInterviews={() => showPage("interviews-home")} />
+          : FEATURES.overview && currentLocation.kind === "overview-home" ? <OverviewView jobs={jobs} deleted={deletedJobs} onForget={(application) => void forgetApplication(application)} onOpenJobs={showJobsHome} onOpenList={showJobsList} onOpenInterviews={() => showPage("interviews-home")} />
           : currentLocation.kind === "docs-home" ? <DocsView />
           : !FEATURES.candidates && currentLocation.kind === "settings-home" ? <SettingsView profile={candidateProfile} settings={resumeSettings}
             onProfileUpdated={(updated) => setCandidateProfile(updated)} onSettingsUpdated={(updated) => setResumeSettings(updated)}
@@ -1416,7 +1434,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     <div className={`panel-resizer is-right ${layout.agy && !setupView.signIn ? "" : "is-collapsed"}`} role="separator" aria-label="Resize terminal panel" aria-orientation="vertical" aria-valuemin={RIGHT_PANEL_MIN} aria-valuemax={panelMaximum("right")} aria-valuenow={layout.agy} tabIndex={rightPanelOpen ? 0 : -1} onPointerDown={(event) => beginPanelResize("right", event)} onKeyDown={(event) => resizePanelWithKeyboard("right", event)} />
     <ConfirmHost />
     {dropping && workspace.status === "ready" && <div className="drop-anywhere" aria-hidden="true"><span>Drop to add: job postings, career files, recordings</span></div>}
-    {addJob && <AddJobPanel key={addJob.key} jobs={jobs} queue={jobQueue} prefill={addJob.prefill} onClose={() => setAddJob(null)} onQueueJob={queueJob}
+    {addJob && <AddJobPanel key={addJob.key} jobs={jobs} queue={jobQueue} prefill={addJob.prefill} onClose={() => setAddJob(null)} onQueueJob={queueJob} onConfirmNotApplied={confirmNotApplied}
       onAdded={(count, ahead, how, existing) => { setAddJob(null); if (setupView.firstRun) finishOnboarding(); void refresh(true); showToast(addedToast(count, ahead, how, jobQueue.autoRun, existing, needsSignIn), undefined, existing.length === 1 ? () => void openJob(existing[0]!.jobId) : undefined); }} />}
     <ToastRegion toasts={toasts} onDismiss={(id) => setToasts((current) => current.filter((toast) => toast.id !== id))} />
     {shortcutsOpen && <ShortcutsPanel onClose={() => setShortcutsOpen(false)} />}

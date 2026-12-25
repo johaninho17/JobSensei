@@ -7,7 +7,7 @@ import { reachedInterview } from "../src/shared/tracker";
 import { pruneHeadlessConversations } from "./agy-home";
 import { FILING_SCHEMA, fileAnswers, readAnswerInbox } from "./answer-filing";
 import { readCandidateProfile } from "./candidate-profile";
-import { listJobFolders } from "./job-folders";
+import { listJobsAndDeleted } from "./application-history";
 import { RATING_SCHEMA, SEARCH_SCHEMA, SEARCH_TIMEOUT_SECONDS, jobsForSearch, readSearchSettings, readSearchState, releaseSearchLock, runSearch, saveSearchState, searchLearning, takeSearchLock } from "./job-search";
 import { headlessAgy } from "./question-agent";
 import { resolveAgyExecutable } from "./terminal";
@@ -45,8 +45,8 @@ export async function runScheduledSearch(deps: {
   try {
     const agyPath = withAgy ? resolveAgyExecutable() : null;
     const agyHome = agyPath ? await deps.agyHome().catch(() => null) : null;
-    const allJobs = await listJobFolders(workspace).catch(() => []);
-    const { existingKeys, companies } = await jobsForSearch(workspace, allJobs.map((job) => ({ id: job.id, company: job.company, title: job.title, location: job.location, reachedInterview: reachedInterview(job) })));
+    const allJobs = await listJobsAndDeleted(workspace).catch(() => []);
+    const { existingKeys, companies } = await jobsForSearch(workspace, allJobs.map((job) => ({ id: job.id, company: job.company, title: job.title, location: job.location, reachedInterview: reachedInterview(job), url: job.role?.source ?? null })));
     const { run } = await runSearch({
       workspace,
       profile,

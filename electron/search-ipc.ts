@@ -4,7 +4,8 @@ import { externalLink } from "./open-link";
 import { join } from "node:path";
 import { readCandidateProfile } from "./candidate-profile";
 import type { FeatureContext } from "./feature-context";
-import { invalidateJobCache, listJobFolders } from "./job-folders";
+import { invalidateJobCache } from "./job-folders";
+import { listJobsAndDeleted } from "./application-history";
 import { RATING_SCHEMA, SEARCH_SCHEMA, clearPendingDrafts, jobsForSearch, searchLearning, rateItems, releaseSearchLock, searchLockHolder, takeSearchLock, readSearchSettings, readSearchState, runSearch, saveFoundJob, saveSearchSettings, setItemStatus, removeDismissed, stageFoundJob, SEARCH_TIMEOUT_SECONDS } from "./job-search";
 import { headlessAgy } from "./question-agent";
 import { runScheduledSearch } from "./scheduled-search";
@@ -15,7 +16,7 @@ import type { JobFolderSummary } from "../src/shared/schemas";
 import { reachedInterview } from "../src/shared/tracker";
 
 /** The user's jobs as the search needs them (company, title, whether one reached an interview). */
-const searchJobs = (jobs: JobFolderSummary[]) => jobs.map((job) => ({ id: job.id, company: job.company, title: job.title, location: job.location, reachedInterview: reachedInterview(job) }));
+const searchJobs = (jobs: JobFolderSummary[]) => jobs.map((job) => ({ id: job.id, company: job.company, title: job.title, location: job.location, reachedInterview: reachedInterview(job), url: job.role?.source ?? null }));
 const scheduleTarget = (ctx: FeatureContext, workspace: string) => ({ runtime: process.execPath, runner: join(ctx.appRoot(), "dist-electron", "electron", "job-search-runner.js"), workspace, userData: ctx.userDataPath() });
 let scheduleRepaired: "installed" | "removed" | null = null;
 
@@ -92,7 +93,7 @@ export function registerSearchIpc(ctx: FeatureContext): void {
       let result: { run: SearchRun } | null = null;
       try {
         const agyHome = agyPath ? await home(workspace) : null;
-        const allJobs = await listJobFolders(workspace);
+        const allJobs = await listJobsAndDeleted(workspace);
         const { existingKeys, companies } = await jobsForSearch(workspace, searchJobs(allJobs));
         result = await runSearch({
           jobCompanies: companies,
@@ -143,7 +144,7 @@ export function registerSearchIpc(ctx: FeatureContext): void {
   /** Companies from your jobs whose postings are on Ashby, Greenhouse, or Lever, for the watched list. */
   ipcMain.handle("search:suggest-watched", async () => {
     const workspace = ctx.requireWorkspace();
-    return (await jobsForSearch(workspace, searchJobs(await listJobFolders(workspace)))).companies;
+    return (await jobsForSearch(workspace, searchJobs(await listJobsAndDeleted(workspace)))).companies;
   });
   ipcMain.handle("search:set-status", async (_event, ids: unknown, status: unknown) => {
     if (status !== "new" && status !== "dismissed") throw new Error("Use Save or Add to queue for those.");
