@@ -372,6 +372,13 @@ export const jobTrackerUpdateSchema = z.object({
   outcome: jobOutcomeSchema.nullable().optional(),
 }).strict();
 export type JobTrackerUpdate = z.infer<typeof jobTrackerUpdateSchema>;
+/** After how many days without a reply an application archives itself (#650); null is never. */
+export const AUTO_ARCHIVE_DAYS = [30, 45, 60, 90, 180] as const;
+export const autoArchiveDaysSchema = z.union([z.literal(30), z.literal(45), z.literal(60), z.literal(90), z.literal(180), z.null()]);
+export type AutoArchiveDays = z.infer<typeof autoArchiveDaysSchema>;
+/** A job a sweep archived, and the change it made, so Undo leaves later changes alone. */
+export const archivedApplicationSchema = z.object({ jobId: z.string(), updatedAt: z.string() });
+export type ArchivedApplication = z.infer<typeof archivedApplicationSchema>;
 
 /** How far the drafts reach past the evidence (see electron/stretch-score.ts). Shown beside fit, never part of it. */
 export const stretchScoreSchema = z.object({
@@ -1713,6 +1720,12 @@ export interface SenseiApi {
     list(): Promise<JobFolderSummary[]>;
     /** Applications whose job was deleted (#648): still counted, never in the job lists. */
     listDeleted(): Promise<RememberedApplication[]>;
+    /** Applications with no reply archive themselves after this many days; null is never (#650). */
+    autoArchiveDays(): Promise<AutoArchiveDays>;
+    setAutoArchiveDays(days: AutoArchiveDays): Promise<AutoArchiveDays>;
+    /** Archives them now, except the jobs in `keep`; returns what it archived, for Undo. */
+    archiveQuiet(keep: string[]): Promise<ArchivedApplication[]>;
+    undoArchive(archived: ArchivedApplication[]): Promise<void>;
     /** Forgets one deleted job's application for good. */
     forget(jobId: string, deletedAt: string): Promise<void>;
     listTree(): Promise<FileTreeNode[]>;

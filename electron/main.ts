@@ -24,6 +24,7 @@ import type { FeatureContext } from "./feature-context";
 import { activeCandidatePath, ensureRecruiterRoot, readRoster } from "./candidates";
 import { watch, type FSWatcher } from "node:fs";
 import { updateJobTracker } from "./tracker";
+import { archiveQuiet, readAutoArchiveDays, saveAutoArchiveDays, undoArchive } from "./auto-archive";
 import { forgetApplication, listDeletedApplications, listJobs } from "./application-history";
 import { draftRunning, latestRun, stopRunningDraft } from "./run-status";
 import { readStagedPosting, saveStagedJob, setPageRenderer, setStagedCompany, setStagedFacts, stagePastedJobDescription, stageLinkJobDescription, stageSavedJob } from "./jd-fetch";
@@ -468,6 +469,10 @@ ipcMain.handle("files:export-markdown-pdf", async (_event, input) => {
 
 ipcMain.handle("jobs:list", async () => listJobs(requireWorkspace()));
 ipcMain.handle("jobs:list-deleted", async () => listDeletedApplications(requireWorkspace()));
+ipcMain.handle("jobs:auto-archive-days", async () => readAutoArchiveDays(requireWorkspace()));
+ipcMain.handle("jobs:set-auto-archive-days", async (_event, days: unknown) => saveAutoArchiveDays(requireWorkspace(), days));
+ipcMain.handle("jobs:archive-quiet", async (_event, keep: unknown) => archiveQuiet(requireWorkspace(), keep));
+ipcMain.handle("jobs:undo-archive", async (_event, archived: unknown) => undoArchive(requireWorkspace(), archived));
 ipcMain.handle("jobs:forget", async (_event, jobId: unknown, deletedAt: unknown) => forgetApplication(requireWorkspace(), String(jobId), String(deletedAt)));
 ipcMain.handle("jobs:list-tree", async () => listJobTree(requireWorkspace()));
 ipcMain.handle("jobs:list-artifacts", async (_event, jobId: string) => listJobArtifacts(requireWorkspace(), jobId));

@@ -7,11 +7,11 @@ import { goTarget, neighborJob, statusKeyAction } from "../shared/shortcuts";
 import { isRecordingPath } from "../shared/recordings";
 import { activeInterviews } from "../shared/interview-progress";
 import { createPortal } from "react-dom";
-import { TRACKER_STATUSES, type JobQueue, type JobTrackerUpdate, type TrackerStatus, type RunStatus, type ApplicationStatus, type CandidateProfile, type ContextManifest, type FilePreview, type FileTreeNode, type InterviewOverview, type JobFolderSummary, type RememberedApplication, type SearchResult, type Settings, type WorkspaceSummary } from "../shared/schemas";
+import { TRACKER_STATUSES, type JobQueue, type JobTrackerUpdate, type TrackerStatus, type RunStatus, type ApplicationStatus, type CandidateProfile, type ContextManifest, type FilePreview, type FileTreeNode, type InterviewOverview, type AutoArchiveDays, type JobFolderSummary, type RememberedApplication, type SearchResult, type Settings, type WorkspaceSummary } from "../shared/schemas";
 import { advanceQueue, afterQuotaHit, agyReadiness, newQueueItem, promptForItem, quotaHitOnRunning, joinQueue, queueItemFor, queuePlace, withoutJob } from "../shared/job-queue";
 import { taskForAction } from "../shared/agy-models";
 import { jobsToCsv } from "../shared/jobs-csv";
-import { TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, isArchived, liveApplicationCount, readyToSend, undoMove } from "../shared/tracker";
+import { TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, isArchived, liveApplicationCount, readyToSend, STALE_DAYS, staleApplications, undoMove } from "../shared/tracker";
 import { agySignedIn, type Readiness, type ReadinessItem } from "../shared/readiness";
 import { DRAFT_ACTION_ID, buildJobActions, type JobAction } from "./job-actions";
 import { SearchPalette, type PaletteAction } from "./SearchPalette";
@@ -887,6 +887,49 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     window.setTimeout(() => setToasts((current) => current.filter((toast) => toast.id !== id)), undo || open ? 8000 : 5000);
   }
 
+  // Applications with no reply archive themselves once the user said yes (#650; electron/auto-archive.ts owns the rule).
+  // Checked when the app opens a workspace, every hour, and when the choice changes.
+  const [archiveDays, setArchiveDays] = useState<AutoArchiveDays | undefined>(undefined);
+  const archiving = useRef(false);
+  /** Starred jobs and jobs waiting for Agy stay where they are. */
+  const neverArchived = () => [...storedFavoriteJobIds(), ...queueRef.current.items.flatMap((item) => item.jobId ? [item.jobId] : [])];
+  async function sweepQuiet(firstYes = false) {
+    if (archiving.current) return;
+    archiving.current = true;
+    try {
+      const archived = await window.sensei.jobs.archiveQuiet(neverArchived());
+      if (!archived.length) return;
+      await refresh(true);
+      const undo = async () => {
+        try {
+          if (firstYes) setArchiveDays(await window.sensei.jobs.setAutoArchiveDays(null));
+          await window.sensei.jobs.undoArchive(archived);
+          await refresh(true);
+        } catch (caught) { setError(messageOf(caught, "Couldn't bring those applications back.")); }
+      };
+      // Stays until it is closed: jobs that leave Active must not do so unseen.
+      setToasts((current) => [...current.slice(-2), { id: Date.now() + Math.random(), message: `${plural(archived.length, "application")} with no reply archived. ${archived.length === 1 ? "It still counts" : "They still count"} as applied.`, undo: () => void undo(), open: () => showJobsList("archived"), openLabel: "Show" }]);
+    } catch (caught) { setError(messageOf(caught, "Couldn't archive applications with no reply.")); }
+    finally { archiving.current = false; }
+  }
+  const sweepRef = useRef(sweepQuiet);
+  sweepRef.current = sweepQuiet;
+  useEffect(() => {
+    if (!FEATURES.overview || workspace?.status !== "ready") return;
+    void window.sensei.jobs.autoArchiveDays().then((days) => { setArchiveDays(days); if (days !== null) void sweepRef.current(); }, () => undefined);
+    const timer = window.setInterval(() => void sweepRef.current(), 3_600_000);
+    return () => window.clearInterval(timer);
+  }, [workspace?.status, workspace?.path]);
+  /** Overview's line and the Jobs menu: archives them now, and from then on by itself. */
+  async function startAutoArchive() {
+    const kept = new Set(neverArchived());
+    const count = staleApplications(jobs).filter((job) => !kept.has(job.id)).length;
+    if (!count) { showToast("These are starred or waiting for Agy, so they stay."); return; }
+    if (!(await askConfirm({ title: `Archive ${plural(count, "application")} with no reply?`, body: `${count === 1 ? "It still counts" : "They still count"} as applied, and nothing is deleted. From now on JobSensei archives an application by itself after ${STALE_DAYS} days with no news. You can change that in Settings, under Privacy and data.`, confirmLabel: "Archive" }))) return;
+    try { setArchiveDays(await window.sensei.jobs.setAutoArchiveDays(STALE_DAYS)); } catch (caught) { setError(messageOf(caught, "Couldn't save that choice.")); return; }
+    await sweepQuiet(true);
+  }
+
   // When a run finishes: say what it found, then queue strong matches only if the user turned auto-draft on.
   searchFinishedRef.current = (run) => {
     if (!FEATURES.jobSearch) return;
@@ -1385,9 +1428,9 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
             if (candidateId === candidates?.activeId) { showPage("jobs-home"); return; }
             void window.sensei.candidates.switchTo(candidateId).then(() => window.location.reload(), (caught) => setError(messageOf(caught, "Couldn't open that candidate.")));
           }} />
-          : FEATURES.overview && currentLocation.kind === "overview-home" ? <OverviewView jobs={jobs} deleted={deletedJobs} onForget={(application) => void forgetApplication(application)} onOpenJobs={showJobsHome} onOpenList={showJobsList} onOpenInterviews={() => showPage("interviews-home")} />
+          : FEATURES.overview && currentLocation.kind === "overview-home" ? <OverviewView jobs={jobs} onArchiveQuiet={archiveDays === null ? () => void startAutoArchive() : null} deleted={deletedJobs} onForget={(application) => void forgetApplication(application)} onOpenJobs={showJobsHome} onOpenList={showJobsList} onOpenInterviews={() => showPage("interviews-home")} />
           : currentLocation.kind === "docs-home" ? <DocsView />
-          : !FEATURES.candidates && currentLocation.kind === "settings-home" ? <SettingsView profile={candidateProfile} settings={resumeSettings}
+          : !FEATURES.candidates && currentLocation.kind === "settings-home" ? <SettingsView archiveDays={archiveDays ?? null} onArchiveDays={async (days) => { setArchiveDays(await window.sensei.jobs.setAutoArchiveDays(days)); if (days !== null) void sweepQuiet(); }} profile={candidateProfile} settings={resumeSettings}
             onProfileUpdated={(updated) => setCandidateProfile(updated)} onSettingsUpdated={(updated) => setResumeSettings(updated)}
             onOpenFile={(path) => void selectFile(path)} />
           : FEATURES.agyPage && currentLocation.kind === "agy-home" ? <AgyView queue={jobQueue} jobs={jobs} onOpenJobs={() => void showPage("jobs-home")} busyLabel={busyJobLabel} onRun={runAgyAction} onOpenActivity={(open) => { if (open.jobId) openJobView(open.jobId, open.tab ?? "overview", open.roundId); else if (open.page) void showPage(open.page); }} onShowAgy={() => setRightPanelOpen(true)} saved={agyBehaviorSchema.parse(candidateProfile?.preferences.agy ?? {})} onSaveBehavior={async (agy) => {
@@ -1424,7 +1467,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
             bullets={FEATURES.candidates ? undefined : <BulletBankPanel onToast={showToast} />}
             jobFiles={<section className="panel"><h2>Job files in context</h2><button className="btn-link" onClick={() => { setSelectedJobFiles([]); void updateContext(selectedCareerPaths, []); }} disabled={!selectedJobFiles.length}>Clear job files ({selectedJobFiles.length})</button><div className="context-tree">{jobTree.length ? jobTree.map((node) => <TreeNode key={node.relativePath} node={node} selectedPath={selectedPath} baseResume={baseResume} onSelect={selectFile} selectedPaths={selectedJobFiles} onTogglePath={togglePath} onDelete={deletePath} revealPath={treeRevealPath} />) : <p className="empty-small">No job folders yet.</p>}</div></section>}
           />
-          : <JobsHome jobs={jobs} onOrderChange={(ids) => { jobOrder.current = ids; }} onOpenJob={openJob} onOpenJobView={openJobView} onOpenEvaluation={(jobId) => { setEvaluationRequest({ jobId, at: Date.now() }); openJobView(jobId, "application"); }} onMoveToTrash={(jobId) => deletePath(`jobs/${jobId}`)} onUpdateTracker={updateTracker} onToast={showToast} statusGroup={jobsStatusGroup} onStatusGroup={setJobsStatusGroup} queue={jobQueue} agyReady={agyReady} onOpenAgy={() => setRightPanelOpen(true)} onSaveQueue={(next) => void saveQueue(next)} onQueueJob={queueJob} onAddJob={() => openAddJob(null)} setup={<SetupLine readiness={readiness} onOpen={() => showPage("setup-home")} />} />}
+          : <JobsHome jobs={jobs} onArchiveQuiet={FEATURES.overview ? archiveDays === null ? () => void startAutoArchive() : null : undefined} onOrderChange={(ids) => { jobOrder.current = ids; }} onOpenJob={openJob} onOpenJobView={openJobView} onOpenEvaluation={(jobId) => { setEvaluationRequest({ jobId, at: Date.now() }); openJobView(jobId, "application"); }} onMoveToTrash={(jobId) => deletePath(`jobs/${jobId}`)} onUpdateTracker={updateTracker} onToast={showToast} statusGroup={jobsStatusGroup} onStatusGroup={setJobsStatusGroup} queue={jobQueue} agyReady={agyReady} onOpenAgy={() => setRightPanelOpen(true)} onSaveQueue={(next) => void saveQueue(next)} onQueueJob={queueJob} onAddJob={() => openAddJob(null)} setup={<SetupLine readiness={readiness} onOpen={() => showPage("setup-home")} />} />}
         {loading && <div className="viewer-state">Reading local workspace…</div>}
         {error && <p className="error-copy viewer-error">{error}</p>}
       </section>
@@ -1459,7 +1502,7 @@ function NavIcon({ name }: { name: "reports" | "jobs" | "search" | "interviews" 
   return <svg className="nav-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d={paths[name]} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }
 
-type Toast = { id: number; message: string; undo?: () => void; /** Opens the one job the message names. */ open?: () => void; /** The job whose status this toast's Undo takes back. */ movedJobId?: string };
+type Toast = { id: number; message: string; undo?: () => void; /** Opens the one job the message names. */ open?: () => void; /** The open button's words when it isn't one job. */ openLabel?: string; /** The job whose status this toast's Undo takes back. */ movedJobId?: string };
 
 /** Short confirmations with Undo, announced to screen readers. */
 function ToastRegion({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id: number) => void }) {
@@ -1467,7 +1510,7 @@ function ToastRegion({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id: n
     {toasts.map((toast) => <div key={toast.id} className="toast">
       <span>{toast.message}</span>
       {toast.undo && <button className="btn-link" onClick={() => { toast.undo!(); onDismiss(toast.id); }}>Undo</button>}
-      {toast.open && <button className="btn-link" onClick={() => { toast.open!(); onDismiss(toast.id); }}>Open job</button>}
+      {toast.open && <button className="btn-link" onClick={() => { toast.open!(); onDismiss(toast.id); }}>{toast.openLabel ?? "Open job"}</button>}
       <button className="toast-close" aria-label="Dismiss" onClick={() => onDismiss(toast.id)}>×</button>
     </div>)}
   </div>;

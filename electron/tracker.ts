@@ -26,8 +26,11 @@ export async function updateJobTracker(workspacePath: string, jobId: string, inp
     const update = jobTrackerUpdateSchema.parse(input);
     const current = (await readJobTracker(jobPath)) ?? jobTrackerSchema.parse({});
     const statusChanged = update.status !== undefined && update.status !== current.status;
+    // News brings an archived job back (#650): a live status, or an interview added.
+    const news = (statusChanged && ["applied", "interviewing", "offer"].includes(update.status!)) || (update.interviews?.length ?? 0) > current.interviews.length;
     const next = jobTrackerSchema.parse({
       ...current,
+      ...(news ? { archivedAt: null } : {}),
       ...update,
       // An explicit null means "no date" (Undo); only a move that says nothing about the date gets today.
       appliedAt: statusChanged && update.status === "applied" && update.appliedAt === undefined && !current.appliedAt ? localDay(now)

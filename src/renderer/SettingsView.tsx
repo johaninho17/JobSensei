@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { logisticsUpdate, parseNames, readLogistics } from "../shared/profile-fields";
 import { pickBaseLetter } from "../shared/base-cover-letter";
 import { DEFAULT_LETTER_STYLE_SETUPS, LETTER_STYLES, LETTER_STYLE_LABELS, letterStyleSetupSchema, type LetterStyle, type LetterStyleSetup, type LetterStyleSetups } from "../shared/letter-styles";
-import { EMPTY_INTERVIEW_LOGISTICS, type CandidateProfile, type Settings } from "../shared/schemas";
+import { AUTO_ARCHIVE_DAYS, EMPTY_INTERVIEW_LOGISTICS, type AutoArchiveDays, type CandidateProfile, type Settings } from "../shared/schemas";
 import { messageOf, toast } from "./app-shared";
 import { BackupSetting } from "./BackupSetting";
 import { BrowserSetting } from "./BrowserSetting";
@@ -53,7 +53,10 @@ export function keepEdits<T extends object>(draft: T, saved: T, next: T): T {
   return { ...next, ...Object.fromEntries(edited.map((key) => [key, draft[key]])) };
 }
 
-export function SettingsView({ profile, settings, onProfileUpdated, onSettingsUpdated, onOpenFile }: {
+export function SettingsView({ archiveDays, onArchiveDays, profile, settings, onProfileUpdated, onSettingsUpdated, onOpenFile }: {
+  archiveDays: AutoArchiveDays;
+  /** Saved at once, not with the page's Save. */
+  onArchiveDays: (days: AutoArchiveDays) => Promise<void>;
   profile: CandidateProfile | null;
   settings: Settings;
   onProfileUpdated: (updated: CandidateProfile) => void;
@@ -208,7 +211,10 @@ export function SettingsView({ profile, settings, onProfileUpdated, onSettingsUp
           <SettingsRow title="Other resumes" note="More evidence for Agy to draw on" control={<button type="button" className="btn-quiet" onClick={() => choose("secondary")}>Add</button>} />
         </Panel>}
 
-        {section === "privacy" && <><Panel><BrowserSetting /><BackupSetting /></Panel><PrivacyAndTerms /></>}
+        {section === "privacy" && <><Panel><BrowserSetting /><BackupSetting />{FEATURES.overview && <SettingsRow title="Archive applications with no reply" htmlFor="settings-archive" note="They still count as applied"
+          control={<select id="settings-archive" value={archiveDays ?? "never"} onChange={(event) => { setProblem(null); void onArchiveDays(event.target.value === "never" ? null : Number(event.target.value) as AutoArchiveDays).catch((caught) => setProblem(messageOf(caught, "Couldn't save that choice."))); }}>
+            <option value="never">Never</option>{AUTO_ARCHIVE_DAYS.map((days) => <option key={days} value={days}>After {days} days</option>)}
+          </select>} />}</Panel><PrivacyAndTerms /></>}
       </div>
     </div>
   </AppPage>;

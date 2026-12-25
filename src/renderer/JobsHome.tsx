@@ -165,7 +165,7 @@ export function secondPressOpensJob({ detail, pending }: { detail: number; pendi
   return detail === 2 && pending !== null;
 }
 
-export function JobsHome({ jobs, onOrderChange, onOpenJob, onOpenJobView, onOpenEvaluation, onMoveToTrash, onUpdateTracker, onToast, statusGroup, onStatusGroup: setStatusGroup, queue, agyReady, onOpenAgy, onSaveQueue, onQueueJob, onAddJob, setup }: { onAddJob: () => void; onOrderChange?: (ids: string[]) => void; agyReady: boolean; onOpenAgy: () => void; onToast: (message: string, undo?: () => void) => void; statusGroup: string | null; onStatusGroup: (group: string | null) => void; queue: JobQueue; onSaveQueue: (queue: JobQueue) => void; onQueueJob: QueueJob; setup: React.ReactNode; jobs: JobFolderSummary[]; onOpenJob: (jobId: string) => void; onOpenJobView: (jobId: string, tab: JobWorkspaceTab, roundId?: string) => void; onOpenEvaluation: (jobId: string) => void; onMoveToTrash: (jobId: string) => void; onUpdateTracker: (jobId: string, update: JobTrackerUpdate, options?: { quiet?: boolean; undoOf?: TrackerStatus }) => Promise<(() => Promise<void>) | undefined> }) {
+export function JobsHome({ jobs, onArchiveQuiet, onOrderChange, onOpenJob, onOpenJobView, onOpenEvaluation, onMoveToTrash, onUpdateTracker, onToast, statusGroup, onStatusGroup: setStatusGroup, queue, agyReady, onOpenAgy, onSaveQueue, onQueueJob, onAddJob, setup }: { /** Archives applications with no reply, now and from then on (#650): null once that is on, missing in the Recruiter Edition. */ onArchiveQuiet?: (() => void) | null; onAddJob: () => void; onOrderChange?: (ids: string[]) => void; agyReady: boolean; onOpenAgy: () => void; onToast: (message: string, undo?: () => void) => void; statusGroup: string | null; onStatusGroup: (group: string | null) => void; queue: JobQueue; onSaveQueue: (queue: JobQueue) => void; onQueueJob: QueueJob; setup: React.ReactNode; jobs: JobFolderSummary[]; onOpenJob: (jobId: string) => void; onOpenJobView: (jobId: string, tab: JobWorkspaceTab, roundId?: string) => void; onOpenEvaluation: (jobId: string) => void; onMoveToTrash: (jobId: string) => void; onUpdateTracker: (jobId: string, update: JobTrackerUpdate, options?: { quiet?: boolean; undoOf?: TrackerStatus }) => Promise<(() => Promise<void>) | undefined> }) {
   const [query, setQuery] = useUiState("jobs:query", "");
   // Add jobs stays as the user left it, across pages and restarts (#452); it takes focus only when just opened.
   const [addOpen, setAddOpen] = useUiState("sensei-jobs-add-open", false, { saved: flag() });
@@ -272,6 +272,14 @@ export function JobsHome({ jobs, onOrderChange, onOpenJob, onOpenJobView, onOpen
     setBulkBusy(true);
     try { for (const job of chosen) undos.push(await onUpdateTracker(job.id, { status }, { quiet: true })); } finally { setBulkBusy(false); }
     onToast(bulkMovedLine(chosen, status), () => void (async () => { for (const undo of undos) await undo?.(); })());
+    exitSelect();
+  }
+  /** Archived view: brings the selected jobs back to the lists. A rejected or withdrawn job is archived by its status, so it stays. */
+  async function unarchiveSelected() {
+    const chosen = jobs.filter((job) => selected.has(job.id) && job.tracker?.archivedAt);
+    setBulkBusy(true);
+    try { for (const job of chosen) await onUpdateTracker(job.id, { archivedAt: null }, { quiet: true }); } finally { setBulkBusy(false); }
+    onToast(`${plural(chosen.length, "job")} back in Jobs`, () => void (async () => { for (const job of chosen) await onUpdateTracker(job.id, { archivedAt: job.tracker!.archivedAt }, { quiet: true }); })());
     exitSelect();
   }
   async function archiveJob(job: JobFolderSummary, archive: boolean) {
@@ -397,7 +405,7 @@ export function JobsHome({ jobs, onOrderChange, onOpenJob, onOpenJobView, onOpen
   // The status views in the header (mock A): the four main ones, plus the one picked in the sidebar when it is another.
   const headViews = tabCounts.filter((candidate) => MAIN_TABS.includes(candidate.id) || candidate.id === tab);
   const groups = tab === "archived"
-    ? [{ key: "reached", label: "Reached interviews", jobs: visibleJobs.filter(reachedInterview) }, { key: "no-interview", label: "No interview", jobs: visibleJobs.filter((job) => !reachedInterview(job)) }].filter((entry) => entry.jobs.length)
+    ? [{ key: "reached", label: "Reached interviews", jobs: visibleJobs.filter(reachedInterview) }, { key: "no-reply", label: "No reply", jobs: visibleJobs.filter((job) => !reachedInterview(job) && effectiveStatus(job) === "applied") }, { key: "no-interview", label: "No interview", jobs: visibleJobs.filter((job) => !reachedInterview(job) && effectiveStatus(job) !== "applied") }].filter((entry) => entry.jobs.length)
     : groupJobs(visibleJobs, group).map((entry) => ({ ...entry, action: group === "company" && entry.jobs.length > 1 ? <button className="btn-link" onClick={() => setFacets({ ...facets, company: entry.label })}>View company</button> : undefined }));
   const toolbar = <>
     <label className="workspace-search"><span aria-hidden="true">⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search jobs…" aria-label="Search jobs" /></label>
@@ -426,7 +434,8 @@ export function JobsHome({ jobs, onOrderChange, onOpenJob, onOpenJobView, onOpen
         <button className="menu-item" title="Select several jobs to change their status at once (or Cmd/Ctrl-click a job)" onClick={(event) => { (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); if (selecting) exitSelect(); else setSelecting(true); }}>{selecting ? "Done selecting" : "Select jobs"}</button>
         <button className="menu-item" disabled={!visibleJobs.length} title="Export the jobs shown to a spreadsheet" onClick={() => void window.sensei.jobs.exportCsv(jobsToCsv(visibleJobs, CSV_COLUMNS)).then((path) => setExported(path ? `Saved ${visibleJobs.length} job${visibleJobs.length === 1 ? "" : "s"} to ${path.split(/[\\/]/).pop()}` : "")).catch(() => setExported("Export failed."))}>Export these jobs to CSV</button>
         <button className="menu-item" onClick={(event) => { (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); setHealthOpen(true); }}>Data health</button>
-        {stale.length > 0 && <button className="menu-item" disabled={closing} onClick={() => void closeStale()}>{closing ? "Closing…" : `Mark ${stale.length} with no reply for ${STALE_DAYS}+ days as rejected`}</button>}
+        {stale.length > 0 && onArchiveQuiet && <button className="menu-item" onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); onArchiveQuiet(); }}>{`Archive ${stale.length} with no reply for ${STALE_DAYS}+ days`}</button>}
+        {stale.length > 0 && onArchiveQuiet === undefined && <button className="menu-item" disabled={closing} onClick={() => void closeStale()}>{closing ? "Closing…" : `Mark ${stale.length} with no reply for ${STALE_DAYS}+ days as rejected`}</button>}
       </div>
     </details>
   </>;
@@ -468,6 +477,7 @@ export function JobsHome({ jobs, onOrderChange, onOpenJob, onOpenJobView, onOpen
       {selected.size > 0 && <button className="btn-link" onClick={() => setSelected(new Set())}>Clear</button>}
       <button className="btn-link" onClick={exitSelect}>Done</button>
       <span className="select-bar-actions">
+        {tab === "archived" && <button className="btn-quiet" disabled={bulkBusy || !jobs.some((job) => selected.has(job.id) && job.tracker?.archivedAt)} onClick={() => void unarchiveSelected()}>Unarchive</button>}
         <span className="muted">Mark as</span>
         {TRACKER_STATUSES.map((status) => <button key={status} className="btn-quiet" disabled={!selected.size || bulkBusy} onClick={() => void setSelectedStatus(status)}>{TRACKER_LABELS[status]}</button>)}
       </span>

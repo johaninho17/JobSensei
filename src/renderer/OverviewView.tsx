@@ -22,7 +22,7 @@ export function describeApplication(job: JobFolderSummary): string {
   return `${[job.company, job.title].filter(Boolean).join(", ") || job.name} (${[TRACKER_LABELS[effectiveStatus(job)].toLowerCase(), applied && `applied ${formatJobDate(applied)}`].filter(Boolean).join(", ")})`;
 }
 
-export function OverviewView({ jobs, deleted, onForget, onOpenJobs, onOpenList, onOpenInterviews }: { jobs: JobFolderSummary[]; /** Applications whose job was deleted: counted here, and listed at the end (#648). */ deleted: RememberedApplication[]; onForget: (application: RememberedApplication) => void; onOpenJobs: () => void; /** Opens Jobs on exactly the jobs a line counts. */ onOpenList: (tab: JobsTab, filter?: JobsFilter) => void; onOpenInterviews: () => void }) {
+export function OverviewView({ jobs, deleted, onForget, onArchiveQuiet, onOpenJobs, onOpenList, onOpenInterviews }: { jobs: JobFolderSummary[]; /** Applications whose job was deleted: counted here, and listed at the end (#648). */ deleted: RememberedApplication[]; onForget: (application: RememberedApplication) => void; /** Archives applications with no reply, now and from then on (#650); null once that is on. */ onArchiveQuiet: (() => void) | null; onOpenJobs: () => void; /** Opens Jobs on exactly the jobs a line counts. */ onOpenList: (tab: JobsTab, filter?: JobsFilter) => void; onOpenInterviews: () => void }) {
   const view = useMemo(() => computeOverview(jobs, deleted.map(asJob)), [jobs, deleted]);
   const learn = useMemo(() => computeLearnings([...jobs, ...deleted.map(asJob)]), [jobs, deleted]);
   const layout = overviewLayout(view, learn);
@@ -31,14 +31,14 @@ export function OverviewView({ jobs, deleted, onForget, onOpenJobs, onOpenList, 
   const needs = [
     // Drafted is not checked: the count matches the Drafted view it opens, and never claims the drafts are ready (U207).
     view.readyToSend > 0 && { text: `${view.readyToSend} ${draftedLabel() === "Drafted" ? "drafted, not sent" : "ready to send"}`, action: "Review", go: () => onOpenList("ready") },
-    view.stale > 0 && { text: `${view.stale} applied over 30 days ago with no news`, action: "Review", go: () => onOpenList("applied", "quiet") },
-  ].filter((item): item is { text: string; action: string; go: () => void } => Boolean(item));
+    view.stale > 0 && { text: `${view.stale} applied over 30 days ago with no news`, action: "Review", go: () => onOpenList("applied", "quiet"), also: onArchiveQuiet && { action: "Archive", go: onArchiveQuiet } },
+  ].filter((item): item is { text: string; action: string; go: () => void; also?: { action: string; go: () => void } | null } => Boolean(item));
   const peak = Math.max(1, ...view.months.map((month) => month.applied));
   const tasks = (usage?.tasks ?? []).filter((task) => task.runs > 0).sort((a, b) => b.runs - a.runs);
 
   return <AppPage className="ov-page" title="Overview">
     {needs.length > 0 && <div className="ov-needs" role="status" aria-label="Needs you">
-      {needs.map((item) => <span key={item.text} className="ov-need">{item.text} <button className="btn-link" aria-label={`${item.action} ${item.text}`} onClick={item.go}>{item.action}</button></span>)}
+      {needs.map((item) => <span key={item.text} className="ov-need">{item.text} <button className="btn-link" aria-label={`${item.action} ${item.text}`} onClick={item.go}>{item.action}</button>{item.also && <> <button className="btn-link" aria-label={`${item.also.action} ${item.text}`} onClick={item.also.go}>{item.also.action}</button></>}</span>)}
     </div>}
     {/* Nothing applied yet: one line and one action, no cards of zeros (U191). The needs line already offers Jobs. */}
     {layout.empty && <p className="empty-line">Nothing applied yet.{needs.length === 0 && <button className="btn-quiet" onClick={onOpenJobs}>Go to Jobs</button>}</p>}
