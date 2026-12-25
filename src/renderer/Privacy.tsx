@@ -21,5 +21,5 @@ export function PrivacyAndTerms() {
 
 /** The same page as a dialog, for screens shown before Settings exists (first run, the candidate list). */
 export function PrivacyDialog({ onClose }: { onClose: () => void }) {
-  return <Dialog label="Privacy and terms" size="l" className="privacy-dialog" onClose={onClose} actions={<button className="btn-primary" autoFocus onClick={onClose}>Close</button>}><PrivacyAndTerms /></Dialog>;
+  return <Dialog label="Privacy and terms" size="l" className="privacy-dialog" onClose={onClose} actions={<button className="btn-primary" onClick={onClose}>Close</button>}><PrivacyAndTerms /></Dialog>;
 }

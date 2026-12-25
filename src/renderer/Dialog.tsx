@@ -27,7 +27,7 @@ export function Dialog({ title, label, onClose, onSubmit, size = "s", closeOnOut
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
     // A field or button with autoFocus has it already.
-    if (!box.current?.contains(document.activeElement)) box.current?.focus();
+    if (!box.current?.contains(document.activeElement)) box.current?.focus({ preventScroll: true });
     return () => opener?.focus?.();
   }, []);
   function onKeyDown(event: KeyboardEvent) {
@@ -35,7 +35,7 @@ export function Dialog({ title, label, onClose, onSubmit, size = "s", closeOnOut
     if (event.key !== "Tab") return;
     const stops = [...(box.current?.querySelectorAll<HTMLElement>(CAN_FOCUS) ?? [])].filter((element) => element.getClientRects().length > 0);
     const edge = event.shiftKey ? stops[0] : stops.at(-1);
-    if (!stops.length || document.activeElement === edge || (event.shiftKey && document.activeElement === box.current)) { event.preventDefault(); (event.shiftKey ? stops.at(-1) : stops[0])?.focus(); }
+    if (!stops.length || document.activeElement === edge || (event.shiftKey && document.activeElement === box.current)) { event.preventDefault(); (event.shiftKey ? stops.at(-1) : stops[0])?.focus({ preventScroll: true }); }
   }
   const Box = onSubmit ? "form" : "div";
   return <div className="dialog-backdrop" role="presentation" onKeyDown={onKeyDown} onMouseDown={(event) => { if (closeOnOutside && event.target === event.currentTarget) onClose(); }}>
