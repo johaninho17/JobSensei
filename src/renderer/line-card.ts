@@ -17,7 +17,9 @@ export type CardLine = {
   source?: { says: string; of: string } | null;
 };
 export type LineChoice = "keep" | "back" | "undoAgy" | "takeOut" | "reword";
-export const CHOICE_WORDS: Record<LineChoice, string> = { keep: "Keep it, it is true", back: "Put the old line back", undoAgy: "Put the line from before back", takeOut: "Take it out", reword: "Change the words" };
+/** Said when Agy wrote the line on request and the check has nothing of its own to name. */
+export const AGY_WROTE = "Agy wrote this from what you asked for. Keep it only if it is true and you can explain it in an interview.";
+export const CHOICE_WORDS: Record<LineChoice, string> = { keep: "Keep it, it is true", back: "Put back your earlier line", undoAgy: "Put back the line from before Agy", takeOut: "Take it out", reword: "Change the words" };
 
 export function lineLabel(line: CardLine): string | null {
   if (line.beforeAgy) return "Agy changed this line. Check it";
