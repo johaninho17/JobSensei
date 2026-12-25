@@ -147,7 +147,8 @@ describe("apply and undo on a workspace", () => {
     await rm(join(root, old));
     await put("context/structured/notes.md", "From debrief/northwind-recruiter.md. Added later.");
     expect(await canUndoWorkspaceTidy(root)).toBe(true);
-    await undoWorkspaceTidy(root);
+    // The note that names the recording isn't a file put back (#665).
+    expect(await undoWorkspaceTidy(root)).toEqual({ restored: 1 });
     expect(await readFile(join(root, old), "utf8")).toBe("transcript");
     expect(await readFile(join(root, "context/structured/notes.md"), "utf8")).toBe(`From ${old}. Added later.`);
     expect(await canUndoWorkspaceTidy(root)).toBe(false);

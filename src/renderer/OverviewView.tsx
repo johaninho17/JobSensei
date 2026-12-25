@@ -19,7 +19,8 @@ const pct = (value: number | null) => value === null ? "—" : `${Math.round(val
 /** "Company, title (rejected, applied Dec 3)": one application in words. */
 export function describeApplication(job: JobFolderSummary): string {
   const applied = effectiveAppliedAt(job);
-  return `${[job.company, job.title].filter(Boolean).join(", ") || job.name} (${[TRACKER_LABELS[effectiveStatus(job)].toLowerCase(), applied && `applied ${formatJobDate(applied)}`].filter(Boolean).join(", ")})`;
+  const status = effectiveStatus(job);
+  return `${[job.company, job.title].filter(Boolean).join(", ") || job.name} (${[!(applied && status === "applied") && TRACKER_LABELS[status].toLowerCase(), applied && `applied ${formatJobDate(applied)}`].filter(Boolean).join(", ")})`;
 }
 
 export function OverviewView({ jobs, deleted, onForget, onArchiveQuiet, onOpenJobs, onOpenList, onOpenInterviews }: { jobs: JobFolderSummary[]; /** Applications whose job was deleted: counted here, and listed at the end (#648). */ deleted: RememberedApplication[]; onForget: (application: RememberedApplication) => void; /** Archives applications with no reply, now and from then on (#650); null once that is on. */ onArchiveQuiet: (() => void) | null; onOpenJobs: () => void; /** Opens Jobs on exactly the jobs a line counts. */ onOpenList: (tab: JobsTab, filter?: JobsFilter) => void; onOpenInterviews: () => void }) {

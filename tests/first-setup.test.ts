@@ -27,6 +27,9 @@ describe("Agy's screen during setup", () => {
   it("the app draws the panel from that answer, never hiding it because setup is unfinished", () => {
     const app = readFileSync("src/renderer/App.tsx", "utf8");
     expect(app).toContain("visible={setupView.panel} signIn={setupView.signIn}");
+    // Deleted applications count as use, so deleting every job doesn't bring first setup back (#666).
+    expect(app).toMatch(/jobsOnRecord = workspace\.jobCount \+ deletedJobs\.length/);
+    expect(app).toContain("jobCount: jobsOnRecord,");
     expect(app).not.toMatch(/visible=\{[^}]*!needsSetup/);
     // Agy's own screen, not the chat, is what the sign-in happens on.
     expect(readFileSync("src/renderer/TerminalPanel.tsx", "utf8")).toContain('const showConsole = signIn || viewMode === "console";');
