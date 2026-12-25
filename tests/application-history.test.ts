@@ -73,6 +73,27 @@ describe("Applications are remembered (#648)", () => {
     expect((await saved()).map((entry) => entry.id)).not.toContain("juniper");
   });
 
+  it("says who set the status; one the app worked out follows its files until the job is deleted", async () => {
+    const pdfs = join(root, "jobs", "juniper", "pdfs");
+    const inRecord = async () => ((await saved()) as Array<{ id: string; statusFrom: string }>).filter((entry) => entry.id !== "northstar").map((entry) => `${entry.id} ${entry.statusFrom}`);
+    const make = async () => { await mkdir(pdfs, { recursive: true }); await writeFile(join(root, "jobs", "juniper", "cover_letter.md"), "Hello"); await writeFile(join(pdfs, "letter.pdf"), "x"); };
+    await make();
+    await listJobs(root);
+    expect(await inRecord()).toEqual(["harbor user", "juniper app"]);
+    await rm(pdfs, { recursive: true });
+    await listJobs(root);
+    expect(await inRecord()).toEqual(["harbor user"]);
+    await make();
+    await addJob("prepped", "Lakeside Clinic", null);
+    await mkdir(join(root, "jobs", "prepped", "interviews"), { recursive: true });
+    await writeFile(join(root, "jobs", "prepped", "interviews", "interview.json"), JSON.stringify({ rounds: [{ id: "r1", label: "Recruiter" }], currentRoundId: "r1" }));
+    const before = await numbers();
+    for (const id of ["juniper", "prepped"]) await rm(join(root, "jobs", id), { recursive: true });
+    expect(await inRecord()).toEqual(["harbor user", "juniper app", "prepped app"]);
+    const after = await numbers();
+    expect([after.view, after.names]).toEqual([before.view, before.names]);
+  });
+
   it("knows a deleted application when its posting is added again, until it is forgotten", async () => {
     await listJobs(root);
     await expect(forgetApplication(root, "harbor")).rejects.toThrow("still in Jobs");

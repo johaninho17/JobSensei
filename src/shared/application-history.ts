@@ -7,6 +7,7 @@ import { effectiveAppliedAt } from "./tracker";
 export function rememberJob(job: JobFolderSummary): RememberedApplication {
   return rememberedApplicationSchema.parse({
     ...job,
+    statusFrom: job.tracker ? "user" : "app",
     tracker: job.tracker && { ...job.tracker, notes: "", tags: [], interviews: job.tracker.interviews.map((event) => ({ ...event, note: "" })) },
   });
 }

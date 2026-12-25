@@ -475,7 +475,11 @@ export type JobFolderSummary = z.infer<typeof jobFolderSummarySchema>;
 export const rememberedApplicationSchema = jobFolderSummarySchema.pick({
   id: true, company: true, title: true, createdAt: true, rating: true, interviewRoundLabel: true, hasApplicationMaterials: true,
   hasPdfs: true, pdfsAt: true, tracker: true, gapTerms: true, settingsScore: true,
-}).extend({ role: roleFactsSchema.pick({ source: true, workMode: true, seniority: true, payRange: true }).nullable().default(null) });
+}).extend({
+  /** Who said it was applied to: the user, or the app from the PDFs or interview prep (`effectiveStatus`). */
+  statusFrom: z.enum(["user", "app"]),
+  role: roleFactsSchema.pick({ source: true, workMode: true, seniority: true, payRange: true }).nullable().default(null),
+});
 export type RememberedApplication = z.infer<typeof rememberedApplicationSchema>;
 
 export const searchResultKindSchema = z.enum(["job", "career", "application", "interview", "action"]);
