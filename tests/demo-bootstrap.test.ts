@@ -91,11 +91,11 @@ Acme is hiring an Integrations Engineer to connect APIs and sustain partner upti
     const workspace = await makeTestWorkspace();
     try {
       await mkdir(join(workspace, "jobs", "test-role", ".sensei"), { recursive: true });
-      await writeFile(join(workspace, "jobs", "test-role", "original_jd.md"), "# Engineer\nPlaid is seeking an Integrations Operations Engineer.", "utf8");
+      await writeFile(join(workspace, "jobs", "test-role", "original_jd.md"), "# Engineer\nParcelwren is seeking a Carrier Integrations Engineer.", "utf8");
       await writeFile(join(workspace, "jobs", "test-role", ".sensei", "job.json"), JSON.stringify({
         id: "test-role",
-        company: "Plaid",
-        title: "Integrations Operations Engineer",
+        company: "Parcelwren",
+        title: "Carrier Integrations Engineer",
       }), "utf8");
 
       const coverLetter = `**ALEX MORGAN**
@@ -104,11 +104,11 @@ Portland, OR
 October 2, 2026
 
 Hiring Team
-Plaid
+Parcelwren
 
 Dear Hiring Team,
 
-Over the past eight years, my engineering career has developed from designing core REST services to scaling partner pipelines. I am writing regarding the Integrations Operations Engineer role at Plaid to connect this background to your team.
+Over the past eight years, my engineering career has developed from designing core REST services to scaling partner pipelines. I am writing regarding the Carrier Integrations Engineer role at Parcelwren to connect this background to your team.
 
 At Meridian, I led integration engineering across 25 partner APIs.
 

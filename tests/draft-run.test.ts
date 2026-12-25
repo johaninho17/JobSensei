@@ -24,7 +24,7 @@ async function demoWorkspace(): Promise<{ workspace: string; jobId: string }> {
   await writeFile(join(workspace, "jobs", "northstar-other-role", "original_jd.md"), "# Other role\n");
   await mkdir(join(workspace, "jobs", jobId, ".sensei"), { recursive: true });
   await writeFile(join(workspace, "jobs", jobId, ".sensei", "tracker.json"), JSON.stringify({ status: "applied" }));
-  await writeFile(join(workspace, "jobs", jobId, ".sensei", "posting.json"), JSON.stringify({ company: "Plaid", title: "Integrations Operations Engineer" }));
+  await writeFile(join(workspace, "jobs", jobId, ".sensei", "posting.json"), JSON.stringify({ company: "Parcelwren", title: "Carrier Integrations Engineer" }));
   return { workspace, jobId };
 }
 
@@ -74,8 +74,8 @@ describe("redraft and agy:bench runner", () => {
   });
 
   it("asks for the draft the way the app's Draft application action does", () => {
-    expect(draftPrompt("plaid-ops", "Plaid", "Integrations Operations Engineer")).toBe("Draft the application for Plaid Integrations Operations Engineer (job: plaid-ops)");
-    expect(draftPrompt("plaid-ops", null, null)).toBe("Draft the application for plaid-ops (job: plaid-ops)");
+    expect(draftPrompt("parcelwren-integrations", "Parcelwren", "Carrier Integrations Engineer")).toBe("Draft the application for Parcelwren Carrier Integrations Engineer (job: parcelwren-integrations)");
+    expect(draftPrompt("parcelwren-integrations", null, null)).toBe("Draft the application for parcelwren-integrations (job: parcelwren-integrations)");
   });
 
   it("prepares its own Agy home under the builder folder, never the app's", async () => {

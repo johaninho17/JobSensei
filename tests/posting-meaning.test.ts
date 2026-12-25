@@ -125,9 +125,15 @@ describe("posting:check --headings", () => {
     expect((await readdir(join(dir, "jobs"))).length).toBeGreaterThan(2);
   });
 
-  it("reads the demo posting's 'What Excites Us' list as its requirements", async () => {
+  it("reads a 'What Excites Us' list as the requirements", () => {
+    expect(buildPostingRecord(posting("## What Excites Us", "- 3+ years in support")).requiredItems).toEqual(["3+ years in support"]);
+  });
+
+  it("reads the demo posting's requirements and pay", async () => {
     const { readFile } = await import("node:fs/promises");
-    const demo = await readFile(join(__dirname, "..", "examples", "demo-workspace", "jobs", "plaid-integrations-operations-engineer", "original_jd.md"), "utf8");
-    expect(buildPostingRecord(demo).requiredItems.length).toBeGreaterThan(0);
+    const demo = await readFile(join(__dirname, "..", "examples", "demo-workspace", "jobs", "parcelwren-carrier-integrations-engineer", "original_jd.md"), "utf8");
+    const record = buildPostingRecord(demo);
+    expect(record.requiredItems).toHaveLength(6);
+    expect(record.pay?.min).toBe(128000);
   });
 });
