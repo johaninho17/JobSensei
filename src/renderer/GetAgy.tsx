@@ -20,7 +20,7 @@ export function GetAgy({ installing, children }: { /** Google's installer alread
   return <>
     <p>Agy is the AI that writes your resumes and letters. It's made by Google and isn't on this computer yet. JobSensei can get it from Google and install it for you, under <a className="btn-link" href={TERMS} target="_blank" rel="noreferrer">Google's terms</a>.</p>
     {busy && <p className="first-setup-wait" role="status">Getting Agy from Google. This can take a few minutes, and you can keep using JobSensei.</p>}
-    {problem && !busy && <p className="inline-error" role="alert">{problem} <a className="btn-link" href={STEPS} target="_blank" rel="noreferrer">Google's own steps</a></p>}
+    {problem && !busy && <p className="inline-error" role="alert">{problem} <a className="btn-link" href={STEPS} target="_blank" rel="noreferrer">See Google's own steps</a></p>}
     <div className="first-setup-actions"><button type="button" className="btn-primary" disabled={busy} onClick={() => void get()}>{busy ? "Getting Agy…" : problem ? "Try again" : "Get Agy from Google"}</button>{children}</div>
   </>;
 }

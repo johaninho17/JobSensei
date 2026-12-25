@@ -178,7 +178,7 @@ export function FirstSetup({ profile, readiness, hasJobs, signingIn, onSigningIn
     {privacyOpen && <PrivacyDialog onClose={() => setPrivacyOpen(false)} />}
     <ol className="first-setup-steps">
       {step("resume", 1, "Your resume", { done: steps.resumeDone, summary: steps.resumeDone && read ? `${profile?.identity.fullName ?? name} · ${plural(read.jobs.length, "job")}, skills${read.education ? ", education" : ""}` : undefined, side: steps.resumeDone && <button className="btn-link" onClick={() => { onSigningIn(false); setReviewing(true); }}>Change</button>, body: resumeBody })}
-      {step("agy", 2, agyDone ? "Signed in to Agy" : agyMissing ? "Get Agy" : "Sign in to Agy", { done: agyDone, summary: agySkipped ? agyMissing ? "Not on this computer yet" : "Not signed in yet" : undefined, side: agySkipped && <button className="btn-quiet" disabled={busy} onClick={() => setAgyLater(false)}>{agyMissing ? "Fix" : "Sign in"}</button>, body: agyBody })}
+      {step("agy", 2, agyDone ? "Signed in to Agy" : agyMissing ? "Get Agy" : "Sign in to Agy", { done: agyDone, summary: agySkipped ? readiness?.agyInstalling ? "Getting Agy from Google…" : agyMissing ? "Not on this computer yet" : "Not signed in yet" : undefined, side: agySkipped && <button className="btn-quiet" disabled={busy} onClick={() => setAgyLater(false)}>{readiness?.agyInstalling ? "Show" : agyMissing ? "Fix" : "Sign in"}</button>, body: agyBody })}
       {!hasJobs && step("job", 3, "Add your first job", { done: false, body: <>
         <p>Use a link, the text of the posting, or a file.{agyDone ? "" : " Agy starts on it after you sign in."}</p>
         <div className="first-setup-actions"><button className="btn-primary" onClick={onAddJob}>Add a job</button></div>

@@ -108,8 +108,6 @@ jobs:
         run: |
           npx electron-builder --config build-config/edition.cjs --publish ${{ inputs.test_only && 'never' || 'always' }}
 
-      # Opens the packaged app on this OS with an empty workspace and fails if the window doesn't render.
-      # The release stays a draft until this passes on both platforms.
       # JobSensei doesn't contain Agy; it runs Google's installer when the user asks (#646). This runs the app's own
       # code for that on this OS, so a change on Google's side is seen here before a user meets it. No sign-in.
       # The next step starts this Agy from the packaged app.
@@ -117,6 +115,8 @@ jobs:
         shell: bash
         run: node scripts/smoke-get-agy.mjs
 
+      # Opens the packaged app on this OS with an empty workspace and fails if the window doesn't render.
+      # The release stays a draft until this passes on both platforms.
       - name: Smoke-test the packaged app
         shell: bash
         run: node scripts/smoke-packaged.mjs

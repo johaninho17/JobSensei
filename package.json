@@ -28,7 +28,7 @@
     "migrate:job-descriptions": "node scripts/migrate-original-jds.mjs",
     "start": "electron .",
     "postinstall": "node scripts/ensure-pty-helper.cjs",
-    "dist": "npm run pack:binaries && npm run build && electron-builder --config build-config/edition.cjs",
+    "dist": "npm run build && electron-builder --config build-config/edition.cjs",
     "dist:mac": "npm run build && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --config build-config/edition.cjs --mac",
     "dist:win": "npm run build && electron-builder --config build-config/edition.cjs --win",
     "interview:context": "tsc -p tsconfig.electron.json && node dist-electron/electron/interview-context.js",

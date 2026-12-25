@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { computeReadiness, type ReadinessInput } from "../electron/setup-readiness";
-import { RESUME_FORMAT_HELP } from "../src/shared/readiness";
+import { RESUME_FORMAT_HELP, needsOnlyAgy } from "../src/shared/readiness";
 import { candidateProfileSchema, type ContextManifest } from "../src/shared/schemas";
 
 const DEMO_RESUME = resolve("examples/demo-workspace/resumes/Alex_Morgan_Resume.md");
@@ -73,6 +73,10 @@ describe("setup readiness", () => {
     await workspace();
     await copyFile(DEMO_RESUME, join(dir, "resumes", "Alex_Morgan_Resume.md"));
     expect((await computeReadiness(input({ profile: profile(), agy: { installed: false, signedIn: null } }))).blocker).toBe("Finish setup first. Agy isn't on this computer yet. Open the Agy panel and press Get Agy from Google.");
+    const only = await computeReadiness(input({ profile: profile(), agy: { installed: false, installing: true, signedIn: null } }));
+    expect(item(only, "agy").detail).toContain("Getting Agy from Google");
+    expect(needsOnlyAgy(only)).toBe(true);
+    expect(needsOnlyAgy(await computeReadiness(input({ profile: null, agy: { installed: false, signedIn: null } })))).toBe(false);
     // Installed but not yet seen signed in: shown as a step to do, but jobs can be queued (the queue waits for Agy).
     const unknown = await computeReadiness(input({ profile: profile(), agy: { installed: true, signedIn: null } }));
     expect(item(unknown, "agy").state).toBe("missing");

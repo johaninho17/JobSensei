@@ -116,7 +116,7 @@ export async function computeReadiness(input: ReadinessInput): Promise<Readiness
   add({
     id: "agy", level: "required", state: !input.agy.installed ? "missing" : input.agy.signedIn === true ? "done" : input.agy.signedIn === false ? "problem" : "missing", action: "agy", path: null,
     title: "Agy signed in",
-    detail: !input.agy.installed ? "Agy isn't on this computer yet. Open the Agy panel and press Get Agy from Google."
+    detail: input.agy.installing ? "Getting Agy from Google. This can take a few minutes." : !input.agy.installed ? "Agy isn't on this computer yet. Open the Agy panel and press Get Agy from Google."
       : input.agy.signedIn === true ? (input.agy.plan ? `Agy is ready. ${input.agy.plan}.` : "Agy is ready.")
       : input.agy.signedIn === false ? "Agy is waiting for you: open the Agy panel and finish signing in."
       : "Installed. Open the Agy panel and sign in once.",

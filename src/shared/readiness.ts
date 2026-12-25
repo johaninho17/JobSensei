@@ -61,6 +61,12 @@ export type Readiness = z.infer<typeof readinessSchema>;
 /** The words used everywhere a base resume can't be read (Get Started, Setup, the snapshot that Agy sees). Both editions read PDFs (#356). */
 export const RESUME_FORMAT_HELP = "JobSensei reads a base resume from a Word (.docx), Markdown (.md), or PDF file. A PDF must have selectable text (not a scan); check what JobSensei read after adding it.";
 
+/** True when getting Agy is the only required step left (#646), so the message is about Agy and not the resume or profile. */
+export function needsOnlyAgy(readiness: Pick<Readiness, "agyInstalled" | "items">): boolean {
+  const left = readiness.items.filter((item) => item.level === "required" && item.state !== "done");
+  return !readiness.agyInstalled && left.length > 0 && left.every((item) => item.id === "agy");
+}
+
 /**
  * Why a base resume can't be used yet (#579): only the first thing that is wrong, with the heading to add or the file
  * to choose. One owner for Setup, first setup, the job queue, and the snapshot Agy sees.

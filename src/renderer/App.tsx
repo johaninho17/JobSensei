@@ -11,7 +11,7 @@ import { advanceQueue, afterQuotaHit, agyReadiness, newQueueItem, promptForItem,
 import { taskForAction } from "../shared/agy-models";
 import { jobsToCsv } from "../shared/jobs-csv";
 import { TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, isArchived, liveApplicationCount, readyToSend, undoMove } from "../shared/tracker";
-import { agySignedIn, type Readiness, type ReadinessItem } from "../shared/readiness";
+import { agySignedIn, needsOnlyAgy, type Readiness, type ReadinessItem } from "../shared/readiness";
 import { DRAFT_ACTION_ID, buildJobActions, type JobAction } from "./job-actions";
 import { SearchPalette, type PaletteAction } from "./SearchPalette";
 import { SettingsView } from "./SettingsView";
@@ -217,7 +217,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   async function queueJob(input: { kind: "link"; url: string; batch?: { index: number; size: number } } | { kind: "paste"; text: string; note?: string; html?: string } | { kind: "found"; id: string; auto?: boolean } | { kind: "saved"; jobId: string } | { kind: "staged"; id: string; url: string | null; company: string; title: string }, manual: boolean): Promise<number> {
     // The app says what setup is missing before a job reaches Agy (electron/setup-readiness.ts owns the rules).
     const ready = await loadReadiness();
-    if (ready && !ready.ready) throw new Error(`${ready.blocker} Open Profile in the sidebar.`);
+    if (ready && !ready.ready) throw new Error(needsOnlyAgy(ready) ? ready.blocker! : `${ready.blocker} Open Profile in the sidebar.`);
     // Links are fetched here, by the app: Agy's sandbox has no network. The saved posting is queued like a paste,
     // and a page that can't be read is reported now instead of stalling the queue.
     const item = newQueueItem({ kind: "paste", label: null, note: input.kind === "paste" ? input.note : null }, new Date(), manual);
@@ -814,6 +814,8 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     const run = action.run;
     if (run.kind === "prompt") { insertJobPrompt({ prompt: run.text, label: action.label, id: action.id }); return; }
     if (run.call === "new-conversation") {
+      // Without Agy the panel holds a plain shell, which must not get Agy's command; the panel offers to get Agy (#646).
+      if (readiness?.agyInstalled === false) { setRightPanelOpen(true); return; }
       // Cleared in place (#110): the panel stays as it is and the queue counts the next job as the first.
       void window.sensei.terminal.write("/clear\r").then(() => { jobsInConversation.current = 0; showToast("Started a new conversation. Your files are not touched."); }, (caught) => setError(messageOf(caught, "Couldn't start a new conversation.")));
       return;
@@ -1299,7 +1301,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
         {FEATURES.interviews && <li className={FEATURES.mockInterview ? "side-has-sub" : undefined}><button aria-current={activePage === "interviews-home" ? "page" : undefined} onClick={() => showPage("interviews-home")}><NavIcon name="interviews" /><span className="side-label">Interviews</span>{activeInterviewCount > 0 && <span className="side-count" title={`${activeInterviewCount} active interview process${activeInterviewCount === 1 ? "" : "es"}`}>{activeInterviewCount}</span>}</button>{FEATURES.mockInterview && <><button className="side-sub-toggle" aria-label={sideInterviewsOpen ? "Hide interview views" : "Show interview views"} aria-expanded={sideInterviewsOpen} aria-controls="side-interviews-views" onClick={toggleSideInterviews}><span aria-hidden="true">{sideInterviewsOpen ? "▾" : "▸"}</span></button>
           {sideInterviewsOpen && <ul id="side-interviews-views" className="side-sub"><li><button aria-current={activePage === "mock-home" ? "page" : undefined} onClick={openMockInterview}><span className="side-label">Mock Interview</span></button></li></ul>}</>}</li>}
         {/* One Profile item: Setup and Career context are one page with tabs (U78). */}
-        <li><button aria-current={activePage === "setup-home" || (!FEATURES.candidates && activePage === "context-home") ? "page" : undefined} onClick={() => showPage("setup-home")}><NavIcon name="setup" />{FEATURES.candidates ? "Profile" : <span className="side-label">Profile</span>}{!FEATURES.candidates && FEATURES.newFilesNotice && newContextFiles.length > 0 && <span className="side-due" title={`${newContextFiles.length} new career file${newContextFiles.length === 1 ? "" : "s"} to review`}>{newContextFiles.length} new</span>}{readiness && (FEATURES.candidates ? <span className={readiness.ready ? "side-count" : "side-due"}>{readiness.ready ? "Ready" : "Needs a resume"}</span> : <span className={readiness.ready ? "side-count" : "side-due"} title={readiness.ready ? "Everything required is done" : "A required step is missing"}>{readiness.done} of {readiness.total}</span>)}</button></li>
+        <li><button aria-current={activePage === "setup-home" || (!FEATURES.candidates && activePage === "context-home") ? "page" : undefined} onClick={() => showPage("setup-home")}><NavIcon name="setup" />{FEATURES.candidates ? "Profile" : <span className="side-label">Profile</span>}{!FEATURES.candidates && FEATURES.newFilesNotice && newContextFiles.length > 0 && <span className="side-due" title={`${newContextFiles.length} new career file${newContextFiles.length === 1 ? "" : "s"} to review`}>{newContextFiles.length} new</span>}{readiness && (FEATURES.candidates ? <span className={readiness.ready ? "side-count" : "side-due"}>{readiness.ready ? "Ready" : needsOnlyAgy(readiness) ? "Needs Agy" : "Needs a resume"}</span> : <span className={readiness.ready ? "side-count" : "side-due"} title={readiness.ready ? "Everything required is done" : "A required step is missing"}>{readiness.done} of {readiness.total}</span>)}</button></li>
       </ul>
       {/* Favorites shows once something is starred (U82); the star itself says what it does. */}
       {!FEATURES.candidates && favoriteJobs.length > 0 && (() => { const favoritesOpen = favoritesOpenPick ?? favoriteJobs.length <= 3; return <section className="side-recent" aria-labelledby="side-recent-title">

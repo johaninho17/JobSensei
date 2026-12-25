@@ -20,7 +20,7 @@ export function installCommand(platform: NodeJS.Platform = process.platform): { 
 export const INSTALL_PROBLEM = {
   offline: "JobSensei couldn't reach Google. Check your internet connection, then try again.",
   slow: "The download took too long and was stopped. Try again on a faster connection.",
-  failed: "Google's installer stopped before Agy was ready. Try again, or follow Google's own steps.",
+  failed: "Google's installer stopped before Agy was ready. Try again.",
 } as const;
 
 /** What went wrong, in the user's words. curl's codes: 6 and 7 no connection, 28 timed out, 35 and 56 connection cut. */

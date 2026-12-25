@@ -12,6 +12,8 @@ describe("Agy is never in our installers (#646)", () => {
   it("nothing packages, downloads or looks for a bundled Agy", async () => {
     const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
     expect(pkg.build.extraResources.map((entry: { to: string }) => entry.to)).not.toContain("bin");
+    // A removed step must not stay behind in another command (`dist` still ran pack:binaries).
+    for (const [, name] of JSON.stringify(pkg.scripts).matchAll(/npm run ([\w:-]+)/g)) expect(Object.keys(pkg.scripts)).toContain(name);
     const scripts = await readdir(join(root, "scripts"));
     const read = (path: string) => readFile(join(root, path), "utf8");
     const texts = await Promise.all([read(".github/workflows/release.yml"), read("electron/terminal.ts"), ...scripts.map((name) => read(join("scripts", name)))]);
