@@ -1484,7 +1484,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     <div className={`panel-resizer is-right ${layout.agy && !setupView.signIn ? "" : "is-collapsed"}`} role="separator" aria-label="Resize terminal panel" aria-orientation="vertical" aria-valuemin={RIGHT_PANEL_MIN} aria-valuemax={panelMaximum("right")} aria-valuenow={layout.agy} tabIndex={rightPanelOpen ? 0 : -1} onPointerDown={(event) => beginPanelResize("right", event)} onKeyDown={(event) => resizePanelWithKeyboard("right", event)} />
     <ConfirmHost />
     {dropping && workspace.status === "ready" && <div className="drop-anywhere" aria-hidden="true"><span>Drop to add: job postings, career files, recordings</span></div>}
-    {addJob && <AddJobPanel key={addJob.key} jobs={jobs} queue={jobQueue} prefill={addJob.prefill} onClose={() => setAddJob(null)} onQueueJob={queueJob} onConfirmNotApplied={confirmNotApplied}
+    {addJob && <AddJobPanel key={addJob.key} jobs={jobs} deletedJobs={deletedJobs} queue={jobQueue} prefill={addJob.prefill} onClose={() => setAddJob(null)} onQueueJob={queueJob} onConfirmNotApplied={confirmNotApplied}
       onAdded={(count, ahead, how, existing) => { setAddJob(null); if (setupView.firstRun) finishOnboarding(); void refresh(true); showToast(addedToast(count, ahead, how, jobQueue.autoRun, existing, needsSignIn), undefined, existing.length === 1 ? () => void openJob(existing[0]!.jobId) : undefined); }} />}
     <ToastRegion toasts={toasts} onDismiss={(id) => setToasts((current) => current.filter((toast) => toast.id !== id))} />
     {shortcutsOpen && <ShortcutsPanel onClose={() => setShortcutsOpen(false)} />}

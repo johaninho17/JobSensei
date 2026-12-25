@@ -5,8 +5,9 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadStagedJobDescription, readStagedPosting, saveStagedJob, setStagedFacts, stagePastedJobDescription, withHeaderFacts } from "../electron/jd-fetch";
 import { postingRecordFor } from "../electron/posting-record";
-import { addedToast, draftWarnings } from "../src/renderer/AddJobPanel";
+import { addedToast, draftWarnings, knownBefore } from "../src/renderer/AddJobPanel";
 import { listJobFolders } from "../electron/job-folders";
+import { rememberJob } from "../src/shared/application-history";
 import { advanceQueue, newQueueItem } from "../src/shared/job-queue";
 import type { StagedReading } from "../src/shared/schemas";
 
@@ -169,5 +170,28 @@ describe("Queue from Add job", () => {
     const result = advanceQueue({ autoRun: false, items: [...waiting, added] }, null, now.getTime());
     expect(result.send).toBeNull();
     expect(result.queue.autoRun).toBe(false);
+  });
+});
+
+describe("a posting the user already has or applied to (#675)", () => {
+  const url = "https://jobs.example.com/northstar/123";
+  async function savedJob() {
+    const root = await mkdtemp(join(tmpdir(), "known-before-"));
+    await stagePastedJobDescription(root, POSTING, "paste-known1");
+    await setStagedFacts(root, "paste-known1", { title: "Solutions Engineer", company: "Northstar Labs" });
+    await saveStagedJob(root, "paste-known1");
+    return (await listJobFolders(root))[0]!;
+  }
+  it("says it on the card, with the job's name and status, and follows the fields", async () => {
+    const job = await savedJob();
+    const incoming = { url: null, company: "Northstar Labs", title: "Solutions Engineer" };
+    expect(knownBefore([job], [], incoming)).toMatch(/^You already have this job: Northstar Labs, Solutions Engineer \(saved/);
+    expect(knownBefore([job], [], { ...incoming, title: "Account Manager" })).toBeNull();
+    expect(knownBefore([job], [], { ...incoming, company: "" })).toBeNull();
+    const applied = { ...job, tracker: { schemaVersion: 1, status: "applied", appliedAt: "2026-10-03", notes: "", tags: [], interviews: [], history: [], updatedAt: "2026-10-03T12:00:00.000Z" } } as typeof job;
+    expect(knownBefore([applied], [], incoming)).toMatch(/^You applied to this before: Northstar Labs, Solutions Engineer \(applied Oct 3/);
+    // A deleted job's application counts too, and another link to the same role is an earlier posting.
+    expect(knownBefore([], [rememberJob(applied)], incoming)).toMatch(/^You applied to this before/);
+    expect(knownBefore([applied], [], { ...incoming, url })).toMatch(/^You applied to an earlier posting of this role before/);
   });
 });

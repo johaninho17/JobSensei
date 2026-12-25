@@ -1634,6 +1634,7 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .add-job-field input { font: var(--fs-13) var(--font-ui); color: var(--ink); }
 .add-job-field.is-unsure input { border-color: var(--brass); }
 .add-job-field em { color: var(--brass); font-style: normal; }
+.add-job-known { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-s); background: var(--brass-tint); font-weight: 600; }
 .add-job-warnings { display: grid; gap: var(--space-1); margin: 0; padding: var(--space-2) var(--space-3) var(--space-2) var(--space-5); border-radius: var(--radius-s); background: var(--brass-tint); font-size: var(--fs-13); }
 .add-job-preview { max-height: 420px; overflow-y: auto; padding: var(--space-2) 0; }
 .add-job-preview h3 { margin: 0; }
