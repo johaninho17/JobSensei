@@ -228,7 +228,7 @@ export const candidateProfileSchema = z.object({
 });
 export type CandidateProfile = z.infer<typeof candidateProfileSchema>;
 export type ContactKind = "phone" | "email" | "location";
-/** What a save answers with: the profile, and the details it changed that the base resume doesn't clearly show (#705), never stored. */
+/** What a save answers with: the profile, and the details it changed that new resumes don't get (#705), never stored. */
 export type SavedProfile = CandidateProfile & { keptOnResume?: ContactKind[] };
 
 export const candidateProfileCreateSchema = z.object({

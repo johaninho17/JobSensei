@@ -1,7 +1,6 @@
 // The phone, email and place in a resume's header (#705): finding each one, and putting a detail the user changed in
 // Settings in its place. Only that detail changes; the order, separators, bold and links stay the resume's own. What
 // can't be told for certain is left alone, never guessed.
-import { isRegion, readsAsJobTitle } from "./resume-heading";
 import { US_STATES } from "../src/shared/posting-fields";
 import { resumeSections } from "./resume-sections";
 import type { ContactKind } from "../src/shared/schemas";
@@ -11,9 +10,11 @@ export const CONTACT_KINDS: ContactKind[] = ["phone", "email", "location"];
 export type ContactChange = { to: string; was: string[] };
 export type ContactChanges = Partial<Record<ContactKind, ContactChange>>;
 
-type Hit = { line: number; start: number; end: number; text: string; plainPlace?: boolean };
+type Hit = { line: number; start: number; end: number; text: string; /** Certainly a detail of this kind, whatever Settings said before. */ sure: boolean };
 
-const EMAIL = /[\p{L}\p{N}._%+\\-]+@[\p{L}\p{N}.\\-]+\.\p{L}{2,}/gu;
+const EMAIL = /(?<![\p{L}\p{N}._%+\\@-])[\p{L}\p{N}._%+\\-]+@[\p{L}\p{N}.\\-]+\.\p{L}{2,}(?![\p{L}\p{N}_@-])/gu;
+// "https://…", "www.…", "github.com/alex": nothing inside a web address is a detail. A mailto: or tel: link is not one.
+const WEB = /(?:https?:\/\/|www\.)[^\s|)\]>]*|(?<![@\p{L}\p{N}.-])[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}{2,}\/[^\s|)\]>,;]*/giu;
 const PHONE = /\\?\+?\\?\(?\d(?:[^\S\t]|[\d().\\–-]){5,}\d/g;
 const EXTENSION = /^\s*(?:ext\.?|x)\s*\d+/i;
 const unescaped = (text: string) => text.replaceAll("\\", "").replace(/\s+/g, " ").trim();
@@ -30,36 +31,85 @@ export function sameDetail(kind: ContactKind, a: string, b: string): boolean {
   return short.length >= 9 && long.endsWith(short);
 }
 
-function phones(line: string, number: number): Hit[] {
+const SEPARATOR = /[|•·●▪■◆∙⋅◦;,/<>[\]\t]|\s[–—-]\s|\s{2,}/;
+const OWN_LABEL = {
+  phone: /^(?:(?:cell|mobile|home|work)\s+)?(?:(?:tele)?phone|tel|mobile|cell|ph)(?:\s+(?:no|number))?[\s.:()-]*$|^[mpct]\s*[.:)][\s.:()-]*$/i,
+  email: /^(?:e-?mail(?:\s+address)?|e|mail)[\s.:()-]*$/i,
+};
+const BARE_LETTER = /^[mpct]$/i;
+/** "NPI, 123…", "License No. - 123…": a label that ends before a separator still names what follows. */
+const OTHER_LABEL = /(?:[:#]|\b(?:fax|facsimile|pager|no|nos|num|number|id|npi|nmls|licen[cs]e|certificate|certification|registration|member|account|pin)\.?)$/i;
+const FAX_BEFORE = /(?:\b(?:fax|facsimile)(?:\s*(?:no\.?|number|#))?|(?<![\p{L}\p{N}])f\s*[.:)])[\s.:()|,–—-]*$/iu;
+const FAX_AFTER = /^\s*(?:[([]\s*(?:fax|f)\s*[)\]]|fax\b(?!\s*[.:]?\s*[\d(+]))/i;
+
+/** What a header says a number or an email is: its own label, none, or other words. */
+function labelOf(kind: "phone" | "email", before: string): "own" | "none" | "other" {
+  if (/(?:tel|mailto):$/i.test(before)) return "own";
+  const parts = before.split(SEPARATOR).map((part) => part.replace(/^[\s(]+|[\s(]+$/g, ""));
+  const last = parts.at(-1)!;
+  if (OWN_LABEL[kind].test(last)) return "own";
+  if (last) return BARE_LETTER.test(last) ? "none" : "other";
+  return OTHER_LABEL.test(parts.filter(Boolean).at(-1) ?? "") ? "other" : "none";
+}
+/** The text before a place in a line without marks; for the first thing on a line, with the line above ("Fax:" on its own line). */
+function textBefore(lines: string[], line: number, start: number): string {
+  const own = lines[line]!.slice(0, start).replace(/[*_`\\]/g, "");
+  const above = /[\p{L}\p{N}]/u.test(own) ? undefined : lines.slice(0, line).filter((text) => text.trim()).at(-1);
+  // A line with a number of its own ("555-010-0100 (fax)") is not a label for the next.
+  return above === undefined || /\d/.test(above) ? own : `${above.replace(/[*_`\\]/g, "").trim()}, ${own}`;
+}
+const inside = (spans: Array<{ start: number; end: number }>, start: number, end: number) => spans.some((span) => start < span.end && end > span.start);
+const webAddresses = (line: string) => [...line.matchAll(WEB)].map((match) => ({ start: match.index, end: match.index + match[0].length }));
+
+/** "+1 555 010 0100", "(555) 010-0100", "555-010-0100", "555.010.0100": written as only a phone is. */
+const writtenAsPhone = (text: string) => /^\+[\d\s().–-]+$/.test(text) ? digits(text).length >= 8
+  : /^(?:1[\s.-]?)?(?:\(\d{3}\)[\s.-]?\d{3}[\s.–-]\d{4}|\d{3}([.–-])\d{3}\1\d{4})$/.test(text);
+const isDate = (text: string) => /^(?:19|20)\d{2}\s*[.–-]\s*(?:19|20)\d{2}$/.test(text) || /^\d{1,2}[.–-]\d{1,2}[.–-](?:19|20)\d{2}$/.test(text) || /^(?:19|20)\d{2}[.–-]\d{1,2}[.–-]\d{1,2}$/.test(text);
+
+function phones(lines: string[], number: number): Hit[] {
+  const line = lines[number]!;
+  const web = webAddresses(line);
   return [...line.matchAll(PHONE)].flatMap((match) => {
     let start = match.index;
     let text = match[0];
     // "TX 78701 555-010-0100": the zip code is part of the address.
     const zip = /^\d{5}(?:-\d{4})?\s+/.exec(text);
     if (zip && digits(text.slice(zip[0].length)).length >= 10) { start += zip[0].length; text = text.slice(zip[0].length); }
+    // "(555-010-0100)": a bracket around the number is not part of it.
+    const bracket = text.includes(")") ? null : /^\\?\(/.exec(text);
+    if (bracket) { start += bracket[0].length; text = text.slice(bracket[0].length); }
+    if (text.split("(").length !== text.split(")").length) return [];
+    const plain = unescaped(text);
     text += EXTENSION.exec(line.slice(start + text.length))?.[0] ?? "";
+    const end = start + text.length;
     const count = digits(text).length;
-    const inAddress = /[\p{L}\p{N}/@.=-]$/u.test(line.slice(0, start)) || /^[\p{L}\p{N}/@]/u.test(line.slice(start + text.length));
-    const notPhone = /^(?:19|20)\d{2}\s*[–-]\s*(?:19|20)\d{2}$/.test(text) || /^\d{5}-\d{4}$/.test(text);
-    return count < 7 || count > 15 || inAddress || notPhone ? [] : [{ line: number, start, end: start + text.length, text }];
+    const inAddress = /[\p{L}\p{N}/@.=%-]$/u.test(line.slice(0, start)) || /^[\p{L}\p{N}/@]/u.test(line.slice(end)) || inside(web, start, end);
+    if (count < 7 || count > 15 || inAddress || isDate(plain) || /^\d{5}-\d{4}$/.test(plain)) return [];
+    const before = textBefore(lines, number, start);
+    if (FAX_BEFORE.test(before) || FAX_AFTER.test(line.slice(end))) return [];
+    const label = labelOf("phone", before);
+    return [{ line: number, start, end, text, sure: label === "own" || (label === "none" && writtenAsPhone(plain)) }];
   });
 }
 
-const emails = (line: string, number: number): Hit[] =>
-  [...line.matchAll(EMAIL)].map((match) => ({ line: number, start: match.index, end: match.index + match[0].length, text: match[0] }));
-
-/** "Denver, CO", "Denver, Colorado", "Denver, CO 80202, USA": a town and its region, and nothing else. */
-function isPlainPlace(text: string): boolean {
-  const [city = "", region = "", country, ...more] = text.split(/\s*,\s*/);
-  return !more.length && (country === undefined || isRegion(country)) && isRegion(region.replace(/\s+\d{5}(?:-\d{4})?$/, ""))
-    && /^\p{Lu}[\p{L}.'’ -]*$/u.test(city) && city.split(/\s+/).length <= 4 && !readsAsJobTitle(city);
+function emails(lines: string[], number: number): Hit[] {
+  const line = lines[number]!;
+  const web = webAddresses(line);
+  return [...line.matchAll(EMAIL)].map((match) => ({ start: match.index, end: match.index + match[0].length, text: match[0] }))
+    .filter(({ start, end }) => !inside(web, start, end))
+    .map((hit) => {
+      const before = textBefore(lines, number, hit.start);
+      // "Reference: lee@example.com" is someone else's.
+      return { ...hit, line: number, sure: labelOf("email", before) !== "other" || !/[:#]\s*$/.test(before) };
+    });
 }
 
 const MARKS = /\*+|__|`|^#+\s|\]\([^)]*\)|\[|<[^>]*>|(?:https?:\/\/|www\.)\S+|\t|[^\S\t]{2,}|[|•·●▪■◆∙⋅◦;/]|\s[–—-]\s/g;
 
 /** The parts of a line between its separators, marks, phones and emails. */
-function places(line: string, number: number, firstLine: boolean): Hit[] {
-  const cuts = [...[...line.matchAll(MARKS)].map((match) => ({ start: match.index, end: match.index + match[0].length })), ...phones(line, number), ...emails(line, number)]
+function places(lines: string[], number: number): Hit[] {
+  const line = lines[number]!;
+  const cuts = [...webAddresses(line), ...[...line.matchAll(MARKS)].map((match) => ({ start: match.index, end: match.index + match[0].length })), ...phones(lines, number), ...emails(lines, number)]
     .sort((a, b) => a.start - b.start);
   const parts: Hit[] = [];
   let from = 0;
@@ -68,17 +118,17 @@ function places(line: string, number: number, firstLine: boolean): Hit[] {
       const raw = line.slice(from, cut.start);
       const lead = /^(?:[\s,:()\\-]|(?:address|location|based in)\b)*/i.exec(raw)![0].length;
       const text = raw.slice(lead).replace(/[\s,:()\\-]+$/, "");
-      if (text) parts.push({ line: number, start: from + lead, end: from + lead + text.length, text });
+      if (text) parts.push({ line: number, start: from + lead, end: from + lead + text.length, text, sure: false });
     }
     from = Math.max(from, cut.end);
   }
-  // The first thing on a resume is the name: "Alex Morgan, PA" is not a town.
-  return parts.map((part, index) => ({ ...part, plainPlace: !(firstLine && index === 0) && isPlainPlace(unescaped(part.text)) }));
+  // The first thing on a resume is the name, also when it is a town's ("Austin").
+  return parts[0] && !parts[0].text.includes(",") && !lines.slice(0, number).some((text) => text.trim()) ? parts.slice(1) : parts;
 }
 
 function find(kind: ContactKind, lines: string[]): Hit[] {
-  const first = lines.findIndex((line) => line.trim());
-  return lines.flatMap((line, index) => kind === "phone" ? phones(line, index) : kind === "email" ? emails(line, index) : places(line, index, index === first));
+  const read = { phone: phones, email: emails, location: places }[kind];
+  return lines.flatMap((_line, index) => read(lines, index));
 }
 
 export const usableDetail = (kind: ContactKind, value: string) => kind === "phone" ? digits(value).length >= 7 : kind === "email" ? /^\S+@\S+\.\S+$/.test(value) : Boolean(value.trim());
@@ -95,7 +145,8 @@ const wasDetail = (kind: ContactKind, text: string, change: ContactChange) =>
 
 /**
  * What the header is read for:
- * - "edit": the user just changed a detail. The only one of its kind counts too, whatever Settings said before.
+ * - "edit": the user just changed a detail. The only phone or email counts too, whatever Settings said before, when it
+ *   certainly is one. A place never does: "Excel, MS" looks like a town.
  * - "file": a base resume as it is now. Only a detail an edit replaced; anything else is the file's own and stands.
  * - "compare": a document and what it is held to. As "file", and the new detail is written one way in both.
  */
@@ -105,7 +156,7 @@ function locate(kind: ContactKind, hits: Hit[], change: ContactChange, reading: 
   const now = hits.filter((hit) => sameDetail(kind, hit.text, change.to));
   if (now.length) return now;
   const known = hits.filter((hit) => wasDetail(kind, hit.text, change));
-  const from = known.length || reading !== "edit" ? known : kind === "location" ? hits.filter((hit) => hit.plainPlace) : hits;
+  const from = known.length || reading !== "edit" ? known : hits.filter((hit) => hit.sure);
   return from.every((hit) => sameDetail(kind, hit.text, from[0]!.text)) ? from : [];
 }
 

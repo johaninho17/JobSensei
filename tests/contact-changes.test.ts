@@ -66,9 +66,10 @@ describe("a detail edited in Settings", () => {
 
   it("also when Settings had none before, and again after a second edit", async () => {
     await person(HEADER, {});
-    await edit({ phone: "555-020-0200", location: "Denver, CO" });
+    // A place is never told by its shape; the one on the resume is not known to be the old one.
+    expect((await edit({ phone: "555-020-0200", location: "Denver, CO" })).keptOnResume).toEqual(["location"]);
     await edit({ phone: "555-030-0300", location: "Boise, ID" });
-    expect(await header()).toBe("# **ALEX MORGAN**\n555-030-0300 | alex@example.com | Boise, ID");
+    expect(await header()).toBe("# **ALEX MORGAN**\n555-030-0300 | alex@example.com | Austin, TX");
   });
 
   it("leaves everything else alone, and spaces or another way to write a number are not an edit", async () => {
@@ -85,7 +86,7 @@ describe("a detail edited in Settings", () => {
     expect(await header()).toBe("**Alex Morgan**\nCentral Illinois | 555-020-0200");
     const saved = await edit({ location: "Peoria, IL" });
     expect(saved.keptOnResume).toEqual(["location"]);
-    expect(keptOnResumeNote(saved.keptOnResume)).toContain("The location couldn't be matched on your base resume");
+    expect(keptOnResumeNote(saved.keptOnResume, saved.identity)).toBe("The location couldn't be matched on your base resume, so new resumes follow that file. Put the new location there.");
     expect(await header()).toContain("Central Illinois | 555-020-0200");
     // Said once: the next save names only what it changed (this resume has no email), and nothing of it is stored.
     expect((await edit({ email: "alex.new@example.com" })).keptOnResume).toEqual(["email"]);
@@ -100,6 +101,58 @@ describe("a detail edited in Settings", () => {
   ] as const)("is not guessed at: %s", (_name, kind, text) => {
     const lines = text.split("\n");
     expect(applyContactChanges(lines, { [kind]: { to: NEW[kind], was: [] } }, "edit")).toEqual({ lines, found: {} });
+  });
+
+  const NOT_DETAILS = [
+    "NMLS #1234567", "RN License 9876543", "Bar No. 24012345", "Employee ID 00451234", "NPI 1234567890", "Fax: 555-012-0122", "Available 01.02.2027", "TS/SCI (2019 - 2027)",
+    "Excel, MS", "Licensed Realtor, CA", "RN, CA", "Authorized to work, US", "Austin | Remote, US", "github.com/alex@example.com-site",
+    "BSN, RN", "Python, SQL", "Secret Clearance (exp. 2027-01-02)", "Member No. 555-012-0122", "Member #: 555-012-0122", "NPI: 555.012.0122", "License No. - 555-012-0122", "#555-012-0122",
+    "CS 1010-2020-3030", "Zip 78701-1234", "78701-1234", "12 Main St, Austin, TX 78701", "ISBN 978-0-555-01010-0", "PMP 1234567", "CDL Class A, TX", "Notary Public, State of Texas, 13245678-9",
+    "Fax 555.012.0122", "F: (555) 012-0122", "555-012-0122 (fax)", "Fax | 555-012-0122", "Fax:\n555-012-0122", "OSHA 30, 36-005512345", "5550120122", "2015 - 2024", "05-06-2024", "C++ 1234567", "Google Cloud, PCA 12345678",
+    "https://example.org/u/555-012-0122", "https://example.org/?to=lee@example.com", "medium.com/@lee@example.com", "Reference: lee@example.com", "Series 7, 63 | CRD 1234567", "DEA AB1234567", "Lic. (1234567)", "Case Manager, PA", "Epic, OR", "Paralegal, NY 10001",
+    "Badge 555-012-0122", "State Board, GA, RN123456", "SSN 123-45-6789", "+1 mentor, 2 awards", "Class of 2004-2008, GPA 3.9",
+  ];
+  it.each(NOT_DETAILS)("is left alone, byte for byte: %s", async (text) => {
+    const contact = "(555) 010-0100 | alex@example.com | Austin, TX";
+    // On a resume without the details nothing is touched, and each one is said.
+    await person(`**Alex Morgan**\n${text}`, { phone: "555-011-0111", email: "old@example.com", location: "Reno, NV" });
+    const alone = await header();
+    expect((await edit(NEW)).keptOnResume).toEqual(["phone", "email", "location"]);
+    expect(await header()).toBe(alone);
+    // Beside the real ones, only those change.
+    for (const lines of [[text, contact], [contact, text]]) {
+      await rm(join(root, "profile", "resume_additions.json"), { force: true });
+      await person(["**Alex Morgan**", ...lines].join("\n"), { ...OLD, phone: "555-011-0111", email: "old@example.com" });
+      const before = await header();
+      expect((await edit(NEW)).keptOnResume).toBeUndefined();
+      expect(await header()).toBe(before.replace(contact, "555-020-0200 | alex.new@example.com | Denver, CO"));
+    }
+  });
+
+  it.each([
+    ["p: 5550120122", "p: 555-020-0200"], ["Tel. 020 7946 0958", "Tel. 555-020-0200"], ["Mobile (555-012-0122)", "Mobile (555-020-0200)"], ["+44 20 7946 0958", "555-020-0200"], ["1-555-012-0122", "555-020-0200"],
+    ["**Cell:** 5550120122", "**Cell:** 555-020-0200"], ["[Call](tel:5550120122)", "[Call](tel:5550200200)"], ["Phone: 555-012-0122 | Fax: 555-013-0133", "Phone: 555-020-0200 | Fax: 555-013-0133"], ["(555) 012-0122 Fax: 555-013-0133", "555-020-0200 Fax: 555-013-0133"],
+  ])("a number that is certainly a phone is replaced: %s", async (text, after) => {
+    await person(`**Alex Morgan**\n${text}`, { phone: "555-011-0111" });
+    expect((await edit({ phone: NEW.phone })).keptOnResume).toBeUndefined();
+    expect(await header()).toBe(`**Alex Morgan**\n${after}`);
+  });
+
+  it("the old phone is replaced in any writing, never as a fax, and an old email never inside a web address", async () => {
+    await person("**Alex Morgan**\nContact: 5550100100 | Fax: 555-010-0100 | [alex@example.com](mailto:alex@example.com) | github.com/alex@example.com-site");
+    await edit({ phone: NEW.phone, email: NEW.email });
+    expect(await header()).toBe("**Alex Morgan**\nContact: 555-020-0200 | Fax: 555-010-0100 | [alex.new@example.com](mailto:alex.new@example.com) | github.com/alex@example.com-site");
+  });
+
+  it("a cleared detail, or one that can't be used, goes back to the file's own and says so", async () => {
+    await person();
+    await edit({ phone: NEW.phone });
+    const saved = await edit({ phone: "" });
+    expect(await header()).toBe(HEADER);
+    expect(keptOnResumeNote(saved.keptOnResume, saved.identity)).toBe("New resumes use the phone in your resume file, if it has one.");
+    await edit({ phone: NEW.phone });
+    expect((await edit({ phone: "ask me" })).keptOnResume).toEqual(["phone"]);
+    expect(await header()).toBe(HEADER);
   });
 
   const rewrite = (text: string, file = BASE) => writeFile(join(root, file), text + BODY.replace("Supported API integration 1.", "Supported API integrations."));
@@ -232,9 +285,10 @@ describe("drafts and the check", () => {
 });
 
 it("the note stays beside its own field", () => {
-  const html = renderToStaticMarkup(createElement(IdentityForm, { values: { fullName: "", artifactPrefix: "", email: "", phone: "", location: "Peoria, IL" }, onChange: () => undefined, kept: ["location"] }));
+  const html = renderToStaticMarkup(createElement(IdentityForm, { values: { fullName: "", artifactPrefix: "", email: "", phone: "", location: "Peoria, IL" }, onChange: () => undefined, kept: ["phone", "location"] }));
   expect(html.match(/be matched on your base resume/g)).toHaveLength(1);
   expect(html.slice(html.indexOf("Peoria, IL"))).toContain("be matched on your base resume");
+  expect(html).toContain("New resumes use the phone in your resume file, if it has one.");
 });
 
 it("a location saved with the details is not missing in Setup, What Agy sees or prep", async () => {

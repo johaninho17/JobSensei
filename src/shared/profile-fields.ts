@@ -28,11 +28,14 @@ export function storyUpdate(fields: StoryFields): { transitionSummary: string; n
   };
 }
 
-/** Said once, on saving (#705): a changed detail that can't be found for certain on the base resume stays as it is there. */
-export function keptOnResumeNote(kinds: ContactKind[] | undefined): string {
-  if (!kinds?.length) return "";
-  const [it, last] = [kinds.length > 1 ? "them" : "it", kinds.at(-1)!];
-  return `The ${kinds.length > 1 ? `${kinds.slice(0, -1).join(", ")} and ${last}` : last} couldn't be matched on your base resume, so new resumes keep what it says. Change ${it} in that file.`;
+/**
+ * Said on saving (#705), for each changed detail that new resumes don't get: one that can't be found for certain on the
+ * base resume (it may show another, or none), or one that was cleared.
+ */
+export function keptOnResumeNote(kinds: ContactKind[] | undefined, values: Partial<Record<ContactKind, string | null>>): string {
+  return (kinds ?? []).map((kind) => values[kind]?.trim()
+    ? `The ${kind} couldn't be matched on your base resume, so new resumes follow that file. Put the new ${kind} there.`
+    : `New resumes use the ${kind} in your resume file, if it has one.`).join(" ");
 }
 
 /** Names typed one per line or separated by commas: trimmed, blanks dropped, each name once. */

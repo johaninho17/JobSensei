@@ -72,7 +72,7 @@ export function SettingsView({ archiveDays, onArchiveDays, profile, settings, on
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
   const [letterFiles, setLetterFiles] = useState<string[]>([]);
   const [preview, setPreview] = useState<{ baseResumeHasSummary: boolean | null; storyBankPath: string | null } | null>(null);
-  /** Details the base resume doesn't clearly show, noted beside their field until edited or the page is left (#705). */
+  /** Saved details that new resumes don't get, noted beside their field until edited or the page is left (#705). */
   const [kept, setKept] = useState<ContactKind[]>([]);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -146,7 +146,7 @@ export function SettingsView({ archiveDays, onArchiveDays, profile, settings, on
       onProfileUpdated(withDetails ?? updated);
       const unmatched = withDetails?.keptOnResume ?? [];
       setKept((kinds) => [...new Set([...kinds, ...unmatched])]);
-      toast(["Settings saved.", section === "identity" ? "" : keptOnResumeNote(unmatched)].filter(Boolean).join(" "));
+      toast(["Settings saved.", section === "identity" ? "" : keptOnResumeNote(unmatched, draft.identity)].filter(Boolean).join(" "));
     } catch (caught) {
       setProblem(messageOf(caught, "The settings couldn't be saved."));
     } finally {
