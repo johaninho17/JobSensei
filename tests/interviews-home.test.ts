@@ -42,6 +42,11 @@ describe("Interviews home", () => {
     expect(better.indexOf("<FactsToApprove />")).toBeLessThan(better.indexOf('className="better-first"'));
     expect(home).toContain('{view !== "better" && <ContentNotice');
   });
+  it("says why career files can't be read, instead of doing nothing (#654)", () => {
+    const notice = readFileSync("src/renderer/ContentNotice.tsx", "utf8");
+    expect(notice).toMatch(/analysis\.run\(\); \} catch \(caught\) \{ setProblem\(/);
+    expect(notice).toContain('role="alert">{problem}');
+  });
   it("tells the interview window when files change, and it reads its rounds again (#587)", () => {
     const main = readFileSync("electron/main.ts", "utf8");
     expect(main).toMatch(/for \(const window of \[mainWindow, \.\.\.featureWindows\(\)\]\) window\?\.webContents\.send\("workspace:changed"/);
