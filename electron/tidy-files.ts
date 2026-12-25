@@ -236,21 +236,48 @@ export async function applyWorkspaceTidy(workspacePath: string, now = new Date()
   return manifest;
 }
 
+/** A file the user has put at the old path since. The same file under another capitalisation isn't one. */
+async function taken(root: string, from: string, to: string): Promise<boolean> {
+  const [there, moved] = await Promise.all([from, to].map((path) => stat(workspaceFile(root, path)).catch(() => null)));
+  return Boolean(there && !(moved && there.ino === moved.ino && there.dev === moved.dev));
+}
+
+/** Whether the last tidy can still be undone whole: every recording is where Tidy left it, and its old place is free (#659). */
+export async function canUndoWorkspaceTidy(workspacePath: string): Promise<boolean> {
+  const root = assertInsideWorkspace(workspacePath, workspacePath);
+  const manifest = await readJson<Manifest>(workspaceFile(root, MANIFEST)).catch(() => null);
+  if (!manifest) return false;
+  const left = new Set(manifest.moves.map((step) => step.to));
+  for (const step of manifest.moves) if (!(await exists(root, step.to)) || (!left.has(step.from) && await taken(root, step.from, step.to))) return false;
+  if (manifest.moves.length) return true;
+  for (const item of manifest.backedUp) if (await exists(root, item.to) && !(await exists(root, item.from))) return true;
+  return false;
+}
+
 /** Puts the last tidy back: files to their old paths, leftovers out of the backup, ledger paths restored. */
 export async function undoWorkspaceTidy(workspacePath: string): Promise<{ restored: number }> {
   const root = assertInsideWorkspace(workspacePath, workspacePath);
   const manifest = await readJson<Manifest>(workspaceFile(root, MANIFEST));
   if (!manifest) throw new Error("There is no tidy to undo.");
   let restored = 0;
-  for (const step of [...manifest.moves].reverse()) { if (await exists(root, step.to)) { await move(root, step.to, step.from); restored += 1; } }
-  for (const item of manifest.backedUp) { if (await exists(root, item.to)) { await move(root, item.to, item.from); restored += 1; } }
-  for (const item of manifest.rewritten ?? []) { if (await exists(root, item.copy)) { await copyFile(workspaceFile(root, item.copy), workspaceFile(root, item.path)); restored += 1; } }
+  // Only these went back, newest move first: a skipped one keeps its review, its record and its name in notes.
+  const back: TidyMove[] = [];
+  for (const step of [...manifest.moves].reverse()) { if (await exists(root, step.to) && !(await taken(root, step.from, step.to))) { await move(root, step.to, step.from); back.push(step); restored += 1; } }
+  for (const item of manifest.backedUp) { if (await exists(root, item.to) && !(await exists(root, item.from))) { await move(root, item.to, item.from); restored += 1; } }
+  for (const item of manifest.rewritten ?? []) {
+    const [before, current] = await Promise.all([item.copy, item.path].map((path) => readFile(workspaceFile(root, path), "utf8").catch(() => null)));
+    if (before === null || current === null) continue;
+    // A note edited since Tidy keeps its edits: only the paths go back.
+    const asTidied = manifest.moves.reduce((text, step) => text.split(step.from).join(step.to), before);
+    await writeTextAtomic(workspaceFile(root, item.path), current === asTidied && back.length === manifest.moves.length ? before : back.reduce((text, step) => text.split(step.to).join(step.from), current));
+    restored += 1;
+  }
   const ledger = await readJson<Ledger>(workspaceFile(root, LEDGER)).catch(() => null);
   if (ledger?.files) {
-    for (const step of manifest.moves) if (ledger.files[step.to] !== undefined) { ledger.files[step.from] = ledger.files[step.to]; delete ledger.files[step.to]; }
+    for (const step of back) if (ledger.files[step.to] !== undefined) { ledger.files[step.from] = ledger.files[step.to]; delete ledger.files[step.to]; }
     await writeJsonAtomic(workspaceFile(root, LEDGER), ledger);
   }
-  for (const step of manifest.moves) await moveDebriefReview(root, step.to, step.from);
+  for (const step of back) await moveDebriefReview(root, step.to, step.from);
   await pruneEmpty(root, "debrief");
   await rename(workspaceFile(root, MANIFEST), workspaceFile(root, `${MANIFEST}.undone`)).catch(() => undefined);
   return { restored };

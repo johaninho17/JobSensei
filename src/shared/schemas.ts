@@ -1576,7 +1576,7 @@ export interface SenseiApi {
   /** Workspace folders: preview the tidy layout, apply it, undo it. */
   /** Tidy files (#238, electron/tidy-files.ts): recordings into job folders, one name pattern, leftovers to a backup. */
   tidy: {
-    plan(): Promise<{ moves: Array<{ from: string; to: string; why: string }>; toBackup: Array<{ path: string; why: string }> }>;
+    plan(): Promise<{ moves: Array<{ from: string; to: string; why: string }>; toBackup: Array<{ path: string; why: string }>; canUndo: boolean }>;
     apply(): Promise<{ moved: number; backedUp: number; rewritten: number }>;
     undo(): Promise<{ restored: number }>;
   };

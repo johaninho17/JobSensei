@@ -61,12 +61,11 @@ export function WorkspaceFolders({ onToast, onChanged }: { onToast: (message: st
 
 type TidyPlan = Awaited<ReturnType<Window["sensei"]["tidy"]["plan"]>>;
 
-/** Tidy files (#238): recordings into their job folders with one name pattern, leftovers to a backup. */
+/** Tidy files (#238): recordings straight in debrief/ with one name pattern, leftovers to a backup. */
 function TidyFiles({ onToast, onChanged }: { onToast: (message: string) => void; onChanged: () => void }) {
   const [plan, setPlan] = useState<TidyPlan | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
-  const [canUndo, setCanUndo] = useState(false);
   const load = () => void window.sensei.tidy.plan().then(setPlan).catch((reason) => setProblem(message(reason)));
   useEffect(load, []);
   if (!plan) return null;
@@ -75,15 +74,15 @@ function TidyFiles({ onToast, onChanged }: { onToast: (message: string) => void;
     setBusy(true);
     setProblem("");
     try {
-      if (action === "apply") { const done = await window.sensei.tidy.apply(); onToast(`Files tidied: ${done.moved} moved, ${done.backedUp} to the backup.`); setCanUndo(true); }
-      else { const done = await window.sensei.tidy.undo(); onToast(`Put back ${done.restored} file${done.restored === 1 ? "" : "s"}.`); setCanUndo(false); }
+      if (action === "apply") { const done = await window.sensei.tidy.apply(); onToast(`Files tidied: ${done.moved} moved, ${done.backedUp} to the backup.`); }
+      else { const done = await window.sensei.tidy.undo(); onToast(`Put back ${done.restored} file${done.restored === 1 ? "" : "s"}.`); }
       load();
       onChanged();
     } catch (reason) { setProblem(message(reason)); } finally { setBusy(false); }
   }
   return <div className="tidy-files">
     <h3>Tidy files</h3>
-    {count === 0 ? <p className="muted">Every recording is in its job folder with a plain name.</p> : <>
+    {count === 0 ? <p className="muted">Every recording has a plain name.</p> : <>
       {plan.moves.length > 0 && <details className="folders-moves"><summary>{plan.moves.length} recording{plan.moves.length === 1 ? "" : "s"} to rename or move</summary>
         <ul>{plan.moves.map((move) => <li key={move.from}><code>{move.from}</code> → <code>{move.to}</code></li>)}</ul></details>}
       {plan.toBackup.length > 0 && <details className="folders-moves"><summary>{plan.toBackup.length} leftover{plan.toBackup.length === 1 ? "" : "s"} to the backup</summary>
@@ -92,7 +91,7 @@ function TidyFiles({ onToast, onChanged }: { onToast: (message: string) => void;
     {problem && <p className="inline-error" role="alert">{problem}</p>}
     <div className="folders-actions">
       {count > 0 && <button className="btn-quiet" disabled={busy} onClick={() => void run("apply")}>{busy ? "Tidying…" : `Tidy ${count} file${count === 1 ? "" : "s"}`}</button>}
-      {canUndo && <button className="btn-link" disabled={busy} onClick={() => void run("undo")}>Undo</button>}
+      {plan.canUndo && <button className="btn-link" disabled={busy} onClick={() => void run("undo")}>Undo</button>}
     </div>
   </div>;
 }
