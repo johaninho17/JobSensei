@@ -8,6 +8,10 @@ import { focusAfter, lineChoices, lineLabel, sourceOf, type CardLine } from "../
 import { resumeStep } from "../src/renderer/next-step";
 import { appliedToday, notSentYet, statusLabel } from "../src/shared/tracker";
 import { jobTrackerSchema } from "../src/shared/schemas";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { GroupedList } from "../src/renderer/GroupedList";
+import { RequestList } from "../src/renderer/TwoTexts";
 import { entryForEnter, type PaletteEntry } from "../src/renderer/SearchPalette";
 
 const RENDERER = "src/renderer";
@@ -167,5 +171,21 @@ describe("the first screen promises no more than PRIVACY.md", () => {
     const lead = readFileSync(`${RENDERER}/FirstSetup.tsx`, "utf8").match(/className="first-setup-lead">([^<]*)/)![1]!;
     expect(lead).toContain("goes to Google");
     expect(lead).not.toMatch(/\b(?:only|never|nothing|always)\b|files stay/i);
+  });
+});
+
+describe("one next step per screen", () => {
+  it("no page draws two", () => {
+    for (const { name, text } of files(".tsx")) if (name !== "NextStep.tsx") expect((text.match(/<NextStep\b/g) ?? []).length, name).toBeLessThan(2);
+  });
+});
+
+describe("what can't be chosen isn't a button", () => {
+  it("a request without a line, and a row that opens nothing, are text", () => {
+    const list = renderToStaticMarkup(createElement(RequestList, { requests: [{ id: "a", text: "Kubernetes", state: "missing", lines: [] }, { id: "b", text: "Go", state: "met", lines: ["l1"] }], picked: null, lineWords: () => undefined, onPick: () => undefined }));
+    expect(list.match(/<button/g)).toHaveLength(1);
+    expect(list).toMatch(/<div>Kubernetes/);
+    const rows = renderToStaticMarkup(createElement(GroupedList, { label: "Jobs", storeKey: "t", groups: [{ id: "g", title: "New", rows: [{ id: "1", title: "Analyst", place: "Saltbeck", state: "Saved" }] }] }));
+    expect(rows).not.toContain("<button");
   });
 });

@@ -1,6 +1,6 @@
 # JobSensei design system
 
-Values live in one place: `src/renderer/tokens.css`. This document explains them; it never restates hex codes. Component layout lives in `src/renderer/layout.css` (shell, pages, interview view) and `src/renderer/styles.css` (documents, terminal, Settings). Neither file defines color, font, or spacing values of its own.
+Values live in one place: `src/renderer/tokens.css`. This document explains them; it never restates hex codes. Component layout lives in `src/renderer/frame.css` (top bar, page row, Agy panel's place), `src/renderer/parts.css` (the shared parts), `src/renderer/layout.css` (pages, interview view) and `src/renderer/styles.css` (documents, terminal, Settings). None of them defines color, font, or spacing values of its own.
 
 ## Who it is for
 A private, local workbench for a job seeker in any field. Two jobs matter most: knowing the next step for each application, and glancing at cues during a live interview.
@@ -8,11 +8,12 @@ A private, local workbench for a job seeker in any field. Two jobs matter most: 
 ## Color
 | Token | Role |
 |---|---|
-| `--canvas`, `--raised`, `--sunken` | Page, panels and cards, sidebar and wells |
+| `--canvas`, `--raised`, `--sunken` | Page, panels and cards, wells |
+| `--pick` | The chosen line and the request it goes with |
 | `--ink`, `--muted` | Text, secondary text |
 | `--line`, `--line-strong`, `--hover` | Dividers and borders, hover fill (derived from `--ink`) |
 | `--accent`, `--on-accent` | Pine green: primary buttons, links, current navigation item |
-| `--brass` | "Do this next": the next-step card, key points, focus ring. At most one brass element per screen besides focus. |
+| `--brass` | "Do this next": the next step, and nothing else. At most one brass element per screen (`npm run drive -- brass`). |
 | `--leaf` | Met, ready, done |
 | `--risk` | Blocked, error, "careful" |
 | `--*-tint` | Low-alpha fills behind the matching semantic color |
@@ -29,19 +30,16 @@ Light is the default theme. Dark is neutral graphite with green accents, not dar
 
 ## Layout
 ```
-┌ sidebar ─────────┬ top bar: ☐ ‹ › [Search ⌘K]            [● Agy] [⚙] ┬ Agy panel ┐
-│ Sensei           ├──────────────────────────────────────────────────┤ (toggle)  │
-│ Jobs         159 │ Page title                                       │           │
-│ Interviews    12 │ one line of help text                            │           │
-│ Profile     5/10 │ toolbar: search · segmented filters · sort       │           │
-│                  │ content                                          │           │
-│ Recent jobs      │                                                  │           │
-│ Settings         │                                                  │           │
-└──────────────────┴──────────────────────────────────────────────────┴───────────┘
+┌ JobSensei  Jobs  About you  Settings      [Find a job ⌘K] [Add a job] [● Agy] [⋯] ┐
+├ page row: the pages of the open place ─────────────────────────────┬ Agy panel ───┤
+│ content                                                            │ (toggle)     │
+└────────────────────────────────────────────────────────────────────┴──────────────┘
 ```
-- Profile (U78): Setup and Career context are one page and one sidebar item, with tabs Setup · Sources · Resumes · Job files · Story bank · Interview voice (the Recruiter Edition's candidate page already worked this way).
+- Frame (U229): three places, no sidebar. `src/renderer/places.ts` is the one table of places and their pages; the bar, the page row, the search and `npm run drive -- "page <name>"` read it. The Recruiter Edition puts Candidates first and names "About you" after the candidate, with the switch beside it.
+- Agy panel (U229): beside the page while a readable document still fits next to it; otherwise below the page, on a row of its own, never over it. `src/renderer/shell-layout.ts` owns the widths. In the two-text layout the list folds to a button before the panel moves below.
+- Profile (U78): Setup and Career context are one page, with tabs Setup · Sources · Resumes · Job files · Story bank · Interview voice (the Recruiter Edition's candidate page already worked this way).
 - Pages: Jobs (add-jobs box with the waiting/running queue under it, a one-line setup banner, status subtabs Active · Interviewing · Applied · Saved · Closed · All with Active as the default; Closed splits "Reached interviews" from a collapsed "No interview"; one toolbar row: search, filter toggles, sort, Select, Cards/List, ⋯ menu; Select (or Cmd/Ctrl-click a job) adds checkboxes and a sticky bar to change the status of many jobs at once, with Shift-click for a range and one Undo toast), Interviews (subtabs Active · Past · Learnings), Career context (subtabs Sources · Resumes · Job files · Story bank · Interview voice).
-- First setup (new workspace; with jobs already there and the name or resume missing, on Profile only): one page with three steps in one card (Your resume · Sign in to Agy · Add your first job). One step is open at a time with one primary button; a done step shows a tick and a one-line summary, a skipped one keeps its number. With no jobs yet the sidebar, search, history, and Agy button are hidden; during the sign-in the right panel shows only Agy's own screen. Profile → Setup lists the extras afterwards.
+- First setup (new workspace; with jobs already there and the name or resume missing, on Profile only): one page with three steps in one card (Your resume · Sign in to Agy · Add your first job). One step is open at a time with one primary button; a done step shows a tick and a one-line summary, a skipped one keeps its number. With no jobs yet the places, search, and Agy button are hidden; during the sign-in the right panel shows only Agy's own screen. Profile → Setup lists the extras afterwards.
 - Job page: company, title (h1), then one header line (status, fit ring, settings score, short location, "N to check", PDFs, ⋯), the brass Next bar, the progress strip (Drafted · Checked · PDF ready · Applied · Interview, #547), and **one** tab row (#550): plain tabs Overview · Resume · Cover letter · Questions · Interview · Files, then one **More** tab whose menu lists Checks and fit and Posting, each with a one-line description (the tab keeps its name and shows as selected while one is open). Checks and fit is one page: the check, then Fit. Resume and Cover letter have "Compare with base" at the right of the tab row. Files has a drop area to add files to the job (#548). The fit ring opens Checks and fit at Fit; the evaluation file keeps IDs (`req:N`, `must:N`) in an ID column so every requirement reads as plain text (#329). Files has subtabs Application · Interview · Other. Checks states the result in words, with pipeline diagnostics under "Pipeline details".
 - Interview tab: the job's rounds on the line at the top (`RoundLine`) and one main button on the title line (`roundAction`), then a view switch (Round questions · Prep · Research · Mock interview · Debrief) with the interview date and the ⋯ menu (files) at the right. Questions shows one question, large and without a box, beside the grouped list (search, arrow keys); in a narrow page the list gives way to ‹ n of m ›. Prep is flat sections: 3 things to get across, before you start, the stage's sections, readiness. Live mode shows one card at a time with a timer, in the main window or a pop-out window.
 - Content is left-aligned with a max width of about 1180px; reading columns (prep, research, documents) stay near 760–820px.
@@ -59,12 +57,21 @@ Light is the default theme. Dark is neutral graphite with green accents, not dar
 - Documents (#533, #534, #536): a document's actions (Edit, its PDF chip, ⋯) are a toolbar above its sheet, never on it. The PDF chip (`PdfChip` in `Documents.tsx`) is the one way a PDF is dragged into an application: Make PDF when there is none, Update when it is out of date. A document standing alone is centred at its text width.
 - Interview card (`icard`): question in the UI font (15px, semibold), kind badge for non-questions, Say points as a short list, Proof in plain words (story and evidence IDs only in the tooltip), "Land on" with a leaf rule, "They may ask next" muted, "Careful" in risk color.
 
+## Shared parts (U229)
+One file each, styled only in `parts.css`. Their rules are tests (`tests/redesign-rules.test.ts`).
+- `NextStep`: the one next step of a screen, and the only brass. `headline` on Jobs; a strip as wide as its words on a job page. `next-step.ts` decides what it says for a resume; it never says more than the app knows.
+- `GroupedList`: groups with the name in the margin and one line per row; `tone` makes a group louder. A row can open in place and carry one more line. When a row leaves, the one after it takes its place.
+- `TwoTexts` with `RequestList`: what they ask at the left, the document at the right; choosing one marks the other. A request that goes with no line is text, not a button. `useOutsideChanges` marks lines another program changed.
+- `LineCard`: a line with why to check it, what they ask, the person's files, the line before, and the choices. No choice is the main button, and the focus rests on text, so repeated Enter never keeps a line. The source shows only while the words are the ones it was found for (`sourceOf`).
+- `Dialog` (every window over the page), `Field` (label, note, problem), `EmptyLine`, `Loading`, `Problem` (`States.tsx`), `MenuButton` (`Menu.tsx`).
+- Words for what the files show live only in `words.ts`.
+
 ## Page templates (U202, #551)
 Every page is built from `src/renderer/Templates.tsx`; their styles live only in the templates block of `layout.css` (between "templates start" and "templates end"), and pages place them without restyling them. `tests/templates.test.ts` locks this.
 - `AppPage`: the page frame. One header row (title, `views`, an optional "?" tip, status, actions), an optional toolbar row (search, filters, Display), then the body; `aside` is a peek panel at the right that floats over the list when the page is narrow. The page is a size container (`app-page`), so the Agy panel never causes side scroll.
 - `ViewSwitch`: the segmented views in a header (Active · Interviewing · Archived). Related views share one segment with a menu named after the open view (`group`, #239, U113), so a row keeps to about four segments.
 - `Panel` (flat: hairline border, raised background, no shadow; a small muted heading and at most one action), `PanelGrid` (4 or 2 across, stepping down with the page), `Stat` (one big tabular number, a label, one muted note), `PropertyList` (label and value lines; an empty value says "Not set"), `GroupHead` (a sticky group name and count in a list), `PeekPanel`/`PeekSection`, `DetailColumns` (main and a rail of panels), `SettingsRow`, `SectionNav`, `CompanyMark`.
-- Rows in one frame use `.row-list` and `.list-row`; the Jobs list has its own grid (Role and Company as columns, U202).
+- Rows in one frame use `.row-list` and `.list-row` (new lists use `GroupedList`); the Jobs list has its own grid (Role and Company as columns, U202).
 - Job page (U79, U82): the header holds title, status, fit ring, a short location (full text as tooltip), and a ⋯ menu for the added date, corrected fields, and Edit details. One "PDFs" control in the header line shows ✓ when the PDFs are current and a dot when one is out of date (U89). The last check is an "N to check" chip, not a line.
 - `FitRing` (`BentoPrimitives.tsx`): the 1–5 fit rating as a ring (leaf strong, muted fair, risk weak) with the number inside and a text label for screen readers.
 - Board card (`JobCard` in `JobsHome.tsx`, #586): the title at full width (up to three lines), the company, and one fact that follows the column (`cardFact`): the List's `FitBadge` before applying, days since applying, the interview round, or days since the offer. The star shows only on a favorite; ⋯ holds every action. While a card is dragged, columns that take it are outlined, the others dim, and Rejected and Withdrawn show at the bottom.
@@ -72,13 +79,13 @@ Every page is built from `src/renderer/Templates.tsx`; their styles live only in
 ## Say it once (U82)
 - Every page starts with the `AppPage` header: title, one short status line, its actions, and an optional "?" `InfoTip` holding what the page used to explain in a paragraph. No help paragraphs under titles.
 - Explanations live in a tip, a tooltip, or Docs; the page shows state and actions. Boxes only around things you act on.
-- Empty sidebar groups don't render (Favorites appears once a job is starred; Jobs views with no jobs are hidden, Active and All stay).
+- Empty groups don't render.
 - Lists say the repeated part once: Agy action rows show the label (the prompt opens on request, "Agy panel" is the default and not printed); a done setup step is one line that opens for details, and a fully done group starts folded; Settings tabs are a vertical list.
 - Notices are neutral (no coloured edge) and one sentence; the reason goes in a tooltip.
 - Done is a ✓, not a sentence (U89): a finished thing shows a ✓ or dot on its control and a toast when it finishes. One tab row per page. Actions repeated per item (Show in Finder, Copy path) live once, in that thing's menu.
 - Agy panel (U89): a running job is one live line; a finished run is one line (✓ or "N to check") that opens for details, and a failed one opens by itself. Finished step lists fold to "Done in 2m 38s · 9 steps". Header: Job Actions, ⋯ (Clear, Restart), ×. One "Next" suggestion chip.
 - Documents (U89): lines past the framing setting open from a "N to review" chip above the document; the job page's documents have Edit only (the PDFs menu owns export); "Saved" is a toast.
-- Saved messages everywhere use `toast()` (`app-shared.tsx`); a status that stays is only for something still to do ("Unsaved changes", "Not saved yet"). Sidebar Favorites fold like the Jobs views (remembered; past three they start folded), one line per job.
+- Saved messages everywhere use `toast()` (`app-shared.tsx`); a status that stays is only for something still to do ("Unsaved changes", "Not saved yet").
 
 ## Accessibility
-Native buttons and inputs; visible focus (`--focus`); `aria-current` for navigation, `aria-pressed` for toggles, `aria-expanded` for cards; menus and dialogs close on Escape and return focus; keyboard paths for the interview view (↑ ↓, Enter, /, L; live mode ← → R Esc); `prefers-reduced-motion` honored.
+Native buttons and inputs; visible focus (`--focus`); `aria-current` for navigation, `aria-pressed` for toggles, `aria-expanded` for cards; menus and dialogs close on Escape and return focus; keyboard paths for the interview view (↑ ↓, Enter; live mode ← → Esc); shortcuts of a single letter or number work only when the person turns them on (`single-keys.ts`); `prefers-reduced-motion` honored.
