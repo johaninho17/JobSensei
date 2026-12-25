@@ -56,7 +56,7 @@ export function useToday(): string {
 }
 
 /** The thin line of a job's interviews (#587): done, next, and later. A round with a page opens it. */
-export function RoundLine({ steps, currentId, onSelect, next }: { steps: InterviewStep[]; currentId: string | null; onSelect: (roundId: string) => void; /** The next interview: its date saved without Agy (#693), or its prep. */ next?: { jobId: string; onPrepare: () => void; onSaved: (overview: InterviewOverview | null, roundId: string) => void } }) {
+export function RoundLine({ steps, currentId, onSelect, next }: { steps: InterviewStep[]; currentId: string | null; onSelect: (roundId: string) => void; /** The next interview: its date saved without Agy (#693), or its prep. */ next?: { jobId: string; onPrepare: (label: string | null) => void; onSaved: (overview: InterviewOverview | null, roundId: string) => void } }) {
   const today = useToday();
   const [adding, setAdding] = useState(false);
   return <><ol className="round-line" aria-label="Interview rounds">
@@ -68,12 +68,12 @@ export function RoundLine({ steps, currentId, onSelect, next }: { steps: Intervi
     })}
     {next && <li className="is-later"><button aria-expanded={adding} onClick={() => setAdding(!adding)}><strong>Next round</strong><span>Add a date or prepare</span></button></li>}
   </ol>
-    {next && adding && <NextRound jobId={next.jobId} rounds={addableRounds(steps)} onPrepare={() => { setAdding(false); next.onPrepare(); }} onSaved={(overview, roundId) => { setAdding(false); next.onSaved(overview, roundId); }} onClose={() => setAdding(false)} />}
+    {next && adding && <NextRound jobId={next.jobId} rounds={addableRounds(steps)} onPrepare={(label) => { setAdding(false); next.onPrepare(label); }} onSaved={(overview, roundId) => { setAdding(false); next.onSaved(overview, roundId); }} onClose={() => setAdding(false)} />}
   </>;
 }
 
 /** Which interview comes next and when. Preparing it stays a choice of its own. The card or Escape closes it. */
-function NextRound({ jobId, rounds, onPrepare, onSaved, onClose }: { jobId: string; rounds: Array<{ id: string; label: string }>; onPrepare: () => void; onSaved: (overview: InterviewOverview | null, roundId: string) => void; onClose: () => void }) {
+function NextRound({ jobId, rounds, onPrepare, onSaved, onClose }: { jobId: string; rounds: Array<{ id: string; label: string }>; onPrepare: (label: string | null) => void; onSaved: (overview: InterviewOverview | null, roundId: string) => void; onClose: () => void }) {
   const [round, setRound] = useState(rounds[0]?.id ?? "");
   const [day, setDay] = useState("");
   const [time, setTime] = useState("");
@@ -89,7 +89,7 @@ function NextRound({ jobId, rounds, onPrepare, onSaved, onClose }: { jobId: stri
       <label className="round-date-time">Time<input type="time" value={time} onChange={(event) => setTime(event.target.value)} /></label>
       <button className="btn-quiet" disabled={!day}>Save</button>
     </>}
-    <button type="button" className="btn-quiet" onClick={onPrepare}>Prepare with Agy</button>
+    <button type="button" className="btn-quiet" onClick={() => onPrepare(rounds.find((item) => item.id === round)?.label ?? null)}>Prepare with Agy</button>
     {problem && <p className="inline-error" role="alert">{problem}</p>}
   </form>;
 }

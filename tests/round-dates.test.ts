@@ -51,6 +51,7 @@ describe("an upcoming round's date (#587)", () => {
     expect(addableRounds(steps).map((round) => round.id)).not.toContain("02-hiring-manager");
     const view = await readFile("src/renderer/InterviewView.tsx", "utf8");
     expect(view).toContain("onClick={() => setAdding(!adding)}><strong>Next round</strong>");
+    expect(view).toContain("onPrepare(rounds.find((item) => item.id === round)?.label ?? null)");
   });
 
   it("keeps the entered date when Agy prepares the round afterwards", async () => {
