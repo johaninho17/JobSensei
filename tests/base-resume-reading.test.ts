@@ -10,7 +10,7 @@ import { experienceBulletLines, jobBlocks, jobHeadingParts, jobReadBack } from "
 import { copyIntoResumes } from "../electron/resume-files";
 import { pdfLinesToMarkdown } from "../electron/pdf-resume";
 import { checkBaseResume } from "../electron/setup-readiness";
-import { RESUME_PROBLEM } from "../src/shared/readiness";
+import { RESUME_PROBLEM, resumeJobsNote } from "../src/shared/readiness";
 
 const HEADER = "**Rosa Delgado**\nTucson, AZ | rosa@example.com\n\n";
 const JOBS = "**WORK EXPERIENCE**\n\nShift Supervisor, Northside Freight, Columbus OH, 2019 - present\n\n- Ran a crew of nine.\n- Cut late loads by a third.\n\nDock Worker, Bluefin Storage, Dayton OH, 2016 to 2019\n\n- Loaded trucks.\n\n";
@@ -174,6 +174,75 @@ describe("a job that can't be read is said, not left out in silence", () => {
   ])("is not said for %s", async (_name, jobs) => { expect((await read(jobs)).read?.note).toBeNull(); });
 });
 
+describe("setup says when it may have missed a job (#698)", () => {
+  const DRIVER = "**Driver**\nValley Cabs, 2020 - present\n- Drove.\n\n";
+  const read = async (jobs: string, after = "") => (await check(HEADER + SKILLS + "## Experience\n\n" + jobs + "\n\n" + EDUCATION.replace("**EDUCATION**", "## Education") + after)).read!;
+
+  it.each([
+    ["a career break run into the next job", DRIVER + "Career Break, 2018 - 2020\n\n**Clerk**\nFern Dental, 2014 - 2018\n- Filed.", "", "Career Break, 2018 - 2020"],
+    ["two jobs without bullets", "Cook\nJuniper Cafe, 2019 - 2021\nServer\nElm Grill, 2018 - 2019\n- Served.", "", "Cook"],
+    ["seasons without bullets", "**Harvest Hand**\nQuail Vineyards, Summer 2019\n**Ski Instructor**\nBogus Peak, Winter 2018", "", "Harvest Hand"],
+    ["a job typed as a bullet", DRIVER + "- Packer, Dune Supply, 2014 - 2016\n- Packed.", "", "Driver"],
+    ["earlier jobs on one line", DRIVER + "Previously: Cook at Elm Grill (2016 - 2018), Server at Juniper Cafe (2014 - 2016)", "", "Previously: Cook at Elm Grill (2016 - 2018), Server at Juniper Cafe (2014 - 2016)"],
+    ["numbered bullets", "Office Manager at Dune Supply, 2019 - present\n1. Ordered supplies\n2. Ran payroll\nReceptionist at Fern Dental, 2015 - 2019\n1. Answered phones", "", "Office Manager at Dune Supply, 2019 - present"],
+    ["an earlier job named on the same line", "Auto Technician, Precision Motors, Madison WI (2020–present); previously Lube Tech at QuickLane, Madison WI (2018–2020)\n- Diagnosed faults.", "", "Auto Technician, Precision Motors, Madison WI (2020–present); previously Lube Tech at QuickLane, Madison WI (2018–2020)"],
+    ["a job told in one paragraph each", "Project Manager at Stonebridge Builders from 2020 to the present. I run residential builds.\nSite Foreman at Ridgeline Homes from 2016 to 2020. I led framing crews.", "", "Project Manager at Stonebridge Builders from 2020 to the present. I run residential builds."],
+    ["earlier work below volunteer work", DRIVER + "## Volunteer\nBlood Drive Lead, Red Cross, 2018 - 2020\n\n## Earlier Work\nHome Health Aide, Comfort Keepers, 2012 - 2014\n- Visited clients.", "", "Home Health Aide, Comfort Keepers, 2012 - 2014"],
+    ["the end of a bullet read as a job", DRIVER + "Coordinated discharge plans\n- Trained staff\n\n**Clerk**\nFern Dental, 2014 - 2018\n- Filed.", "", "Coordinated discharge plans"],
+    ["a plain section name read as a job", DRIVER + "Certifications\nACLS Instructor, 2020\n\nLicensed Practical Nurse\n2015 - 2019\nSunrise Home\n- Gave meds.", "", "Certifications"],
+    ["an employer whose name sounds like a section", DRIVER + "**Training Solutions Inc**\nMedical Assistant, 2017 - 2020\n- Took vitals.", "", "Medical Assistant, 2017 - 2020"],
+    ["a title that sounds like a section, without dates", DRIVER + "**Training Manager**\nDune Supply\n- Trained staff.", "", "Training Manager"],
+    ["a job below volunteer work among the jobs", DRIVER + "**VOLUNTEER WORK**\nPantry helper, 2019\n\n**Packer**\nDune Supply, 2014 - 2016\n- Packed.", "", "Dune Supply, 2014 - 2016"],
+    ["jobs continued below another section", DRIVER + "## Volunteer Work\nPantry helper, 2019\n\n## EXPERIENCE (cont.)\nPacker, Dune Supply, 2014 - 2016\n- Packed.", "", "Packer, Dune Supply, 2014 - 2016"],
+    ["more jobs below Education", DRIVER, "\n## Additional Experience\n**Packer**\nDune Supply, 2014 - 2016\n- Packed.\n", "Dune Supply, 2014 - 2016"],
+    ["military service in a section of its own", DRIVER, "\n## Military Service\nSupply Specialist, US Army, 2012 - 2016\n", "Supply Specialist, US Army, 2012 - 2016"],
+  ])("%s", async (_name, jobs, after, heading) => {
+    const { note } = await read(jobs, after);
+    expect(note).toContain(`“${heading}”`);
+  });
+
+  it.each([
+    ["promotions below one employer's dates", "**Mercy Hospital** | Dayton, OH | 2015 – Present\nCharge Nurse, 2019 – Present\nRegistered Nurse, 2015 – 2019\n- Led a unit.", 1],
+    ["roles listed below one employer", "Harbor Hotel, Boise, ID\nFront Desk Manager, 2020 - present\nFront Desk Lead, 2018 - 2020\nFront Desk Agent, 2016 - 2018\n- Welcomed guests.", 1],
+    ["two date ranges for one job", "**Server**\nElm Grill, 2016 - 2018, 2020 - 2021\n- Served.", 1],
+    ["short years and seasons", "Teacher, Maple Elementary, Reno NV, 2019-20\n- Taught.\n\nLifeguard, City Pool, May – August 2018\n- Watched.\n\nSki Instructor, Bogus Peak, Winter 2016\n- Taught.", 3],
+    ["an employer's line that ends in initials", DRIVER + "Smith & Sons, L.L.C.\nStock Clerk\n2014 - 2016\n- Stocked.", 2],
+    ["other sections with titles and dates", DRIVER + "## Trade Certifications\nCertified Welder, AWS, 2019 - 2025\n\n## Volunteer Experience\n**Coach**\nYouth League, 2018 - 2020\n- Ran practices.\n\n**Event Coordinator**\nFood Bank, 2015 - 2018\n- Planned.\n\n## Projects\nLead Developer, Garden Map, 2020 - 2021", 1],
+  ])("and says nothing for %s", async (_name, jobs, count) => {
+    const result = await read(jobs);
+    expect(result.note).toBeNull();
+    expect(result.jobs).toHaveLength(count);
+  });
+
+  it("every role under one employer is shown, and every note says first that a job may be missing", async () => {
+    expect((await read("Harbor Hotel, Boise, ID\nDesk Manager, 2020 - present\nDesk Lead, 2018 - 2020\nDesk Agent, 2016 - 2018\n- Welcomed guests.")).jobs).toEqual([{ title: "Harbor Hotel, Boise, ID · Desk Manager, 2020 - present · Desk Lead, 2018 - 2020 · Desk Agent, 2016 - 2018", detail: null }]);
+    for (const doubt of ["bullets", "heading", "outside"] as const) expect(resumeJobsNote("X", false, doubt)).toMatch(/^A job (?:or its bullets )?may be missing\. /);
+  });
+
+  it("nor for training listed under Education", async () => {
+    expect((await read(DRIVER, "Certified Nursing Assistant, Dayton Tech, 2016 - 2017\nTeaching Assistant, Ohio State University, 2014 - 2016\n")).note).toBeNull();
+  });
+
+  it("jobs told in sentences are each a job, on one line or two, and setup still asks for bullets", async () => {
+    const jobs = await read("Foreman, Harbor Works, 2021 - 2024\nRan a crew of nine and kept the yard safe.\nDock Worker, Bluefin Storage, 2016 - 2019\nLoaded trucks all night.\n\n**Shift Lead**\nBasalt Foods, 2014 - 2016\nLed the night shift and wrote notes.");
+    expect(jobs.jobs.map((job) => job.title)).toEqual(["Foreman", "Dock Worker", "Shift Lead"]);
+    expect(jobs.note).toContain("“Foreman”");
+    // A company's description between its dates and the role's never makes two jobs.
+    expect((await read("**Acme Tools** | 2015 – 2022\nA regional maker of hand tools with nine shops in three states.\nManager, Retail, 2019 – 2022\n- Led a team."))).toMatchObject({ note: null, jobs: [expect.anything()] });
+  });
+
+  it("jobs that are list items themselves are read", async () => {
+    expect(await read("- Foreman, Harbor Works, 2021 - 2024\n  - Ran a crew.\n- Dock Worker, Bluefin Storage, 2016 - 2019\n  - Loaded trucks.")).toMatchObject({ note: null, jobs: [{ title: "Foreman" }, { title: "Dock Worker" }] });
+  });
+
+  it("a job right below a Skills line is listed as a job, with nothing to warn about", async () => {
+    const { jobs, note } = (await check(HEADER + "## Experience\n\nTutor, Kumon, 2019 - present\n- Taught math\nSkills: grading, planning\nTeacher: Lincoln School, 2015 - 2019\n\n## Education\nState College, 2012\n")).read!;
+    expect(jobs).toHaveLength(2);
+    expect(jobs[1]!.title).toContain("Teacher: Lincoln School");
+    expect(note).toBeNull();
+  });
+});
+
 describe("headings that are sections, not jobs", () => {
   const jobsOf = (result: Awaited<ReturnType<typeof check>>) => result.read?.jobs.map((job) => job.title);
   it("Academic Background is Education, and Key Competencies is Skills", async () => {
@@ -285,6 +354,12 @@ describe("headings people leave out or repeat (#668)", () => {
     const { sections } = resumeSections(`${HEADER}${SKILLS}## Experience\n\n**Clerk**\nBean Yard, 2018 - 2019\n${rest}\n\n${EDUCATION}`);
     const blocks = jobBlocks(sections.find((section) => section.key === "experience")!.lines);
     expect(blocks.map((block) => block.bullets)).toEqual([["Sold shoes to runners"], ["Ran the till."]]);
+  });
+
+  it("jobs typed as 'Teacher: Lincoln School, 2015 - 2019' below a Skills line are never skills (#698)", () => {
+    const { sections } = resumeSections(`${HEADER}Work Experience\nAcme | Teacher | 2019 - Present\n- Taught math\nSkills: grading, planning\nTeacher: Lincoln School, 2015 - 2019\nTutor: Bright Math, 2012 - 2015\n\n${EDUCATION}`);
+    expect(sections.find((section) => section.key === "skills")).toBeUndefined();
+    expect(sections.find((section) => section.key === "experience")!.lines.join("\n")).toContain("Tutor: Bright Math");
   });
 
   it("the only Skills line, right under the last job, is the resume's skills (#684)", async () => {
