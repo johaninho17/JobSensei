@@ -14,6 +14,7 @@ import { readJobQueue, saveJobQueue } from "./job-queue";
 import { postingRecordFor } from "./posting-record";
 import { addProposal, readDeclined, readProposals } from "./proposals";
 import { loadCanonicalResumeBaseline } from "./canonical-resume";
+import { jobReadBack } from "./resume-heading";
 import { appFetch } from "./app-fetch";
 
 /** The library is laid out like a workspace, so the posting cleanup and staging code run on it unchanged. */
@@ -70,12 +71,19 @@ async function candidateTargets(folder: string): Promise<CandidateTargets> {
   return parsed.success ? parsed.data.preferences.targets : EMPTY_CANDIDATE_TARGETS;
 }
 
-/** The employer the base resume lists as present (e.g. "2023 - Present"), or null. */
-async function currentEmployer(folder: string, baseResumePath: string | null): Promise<string | null> {
-  if (!baseResumePath) return null;
+/** From the base resume: the employer it lists as present (e.g. "2023 - Present") and the newest job title, or null. */
+async function newestJob(folder: string, baseResumePath: string | null): Promise<{ currentEmployer: string | null; title: string | null }> {
+  if (!baseResumePath) return { currentEmployer: null, title: null };
   const baseline = await loadCanonicalResumeBaseline(folder, baseResumePath).catch(() => null);
-  const first = baseline?.employers[0];
-  return first && /present|current|now/i.test(first.dateRange ?? "") ? first.name : null;
+  // Some resumes list the oldest job first: the newest is the one that goes on, else the one that ended last.
+  const ends = (dates: string | null | undefined) => /present|current|now/i.test(dates ?? "") ? Infinity : Math.max(0, ...(dates?.match(/\b(?:19|20)\d{2}\b/g) ?? []).map(Number));
+  const first = baseline?.employers.reduce((newest, employer) => ends(employer.dateRange) > ends(newest.dateRange) ? employer : newest, baseline.employers[0]!);
+  // A heading whose parts can't be told apart has no detail: nothing is claimed then.
+  const job = first ? jobReadBack(first.protectedLines) : null;
+  return {
+    currentEmployer: first && /present|current|now/i.test(first.dateRange ?? "") ? first.name : null,
+    title: job?.detail ? job.title : null,
+  };
 }
 
 /** Every candidate who isn't archived, best match first, each with its reasons. */
@@ -88,7 +96,8 @@ export async function suggestCandidates(root: string, id: string): Promise<Candi
   const rows = await Promise.all(roster.candidates.filter((candidate) => candidate.status !== "archived").map(async (candidate) => {
     const folder = await candidatePath(root, candidate.id);
     const [targets, existing, settings] = await Promise.all([candidateTargets(folder), existingPostings(folder), readFile(join(folder, ".sensei", "app", "settings.json"), "utf8").then((raw) => JSON.parse(raw) as { baseResumePath?: string | null }, () => null)]);
-    const match = matchCandidate(posting, targets, existing, await currentEmployer(folder, settings?.baseResumePath ?? null));
+    const newest = await newestJob(folder, settings?.baseResumePath ?? null);
+    const match = matchCandidate(posting, targets, existing, newest.currentEmployer, newest.title);
     // A candidate without a base resume can't be tailored for yet; say so instead of queuing a run that would fail.
     if (!settings?.baseResumePath) {
       const blocker = "No base resume yet (open them, then Setup)";
