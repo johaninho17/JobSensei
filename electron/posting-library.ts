@@ -75,7 +75,9 @@ async function candidateTargets(folder: string): Promise<CandidateTargets> {
 async function newestJob(folder: string, baseResumePath: string | null): Promise<{ currentEmployer: string | null; title: string | null }> {
   if (!baseResumePath) return { currentEmployer: null, title: null };
   const baseline = await loadCanonicalResumeBaseline(folder, baseResumePath).catch(() => null);
-  const first = baseline?.employers[0];
+  // Some resumes list the oldest job first: the newest is the one that goes on, else the one that ended last.
+  const ends = (dates: string | null | undefined) => /present|current|now/i.test(dates ?? "") ? Infinity : Math.max(0, ...(dates?.match(/\b(?:19|20)\d{2}\b/g) ?? []).map(Number));
+  const first = baseline?.employers.reduce((newest, employer) => ends(employer.dateRange) > ends(newest.dateRange) ? employer : newest, baseline.employers[0]!);
   // A heading whose parts can't be told apart has no detail: nothing is claimed then.
   const job = first ? jobReadBack(first.protectedLines) : null;
   return {

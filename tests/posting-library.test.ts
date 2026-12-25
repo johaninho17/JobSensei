@@ -88,6 +88,23 @@ describe("posting library (recruiter plan R5)", () => {
     expect(rows.map((row) => [row.name, row.suggested])).toEqual([["Alex Morgan", true], ["Jordan Lee", false]]);
   });
 
+  it.each([["oldest first", false], ["newest first", true]])("names the newest job of a candidate with no brief, on a resume listing the %s (#686)", async (_order, newestFirst) => {
+    const { root, jordan } = await recruiterRoot();
+    const folder = await candidatePath(root, jordan.id);
+    const profilePath = join(folder, "profile", "candidate.json");
+    const profile = JSON.parse(await readFile(profilePath, "utf8"));
+    profile.preferences.targets = EMPTY_CANDIDATE_TARGETS;
+    await writeFile(profilePath, JSON.stringify(profile));
+    const jobs = ["Line Cook, Harbor Diner, 2012 - 2015\n\n- Ran the grill.\n", "Kitchen Manager, Elm Street Cafe, 2016 - 2023\n\n- Led a team of six.\n"];
+    if (newestFirst) jobs.reverse();
+    await mkdir(join(folder, "resumes"), { recursive: true });
+    await writeFile(join(folder, "resumes", "base.md"), `# Jordan Lee\nBoise, ID | jordan@example.com\n\n## Experience\n\n${jobs.join("\n")}\n## Skills\n\nPrep, ordering\n\n## Education\n\nHigh School Diploma, 2011\n`);
+    await stageLibraryPaste(root, JD, "paste-abc123");
+    const row = (await suggestCandidates(root, "paste-abc123")).find((item) => item.id === jordan.id)!;
+    expect(row.suggested).toBe(false);
+    expect(row.reasons.map((reason) => reason.text)).toContain("Latest job: Kitchen Manager. No brief yet.");
+  });
+
   it("copies the posting into each chosen candidate's own folder and queue; the open candidate's item goes back to the window", async () => {
     const { root, alex, jordan } = await recruiterRoot();
     await stageLibraryPaste(root, JD, "paste-abc123");
