@@ -172,14 +172,14 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
   const [docVersion, setDocVersion] = useState(0);
   // The open document is kept per job for the session (#452).
   const [appView, setAppView] = useUiState<ApplicationView>(`job:${job.id}:app-view`, firstAppView);
-  // What changed (#351): the tailored resume against the base resume; read again after a Revert or when opened.
+  // What changed (#351): the tailored resume against the base resume; read again after a Revert, a save, or when opened.
   const [resumeChanges, setResumeChanges] = useState<ResumeChanges | null>(null);
   useEffect(() => {
     let cancelled = false;
     if (!resumeMarkdown) { setResumeChanges(null); return; }
     void window.sensei.jobs.resumeChanges(job.id).then((next) => { if (!cancelled) setResumeChanges(next); }).catch(() => { if (!cancelled) setResumeChanges(null); });
     return () => { cancelled = true; };
-  }, [job.id, resumeMarkdown?.relativePath, docVersion, appView]);
+  }, [job.id, resumeMarkdown?.relativePath, docVersion, appView, jobTree]);
   // "Open evaluation" from the Jobs page opens the evaluation here, not its file (#329).
   // A request to open the evaluation is acted on once, not again on every return to the page.
   useEffect(() => {
@@ -311,7 +311,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     </div>}
     {activeTab === "application" && <>
       <div role="tabpanel" aria-label="Application document" className="app-doc-panel">
-        {FEATURES.candidates && view === "review" && <ReviewPanel job={job} onUpdateTracker={onUpdateTracker} resume={resumeMarkdown?.relativePath ?? null} onOpen={openAppView} />}
+        {FEATURES.candidates && view === "review" && <ReviewPanel job={job} onUpdateTracker={onUpdateTracker} resume={resumeMarkdown?.relativePath ?? null} issues={status ? issues : null} onOpen={openAppView} onChecks={openChecks} />}
         {view === "resume" && (comparing && resumeChanges ? <ChangesView changes={resumeChanges} base="resume" /> : <DocAlone><DocInline key={docVersion} path={resumeMarkdown?.relativePath ?? null} label="resume" lineNotes={{ notes: resumeNotes, onFraming: (text, choice) => void chooseFraming(text, choice), showFix, onShown: () => setShowFix(false) }} /></DocAlone>)}
         {view === "letter" && (letterSkipped ? <p className="muted doc-skipped">No cover letter: {letterSkipped}</p> : comparing && letterChanges ? <ChangesView changes={letterChanges} base="cover letter" /> : <DocAlone><DocInline key={docVersion} path={coverLetterMarkdown?.relativePath ?? null} label="cover letter" lineNotes={{ notes: letterNotes, onFraming: (text, choice) => void chooseFraming(text, choice), showFix, onShown: () => setShowFix(false) }} /></DocAlone>)}
         {FEATURES.applicationQuestions && view === "questions" && <QuestionsPanel jobId={job.id} />}
@@ -966,6 +966,8 @@ const ISSUE_KINDS: Array<[RegExp, string]> = [
   [/SINGLE_INSTANCE/, "Lines about one time"],
   [/CONFIDENTIAL_NAME/, "Private client or partner names"],
   [/RESUME_CONTENT_INVALID/, "Resume doesn't match your base resume"],
+  [/EDITED_BY_USER/, "Parts you changed after the draft"],
+  [/_DRIFT$/, "Parts that don't match your base resume"],
   [/OLD_CONTACT/, "Old contact details"],
   [/COVER_/, "Cover letter"],
   [/FIT_|EVALUATION/, "Fit evaluation"],

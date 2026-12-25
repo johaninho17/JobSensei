@@ -1,4 +1,5 @@
 import type { ModelPick } from "../src/shared/agy-models";
+import { clearUserEdits } from "./user-edits";
 import { recordUsage } from "./agy-usage";
 import { readFile, stat } from "node:fs/promises";
 import { recruiterDefaultsFor } from "./recruiter-defaults";
@@ -451,6 +452,8 @@ async function finalizeApplicationUnchecked(workspacePath: string, jobId: string
   // content checks annotate the persisted drafts for review; they do not suppress them.
   await Promise.all([
     writeTextAtomic(resumePath, resumeMarkdown),
+    // The new draft replaces the user's edits, so none of them is left to keep (#718).
+    clearUserEdits(statePath),
     ...(coverMarkdown ? [writeTextAtomic(coverPath, coverMarkdown)] : []),
     writeTextAtomic(evaluationPath, normalizedEvaluation),
     ...(bundle ? [
@@ -504,6 +507,7 @@ export async function finalizeApplication(workspacePath: string, jobId: string, 
       gateStatus: null,
       coverLetterSkipped: null,
       settingsScore: null,
+      sent: false,
       ats: null,
       keywordClasses: [],
       issues: inputValidationIssues(error, mayRetry),

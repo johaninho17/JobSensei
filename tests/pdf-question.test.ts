@@ -9,10 +9,12 @@ const RESUME = "jobs/northwind/Alex_Northwind_Resume.md";
 const LETTER = "jobs/northwind/cover_letter.md";
 const finding = (document: "resume" | "letter", details = "phone") => ({ code: "OLD_CONTACT_DETAILS", artifact: (document === "resume" ? RESUME : LETTER).split("/")[2], message: `The ${document} still shows the old ${details}.` });
 
-function sensei(findings: unknown[]) {
+const toFix = (code: string, artifact: string, message: string) => ({ code, artifact, message, repairHint: "", severity: "error" });
+
+function sensei(findings: unknown[], issues: unknown[] = [], sent = false) {
   const made: string[] = [];
   vi.stubGlobal("window", { addEventListener: () => undefined, removeEventListener: () => undefined, dispatchEvent: () => true, sensei: {
-    jobs: { oldContactDetails: async () => findings },
+    jobs: { oldContactDetails: async () => findings, validateApplication: async () => ({ sent, issues }) },
     files: { pdfFreshness: async () => [], exportMarkdownPdf: async (source: string) => { made.push(source); return { relativePath: "jobs/northwind/pdfs/Alex_Resume.pdf" }; } },
   } });
   vi.stubGlobal("CustomEvent", class { constructor(public type: string, public init?: unknown) {} });
@@ -67,6 +69,32 @@ it("one document's PDF and the chip's Update make nothing until the answer is ye
   confirmQueue.answer(true);
   await yes;
   expect(made).toEqual([RESUME]);
+});
+
+// #718: Mark applied made both PDFs without a word while Checks said to fix the resume first.
+const EDUCATION = toFix("EDUCATION_DRIFT", RESUME.split("/")[2]!, "Protected resume content changed: the education.");
+it("names what is still to fix, with an old contact detail in the same question", async () => {
+  sensei([finding("letter")], [EDUCATION, { ...EDUCATION, code: "RESUME_KEYWORDS_MISSING", severity: "warning" }]);
+  const answer = mayMakePdfs([RESUME, LETTER], () => undefined);
+  expect(await asked()).toMatchObject({ title: "Fix this before you send it", body: "The education on the resume doesn't match your base resume. The letter still shows your old phone.", cautious: true, instead: { label: "Open the resume" } });
+  expect(confirmQueue.size()).toBe(1);
+  confirmQueue.answer(false);
+  expect(await answer).toBe(false);
+});
+
+it("one document's PDF asks only about its own; the whole job's PDFs name everything", async () => {
+  sensei([], [EDUCATION, toFix("EVALUATION_MISSING", "evaluation.md", "Missing.")]);
+  expect(await mayMakePdfs([LETTER])).toBe(true);
+  void mayMakePdfs([RESUME, LETTER], () => undefined);
+  expect((await asked()).body).toContain("The evaluation is missing.");
+});
+
+it("a warning alone, or an application already sent, asks nothing", async () => {
+  sensei([], [{ ...EDUCATION, severity: "warning" }]);
+  expect(await mayMakePdfs([RESUME, LETTER], () => undefined)).toBe(true);
+  sensei([], [EDUCATION], true);
+  expect(await mayMakePdfs([RESUME, LETTER], () => undefined)).toBe(true);
+  expect(confirmQueue.size()).toBe(0);
 });
 
 // The buttons themselves: Make PDFs (with or without "and mark applied") and the job's menu, one document's PDF and the

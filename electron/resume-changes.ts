@@ -8,7 +8,7 @@ import { resumeFileIn } from "./application-validation";
 import { readBaseCoverLetter } from "./base-cover-letter";
 import { baseLetterParagraphs } from "../src/shared/base-cover-letter";
 import { readCandidateProfile } from "./candidate-profile";
-import { resumeBulletSections } from "./canonical-resume";
+import { resumeLineSections } from "./canonical-resume";
 import { assertInsideWorkspace } from "./layout";
 import { readTextFile } from "./persistence";
 
@@ -28,7 +28,7 @@ export async function resumeChangesFor(workspacePath: string, jobId: string): Pr
   if (!name) return null;
   const markdown = await readFile(join(folder, name), "utf8");
   try {
-    return compareResume(resumeBulletSections(baseline), resumeBulletSections(baseline, markdown));
+    return compareResume(resumeLineSections(baseline), resumeLineSections(baseline, markdown));
   } catch {
     // A resume whose sections can't be read the base resume's way has no line-by-line comparison; Checks says why.
     return null;

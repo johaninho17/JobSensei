@@ -1309,6 +1309,8 @@ export const applicationValidationReportSchema = z.object({
   putBack: z.array(z.string()).default([]),
   /** Keywords it didn't count and skills it took off (#574); shown on Checks and in the evaluation. */
   keywordNotes: z.array(z.string()).default([]),
+  /** Applied or later, or put away: nothing is left to do before sending. */
+  sent: z.boolean().default(false),
   issues: z.array(validationIssueSchema),
 });
 export type ApplicationValidationReport = z.infer<typeof applicationValidationReportSchema>;

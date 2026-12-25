@@ -11,6 +11,7 @@ import {
   type CanonicalResumeEmployer,
   type ResumeFootprint,
 } from "../src/shared/schemas";
+import type { ComparedSection } from "../src/shared/resume-changes";
 import { profileBaseResume } from "./resume-footprint";
 import { readResumeAdditions, withTypedSections, type ResumeAdditions } from "./resume-additions";
 import { headingDates, jobBlocks, jobHeadingParts, type OtherPart } from "./resume-heading";
@@ -32,6 +33,8 @@ export interface CanonicalDrift {
   field: string;
   expected: string;
   actual: string;
+  /** The document couldn't be read the base resume's way, so nothing else about it is known. */
+  unreadable?: true;
 }
 
 /** The one thing that stops a base resume from being used (#579), with what was read, so setup can show the rest. */
@@ -395,14 +398,30 @@ export function baseBulletInPlace(markdown: string, baseline: CanonicalResumeBas
   return null;
 }
 
-/** A resume's sections as bullet lists, read the way the baseline is (summary, skills, then each role); for What changed (#351). */
-export function resumeBulletSections(baseline: CanonicalResumeBaseline, markdown?: string): Array<{ name: string; lines: string[] }> {
+/** Every line of a resume by section, read the way the baseline is; for What changed (#351) and the review screen (#718). */
+export function resumeLineSections(baseline: CanonicalResumeBaseline, markdown?: string): ComparedSection[] {
   const read = markdown === undefined ? baseline : parseCanonicalMarkdown(markdown, baseline.sourcePath, baseline.sourceSha256, baseline.structureSource, baseline.footprint, [], !baseline.educationHeadingLine);
+  const exact = (lines: string[]) => lines.map((line) => displayText(line.replace(/^\s*[-+*]\s+/, "")));
   return [
+    { name: "Name and contact", exact: exact(read.headerLines), lines: [] },
     ...(read.originalSummaryLines?.length ? [{ name: "Summary", lines: read.originalSummaryLines }] : []),
     { name: "Skills", lines: read.originalSkillsLines },
-    ...read.employers.map((employer) => ({ name: [...new Set([employer.name, employer.title])].filter(Boolean).join(", "), lines: employer.originalBullets })),
+    ...read.employers.map((employer) => ({ name: [...new Set([employer.name, employer.title])].filter(Boolean).join(", "), exact: exact(employer.protectedLines), lines: employer.originalBullets })),
+    ...(read.educationLines.length ? [{ name: "Education", exact: exact(read.educationLines), lines: [] }] : []),
+    ...(read.extraSections ?? []).map((extra) => ({ name: displayText(extra.headingLine), exact: exact(extra.lines), lines: [] })),
   ];
+}
+
+/** The sections in order with the jobs, and the lines of the sections the app has no name for. */
+function structureText(resume: CanonicalResumeBaseline): string {
+  const headings: Record<string, string | undefined> = { summary: resume.summaryHeadingLine, skills: resume.skillsHeadingLine, experience: resume.professionalHeadingLine, education: resume.educationHeadingLine };
+  const extra = (resume.extraSections ?? []).map((entry) => [entry.headingLine, ...entry.lines].map(displayText).join(" / "));
+  return (resume.sectionOrder ?? ["summary", "skills", "experience", "education"]).flatMap((name) => {
+    if (name.startsWith("extra:")) return [extra[Number(name.slice(6))] ?? ""];
+    const heading = headings[name];
+    if (!heading) return [];
+    return [name === "experience" ? `${displayText(heading)} (${resume.employers.map((employer) => employer.name).join(", ")})` : displayText(heading)];
+  }).join(" | ");
 }
 
 export function canonicalResumeDrifts(markdown: string, baseline: CanonicalResumeBaseline): CanonicalDrift[] {
@@ -423,6 +442,7 @@ export function canonicalResumeDrifts(markdown: string, baseline: CanonicalResum
       field: "sections",
       expected: `${baseline.educationHeadingLine ? "Skills, Experience, and Education" : "Skills and Experience"} in the base resume's order`,
       actual: error instanceof Error ? error.message : String(error),
+      unreadable: true,
     }];
   }
   const drifts: CanonicalDrift[] = [];
@@ -441,7 +461,7 @@ export function canonicalResumeDrifts(markdown: string, baseline: CanonicalResum
     || (baseline.sectionOrder && JSON.stringify(baseline.sectionOrder) !== JSON.stringify(candidate.sectionOrder))
     || JSON.stringify((baseline.extraSections ?? []).map((extra) => [displayText(extra.headingLine), ...extra.lines.map(displayText)])) !== JSON.stringify((candidate.extraSections ?? []).map((extra) => [displayText(extra.headingLine), ...extra.lines.map(displayText)]))
     || baseline.employers.length !== candidate.employers.length) {
-    drifts.push({ code: "SECTION_STRUCTURE_DRIFT", field: "sections", expected: "Canonical section and employer order", actual: "Changed section or employer structure" });
+    drifts.push({ code: "SECTION_STRUCTURE_DRIFT", field: "sections", expected: structureText(baseline), actual: structureText(candidate) });
   }
   baseline.employers.forEach((expected, index) => {
     const actual = candidate.employers[index];
@@ -485,5 +505,5 @@ export function canonicalCoverLetterDrifts(markdown: string, baseline: Canonical
   const expected = baseline.headerLines.map(displayText);
   const actual = headerLines.slice(0, baseline.headerLines.length).map(displayText);
   if (JSON.stringify(expected) === JSON.stringify(actual)) return [];
-  return [{ code: "CONTACT_DRIFT", field: "coverLetter.contact", expected: expected.join(" | "), actual: actual.join(" | ") }];
+  return [{ code: "CONTACT_DRIFT", field: "coverLetter.contact", expected: expected.join(" | "), actual: actual.join(" | "), ...(actual.length ? {} : { unreadable: true as const }) }];
 }

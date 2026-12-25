@@ -48,7 +48,8 @@ import { evaluationView, fitSettingsOf, normalizeEvidenceClassifications, scoreE
 import { agyEvaluationSchema } from "../src/shared/evaluation";
 import { FRAMING_LABELS, FRAMING_MAX_LEVEL, type FramingStop } from "../src/shared/agy-behavior";
 import type { RatedLine } from "./stretch-score";
-import { baseBulletInPlace, canonicalCoverLetterDrifts, canonicalResumeDrifts } from "./canonical-resume";
+import { baseBulletInPlace, canonicalCoverLetterDrifts, canonicalResumeDrifts, type CanonicalDrift } from "./canonical-resume";
+import { isUserChanged, readUserEdits, userChangedParts, type EditedDocument, type UserEdits } from "./user-edits";
 import { readCandidateProfile } from "./candidate-profile";
 import { readContactChanges } from "./resume-additions";
 import { applyContactChanges, contactHeader, oldContactDetails, withContactChanges, type ContactChanges } from "./contact-details";
@@ -77,6 +78,8 @@ interface LoadedApplication {
   jobDescriptionText: string | null;
   /** The contact details the user changed since the base resume was written (#705). */
   contactChanges: ContactChanges;
+  /** The protected parts the user changed in the app's editor (#718). */
+  userEdits: UserEdits;
   /** Applied or later, or put away: what was sent can't be changed any more. */
   sent: boolean;
 }
@@ -258,6 +261,7 @@ export async function validateJobApplication(workspacePath: string, jobId: strin
     keywordClasses: keywordClasses(loaded),
     coverLetterSkipped: loaded.snapshot?.coverLetterPlan?.write === false ? loaded.snapshot.coverLetterPlan.reason : null,
     settingsScore: loaded.snapshot?.settingsScore ?? null,
+    sent: loaded.sent,
     issues,
   });
 
@@ -547,6 +551,37 @@ export async function oldContactFindings(workspacePath: string, jobId: string): 
   return oldContactIssues(await loadApplication(workspacePath, jobId));
 }
 
+/** A protected part in words: "the education", "the dates at Northstar Labs". */
+function partName({ field, expected }: CanonicalDrift): string {
+  if (field === "candidateName") return "the name";
+  if (field === "contact" || field === "coverLetter.contact") return "the contact details";
+  if (field === "education") return "the education";
+  if (field === "sections") return "the sections or the list of jobs";
+  if (/^employers\[/.test(field)) return `the employer ${expected}`;
+  const dot = field.lastIndexOf(".");
+  const what = { title: "the job title", dateRange: "the dates", location: "the location" }[field.slice(dot + 1)] ?? "the heading";
+  return `${what} at ${field.slice(0, dot)}`;
+}
+
+/** The base resume's own parts must come through a draft unchanged. The user may change them: that is only named (#718). */
+function protectedPartIssues(document: EditedDocument, artifact: string, drifts: CanonicalDrift[], userParts: Set<string>): ValidationIssue[] {
+  const theirs = drifts.filter((drift) => isUserChanged(userParts, drift));
+  // A job added or taken out moves the ones below it; that is one change.
+  const once = theirs.some((drift) => drift.field === "sections") ? theirs.filter((drift) => !/^employers\[/.test(drift.field)) : theirs;
+  return [
+    ...drifts.filter((drift) => !theirs.includes(drift)).map((drift) => ({
+      ...issue(drift.code, artifact, drift.field, `Protected ${document} content changed: ${partName(drift)}.`, "Regenerate through canonical composition; only skills and experience bullets may change.", "error"),
+      expected: drift.expected,
+      actual: drift.actual,
+    })),
+    ...once.map((drift) => ({
+      ...issue(document === "resume" ? "RESUME_EDITED_BY_USER" : "COVER_LETTER_EDITED_BY_USER", artifact, drift.field, `The user changed ${partName(drift)} after the draft.`, "Keep the user's own edit.", "warning"),
+      expected: drift.expected,
+      actual: drift.actual,
+    })),
+  ];
+}
+
 function validateVisibleArtifacts(loaded: LoadedApplication, issues: ValidationIssue[]): void {
   issues.push(...oldContactIssues(loaded));
   issues.push(...confidentialNameIssues(
@@ -594,20 +629,8 @@ function validateVisibleArtifacts(loaded: LoadedApplication, issues: ValidationI
   } else {
     collectError(issues, "RESUME_CONTENT_INVALID", loaded.resumeName, () => validateApplicationArtifact(loaded.resumeMarkdown!, "resume", { baseHasSummary: Boolean(loaded.snapshot?.canonicalResume?.summaryHeadingLine), baseHasEducation: !loaded.snapshot?.canonicalResume || Boolean(loaded.snapshot.canonicalResume.educationHeadingLine) }));
     if (loaded.snapshot?.canonicalResume) {
-      for (const drift of canonicalResumeDrifts(withContactChanges(loaded.resumeMarkdown, loaded.contactChanges, "resume", "compare"), withChangedContact(loaded.snapshot.canonicalResume, loaded.contactChanges))) {
-        issues.push({
-          ...issue(
-            drift.code,
-            loaded.resumeName,
-            drift.field,
-            `Protected resume content changed in ${drift.field}.`,
-            "Regenerate through canonical composition; only skills and experience bullets may change.",
-            "error",
-          ),
-          expected: drift.expected,
-          actual: drift.actual,
-        });
-      }
+      const drifts = canonicalResumeDrifts(withContactChanges(loaded.resumeMarkdown, loaded.contactChanges, "resume", "compare"), withChangedContact(loaded.snapshot.canonicalResume, loaded.contactChanges));
+      issues.push(...protectedPartIssues("resume", loaded.resumeName, drifts, userChangedParts("resume", loaded.resumeMarkdown, loaded.snapshot.canonicalResume, loaded.userEdits)));
     }
     // Keywords the evidence backs, not lines changed (#574, ledger R15): a suggestion, never forced, so it can't push
     // a draft to pile up keywords or invent one.
@@ -705,20 +728,8 @@ function validateVisibleArtifacts(loaded: LoadedApplication, issues: ValidationI
     try {
       result = validateApplicationArtifact(loaded.coverMarkdown, "cover-letter", { letterHardWordMax: loaded.applicationContext?.coverLetterBrief?.hardWordMax ?? null });
       if (loaded.snapshot?.canonicalResume) {
-        for (const drift of canonicalCoverLetterDrifts(withContactChanges(loaded.coverMarkdown, loaded.contactChanges, "letter", "compare"), withChangedContact(loaded.snapshot.canonicalResume, loaded.contactChanges))) {
-          issues.push({
-            ...issue(
-              drift.code,
-              "cover_letter.md",
-              drift.field,
-              "The cover-letter candidate contact block differs from the canonical base resume.",
-              "Regenerate the cover letter through canonical composition.",
-              "error",
-            ),
-            expected: drift.expected,
-            actual: drift.actual,
-          });
-        }
+        const drifts = canonicalCoverLetterDrifts(withContactChanges(loaded.coverMarkdown, loaded.contactChanges, "letter", "compare"), withChangedContact(loaded.snapshot.canonicalResume, loaded.contactChanges));
+        issues.push(...protectedPartIssues("letter", "cover_letter.md", drifts, userChangedParts("letter", loaded.coverMarkdown, loaded.snapshot.canonicalResume, loaded.userEdits)));
       }
     } catch (error) {
       issues.push(issue("COVER_LETTER_INVALID", "cover_letter.md", null, error instanceof Error ? error.message : String(error), "Leave the draft pending review; do not enter an automatic repair loop.", "error"));
@@ -1062,6 +1073,7 @@ async function loadApplication(workspacePath: string, jobId: string): Promise<Lo
     candidateProfile,
     jobDescriptionText: await readOptionalText(join(jobPath, "original_jd.md")) ?? await readOptionalText(join(jobPath, "original_jd.txt")),
     contactChanges: await readContactChanges(workspace),
+    userEdits: await readUserEdits(statePath),
     sent: Boolean(tracker?.archivedAt) || effectiveStatus({ tracker, hasApplicationMaterials: Boolean(resumeName), interviewRoundLabel: null, hasPdfs: pdfs.some((name) => /\.pdf$/i.test(name)) }) !== "saved",
   };
   // A run that writes no letter (src/shared/cover-letter-policy.ts) ignores any cover_letter.md left from an older run.
