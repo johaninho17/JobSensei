@@ -164,6 +164,9 @@ describe("privacy and terms per edition (recruiter plan R6)", () => {
     expect(sources.some((text) => text.includes("@google/genai"))).toBe(true);
     expect(page("solo")).toContain("your voice goes live to Google's Gemini");
     expect(page("recruiter")).not.toMatch(/mock interview|Gemini/i);
+    // The light rating sends a card made from the resume and the career records (job-search.ts, profileCard).
+    expect(page("solo")).toContain("short card about you");
+    expect(page("solo")).not.toContain("never your resume");
   });
   it("shows each edition only what it does, with no markers left", async () => {
     const { readFileSync } = await import("node:fs");
