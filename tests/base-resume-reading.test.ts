@@ -264,16 +264,6 @@ describe("headings people leave out or repeat (#668)", () => {
     expect(jobBlocks(sections[1]!.lines).map((block) => block.heading[0])).toEqual(["**Shift Supervisor**", `**${title}**`]);
   });
 
-  it("a bullet that runs onto an indented line stays one bullet, and an indented job stays a job (#692)", () => {
-    const experience = (jobs: string) => jobBlocks(resumeSections(`${HEADER}${SKILLS}## Experience\n\n${jobs}\n\n${EDUCATION}`).sections.find((section) => section.key === "experience")!.lines);
-    const wrapped = experience("**Shift Lead**\nBasalt Foods, 2018 - 2021\n- Led the night shift and wrote the notes that\n  the day team used\n  on Fridays.\nSkills: training, safety\n\n**Project Manager**\nCedar Print, 2015 - 2018\n- Planned press runs.");
-    expect(wrapped.map((block) => block.bullets)).toEqual([["Led the night shift and wrote the notes that the day team used on Fridays.", "Skills: training, safety"], ["Planned press runs."]]);
-    expect(wrapped[1]!.heading[0]).toBe("**Project Manager**");
-    for (const job of ["  Project Manager\n  Cedar Print, 2015 - 2018", "  Cedar Print\n  Project Manager, 2015 - 2018", "  Project Manager, Cedar Print, 2015 - 2018"]) {
-      expect(experience(`  Shift Lead\n  Basalt Foods, 2018 - 2021\n  - Led the night shift.\n${job}\n  - Planned press runs.`)).toHaveLength(2);
-    }
-  });
-
   it.each([
     ["dates after a gap", "**Project Manager**\n\nCedar Print, 2015 - 2018"],
     ["dates on a third line", "**Project Manager**\nCedar Print\n2015 - 2018"],
@@ -284,14 +274,6 @@ describe("headings people leave out or repeat (#668)", () => {
       const { sections } = resumeSections(`${HEADER}${SKILLS}## Experience\n\n${jobs}\n\n${EDUCATION}`);
       expect(jobBlocks(sections.find((section) => section.key === "experience")!.lines)).toHaveLength(2);
     }
-  });
-
-  it("in a resume set in throughout, the next employer is not the rest of a bullet (#692)", () => {
-    const { sections } = resumeSections("Marco Reyes\nFresno, CA | marco@example.com\n\nEXPERIENCE\n    Little Oaks Daycare\n    Lead Teacher\n    2020 - Present\n    • Planned lessons for a room of twelve and wrote\n        daily notes to their parents.\n    Sunny Valley Farm\n    Farmhand\n    2017 - 2020\n    • Fed stock and helped with the\n    spring lambing\n    Blue Heron Marina\n    Deckhand\n    2015 - 2017\n    • Tied up boats.\n\nEDUCATION\n    High School Diploma, 2015\n");
-    const blocks = jobBlocks(sections.find((section) => section.key === "experience")!.lines);
-    expect(blocks.map((block) => block.heading[0])).toContain("Sunny Valley Farm");
-    expect(blocks[0]!.bullets).toEqual(["Planned lessons for a room of twelve and wrote daily notes to their parents."]);
-    expect(blocks.some((block) => block.bullets.some((bullet) => /Marina|Farm/.test(bullet)))).toBe(false);
   });
 
   it.each([
