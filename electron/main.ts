@@ -24,7 +24,7 @@ import type { FeatureContext } from "./feature-context";
 import { activeCandidatePath, ensureRecruiterRoot, readRoster } from "./candidates";
 import { watch, type FSWatcher } from "node:fs";
 import { updateJobTracker } from "./tracker";
-import { archiveQuiet, readAutoArchiveDays, saveAutoArchiveDays, undoArchive } from "./auto-archive";
+import { archiveQuiet, noteJobChange, readAutoArchiveDays, saveAutoArchiveDays, undoArchive } from "./auto-archive";
 import { forgetApplication, listDeletedApplications, listJobs } from "./application-history";
 import { draftRunning, latestRun, stopRunningDraft } from "./run-status";
 import { readStagedPosting, saveStagedJob, setPageRenderer, setStagedCompany, setStagedFacts, stagePastedJobDescription, stageLinkJobDescription, stageSavedJob } from "./jd-fetch";
@@ -410,16 +410,22 @@ ipcMain.handle("context:import-paths", async (_event, paths: unknown, kind: unkn
   if (!Array.isArray(paths) || paths.length > 50 || paths.some((path) => typeof path !== "string" || !path)) throw new Error("Choose up to 50 files.");
   return importContextFiles(requireWorkspace(), paths as string[], contextKind(kind));
 });
+async function addFilesToJob(jobId: unknown, paths: string[]) {
+  const workspace = requireWorkspace();
+  const result = await addJobFiles(workspace, jobId, paths);
+  if (result.added.length) await noteJobChange(workspace, String(jobId));
+  return result;
+}
 // Files the user adds to one job (#548): a file dialog, or paths dropped on the job's Files tab.
 ipcMain.handle("jobs:add-files", async (_event, jobId: unknown, paths: unknown) => {
   if (paths === null || paths === undefined) {
     if (!mainWindow) throw new Error("The Sensei window is not ready.");
     const result = await dialog.showOpenDialog(mainWindow, { title: "Add files to this job", properties: ["openFile", "multiSelections"], filters: [{ name: "Documents", extensions: CONTEXT_EXTENSIONS.map((extension) => extension.slice(1)) }] });
     if (result.canceled || !result.filePaths.length) return { added: [], skipped: [] };
-    return addJobFiles(requireWorkspace(), jobId, result.filePaths);
+    return addFilesToJob(jobId, result.filePaths);
   }
   if (!Array.isArray(paths) || paths.length > 50 || paths.some((path) => typeof path !== "string" || !path)) throw new Error("Choose up to 50 files.");
-  return addJobFiles(requireWorkspace(), jobId, paths as string[]);
+  return addFilesToJob(jobId, paths as string[]);
 });
 ipcMain.handle("files:get-base-resume", async () => getBaseResume(requireWorkspace(), (await settingsStore.get()).baseResumePath));
 ipcMain.handle("files:pdf-freshness", async (_event, jobId: unknown) => {
@@ -583,6 +589,7 @@ ipcMain.handle("jobs:get-overrides", async (_event, jobId: unknown) => readJobOv
 ipcMain.handle("jobs:save-overrides", async (_event, jobId: unknown, input: unknown) => {
   const workspace = requireWorkspace();
   await saveJobOverrides(workspace, String(jobId), (input ?? {}) as JobOverridesInput);
+  await noteJobChange(workspace, String(jobId));
   const job = (await listJobFolders(workspace)).find((candidate) => candidate.id === String(jobId));
   if (!job) throw new Error("The job could not be found.");
   return job;

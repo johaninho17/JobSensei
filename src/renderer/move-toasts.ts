@@ -27,3 +27,9 @@ export function withoutMovesOf<T extends { movedJobId?: string }>(toasts: T[], j
 export function undoApplies(job: JobFolderSummary | undefined, movedTo: TrackerStatus | undefined): boolean {
   return !movedTo || (job !== undefined && effectiveStatus(job) === movedTo);
 }
+
+/** The messages on screen after a new one: it and the two before it. One marked `keep` stays until the user closes it, however many follow (#650). */
+export function withToast<T extends { keep?: boolean }>(toasts: T[], next: T): T[] {
+  const passing = toasts.filter((toast) => !toast.keep).slice(-2);
+  return [...toasts.filter((toast) => toast.keep || passing.includes(toast)), next];
+}

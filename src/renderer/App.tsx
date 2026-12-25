@@ -51,7 +51,7 @@ import { useDismiss } from "./menu-dismiss";
 import { AGY_SLIM, GRIP, PAGE_MIN, shellLayout, useWindowWidth } from "./shell-layout";
 import { MockInterviewView } from "./MockInterviewView";
 import { UNNAMED_CLIENT } from "../shared/posting-company";
-import { movedLine, undoApplies, withoutMovesOf } from "./move-toasts";
+import { movedLine, undoApplies, withToast, withoutMovesOf } from "./move-toasts";
 import { AddJobPanel, addedToast, type AddJobPrefill } from "./AddJobPanel";
 
 const emptyWorkspace: WorkspaceSummary = { path: "", repositoryRoot: "", status: "unconfigured", contextFileCount: 0, jobCount: 0, hasIndex: false, hasCandidateProfile: false, hasBaseResume: false, agyAvailable: false, warnings: [] };
@@ -883,7 +883,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
 
   function showToast(message: string, undo?: () => void, open?: () => void, movedJobId?: string) {
     const id = Date.now() + Math.random();
-    setToasts((current) => [...current.slice(-2), { id, message, undo, open, movedJobId }]);
+    setToasts((current) => withToast(current, { id, message, undo, open, movedJobId }));
     window.setTimeout(() => setToasts((current) => current.filter((toast) => toast.id !== id)), undo || open ? 8000 : 5000);
   }
 
@@ -908,7 +908,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
         } catch (caught) { setError(messageOf(caught, "Couldn't bring those applications back.")); }
       };
       // Stays until it is closed: jobs that leave Active must not do so unseen.
-      setToasts((current) => [...current.slice(-2), { id: Date.now() + Math.random(), message: `${plural(archived.length, "application")} with no reply archived. ${archived.length === 1 ? "It still counts" : "They still count"} as applied.`, undo: () => void undo(), open: () => showJobsList("archived"), openLabel: "Show" }]);
+      setToasts((current) => withToast(current, { keep: true, id: Date.now() + Math.random(), message: `${plural(archived.length, "application")} with no reply archived. ${archived.length === 1 ? "It still counts" : "They still count"} as applied.`, undo: () => void undo(), open: () => showJobsList("archived"), openLabel: "Show" }));
     } catch (caught) { setError(messageOf(caught, "Couldn't archive applications with no reply.")); }
     finally { archiving.current = false; }
   }
@@ -923,9 +923,11 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   /** Overview's line and the Jobs menu: archives them now, and from then on by itself. */
   async function startAutoArchive() {
     const kept = new Set(neverArchived());
-    const count = staleApplications(jobs).filter((job) => !kept.has(job.id)).length;
+    const quiet = staleApplications(jobs);
+    const count = quiet.filter((job) => !kept.has(job.id)).length;
+    const staying = quiet.length - count;
     if (!count) { showToast("These are starred or waiting for Agy, so they stay."); return; }
-    if (!(await askConfirm({ title: `Archive ${plural(count, "application")} with no reply?`, body: `${count === 1 ? "It still counts" : "They still count"} as applied, and nothing is deleted. From now on JobSensei archives an application by itself after ${STALE_DAYS} days with no news. You can change that in Settings, under Privacy and data.`, confirmLabel: "Archive" }))) return;
+    if (!(await askConfirm({ title: `Archive ${plural(count, "application")} with no reply?`, body: `${count === 1 ? "It leaves Active but still counts" : "They leave Active but still count"} as applied, and nothing is deleted.${staying ? ` ${staying} more ${staying === 1 ? "stays because it is" : "stay because they are"} starred or waiting for Agy.` : ""} From now on JobSensei archives an application by itself after ${STALE_DAYS} days with no news. You can change that in Settings, under Privacy and data.`, confirmLabel: "Archive" }))) return;
     try { setArchiveDays(await window.sensei.jobs.setAutoArchiveDays(STALE_DAYS)); } catch (caught) { setError(messageOf(caught, "Couldn't save that choice.")); return; }
     await sweepQuiet(true);
   }
@@ -1502,7 +1504,7 @@ function NavIcon({ name }: { name: "reports" | "jobs" | "search" | "interviews" 
   return <svg className="nav-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d={paths[name]} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }
 
-type Toast = { id: number; message: string; undo?: () => void; /** Opens the one job the message names. */ open?: () => void; /** The open button's words when it isn't one job. */ openLabel?: string; /** The job whose status this toast's Undo takes back. */ movedJobId?: string };
+type Toast = { id: number; message: string; undo?: () => void; /** Opens the one job the message names. */ open?: () => void; /** The open button's words when it isn't one job. */ openLabel?: string; /** Stays until the user closes it. */ keep?: boolean; /** The job whose status this toast's Undo takes back. */ movedJobId?: string };
 
 /** Short confirmations with Undo, announced to screen readers. */
 function ToastRegion({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id: number) => void }) {
@@ -1510,7 +1512,7 @@ function ToastRegion({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id: n
     {toasts.map((toast) => <div key={toast.id} className="toast">
       <span>{toast.message}</span>
       {toast.undo && <button className="btn-link" onClick={() => { toast.undo!(); onDismiss(toast.id); }}>Undo</button>}
-      {toast.open && <button className="btn-link" onClick={() => { toast.open!(); onDismiss(toast.id); }}>{toast.openLabel ?? "Open job"}</button>}
+      {toast.open && <button className="btn-link" onClick={() => { toast.open!(); if (!toast.keep) onDismiss(toast.id); }}>{toast.openLabel ?? "Open job"}</button>}
       <button className="toast-close" aria-label="Dismiss" onClick={() => onDismiss(toast.id)}>×</button>
     </div>)}
   </div>;

@@ -3,12 +3,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { listJobs } from "../electron/application-history";
-import { archiveQuiet, readAutoArchiveDays, saveAutoArchiveDays, undoArchive } from "../electron/auto-archive";
+import { archiveQuiet, noteJobChange, readAutoArchiveDays, saveAutoArchiveDays, undoArchive } from "../electron/auto-archive";
 import { mergeBackfill } from "../electron/interview-backfill";
 import { updateJobTracker } from "../electron/tracker";
 import { computeOverview } from "../src/shared/overview";
 import { jobTrackerSchema } from "../src/shared/schemas";
-import { isArchived, liveApplicationCount } from "../src/shared/tracker";
+import { withToast } from "../src/renderer/move-toasts";
+import { effectiveStatus, isArchived, liveApplicationCount } from "../src/shared/tracker";
 
 // Applications with no reply archive themselves (#650). Fictional companies only.
 let root: string;
@@ -69,6 +70,23 @@ describe("Applications with no reply archive themselves (#650)", () => {
     await undoArchive(root, archived);
     expect(await archivedIds()).toEqual(["older"]);
     expect((await archiveQuiet(root, ["starred"], new Date())).length).toBe(0);
+  });
+
+  it("counts edited details and added files as a change, and never pins a job that isn't applied", async () => {
+    await saveAutoArchiveDays(root, 30);
+    await addJob("not-applied", null);
+    await noteJobChange(root, "quiet", now);
+    await noteJobChange(root, "not-applied", now);
+    expect((await archiveQuiet(root, ["starred"], now)).map((entry) => entry.jobId)).toEqual(["older"]);
+    const jobs = await listJobs(root);
+    expect(jobs.find((job) => job.id === "not-applied")!.tracker).toBeNull();
+    expect(effectiveStatus(jobs.find((job) => job.id === "quiet")!)).toBe("applied");
+  });
+
+  it("keeps the message with its Undo however many others follow", () => {
+    let toasts: Array<{ id: number; keep?: boolean }> = [{ id: 0, keep: true }];
+    for (let id = 1; id <= 5; id++) toasts = withToast(toasts, { id });
+    expect(toasts.map((toast) => toast.id)).toEqual([0, 3, 4, 5]);
   });
 
   it("news brings an archived job back", async () => {
