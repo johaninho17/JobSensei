@@ -1,10 +1,10 @@
 // Interview prep IPC and windows. Loaded only when the edition has `features.interviews` (src/shared/edition.ts).
 import { BrowserWindow, ipcMain, shell } from "electron";
-import { handleLinks } from "./open-link";
-import { openRoundInCalendar } from "./calendar-event";
-import { roundDateInputSchema } from "../src/shared/schemas";
+import { handleLinks } from "../open-link";
+import { openRoundInCalendar } from "../calendar-event";
+import { roundDateInputSchema } from "../../src/shared/schemas";
 import { join } from "node:path";
-import type { FeatureContext } from "./feature-context";
+import type { FeatureContext } from "../feature-context";
 import { getInterviewOverview, listInterviewRounds, refreshInterviewDashboard, setCurrentInterviewRound, setInterviewRoundDate } from "./interviews";
 import { checkInterviewRound } from "./interview-check";
 import { interviewDocData, pendingInterviewDocs, resolvePendingInterviewDoc } from "./interview-render";
@@ -23,7 +23,7 @@ async function openInterviewWorkspaceWindow(jobId: string, roundId: string): Pro
   if (interviewWindow && !interviewWindow.isDestroyed()) {
     const query = `interviewWorkspace=1&jobId=${encodeURIComponent(jobId)}&roundId=${encodeURIComponent(roundId)}`;
     if (process.env.VITE_DEV_SERVER_URL) await interviewWindow.loadURL(`${process.env.VITE_DEV_SERVER_URL}?${query}`);
-    else await interviewWindow.loadFile(join(__dirname, "../../dist-renderer/index.html"), { search: `?${query}` });
+    else await interviewWindow.loadFile(join(__dirname, "../../../dist-renderer/index.html"), { search: `?${query}` });
     interviewWindow.focus();
     return;
   }
@@ -34,12 +34,12 @@ async function openInterviewWorkspaceWindow(jobId: string, roundId: string): Pro
     minHeight: 620,
     title: "Sensei Interview Workspace",
     backgroundColor: "#f4f6f8",
-    webPreferences: { preload: join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true },
+    webPreferences: { preload: join(__dirname, "../preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   handleLinks(interviewWindow.webContents, process.env.VITE_DEV_SERVER_URL ?? "", openLink);
   const query = `interviewWorkspace=1&jobId=${encodeURIComponent(jobId)}&roundId=${encodeURIComponent(roundId)}`;
   if (process.env.VITE_DEV_SERVER_URL) await interviewWindow.loadURL(`${process.env.VITE_DEV_SERVER_URL}?${query}`);
-  else await interviewWindow.loadFile(join(__dirname, "../../dist-renderer/index.html"), { search: `?${query}` });
+  else await interviewWindow.loadFile(join(__dirname, "../../../dist-renderer/index.html"), { search: `?${query}` });
   interviewWindow.on("closed", () => { interviewWindow = undefined; });
 }
 
@@ -60,7 +60,7 @@ export function registerInterviewIpc(ctx: FeatureContext): void {
   // "Check again" on the Research view (#553): the same check Agy runs, which renders the round's files from its JSON.
   ipcMain.handle("interviews:check-round", async (_event, input: { jobId?: unknown; roundId?: unknown }) =>
     checkInterviewRound(ctx.requireWorkspace(), String(input?.jobId ?? ""), String(input?.roundId ?? "")).then((report) => ({ status: report.status })));
-  // New versions that wait because a round's Markdown was edited by hand (electron/interview-render.ts, #113).
+  // New versions that wait because a round's Markdown was edited by hand (electron/interviews/interview-render.ts, #113).
   ipcMain.handle("interviews:pending-docs", async (_event, input: { jobId?: unknown; roundId?: unknown }) => pendingInterviewDocs(ctx.requireWorkspace(), String(input?.jobId ?? ""), String(input?.roundId ?? "")));
   ipcMain.handle("interviews:resolve-doc", async (_event, input: { jobId?: unknown; key?: unknown; choice?: unknown }) =>
     resolvePendingInterviewDoc(ctx.requireWorkspace(), String(input?.jobId ?? ""), String(input?.key ?? ""), input?.choice === "replace" ? "replace" : "keep"));

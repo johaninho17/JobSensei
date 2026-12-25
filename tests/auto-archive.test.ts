@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { listJobs } from "../electron/application-history";
 import { archiveQuiet, noteJobChange, readAutoArchiveDays, saveAutoArchiveDays, undoArchive } from "../electron/auto-archive";
-import { mergeBackfill } from "../electron/interview-backfill";
+import { mergeBackfill } from "../electron/interviews/interview-backfill";
 import { updateJobTracker } from "../electron/tracker";
 import { computeOverview } from "../src/shared/overview";
 import { jobTrackerSchema } from "../src/shared/schemas";

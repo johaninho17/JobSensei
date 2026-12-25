@@ -19,7 +19,7 @@ describe("a job with no company (#628)", () => {
     expect(jobCompany(job(null, "northwind"))).toBe("Northwind");
   });
   it("nothing falls back to the folder name on its own", () => {
-    for (const dir of ["src/renderer", "src/shared", "electron"]) for (const file of readdirSync(dir).filter((name) => /\.tsx?$/.test(name))) {
+    for (const dir of ["src/renderer", "src/shared", "electron"]) for (const file of readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((name) => /\.tsx?$/.test(name))) {
       const guesses = readFileSync(`${dir}/${file}`, "utf8").split("\n").filter((line) => /company(\?\.trim\(\))? (\?\?|\|\|) (displayJobName|\w+\.name\b)/.test(line) && !line.includes("overview?.company"));
       expect(guesses, `${dir}/${file}`).toEqual([]);
     }

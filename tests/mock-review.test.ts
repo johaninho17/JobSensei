@@ -176,7 +176,7 @@ describe("question cards learn from mocks (#269)", () => {
 
 describe("interview prep builds on mock reviews (#271)", () => {
   it("the interview context carries Get better from mocks (U204), and the pipeline skill says to target it without replacing anything", async () => {
-    const { interviewContextData } = await import("../electron/interview-context");
+    const { interviewContextData } = await import("../electron/interviews/interview-context");
     const root = await workspace();
     const file = await saveMock(root, session([turn("interviewer", "Why Northwind?", 0, 2), turn("candidate", SAID, 3, 20)]));
     const answer = (question: string, value: number) => ({ question, scores: { structure: value, specifics: value, relevance: value }, worked: "w", improve: "Say the result first", didntSay: [], nextTime: "n", bestStory: null, missedKeywords: [], delivery: "d" });

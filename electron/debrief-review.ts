@@ -20,7 +20,7 @@ import { readCandidateProfile } from "./candidate-profile";
 import { matchJob } from "./content-refresh";
 import { applyTranscript, interviewFacts, recordingDate, undoTranscript } from "./get-better";
 import { getBetter } from "./get-better-read";
-import { interviewContextData, normalizeInterviewStage } from "./interview-context";
+import { interviewContextData, normalizeInterviewStage } from "./interviews/interview-context";
 import { readJson, readTextFile, writeJsonAtomic } from "./persistence";
 import type { AgyRunner } from "./question-agent";
 import { whenNoDraftRuns } from "./run-status";

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { calendarFile } from "../src/shared/calendar-file";
 import { roundDay } from "../src/shared/interview-progress";
-import { getInterviewOverview } from "./interviews";
+import { getInterviewOverview } from "./interviews/interviews";
 import { listJobFolders } from "./job-folders";
 
 /** `open` is Electron's `shell.openPath`, which answers with an error message, or "" when the file opened. */

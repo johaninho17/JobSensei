@@ -2,7 +2,7 @@ import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { getInterviewOverview, listInterviewRounds } from "../electron/interviews";
+import { getInterviewOverview, listInterviewRounds } from "../electron/interviews/interviews";
 
 async function workspace(): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "sensei-interviews-"));

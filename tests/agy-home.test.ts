@@ -1,6 +1,6 @@
 import { lstat, mkdir, mkdtemp, readFile, readlink, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { agentPathsAbove, boundaryDenyRules, createAgyHomeCache, linkKeychains, prepareAgyHome, resumeWriteDenies } from "../electron/agy-home";
 
@@ -188,7 +188,7 @@ describe("pipeline commands run without Electron", () => {
     const { readdir } = await import("node:fs/promises");
     // Feature IPC modules are loaded only by main.ts (src/shared/edition.ts); feature-context imports electron types only.
     const allowed = new Set(["main.ts", "preload.ts", "pdf-export.ts", "interview-ipc.ts", "question-ipc.ts", "base-letter-ipc.ts", "content-ipc.ts", "search-ipc.ts", "profile-questions-ipc.ts", "data-analysis-ipc.ts", "mock-interview-ipc.ts", "gemini-key.ts", "candidate-ipc.ts", "feature-context.ts", "page-render.ts"]);
-    for (const file of (await readdir("electron")).filter((name) => name.endsWith(".ts") && !allowed.has(name))) {
+    for (const file of (await readdir("electron", { recursive: true })).filter((name) => name.endsWith(".ts") && !allowed.has(basename(name)))) {
       expect(await readFile(join("electron", file), "utf8"), file).not.toMatch(/^import [^;]* from "electron";/m);
     }
   });
