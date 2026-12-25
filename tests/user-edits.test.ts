@@ -77,7 +77,7 @@ it("dates, an own section, a job taken out, and the letter's contact details are
   await saved((value) => value.replace(/\*\*Kinetics Data Platform[\s\S]*?(?=\*\*Cascade)/, ""));
   expect(await errors()).toEqual([]);
   expect((await found()).filter((issue) => /employer /.test(issue.message))).toEqual([]);
-  await saved((value) => value.replace("alex@example.test", "alex.new@example.test"), LETTER);
+  await saved((value) => value.replace(/\S+@\S+/, "changed@example.com"), LETTER);
   expect(await errors()).toEqual([]);
   expect((await found()).map((issue) => issue.code)).toContain("COVER_LETTER_EDITED_BY_USER");
   await saved((value) => value.replace("**PROFESSIONAL EXPERIENCE**", ""));
