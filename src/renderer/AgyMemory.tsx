@@ -14,7 +14,7 @@ export function AgyMemory() {
   useEffect(() => { void window.sensei.terminal.memory().then(setItems, (error: unknown) => setProblem(String(error))); }, []);
   const remove = async (ids: string[] | "all") => {
     const what = ids === "all" ? "everything Agy remembers" : ids.length === 1 ? "this memory item" : `these ${ids.length} items`;
-    if (!await askConfirm({ title: `Delete ${what}?`, body: "Agy restarts, and it can't be brought back.", confirmLabel: "Delete", danger: true })) return;
+    if (!await askConfirm({ title: `Delete ${what}?`, body: "Agy restarts, and it can't be brought back.", confirmLabel: "Delete", risk: "loses" })) return;
     setBusy(true);
     setProblem(null);
     try { setItems(await window.sensei.terminal.deleteMemory(ids)); } catch (error) { setProblem(error instanceof Error ? error.message : String(error)); } finally { setBusy(false); }

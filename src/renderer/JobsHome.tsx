@@ -238,7 +238,7 @@ export function JobsHome({ jobs, onArchiveQuiet, onOrderChange, onOpenJob, onOpe
   }, [jobs, query, filter, sort, favorites, tab, facets]);
   const stale = staleApplications(jobs);
   async function closeStale() {
-    if (!(await askConfirm({ title: `Mark ${stale.length} application${stale.length === 1 ? "" : "s"} as rejected?`, body: `No reply after ${STALE_DAYS} days. You can change any of them back later.`, confirmLabel: "Mark as rejected" }))) return;
+    if (!(await askConfirm({ title: `Mark ${stale.length} application${stale.length === 1 ? "" : "s"} as rejected?`, body: `No reply after ${STALE_DAYS} days. You can change any of them back later.`, confirmLabel: "Mark as rejected", risk: "none" }))) return;
     setClosing(true);
     const closed = [...stale];
     try { for (const job of closed) await onUpdateTracker(job.id, { status: "rejected" }, { quiet: true }); } finally { setClosing(false); }

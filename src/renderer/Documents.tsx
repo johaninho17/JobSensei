@@ -559,7 +559,7 @@ function PdfFileItems({ source }: { source: string }) {
   const pdf = item.pdf;
   const kind = item.kind === "resume" ? "resume" : "cover letter";
   async function copyPath() {
-    if (item!.state === "stale" && !await askConfirm({ title: `Copy the out-of-date ${kind} PDF?`, body: "It was made before your last edit, so it has the old text. Update it first to send the new one.", confirmLabel: "Copy anyway" })) return;
+    if (item!.state === "stale" && !await askConfirm({ title: `Copy the out-of-date ${kind} PDF?`, body: "It was made before your last edit, so it has the old text. Update it first to send the new one.", confirmLabel: "Copy anyway", risk: "old" })) return;
     try { await window.sensei.files.copyPdfPath(pdf); toast(`The ${kind} PDF's path is copied.`); }
     catch (caught) { toast(messageOf(caught, "Couldn't copy the path.")); }
   }

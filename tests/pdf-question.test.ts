@@ -57,7 +57,7 @@ it("nothing to say, another document's finding, or a file outside a job: no ques
 it("one document's PDF and the chip's Update make nothing until the answer is yes", async () => {
   const made = sensei([finding("resume")]);
   const no = saveDocumentPdf(RESUME);
-  expect(await asked()).toMatchObject({ title: "The resume still shows your old phone.", confirmLabel: "Make the PDF anyway", cautious: true });
+  expect(await asked()).toMatchObject({ title: "The resume still shows your old phone.", confirmLabel: "Make the PDF anyway", risk: "old" });
   expect(made).toEqual([]);
   confirmQueue.answer(false);
   expect(await no).toBeNull();
