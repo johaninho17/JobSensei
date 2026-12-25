@@ -7,7 +7,7 @@ import { formatJobDate } from "../src/renderer/app-shared";
 import { mockFileBase } from "../src/shared/mock-interview";
 import { backupName } from "../electron/pdf-file-actions";
 import { localDay, parseDay } from "../src/shared/dates";
-import { undoMove } from "../src/shared/tracker";
+import { reachedInterview, undoMove } from "../src/shared/tracker";
 
 const shown = (year: number, month: number, day: number) => new Date(year, month - 1, day)
   .toLocaleDateString(undefined, { month: "short", day: "numeric", year: year === new Date().getFullYear() ? undefined : "numeric" });
@@ -93,5 +93,25 @@ describe("Undo of a status move", () => {
     const before = await save({ appliedAt: null });
     const moved = await save({ status: "offer" });
     expect((await save(undoMove(job(before), moved))).appliedAt).toBeNull();
+  });
+
+  it("leaves no trace of a mistaken Interviewing, and keeps a real one (#651)", async () => {
+    const save = await workspace();
+    const before = await save({ status: "applied", appliedAt: "2026-12-01" });
+    const moved = await save({ status: "interviewing" });
+    const undone = await save(undoMove(job(before), moved));
+    expect(undone.status).toBe("applied");
+    expect(undone.history).toEqual(before.history);
+    expect(reachedInterview({ tracker: undone })).toBe(false);
+    // Changed by hand later, not undone: it did reach interviews.
+    await save({ status: "interviewing" });
+    expect(reachedInterview({ tracker: await save({ status: "applied" }) })).toBe(true);
+  });
+
+  it("works on a job whose first change was the mistake", async () => {
+    const save = await workspace();
+    const moved = await save({ status: "interviewing" });
+    const undone = await save(undoMove(job(null), moved));
+    expect([undone.status, undone.history]).toEqual(["saved", []]);
   });
 });

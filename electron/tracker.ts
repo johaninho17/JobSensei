@@ -23,11 +23,11 @@ export async function updateJobTracker(workspacePath: string, jobId: string, inp
     if (!JOB_ID.test(jobId)) throw new Error("Job identifier is invalid.");
     const jobPath = assertInsideWorkspace(workspacePath, join(workspacePath, "jobs", jobId));
     if (!(await stat(jobPath).catch(() => null))?.isDirectory()) throw new Error(`No job folder found for "${jobId}".`);
-    const update = jobTrackerUpdateSchema.parse(input);
+    const { undo, ...update } = jobTrackerUpdateSchema.parse(input);
     const current = (await readJobTracker(jobPath)) ?? jobTrackerSchema.parse({});
     const statusChanged = update.status !== undefined && update.status !== current.status;
     // News brings an archived job back (#650): a live status, or an interview added.
-    const news = (statusChanged && ["applied", "interviewing", "offer"].includes(update.status!)) || (update.interviews?.length ?? 0) > current.interviews.length;
+    const news = (statusChanged && !undo && ["applied", "interviewing", "offer"].includes(update.status!)) || (update.interviews?.length ?? 0) > current.interviews.length;
     const next = jobTrackerSchema.parse({
       ...current,
       ...(news ? { archivedAt: null } : {}),
@@ -35,7 +35,8 @@ export async function updateJobTracker(workspacePath: string, jobId: string, inp
       // An explicit null means "no date" (Undo); only a move that says nothing about the date gets today.
       appliedAt: statusChanged && update.status === "applied" && update.appliedAt === undefined && !current.appliedAt ? localDay(now)
         : update.appliedAt !== undefined ? update.appliedAt : current.appliedAt,
-      history: statusChanged ? [...current.history, { at: now.toISOString(), status: update.status! }].slice(-200) : current.history,
+      history: undo && statusChanged && current.history.at(-1)?.status === current.status ? current.history.slice(0, -1)
+        : statusChanged ? [...current.history, { at: now.toISOString(), status: update.status! }].slice(-200) : current.history,
       updatedAt: now.toISOString(),
     });
     await writeJsonAtomic(trackerPath(jobPath), next);

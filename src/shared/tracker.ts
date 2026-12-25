@@ -92,7 +92,7 @@ export function liveApplicationCount(jobs: Array<StatusInputs & { tracker: (Stat
   return jobs.filter((job) => !isArchived(job) && ["applied", "interviewing", "offer"].includes(effectiveStatus(job))).length;
 }
 
-/** Undo of a status move: the earlier status and applied date (#577). A date changed after the move is the user's, so it stays. */
+/** Undo of a status move: the earlier status and applied date (#577), and the move leaves the history (#651). A date changed after the move is the user's, so it stays. */
 export function undoMove(before: TrackedJob & { tracker: (TrackedJob["tracker"] & { archivedAt?: string | null }) | null }, moved: Pick<JobTracker, "appliedAt">, current: Pick<JobTracker, "appliedAt"> = moved): JobTrackerUpdate {
-  return { status: effectiveStatus(before), ...(current.appliedAt === moved.appliedAt ? { appliedAt: effectiveAppliedAt(before) } : {}), ...(before.tracker?.archivedAt ? { archivedAt: before.tracker.archivedAt } : {}) };
+  return { undo: true, status: effectiveStatus(before), ...(current.appliedAt === moved.appliedAt ? { appliedAt: effectiveAppliedAt(before) } : {}), ...(before.tracker?.archivedAt ? { archivedAt: before.tracker.archivedAt } : {}) };
 }
