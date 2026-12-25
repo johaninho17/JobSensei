@@ -137,6 +137,20 @@ describe("posting record: golden postings", () => {
     expect(read("1.5+ years of dispatch experience")).toBe("1.5+ years");
     expect(read("2-3.5 years of dispatch experience")).toBe("2-3.5 years");
     expect(read("5+ years of dispatch experience")).toBe("5+ years");
+    // Ranges in words, commas and halves (#707).
+    expect(read("3 to 5 years of dispatch experience")).toBe("3 to 5 years");
+    expect(read("Two to four years of dispatch experience")).toBe("Two to four years");
+    expect(read("Three or four years of dispatch experience")).toBe("Three or four years");
+    expect(read("Five-to-seven years of dispatch experience")).toBe("Five-to-seven years");
+    expect(read("3 or 4 years of dispatch experience")).toBe("3 or 4 years");
+    // The end of a longer number is never read as the number.
+    for (const count of ["Twenty-five", "Twenty five", "Twenty - five", "Twenty\u2011five", "Twenty \u2013 five", "A hundred and five", "Thirteen to fifteen", "Ninety-two", "Eleven to twelve", "One and a half to two", "Twenty to twenty-five"])
+      expect(read(`${count} years of dispatch experience`), count).toBeNull();
+    expect(read("Over twenty-one years in business")).toBeNull();
+    expect(read("1.5 to 2+ years of dispatch experience")).toBe("1.5 to 2+ years");
+    expect(read("1,5 years of dispatch experience")).toBe("1,5 years");
+    expect(read("2 1/2 years of dispatch experience")).toBe("2 1/2 years");
+    expect(read("At least 18 years of age")).toBeNull();
   });
 
   it("is deterministic and keyed to the posting text", () => {
