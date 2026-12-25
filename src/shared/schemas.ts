@@ -1498,6 +1498,8 @@ export interface SenseiApi {
     add(name: string, intake?: { resumePath?: string | null; files?: string[]; notes?: string | null }): Promise<{ entry: import("./candidates").CandidateEntry; resume: { ok: true; lines: string[] } | { ok: false; message: string } | null; files: string[]; skipped: Array<{ name: string; reason: string }> }>;
     /** Absolute paths of a chosen resume or extra files; empty when cancelled. */
     chooseFiles(kind: "resume" | "files" | "image"): Promise<string[]>;
+    /** Why the open candidate can't be left now (a job running), or null. */
+    busy(): Promise<string | null>;
     /** Opens another candidate; reload the window afterwards. */
     switchTo(id: string): Promise<void>;
     /** Closes the open candidate; reload to show the Candidates page. */

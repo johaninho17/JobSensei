@@ -42,6 +42,7 @@ async function recruiter() {
     root: () => root, openFolder: () => app.open, change: pages.change,
     openCandidate: async (next) => { app.open = undefined; app.open = next; if (next === app.failOpening) throw new Error("The folder can't be read."); },
     closeCandidate: async () => { app.open = undefined; },
+    busyReason: async () => null,
     userDataPath: () => join(root, "app"), chooseSavePath: async () => null, chooseFiles: async () => [],
   });
   const hold = { until: null as Promise<void> | null };
@@ -167,9 +168,10 @@ describe("the window asks before the main process is told", () => {
     vi.stubGlobal("HTMLInputElement", class {});
     vi.stubGlobal("HTMLTextAreaElement", Box);
     vi.stubGlobal("document", document);
-    const candidates = { switchTo: vi.fn(async () => { log.push(`switch, inert ${document.body.inert}`); }) };
+    const busy = { reason: null as string | null };
+    const candidates = { busy: async () => busy.reason, switchTo: vi.fn(async () => { log.push(`switch, inert ${document.body.inert}`); }) };
     vi.stubGlobal("window", { sensei: { candidates }, location: { reload: () => log.push("reload") } });
-    return { log, document, candidates, unsaved, queue, ...await import("../src/renderer/switch-candidate") };
+    return { log, busy, document, candidates, unsaved, queue, chat: (await import("../src/renderer/agy-chat")).agyChat, ...await import("../src/renderer/switch-candidate") };
   }
 
   it("saves the box being typed in, then switches, then reloads", async () => {
@@ -182,7 +184,7 @@ describe("the window asks before the main process is told", () => {
     const r = await renderer();
     r.unsaved.holdEdits(() => undefined);
     const switching = r.openCandidate("blair");
-    expect(r.queue.size()).toBe(1);
+    await vi.waitFor(() => expect(r.queue.size()).toBe(1));
     // A second try meanwhile doesn't ask twice.
     expect(await r.openCandidate("blair")).toBe(false);
     r.queue.answer(false);
@@ -200,11 +202,13 @@ describe("the window asks before the main process is told", () => {
     state.writeSession("jobs:add-input", "https://example.com/job");
     expect(await r.moveToCandidate("blair")).toBe(false);
     const staying = r.openCandidate("blair");
+    await vi.waitFor(() => expect(r.queue.size()).toBe(1));
     expect(r.queue.first()?.title).toBe("Discard the text in Add jobs?");
     r.queue.answer(false);
     expect(await staying).toBe(false);
     expect(state.hasTypedDraft()).toBe(true);
     const leaving = r.openCandidate("blair");
+    await vi.waitFor(() => expect(r.queue.size()).toBe(1));
     r.queue.answer(true);
     expect(await leaving).toBe(true);
     expect(state.hasTypedDraft()).toBe(false);
@@ -221,6 +225,43 @@ describe("the window asks before the main process is told", () => {
 
   it("Add jobs keeps its text as a draft the switch can see", () => {
     expect(readFileSync("src/renderer/JobsHome.tsx", "utf8")).toContain('useTypedDraft("jobs:add-input")');
+  });
+
+  it("a running job is told before anything is asked", async () => {
+    const r = await renderer();
+    r.unsaved.holdEdits(() => r.log.push("text dropped"));
+    r.busy.reason = "Alex's job is still running.";
+    await expect(r.openCandidate("blair")).rejects.toThrow("still running");
+    expect(r.queue.size()).toBe(0);
+    expect(r.log).toEqual([]);
+  });
+
+  it("text is dropped only once the candidate has really changed", async () => {
+    const r = await renderer();
+    r.unsaved.holdEdits(() => r.log.push("text dropped"));
+    r.candidates.switchTo.mockRejectedValueOnce(new Error("still being saved"));
+    const refused = r.openCandidate("blair");
+    await vi.waitFor(() => expect(r.queue.size()).toBe(1));
+    r.queue.answer(true);
+    await expect(refused).rejects.toThrow("still being saved");
+    expect(r.log).not.toContain("text dropped");
+    expect(r.unsaved.hasUnsavedEdits()).toBe(true);
+    const switching = r.openCandidate("blair");
+    await vi.waitFor(() => expect(r.queue.size()).toBe(1));
+    r.queue.answer(true);
+    expect(await switching).toBe(true);
+    expect(r.log.slice(-3)).toEqual(["switch, inert true", "text dropped", "reload"]);
+  });
+
+  it("an answer Agy is still writing in the panel is asked about, and never stopped by the queue", async () => {
+    const r = await renderer();
+    r.chat.answering = true;
+    expect(await r.moveToCandidate("blair")).toBe(false);
+    const switching = r.openCandidate("blair");
+    await vi.waitFor(() => expect(r.queue.first()?.title).toBe("Stop Agy's answer?"));
+    r.queue.answer(false);
+    expect(await switching).toBe(false);
+    expect(r.candidates.switchTo).not.toHaveBeenCalled();
   });
 
   it("the queue moving on by itself never asks and never leaves unsaved text", async () => {

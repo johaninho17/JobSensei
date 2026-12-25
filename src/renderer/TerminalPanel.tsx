@@ -11,6 +11,7 @@ import { FitAddon } from "@xterm/addon-fit";
 import { type RunStatus } from "../shared/schemas";
 import { type JobAction } from "./job-actions";
 import "@xterm/xterm/css/xterm.css";
+import { agyChat } from "./agy-chat";
 import { waitForAgyReady } from "./agy-ready";
 import { modelName, taskForAction } from "../shared/agy-models";
 import { type PromptRequest, type QueueJob, formatRelativeDate, messageOf } from "./app-shared";
@@ -229,6 +230,7 @@ export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, se
     const finishedId = activeAsstIdRef.current;
     if (!finishedId) return;
     activeAsstIdRef.current = null;
+    agyChat.answering = false;
     const finishTime = Date.now();
     // Agy writes its last reply as it finishes: read the turn once more a moment later.
     window.setTimeout(() => readTurn(finishedId), 1200);
@@ -259,6 +261,7 @@ export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, se
 
     const asstId = `asst-${now}`;
     activeAsstIdRef.current = asstId;
+    agyChat.answering = !fromQueue;
     activeStartedAtRef.current = now;
 
     const asstMsg: ChatEntry = {

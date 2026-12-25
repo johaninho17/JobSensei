@@ -35,6 +35,8 @@ export type CandidateContext = {
   openCandidate: (folder: string) => Promise<void>;
   /** Leaves no candidate open (after archiving the active one). */
   closeCandidate: () => Promise<void>;
+  /** Why the open candidate can't be left now (a job running), or null. */
+  busyReason: () => Promise<string | null>;
   /** The app's data folder, which holds each candidate's Agy home. */
   userDataPath: () => string;
   /** Asks where to save a file; null when the user cancels. */
@@ -203,6 +205,7 @@ export function registerCandidateIpc(ctx: CandidateContext): void {
     if (!Array.isArray(entries)) throw new Error("Choose the jobs to change.");
     return setPipelineStatus(ctx.root(), entries.map((entry) => ({ candidateId: id((entry as { candidateId?: unknown }).candidateId), jobId: id((entry as { jobId?: unknown }).jobId) })), status);
   });
+  ipcMain.handle("candidates:busy", async () => ctx.busyReason());
   ipcMain.handle("candidates:next-queued", async () => nextQueuedCandidate(ctx.root(), (await state()).activeId));
   /** Closes the open candidate so the Candidates page shows (the recruiter's home). */
   ipcMain.handle("candidates:show-all", async () => change(closeOpen));

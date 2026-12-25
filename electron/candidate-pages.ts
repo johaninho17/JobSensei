@@ -14,7 +14,7 @@ const CHANGES = new Set(["candidates:switch", "candidates:add", "candidates:show
 /** Calls that never touch the open candidate's folder: the app's own, the candidate list, and the posting library. */
 const NOT_THE_CANDIDATES = new Set([
   "app:copy-text", "app:check-update", "app:open-release", "app:browser", "app:set-browser", "agy:install",
-  "recruiter:settings", "candidates:state", "candidates:next-queued", "candidates:choose-files", "candidates:export",
+  "recruiter:settings", "candidates:state", "candidates:next-queued", "candidates:busy", "candidates:choose-files", "candidates:export",
   "library:list", "library:suggest", "library:stage-link", "library:stage-paste", "library:set-company", "pipeline:list",
 ]);
 

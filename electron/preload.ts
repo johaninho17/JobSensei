@@ -95,6 +95,7 @@ const api: SenseiApi = {
     notes: () => ipcRenderer.invoke("candidates:notes"),
     saveNotes: (notes) => ipcRenderer.invoke("candidates:save-notes", notes),
     nextQueued: () => ipcRenderer.invoke("candidates:next-queued"),
+    busy: () => ipcRenderer.invoke("candidates:busy"),
     pipeline: () => ipcRenderer.invoke("pipeline:list"),
     review: (jobId) => ipcRenderer.invoke("review:get", jobId),
     saveFacts: (input) => ipcRenderer.invoke("candidates:save-facts", input),

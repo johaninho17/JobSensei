@@ -64,12 +64,15 @@ export function leaveBox(): HTMLInputElement | HTMLTextAreaElement | null {
 export async function leaveEdits(): Promise<boolean> {
   if (!hasUnsavedEdits()) return true;
   const discard = await confirmDiscard();
-  if (discard) {
-    const editors = [...holding.values()];
-    holding.clear();
-    for (const reset of editors) reset();
-  }
+  if (discard) dropEdits();
   return discard;
+}
+
+/** Puts the saved text back in every editor. Asked for by itself only once what the user agreed to has really happened. */
+export function dropEdits(): void {
+  const editors = [...holding.values()];
+  holding.clear();
+  for (const reset of editors) reset();
 }
 
 /** Does it at once when nothing is unsaved; asks first otherwise. */

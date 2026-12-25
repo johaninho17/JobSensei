@@ -884,6 +884,7 @@ async function registerFeatureIpc(): Promise<void> {
     change: (work) => { if (!candidatePages) throw new Error("The recruiter folder isn't open."); return candidatePages.change(work); },
     openCandidate: async (folder) => { await closeCandidateFolder(); await openCandidateFolder(folder); },
     closeCandidate: closeCandidateFolder,
+    busyReason: candidateBusyReason,
     userDataPath: () => app.getPath("userData"),
     chooseSavePath: async (defaultName) => {
       const result = mainWindow ? await dialog.showSaveDialog(mainWindow, { title: "Export candidate", defaultPath: join(app.getPath("downloads"), defaultName), filters: [{ name: "Zip archive", extensions: ["zip"] }] }) : { canceled: true, filePath: undefined };
