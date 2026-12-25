@@ -159,6 +159,11 @@ export function interviewSteps(overview: Pick<InterviewOverview, "rounds" | "kno
   return steps;
 }
 
+/** The interviews that can still be added by hand, before any prep (#693). */
+export function addableRounds(steps: InterviewStep[]): Array<{ id: string; label: string }> {
+  return Object.values(PLANNED_ROUNDS).filter((planned) => !steps.some((step) => step.id === planned.id || step.stage === planned.stage)).map(({ id, label }) => ({ id, label }));
+}
+
 function plannedRound(planned: { id: string; stage: InterviewStage; label: string }): InterviewRound {
   return {
     ...planned, sequence: Number(planned.id.slice(0, 2)), interviewer: null, format: null, assessmentMode: null, scheduledDate: null, scheduledTime: null, status: "planned", legacy: false,

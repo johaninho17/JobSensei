@@ -1911,7 +1911,8 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .round-date-change { margin-left: var(--space-2); color: var(--accent); }
 .round-date-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .round-date-time { display: flex; align-items: center; gap: var(--space-2); }
-.round-date-form input { min-height: 32px; padding: 0 var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-s); color: var(--ink); background: var(--raised); font: inherit; }
+.round-date-form :is(input, select) { min-height: 32px; padding: 0 var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-s); color: var(--ink); background: var(--raised); font: inherit; }
+.next-round { margin-top: var(--space-3); }
 .round-date-form .inline-error { flex-basis: 100%; margin: 0; }
 /* The same panels and type as Prep and Research beside it: the list in one, the question in the other. */
 .qa { display: grid; grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); align-items: start; gap: var(--space-3); }

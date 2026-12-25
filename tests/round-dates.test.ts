@@ -6,7 +6,7 @@ import { checkInterviewRound } from "../electron/interview-check";
 import { INTERVIEW_STAGES } from "../electron/interview-context";
 import { getInterviewOverview, setCurrentInterviewRound, setInterviewRoundDate } from "../electron/interviews";
 import { localDay } from "../src/shared/dates";
-import { PLANNED_ROUNDS, activeInterviews, dayWords, interviewJobs, interviewSteps, nextInterviewStep, openingStep, roundAction, roundDay, stepWhen, type InterviewStep } from "../src/shared/interview-progress";
+import { PLANNED_ROUNDS, activeInterviews, addableRounds, dayWords, interviewJobs, interviewSteps, nextInterviewStep, openingStep, roundAction, roundDay, stepWhen, type InterviewStep } from "../src/shared/interview-progress";
 import type { InterviewEvent, InterviewOverview, InterviewRound, JobFolderSummary } from "../src/shared/schemas";
 
 const JOB = "harborview-nurse";
@@ -40,6 +40,18 @@ describe("an upcoming round's date (#587)", () => {
     expect(nextInterviewStep({ rounds: set!.rounds, knownProcess: [], recorded: [] })).toEqual({ kind: "prepare", stage: "recruiter_screen", roundId: "01-recruiter-screen" });
     await setInterviewRoundDate(root, JOB, "01-recruiter-screen", null);
     expect((await saved(file)).rounds).toEqual([]);
+  });
+
+  it("the next round can be named and dated without prep, and only rounds not listed yet are offered (#693)", async () => {
+    const { root } = await workspace();
+    expect(addableRounds([]).map((round) => round.label)).toEqual(["Recruiter screen", "Hiring manager", "Practical evaluation", "Final panel"]);
+    const overview = await setInterviewRoundDate(root, JOB, "02-hiring-manager", "2027-01-08", "14:00");
+    const steps = interviewSteps(overview, [], true);
+    expect(steps.find((step) => step.id === "02-hiring-manager")).toMatchObject({ label: "Hiring manager", date: "2027-01-08" });
+    expect(addableRounds(steps).map((round) => round.id)).not.toContain("02-hiring-manager");
+    const view = await readFile("src/renderer/InterviewView.tsx", "utf8");
+    expect(view).toContain("onClick={() => setAdding(!adding)}><strong>Next round</strong>");
+    expect(view).toContain("onPrepare(rounds.find((item) => item.id === round)?.label ?? null)");
   });
 
   it("keeps the entered date when Agy prepares the round afterwards", async () => {
