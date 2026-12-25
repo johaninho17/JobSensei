@@ -1477,7 +1477,7 @@ export type AgyActivity = {
   open: { jobId?: string; tab?: "application" | "interview"; roundId?: string; page?: "search-home" | "setup-home" | "interviews-home" };
 };
 
-export type RecordingInfo = { path: string; size: number; state: "new" | "changed" | "imported" | "duplicate" | "skipped"; duplicateOf: string | null; jobId: string | null; usedIn?: Array<{ area: "Story bank" | "Interview voice" | "Role memory" | "Interview stories"; count: number }>; usedInShared?: boolean; importedAt?: string | null; addedAt: string; words: number; kind: "interview" | "practice" | "notes" };
+export type RecordingInfo = { path: string; size: number; state: "new" | "changed" | "imported" | "duplicate" | "skipped"; duplicateOf: string | null; jobId: string | null; usedIn?: Array<{ area: "Story bank" | "Interview voice" | "Role memory" | "Interview stories"; count: number }>; usedInShared?: boolean; importedAt?: string | null; addedAt: string; words: number; kind: "interview" | "practice" | "notes"; /** The job its title seems to name, for the user to confirm (#730). */ suggestedJobId: string | null } & import("./recording-facts").RecordingFacts;
 type ContentItemInfo = { file: string; section: string; key: string; text: string };
 export type ContentReviewInfo = { added: ContentItemInfo[]; upgraded: Array<{ before: ContentItemInfo; after: ContentItemInfo }>; replaced: Array<{ before: ContentItemInfo; after: ContentItemInfo | null; replacement: string; why: string }>; lost: Array<{ before: ContentItemInfo; after: ContentItemInfo | null }>; files: string[]; changeListFound: boolean };
 
@@ -1556,12 +1556,14 @@ export interface SenseiApi {
   /** Interview content refresh: recordings the app has seen, and the update Agy runs on only the new ones. */
   content: {
     recordings(): Promise<{ recordings: RecordingInfo[] }>;
+    /** Links a recording to the job the user chose, or to none (#730); the file keeps its name. */
+    linkRecording(path: string, jobId: string | null): Promise<void>;
     /** The recordings list was opened (kept for the list's "new" marks). */
     markSeen(): Promise<void>;
     /** Career files waiting to be read (#424); recordings are read on their own (U203). */
     waiting(): Promise<import("./content-waiting").ContentWaiting>;
     /** Each reviewable recording's reading (U203), keyed by recording path. */
-    debriefReviews(): Promise<Record<string, { label: string; review: import("./debrief-review").DebriefReview | null; state: "done" | "queued" | "reviewing" | "failed" | "none"; message: string | null }>>;
+    debriefReviews(): Promise<Record<string, { label: string; /** The day of the interview (#730). */ date: string; review: import("./debrief-review").DebriefReview | null; state: "done" | "queued" | "reviewing" | "failed" | "none"; message: string | null }>>;
     /** Read one recording again (Try again). */
     reviewDebrief(path: string): Promise<void>;
     /** Puts back what one recording changed (U204). */

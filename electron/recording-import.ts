@@ -4,9 +4,10 @@ import { mkdir, readFile, rm, stat } from "node:fs/promises";
 import { basename, dirname, extname } from "node:path";
 import { copyFilesInto, type ImportResult } from "./context-import";
 import { documentText } from "./document-text";
+import { linkRecordings, matchJob } from "./content-refresh";
 import { writeTextAtomic } from "./persistence";
 import { workspaceFile } from "./workspace";
-import { RECORDING_TEXT, jobAtCompany, recordingFolder, recordingName, stageOf, type RecordingKind } from "../src/shared/recordings";
+import { RECORDING_TEXT, isRoundName, jobAtCompany, recordingFolder, recordingName, stageOf, type RecordingKind } from "../src/shared/recordings";
 import { readdir } from "node:fs/promises";
 import { localDay } from "../src/shared/dates";
 
@@ -16,7 +17,22 @@ export const RECORDING_EXTENSIONS = [".md", ".txt", ".pdf", ".docx", ".rtf", ".j
 export async function importRecordings(workspacePath: string, sources: string[], kind: RecordingKind, jobId: string | null): Promise<ImportResult> {
   const prefix = await namePrefix(workspacePath, jobId);
   const copied = await copyFilesInto(workspacePath, recordingFolder(kind, jobId), sources, RECORDING_EXTENSIONS, (name) => recordingName(name, kind, prefix, stageOf(name)));
-  return asText(workspacePath, copied);
+  const result = await asText(workspacePath, copied);
+  if (kind === "interview") await saveLinks(workspacePath, result.added, jobId);
+  return result;
+}
+
+/**
+ * The job the user picked is kept, so the link holds whatever the name says. With none picked, a name that seems to say
+ * a job (more than `<company>-<round>`, #244) only suggests it (#730).
+ */
+async function saveLinks(workspacePath: string, added: string[], jobId: string | null): Promise<void> {
+  if (jobId) return linkRecordings(workspacePath, added, jobId);
+  const ids = await readdir(workspaceFile(workspacePath, "jobs")).catch(() => [] as string[]);
+  const guessed = added.filter((path) => { const job = matchJob(path, ids); const name = basename(path); return job && !isRoundName(name.startsWith(`${job}-`) ? `x-${name.slice(job.length + 1)}` : name); });
+  if (guessed.length) await linkRecordings(workspacePath, guessed, null);
+  // A choice made for an earlier file of the same name isn't this one's.
+  await linkRecordings(workspacePath, added.filter((path) => !guessed.includes(path)), undefined);
 }
 
 /**
@@ -68,6 +84,7 @@ export async function importRecordingText(workspacePath: string, text: string, k
   const path = workspaceFile(workspacePath, `${folder}/${name}`);
   await mkdir(dirname(path), { recursive: true });
   await writeTextAtomic(path, `# ${kind === "practice" ? "Practice interview" : "Interview"} notes, ${day}\n\n${body}\n`);
+  if (kind === "interview") await saveLinks(workspacePath, [`${folder}/${name}`], jobId);
   // Workspace-relative, like a file import's, so Undo can remove it (#349).
   return { added: [`${folder}/${name}`], skipped: [] };
 }

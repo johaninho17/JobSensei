@@ -9,23 +9,34 @@ export type RecordingType = "interview" | "practice" | "notes";
  * and isn't read (U134, #287). */
 export const SHORT_RECORDING_WORDS = 300;
 
-const TURN = /^\s*(?:[-*]\s+)?\**(Speaker \d+|[A-Z][\w'.-]*(?: [\w'.-]+){0,2})\**\s*(?:\(?\d{1,2}:\d{2}(?::\d{2})?\)?\s*$|\**:\**\s)/;
+const TURN = /^\s*(?:[-*]\s+)?(?:\[?\d{1,2}:\d{2}(?::\d{2})?\]?\s+)?\**(Speaker \d+|[A-Z][\w'.-]*(?: [\w'.-]+){0,2})\**\s*(?:\(?\d{1,2}:\d{2}(?::\d{2})?\)?\s*$|\**:\**(?:\s|$))/;
 
 /** What a recording is (U134): practice by its name, an interview when it has turns between two main speakers, else
  * notes. Turns: six or more lines that start with a speaker ("Speaker 1  00:04", "Interviewer: …", "**Unknown speaker:**"), with
  * the two most frequent speakers saying most of them (so "Date: …" and "Location: …" lines don't count). */
 export function recordingKind(path: string, text: string): RecordingType {
   if (isPracticeRecording(path)) return "practice";
-  const speakers = new Map<string, number>();
-  let turns = 0;
+  const speakers = recordingSpeakers(text);
+  const turns = speakers.reduce((sum, speaker) => sum + speaker.turns, 0);
+  return turns >= 6 && speakers.length >= 2 && (speakers[0]!.turns + speakers[1]!.turns) / turns >= 0.7 ? "interview" : "notes";
+}
+
+/** Who speaks in a transcript and how often, most turns first. */
+export function recordingSpeakers(text: string): Array<{ name: string; turns: number }> {
+  const speakers = new Map<string, { name: string; turns: number }>();
   for (const line of text.split(/\r?\n/)) {
     const name = TURN.exec(line)?.[1];
     if (!name) continue;
-    turns += 1;
-    speakers.set(name.toLowerCase(), (speakers.get(name.toLowerCase()) ?? 0) + 1);
+    const known = speakers.get(name.toLowerCase());
+    if (known) known.turns += 1; else speakers.set(name.toLowerCase(), { name, turns: 1 });
   }
-  const top = [...speakers.values()].sort((a, b) => b - a);
-  return turns >= 6 && top.length >= 2 && (top[0]! + top[1]!) / turns >= 0.7 ? "interview" : "notes";
+  return [...speakers.values()].sort((a, b) => b.turns - a.turns);
+}
+
+/** What a recording is once it has been read (#730): the reading's kind wins over the one guessed from its layout. An
+ * answer assistant's log and a file that isn't an interview are notes; practice stays practice, which only its name says. */
+export function settledKind(guess: RecordingType, reviewed: "interview" | "notes" | "assistant-log" | "not-interview" | null): RecordingType {
+  return guess === "practice" || !reviewed ? guess : reviewed === "interview" ? "interview" : "notes";
 }
 
 export const wordCount = (text: string): number => (text.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? []).length;
@@ -45,6 +56,7 @@ export function recordingFolder(_kind: RecordingKind, _jobId: string | null): st
 /**
  * The name an added recording gets (#244): `<job-or-company>-<stage>[-n].<ext>` for an interview, `mock-<name>` for
  * practice. `prefix` is the company, or the job ID when the company has more than one job, so the name alone links it.
+ * With no job picked the whole name stays: its words may be the only place that says the company (#730).
  */
 export function recordingName(original: string, kind: RecordingKind, prefix: string | null, stage: string | null): string {
   const dot = original.lastIndexOf(".");
@@ -53,7 +65,8 @@ export function recordingName(original: string, kind: RecordingKind, prefix: str
   if (kind === "practice") return `${stem.startsWith("mock") ? stem : `mock-${stem || "interview"}`}${ext}`;
   const head = prefix ? prefix.toLowerCase().replace(/[^a-z0-9]+/g, "-") : null;
   const rest = head && stem.startsWith(`${head}-`) ? stem.slice(head.length + 1) : stem;
-  return `${[head, stage ?? (rest || "interview")].filter(Boolean).join("-")}${ext}`;
+  if (!head) return `${stem || "interview"}${ext}`;
+  return `${head}-${stage ?? (rest || "interview")}${ext}`;
 }
 
 /** A practice interview (a mock with an AI interviewer or a friend): named mock (or under an older mock-interviews/ folder),
@@ -92,10 +105,18 @@ export function stageOf(name: string): string | null {
   return /interview|intrerview|transcript/i.test(words) ? `interview${summary}` : null;
 }
 
-/** What a recording is called where its file name would mean little: "Company · Hiring manager", else the file name
- * in words ("Mock 1"). The
+/** Whether a name says nothing after the company but the round, a date, or a number: the pattern the app itself gives
+ * (`<company>-<stage>[-<date>][-n]`), so its first word is the company. */
+export function isRoundName(name: string): boolean {
+  const rest = name.toLowerCase().replace(/\.[a-z0-9]+$/, "").split(/[^a-z0-9]+/).filter(Boolean).slice(1);
+  return rest.every((word) => /^\d+$|^(?:recruit\w*|screen|phone|call|hiring|manager|hm|technical|tech|coding|practical|case|panel|onsite|on|site|final|intro|interview|transcript|summary|notes?|round|debrief|part)$/.test(word));
+}
+
+/** What a recording is called where its file name would mean little: "Company · Hiring manager", else the title the file
+ * gives itself (#730), else the file name in words ("Mock 1"). The
  * job ID in the name is left out before reading the stage, so a role such as "account manager" isn't read as a round. */
-export function recordingLabel(path: string, company: string | null, jobId: string | null = null): string {
+export function recordingLabel(path: string, company: string | null, jobId: string | null = null, title: string | null = null): string {
+  if (!company && title) return title;
   const name = path.split("/").pop()!.replace(/\.[a-z0-9]+$/i, "");
   // "hiring-manager-summary" reads "Hiring manager summary".
   const said = stageOf(jobId && name.startsWith(`${jobId}-`) ? name.slice(jobId.length + 1) : name)?.replace(/-/g, " ") ?? null;

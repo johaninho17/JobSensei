@@ -185,6 +185,7 @@ function YourContent({ jobs, onOpenFile }: { jobs: JobFolderSummary[]; onOpenFil
   useEffect(() => window.sensei.workspace.onChanged((paths) => { if (!paths.length || paths.some(isRecordingPath)) void load(); }), []);
   const reviews = useDebriefReviews();
   const jobName = (id: string | null) => { const job = id ? jobs.find((candidate) => candidate.id === id) : null; return job ? `${jobCompany(job)}${job.title ? `, ${job.title}` : ""}` : null; };
+  const link = (recording: RecordingInfo) => window.sensei.content.linkRecording(recording.path, recording.suggestedJobId).then(load).catch((caught) => setMessage(messageOf(caught, "Couldn't link that recording.")));
   const recordings = [...(data?.recordings ?? [])].filter((recording) => recording.state !== "duplicate").sort((a, b) => b.addedAt.localeCompare(a.addedAt));
   const flagged = (data?.recordings ?? []).filter((recording) => recording.state === "duplicate");
   const working = Object.values(reviews).filter((entry) => entry.state === "queued" || entry.state === "reviewing" || entry.state === "none").length;
@@ -200,7 +201,7 @@ function YourContent({ jobs, onOpenFile }: { jobs: JobFolderSummary[]; onOpenFil
       {working > 0 && <p className="muted" role="status">Reading {plural(working, "recording")}, one at a time.</p>}
       {recordings.length ? <ul className="recording-list">{recordings.map((recording) => <li key={recording.path}>
         <span className="setup-state">{RECORDING_KIND[recording.kind]}</span>
-        <span><strong>{recording.path.split("/").pop()}</strong><small>{addedOn(recording.addedAt)} · {jobName(recording.jobId) ?? "Not linked to a job"}</small></span>
+        <span><strong>{recording.path.split("/").pop()}</strong><small>{addedOn(recording.addedAt)} · {jobName(recording.jobId) ?? "Not linked to a job"}{jobName(recording.suggestedJobId) && <> · <button className="btn-link" onClick={() => void link(recording)}>Link to {jobName(recording.suggestedJobId)}</button></>}</small></span>
         <button className="btn-link" onClick={() => onOpenFile(recording.path)}>Open</button>
         <div className="recording-review">{why(recording) ? <span className="muted debrief-review-state">{why(recording)}</span> : <RecordingStatus path={recording.path} entry={reviews[recording.path]} />}</div>
       </li>)}</ul> : <p className="muted">No recordings yet.</p>}
