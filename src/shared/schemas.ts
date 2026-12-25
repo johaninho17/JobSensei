@@ -370,6 +370,8 @@ export const jobTrackerUpdateSchema = z.object({
   tags: z.array(z.string().max(30)).max(12).optional(),
   interviews: z.array(interviewEventSchema).max(30).optional(),
   outcome: jobOutcomeSchema.nullable().optional(),
+  /** Takes back the last status move: it leaves the history, as if it never happened (#651). Never saved. */
+  undo: z.literal(true).optional(),
 }).strict();
 export type JobTrackerUpdate = z.infer<typeof jobTrackerUpdateSchema>;
 /** After how many days without a reply an application archives itself (#650); null is never. */
