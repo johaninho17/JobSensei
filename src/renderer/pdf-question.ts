@@ -17,6 +17,7 @@ export async function mayMakePdfs(sources: string[], open?: (document: NoteDocum
     title: oldContactWords(old),
     body: "Change it in the document first, so the PDF doesn't go out with it.",
     confirmLabel: sources.length > 1 ? "Make the PDFs anyway" : "Make the PDF anyway",
+    cautious: true,
     ...(open ? { instead: { label: `Open the ${first}`, act: () => open(first) } } : {}),
   });
 }
