@@ -13,8 +13,8 @@ import {
 } from "../src/shared/schemas";
 import { profileBaseResume } from "./resume-footprint";
 import { readResumeAdditions, withTypedSections, type ResumeAdditions } from "./resume-additions";
-import { headingDates, jobBlocks, jobHeadingParts } from "./resume-heading";
-import { displayText, mammothHtmlToMarkdown, resumeSections } from "./resume-sections";
+import { headingDates, jobBlocks, jobHeadingParts, type OtherPart } from "./resume-heading";
+import { displayText, mammothHtmlToMarkdown, resumeSections, type ResumeSection } from "./resume-sections";
 import { assertInsideWorkspace } from "./workspace";
 
 export type CanonicalDriftCode =
@@ -36,7 +36,7 @@ export interface CanonicalDrift {
 
 /** The one thing that stops a base resume from being used (#579), with what was read, so setup can show the rest. */
 export class BaseResumeProblem extends Error {
-  constructor(readonly code: ResumeProblemCode, readonly read: { headerLines: string[]; employers: CanonicalResumeEmployer[]; skillsLines: string[]; educationLines: string[] } | null = null) {
+  constructor(readonly code: ResumeProblemCode, readonly read: { headerLines: string[]; employers: CanonicalResumeEmployer[]; skillsLines: string[]; educationLines: string[]; otherParts: OtherPart[] } | null = null) {
     super(RESUME_PROBLEM[code]);
     this.name = "BaseResumeProblem";
   }
@@ -142,6 +142,18 @@ function hasNameAndContact(headerLines: string[]): boolean {
   return headerLines.length >= 2 || (CONTACT.test(displayText(headerLines[0] ?? "")) && Boolean(nameOnResume(headerLines)));
 }
 
+/** Everything outside Experience, so setup can say when a job may stand there. */
+function otherParts(headerLines: string[], sections: ResumeSection[], experienceHeading: string): OtherPart[] {
+  const level = (heading: string) => /^#+/.exec(heading)?.[0].length ?? 9;
+  return [{ heading: "", lines: headerLines }, ...sections.filter((entry) => entry.key !== "experience").map((entry) => ({ heading: entry.key === "extra" ? entry.headingLine : "", lines: entry.lines, education: entry.key === "education", amongJobs: entry.key === "extra" && level(entry.headingLine) > level(experienceHeading) }))];
+}
+
+/** The same parts, from a base resume that was read whole. */
+export function baselineOtherParts(baseline: CanonicalResumeBaseline): OtherPart[] {
+  const own = (key: ResumeSection["key"], lines: string[] = []): ResumeSection => ({ key, headingLine: "", lines });
+  return otherParts(baseline.headerLines, [own("summary", baseline.originalSummaryLines), own("skills", baseline.originalSkillsLines), own("education", baseline.educationLines), ...(baseline.extraSections ?? []).map((extra) => ({ key: "extra" as const, ...extra }))], baseline.professionalHeadingLine);
+}
+
 function parseCanonicalMarkdown(
   markdown: string,
   sourcePath: string,
@@ -164,7 +176,7 @@ function parseCanonicalMarkdown(
   const employers = professional ? readEmployers(professional.lines) : [];
   if (!professional || !employers.length) throw new BaseResumeProblem("jobs");
   const contentOf = (entry: typeof skills) => (entry?.lines ?? []).map((line) => line.trim()).filter(Boolean);
-  const read = { headerLines: contentOf({ key: "extra", headingLine: "", lines: rawHeader }), employers, skillsLines: contentOf(skills), educationLines: contentOf(education) };
+  const read = { headerLines: contentOf({ key: "extra", headingLine: "", lines: rawHeader }), employers, skillsLines: contentOf(skills), educationLines: contentOf(education), otherParts: otherParts(rawHeader, sections, professional.headingLine) };
   if (!hasNameAndContact(read.headerLines)) throw new BaseResumeProblem("header");
   if (!skills || !read.skillsLines.length) throw new BaseResumeProblem("skills", read);
   if (!read.educationLines.length && !noEducation) throw new BaseResumeProblem("education", read);

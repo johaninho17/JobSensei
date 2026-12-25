@@ -107,15 +107,20 @@ function startsOtherPart(line: string): boolean {
  */
 function withPlainHeadings(source: string[]): string[] {
   const seen = new Set<string>();
+  let otherPart = false;
   let lines = source.flatMap((line) => {
     const text = displayText(line);
     const key = isBullet(line) ? null : knownKey(text);
+    if (key) otherPart = false;
+    else if (!isBullet(line) && headingShaped(line) && EXTRA.test(text) && !isJobTitle(text)) otherPart = true;
     if (key) { seen.add(key); return [line]; }
     const plain = text.replace(CONTINUED, "");
     const repeated = plain !== text && !isBullet(line) ? knownKey(plain) : null;
     if (!repeated) return [line];
     // Jobs above a continued Experience that can't be read would be lost without a word: the resume is refused instead.
     if (repeated === "experience" && !seen.has(repeated) && firstOpenJob(source.slice(0, source.indexOf(line))) < 0) return [line];
+    // Below another part, such as Volunteer Work, this heading is all that says jobs follow: it stays, so setup can say it.
+    if (repeated === "experience" && otherPart) return [line.replace(text, plain)];
     return seen.has(repeated) || repeated === "experience" ? [] : (seen.add(repeated), [line.replace(text, plain)]);
   });
   // A heading written like the resume's own ("**EDUCATION**" gives "**WORK EXPERIENCE**").

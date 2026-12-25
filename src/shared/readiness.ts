@@ -78,8 +78,16 @@ export const RESUME_PROBLEM = {
   education: "This resume has no Education section. Add the heading Education with a school or course under it, save the file, and choose it again.",
   scan: "This PDF is a picture, so JobSensei can't read it. Choose the Word file, or save it as a PDF again from Word.",
 } as const;
+/** What setup is unsure of: a job that may hold another, a line that may not start a job, or a job outside Experience. */
+export type ResumeDoubt = "bullets" | "heading" | "outside";
+
 /** Not every job can be told apart on every resume; this says so instead of leaving one out without a word. */
-export const resumeJobsNote = (heading: string, pdf: boolean): string => `A job or its bullets may be missing. The lines under “${heading}” don't read as a bulleted list. If something is missing here, make them a bulleted list ${pdf ? "in the document this PDF was made from, save it as a PDF again," : "in the file, save it,"} and choose it again.`;
+export const resumeJobsNote = (heading: string, pdf: boolean, doubt: ResumeDoubt = "bullets"): string => {
+  const save = `${pdf ? "in the document this PDF was made from, save it as a PDF again," : "in the file, save it,"} and choose it again.`;
+  if (doubt === "outside") return `A job may be missing. “${heading}” isn't with your jobs in this resume. If it is a job, move it under Work Experience ${save}`;
+  if (doubt === "heading") return `A job may be read wrong. “${heading}” was read as the start of a job. If it isn't one, put it on the line it belongs to, or under its own heading, ${save}`;
+  return `A job or its bullets may be missing. The lines under “${heading}” don't read as a bulleted list. If something is missing here, make them a bulleted list ${save}`;
+};
 /** A .doc can't be read; said in one line wherever a resume is chosen (#610). */
 export const OLD_WORD_FILE = "This is an old Word file (.doc). Open it in Word, save it as .docx or PDF, and choose that file.";
 
