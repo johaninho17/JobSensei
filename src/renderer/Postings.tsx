@@ -92,7 +92,7 @@ export function PostingsView({ activeId, onActive, onToast }: { activeId: string
         <td>{entry.url ? <a href={entry.url} target="_blank" rel="noreferrer">{entry.company ?? "Unknown company"}</a> : entry.company ?? "Unknown company"}</td>
         <td>{entry.title ?? ""}{entry.location ? <small className="muted"> · {entry.location}</small> : null}</td>
         <td>{entry.addedAt ? new Date(entry.addedAt).toLocaleDateString() : ""}</td>
-        <td>{entry.sentTo.length ? [...new Map(entry.sentTo.map((send) => [send.candidateId, send])).values()].map((send) => `${send.name}${send.kind === "proposed" ? " (to approve)" : ""}`).join(", ") : <span className="muted">Nobody yet</span>}</td>
+        <td>{entry.sentTo.length ? [...new Map(entry.sentTo.map((send) => [send.candidateId, send])).values()].map((send) => `${send.name}${send.kind === "proposed" ? " (to approve)" : send.kind === "declined" ? " (declined)" : ""}`).join(", ") : <span className="muted">Nobody yet</span>}</td>
         <td><button className="btn-link" onClick={() => void sendMore(entry)}>Give to candidates…</button></td>
       </tr>)}</tbody>
     </table>}

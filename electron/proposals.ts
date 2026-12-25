@@ -12,6 +12,7 @@ import { readJobQueue, saveJobQueue } from "./job-queue";
 import { readJson, writeJsonAtomic } from "./persistence";
 
 const LIST = [".sensei", "proposals.json"] as const;
+const DECLINED = [".sensei", "proposals-declined.json"] as const;
 const DIR = [".sensei", "proposals"] as const;
 const ID = /^paste-[a-z0-9-]{4,40}$/;
 const proposalSchema = z.object({ id: z.string().regex(ID), company: z.string().nullable(), title: z.string().nullable(), url: z.string().nullable(), reasons: z.array(z.string()).default([]), proposedAt: z.string() });
@@ -71,4 +72,11 @@ export async function approveProposal(folder: string, id: string, now = new Date
 
 export async function declineProposal(folder: string, id: string): Promise<void> {
   await removeProposal(folder, id, false);
+  await writeJsonAtomic(join(folder, ...DECLINED), [...await readDeclined(folder), id].slice(-500));
+}
+
+/** Declined proposals, by ID, so Postings can say what became of a posting (#688). */
+export async function readDeclined(folder: string): Promise<string[]> {
+  const parsed = z.array(z.string()).safeParse(await readJson<unknown>(join(folder, ...DECLINED)));
+  return parsed.success ? parsed.data : [];
 }

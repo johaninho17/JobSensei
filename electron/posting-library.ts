@@ -12,7 +12,7 @@ import { candidatePath, readRoster } from "./candidates";
 import { STAGED_JDS_DIR, saveCopiedPosting, setStagedCompany, stageLinkJobDescription, stagePastedJobDescription } from "./jd-fetch";
 import { readJobQueue, saveJobQueue } from "./job-queue";
 import { postingRecordFor } from "./posting-record";
-import { addProposal, readProposals } from "./proposals";
+import { addProposal, readDeclined, readProposals } from "./proposals";
 import { loadCanonicalResumeBaseline } from "./canonical-resume";
 import { appFetch } from "./app-fetch";
 
@@ -112,6 +112,7 @@ export async function sendPosting(root: string, id: string, candidateIds: string
   let active: { pasteId: string; label: string | null; jobId: string | null } | null = null;
   const queued: string[] = [];
   const proposed: string[] = [];
+  const proposalIds = new Map<string, string>();
   let suggestions: CandidateSuggestion[] | null = null;
   for (const candidateId of [...new Set(candidateIds)]) {
     const entry = roster.candidates.find((candidate) => candidate.id === candidateId);
@@ -121,8 +122,9 @@ export async function sendPosting(root: string, id: string, candidateIds: string
     if ((await candidateTargets(folder)).approval) {
       suggestions ??= await suggestCandidates(root, id);
       const reasons = suggestions.find((row) => row.id === candidateId)?.reasons.filter((reason) => reason.good).map((reason) => reason.text) ?? [];
-      await addProposal(folder, join(library, ...STAGED_JDS_DIR.split("/")), id, { company: meta.company, title: meta.title, url: meta.url, reasons }, now);
+      const { id: proposalId } = await addProposal(folder, join(library, ...STAGED_JDS_DIR.split("/")), id, { company: meta.company, title: meta.title, url: meta.url, reasons }, now);
       proposed.push(candidateId);
+      proposalIds.set(candidateId, proposalId);
       continue;
     }
     const item = newQueueItem({ kind: "paste", label: postingLabel(meta) }, now, false);
@@ -145,7 +147,7 @@ export async function sendPosting(root: string, id: string, candidateIds: string
   const at = now.toISOString();
   const sends: PostingSend[] = [
     ...[...(active && activeId ? [activeId] : []), ...queued].map((candidateId): PostingSend => ({ candidateId, kind: "queued", at })),
-    ...proposed.map((candidateId): PostingSend => ({ candidateId, kind: "proposed", at })),
+    ...proposed.map((candidateId): PostingSend => ({ candidateId, kind: "proposed", at, proposalId: proposalIds.get(candidateId) })),
   ];
   await recordSends(root, id, sends);
   return { active, queued, proposed };
@@ -159,6 +161,17 @@ async function recordSends(root: string, id: string, sends: PostingSend[]): Prom
   await writeJsonAtomic(path, { ...meta, sentTo: [...(meta.sentTo ?? []), ...sends] });
 }
 
+/** What became of a posting that needed the candidate's yes: still waiting, declined, or in their jobs (#688). */
+async function becameOf(root: string, send: PostingSend, posting: { url: string | null; company: string | null; title: string | null }): Promise<PostingSend["kind"] | "declined"> {
+  if (send.kind !== "proposed") return send.kind;
+  const folder = await candidatePath(root, send.candidateId);
+  // Sent before the proposal's ID was kept: known by its link, or its company and title.
+  const waits = (await readProposals(folder)).some((proposal) => send.proposalId ? proposal.id === send.proposalId
+    : posting.url ? proposal.url === posting.url : proposal.company === posting.company && proposal.title === posting.title);
+  if (waits) return "proposed";
+  return send.proposalId && (await readDeclined(folder)).includes(send.proposalId) ? "declined" : "queued";
+}
+
 /** Every posting in the library, newest first, with who it went to (plan Q4). */
 export async function listLibrary(root: string): Promise<LibraryEntry[]> {
   const dir = join(libraryPath(root), ...STAGED_JDS_DIR.split("/"));
@@ -169,7 +182,7 @@ export async function listLibrary(root: string): Promise<LibraryEntry[]> {
     const id = name.replace(/\.json$/, "");
     const [meta, raw, added] = await Promise.all([libraryMeta(root, id).catch(() => null), readFile(join(dir, name), "utf8").then((text) => JSON.parse(text) as { sentTo?: PostingSend[] }, () => null), stat(join(dir, `${id}.md`)).catch(() => null)]);
     if (!meta) return null;
-    const sentTo = (raw?.sentTo ?? []).filter((send) => nameOf.has(send.candidateId)).map((send) => ({ ...send, name: nameOf.get(send.candidateId)! }));
+    const sentTo = await Promise.all((raw?.sentTo ?? []).filter((send) => nameOf.has(send.candidateId)).map(async (send) => ({ ...send, kind: await becameOf(root, send, meta), name: nameOf.get(send.candidateId)! })));
     return { ...meta, addedAt: added ? added.mtime.toISOString() : null, sentTo } satisfies LibraryEntry;
   }));
   // The same posting added more than once (same link, or same company and title) shows once: newest first, with
@@ -181,6 +194,8 @@ export async function listLibrary(root: string): Promise<LibraryEntry[]> {
     if (seen) seen.sentTo = [...seen.sentTo, ...entry.sentTo];
     else merged.set(key, { ...entry, sentTo: [...entry.sentTo] });
   }
+  // In the order they were sent, so the last one says how it stands now, whichever copy it was sent from (#688).
+  for (const entry of merged.values()) entry.sentTo.sort((a, b) => a.at.localeCompare(b.at));
   return [...merged.values()];
 }
 

@@ -8,9 +8,9 @@ export type PostingFacts = Pick<PostingRecord, "title" | "company" | "location" 
 export type ExistingPosting = { jobId: string | null; url: string | null; company: string | null; title: string | null };
 export type LibraryPosting = { id: string; title: string | null; company: string | null; location: string | null; url: string | null };
 /** Who a library posting went to (plan Q4): queued for tailoring, or proposed to a candidate who approves jobs first. */
-export type PostingSend = { candidateId: string; kind: "queued" | "proposed"; at: string };
+export type PostingSend = { candidateId: string; kind: "queued" | "proposed"; at: string; /** The proposal it became, when they approve first. */ proposalId?: string };
 /** A posting on the Postings page: what it is, when it was added, and who it went to (names from the roster). */
-export type LibraryEntry = LibraryPosting & { addedAt: string | null; sentTo: Array<PostingSend & { name: string }> };
+export type LibraryEntry = LibraryPosting & { addedAt: string | null; sentTo: Array<Omit<PostingSend, "kind"> & { name: string; /** `proposed` only while it waits for their answer (#688). */ kind: PostingSend["kind"] | "declined" }> };
 export type MatchReason = { good: boolean; text: string };
 export type CandidateMatch = {
   score: number;

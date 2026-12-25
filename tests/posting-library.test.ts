@@ -7,7 +7,7 @@ import { matchCandidate, yearlyPay } from "../src/shared/candidate-match";
 import { EMPTY_CANDIDATE_TARGETS, type CandidateTargets } from "../src/shared/schemas";
 import { addCandidate, candidatePath } from "../electron/candidates";
 import { readJobQueue } from "../electron/job-queue";
-import { nextQueuedCandidate, sendPosting, stageLibraryPaste, suggestCandidates } from "../electron/posting-library";
+import { listLibrary, nextQueuedCandidate, sendPosting, stageLibraryPaste, suggestCandidates } from "../electron/posting-library";
 
 const temps: string[] = [];
 afterEach(async () => { await Promise.all(temps.splice(0).map((dir) => rm(dir, { recursive: true, force: true }))); });
@@ -181,7 +181,11 @@ describe("candidate approval, weekly report, insight (recruiter plan R8 P5)", ()
     expect(proposal).toMatchObject({ company: "Northstar Labs", title: "Support Engineer" });
     expect((await readJobQueue(jordanFolder)).items).toEqual([]);
     expect((await suggestCandidates(root, "paste-abc123")).find((row) => row.id === jordan.id)?.duplicate).toBe("Already queued for this posting");
+    // Postings says "to approve" only while the answer is out (#688).
+    const givenTo = async (company: string) => (await listLibrary(root)).find((entry) => entry.company === company)?.sentTo.map((send) => send.kind);
+    expect(await givenTo("Northstar Labs")).toEqual(["proposed"]);
     await approveProposal(jordanFolder, proposal!.id);
+    expect(await givenTo("Northstar Labs")).toEqual(["queued"]);
     const queue = await readJobQueue(jordanFolder);
     expect(queue.items.map((item) => [item.id, item.label])).toEqual([[proposal!.id, "Northstar Labs, Support Engineer"]]);
     expect(await exists(join(jordanFolder, ".sensei", "staged-jds", `${proposal!.id}.md`))).toBe(true);
@@ -192,6 +196,11 @@ describe("candidate approval, weekly report, insight (recruiter plan R8 P5)", ()
     await declineProposal(jordanFolder, second!.id);
     expect(await readProposals(jordanFolder)).toEqual([]);
     expect(await exists(join(jordanFolder, ".sensei", "proposals", `${second!.id}.md`))).toBe(false);
+    expect(await givenTo("Juniper Analytics")).toEqual(["declined"]);
+    // Pasted and given again: the newer copy's answer is out, whatever the older copy says.
+    await stageLibraryPaste(root, JD.replace("Northstar Labs", "Juniper Analytics"), "paste-ghi789");
+    await sendPosting(root, "paste-ghi789", [jordan.id], alex.id, new Date(Date.now() + 60_000));
+    expect((await givenTo("Juniper Analytics"))?.at(-1)).toBe("proposed");
   });
 
   it("counts applications this week, replies, and interviews, and writes the report and shortlist as plain text", async () => {
