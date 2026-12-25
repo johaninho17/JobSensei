@@ -431,6 +431,8 @@ function MockScore({ score }: { score: number | null }) {
   return score === null ? null : <span className={`mock-score ${score >= 4 ? "is-good" : score >= 3 ? "is-mid" : "is-low"}`} title="Your latest score for this question, from a mock or a reviewed real interview">{score.toFixed(1)}</span>;
 }
 
+const listWords = (items: string[]) => new Intl.ListFormat("en", { type: "disjunction" }).format(items);
+
 /** What to have in front of you when a recruiter calls (#643): one screen, no timer, no script. */
 function CallSheetView({ sheet, onAdd, onOpenResume }: { sheet: CallSheet; onAdd?: () => void; onOpenResume?: () => void }) {
   const [heading, ...facts] = [sheet.role, sheet.company, sheet.place, sheet.postedPay && `Posted pay ${sheet.postedPay}`].filter((fact): fact is string => Boolean(fact));
@@ -441,7 +443,7 @@ function CallSheetView({ sheet, onAdd, onOpenResume }: { sheet: CallSheet; onAdd
     </header>
     {(sheet.answers.length > 0 || (onAdd && sheet.missing.length > 0)) && <Panel title="If they ask">
       {sheet.answers.length > 0 && <PropertyList rows={sheet.answers} />}
-      {onAdd && sheet.missing.length > 0 && <div className="call-missing">{sheet.missing.map((label) => <button key={label} className="btn-quiet btn-small" onClick={onAdd}>Add your {label.toLowerCase()} answer</button>)}</div>}
+      {onAdd && sheet.missing.length > 0 && <div className="call-missing"><span className="muted">No answer saved for {listWords(sheet.missing.map((label) => label.toLowerCase()))}.</span> <button className="btn-quiet btn-small" onClick={onAdd}>Add answers</button></div>}
     </Panel>}
     {sheet.points.length > 0 && <Panel title="Get across"><ol>{sheet.points.map((point) => <li key={point.text}>{point.text}{point.stories.length > 0 && <span className="muted"> · {point.stories.join(", ")}</span>}</li>)}</ol></Panel>}
     {sheet.questions.length > 0 && <Panel title="Ask"><ul>{sheet.questions.map((question) => <li key={question}>{question}</li>)}</ul></Panel>}
