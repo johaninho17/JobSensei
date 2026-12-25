@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { readJobQueue, saveJobQueue } from "../electron/job-queue";
-import { advanceQueue, afterQuotaHit, agyReadiness, classifyAgyScreen, joinQueue, queuePlace, setQueuePaused, withoutJob, newQueueItem, nextAgyScreen, promptForItem, quotaHitOnRunning } from "../src/shared/job-queue";
+import { advanceQueue, afterQuotaHit, agyReadiness, classifyAgyScreen, joinQueue, queuePlace, setQueuePaused, withJobBack, withoutJob, newQueueItem, nextAgyScreen, promptForItem, quotaHitOnRunning } from "../src/shared/job-queue";
 import { isAgyQuotaNotice } from "../src/shared/agy-models";
 import type { JobQueue, RunStatus } from "../src/shared/schemas";
 
@@ -253,5 +253,20 @@ describe("a job waits in the line once, and says what holds it up (#595)", () =>
     const items = [waiting("job-aaaa", "northstar-analyst"), waiting("job-bbbb", "brightway-lead", "running")];
     expect(withoutJob({ autoRun: true, items }, "northstar-analyst").items.map((entry) => entry.id)).toEqual(["job-bbbb"]);
     expect(withoutJob({ autoRun: true, items }, "brightway-lead").items).toHaveLength(2);
+  });
+});
+
+describe("a waiting job marked applied leaves the line (#678)", () => {
+  it("Undo puts it back in its place, once", () => {
+    const item = (id: string, jobId: string) => ({ ...newQueueItem({ kind: "paste", label: jobId }, new Date("2026-12-01T10:00:00Z")), id, jobId });
+    const [first, second, third] = [item("paste-aaaa", "northstar-analyst"), item("paste-bbbb", "brightway-lead"), item("paste-cccc", "juniper-nurse")];
+    const before = { autoRun: true, items: [first!, second!, third!] };
+    const without = withoutJob(before, "brightway-lead");
+    expect(without.items).toEqual([first, third]);
+    expect(withJobBack(without, second!, before).items).toEqual([first, second, third]);
+    // The ones behind it are done meanwhile: it goes last. Drafted by hand meanwhile: it isn't added twice.
+    expect(withJobBack({ autoRun: true, items: [first!] }, second!, before).items).toEqual([first, second]);
+    const again = { autoRun: true, items: [item("paste-dddd", "brightway-lead")] };
+    expect(withJobBack(again, second!, before)).toBe(again);
   });
 });

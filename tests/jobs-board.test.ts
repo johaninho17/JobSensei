@@ -142,7 +142,7 @@ describe("The toast after a move (#586)", () => {
   it("is wired to every status move and every Undo of several jobs", () => {
     const app = readFileSync("src/renderer/App.tsx", "utf8"), home = readFileSync("src/renderer/JobsHome.tsx", "utf8");
     expect(app).toContain("withoutMovesOf(current, jobId)");
-    expect(app).toContain("showToast(movedLine({ ...job, tracker })");
+    expect(app).toContain("showToast(`${movedLine({ ...job, tracker })}");
     expect(app).toMatch(/if \(!undoApplies\(now, options\.undoOf\)\) return;/);
     expect(app).toContain("{ quiet: true, undoOf: tracker.status }");
     expect(home).toContain("onToast(bulkMovedLine(chosen, status)");

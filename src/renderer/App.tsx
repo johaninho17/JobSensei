@@ -8,7 +8,7 @@ import { isRecordingPath } from "../shared/recordings";
 import { activeInterviews } from "../shared/interview-progress";
 import { createPortal } from "react-dom";
 import { TRACKER_STATUSES, type JobQueue, type JobTrackerUpdate, type TrackerStatus, type RunStatus, type ApplicationStatus, type CandidateProfile, type ContextManifest, type FilePreview, type FileTreeNode, type InterviewOverview, type AutoArchiveDays, type JobFolderSummary, type RememberedApplication, type SearchResult, type Settings, type WorkspaceSummary } from "../shared/schemas";
-import { advanceQueue, afterQuotaHit, agyReadiness, newQueueItem, promptForItem, quotaHitOnRunning, joinQueue, queueItemFor, queuePlace, withoutJob } from "../shared/job-queue";
+import { advanceQueue, afterQuotaHit, agyReadiness, newQueueItem, promptForItem, quotaHitOnRunning, joinQueue, queueItemFor, queuePlace, withJobBack, withoutJob } from "../shared/job-queue";
 import { taskForAction } from "../shared/agy-models";
 import { jobsToCsv } from "../shared/jobs-csv";
 import { TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, isArchived, liveApplicationCount, readyToSend, STALE_DAYS, staleApplications, undoMove } from "../shared/tracker";
@@ -875,12 +875,18 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       setJobs((current) => current.map((job) => job.id === jobId ? { ...job, tracker } : job));
       if (now && tracker.status !== effectiveStatus(now)) setToasts((current) => withoutMovesOf(current, jobId));
       if (!job || !update.status) return;
+      // An application already sent needs no draft: the job leaves the line, and Undo puts it back (#678).
+      const line = queueRef.current;
+      const waiting = effectiveStatus(job) === "saved" && update.status !== "saved" ? queueItemFor(line, jobId) : null;
+      const left = waiting && waiting.status !== "running" ? waiting : null;
+      if (left) await saveQueue(withoutJob(line, jobId));
       const undo = async () => {
+        if (left && undoApplies(jobsRef.current.find((candidate) => candidate.id === jobId), tracker.status)) await saveQueue(withJobBack(queueRef.current, left, line));
         const current = jobsRef.current.find((candidate) => candidate.id === jobId)?.tracker ?? tracker;
         await updateTracker(jobId, undoMove(job, tracker, current), { quiet: true, undoOf: tracker.status });
       };
       if (!options.quiet && update.status !== effectiveStatus(job)) {
-        showToast(movedLine({ ...job, tracker }), () => void undo(), undefined, jobId);
+        showToast(`${movedLine({ ...job, tracker })}${left ? ". It no longer waits for Agy." : ""}`, () => void undo(), undefined, jobId);
       }
       return undo;
     } catch (caught) { setError(messageOf(caught, "Unable to save the job status.")); }
