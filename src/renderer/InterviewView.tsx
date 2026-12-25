@@ -1,40 +1,45 @@
-// One interview round of a job: one question at a time with the list beside it, prep, research, mock, debrief, live mode.
+// A job's Interview tab (U229): what they may ask at the left, the person's own points at the right, one question at a
+// time; prep, research, a mock and the debrief are the other views of the round. Live mode is LiveMode.tsx.
 // Content comes from the round's files (prep.md, question_bank.md, research) and profile/story_bank.md.
 import { useCloseWarning } from "./unsaved";
 import { jobCompany, jobLabel } from "../shared/job-company";
-import { callSheet, recruiterCall, resumeFile, type CallSheet } from "../shared/call-sheet";
+import { callSheet, recruiterCall, resumeFile } from "../shared/call-sheet";
 import { readLogistics } from "../shared/profile-fields";
 import { effectiveStatus, isArchived } from "../shared/tracker";
 import { localDay } from "../shared/dates";
-import { addableRounds, canAddToCalendar, interviewSteps, interviewsOpen, openingStep, roundAction, roundDay, stepWhen, type InterviewStep } from "../shared/interview-progress";
+import { addableRounds, canAddToCalendar, interviewSteps, interviewsOpen, openingStep, roundAction, roundDay, stepWhen, type InterviewStep, type RoundAction } from "../shared/interview-progress";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { FileTreeNode, InterviewLogistics, InterviewOverview, InterviewRound, JobFolderSummary } from "../shared/schemas";
-import { cardsFromBank, listItems, markdownSections, parseInterviewCards, splitIds, stepId, storyTitles, type CardKind, type InterviewCard, readableNotes } from "./interview-cards";
+import { cardsFromBank, listItems, markdownSections, parseInterviewCards, splitIds, stepId, storyTitles, type InterviewCard } from "./interview-cards";
 import { DebriefPanels, PrepPanels, ResearchPanels } from "./InterviewDocs";
 import type { DebriefAnalysis, InterviewDocData } from "../shared/interview-docs";
 import { markdownHtml } from "./markdown";
-import { Panel, PropertyList, ViewSwitch } from "./Templates";
+import { ViewSwitch } from "./Templates";
+import { TwoTexts } from "./TwoTexts";
+import { NextStep } from "./NextStep";
+import { MenuButton } from "./Menu";
+import { CallSheetView, CardFields, LiveMode } from "./LiveMode";
+import { SHORT_RECORDING_WORDS, wordCount } from "../shared/recordings";
 import { useUiState, writeSession } from "./ui-state";
 import { MockInterviewView } from "./MockInterviewView";
-import { openSettingsAt, toast } from "./app-shared";
+import { messageOf, plural, toast } from "./app-shared";
 import { singleKeysOn } from "./single-keys";
 import { cardScores, type MockReview } from "../shared/mock-review";
-import { RecordingStatus, useDebriefReviews, type DebriefReviewMap } from "./DebriefReview";
-import { Problem } from "./States";
+import { JobDebriefs, addJobRecordings, isOfRound } from "./Recordings";
+import type { DebriefReviewMap } from "./DebriefReview";
+import { EmptyLine, Loading, Problem } from "./States";
 
 /** A round's tabs (#268): research is the job's, shown once from the header; files sit in a small menu. */
 type RoundView = "prep" | "research" | "questions" | "mock" | "debrief";
 /** A job's round tab, kept for the session (#452). Another page opens a tab by writing it before it opens the round. */
 export function openRoundView(jobId: string, view: RoundView): void { writeSession(`job:${jobId}:round-view`, view); }
-/** Question rail groups, in the order the bank lists them. */
-const RAIL_GROUPS: Array<{ kind: CardKind; label: string }> = [
-  { kind: "question", label: "Questions" },
-  { kind: "gap", label: "Gaps" },
-  { kind: "followup", label: "Follow-ups" },
-  { kind: "ask", label: "Ask them" },
-];
-const LIVE_TARGET_SECONDS = 90;
+/** The two items of the list that are not one question. */
+const POINTS = "points";
+const ASK = "ask";
+const POINTS_TITLE = "Three things to get across";
+const ASK_TITLE = "What to ask them";
+type AskItem = { id: string; title: string; card: InterviewCard | null };
 
 async function readText(relativePath: string | null): Promise<string> {
   if (!relativePath) return "";
@@ -75,7 +80,7 @@ export function RoundLine({ steps, currentId, onSelect, next }: { steps: Intervi
 }
 
 /** Which interview comes next and when. Preparing it stays a choice of its own. The card or Escape closes it. */
-function NextRound({ jobId, rounds, onPrepare, onSaved, onClose }: { jobId: string; rounds: Array<{ id: string; label: string }>; onPrepare: (label: string | null) => void; onSaved: (overview: InterviewOverview | null, roundId: string) => void; onClose: () => void }) {
+function NextRound({ jobId, rounds, onPrepare, onSaved, onClose }: { jobId: string; rounds: Array<{ id: string; label: string }>; onPrepare?: (label: string | null) => void; onSaved: (overview: InterviewOverview | null, roundId: string) => void; onClose: () => void }) {
   const [round, setRound] = useState(rounds[0]?.id ?? "");
   const [day, setDay] = useState("");
   const [time, setTime] = useState("");
@@ -91,7 +96,7 @@ function NextRound({ jobId, rounds, onPrepare, onSaved, onClose }: { jobId: stri
       <label className="round-date-time">Time<input type="time" value={time} onChange={(event) => setTime(event.target.value)} /></label>
       <button className="btn-quiet" disabled={!day}>Save</button>
     </>}
-    <button type="button" className="btn-quiet" onClick={() => onPrepare(rounds.find((item) => item.id === round)?.label ?? null)}>Prepare with Agy</button>
+    {onPrepare && <button type="button" className="btn-quiet" onClick={() => onPrepare(rounds.find((item) => item.id === round)?.label ?? null)}>Write likely questions</button>}
     {problem && <Problem>{problem}</Problem>}
   </form>;
 }
@@ -160,6 +165,8 @@ export function InterviewView({ job, overview: loaded, loading, initialRoundId, 
   /** New versions wait because a file was edited by hand (#113); bumped reload rereads the files. */
   const [pendingDocs, setPendingDocs] = useState<string[]>([]);
   const [reload, setReload] = useState(0);
+  /** The mock that starts as soon as its view opens: a whole round, or one question of it. */
+  const [practice, setPractice] = useState<{ question: string | null } | null>(null);
   // Kept per job for the session; another page can open a round on a given tab (openRoundView).
   const [view, setView] = useUiState<RoundView>(`job:${job.id}:round-view`, "questions");
   /** The same files as data (#307), when their Markdown is the app's own; the page draws these first. */
@@ -169,7 +176,6 @@ export function InterviewView({ job, overview: loaded, loading, initialRoundId, 
   /** This round's mock reviews (#269): each card shows its latest mock score. */
   const [roundReviews, setRoundReviews] = useState<Array<Pick<MockReview, "reviewedAt" | "answers">>>([]);
   const [weakFirst, setWeakFirst] = useState(false);
-  const [practice, setPractice] = useState<string | null>(null);
   const [query, setQuery] = useUiState(`round:${job.id}:${round?.id ?? ""}:query`, "");
   /** The question on screen, kept per round for the session. */
   const [questionId, setQuestionId] = useUiState<string | null>(`round:${job.id}:${round?.id ?? ""}:question`, null);
@@ -188,7 +194,7 @@ export function InterviewView({ job, overview: loaded, loading, initialRoundId, 
     });
     return () => { cancelled = true; setCallData(null); };
   }, [liveOpen, job.id]);
-  const listRef = useRef<HTMLElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => { if (initialRoundId) setRoundId(initialRoundId); }, [initialRoundId]);
@@ -222,10 +228,9 @@ export function InterviewView({ job, overview: loaded, loading, initialRoundId, 
   useEffect(() => {
     if (!FEATURES.mockInterview || !round) return;
     // Mock reviews for this round, and reviews of this job's real debriefs for this round (U134): newest wins on a card.
-    const roundWords = ROUND_WORDS.find(([roundPattern]) => roundPattern.test(`${round.id} ${round.label}`))?.[1] ?? null;
     const load = () => void Promise.all([window.sensei.mock.list(), window.sensei.mock.reviews(), FEATURES.contentRefresh ? window.sensei.content.recordings() : Promise.resolve({ recordings: [] as Array<{ path: string; jobId: string | null }> }), FEATURES.contentRefresh ? window.sensei.content.debriefReviews() : Promise.resolve({} as DebriefReviewMap)]).then(([mocks, reviews, scan, debriefs]) => {
       const mockReviews = mocks.filter((mock) => mock.session.jobId === job.id && mock.session.roundId === round.id).flatMap((mock) => reviews[mock.file]?.review ? [reviews[mock.file]!.review!] : []);
-      const realReviews = scan.recordings.filter((recording) => recording.jobId === job.id && Boolean(roundWords?.test(recording.path.split("/").pop() ?? ""))).flatMap((recording) => debriefs[recording.path]?.review?.answers.length ? [debriefs[recording.path]!.review!] : []);
+      const realReviews = scan.recordings.filter((recording) => recording.jobId === job.id && isOfRound(recording.path, round)).flatMap((recording) => debriefs[recording.path]?.review?.answers.length ? [debriefs[recording.path]!.review!] : []);
       setRoundReviews([...mockReviews, ...realReviews]);
     }).catch(() => setRoundReviews([]));
     load();
@@ -247,7 +252,17 @@ export function InterviewView({ job, overview: loaded, loading, initialRoundId, 
     return weakFirst ? [...matching].sort((a, b) => (scores.get(a.id)?.score ?? 9) - (scores.get(b.id)?.score ?? 9)) : matching;
   }, [cards, query, weakFirst, scores]);
   const liveCards = visible.length ? visible : cards;
-  const card = visible.find((candidate) => candidate.id === questionId) ?? visible[0] ?? null;
+  // The list: the three points, the questions, and what to ask them as one item. A search leaves only what matches.
+  const asks = visible.filter((candidate) => candidate.kind === "ask");
+  const searching = query.trim() !== "";
+  const items: AskItem[] = [
+    ...(keyPoints.length && !searching && !weakFirst ? [{ id: POINTS, title: POINTS_TITLE, card: null }] : []),
+    ...visible.filter((candidate) => candidate.kind !== "ask").map((candidate) => ({ id: candidate.id, title: candidate.question, card: candidate })),
+    ...(asks.length ? [{ id: ASK, title: ASK_TITLE, card: null }] : []),
+  ];
+  const item = items.find((candidate) => candidate.id === questionId) ?? items[0] ?? null;
+  const picked = useMemo(() => item ? { side: "request" as const, id: item.id } : null, [item?.id]);
+  const card = item?.card ?? null;
 
   // A recruiter round with prep opens on the call sheet (#643); every other round on its first question.
   const hasSheet = Boolean(round && recruiterCall(round) && (files.prep || data.prep || round.artifactPaths.prep));
@@ -264,10 +279,9 @@ export function InterviewView({ job, overview: loaded, loading, initialRoundId, 
   /** Arrow keys (and j, k, Home, End) move through the list; the answer follows, and so does the focus. */
   function onListKeyDown(event: ReactKeyboardEvent<HTMLElement>) {
     const move = event.key === "ArrowDown" || (event.key === "j" && singleKeysOn()) ? 1 : event.key === "ArrowUp" || (event.key === "k" && singleKeysOn()) ? -1 : event.key === "Home" ? -Infinity : event.key === "End" ? Infinity : 0;
-    if (!move || !card) return;
+    if (!move || !item) return;
     event.preventDefault();
-    const next = stepId(visible.map((candidate) => candidate.id), card.id, move);
-    setQuestionId(next);
+    setQuestionId(stepId(items.map((candidate) => candidate.id), item.id, move));
     window.requestAnimationFrame(() => listRef.current?.querySelector<HTMLButtonElement>('[aria-current="true"]')?.focus());
   }
   useEffect(() => {
@@ -281,259 +295,160 @@ export function InterviewView({ job, overview: loaded, loading, initialRoundId, 
     return () => window.removeEventListener("keydown", shortcuts);
   }, [liveIndex, liveCards.length, view, firstLive]);
 
-  if (loading) return <p className="iv-empty">Reading interview rounds…</p>;
+  if (loading) return <Loading>Reading interview rounds…</Loading>;
   const jobRef = `(job: ${job.id})`;
   const named = jobLabel(job, " ");
-  if (!round) {
-    // The same rule as the progress strip's Interview step (U207): before an invite, preparing is offered, not urged.
-    const invited = ["interviewing", "offer"].includes(effectiveStatus(job)) || Boolean(job.tracker?.interviews?.length);
-    return <section className="iv-empty-state">
-      {/* One line and its actions (#223, #324); the mock form opens on demand. What preparing writes is in Docs. */}
-      {steps.length > 0 ? <p className="iv-empty">No prep for this job's interviews.</p> : <div className="empty-line"><span>{invited ? "No interview rounds yet." : "No interview rounds yet. Prepare once you're invited."}</span>
-        {onInsertPrompt && <button className={invited ? "btn-primary" : "btn-quiet"} onClick={() => onInsertPrompt(`Prepare ${named} recruiter interview ${jobRef}`.replace(/\s+/g, " "), "Prepare recruiter interview")}>Prepare recruiter round</button>}
-        {FEATURES.mockInterview && <button className="btn-quiet" aria-expanded={mockOpen} onClick={() => setMockOpen(!mockOpen)}>{mockOpen ? "Hide mock" : "Practice a mock"}</button>}
-      </div>}
-      {/* A mock works before any prep (#268): the interviewer writes its own questions for the stage you pick. */}
-      {FEATURES.mockInterview && mockOpen && <MockInterviewView jobs={[job]} fixed={{ jobId: job.id }} onToast={toast} onOpenFile={onOpenFile} />}
-      <JobDebriefs job={job} round={null} onOpenFile={onOpenFile} />
-    </section>;
-  }
+  const inHead = (step: ReactNode) => actionSlot ? createPortal(step, actionSlot) : step;
+  if (!round) return <NoRound job={job} steps={steps} onOpenFile={onOpenFile} onSaved={(next, id) => { keepOverview(next); selectRound(id); }}
+    onPrepare={onInsertPrompt ? (label) => onInsertPrompt(`Prepare ${named} ${label ?? "recruiter"} interview ${jobRef}`.replace(/\s+/g, " "), `Prepare ${label?.toLowerCase() ?? "recruiter"} interview`) : undefined} />;
   const meta = [round.interviewer, round.format].filter(Boolean).join(", ");
   const artifacts: Array<[string, string | null]> = [["Prep notes", round.artifactPaths.prep], ["Question bank", round.artifactPaths.questionBank], ["Company research", round.artifactPaths.research], ["Job description", `jobs/${job.id}/original_jd.md`], ["Challenge brief", round.artifactPaths.challengeBrief], ["Practice labs", round.artifactPaths.practiceLabs], ["Debrief", round.artifactPaths.debriefAnalysis]];
   const roundFiles = artifacts.filter((entry): entry is [string, string] => Boolean(entry[1]));
-  const checklist: Array<[string, boolean]> = [["Question bank written", Boolean(round.artifactPaths.questionBank)], ["Prep notes written", Boolean(round.artifactPaths.prep)], ["Company research", Boolean(round.artifactPaths.research)], ["Key points chosen", keyPoints.length > 0], ["Debrief after the call", Boolean(round.artifactPaths.debriefAnalysis) || round.status === "debriefed"]];
   const prompt = (text: string, label: string) => onInsertPrompt?.(text.replace(/\s+/g, " "), label);
-  const prepareRound = () => prompt(`Prepare ${named} ${round.label} interview ${jobRef}`, `Prepare ${round.label.toLowerCase()}`);
   const hasPrep = Boolean(files.prep || data.prep || round.artifactPaths.prep);
   const hasResearch = Boolean(files.research || data.research || data.researchProblems.length || round.artifactPaths.research);
-  // A tab shows only when there is something in it; one that is gone falls back to the questions, or to the prep of a
+  // A view shows only when there is something in it; one that is gone falls back to the questions, or to the prep of a
   // round that was prepared without questions, such as a technical challenge.
   const prepOnly = hasPrep && !filesLoading && !cards.length && !round.artifactPaths.questionBank;
   const shown: RoundView = prepOnly && view === "questions" ? "prep" : (view === "prep" && !hasPrep) || (view === "research" && !hasResearch) || (view === "mock" && !FEATURES.mockInterview) ? (prepOnly ? "prep" : "questions") : view;
   const planned = round.status === "planned" && !cards.length;
-  // One main button (#587). The page it opens has its own, so it steps aside there.
-  const main = roundAction(step!, FEATURES.mockInterview, today);
-  const liveTitle = "For a real call: your cue cards, one question at a time. Shortcut: L";
-  const live = (primary: boolean) => <button key="live" className={primary ? "btn-primary" : "btn-quiet"} disabled={!liveCards.length} title={liveTitle} onClick={() => setLiveIndex(firstLive)}>Start live mode</button>;
-  const mock = (primary: boolean) => FEATURES.mockInterview && shown !== "mock" && <button key="mock" className={primary ? "btn-primary" : "btn-quiet"} onClick={() => setView("mock")}>Mock interview</button>;
-  const buttons = <span className="round-actions" role="group" aria-label="This round">
-    {main === "live" ? liveCards.length ? <>{mock(false)}{live(true)}</> : mock(true)
-      : main === "prepare" ? <>{mock(false)}{onInsertPrompt && <button className="btn-primary" onClick={prepareRound}>Prepare with Agy</button>}</>
-      : main === "debrief" ? <>{cards.length > 0 && live(false)}{shown !== "debrief" && <button className="btn-primary" onClick={() => setView("debrief")}>Debrief</button>}</>
-      : <>{cards.length > 0 && live(false)}{main === "mock" && mock(true)}</>}
-  </span>;
-  const groups = weakFirst ? [{ label: "Weak first", items: visible }] : RAIL_GROUPS.map((group) => ({ label: group.label, items: visible.filter((candidate) => candidate.kind === group.kind) })).filter((group) => group.items.length > 0);
-  const place = card ? visible.indexOf(card) : -1;
+  const startMock = (question: string | null) => { setPractice({ question }); setView("mock"); };
+  // The one next step (#587). The view it opens has its own button, so it steps aside there.
+  const next = roundStep(step!, roundAction(step!, FEATURES.mockInterview, today), { today, cards: liveCards.length > 0, view: shown, canPrepare: Boolean(onInsertPrompt), mock: FEATURES.mockInterview });
+  const run = {
+    live: () => setLiveIndex(firstLive),
+    mock: () => startMock(null),
+    prepare: () => prompt(`Prepare ${named} ${round.label} interview ${jobRef}`, `Prepare ${round.label.toLowerCase()}`),
+    debrief: () => setView("debrief"),
+  };
+  const place = item ? items.indexOf(item) : -1;
+  // One list for the two texts: every item goes with the text of the same name.
+  const requests = items.map((entry) => ({ id: entry.id, text: entry.title, state: null, lines: [entry.id] }));
+  const pending = pendingDocs.map((key) => <div key={key} className="iv-pending" role="status">
+    <p><strong>Agy wrote a new version of the {PENDING_LABELS[key.split("/").pop() ?? ""] ?? key}.</strong> You had edited it by hand, so it wasn't replaced.</p>
+    <div className="line-choices"><button className="btn-quiet" onClick={() => void resolveDoc(key, "replace")}>Replace with the new version</button><button className="btn-link" onClick={() => void resolveDoc(key, "keep")}>Keep mine</button></div>
+  </div>);
 
   return <section className={`iv ${standalone ? "is-standalone" : ""}`}>
-    {actionSlot && createPortal(buttons, actionSlot)}
-    {(standalone || !actionSlot) && <div className="round-top">{standalone && <RoundLine steps={steps} currentId={round.id} onSelect={selectRound} />}{buttons}</div>}
+    {standalone && <RoundLine steps={steps} currentId={round.id} onSelect={selectRound} />}
+    {next && inHead(<NextStep sentence={next.sentence} action={{ label: next.label, onClick: run[next.act] }} />)}
     <div className="round-row">
       <ViewSwitch<RoundView> label="This round" value={shown} onChange={setView} views={[
-        ...(prepOnly ? [] : [{ id: "questions" as const, label: "Round questions", count: cards.length || null }]),
-        ...(hasPrep ? [{ id: "prep" as const, label: "Prep" }] : []),
+        ...(prepOnly ? [] : [{ id: "questions" as const, label: "Questions" }]),
+        ...(hasPrep ? [{ id: "prep" as const, label: "Prep notes" }] : []),
         ...(hasResearch ? [{ id: "research" as const, label: "Research" }] : []),
-        ...(FEATURES.mockInterview ? [{ id: "mock" as const, label: "Mock interview" }] : []),
-        { id: "debrief", label: "Debrief" },
+        ...(FEATURES.mockInterview ? [{ id: "mock" as const, label: "Practice" }] : []),
+        { id: "debrief", label: "Afterwards" },
       ]} />
       <div className="round-row-end">
-        {meta && <span className="round-meta">{meta}</span>}
+        {meta && <span className="muted">{meta}</span>}
         {step!.state !== "done" && !step!.over && <RoundDate key={round.id} jobId={job.id} step={step!} today={today} onSaved={keepOverview} />}
-        <details className="iv-files-menu"><summary className="btn-quiet" aria-label="More for this round">⋯</summary><div className="menu" role="menu" onClick={(event) => (event.currentTarget.parentElement as HTMLDetailsElement).removeAttribute("open")}>
-          {onInsertPrompt && !planned && <button role="menuitem" className="menu-item" onClick={() => prompt(`Refresh ${named} ${round.label} interview prep with current research ${jobRef}`, "Update research")}>Update research</button>}
-          {!standalone && !planned && <button role="menuitem" className="menu-item" onClick={() => void window.sensei.interviews.openWorkspaceWindow(job.id, round.id)}>Open in window</button>}
-          {roundFiles.map(([label, path]) => <button key={label} role="menuitem" className="menu-item" onClick={() => onOpenFile(path)}>{label}</button>)}
-        </div></details>
+        {cards.length > 0 && next?.act !== "live" && <button className="btn-quiet btn-small" title={`Your points for a real call, one question at a time${singleKeysOn() ? " (L)" : ""}`} onClick={run.live}>Start live mode</button>}
+        <MenuButton label="More for this round" buttonProps={{ className: "btn-quiet btn-small", "aria-label": "More for this round" }} choices={[
+          ...(onInsertPrompt && !planned ? [{ id: "research", label: "Update research", run: () => prompt(`Refresh ${named} ${round.label} interview prep with current research ${jobRef}`, "Update research") }] : []),
+          ...(!standalone && !planned ? [{ id: "window", label: "Open in window", run: () => void window.sensei.interviews.openWorkspaceWindow(job.id, round.id) }] : []),
+          ...roundFiles.map(([label, path]) => ({ id: path, label, run: () => onOpenFile(path) })),
+        ]}>⋯</MenuButton>
       </div>
     </div>
 
     <div className="round-body">
-      {shown === "prep" && <div className="iv-prep">
-        {keyPoints.length > 0 && <section className="panel">
-          <h3>3 things to get across</h3>
-          <ol className="iv-keystrip">{keyPoints.map((point) => { const { text, ids } = splitIds(point); return <li key={point} title={ids.join(", ") || undefined}>{text.replace(/[*_`]/g, "")}</li>; })}</ol>
-        </section>}
-        {reminders.length > 0 && <section className="panel"><h3>Before you start</h3><ul className="iv-reminders">{reminders.map((item) => <li key={item}>{item.replace(/[*_`]/g, "")}</li>)}</ul></section>}
-        {data.prep ? <PrepPanels prep={data.prep} /> : otherPrep.map((section) => <section key={section.title} className="panel"><h3>{section.title}</h3><div className="iv-markdown" dangerouslySetInnerHTML={{ __html: markdownHtml(section.body, [], { readable: true }) }} /></section>)}
-        <section className="panel"><h3>Ready for this round</h3><ul className="iv-checklist">{checklist.map(([label, done]) => <li key={label} className={done ? "is-done" : ""}><span aria-hidden="true">{done ? "✓" : "○"}</span>{label}<span className="sr-only">{done ? " (done)" : " (not yet)"}</span></li>)}</ul></section>
+      {shown === "prep" && <div className="paper iv-prep">
+        {keyPoints.length > 0 && <section><h2>{POINTS_TITLE}</h2><KeyPoints points={keyPoints} stories={files.stories} /></section>}
+        {reminders.length > 0 && <section><h2>Before you start</h2><ul className="ivd-list">{reminders.map((line) => <li key={line}>{line.replace(/[*_`]/g, "")}</li>)}</ul></section>}
+        {data.prep ? <PrepPanels prep={data.prep} /> : otherPrep.map((section) => <section key={section.title}><h2>{section.title}</h2><div className="iv-markdown" dangerouslySetInnerHTML={{ __html: markdownHtml(section.body, [], { readable: true }) }} /></section>)}
       </div>}
 
-      {shown === "research" && !data.research && data.researchProblems.length > 0 && <div className="iv-pending iv-check-failed" role="status" title={data.researchProblems.join("\n")}>
+      {shown === "research" && !data.research && data.researchProblems.length > 0 && <div className="iv-pending" role="status" title={data.researchProblems.join("\n")}>
         <p>The company research didn't pass its check, so it isn't shown.</p>
         <button className="btn-quiet" disabled={checking} onClick={() => void checkAgain()}>{checking ? "Checking…" : "Check again"}</button>
       </div>}
-      {shown === "research" && (data.research ? <ResearchPanels jobId={job.id} research={data.research} /> : files.research ? <section className="iv-research" aria-label="Company research">
-      {researchSections.length > 1 && <nav className="iv-research-index" aria-label="Research sections"><ol>{researchSections.map((section, index) => <li key={section.title}><a href={`#iv-research-${index}`} onClick={(event) => { event.preventDefault(); document.getElementById(`iv-research-${index}`)?.scrollIntoView({ block: "start" }); }}>{section.title}</a></li>)}</ol></nav>}
-      <div className="iv-research-body">{researchSections.map((section, index) => <section key={section.title} id={`iv-research-${index}`} className="panel"><h3>{section.title}</h3><div className="iv-markdown" dangerouslySetInnerHTML={{ __html: markdownHtml(section.body, [], { readable: true }) }} /></section>)}</div>
-      </section> : data.researchProblems.length ? null : <p className="iv-empty">No company research yet. Use Update research to ask Agy for it.</p>)}
+      {shown === "research" && (data.research ? <div className="paper"><WrittenFor job={job} /><ResearchPanels jobId={job.id} research={data.research} /></div>
+        : files.research ? <div className="paper iv-prep"><WrittenFor job={job} />{researchSections.map((section) => <section key={section.title}><h2>{section.title}</h2><div className="iv-markdown" dangerouslySetInnerHTML={{ __html: markdownHtml(section.body, [], { readable: true }) }} /></section>)}</div>
+        : null)}
 
-      {pendingDocs.map((key) => <div key={key} className="iv-pending" role="status">
-        <p><strong>Agy wrote a new version of the {PENDING_LABELS[key.split("/").pop() ?? ""] ?? key}.</strong> You had edited it by hand, so it wasn't replaced.</p>
-        <div className="iv-pending-actions"><button className="btn-primary" onClick={() => void resolveDoc(key, "replace")}>Replace with the new version</button><button className="btn-link" onClick={() => void resolveDoc(key, "keep")}>Keep mine</button></div>
-      </div>)}
-      {shown === "questions" && (filesLoading ? <p className="iv-empty">Reading the question bank…</p>
-        : planned ? <p className="iv-empty">{step!.over ? "This round was not prepared." : onInsertPrompt ? "Not prepared yet. Agy writes the questions, your talking points and what to land on." : "Not prepared yet."}</p>
-        : !cards.length ? <div className="iv-empty-state"><h3>No question bank for this round</h3><p>{round.artifactPaths.questionBank ? "The question bank has no question headings this view can read." : "Ask Agy to prepare this round to get questions, talking points, and what to land on."}</p>{round.artifactPaths.questionBank && <button className="btn-quiet" onClick={() => onOpenFile(round.artifactPaths.questionBank!)}>Open question bank</button>}</div>
-        : <div className="qa">
-          <div className="qa-side panel">
-            <div className="qa-tools">
-              <label className="iv-search"><span className="sr-only">Search this round</span><input ref={searchRef} type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search this round  /" /></label>
-              {[...scores.values()].some(Boolean) && <button className="btn-link" aria-pressed={weakFirst} onClick={() => setWeakFirst(!weakFirst)}>{weakFirst ? "Bank order" : "Weak first"}</button>}
-            </div>
-            <nav className="qa-list" aria-label="Questions" ref={listRef} onKeyDown={onListKeyDown}>
-              {groups.map((group) => <div key={group.label}><p>{group.label}</p>
-                {group.items.map((item) => <button key={item.id} aria-current={item.id === card?.id ? "true" : undefined} tabIndex={item.id === card?.id ? 0 : -1} onClick={() => setQuestionId(item.id)}><span>{item.question}</span><MockScore score={scores.get(item.id)?.score ?? null} /></button>)}
-              </div>)}
-            </nav>
+      {pending}
+      {shown === "questions" && (filesLoading ? <Loading>Reading the questions…</Loading>
+        : planned ? <EmptyLine>{step!.over ? "This round was not prepared." : "No questions written yet."}</EmptyLine>
+        : !cards.length ? <EmptyLine action={round.artifactPaths.questionBank ? <button className="btn-quiet" onClick={() => onOpenFile(round.artifactPaths.questionBank!)}>Open the file</button> : undefined}>{round.artifactPaths.questionBank ? "The questions of this round can't be read here." : "No questions written yet."}</EmptyLine>
+        : <TwoTexts listTitle="What they may ask" picked={picked} requests={requests} list={<div ref={listRef} onKeyDown={onListKeyDown}>
+          <WrittenFor job={job} />
+          <div className="iv-tools">
+            <input ref={searchRef} type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search" aria-label="Search the questions" />
+            {[...scores.values()].some(Boolean) && <button className="btn-link" aria-pressed={weakFirst} onClick={() => setWeakFirst(!weakFirst)}>{weakFirst ? "In the usual order" : "Weakest first"}</button>}
           </div>
-          {card ? <article className="qa-answer panel">
-            <div className="qa-step">
-              <button className="btn-quiet" aria-label="Previous question" disabled={place === 0} onClick={() => setQuestionId(visible[place - 1]!.id)}>‹</button>
-              <span className="tabular">{place + 1} of {visible.length}</span>
-              <button className="btn-quiet" aria-label="Next question" disabled={place === visible.length - 1} onClick={() => setQuestionId(visible[place + 1]!.id)}>›</button>
-            </div>
-            <div aria-live="polite">
-              {card.kind !== "question" && <p className="qa-kind">{KIND_LABEL[card.kind]}</p>}
-              <h2>{card.question} <MockScore score={scores.get(card.id)?.score ?? null} /></h2>
-              <CardFields card={card} stories={files.stories} />
-            </div>
-            <div className="qa-actions"><button className="btn-link" onClick={() => setLiveIndex(liveCards.indexOf(card))}>Open in live mode</button>{FEATURES.mockInterview && card.kind !== "ask" && <button className="btn-link" onClick={() => { setPractice(card.question); setView("mock"); }}>Practice this one (mock)</button>}</div>
-          </article> : <p className="iv-empty">Nothing matches “{query}”.</p>}
-        </div>)}
+          <ul className="request-list" aria-label="Questions">{items.map((entry) => <li key={entry.id} data-request={entry.id} className={entry.id === item?.id ? "is-on" : undefined}>
+            <button type="button" aria-current={entry.id === item?.id ? "true" : undefined} tabIndex={entry.id === item?.id ? 0 : -1} onClick={() => setQuestionId(entry.id)}>{entry.title}{entry.card?.kind === "gap" && <small>A gap they may ask about</small>}</button>
+          </li>)}</ul>
+        </div>}>
+          {item ? <article className="paper iv-answer" data-line={item.id} aria-live="polite">
+            <h2>{item.title}</h2>
+            {item.id === POINTS ? <KeyPoints points={keyPoints} stories={files.stories} />
+              : item.id === ASK ? <ul className="answer-say">{asks.map((entry) => <li key={entry.id}>{entry.question}</li>)}</ul>
+              : card && <CardFields card={card} stories={files.stories} nextTime={scores.get(card.id)?.nextTime ?? null} />}
+            <footer className="iv-step">
+              <button className="btn-quiet btn-small" disabled={place === 0} onClick={() => setQuestionId(items[place - 1]!.id)}>Previous</button>
+              <button className="btn-quiet btn-small" disabled={place === items.length - 1} onClick={() => setQuestionId(items[place + 1]!.id)}>Next</button>
+              {card && <button className="btn-link" onClick={() => setLiveIndex(liveCards.indexOf(card))}>Open in live mode</button>}
+              {card && FEATURES.mockInterview && <button className="btn-link" onClick={() => startMock(card.question)}>Practice this one</button>}
+            </footer>
+          </article> : <EmptyLine>Nothing matches “{query}”.</EmptyLine>}
+        </TwoTexts>)}
 
       {shown === "mock" && FEATURES.mockInterview && <MockInterviewView key={round.id} jobs={[job]} fixed={{ jobId: job.id }} defaultRoundId={round.id} practice={practice} onPracticeStarted={() => setPractice(null)} onToast={toast} onOpenFile={onOpenFile} />}
       {shown === "debrief" && <RoundDebrief job={job} round={round} debrief={data.debrief} onOpenFile={onOpenFile} />}
     </div>
 
     {liveIndex !== null && (liveIndex < 0 ? hasSheet : liveCards[liveIndex]) && <LiveMode cards={liveCards} index={liveIndex} stories={files.stories} reminder={reminders[0] ?? null} title={`${jobCompany(job)}: ${round.label}`} onIndex={setLiveIndex} onClose={() => setLiveIndex(null)}
-      sheet={hasSheet ? <CallSheetView sheet={callSheet({ job, logistics: callData?.logistics ?? null, points: keyPoints.map((point) => { const { text, ids } = splitIds(point); return { text: text.replace(/[*_`]/g, ""), ids }; }), stories: files.stories, questions: cards.filter((item) => item.kind === "ask").map((item) => item.question) })}
-        // The interview window has no Settings page, so it offers no way there.
-        onAdd={standalone ? undefined : () => { setLiveIndex(null); openSettingsAt("interview"); }}
+      sheet={hasSheet ? <CallSheetView sheet={callSheet({ job, logistics: callData?.logistics ?? null, points: keyPoints.map((point) => { const { text, ids } = splitIds(point); return { text: text.replace(/[*_`]/g, ""), ids }; }), stories: files.stories, questions: cards.filter((entry) => entry.kind === "ask").map((entry) => entry.question) })}
+        logistics={callData?.logistics ?? null} onSaved={(logistics) => setCallData((current) => current && { ...current, logistics })}
         onOpenResume={callData?.resume ? () => { setLiveIndex(null); onOpenFile(callData.resume!); } : undefined} /> : null} />}
   </section>;
 }
 
-const KIND_LABEL: Record<CardKind, string> = { question: "Question", gap: "Gap", followup: "Follow-up", ask: "Ask them" };
-
-/** Proof or closest experience in plain words; the story title and IDs go in the tooltip. */
-function ProofText({ value, stories }: { value: string; stories: Record<string, string> }) {
-  const { text, ids } = splitIds(value);
-  const titles = ids.map((id) => stories[id] ? `${id} · ${stories[id]}` : id);
-  const shown = text || ids.map((id) => stories[id]).filter(Boolean).join(", ") || value;
-  return <span title={titles.join("\n") || undefined}>{shown}</span>;
+/** Questions, prep and research belong to one job (lead-changes 12h); this says which. */
+function WrittenFor({ job }: { job: JobFolderSummary }) {
+  return <p className="muted written-for">Written for {[jobCompany(job), job.title].filter(Boolean).join(", ")}</p>;
 }
 
-/**
- * An answer in the order it is needed: what to say and what to land on, large, then the details. A gap has no points
- * to say, so its closest experience and ramp plan take that place.
- */
-export function CardFields({ card, stories, live = false }: { card: InterviewCard; stories: Record<string, string>; live?: boolean }) {
-  const [followQuestion, followCue] = (card.followUp ?? "").split(/\s*→\s*/);
-  const main = Boolean(card.cues.length || card.approach.length || card.closest || card.ramp || card.landOn);
-  // Live mode leaves out the notes and why they ask, unless that is all the card has: older cards keep their answer there.
-  const bare = !(main || card.example || card.followUp || card.careful || card.gap);
-  const notes = card.notes ? readableNotes(card.notes) : "";
-  const showNotes = Boolean(notes && (!live || bare));
-  const showWhy = Boolean(card.why && (!live || (bare && !notes)));
-  const details = Boolean(card.example || card.followUp || card.careful || card.gap || showWhy || showNotes);
-  return <div className="answer">
-    {main && <div className="answer-main">
-    {card.cues.length > 0 && <ul className="answer-say" aria-label="Say">{card.cues.map((cue) => <li key={cue}>{cue}</li>)}</ul>}
-    {card.approach.length > 0 && <ol className="answer-say" aria-label="Your approach">{card.approach.map((step) => <li key={step}>{step}</li>)}</ol>}
-    {(card.closest || card.ramp) && <ul className="answer-say" aria-label="Say">{card.closest && <li><ProofText value={card.closest} stories={stories} /></li>}{card.ramp && <li>{card.ramp}</li>}</ul>}
-    {card.landOn && <p className="answer-land"><span className="sr-only">Land on: </span>{card.landOn}</p>}
+/** The points to get across, large; under each the story that backs it, by its title. */
+function KeyPoints({ points, stories }: { points: string[]; stories: Record<string, string> }) {
+  return <ol className="answer-say">{points.map((point) => { const { text, ids } = splitIds(point); const titles = ids.map((id) => stories[id]).filter(Boolean); return <li key={point}>{text.replace(/[*_`]/g, "")}{titles.length > 0 && <small>{titles.join(", ")}</small>}</li>; })}</ol>;
+}
+
+/** The next step of a round in words: only facts the app has, its day and whether it is prepared. Null when its view is open. */
+export function roundStep(step: InterviewStep, action: RoundAction, has: { today: string; cards: boolean; view: RoundView; canPrepare: boolean; mock: boolean }): { sentence: string; label: string; act: "live" | "mock" | "prepare" | "debrief" } | null {
+  // "Recruiter screen" says what it is; "Hiring manager" and "Panel" need the word.
+  const label = step.label.toLowerCase();
+  const name = /interview|screen|evaluation|call|onsite/.test(label) ? label : `${label} interview`;
+  // "Fri Jan 8, in 14 days": only a real day is said; prep without a date says nothing about when.
+  const day = roundDay(step.date);
+  const when = day ? stepWhen(step, has.today) : null;
+  if (action === "live" && has.cards) return { sentence: day === has.today ? `The ${name} is today` : `The ${name} is prepared`, label: "Start live mode", act: "live" };
+  if ((action === "mock" || action === "live") && has.mock) return has.view === "mock" ? null : { sentence: when ? `Practice the ${name}: ${when}` : `Practice the ${name}`, label: "Practice out loud", act: "mock" };
+  if (action === "prepare" && has.canPrepare) return { sentence: when ? `The ${name} is not prepared: ${when}` : `The ${name} is not prepared`, label: "Write likely questions", act: "prepare" };
+  if (action === "debrief" && has.view !== "debrief") return { sentence: `No notes from the ${name} yet`, label: "Add your notes", act: "debrief" };
+  return null;
+}
+
+/** A job with no round yet: a date, likely questions, or a mock, whichever the person wants first; none of them is needed for the others. */
+function NoRound({ job, steps, onPrepare, onSaved, onOpenFile }: { job: JobFolderSummary; steps: InterviewStep[]; onPrepare?: (label: string | null) => void; onSaved: (overview: InterviewOverview | null, roundId: string) => void; onOpenFile: (path: string) => void }) {
+  const [open, setOpen] = useState<"date" | "mock" | null>(null);
+  const [mock, setMock] = useState<{ question: null } | null>(null);
+  // Before an invite, preparing is offered, not urged (U207).
+  const invited = ["interviewing", "offer"].includes(effectiveStatus(job)) || Boolean(job.tracker?.interviews?.length);
+  return <section className="iv">
+    {steps.length > 0 ? <EmptyLine>No prep for this job's interviews.</EmptyLine> : <div className="empty-line"><span>{invited ? "No likely questions yet." : "No interview yet."}</span>
+      {onPrepare && <button className={invited ? "btn-primary" : "btn-quiet"} onClick={() => onPrepare(null)}>Write likely questions</button>}
+      <button className="btn-quiet" aria-expanded={open === "date"} onClick={() => setOpen(open === "date" ? null : "date")}>Add a date</button>
+      {FEATURES.mockInterview && <button className="btn-quiet" onClick={() => { setMock({ question: null }); setOpen("mock"); }}>Practice out loud</button>}
+      {invited && FEATURES.contentRefresh && <button className="btn-quiet" onClick={() => void addJobRecordings(job.id).catch((caught) => toast(messageOf(caught, "Couldn't add those files.")))}>Add a recording</button>}
     </div>}
-    {details && <dl className="answer-details">
-      {card.gap && <><dt>Requirement</dt><dd>{card.gap}</dd></>}
-      {card.example && <><dt>Proof</dt><dd><ProofText value={card.example} stories={stories} /></dd></>}
-      {card.followUp && <><dt>They may ask</dt><dd>{followQuestion}{followCue && <strong> → {followCue}</strong>}</dd></>}
-      {card.careful && <><dt>Careful</dt><dd className="is-careful">{card.careful}</dd></>}
-      {showWhy && <><dt>Why they ask</dt><dd>{card.why}</dd></>}
-      {showNotes && <><dt>Notes</dt><dd className="iv-markdown" dangerouslySetInnerHTML={{ __html: markdownHtml(notes, [], { readable: true }) }} /></>}
-    </dl>}
-  </div>;
-}
-
-function MockScore({ score }: { score: number | null }) {
-  return score === null ? null : <span className={`mock-score ${score >= 4 ? "is-good" : score >= 3 ? "is-mid" : "is-low"}`} title="Your latest score for this question, from a mock or a reviewed real interview">{score.toFixed(1)}</span>;
-}
-
-const listWords = (items: string[]) => new Intl.ListFormat("en", { type: "disjunction" }).format(items);
-
-/** What to have in front of you when a recruiter calls (#643): one screen, no timer, no script. */
-function CallSheetView({ sheet, onAdd, onOpenResume }: { sheet: CallSheet; onAdd?: () => void; onOpenResume?: () => void }) {
-  const [heading, ...facts] = [sheet.role, sheet.company, sheet.place, sheet.postedPay && `Posted pay ${sheet.postedPay}`].filter((fact): fact is string => Boolean(fact));
-  return <div className="call-sheet">
-    <header className="call-head">
-      <div><h2>{heading}</h2><p>{facts.join(" · ")}</p></div>
-      {onOpenResume && <button className="btn-quiet" onClick={onOpenResume}>Open resume</button>}
-    </header>
-    {(sheet.answers.length > 0 || (onAdd && sheet.missing.length > 0)) && <Panel title="If they ask">
-      {sheet.answers.length > 0 && <PropertyList rows={sheet.answers} />}
-      {onAdd && sheet.missing.length > 0 && <div className="call-missing"><span className="muted">No answer saved for {listWords(sheet.missing.map((label) => label.toLowerCase()))}.</span> <button className="btn-quiet btn-small" onClick={onAdd}>Add answers</button></div>}
-    </Panel>}
-    {sheet.points.length > 0 && <Panel title="Get across"><ol>{sheet.points.map((point) => <li key={point.text}>{point.text}{point.stories.length > 0 && <span className="muted"> · {point.stories.join(", ")}</span>}</li>)}</ol></Panel>}
-    {sheet.questions.length > 0 && <Panel title="Ask"><ul>{sheet.questions.map((question) => <li key={question}>{question}</li>)}</ul></Panel>}
-  </div>;
-}
-
-function LiveMode({ cards, index, stories, reminder, title, sheet, onIndex, onClose }: { cards: InterviewCard[]; index: number; stories: Record<string, string>; reminder: string | null; title: string; /** The screen before question 1, at index -1. */ sheet: ReactNode; onIndex: (index: number) => void; onClose: () => void }) {
-  const [seconds, setSeconds] = useState(0);
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const cardRef = useRef<HTMLDivElement>(null);
-  const card = cards[index];
-  const first = sheet ? -1 : 0;
-  useEffect(() => {
-    setSeconds(0);
-    // A button on the screen just left takes the focus with it; the keys must keep working.
-    if (!dialogRef.current?.contains(document.activeElement)) dialogRef.current?.focus();
-  }, [index]);
-  useEffect(() => { const timer = window.setInterval(() => setSeconds((value) => value + 1), 1000); return () => window.clearInterval(timer); }, []);
-  useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
-    dialogRef.current?.focus();
-    return () => opener?.focus?.();
-  }, []);
-  /** Down, Space and Up read through a long card first; they change the card once its end or top is reached. */
-  function scrollKey(event: ReactKeyboardEvent<HTMLDivElement>): boolean {
-    const page = cardRef.current;
-    const by = event.key === "ArrowDown" ? 1 : event.key === " " ? 6 : event.key === "ArrowUp" ? -1 : 0;
-    if (!page || !by || (by > 0 ? page.scrollTop + page.clientHeight >= page.scrollHeight - 2 : page.scrollTop <= 0)) return false;
-    page.scrollTop += by * page.clientHeight / 7;
-    return true;
-  }
-  function onKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
-    if (event.key === "Escape") { event.preventDefault(); onClose(); }
-    else if (event.key === " " && !card && event.target instanceof HTMLButtonElement) return;
-    else if (scrollKey(event)) event.preventDefault();
-    else if (event.key === "ArrowRight" || event.key === "ArrowDown" || event.key === " ") { event.preventDefault(); onIndex(Math.min(cards.length - 1, index + 1)); }
-    else if (event.key === "ArrowLeft" || event.key === "ArrowUp") { event.preventDefault(); onIndex(Math.max(first, index - 1)); }
-    else if (event.key.toLowerCase() === "r" && singleKeysOn()) setSeconds(0);
-  }
-  const over = seconds >= LIVE_TARGET_SECONDS;
-  return <div className="live" role="dialog" aria-modal="true" aria-label={`Live mode, ${title}`} tabIndex={-1} ref={dialogRef} onKeyDown={onKeyDown}>
-    <header className="live-head">
-      <span>{title}</span>
-      {card && <>
-        <span className="live-count">{index + 1} of {cards.length}</span>
-        <button type="button" className={`live-timer ${over ? "is-over" : ""}`} aria-live="off" aria-label="Start the timer again" title={`Aim for under ${LIVE_TARGET_SECONDS} seconds. Click to start again.`} onClick={() => setSeconds(0)}>{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</button>
-      </>}
-      <button className="btn-quiet" onClick={onClose}>Exit</button>
-    </header>
-    {/* Keyed by card, so each one opens at its top. */}
-    <div className="live-card" key={index} ref={cardRef}>
-      {card ? <>
-        {card.kind !== "question" && <p className="qa-kind">{KIND_LABEL[card.kind]}</p>}
-        <h2>{card.question}</h2>
-        <CardFields card={card} stories={stories} live />
-      </> : sheet}
-    </div>
-    <footer className="live-foot">
-      <button className="btn-quiet" disabled={index === first} onClick={() => onIndex(index - 1)}>Previous</button>
-      {reminder && <p className="live-reminder">{reminder}</p>}
-      <button className="btn-primary" disabled={index === cards.length - 1} onClick={() => onIndex(index + 1)}>Next</button>
-    </footer>
-  </div>;
+    {open === "date" && <NextRound jobId={job.id} rounds={addableRounds(steps)} onSaved={onSaved} onClose={() => setOpen(null)} />}
+    {/* A mock works before any prep (#268): the interviewer writes its own questions for the stage you pick. */}
+    {open === "mock" && <MockInterviewView jobs={[job]} fixed={{ jobId: job.id }} practice={mock} onPracticeStarted={() => setMock(null)} onToast={toast} onOpenFile={onOpenFile} />}
+    <JobDebriefs job={job} round={null} onOpenFile={onOpenFile} />
+  </section>;
 }
 
 /** After the real interview (#268): notes or a recording for this round, saved as a recording named for it. */
@@ -541,56 +456,27 @@ function RoundDebrief({ job, round, debrief, onOpenFile }: { job: JobFolderSumma
   const [text, setText] = useUiState(`round:${job.id}:${round.id}:debrief-text`, "");
   useCloseWarning(Boolean(text.trim()));
   const [problem, setProblem] = useState("");
+  const words = wordCount(text);
+  const short = words < SHORT_RECORDING_WORDS;
   async function addNotes() {
     setProblem("");
-    try { await window.sensei.content.importRecordingText(text, "interview", job.id, round.id); setText(""); toast("Debrief saved. The app reads it next and files what it adds."); }
+    try { await window.sensei.content.importRecordingText(text, "interview", job.id, round.id); toast(short ? "Notes saved." : "Notes saved. Agy reads them next."); setText(""); }
     catch (reason) { setProblem(errorText(reason)); }
   }
   async function addFiles() {
     setProblem("");
-    try { const result = await window.sensei.content.addRecordings("interview", job.id); if (result.added.length) toast(`Added ${result.added.length} file${result.added.length === 1 ? "" : "s"}.`); }
+    try { await addJobRecordings(job.id); }
     catch (reason) { setProblem(errorText(reason)); }
   }
   return <section className="iv-debrief" aria-label="Debrief this round">
-    {debrief ? <DebriefPanels jobId={job.id} roundId={round.id} debrief={debrief} /> : ["completed", "debriefed"].includes(round.status) && <p className="muted">{round.status === "debriefed" ? "This round is debriefed." : "This round is done."}</p>}
+    {debrief && <DebriefPanels jobId={job.id} roundId={round.id} debrief={debrief} />}
     <textarea className="debrief-paste" rows={6} value={text} onChange={(event) => setText(event.target.value)} placeholder={`Notes or a transcript from the ${round.label.toLowerCase()}`} aria-label="Debrief notes" />
-    <div className="context-add-actions">
-      <button className="btn-primary" disabled={!text.trim()} onClick={() => void addNotes()}>Save debrief</button>
+    <div className="line-choices">
+      <button className="btn-primary" disabled={!text.trim()} onClick={() => void addNotes()}>Save notes</button>
       <button className="btn-quiet" onClick={() => void addFiles()}>Add a recording</button>
+      {text.trim() !== "" && short && <span className="muted">{plural(words, "word")}: kept for you. Agy reads notes of {SHORT_RECORDING_WORDS} words or more.</span>}
     </div>
     {problem && <Problem>{problem}</Problem>}
     <JobDebriefs job={job} round={round} onOpenFile={onOpenFile} />
-  </section>;
-}
-
-/** Words in a debrief's file name that say which round it was. */
-const ROUND_WORDS: Array<[RegExp, RegExp]> = [
-  [/recruit|screen/i, /recruit|screen|phone/i],
-  [/hiring|manager/i, /hiring|manager|\bhm\b/i],
-  [/practical|technical|challenge|case/i, /practical|technical|tech|challenge|case|assessment/i],
-  [/final|panel|onsite/i, /final|panel|onsite|on-site/i],
-];
-
-/**
- * This job's debriefs (#282): recordings the scan links to the job by file name, this round's first, each opening in
- * the app's viewer. Practice mocks are listed on the Mock tab, not here.
- */
-export function JobDebriefs({ job, round, onOpenFile }: { job: JobFolderSummary; round: InterviewRound | null; onOpenFile: (path: string) => void }) {
-  const [paths, setPaths] = useState<string[] | null>(null);
-  const reviews = useDebriefReviews();
-  useEffect(() => {
-    let cancelled = false;
-    void window.sensei.content.recordings().then(({ recordings }) => {
-      if (!cancelled) setPaths(recordings.filter((recording) => recording.jobId === job.id && !/(^|\/)(mocks?\/|mock-)/.test(recording.path)).map((recording) => recording.path));
-    }).catch(() => { if (!cancelled) setPaths([]); });
-    return () => { cancelled = true; };
-  }, [job.id]);
-  if (!paths?.length) return null;
-  const roundWords = round ? ROUND_WORDS.find(([roundPattern]) => roundPattern.test(`${round.id} ${round.label}`))?.[1] ?? null : null;
-  const thisRound = (path: string) => Boolean(roundWords?.test(path.split("/").pop() ?? ""));
-  const sorted = [...paths].sort((a, b) => Number(thisRound(b)) - Number(thisRound(a)) || b.localeCompare(a));
-  return <section className="panel job-debriefs" aria-labelledby={`debriefs-${job.id}`}>
-    <h3 id={`debriefs-${job.id}`}>Debriefs for this job</h3>
-    <ul>{sorted.map((path) => <li key={path}><span className="job-debrief-name"><button className="btn-link" onClick={() => onOpenFile(path)}>{path.split("/").pop()}</button>{thisRound(path) && <span className="doc-state">This round</span>}</span><RecordingStatus path={path} entry={reviews[path]} /></li>)}</ul>
   </section>;
 }

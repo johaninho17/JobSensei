@@ -147,11 +147,11 @@ export function GetBetterView({ onTryMock, onAddRecording }: { onTryMock?: () =>
   </div>;
 }
 
-/** What a recording or mock changed, in one line, with Undo while nothing since changed the same files. */
-export function UpdateLine({ update, onUndo }: { update: { summary: string; undone: boolean }; onUndo: () => Promise<unknown> }) {
+/** Takes back what a recording or mock changed in the person's facts, stories and advice, while nothing since changed the same files (U204). */
+export function UndoUpdate({ update, onUndo }: { update: { undone: boolean }; onUndo: () => Promise<unknown> }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
-  if (update.undone) return <p className="muted update-line">Undone</p>;
+  if (update.undone) return <span className="muted">What it added was taken out.</span>;
   const undo = () => { setBusy(true); setProblem(""); void onUndo().catch((error: unknown) => setProblem(error instanceof Error ? error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") : "Couldn't undo it.")).finally(() => setBusy(false)); };
-  return <p className="update-line"><span className="doc-state">✓ {update.summary}</span> <button className="btn-link" disabled={busy} onClick={undo}>Undo</button>{problem && <span className="inline-error"> {problem}</span>}</p>;
+  return <><button className="btn-quiet btn-small" disabled={busy} onClick={undo}>Take out what it added</button>{problem && <Problem>{problem}</Problem>}</>;
 }

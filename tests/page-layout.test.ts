@@ -103,7 +103,7 @@ describe("One page header (U82, #165)", () => {
     const { readdir } = await import("node:fs/promises");
     const files = (await readdir("src/renderer")).filter((file) => file.endsWith(".tsx"));
     for (const file of files) expect(await readFile(`src/renderer/${file}`, "utf8"), file).not.toContain('className="page-head');
-    for (const file of ["JobsHome", "JobSearchView", "InterviewsHome", "SetupAndContext", "AgyView", "DocsView", "OverviewView", "MockInterviewView", "Pipeline", "Postings", "Reports", "Candidates", "CandidateProfile"]) expect(await readFile(`src/renderer/${file}.tsx`, "utf8"), file).toContain("<AppPage");
+    for (const file of ["JobsHome", "JobSearchView", "InterviewsHome", "SetupAndContext", "AgyView", "DocsView", "OverviewView", "Pipeline", "Postings", "Reports", "Candidates", "CandidateProfile"]) expect(await readFile(`src/renderer/${file}.tsx`, "utf8"), file).toContain("<AppPage");
     expect(await readFile("src/renderer/layout.css", "utf8")).not.toContain(".page-head p {");
   });
 
@@ -417,13 +417,13 @@ describe("the stale notice names what changed (U207)", () => {
 
 describe("pages keep one edge and one column line (#563)", () => {
   const read = () => readFile("src/renderer/layout.css", "utf8");
-  it("gives every tab of an interview round the full width and the same panels", async () => {
-    const css = await read();
+  it("gives every view of an interview round the full width and the same sheet", async () => {
+    const css = await readFile("src/renderer/record.css", "utf8");
     expect(css).not.toMatch(/\.iv-prep \{[^}]*max-width/);
     expect(css).not.toMatch(/\.iv-debrief \{[^}]*max-width/);
     const view = await readFile("src/renderer/InterviewView.tsx", "utf8");
-    expect(view).toContain('<div className="qa-side panel">');
-    expect(view).toContain('<article className="qa-answer panel">');
+    expect(view).toContain("<TwoTexts listTitle=\"What they may ask\"");
+    expect(view).toContain('<article className="paper iv-answer"');
   });
   it("sets the width of the columns after the names, so a score in one row never moves them", async () => {
     expect((await read()).match(/^\.process-main \{[^}]*\}/m)?.[0]).toMatch(/minmax\(160px, 1\.4fr\) minmax\(140px, 1fr\) 104px 84px;/);

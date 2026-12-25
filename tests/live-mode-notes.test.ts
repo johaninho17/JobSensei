@@ -2,7 +2,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { CardFields } from "../src/renderer/InterviewView";
+import { CardFields } from "../src/renderer/LiveMode";
 import { parseInterviewCards, readableNotes } from "../src/renderer/interview-cards";
 
 // The real one cleans the HTML in a browser window, which this test has none of.

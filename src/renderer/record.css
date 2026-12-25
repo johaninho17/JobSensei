@@ -1,1 +1,162 @@
 /* Interviews and About you (U229). Values come from tokens.css; shared parts are styled in parts.css, never here. */
+
+/* A white sheet: the person's own words, large enough to read during a call. */
+.paper { display: grid; align-content: start; gap: var(--space-5); min-width: 0; padding: var(--space-5) var(--space-6); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); overflow-wrap: anywhere; }
+.paper h2 { margin: 0 0 var(--space-2); font-size: var(--fs-18); }
+.paper > :is(section, .ivd) { min-width: 0; }
+.paper p { margin: 0; }
+
+/* The job's Interview tab. */
+.iv { display: grid; gap: var(--space-4); }
+.iv > .next { justify-self: start; }
+.iv.is-standalone { container: app-page / inline-size; padding: var(--space-4) var(--space-5); }
+.iv-tools { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-2); }
+.iv-tools input { flex: 1; min-width: 0; min-height: 32px; }
+.written-for { margin: 0 0 var(--space-3); font-size: var(--fs-13); }
+.iv-answer > h2 { font-size: var(--fs-22); text-wrap: balance; }
+.iv-step { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.iv-markdown :is(p, ul) { margin: 0 0 var(--space-2); }
+.iv-markdown li { margin: var(--space-1) 0; line-height: 1.5; }
+.iv-markdown table, .ivd-table { width: 100%; border-collapse: collapse; font-size: var(--fs-13); }
+.iv-markdown :is(th, td), .ivd-table :is(th, td) { padding: var(--space-2); border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.iv-pending { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); }
+.iv-pending p { margin: 0; }
+.iv-debrief { display: grid; gap: var(--space-4); }
+.iv-debrief textarea, .add-recording textarea { width: 100%; }
+
+/* What to say, in the order it is needed: the points, what to land on, then the details. */
+.answer { display: grid; gap: var(--space-5); }
+.answer-say { margin: 0; padding: 0; list-style: none; font-size: var(--fs-18); line-height: 1.4; }
+.answer-say li { padding: var(--space-3) 0; border-top: 1px solid var(--line); }
+.answer-say li:first-child { padding-top: 0; border-top: 0; }
+.answer-say small { display: block; margin-top: 2px; color: var(--muted); font-size: var(--fs-13); }
+.answer-land { padding: var(--space-3) 0 0; border-top: 1px solid var(--line); font-size: var(--fs-18); font-weight: 600; line-height: 1.4; }
+.answer-details { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: var(--space-2) var(--space-3); margin: 0; }
+.answer-details dt { color: var(--muted); }
+.answer-details dd { margin: 0; }
+.answer-details .is-careful { color: var(--risk); }
+
+/* The rounds of a job, and a round's day. */
+.round-line { display: flex; gap: var(--space-1); min-height: 48px; margin: var(--space-3) 0 var(--space-1); padding: 0; list-style: none; }
+.round-line li { flex: 1; min-width: 0; border-top: 3px solid var(--line-strong); color: var(--muted); font-size: var(--fs-13); }
+.round-line li:is(.is-done, .is-now) { border-color: var(--accent); }
+.round-line li > * { display: block; width: 100%; padding: 5px var(--space-2) 5px 0; border: 0; color: inherit; background: none; font: inherit; text-align: left; }
+.round-line :is(strong, button > span, div > span) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.round-line strong { font-weight: 600; }
+.round-line :is(.is-now, [aria-current="step"]) strong { color: var(--ink); }
+.round-line [aria-current="step"] strong { font-weight: 700; }
+.round-line button { cursor: pointer; }
+.round-line button:hover { background: var(--hover); }
+.round-line button:focus-visible { outline: none; box-shadow: var(--focus); border-radius: var(--radius-s); }
+.round-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+.round-row-end { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin-left: auto; font-size: var(--fs-13); }
+.round-date { color: var(--ink); }
+.round-date-change { margin-left: var(--space-2); color: var(--accent); }
+.round-date-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.round-date-form :is(input, select) { min-height: 32px; padding: 0 var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-s); color: var(--ink); background: var(--raised); font: inherit; }
+.round-date-form .inline-error { flex-basis: 100%; margin: 0; }
+.round-date-time { display: flex; align-items: center; gap: var(--space-2); }
+
+/* Live mode: one question, large type, keyboard driven. */
+.live { position: fixed; inset: 0; z-index: 80; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--canvas); }
+.live:focus { outline: none; }
+.live-head, .live-foot { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-3) var(--space-6); border-color: var(--line); }
+.live-head { border-bottom: 1px solid var(--line); color: var(--muted); }
+.live-foot { justify-content: space-between; border-top: 1px solid var(--line); }
+.live-head > span:first-child { min-width: 0; margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live-count { flex: none; font-variant-numeric: tabular-nums; }
+.live-timer { min-width: 64px; padding: 2px 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-pill); color: var(--ink); background: var(--sunken); font: 650 var(--fs-18) var(--font-ui); font-variant-numeric: tabular-nums; text-align: center; }
+.live-timer.is-over { color: var(--muted); }
+.live-card { width: min(880px, 100%); margin: 0 auto; padding: var(--space-6); overflow: auto; }
+.live-card > h2 { margin: 0 0 var(--space-5); font-size: var(--fs-35); }
+.live-reminder { margin: 0; color: var(--muted); text-align: center; }
+.live :is(.answer-say, .answer-land) { font-size: var(--fs-28); line-height: 1.35; }
+.live :is(.answer-details, .answer-details .iv-markdown) { font-size: var(--fs-18); }
+/* The call sheet (#643): a recruiter call's facts on one screen, in the shared panels. */
+.call-sheet { display: grid; gap: var(--space-3); }
+.call-sheet > * { margin: 0; }
+.call-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
+.call-head h2 { margin: 0; font-size: var(--fs-22); }
+.call-head p { margin: var(--space-1) 0 0; color: var(--muted); font-size: var(--fs-15); }
+.call-head button { flex: none; }
+.call-sheet :is(ol, ul) { display: grid; gap: var(--space-1); margin: 0; padding-left: var(--space-5); font-size: var(--fs-18); line-height: 1.35; }
+.call-sheet dl > div { padding: 2px 0; font-size: var(--fs-18); grid-template-columns: minmax(150px, 28%) minmax(0, 1fr); }
+.call-missing { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.call-answers { display: grid; gap: var(--space-3); }
+@media (max-width: 700px) {
+  .live-head, .live-foot { gap: var(--space-2); padding: var(--space-3) var(--space-4); }
+  .live-card { padding: var(--space-4); }
+  .live-card > h2 { font-size: var(--fs-28); }
+  .live :is(.answer-say, .answer-land) { font-size: var(--fs-22); }
+  .live-reminder { display: none; }
+}
+
+/* Prep notes, research and a round's debrief: sections of one sheet. */
+.ivd { display: grid; gap: var(--space-5); }
+.ivd h2 { margin: 0 0 var(--space-2); font-size: var(--fs-18); }
+.ivd-list { display: grid; gap: var(--space-2); margin: 0; padding-left: var(--space-4); line-height: 1.45; }
+.ivd a { color: var(--accent); }
+.ivd-meta { display: block; font-size: var(--fs-13); }
+.ivd-text { margin: 0; }
+.ivd-terms { display: grid; gap: var(--space-2); margin: 0; }
+.ivd-terms > div { display: grid; grid-template-columns: minmax(140px, 34%) minmax(0, 1fr); gap: var(--space-3); padding-top: var(--space-2); border-top: 1px solid var(--line); }
+.ivd-terms > div:first-child { padding-top: 0; border-top: 0; }
+.ivd-terms dt { font-weight: 600; }
+.ivd-terms dd { margin: 0; }
+.ivd-table-wrap { overflow-x: auto; }
+.ivd-table-wrap h3 { margin: var(--space-2) 0; font-size: var(--fs-14); }
+.ivd-table th { color: var(--muted); font-weight: 600; }
+
+/* A mock interview: start one, the call, and the ones done. */
+.mock-page { display: grid; gap: var(--space-5); }
+.mock-setup { display: grid; gap: var(--space-4); max-width: var(--form-max); }
+.mock-pickers { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-3) var(--space-4); }
+.mock-needs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: 0; }
+.mock-live { padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); }
+.mock-live-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.mock-live-head strong { flex: 1; }
+.mock-timer { color: var(--muted); }
+.mock-captions { display: grid; gap: var(--space-2); max-height: 52vh; margin-top: var(--space-3); overflow-y: auto; }
+.mock-turn { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); background: var(--sunken); font-size: var(--fs-15); }
+.mock-turn span { display: block; color: var(--muted); font-size: var(--fs-13); font-weight: 600; }
+.mock-turn.is-candidate { background: var(--pick); }
+.mock-turn.is-draft { opacity: .7; }
+.mock-mic { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--muted); font-size: var(--fs-13); }
+.mock-mic-bar { position: relative; width: 72px; height: 6px; border-radius: var(--radius-pill); background: var(--line); overflow: hidden; }
+.mock-mic-bar > span { position: absolute; inset: 0; background: var(--leaf); transform-origin: left center; transition: transform 80ms linear; }
+.mock-detail { display: grid; gap: var(--space-4); }
+.mock-page.has-prep { grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); align-items: start; }
+.mock-page.has-prep > :not(.mock-prep) { grid-column: 1; }
+.mock-prep { position: sticky; top: var(--space-3); grid-column: 2; grid-row: 1 / span 4; max-height: calc(100vh - 120px); padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); overflow-y: auto; }
+.mock-prep-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-3); }
+.mock-prep section { margin-bottom: var(--space-4); }
+.mock-prep h2 { margin: 0 0 var(--space-2); font-size: var(--fs-15); }
+.mock-prep .ivd-terms > div { grid-template-columns: 1fr; gap: 2px; }
+@container app-page (max-width: 760px) {
+  .mock-page.has-prep { grid-template-columns: minmax(0, 1fr); }
+  .mock-prep { position: static; grid-column: 1; grid-row: auto; max-height: none; }
+  .answer-details, .ivd-terms > div { grid-template-columns: 1fr; gap: 2px; }
+  .answer-details dd + dt { margin-top: var(--space-2); }
+  .paper { padding: var(--space-4); }
+}
+
+/* How an interview or a mock went: what to do better, then each answer. */
+.review { display: grid; gap: var(--space-3); max-width: var(--measure); }
+.review h3 { margin: 0; font-size: var(--fs-15); }
+.review p { margin: 0; }
+.review ol { display: grid; gap: var(--space-1); margin: 0; padding-left: var(--space-5); list-style: decimal; font-size: var(--fs-15); line-height: 1.45; }
+.review ul { margin: 0; padding: 0; list-style: none; }
+.review ol > li { display: list-item; margin: 0; padding: 0; border: 0; }
+.review li q { display: block; }
+.review-answers li, .review-facts li { padding: var(--space-2) 0; border-top: 1px solid var(--line); }
+.review-answers summary { display: flex; justify-content: space-between; gap: var(--space-3); cursor: pointer; }
+.review-answers dl { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: var(--space-1) var(--space-3); margin: var(--space-2) 0; }
+.review-answers dt { color: var(--muted); }
+.review-answers dd { margin: 0; }
+.review-facts li { display: grid; gap: var(--space-2); }
+.review-etiquette > summary { cursor: pointer; }
+.recording-detail { display: grid; gap: var(--space-4); }
+.recording-job { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; color: var(--muted); font-size: var(--fs-13); }
+.recording-job select { min-height: 32px; max-width: 280px; }
+.recording-copies { margin: 0; padding: 0; list-style: none; font-size: var(--fs-13); }
+.add-recording-facts { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--space-3) var(--space-4); }

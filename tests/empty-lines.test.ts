@@ -9,11 +9,11 @@ const source = (name: string) => readFileSync(join(__dirname, "..", "src", "rend
 describe("one-line empty states", () => {
   it("the job Interview tab shows one line; the mock form opens on demand", () => {
     const view = source("InterviewView.tsx");
-    expect(view).toContain('<div className="empty-line"><span>{invited ? "No interview rounds yet." : "No interview rounds yet. Prepare once you\'re invited."}</span>');
+    expect(view).toContain('<div className="empty-line"><span>{invited ? "No likely questions yet." : "No interview yet."}</span>');
     // Before an invite, preparing is offered quietly, matching the strip's "Prep when invited" (U207).
     expect(view).toContain('className={invited ? "btn-primary" : "btn-quiet"}');
     expect(view).toMatch(/const invited = \["interviewing", "offer"\]\.includes\(effectiveStatus\(job\)\)/);
-    expect(view).toContain("mockOpen && <MockInterviewView");
+    expect(view).toContain("open === \"mock\" && <MockInterviewView");
   });
 
   it("Job Search with no matches is one line", () => {

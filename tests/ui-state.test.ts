@@ -101,7 +101,6 @@ describe("one owner for remembered UI state", () => {
       ["JobWorkspace.tsx", /`job:\$\{job\.id\}:notes:/],
       ["InterviewView.tsx", /`job:\$\{job\.id\}:round-view`/],
       ["InterviewView.tsx", /`round:\$\{job\.id\}:\$\{round\.id\}:debrief-text`/],
-      ["MockInterviewView.tsx", /useUiState<"practice" \| "general">\("mock:tab"/],
       ["Documents.tsx", /`doc:\$\{preview\.relativePath\}:question-filter`/],
       ["SetupAndContext.tsx", /useUiState<ContextView>\("profile:view"/],
       ["App.tsx", /useScrollMemory\(locationKey\(currentLocation\), viewerRef\)/],
