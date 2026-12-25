@@ -97,6 +97,16 @@ export function withoutJob(queue: JobQueue, jobId: string): JobQueue {
   return { ...queue, items: queue.items.filter((item) => item.jobId !== jobId || item.status === "running") };
 }
 
+/** Puts a job's item back where it was, for the Undo of a move that took it out (#678); nothing if the job is in the line again. */
+export function withJobBack(queue: JobQueue, item: JobQueueItem, before: JobQueue): JobQueue {
+  if (queueItemFor(queue, item.jobId)) return queue;
+  const behind = new Set(before.items.slice(before.items.indexOf(item) + 1).map((candidate) => candidate.id));
+  const next = queue.items.findIndex((candidate) => behind.has(candidate.id));
+  // None of them left: before the first that joined later, so two moves undone in any order keep the line's order.
+  const at = next >= 0 ? next : queue.items.findIndex((candidate) => candidate.status === "queued" && candidate.addedAt > item.addedAt);
+  return { ...queue, items: at < 0 ? [...queue.items, item] : [...queue.items.slice(0, at), item, ...queue.items.slice(at)] };
+}
+
 export type QueuePlace = { state: "waiting" | "running" | "stopped"; text: string; /** What the link to the queue says. */ link: string };
 
 /** What a job's page says while the job is in the line, or null when it is not (#595). */
