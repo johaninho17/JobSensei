@@ -634,17 +634,21 @@ function DebriefPanel({ job, prepared, closed, onUpdateTracker, onInsertPrompt }
     if (legacyReason) update.notes = notes.replace(/^Outcome: .*$\n?/m, "").trim();
     void onUpdateTracker(update);
   }
-  function addInterview() {
-    const event: InterviewEvent = { round, date: date || null, note: "", source: "user" };
-    const events = [...interviews, event];
-    void onUpdateTracker({ interviews: events, ...(outcome ? { outcome: { ...outcome, stageReached: furthestOf(events) } } : {}) });
+  // Leaving a note saves it, and the same click may add or remove an interview: each change starts from the last one.
+  const latest = useRef(interviews);
+  useEffect(() => { latest.current = job.tracker?.interviews ?? []; }, [job.id, job.tracker?.interviews]);
+  function saveInterviews(events: InterviewEvent[], added = false) {
+    latest.current = events;
+    void onUpdateTracker({ interviews: events, ...(added && outcome ? { outcome: { ...outcome, stageReached: furthestOf(events) } } : {}) });
   }
+  const addInterview = () => saveInterviews([...latest.current, { round, date: date || null, note: "", source: "user" }], true);
   const named = jobLabel(job, " ");
   return <section className="debrief-panel" aria-labelledby="debrief-title">
     <h2 id="debrief-title">What happened? <small>{interviews.length ? `${plural(interviews.length, "interview")} recorded` : prepared ? `Prep for ${plural(prepared, "round")}; record the interviews you actually had` : "Record any interviews you had"}</small></h2>
     {interviews.length > 0 && <ul className="interview-events">{interviews.map((event, index) => <li key={`${event.round}-${index}`}>
       <span>{RECORDED_LABELS[event.round]}</span>{event.date && <span className="muted">{dayWords(event.date)}</span>}
-      <button className="btn-link" aria-label={`Remove the ${RECORDED_LABELS[event.round].toLowerCase()} interview`} onClick={() => void onUpdateTracker({ interviews: interviews.filter((_, other) => other !== index) })}>Remove</button>
+      <button className="btn-link" aria-label={`Remove the ${RECORDED_LABELS[event.round].toLowerCase()} interview`} onClick={() => saveInterviews(latest.current.filter((_, other) => other !== index))}>Remove</button>
+      <InterviewNote round={RECORDED_LABELS[event.round]} saved={event.note} onSave={(note) => saveInterviews(latest.current.map((other, at) => at === index ? { ...other, note } : other))} />
     </li>)}</ul>}
     <div className="interview-add">
       <label><span>Interview</span><select value={round} onChange={(event) => setRound(event.target.value as InterviewRoundKind)}>{INTERVIEW_ROUNDS.map((value) => <option key={value} value={value}>{RECORDED_LABELS[value]}</option>)}</select></label>
@@ -659,6 +663,14 @@ function DebriefPanel({ job, prepared, closed, onUpdateTracker, onInsertPrompt }
     </div>}
     {interviews.length > 0 && <button className="btn-link" onClick={() => onInsertPrompt({ prompt: `${named} debrief (job: ${job.id})`, label: "Debrief this interview" })}>Ask Agy to debrief</button>}
   </section>;
+}
+
+/** How one interview went, in the user's words (#594): saved with that interview when the box is left. */
+function InterviewNote({ round, saved, onSave }: { round: string; saved: string; onSave: (note: string) => void }) {
+  const [note, setNote] = useState(saved);
+  useEffect(() => { setNote(saved); }, [saved]);
+  return <textarea className="interview-note" rows={2} maxLength={500} value={note} placeholder="How it went (optional)" aria-label={`How the ${round.toLowerCase()} interview went`}
+    onChange={(event) => setNote(event.target.value)} onBlur={() => { if (note.trim() !== saved) onSave(note.trim()); }} />;
 }
 
 /**

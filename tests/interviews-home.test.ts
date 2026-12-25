@@ -47,6 +47,14 @@ describe("Interviews home", () => {
     expect(notice).toMatch(/analysis\.run\(\); \} catch \(caught\) \{ setProblem\(/);
     expect(notice).toContain('role="alert">{problem}');
   });
+  it("each recorded interview has a note, and a short recording says what length is read (#594)", () => {
+    const page = readFileSync("src/renderer/JobWorkspace.tsx", "utf8");
+    expect(page).toMatch(/<InterviewNote round=.*latest\.current\.map/);
+    // Add, Remove and the note all start from the last change, so a click that also saves a note loses neither.
+    expect(page).not.toMatch(/interviews: interviews\.filter/);
+    expect(home).toContain("Agy reads ${SHORT_RECORDING_WORDS} words or more.");
+    expect(home).not.toContain("Too short to read");
+  });
   it("tells the interview window when files change, and it reads its rounds again (#587)", () => {
     const main = readFileSync("electron/main.ts", "utf8");
     expect(main).toMatch(/for \(const window of \[mainWindow, \.\.\.featureWindows\(\)\]\) window\?\.webContents\.send\("workspace:changed"/);
