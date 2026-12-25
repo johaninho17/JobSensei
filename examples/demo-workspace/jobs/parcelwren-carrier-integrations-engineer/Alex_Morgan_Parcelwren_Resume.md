@@ -5,7 +5,7 @@ Portland, OR, USA
 **SKILLS & Languages**
 
 **Distributed Systems & Architecture:** RESTful APIs, Microservices, Event-Driven Architecture, OAuth2, OpenAPI, gRPC, Message Queues (Kafka, RabbitMQ), Distributed Caching, Domain-Driven Design (DDD).
-**Backend Engineering & Databases:** TypeScript/JavaScript (Node.js), Go, SQL, PostgreSQL, Python, Redis, DynamoDB, MongoDB, Git.
+**Backend Engineering & Databases:** TypeScript/JavaScript (Node.js), Go, Python, SQL, PostgreSQL, Redis, DynamoDB, MongoDB, Git.
 **Cloud & Infrastructure:** Datadog, Amazon Web Services (AWS), Docker, Postman, CI/CD (GitHub Actions), Kubernetes, Terraform, Linux/Unix Environments.
 **Languages:** English (Native speaker), Spanish (Professional working proficiency).
 

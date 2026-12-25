@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "runId": "8db06fc874bb80e1c65f343a618a511d38a7c52244471a399557139155f96e73",
+  "jobId": "parcelwren-carrier-integrations-engineer",
+  "snapshotId": "7555a285e639a8ffbe876b50fa3b3cd93d6ceeb6dc60cb2462637246891255e6",
+  "manifestHash": "fcfd69fa956b10b84d4c333d22d0c8344eed3a74b5ee81a0f70f18bea7e43e59",
+  "baseResumePath": "resumes/Alex_Morgan_Resume.md",
+  "canonicalBaselineId": "e79019e41d26ac5a60531d1c58c32c49367bdd3a5a83408b7838e2b1a7b41a5a",
+  "createdAt": "2026-12-25T05:06:05.126Z",
+  "updatedAt": "2026-12-25T05:06:05.747Z",
+  "state": "validated",
+  "previousRunId": null,
+  "validatedAt": "2026-12-25T05:06:05.747Z",
+  "validationAttempts": 1,
+  "maxValidationAttempts": 1,
+  "draftRefusals": 0,
+  "lastValidationStatus": "passed"
+}
