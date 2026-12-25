@@ -140,7 +140,7 @@ function withPlainHeadings(source: string[]): string[] {
     const inJobs = under !== undefined && knownKey(displayText(under)) === "experience";
     const after = lines.slice(at + 1).filter((line) => line.trim());
     const end = after.findIndex((line) => knownKey(displayText(line)) || (!inJobs && headingShaped(line)));
-    const listsOnly = (end < 0 ? after : after.slice(0, end)).every((line) => LABELLED_LIST.test(displayText(line)));
+    const listsOnly = (end < 0 ? after : after.slice(0, end)).every((line) => LABELLED_LIST.test(displayText(line)) && !headingDates(displayText(line)));
     if (lines.slice(0, at).some((line) => line.trim()) && listsOnly) lines = [...lines.slice(0, at), heading(name!), "", list!, ...lines.slice(at + 1)];
   }
   return lines;

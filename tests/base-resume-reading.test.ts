@@ -235,9 +235,11 @@ describe("setup says when it may have missed a job (#698)", () => {
     expect(await read("- Foreman, Harbor Works, 2021 - 2024\n  - Ran a crew.\n- Dock Worker, Bluefin Storage, 2016 - 2019\n  - Loaded trucks.")).toMatchObject({ note: null, jobs: [{ title: "Foreman" }, { title: "Dock Worker" }] });
   });
 
-  it("a job among the skills lines is said too", async () => {
-    const { note } = (await check(HEADER + "## Experience\n\nTutor, Kumon, 2019 - present\n- Taught math\nSkills: grading, planning\nTeacher: Lincoln School, 2015 - 2019\n\n## Education\nState College, 2012\n")).read!;
-    expect(note).toContain("“Teacher: Lincoln School, 2015 - 2019” isn't with your jobs");
+  it("a job right below a Skills line is listed as a job, with nothing to warn about", async () => {
+    const { jobs, note } = (await check(HEADER + "## Experience\n\nTutor, Kumon, 2019 - present\n- Taught math\nSkills: grading, planning\nTeacher: Lincoln School, 2015 - 2019\n\n## Education\nState College, 2012\n")).read!;
+    expect(jobs).toHaveLength(2);
+    expect(jobs[1]!.title).toContain("Teacher: Lincoln School");
+    expect(note).toBeNull();
   });
 });
 
@@ -352,6 +354,12 @@ describe("headings people leave out or repeat (#668)", () => {
     const { sections } = resumeSections(`${HEADER}${SKILLS}## Experience\n\n**Clerk**\nBean Yard, 2018 - 2019\n${rest}\n\n${EDUCATION}`);
     const blocks = jobBlocks(sections.find((section) => section.key === "experience")!.lines);
     expect(blocks.map((block) => block.bullets)).toEqual([["Sold shoes to runners"], ["Ran the till."]]);
+  });
+
+  it("jobs typed as 'Teacher: Lincoln School, 2015 - 2019' below a Skills line are never skills (#698)", () => {
+    const { sections } = resumeSections(`${HEADER}Work Experience\nAcme | Teacher | 2019 - Present\n- Taught math\nSkills: grading, planning\nTeacher: Lincoln School, 2015 - 2019\nTutor: Bright Math, 2012 - 2015\n\n${EDUCATION}`);
+    expect(sections.find((section) => section.key === "skills")).toBeUndefined();
+    expect(sections.find((section) => section.key === "experience")!.lines.join("\n")).toContain("Tutor: Bright Math");
   });
 
   it("the only Skills line, right under the last job, is the resume's skills (#684)", async () => {
