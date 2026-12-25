@@ -37,8 +37,10 @@ export function appliedMonth(job: JobFolderSummary): string {
 
 const rate = (list: JobFolderSummary[]) => list.length ? list.filter(reachedInterview).length / list.length : null;
 
-export function computeOverview(jobs: JobFolderSummary[], now = new Date()): Overview {
-  const applied = jobs.filter((job) => effectiveStatus(job) !== "saved");
+/** `deleted`: applications whose job was deleted (#648). They count as applications, but never in a line that opens a job list. */
+export function computeOverview(jobs: JobFolderSummary[], deleted: JobFolderSummary[] = [], now = new Date()): Overview {
+  const all = [...jobs, ...deleted];
+  const applied = all.filter((job) => effectiveStatus(job) !== "saved");
   const thisMonth = monthKey(now);
   const lastMonth = monthKey(new Date(now.getFullYear(), now.getMonth() - 1, 1));
   const recentFrom = monthKey(new Date(now.getFullYear(), now.getMonth() - 2, 1));
@@ -57,8 +59,8 @@ export function computeOverview(jobs: JobFolderSummary[], now = new Date()): Ove
     appliedLastMonth: applied.filter((job) => appliedMonth(job) === lastMonth).length,
     rateRecent: rate(applied.filter((job) => appliedMonth(job) >= recentFrom)),
     rateEarlier: rate(applied.filter((job) => appliedMonth(job) < recentFrom)),
-    active: liveApplicationCount(jobs),
-    interviewingNow: jobs.filter((job) => effectiveStatus(job) === "interviewing" && !isArchived(job)).length,
+    active: liveApplicationCount(all),
+    interviewingNow: all.filter((job) => effectiveStatus(job) === "interviewing" && !isArchived(job)).length,
     readyToSend: jobs.filter((job) => readyToSend(job) && !isArchived(job)).length,
     stale: staleApplications(jobs.filter((job) => !isArchived(job)), now.getTime()).length,
     months,

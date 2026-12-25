@@ -51,12 +51,14 @@ const fieldsOf = (reading: StagedReading): Fields => ({
   pay: reading.reading.pay ?? "",
 });
 
-export function AddJobPanel({ jobs, queue, prefill, onClose, onQueueJob, onAdded }: {
+export function AddJobPanel({ jobs, queue, prefill, onClose, onQueueJob, onConfirmNotApplied, onAdded }: {
   jobs: JobFolderSummary[];
   queue: JobQueue;
   prefill: AddJobPrefill | null;
   onClose: () => void;
   onQueueJob: QueueJob;
+  /** Asks before adding a role the user applied to in a job they deleted (#648); queueing asks this itself. */
+  onConfirmNotApplied: (incoming: { url: string | null; company: string; title: string }) => Promise<boolean>;
   /** `saved`: the jobs were saved to Jobs without going to Agy; `queued`: they joined the queue. */
   onAdded: (count: number, ahead: number, how: "queued" | "saved", existing: ExistingJob[]) => void;
 }) {
@@ -153,6 +155,7 @@ export function AddJobPanel({ jobs, queue, prefill, onClose, onQueueJob, onAdded
           await window.sensei.jobs.setStagedFacts(draft.id, draft.fields);
           // Queued jobs are saved too, so they show in Jobs at once as Saved while they wait for Agy (U207). They obey
           // the queue's pause (not `manual`): a paused queue never sends them. The duplicate check runs before the save.
+          if (save && !(await onConfirmNotApplied({ url: draft.url, company: draft.fields.company.trim(), title: draft.fields.title.trim() }))) throw new Error("Not added");
           if (!save) ahead = await onQueueJob({ kind: "staged", id: draft.id, url: draft.url, company: draft.fields.company.trim(), title: draft.fields.title.trim() }, false);
           const saved = await window.sensei.jobs.saveStaged(draft.id);
           // Save job on a posting that is already a job adds nothing, so it says so (a queued one is drafted either way).

@@ -173,6 +173,8 @@ const api: SenseiApi = {
   },
   jobs: {
     list: () => ipcRenderer.invoke("jobs:list"),
+    listDeleted: () => ipcRenderer.invoke("jobs:list-deleted"),
+    forget: (jobId) => ipcRenderer.invoke("jobs:forget", jobId),
     listTree: () => ipcRenderer.invoke("jobs:list-tree"),
     listArtifacts: (jobId) => ipcRenderer.invoke("jobs:list-artifacts", jobId),
     previewArtifact: (jobId, relativePath) => ipcRenderer.invoke("jobs:preview-artifact", jobId, relativePath),

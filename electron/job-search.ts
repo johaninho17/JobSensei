@@ -634,12 +634,13 @@ const company = (link: FoundLink, board: Candidate["board"]) => link.company ?? 
  * postings are on Ashby/Greenhouse/Lever (watched automatically when `autoWatch` is on), with how many jobs each has
  * and whether one reached an interview. Used by Run now, the scheduled runner, and the watched-list suggestions.
  */
-export async function jobsForSearch(workspace: string, jobs: Array<{ id: string; company: string | null; title: string | null; location?: string | null; reachedInterview: boolean }>): Promise<{ existingKeys: Set<string>; companies: WatchedSuggestion[] }> {
+export async function jobsForSearch(workspace: string, jobs: Array<{ id: string; company: string | null; title: string | null; location?: string | null; reachedInterview: boolean; /** The posting link, for a deleted job. */ url?: string | null }>): Promise<{ existingKeys: Set<string>; companies: WatchedSuggestion[] }> {
   const existingKeys = new Set(jobs.map((job) => jobKey(job.company, job.title, job.location)).filter((key): key is string => Boolean(key)));
   const found = new Map<string, WatchedSuggestion>();
   for (const job of jobs) {
     const posting = await readJson<{ url?: string | null }>(path(workspace, `jobs/${job.id}/.sensei/posting.json`));
-    const ref = posting?.url ? boardRef(posting.url) : null;
+    const url = posting?.url ?? job.url;
+    const ref = url ? boardRef(url) : null;
     if (!ref) continue;
     const key = boardKey(ref);
     const current = found.get(key) ?? { board: ref.board, slug: ref.slug, name: job.company ?? ref.slug, jobs: 0, interviewed: false };

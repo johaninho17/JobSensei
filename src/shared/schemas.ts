@@ -471,6 +471,13 @@ export const jobFolderSummarySchema = z.object({
 });
 export type JobFolderSummary = z.infer<typeof jobFolderSummarySchema>;
 
+/** One application in `.sensei/application-history.json` (#648): the parts of a job summary the numbers count, and no documents. */
+export const rememberedApplicationSchema = jobFolderSummarySchema.pick({
+  id: true, company: true, title: true, createdAt: true, rating: true, interviewRoundLabel: true, hasApplicationMaterials: true,
+  hasPdfs: true, pdfsAt: true, tracker: true, gapTerms: true, settingsScore: true,
+}).extend({ role: roleFactsSchema.pick({ source: true, workMode: true, seniority: true, payRange: true }).nullable().default(null) });
+export type RememberedApplication = z.infer<typeof rememberedApplicationSchema>;
+
 export const searchResultKindSchema = z.enum(["job", "career", "application", "interview", "action"]);
 export type SearchResultKind = z.infer<typeof searchResultKindSchema>;
 
@@ -1698,6 +1705,10 @@ export interface SenseiApi {
   };
   jobs: {
     list(): Promise<JobFolderSummary[]>;
+    /** Applications whose job was deleted (#648): still counted, never in the job lists. */
+    listDeleted(): Promise<RememberedApplication[]>;
+    /** Forgets one deleted job's application for good. */
+    forget(jobId: string): Promise<void>;
     listTree(): Promise<FileTreeNode[]>;
     listArtifacts(jobId: string): Promise<ArtifactFile[]>;
     previewArtifact(jobId: string, relativePath: string): Promise<FilePreview>;

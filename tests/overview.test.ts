@@ -22,7 +22,7 @@ describe("Overview numbers (#490)", () => {
   ];
 
   it("counts interviews by the shared rule, archived and rejected jobs included", () => {
-    const view = computeOverview(jobs, now);
+    const view = computeOverview(jobs, [], now);
     expect(view).toMatchObject({ applied: 4, interviewed: 2, appliedThisMonth: 1, appliedLastMonth: 2 });
     expect(view.rateRecent).toBeCloseTo(1 / 3);
     expect(view.rateEarlier).toBe(1);
@@ -35,7 +35,7 @@ describe("Overview numbers (#490)", () => {
 
   it("does not count interview prep as an interview", () => {
     const prepped = [job("p", { status: "applied", appliedAt: "2026-12-02", interviewRoundLabel: "Recruiter screen", interviewRoundCount: 1 })];
-    expect(computeOverview(prepped, now)).toMatchObject({ applied: 1, interviewed: 0, rateRecent: 0 });
+    expect(computeOverview(prepped, [], now)).toMatchObject({ applied: 1, interviewed: 0, rateRecent: 0 });
     expect(computeLearnings(prepped)).toMatchObject({ interviewed: 0, unrecorded: 1 });
   });
 
@@ -50,13 +50,13 @@ describe("Overview shows nothing it can't fill (U191)", () => {
 
   it("is empty with no applications: no chart, no tables, no stray note", () => {
     const jobs = [job("saved", {}), job("prepped", { interviewRoundCount: 1 })];
-    const layout = overviewLayout(computeOverview(jobs, now), computeLearnings(jobs));
+    const layout = overviewLayout(computeOverview(jobs, [], now), computeLearnings(jobs));
     expect(layout).toEqual({ empty: true, chart: false, byFit: false, funnel: [], fitByStage: [], unrecorded: 0 });
   });
 
   it("with data, keeps only widgets that have something and drops stages at zero", () => {
     const jobs = [job("a", { status: "applied", appliedAt: "2026-12-02", rating: 4.2 }), job("d", { status: "applied", appliedAt: "2026-11-20", rating: 3.4 })];
-    const layout = overviewLayout(computeOverview(jobs, now), computeLearnings(jobs));
+    const layout = overviewLayout(computeOverview(jobs, [], now), computeLearnings(jobs));
     expect(layout).toMatchObject({ empty: false, chart: true, byFit: true });
     expect(layout.funnel).toEqual([]);
     // Every job stopped at "No interview": one row says nothing about fit, so the table is left out.
@@ -65,7 +65,7 @@ describe("Overview shows nothing it can't fill (U191)", () => {
 
   it("an all-zero six months hides the chart even when older applications exist", () => {
     const jobs = [job("old", { status: "applied", appliedAt: "2025-01-10", rating: 4 })];
-    expect(overviewLayout(computeOverview(jobs, now), computeLearnings(jobs))).toMatchObject({ empty: false, chart: false });
+    expect(overviewLayout(computeOverview(jobs, [], now), computeLearnings(jobs))).toMatchObject({ empty: false, chart: false });
   });
 });
 
