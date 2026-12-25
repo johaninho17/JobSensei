@@ -85,7 +85,7 @@ export type ResumeDoubt = "bullets" | "heading" | "outside";
 export const resumeJobsNote = (heading: string, pdf: boolean, doubt: ResumeDoubt = "bullets"): string => {
   const save = `${pdf ? "in the document this PDF was made from, save it as a PDF again," : "in the file, save it,"} and choose it again.`;
   if (doubt === "outside") return `A job may be missing. “${heading}” isn't with your jobs in this resume. If it is a job, move it under Work Experience ${save}`;
-  if (doubt === "heading") return `A job may be read wrong. “${heading}” was read as the start of a job. If it isn't one, put it on the line it belongs to, or under its own heading, ${save}`;
+  if (doubt === "heading") return `A job may be missing. “${heading}” was read as the start of a job, and it may not be one. If it isn't, put it on the line it belongs to, or under its own heading, ${save}`;
   return `A job or its bullets may be missing. The lines under “${heading}” don't read as a bulleted list. If something is missing here, make them a bulleted list ${save}`;
 };
 /** A .doc can't be read; said in one line wherever a resume is chosen (#610). */

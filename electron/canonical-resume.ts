@@ -142,10 +142,22 @@ function hasNameAndContact(headerLines: string[]): boolean {
   return headerLines.length >= 2 || (CONTACT.test(displayText(headerLines[0] ?? "")) && Boolean(nameOnResume(headerLines)));
 }
 
-/** Everything outside Experience, so setup can say when a job may stand there. */
+/**
+ * Everything outside Experience, so setup can say when a job may stand there. A Markdown heading as high as Experience's
+ * starts a part of its own, also when the app doesn't know its name ("## Earlier Work" below "## Volunteer").
+ */
 function otherParts(headerLines: string[], sections: ResumeSection[], experienceHeading: string): OtherPart[] {
-  const level = (heading: string) => /^#+/.exec(heading)?.[0].length ?? 9;
-  return [{ heading: "", lines: headerLines }, ...sections.filter((entry) => entry.key !== "experience").map((entry) => ({ heading: entry.key === "extra" ? entry.headingLine : "", lines: entry.lines, education: entry.key === "education", amongJobs: entry.key === "extra" && level(entry.headingLine) > level(experienceHeading) }))];
+  const level = (heading: string) => /^#+(?=\s)/.exec(heading.trim())?.[0].length ?? 9;
+  const top = level(experienceHeading);
+  return [{ heading: "", lines: headerLines }, ...sections.filter((entry) => entry.key !== "experience").flatMap((entry) => {
+    const education = entry.key === "education";
+    const parts: OtherPart[] = [{ heading: entry.key === "extra" ? entry.headingLine : "", lines: [], education, amongJobs: entry.key === "extra" && level(entry.headingLine) > top }];
+    for (const line of entry.lines) {
+      if (level(line) < 9 && level(line) <= top) parts.push({ heading: line, lines: [], education });
+      else parts.at(-1)!.lines.push(line);
+    }
+    return parts;
+  })];
 }
 
 /** The same parts, from a base resume that was read whole. */

@@ -7,7 +7,7 @@ const MONTH = "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|Jul
 const POINT = `(?:(?:\\b${MONTH}\\s+|\\b(?:\\d{1,2}/){1,2})?\\b(?:19|20)\\d{2}\\b|\\b${MONTH}\\s+['’]\\d{2}\\b)`;
 const TO = "\\s*(?:-|–|—|\\bto\\b|\\buntil\\b)\\s*";
 // Also a season written with one year ("May - August 2018") and a short second year ("2019-20").
-const RANGE = new RegExp(`(?:${POINT}|\\b${MONTH}(?=${TO}${MONTH}\\s))${TO}(?:(?:Present|Current|Now|Today|Ongoing)\\b|${POINT}|\\d{2}\\b(?![/-]))`, "i");
+const RANGE = new RegExp(`(?:${POINT}|\\b${MONTH}(?=${TO}${MONTH}\\s))${TO}(?:(?:(?:the\\s+)?Present|Current|Now|Today|Ongoing)\\b|${POINT}|\\d{2}\\b(?![/-]))`, "i");
 
 /** The first date range in a heading ("2019 - present", "Mar 2020 to Jun 2022"), as written. */
 export function headingDates(text: string): string | null {
@@ -72,7 +72,8 @@ export function jobReadBack(lines: string[]): { title: string; detail: string | 
   // Sentences below a whole heading are no part of its title.
   const heading = jobHeadingParts(lines) ?? (toldInSentences(lines) ? jobHeadingParts(lines.slice(0, lines.findIndex((line) => readsAsText(displayText(line))))) : null);
   const written = lines.map(displayText).filter(Boolean);
-  if (!heading) return { title: written.slice(0, 2).join(" · "), detail: null };
+  // Every other role and its dates under one employer are shown too, so none seems left out.
+  if (!heading) return { title: [...written.slice(0, 2), ...written.slice(2).filter((line) => headingDates(line))].join(" · "), detail: null };
   const dates = headingDates(written.join(" | "));
   return { title: heading.title, detail: [[heading.employer, heading.place].filter(Boolean).join(", "), dates].filter(Boolean).join(" · ") };
 }
@@ -159,13 +160,17 @@ function holds(outer: string, inner: string): boolean {
   return years(outer)[0] <= years(inner)[0] && years(outer)[1] >= years(inner)[1];
 }
 
-/** Two jobs run together on one line: a title and dates, then another title and dates. */
+/** Two jobs run together on one line: dates, then more than a second stay's dates before the next ones. */
 function holdsTwoJobs(line: string): boolean {
   const dates = headingDates(line);
   if (!dates) return false;
-  const end = line.indexOf(dates) + dates.length;
-  return namesTitle(line.slice(0, end)) && headingDates(line.slice(end)) !== null && namesTitle(line.slice(end));
+  const rest = line.slice(line.indexOf(dates) + dates.length);
+  const next = headingDates(rest);
+  return next !== null && (rest.slice(0, rest.indexOf(next)).replace(/\b(?:and|again|also|then|returned|from)\b/gi, "").match(/[A-Za-z][\w'’&.-]+/g)?.length ?? 0) > 1;
 }
+
+/** How many date ranges the lines hold. */
+const rangeCount = (text: string) => [...text.matchAll(new RegExp(RANGE.source, "gi"))].length;
 
 /**
  * Whether a job may have swallowed its bullets, or another job. Its heading then holds lines that read like text with no
@@ -176,6 +181,9 @@ function jobMayHideMore(job: ReadJob): boolean {
   const lines = job.protectedLines.map(displayText).filter(Boolean);
   const text = lines.findIndex(readsAsText);
   const dated = lines.flatMap((line, index) => headingDates(line) ? [index] : []);
+  // The last net, whatever the shape: more jobs' dates in the text than setup shows.
+  const shown = jobReadBack(job.protectedLines);
+  if (lines.reduce((sum, line) => sum + rangeCount(line), 0) > rangeCount(`${shown.title} | ${shown.detail ?? ""}`)) return true;
   if (lines.some(holdsTwoJobs) || job.originalBullets.some(isOneLineJob)) return true;
   if (!job.originalBullets.length) return text > 0 || lines.filter(jobDated).length > 1 || lines.filter((line) => jobHeadingParts([line])).length > 1;
   if (dated.length < 2) return false;
@@ -188,7 +196,7 @@ function jobMayHideMore(job: ReadJob): boolean {
 /** A section that says by its name that it lists something other than jobs. */
 const NOT_JOBS = /^volunteer(?:ing)?\s*(?:&|and\b)|\b(?:certifications?|certificates?|licen[sc]es?|projects?|volunteer(?:ing)?|awards?|honou?rs|publications?|languages|interests|activities|leadership|affiliations?|memberships?|training|references|information|achievements|courses|coursework|qualifications)$|\b(?:volunteer|community|projects?)\s+(?:work|experience|service|roles?|positions?|history|involvement)$/i;
 /** A heading over more jobs: "Additional Experience", "Earlier Roles", "Employment". */
-const MORE_JOBS = /^(?:[a-z]+\s+(?:&\s+|and\s+)?){0,3}(?:experience|employment|(?:work|job|career|employment)\s+history|jobs|roles|positions)$/i;
+const MORE_JOBS = /^(?:[a-z]+\s+(?:&\s+|and\s+)?){0,3}(?:experience|employment|(?:work|job|career|employment)\s+history|jobs|roles|positions)$|^(?:earlier|previous|prior|past|other|additional|further)\s+work$/i;
 const SCHOOLING = /\b(?:diploma|degree|bachelor|master'?s|school|university|college|institute|academy|tech|training|program(?:me)?|course|apprentice(?:ship)?|certifi\w+|licen[sc]\w+|student|thesis)\b/i;
 
 /** Where a job may stand outside Experience: the line that names it, or null. */
@@ -196,6 +204,7 @@ function jobOutside({ heading, lines, education, amongJobs }: OtherPart): string
   const name = displayText(heading);
   const text = lines.filter((line) => !/^\s*[-*+]\s/.test(line)).map(displayText).filter(Boolean);
   // Named by the job below it: the heading alone isn't one.
+  if (MORE_JOBS.test(name) && !NOT_JOBS.test(name)) return text.find((line) => headingDates(line)) ?? null;
   const more = text.findIndex((line) => MORE_JOBS.test(line) && !NOT_JOBS.test(line));
   const below = more < 0 ? undefined : text.slice(more + 1).find((line) => headingDates(line));
   if (below) return below;
@@ -238,7 +247,7 @@ export function doubtfulPlace(jobs: ReadJob[], others: OtherPart[]): { heading: 
     const leftOver = candidate.originalBullets.length === 0 && next !== undefined && isOneLineJob(candidate.protectedLines[0]!) && isOneLineJob(next) && candidate.protectedLines.slice(1).some((line) => !isPlace(displayText(line)));
     return leftOver || odd(candidate) || jobMayHideMore(candidate);
   });
-  if (job) return { heading: jobReadBack(job.protectedLines.slice(0, 1)).title, doubt: odd(job) ? "heading" : "bullets" };
+  if (job) return { heading: jobReadBack(job.protectedLines.slice(0, 1)).title, doubt: odd(job) && !jobMayHideMore(job) ? "heading" : "bullets" };
   const outside = others.map(jobOutside).find((line) => line !== null);
   return outside ? { heading: outside, doubt: "outside" } : null;
 }

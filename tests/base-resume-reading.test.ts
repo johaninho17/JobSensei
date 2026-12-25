@@ -10,7 +10,7 @@ import { experienceBulletLines, jobBlocks, jobHeadingParts, jobReadBack } from "
 import { copyIntoResumes } from "../electron/resume-files";
 import { pdfLinesToMarkdown } from "../electron/pdf-resume";
 import { checkBaseResume } from "../electron/setup-readiness";
-import { RESUME_PROBLEM } from "../src/shared/readiness";
+import { RESUME_PROBLEM, resumeJobsNote } from "../src/shared/readiness";
 
 const HEADER = "**Rosa Delgado**\nTucson, AZ | rosa@example.com\n\n";
 const JOBS = "**WORK EXPERIENCE**\n\nShift Supervisor, Northside Freight, Columbus OH, 2019 - present\n\n- Ran a crew of nine.\n- Cut late loads by a third.\n\nDock Worker, Bluefin Storage, Dayton OH, 2016 to 2019\n\n- Loaded trucks.\n\n";
@@ -185,6 +185,9 @@ describe("setup says when it may have missed a job (#698)", () => {
     ["a job typed as a bullet", DRIVER + "- Packer, Dune Supply, 2014 - 2016\n- Packed.", "", "Driver"],
     ["earlier jobs on one line", DRIVER + "Previously: Cook at Elm Grill (2016 - 2018), Server at Juniper Cafe (2014 - 2016)", "", "Previously: Cook at Elm Grill (2016 - 2018), Server at Juniper Cafe (2014 - 2016)"],
     ["numbered bullets", "Office Manager at Dune Supply, 2019 - present\n1. Ordered supplies\n2. Ran payroll\nReceptionist at Fern Dental, 2015 - 2019\n1. Answered phones", "", "Office Manager at Dune Supply, 2019 - present"],
+    ["an earlier job named on the same line", "Auto Technician, Precision Motors, Madison WI (2020–present); previously Lube Tech at QuickLane, Madison WI (2018–2020)\n- Diagnosed faults.", "", "Auto Technician, Precision Motors, Madison WI (2020–present); previously Lube Tech at QuickLane, Madison WI (2018–2020)"],
+    ["a job told in one paragraph each", "Project Manager at Stonebridge Builders from 2020 to the present. I run residential builds.\nSite Foreman at Ridgeline Homes from 2016 to 2020. I led framing crews.", "", "Project Manager at Stonebridge Builders from 2020 to the present. I run residential builds."],
+    ["earlier work below volunteer work", DRIVER + "## Volunteer\nBlood Drive Lead, Red Cross, 2018 - 2020\n\n## Earlier Work\nHome Health Aide, Comfort Keepers, 2012 - 2014\n- Visited clients.", "", "Home Health Aide, Comfort Keepers, 2012 - 2014"],
     ["the end of a bullet read as a job", DRIVER + "Coordinated discharge plans\n- Trained staff\n\n**Clerk**\nFern Dental, 2014 - 2018\n- Filed.", "", "Coordinated discharge plans"],
     ["a plain section name read as a job", DRIVER + "Certifications\nACLS Instructor, 2020\n\nLicensed Practical Nurse\n2015 - 2019\nSunrise Home\n- Gave meds.", "", "Certifications"],
     ["an employer whose name sounds like a section", DRIVER + "**Training Solutions Inc**\nMedical Assistant, 2017 - 2020\n- Took vitals.", "", "Medical Assistant, 2017 - 2020"],
@@ -209,6 +212,11 @@ describe("setup says when it may have missed a job (#698)", () => {
     const result = await read(jobs);
     expect(result.note).toBeNull();
     expect(result.jobs).toHaveLength(count);
+  });
+
+  it("every role under one employer is shown, and every note says first that a job may be missing", async () => {
+    expect((await read("Harbor Hotel, Boise, ID\nDesk Manager, 2020 - present\nDesk Lead, 2018 - 2020\nDesk Agent, 2016 - 2018\n- Welcomed guests.")).jobs).toEqual([{ title: "Harbor Hotel, Boise, ID · Desk Manager, 2020 - present · Desk Lead, 2018 - 2020 · Desk Agent, 2016 - 2018", detail: null }]);
+    for (const doubt of ["bullets", "heading", "outside"] as const) expect(resumeJobsNote("X", false, doubt)).toMatch(/^A job (?:or its bullets )?may be missing\. /);
   });
 
   it("nor for training listed under Education", async () => {
