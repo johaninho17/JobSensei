@@ -215,35 +215,11 @@ const JOB_LIST = /^(?:[a-z]+\s+(?:(?:&|and)\s+)?){0,2}(?:skills|languages|tools|
  */
 function sectionLines(key: SectionKey, lines: string[]): string[] {
   if (key !== "experience") return lines;
-  const read: string[] = [];
-  let bulletIndent = -1;
-  lines.map(typedBulletsToMarkdown).forEach((line, index) => {
-    if (!line.trim()) { read.push(line); return; }
-    if (bulletIndent >= 0 && !isBullet(line) && isBullet(read.at(-1)!) && wrapsBullet(lines, index, bulletIndent, read.at(-1)!)) { read.push(`${read.pop()!.trimEnd()} ${line.trim()}`); return; }
-    const own = !isBullet(line) && bulletIndent >= 0 && JOB_LIST.test(displayText(line)) ? `- ${displayText(line)}` : line;
-    if (!isBullet(own)) bulletIndent = -1;
-    else if (isBullet(line)) bulletIndent = indentOf(lines[index]!);
-    read.push(own);
+  let afterBullet = false;
+  return lines.map(typedBulletsToMarkdown).map((line) => {
+    if (!line.trim()) return line;
+    const own = !isBullet(line) && afterBullet && JOB_LIST.test(displayText(line)) ? `- ${displayText(line)}` : line;
+    afterBullet = isBullet(own);
+    return own;
   });
-  return read;
-}
-
-const indentOf = (line: string) => /^\s*/.exec(line)![0].replaceAll("\t", "    ").length;
-
-/**
- * Whether the line right below a bullet certainly carries it on. A wrong yes loses the next job without a word, a wrong
- * no shows an odd job the user can see, so only two shapes count: a line that starts small and ends a sentence, or one
- * that starts small, is set in further than its bullet, and is followed by nothing that belongs to a job's heading.
- */
-function wrapsBullet(lines: string[], index: number, bulletIndent: number, bullet: string): boolean {
-  const line = lines[index]!;
-  const text = displayText(line);
-  if (!/^\s*(?:[a-z]{2}|a\s)/.test(line) || /[.!?;:]$/.test(bullet.trim()) || JOB_LIST.test(text)) return false;
-  if (/[.;]$/.test(text) && text.split(/\s+/).length > 1 && !/\b(?:inc|llc|ltd|co|corp)\.$/i.test(text)) return true;
-  if (indentOf(line) <= bulletIndent || headingDates(text)) return false;
-  const next = index + 1 + lines.slice(index + 1).findIndex((below) => below.trim());
-  if (next === index) return true;
-  const below = lines[next]!;
-  return isBullet(typedBulletsToMarkdown(below)) || JOB_LIST.test(displayText(below)) || next === index + 1 && wrapsBullet(lines, next, bulletIndent, "")
-    || indentOf(below) <= bulletIndent && !headingDates(displayText(below)) && (/^\s*[#*_]/.test(below) || next > index + 1);
 }
