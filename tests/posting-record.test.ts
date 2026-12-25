@@ -132,6 +132,13 @@ describe("posting record: golden postings", () => {
     expect(record.experience).toBe("2 years");
   });
 
+  it("reads half years whole (#701)", () => {
+    const read = (line: string) => buildPostingRecord(`# Dispatcher\n\nBluefin Freight\n\n## Requirements\n\n- ${line}\n- Calm on the phone\n`).experience;
+    expect(read("1.5+ years of dispatch experience")).toBe("1.5+ years");
+    expect(read("2-3.5 years of dispatch experience")).toBe("2-3.5 years");
+    expect(read("5+ years of dispatch experience")).toBe("5+ years");
+  });
+
   it("is deterministic and keyed to the posting text", () => {
     expect(buildPostingRecord(MARKDOWN)).toEqual(buildPostingRecord(MARKDOWN));
     expect(buildPostingRecord(MARKDOWN).sourceHash).not.toBe(buildPostingRecord(PLAIN).sourceHash);
