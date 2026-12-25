@@ -90,7 +90,7 @@ describe("Compare with base for the cover letter (#550)", () => {
 describe("Compare with base reads a gzipped snapshot (#550)", () => {
   it("finds the base resume in the demo job's compressed snapshot", async () => {
     const { resumeChangesFor } = await import("../electron/resume-changes");
-    const changes = await resumeChangesFor("examples/demo-workspace", "plaid-integrations-operations-engineer");
+    const changes = await resumeChangesFor("examples/demo-workspace", "parcelwren-carrier-integrations-engineer");
     expect(changes).not.toBeNull();
     expect(changes!.sections.length).toBeGreaterThan(0);
   });
