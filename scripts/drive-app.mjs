@@ -24,6 +24,7 @@
 //   fill <label> -> <text>  replace the text of a field, found by its label
 //   key <key>               press a key, e.g. "key Escape"
 //   wait <ms>               wait, e.g. for a PDF to be made ("wait 4000")
+//   select <label> -> <option>  choose an option of a list, by its words (e.g. a job's Application status)
 //   click-at <x> <y>        click a point in the window (an empty spot, to close menus)
 //   open-menus              list the menus and popovers that are open
 //   remove <path>           delete a file of the scratch workspace, e.g. the base resume (then rescan or reopen the page)
@@ -216,6 +217,10 @@ try {
     // Menus (#531): open a <details> menu by its summary's label or text, press a key, click a point, list what is open.
     summary: async (name) => { await page.locator(`summary[aria-label^="${name}"], summary:has-text("${name}")`).first().click(); await settle(300); },
     wait: async (ms) => { await settle(Number(ms) || 1000); },
+    select: async (arg) => {
+      const [label, option] = arg.split(" -> ");
+      await page.getByLabel(label).first().selectOption({ label: option }); await settle(500);
+    },
     fill: async (arg) => {
       // "<label> -> <text>", or "<label> <file>" for a text of several lines.
       const words = arg.split(" ");

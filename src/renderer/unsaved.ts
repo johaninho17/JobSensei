@@ -28,6 +28,26 @@ export function useUnsavedEdits(dirty: boolean, discard: () => void): void {
   }, [dirty]);
 }
 
+/** A draft kept while the app is open (useUiState) is lost only by closing the window, so only that asks (#687). */
+export function useCloseWarning(dirty: boolean): void {
+  useEffect(() => {
+    if (!dirty) return;
+    const warnBeforeClosing = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    window.addEventListener("beforeunload", warnBeforeClosing);
+    return () => window.removeEventListener("beforeunload", warnBeforeClosing);
+  }, [dirty]);
+}
+
+/**
+ * Closing the window leaves the box being typed in (#687), so a box that saves when it is left saves as always: Tracking
+ * notes, tags, an interview's note, why a job ended. The app waits for that save before it quits (electron/main.ts).
+ */
+export function leaveBoxOnClose(): () => void {
+  const leave = () => { const box = document.activeElement; if (box instanceof HTMLInputElement || box instanceof HTMLTextAreaElement) box.blur(); };
+  window.addEventListener("beforeunload", leave);
+  return () => window.removeEventListener("beforeunload", leave);
+}
+
 /** True when nothing is unsaved, or the user chose to discard it. Discarding puts the
  *  saved text back, so an editor that stays on screen is not left with text nobody warns about. */
 export async function leaveEdits(): Promise<boolean> {

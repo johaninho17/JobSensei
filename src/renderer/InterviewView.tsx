@@ -1,5 +1,6 @@
 // One interview round of a job: one question at a time with the list beside it, prep, research, mock, debrief, live mode.
 // Content comes from the round's files (prep.md, question_bank.md, research) and profile/story_bank.md.
+import { useCloseWarning } from "./unsaved";
 import { jobCompany, jobLabel } from "../shared/job-company";
 import { callSheet, recruiterCall, resumeFile, type CallSheet } from "../shared/call-sheet";
 import { readLogistics } from "../shared/profile-fields";
@@ -509,6 +510,7 @@ function LiveMode({ cards, index, stories, reminder, title, sheet, onIndex, onCl
 /** After the real interview (#268): notes or a recording for this round, saved as a recording named for it. */
 function RoundDebrief({ job, round, debrief, onOpenFile }: { job: JobFolderSummary; round: InterviewRound; debrief: DebriefAnalysis | null; onOpenFile: (path: string) => void }) {
   const [text, setText] = useUiState(`round:${job.id}:${round.id}:debrief-text`, "");
+  useCloseWarning(Boolean(text.trim()));
   const [problem, setProblem] = useState("");
   async function addNotes() {
     setProblem("");

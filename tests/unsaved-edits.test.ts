@@ -62,4 +62,12 @@ describe("unsaved edits are never dropped in silence (#450)", () => {
       expect(app.slice(start, app.indexOf("\n  }\n", start)), name).toContain("if (!(await leaveEdits())) return;");
     }
   });
+
+  it("closing the window saves the box being typed in, and quitting waits for it (#687)", () => {
+    expect(read("src/renderer/App.tsx")).toContain("useEffect(leaveBoxOnClose, []);");
+    expect(read("src/renderer/InterviewView.tsx")).toContain("useCloseWarning(Boolean(text.trim()));");
+    const main = read("electron/main.ts");
+    expect(main).toContain("savesUnderWay.add(saving);");
+    expect(main).toMatch(/will-quit", \(event\) => \{\s*if \(!savesUnderWay\.size\) return;\s*event\.preventDefault\(\);/);
+  });
 });
