@@ -185,13 +185,16 @@ describe("a posting the user already has or applied to (#675)", () => {
   it("says it on the card, with the job's name and status, and follows the fields", async () => {
     const job = await savedJob();
     const incoming = { url: null, company: "Northstar Labs", title: "Solutions Engineer" };
-    expect(knownBefore([job], [], incoming)).toMatch(/^You already have this job: Northstar Labs, Solutions Engineer \(saved/);
+    expect(knownBefore([job], [], incoming)).toMatch(/^You already have this role: Northstar Labs, Solutions Engineer \(saved/);
     expect(knownBefore([job], [], { ...incoming, title: "Account Manager" })).toBeNull();
     expect(knownBefore([job], [], { ...incoming, company: "" })).toBeNull();
     const applied = { ...job, tracker: { schemaVersion: 1, status: "applied", appliedAt: "2026-10-03", notes: "", tags: [], interviews: [], history: [], updatedAt: "2026-10-03T12:00:00.000Z" } } as typeof job;
-    expect(knownBefore([applied], [], incoming)).toMatch(/^You applied to this before: Northstar Labs, Solutions Engineer \(applied Oct 3/);
+    expect(knownBefore([applied], [], incoming)).toMatch(/^You applied to this role before: Northstar Labs, Solutions Engineer \(applied Oct 3/);
+    // A copy saved later never hides the application, live or deleted.
+    expect(knownBefore([job, applied], [], incoming)).toMatch(/^You applied to this role before/);
+    expect(knownBefore([job], [rememberJob(applied)], incoming)).toMatch(/^You applied to this role before/);
     // A deleted job's application counts too, and another link to the same role is an earlier posting.
-    expect(knownBefore([], [rememberJob(applied)], incoming)).toMatch(/^You applied to this before/);
+    expect(knownBefore([], [rememberJob(applied)], incoming)).toMatch(/^You applied to this role before/);
     expect(knownBefore([applied], [], { ...incoming, url })).toMatch(/^You applied to an earlier posting of this role before/);
   });
 });

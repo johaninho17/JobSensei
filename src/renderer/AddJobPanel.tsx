@@ -35,11 +35,13 @@ export function draftWarnings(fields: Fields, reading: StagedReading): string[] 
 
 /** The card's line for a posting the user already has or applied to, deleted jobs included (#675); null when it's new. */
 export function knownBefore(jobs: JobFolderSummary[], deletedJobs: RememberedApplication[], incoming: { url: string | null; company: string; title: string }): string | null {
-  const found = findDuplicateJob(jobs, incoming) ?? findDuplicateJob(deletedJobs.map(asJob), incoming);
+  // An application first: a copy saved later must not hide that the user applied.
+  const applications = [...jobs.filter((job) => effectiveStatus(job) !== "saved"), ...deletedJobs.map(asJob)];
+  const found = findDuplicateJob(applications, incoming) ?? findDuplicateJob(jobs, incoming);
   if (!found) return null;
   const applied = effectiveStatus(found.job) !== "saved";
-  const what = found.samePosting === false ? "an earlier posting of this role" : "this";
-  return `${applied ? `You applied to ${what} before` : `You already have ${what === "this" ? "this job" : what}`}: ${describeApplication(found.job)}`;
+  const what = found.samePosting === false ? "an earlier posting of this role" : found.samePosting ? "this job" : "this role";
+  return `${applied ? `You applied to ${what} before` : `You already have ${what}`}: ${describeApplication(found.job)}`;
 }
 
 /** A posting that was already a job when it was saved. */
