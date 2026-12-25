@@ -7,8 +7,8 @@ import { dirname, join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { checkInterviewRound } from "../electron/interview-check";
-import { interviewDocData } from "../electron/interview-render";
+import { checkInterviewRound } from "../electron/interviews/interview-check";
+import { interviewDocData } from "../electron/interviews/interview-render";
 import { ResearchPanels } from "../src/renderer/InterviewDocs";
 import { NO_REQUIREMENTS_LINE, renderResearch, researchPostingProblems, researchSchema, type ResearchInput } from "../src/shared/interview-docs";
 

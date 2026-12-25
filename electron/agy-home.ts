@@ -271,7 +271,7 @@ async function prepareAgyHomeNow(userDataPath: string, workspacePath: string, ex
 export function pipelineScripts(packageJson: { scripts?: Record<string, string> }): Record<string, string> {
   const scripts: Record<string, string> = {};
   for (const [name, command] of Object.entries(packageJson.scripts ?? {})) {
-    const match = /\bnode (dist-electron\/electron\/[\w.-]+\.js)\s*$/.exec(command);
+    const match = /\bnode (dist-electron\/electron\/[\w./-]+\.js)\s*$/.exec(command);
     if (match) scripts[name] = match[1]!;
   }
   return scripts;

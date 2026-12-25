@@ -1,5 +1,5 @@
 import { readFile, readdir, stat } from "node:fs/promises";
-import { toLogical } from "../src/shared/workspace-layout";
+import { toLogical } from "../../src/shared/workspace-layout";
 import { basename, join, normalize } from "node:path";
 import {
   challengePracticeSchema,
@@ -14,13 +14,13 @@ import {
   type InterviewRoundStatus,
   type InterviewStage,
   type KnownInterviewStep,
-} from "../src/shared/schemas";
-import { assertInsideWorkspace } from "./workspace";
-import { writeJsonAtomic } from "./persistence";
-import { jobLock, withWriteLock } from "./write-lock";
-import { localDay, parseDay } from "../src/shared/dates";
-import { PLANNED_ROUNDS } from "../src/shared/interview-progress";
-import { debriefAnalysisSchema } from "../src/shared/interview-docs";
+} from "../../src/shared/schemas";
+import { assertInsideWorkspace } from "../workspace";
+import { writeJsonAtomic } from "../persistence";
+import { jobLock, withWriteLock } from "../write-lock";
+import { localDay, parseDay } from "../../src/shared/dates";
+import { PLANNED_ROUNDS } from "../../src/shared/interview-progress";
+import { debriefAnalysisSchema } from "../../src/shared/interview-docs";
 
 type JsonRecord = Record<string, unknown>;
 type RawDashboardItem = Pick<InterviewDashboardItem, "title" | "text" | "sourcePath"> & { anchor?: string | null };

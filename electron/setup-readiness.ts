@@ -5,9 +5,9 @@ import { readdir, stat } from "node:fs/promises";
 import { dirname, extname, join, resolve, sep } from "node:path";
 import { readinessSchema, RESUME_FORMAT_HELP, RESUME_PROBLEM, resumeJobsNote, type Readiness, type ReadinessItem, type ResumeRead } from "../src/shared/readiness";
 import type { CandidateProfile, CanonicalResumeEmployer, ContextManifest, Settings } from "../src/shared/schemas";
-import { BaseResumeProblem, loadCanonicalResumeBaseline, nameOnResume } from "./canonical-resume";
+import { BaseResumeProblem, baselineOtherParts, loadCanonicalResumeBaseline, nameOnResume } from "./canonical-resume";
 import { RESUME_ADDITIONS_PATH, readResumeAdditions, type ResumeAdditions } from "./resume-additions";
-import { doubtfulJob, jobReadBack } from "./resume-heading";
+import { doubtfulPlace, jobReadBack, type OtherPart } from "./resume-heading";
 import { displayText } from "./resume-sections";
 import { featuresFor, type Features } from "../src/shared/edition";
 import { currentEdition } from "./edition";
@@ -56,10 +56,10 @@ export async function checkBaseResume(workspacePath: string, relativePath: strin
         return `${[title, detail].filter(Boolean).join(" · ")} (${employer.originalBulletCount} bullet${employer.originalBulletCount === 1 ? "" : "s"})`;
       }),
       `Skills: ${baseline.originalSkillsLines.length} line${baseline.originalSkillsLines.length === 1 ? "" : "s"} · Education: ${baseline.educationHeadingLine ? `${baseline.educationLines.length} line${baseline.educationLines.length === 1 ? "" : "s"}` : "none"}${baseline.originalSummaryLines?.length ? " · Summary" : ""}`,
-      ...[jobsNote(baseline.employers, copy ?? relativePath)].flatMap((note) => note ? [`Note: ${note}`] : []),
+      ...[jobsNote(baseline.employers, baselineOtherParts(baseline), copy ?? relativePath)].flatMap((note) => note ? [`Note: ${note}`] : []),
       ...notes,
     ];
-    check = { ok: true, employers: baseline.employers.length, copy, lines, read: readBack({ headerLines: baseline.headerLines, employers: baseline.employers, skillsLines: baseline.originalSkillsLines, educationLines: baseline.educationLines }, null, additions, copy ?? relativePath) };
+    check = { ok: true, employers: baseline.employers.length, copy, lines, read: readBack({ headerLines: baseline.headerLines, employers: baseline.employers, skillsLines: baseline.originalSkillsLines, educationLines: baseline.educationLines, otherParts: baselineOtherParts(baseline) }, null, additions, copy ?? relativePath) };
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     // A known problem names the one thing to fix (#579); anything else says the file couldn't be opened and what can be.
@@ -72,9 +72,9 @@ export async function checkBaseResume(workspacePath: string, relativePath: strin
 }
 
 /** `file`: the one that was read, so the advice fits it. */
-function jobsNote(employers: CanonicalResumeEmployer[], file: string): string | null {
-  const doubtful = doubtfulJob(employers);
-  return doubtful ? resumeJobsNote(jobReadBack(doubtful.protectedLines.slice(0, 1)).title, extname(file).toLowerCase() === ".pdf") : null;
+function jobsNote(employers: CanonicalResumeEmployer[], others: OtherPart[], file: string): string | null {
+  const doubtful = doubtfulPlace(employers, others);
+  return doubtful ? resumeJobsNote(doubtful.heading, extname(file).toLowerCase() === ".pdf", doubtful.doubt) : null;
 }
 
 function readBack(read: NonNullable<BaseResumeProblem["read"]>, missing: ResumeRead["missing"], additions: ResumeAdditions, file: string): ResumeRead {
@@ -82,7 +82,7 @@ function readBack(read: NonNullable<BaseResumeProblem["read"]>, missing: ResumeR
   // A typed section counts only while the resume lacks its own, so it must be what was read.
   const used = (value: string | null | undefined, lines: string[]) => value && text(value.split("\n")) === text(lines) ? value : undefined;
   const typed = { skills: used(additions.skills, read.skillsLines), education: additions.education === null && !read.educationLines.length ? null : used(additions.education, read.educationLines) };
-  return { typed, name: nameOnResume(read.headerLines), jobs: read.employers.map((employer) => jobReadBack(employer.protectedLines)), skills: text(read.skillsLines), education: text(read.educationLines), note: jobsNote(read.employers, file), missing };
+  return { typed, name: nameOnResume(read.headerLines), jobs: read.employers.map((employer) => jobReadBack(employer.protectedLines)), skills: text(read.skillsLines), education: text(read.educationLines), note: jobsNote(read.employers, read.otherParts, file), missing };
 }
 
 const filled = (value: string | null | undefined) => Boolean(value && value.trim());

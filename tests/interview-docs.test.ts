@@ -4,9 +4,9 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { companyResearchFor } from "../electron/interview-context";
-import { checkInterviewRound } from "../electron/interview-check";
-import { pendingInterviewDocs, renderInterviewDoc, resolvePendingInterviewDoc } from "../electron/interview-render";
+import { companyResearchFor } from "../electron/interviews/interview-context";
+import { checkInterviewRound } from "../electron/interviews/interview-check";
+import { pendingInterviewDocs, renderInterviewDoc, resolvePendingInterviewDoc } from "../electron/interviews/interview-render";
 import { prepSchema, renderPrep, renderResearch, researchSchema, type PrepInput, type ResearchInput } from "../src/shared/interview-docs";
 
 const temps: string[] = [];

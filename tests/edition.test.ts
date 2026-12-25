@@ -81,14 +81,19 @@ describe("main process loads feature modules only on demand", () => {
     }
   });
 
+  it("lists every file of the interview folder, so the recruiter package holds none (#704)", async () => {
+    const files = (await readdir(join(repo, "electron", "interviews"))).map((file) => `interviews/${file.replace(/\.ts$/, "")}`);
+    expect(files.filter((name) => FEATURE_MODULES[name] !== "interviews")).toEqual([]);
+  });
+
   it("registers no interview, question, or content channels itself", () => {
     expect(main).not.toMatch(/ipcMain\.handle\("(?:interviews|questions|content):/);
   });
 
   it("no always-loaded module imports a feature-only one", async () => {
     const offModules = new Set(Object.keys(FEATURE_MODULES));
-    for (const file of await readdir(join(repo, "electron"))) {
-      const name = file.replace(/\.ts$/, "");
+    for (const file of await readdir(join(repo, "electron"), { recursive: true })) {
+      const name = file.replace(/\\/g, "/").replace(/\.ts$/, "");
       if (!file.endsWith(".ts") || offModules.has(name)) continue;
       const text = readFileSync(join(repo, "electron", file), "utf8");
       for (const off of offModules) expect(text, `${file} imports ${off}`).not.toMatch(new RegExp(`from "\\./${off}(?:\\.js)?"`));

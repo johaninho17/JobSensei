@@ -30,7 +30,7 @@ export type { QuestionAnswer, QuestionsState };
 import { countWords, validateNamedTermSupport } from "./application-artifacts";
 import { BANNED_PHRASES } from "./evidence-snapshot";
 import { postingBody } from "./fit-scoring";
-import { parseStoryBank, type Story } from "./interview-context";
+import { parseStoryBank, type Story } from "./interviews/interview-context";
 import { writeJsonAtomic, writeTextAtomic, readTextFile } from "./persistence";
 import { assertInsideWorkspace, workspaceFile } from "./workspace";
 

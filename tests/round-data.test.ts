@@ -6,7 +6,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { interviewDocData, renderInterviewDoc } from "../electron/interview-render";
+import { interviewDocData, renderInterviewDoc } from "../electron/interviews/interview-render";
 import { type PrepInput, type ResearchInput } from "../src/shared/interview-docs";
 import { questionBankSchema } from "../src/shared/question-bank";
 import { cardsFromBank } from "../src/renderer/interview-cards";
@@ -104,7 +104,7 @@ describe("round page draws data (#307)", () => {
     expect(view).not.toContain("Live window");
     expect(view).not.toContain("LiveWindow");
     expect(view).toContain("Start live mode");
-    expect(readFileSync("electron/interview-ipc.ts", "utf8")).not.toMatch(/liveWindow|set-live-collapsed|alwaysOnTop/);
+    expect(readFileSync("electron/interviews/interview-ipc.ts", "utf8")).not.toMatch(/liveWindow|set-live-collapsed|alwaysOnTop/);
     expect(readFileSync("electron/preload.ts", "utf8")).not.toContain("setLiveCollapsed");
     expect(existsSync("src/renderer/InterviewDocs.tsx")).toBe(true);
   });

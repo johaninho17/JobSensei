@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { backfillPlanSchema, mergeBackfill, runBackfill } from "../electron/interview-backfill";
+import { backfillPlanSchema, mergeBackfill, runBackfill } from "../electron/interviews/interview-backfill";
 import { computeLearnings, furthestRecordedStage } from "../src/shared/learnings";
 import { jobFolderSummarySchema, jobTrackerSchema, type JobFolderSummary } from "../src/shared/schemas";
 

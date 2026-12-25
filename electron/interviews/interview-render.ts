@@ -2,16 +2,16 @@
 // `question_bank.json` → `question_bank.md`, `prep.json` → `prep.md`, and the job's `company_research.json` →
 // `company_research.md`, and a round's `debrief_analysis.json` → `debrief_analysis.md` (#308). A Markdown file changed by hand since the app last wrote it is never replaced silently: the
 // new version waits in `interviews/.sensei/pending/<file>` until the user picks Replace or Keep mine on the round page.
-import { jobLock, withWriteLock } from "./write-lock";
+import { jobLock, withWriteLock } from "../write-lock";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, rename, rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import type { z } from "zod";
-import { DEBRIEF_JSON, PREP_JSON, RESEARCH_JSON, debriefAnalysisSchema, prepSchema, renderDebrief, renderPrep, renderResearch, researchPostingProblems, researchSchema, type DebriefAnalysis, type InterviewDocData, type Prep, type Research } from "../src/shared/interview-docs";
-import { QUESTION_BANK_JSON, questionBankProblems, questionBankSchema, renderQuestionBank, type QuestionBank } from "../src/shared/question-bank";
-import { assertInsideWorkspace } from "./layout";
-import { postingRecordFor } from "./posting-record";
-import { readJson, writeJsonAtomic, writeTextAtomic } from "./persistence";
+import { DEBRIEF_JSON, PREP_JSON, RESEARCH_JSON, debriefAnalysisSchema, prepSchema, renderDebrief, renderPrep, renderResearch, researchPostingProblems, researchSchema, type DebriefAnalysis, type InterviewDocData, type Prep, type Research } from "../../src/shared/interview-docs";
+import { QUESTION_BANK_JSON, questionBankProblems, questionBankSchema, renderQuestionBank, type QuestionBank } from "../../src/shared/question-bank";
+import { assertInsideWorkspace } from "../layout";
+import { postingRecordFor } from "../posting-record";
+import { readJson, writeJsonAtomic, writeTextAtomic } from "../persistence";
 
 const RENDERED_FILE = "interviews/.sensei/rendered.json";
 const PENDING_DIR = "interviews/.sensei/pending";

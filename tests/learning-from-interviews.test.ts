@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { provenLinesFor } from "../electron/proven-lines";
-import { companyResearchFor } from "../electron/interview-context";
+import { companyResearchFor } from "../electron/interviews/interview-context";
 import { likeInterviewed, searchLearning } from "../electron/job-search";
 import { rankInbox } from "../src/shared/job-search";
 import type { JobFolderSummary } from "../src/shared/schemas";

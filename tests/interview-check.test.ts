@@ -4,8 +4,8 @@ import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { buildCoverLetterBrief } from "../electron/evidence-snapshot";
 import { extractResponsibilityItems } from "../electron/fit-scoring";
-import { checkInterviewRound, moneyAmounts } from "../electron/interview-check";
-import { buildInterviewContext, parseStoryBank, questionBankUsage } from "../electron/interview-context";
+import { checkInterviewRound, moneyAmounts } from "../electron/interviews/interview-check";
+import { buildInterviewContext, parseStoryBank, questionBankUsage } from "../electron/interviews/interview-context";
 import { parseInterviewVoice } from "../src/shared/story-bank";
 import { BANNED_PHRASES } from "../electron/evidence-snapshot";
 

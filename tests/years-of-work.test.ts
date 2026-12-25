@@ -20,6 +20,10 @@ describe("years asked against years of matching work (#435)", () => {
     expect(yearsAsked("3-5 years of audit experience")).toBe(3);
     expect(yearsAsked("At least five years of nursing")).toBe(5);
     expect(yearsAsked("Must be 18 years old")).toBeNull();
+    // Half years are read whole (#701).
+    expect(yearsAsked("1.5+ years of dispatch work")).toBe(1.5);
+    expect(yearsAsked("2.5 - 3.5 years in retail")).toBe(2.5);
+    expect(yearsAsked("Requirements.5+ years in retail")).toBe(5);
     expect(yearsAsked("Experience with audits")).toBeNull();
     const now = new Date("2026-12-01T00:00:00Z");
     expect(monthSpan("Sep 2023 - Present", now)).toEqual([2023 * 12 + 8, 2026 * 12 + 11]);
