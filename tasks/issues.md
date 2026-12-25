@@ -13,7 +13,7 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | # | Issue | Features | Blocked |
 |---|---|---|---|
 | #515 | Cover-letter grounding warnings on every model (34 of 41 bench issues) | FEAT-003 |  |
-| #646 | Installers must not contain Agy: setup gets it from Google | FEAT-011 |  |
+| #660 | Release 0.8.2 | FEAT-011 |  |
 
 ## P2
 
@@ -29,5 +29,7 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | # | Issue | Features | Blocked |
 |---|---|---|---|
 | #626 | Put an interview round in your calendar with a file, no sign-in | FEAT-005 |  |
+| #655 | Driven test runs sometimes fail to start on a busy computer | FEAT-009 |  |
+| #659 | Undo of Tidy files disappears after leaving Profile | FEAT-008 |  |
 
-8 open, 0 of them for later.
+10 open, 0 of them for later.
