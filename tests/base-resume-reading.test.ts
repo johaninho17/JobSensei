@@ -294,6 +294,17 @@ describe("headings people leave out or repeat (#668)", () => {
     expect(blocks.some((block) => block.bullets.some((bullet) => /Marina|Farm/.test(bullet)))).toBe(false);
   });
 
+  it.each([
+    ["a lower-case company after a gap", "- Sold shoes to runners\n\nadidas\n\nStore Lead\n\n2015 - 2018\n\n- Ran the till."],
+    ["a lower-case company right below", "- Sold shoes to runners\nlululemon\nStore Lead, 2015 - 2018\n- Ran the till."],
+    ["a company set in further than the bullet", "- Sold shoes to runners\n  Northwind Outdoor\n  Store Lead\n  2015 - 2018\n- Ran the till."],
+    ["a company without dates", "- Sold shoes to runners\n  kipp schools\n  Store Lead\n- Ran the till."],
+  ])("%s starts a job and never joins the bullet above (#692)", (_name, rest) => {
+    const { sections } = resumeSections(`${HEADER}${SKILLS}## Experience\n\n**Clerk**\nBean Yard, 2018 - 2019\n${rest}\n\n${EDUCATION}`);
+    const blocks = jobBlocks(sections.find((section) => section.key === "experience")!.lines);
+    expect(blocks.map((block) => block.bullets)).toEqual([["Sold shoes to runners"], ["Ran the till."]]);
+  });
+
   it("the only Skills line, right under the last job, is the resume's skills (#684)", async () => {
     const text = HEADER + JOBS.trimEnd() + "\nSkills: forklift, radio\n\n" + EDUCATION;
     const { sections } = resumeSections(text);

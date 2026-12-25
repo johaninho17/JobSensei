@@ -202,7 +202,7 @@ function isTitledJob(text: string, below: string[]): boolean {
 }
 
 /** A list a job ends with, such as "Skills: scheduling, radio" or "Tools & technologies: …". */
-const JOB_LIST = /^(?:[a-z]+\s+(?:(?:&|and)\s+)?){0,2}(?:skills|languages|tools|technologies|tech\s+stack|software|systems|equipment|certifications?|licen[sc]es?)(?:\s+used)?\s*:\s*\S/i;
+const JOB_LIST = /^(?:[a-z]+\s+(?:(?:&|and)\s+)?){0,2}(?:skills|languages|tools|technologies|tech\s+stack|software|systems|environment|equipment|certifications?|licen[sc]es?)(?:\s+used)?\s*:\s*\S/i;
 
 /**
  * Under Experience a typed bullet is a bullet in every format, and so is a list right below a job's bullets: it belongs
@@ -225,16 +225,20 @@ function sectionLines(key: SectionKey, lines: string[]): string[] {
 
 const indentOf = (line: string) => /^\s*/.exec(line)![0].replaceAll("\t", "    ").length;
 
-/** Whether the line right below a bullet carries it on. A line that could start the next job never does. */
+/**
+ * Whether the line right below a bullet certainly carries it on. A wrong yes loses the next job without a word, a wrong
+ * no shows an odd job the user can see, so only two shapes count: a line that starts small and ends a sentence, or one
+ * that starts small, is set in further than its bullet, and is followed by nothing that belongs to a job's heading.
+ */
 function wrapsBullet(lines: string[], index: number, bulletIndent: number, bullet: string): boolean {
   const line = lines[index]!;
   const text = displayText(line);
-  if (/^\s*[#*_]/.test(line) || JOB_LIST.test(text)) return false;
-  const small = /^[a-z]{2}|^[a-z]\s/.test(text);
-  const sentence = /[.;]$/.test(text) && !/\b(?:inc|llc|ltd|co|corp)\.$/i.test(text);
-  if (indentOf(line) > bulletIndent) return small || sentence || !isJobTitle(text) && !headingDates(text) && !headingDates(displayText(lines[index + 1] ?? ""));
-  // Not set in: only the rest of an open sentence, with no dates before the next gap or bullet.
-  const rest = lines.slice(index);
-  const end = rest.findIndex((next) => !next.trim() || isBullet(typedBulletsToMarkdown(next)));
-  return small && !/[.!?;:]$/.test(bullet.trim()) && !rest.slice(0, end < 0 ? rest.length : end).some((next) => headingDates(displayText(next)));
+  if (!/^\s*(?:[a-z]{2}|a\s)/.test(line) || /[.!?;:]$/.test(bullet.trim()) || JOB_LIST.test(text)) return false;
+  if (/[.;]$/.test(text) && text.split(/\s+/).length > 1 && !/\b(?:inc|llc|ltd|co|corp)\.$/i.test(text)) return true;
+  if (indentOf(line) <= bulletIndent || headingDates(text)) return false;
+  const next = index + 1 + lines.slice(index + 1).findIndex((below) => below.trim());
+  if (next === index) return true;
+  const below = lines[next]!;
+  return isBullet(typedBulletsToMarkdown(below)) || JOB_LIST.test(displayText(below)) || next === index + 1 && wrapsBullet(lines, next, bulletIndent, "")
+    || indentOf(below) <= bulletIndent && !headingDates(displayText(below)) && (/^\s*[#*_]/.test(below) || next > index + 1);
 }
