@@ -6,7 +6,7 @@ import { basename, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { canonicalResumeDrifts, composeCanonicalResume, loadCanonicalResumeBaseline } from "../electron/canonical-resume";
 import { saveResumeAddition } from "../electron/resume-additions";
-import { experienceBulletLines, jobHeadingParts, jobReadBack } from "../electron/resume-heading";
+import { experienceBulletLines, jobBlocks, jobHeadingParts, jobReadBack } from "../electron/resume-heading";
 import { copyIntoResumes } from "../electron/resume-files";
 import { pdfLinesToMarkdown } from "../electron/pdf-resume";
 import { checkBaseResume } from "../electron/setup-readiness";
@@ -242,6 +242,26 @@ describe("headings people leave out or repeat (#668)", () => {
     expect(top.map((section) => section.key)).toEqual(["skills", "experience", "education"]);
     const pair = resumeSections(HEADER + JOBS + EDUCATION + "Skills: forklift, radio\nLanguages: Spanish\n").sections;
     expect(pair.at(-1)).toMatchObject({ key: "skills", lines: expect.arrayContaining(["forklift, radio", "Languages: Spanish"]) });
+  });
+
+  it.each([
+    ["bold titles", "**Shift Supervisor**\nNorthside Freight, 2019 - present", "**Project Manager**\nBluefin Storage, 2016 - 2019"],
+    ["heading titles", "### Shift Supervisor\nNorthside Freight, 2019 - present", "### Dock Worker\nBluefin Storage, 2016 - 2019"],
+    ["one-line jobs", "**Shift Supervisor, Northside Freight, 2019 - present**", "**Dock Worker, Bluefin Storage, 2016 - 2019**"],
+  ])("a list under a job stays with that job and is never a job itself: %s (#692)", (_name, first, second) => {
+    const { sections } = resumeSections(`${HEADER}${SKILLS}## Experience\n\n${first}\n- Ran a crew of nine.\nSkills: scheduling, radio\n\n**Languages:** Spanish, English\n\n${second}\n- Loaded trucks.\n\n${EDUCATION}`);
+    const lines = sections.find((section) => section.key === "experience")!.lines;
+    expect(lines).toContain("- Skills: scheduling, radio");
+    expect(lines).toContain("- Languages: Spanish, English");
+    const blocks = jobBlocks(lines);
+    expect(blocks.map((block) => [block.heading.length > 0, block.bullets.length])).toEqual([[true, 3], [true, 1]]);
+    expect(blocks[1]!.heading.join("\n")).toBe(second);
+  });
+
+  it.each(["Project Manager", "Training Specialist", "Volunteer Coordinator"])("a job titled %s is a job, while a section with such a name stays one (#692)", (title) => {
+    const { sections } = resumeSections(`${HEADER}${SKILLS}## Experience\n\n**Shift Supervisor**\nNorthside Freight, 2019 - present\n- Ran a crew of nine.\n\n**${title}**\nBluefin Storage, 2016 - 2019\n- Planned dock moves.\n\n**Volunteer Work**\nPantry Helper, Eastfield Pantry, 2014 - 2015\n- Sorted food.\n\n${EDUCATION}`);
+    expect(sections.map((section) => section.key)).toEqual(["skills", "experience", "extra", "education"]);
+    expect(jobBlocks(sections[1]!.lines).map((block) => block.heading[0])).toEqual(["**Shift Supervisor**", `**${title}**`]);
   });
 
   it("the only Skills line, right under the last job, is the resume's skills (#684)", async () => {

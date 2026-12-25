@@ -1,7 +1,7 @@
 // The one reading of a resume's sections (ledger R3: each candidate's own format is kept, in any order).
 // Used by the canonical parser (canonical-resume.ts) and the length measurement (resume-footprint.ts), so the two
 // never disagree about where Experience starts or ends.
-import { headingDates, isOneLineJob } from "./resume-heading";
+import { headingDates, isJobTitle, isOneLineJob } from "./resume-heading";
 
 export function displayText(value: string): string {
   return value
@@ -181,6 +181,9 @@ export function resumeSections(markdown: string): { headerLines: string[]; secti
   lines.forEach((line, index) => {
     if (index <= first || index === qualifications || known.has(index) || /^[-*+]\s/.test(line.trim())) return;
     const text = displayText(line);
+    // "Project Manager" with its employer and dates on the next line is a job, not a Projects section (#692).
+    const below = lines[index + 1] ?? "";
+    if (isJobTitle(text) && !isBullet(below) && headingDates(displayText(below))) return;
     if (headingShaped(line) && text.split(/\s+/).length <= 6 && EXTRA.test(text)) starts.push({ index, key: "extra" });
   });
   starts.sort((a, b) => a.index - b.index);
@@ -192,7 +195,20 @@ export function resumeSections(markdown: string): { headerLines: string[]; secti
   return { headerLines: lines.slice(0, first), sections };
 }
 
-/** Under Experience a typed bullet is a bullet in every format; the other sections stay as written. */
+/** A list a job ends with, such as "Skills: scheduling, radio" or "Technologies: …". */
+const JOB_LIST = /^(?:(?:technical|key|core|relevant)\s+)?(?:skills|languages|tools|technologies|tech\s+stack|software|equipment)(?:\s+used)?\s*:\s*\S/i;
+
+/**
+ * Under Experience a typed bullet is a bullet in every format, and so is a list right below a job's bullets: it belongs
+ * to that job and is never the next job's heading (#692). The other sections stay as written.
+ */
 function sectionLines(key: SectionKey, lines: string[]): string[] {
-  return key === "experience" ? lines.map(typedBulletsToMarkdown) : lines;
+  if (key !== "experience") return lines;
+  let afterBullet = false;
+  return lines.map(typedBulletsToMarkdown).map((line) => {
+    if (!line.trim()) return line;
+    const own = isBullet(line) ? line : afterBullet && JOB_LIST.test(displayText(line)) ? `- ${displayText(line)}` : line;
+    afterBullet = isBullet(own);
+    return own;
+  });
 }

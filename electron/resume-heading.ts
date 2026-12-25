@@ -31,6 +31,11 @@ function withoutLooseEnds(piece: string): string {
   }
 }
 
+/** True for a line that is a job title, such as "Project Manager". */
+export function isJobTitle(text: string): boolean {
+  return TITLE.test(text);
+}
+
 export type JobHeading = { title: string; employer: string; place: string | null };
 
 /** Title, employer and place of a job heading, or null when the parts can't be told apart for certain. */
