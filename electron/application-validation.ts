@@ -50,7 +50,7 @@ import { FRAMING_LABELS, FRAMING_MAX_LEVEL, type FramingStop } from "../src/shar
 import type { RatedLine } from "./stretch-score";
 import { baseBulletInPlace, canonicalCoverLetterDrifts, canonicalResumeDrifts } from "./canonical-resume";
 import { readCandidateProfile } from "./candidate-profile";
-import { currentContactChanges } from "./contact-changes";
+import { readContactChanges } from "./resume-additions";
 import { applyContactChanges, contactHeader, oldContactDetails, withContactChanges, type ContactChanges } from "./contact-details";
 import { readJobTracker } from "./tracker";
 import { effectiveStatus } from "../src/shared/tracker";
@@ -531,7 +531,7 @@ export function confidentialNameIssues(
  * "changed", and one that still shows the old detail is OLD_CONTACT_DETAILS's to say.
  */
 function withChangedContact(baseline: CanonicalResumeBaseline, changes: ContactChanges): CanonicalResumeBaseline {
-  return { ...baseline, headerLines: applyContactChanges(baseline.headerLines, changes, true).lines };
+  return { ...baseline, headerLines: applyContactChanges(baseline.headerLines, changes, "compare").lines };
 }
 
 function oldContactIssues(loaded: LoadedApplication): ValidationIssue[] {
@@ -589,7 +589,7 @@ function validateVisibleArtifacts(loaded: LoadedApplication, issues: ValidationI
   } else {
     collectError(issues, "RESUME_CONTENT_INVALID", loaded.resumeName, () => validateApplicationArtifact(loaded.resumeMarkdown!, "resume", { baseHasSummary: Boolean(loaded.snapshot?.canonicalResume?.summaryHeadingLine), baseHasEducation: !loaded.snapshot?.canonicalResume || Boolean(loaded.snapshot.canonicalResume.educationHeadingLine) }));
     if (loaded.snapshot?.canonicalResume) {
-      for (const drift of canonicalResumeDrifts(withContactChanges(loaded.resumeMarkdown, loaded.contactChanges, "resume", true), withChangedContact(loaded.snapshot.canonicalResume, loaded.contactChanges))) {
+      for (const drift of canonicalResumeDrifts(withContactChanges(loaded.resumeMarkdown, loaded.contactChanges, "resume", "compare"), withChangedContact(loaded.snapshot.canonicalResume, loaded.contactChanges))) {
         issues.push({
           ...issue(
             drift.code,
@@ -700,7 +700,7 @@ function validateVisibleArtifacts(loaded: LoadedApplication, issues: ValidationI
     try {
       result = validateApplicationArtifact(loaded.coverMarkdown, "cover-letter", { letterHardWordMax: loaded.applicationContext?.coverLetterBrief?.hardWordMax ?? null });
       if (loaded.snapshot?.canonicalResume) {
-        for (const drift of canonicalCoverLetterDrifts(withContactChanges(loaded.coverMarkdown, loaded.contactChanges, "letter", true), withChangedContact(loaded.snapshot.canonicalResume, loaded.contactChanges))) {
+        for (const drift of canonicalCoverLetterDrifts(withContactChanges(loaded.coverMarkdown, loaded.contactChanges, "letter", "compare"), withChangedContact(loaded.snapshot.canonicalResume, loaded.contactChanges))) {
           issues.push({
             ...issue(
               drift.code,
@@ -1056,7 +1056,7 @@ async function loadApplication(workspacePath: string, jobId: string): Promise<Lo
     applicationContext,
     candidateProfile,
     jobDescriptionText: await readOptionalText(join(jobPath, "original_jd.md")) ?? await readOptionalText(join(jobPath, "original_jd.txt")),
-    contactChanges: await currentContactChanges(workspace, candidateProfile?.sources.baseResumePath),
+    contactChanges: await readContactChanges(workspace),
     sent: Boolean(tracker?.archivedAt) || effectiveStatus({ tracker, hasApplicationMaterials: Boolean(resumeName), interviewRoundLabel: null, hasPdfs: pdfs.some((name) => /\.pdf$/i.test(name)) }) !== "saved",
   };
   // A run that writes no letter (src/shared/cover-letter-policy.ts) ignores any cover_letter.md left from an older run.

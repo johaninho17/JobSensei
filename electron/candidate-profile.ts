@@ -3,7 +3,6 @@ import { readFile, stat } from "node:fs/promises";
 import type { CandidateProfile, CandidateProfileCreate, InterviewLogistics, Settings } from "../src/shared/schemas";
 import { EMPTY_INTERVIEW_LOGISTICS, candidateProfileCreateSchema, candidateProfileSchema } from "../src/shared/schemas";
 import { readJson, writeJsonAtomic, writeTextAtomic } from "./persistence";
-import { clearContactChanges } from "./resume-additions";
 import { recruiterBehaviorFor } from "./recruiter-defaults";
 import { candidateAreas, defaultSearchPlaces } from "../src/shared/job-search";
 
@@ -130,7 +129,6 @@ export async function createCandidateProfile(
 export async function updateCandidateProfileSources(workspacePath: string, settings: Settings): Promise<void> {
   const current = await readCandidateProfile(workspacePath);
   if (!current) return;
-  if (settings.baseResumePath !== current.sources.baseResumePath) await clearContactChanges(workspacePath);
   await writeJsonAtomic(join(workspacePath, candidateProfileRelativePath), candidateProfileSchema.parse({
     ...current,
     sources: {

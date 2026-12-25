@@ -269,7 +269,7 @@ ipcMain.handle("profile:get", async () => {
 });
 ipcMain.handle("profile:create", async (_event, input) => createCandidateProfile(requireWorkspace(), input, await settingsStore.get()));
 ipcMain.handle("profile:update-preferences", async (_event, preferences) => updateCandidateProfilePreferences(requireWorkspace(), preferences));
-ipcMain.handle("profile:update-details", async (_event, details) => savingContactChanges(requireWorkspace(), () => updateCandidateProfileDetails(requireWorkspace(), {
+ipcMain.handle("profile:update-details", async (_event, details) => savingContactChanges(requireWorkspace(), (folder) => updateCandidateProfileDetails(folder, {
   transitionSummary: typeof details?.transitionSummary === "string" ? details.transitionSummary : undefined,
   confidentialNames: Array.isArray(details?.confidentialNames) ? details.confidentialNames.filter((value: unknown): value is string => typeof value === "string") : undefined,
   boundaries: Array.isArray(details?.boundaries) ? details.boundaries.filter((value: unknown): value is string => typeof value === "string") : undefined,

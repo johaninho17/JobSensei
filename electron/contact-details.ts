@@ -2,6 +2,7 @@
 // Settings in its place. Only that detail changes; the order, separators, bold and links stay the resume's own. What
 // can't be told for certain is left alone, never guessed.
 import { isRegion, readsAsJobTitle } from "./resume-heading";
+import { US_STATES } from "../src/shared/posting-fields";
 import { resumeSections } from "./resume-sections";
 import type { ContactKind } from "../src/shared/schemas";
 
@@ -80,31 +81,45 @@ function find(kind: ContactKind, lines: string[]): Hit[] {
   return lines.flatMap((line, index) => kind === "phone" ? phones(line, index) : kind === "email" ? emails(line, index) : places(line, index, index === first));
 }
 
-const usable = (kind: ContactKind, value: string) => kind === "phone" ? digits(value).length >= 7 : kind === "email" ? /^\S+@\S+\.\S+$/.test(value) : Boolean(value.trim());
+export const usableDetail = (kind: ContactKind, value: string) => kind === "phone" ? digits(value).length >= 7 : kind === "email" ? /^\S+@\S+\.\S+$/.test(value) : Boolean(value.trim());
 
-/** Where the detail stands for certain: as it is now or was, else the only one of its kind (never with `knownOnly`). */
-function locate(kind: ContactKind, hits: Hit[], change: ContactChange, knownOnly: boolean): Hit[] {
+/** A place without its zip code and "USA", its state as two letters: how a resume may write the same town again. */
+function placeKey(value: string): string {
+  const [city = "", region = "", ...rest] = unescaped(value).split(/\s*,\s*/);
+  const state = region.replace(/\s+\d{5}(?:-\d{4})?$/, "");
+  const code = Object.entries(US_STATES).find(([name]) => name.toLowerCase() === state.toLowerCase())?.[1] ?? state;
+  return [city, code, ...rest.filter((part) => !/^(?:usa?|u\.s\.a?\.?|united states)$/i.test(part))].join(",").toLowerCase();
+}
+const wasDetail = (kind: ContactKind, text: string, change: ContactChange) =>
+  change.was.some((value) => sameDetail(kind, text, value) || (kind === "location" && placeKey(text) === placeKey(value)));
+
+/**
+ * What the header is read for:
+ * - "edit": the user just changed a detail. The only one of its kind counts too, whatever Settings said before.
+ * - "file": a base resume as it is now. Only a detail an edit replaced; anything else is the file's own and stands.
+ * - "compare": a document and what it is held to. As "file", and the new detail is written one way in both.
+ */
+export type ContactReading = "edit" | "file" | "compare";
+
+function locate(kind: ContactKind, hits: Hit[], change: ContactChange, reading: ContactReading): Hit[] {
   const now = hits.filter((hit) => sameDetail(kind, hit.text, change.to));
   if (now.length) return now;
-  const known = hits.filter((hit) => change.was.some((value) => sameDetail(kind, hit.text, value)));
-  const from = known.length || knownOnly ? known : kind === "location" ? hits.filter((hit) => hit.plainPlace) : hits;
+  const known = hits.filter((hit) => wasDetail(kind, hit.text, change));
+  const from = known.length || reading !== "edit" ? known : kind === "location" ? hits.filter((hit) => hit.plainPlace) : hits;
   return from.every((hit) => sameDetail(kind, hit.text, from[0]!.text)) ? from : [];
 }
 
-/**
- * The header with each changed detail in its place, and the details that weren't found for certain. `found` is how the
- * header wrote the ones that were. With `knownOnly`, a detail the changes don't name is left as it is.
- */
-export function applyContactChanges(headerLines: string[], changes: ContactChanges, knownOnly = false): { lines: string[]; missing: ContactKind[]; found: Partial<Record<ContactKind, string>> } {
+/** The header with each changed detail in its place, and how the header wrote the ones that were found for certain. */
+export function applyContactChanges(headerLines: string[], changes: ContactChanges, reading: ContactReading): { lines: string[]; found: Partial<Record<ContactKind, string>> } {
   const lines = [...headerLines];
-  const missing: ContactKind[] = [];
   const found: Partial<Record<ContactKind, string>> = {};
   for (const kind of CONTACT_KINDS) {
     const change = changes[kind];
-    if (!change) continue;
-    const hits = usable(kind, change.to) ? locate(kind, find(kind, lines), change, knownOnly) : [];
-    if (!hits.length) { missing.push(kind); continue; }
+    const hits = change && usableDetail(kind, change.to) ? locate(kind, find(kind, lines), change, reading) : [];
+    if (!change || !hits.length) continue;
     found[kind] = unescaped(hits[0]!.text);
+    // The file already says it, in its own way.
+    if (reading === "file" && sameDetail(kind, hits[0]!.text, change.to)) continue;
     // From the end, so earlier positions stay right.
     for (const hit of [...hits].reverse()) {
       const line = lines[hit.line]!;
@@ -113,7 +128,7 @@ export function applyContactChanges(headerLines: string[], changes: ContactChang
       lines[hit.line] = before + text + line.slice(hit.end);
     }
   }
-  return { lines, missing, found };
+  return { lines, found };
 }
 
 /** The details a finished document still shows as they were before the user changed them. */
@@ -122,8 +137,7 @@ export function oldContactDetails(headerLines: string[], changes: ContactChanges
     const change = changes[kind];
     if (!change) return false;
     const hits = find(kind, headerLines);
-    const shows = (value: string) => hits.some((hit) => sameDetail(kind, hit.text, value));
-    return !shows(change.to) && change.was.some(shows);
+    return !hits.some((hit) => sameDetail(kind, hit.text, change.to)) && hits.some((hit) => wasDetail(kind, hit.text, change));
   });
 }
 
@@ -136,9 +150,9 @@ export function contactHeader(markdown: string, document: "resume" | "letter"): 
 }
 
 /** A document's text with the changed details in its header. */
-export function withContactChanges(markdown: string, changes: ContactChanges, document: "resume" | "letter" = "resume", knownOnly = false): string {
+export function withContactChanges(markdown: string, changes: ContactChanges, document: "resume" | "letter", reading: ContactReading): string {
   const header = contactHeader(markdown, document);
-  const next = applyContactChanges(header, changes, knownOnly).lines;
+  const next = applyContactChanges(header, changes, reading).lines;
   const lines = markdown.replaceAll("\r\n", "\n").split("\n");
   header.forEach((line, index) => {
     const at = next[index] === line ? -1 : lines.indexOf(line);

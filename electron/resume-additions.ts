@@ -1,7 +1,7 @@
 // A section the base resume doesn't have, typed by the user during setup (#576, #579): its skills, or its education.
 // Kept beside the profile, one entry per resume file, so the resume file itself is never changed. canonical-resume.ts
 // is the only reader; a section the file does have always wins. The contact details the user changed since (#705,
-// contact-changes.ts) are kept here too, for exactly the file they were made on.
+// contact-changes.ts) are kept here too, for the candidate and not for one file: they go wherever the old detail stands.
 import { mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
 import { z } from "zod";
@@ -18,39 +18,34 @@ const additionsSchema = z.object({
   resumes: z.record(z.string(), z.object({
     skills: z.string().optional(),
     education: z.string().nullable().optional(),
-    contact: z.object({ sourceSha256: z.string(), phone: contactChangeSchema, email: contactChangeSchema, location: contactChangeSchema }).optional(),
   })),
+  contact: z.object({ phone: contactChangeSchema, email: contactChangeSchema, location: contactChangeSchema }).optional(),
 });
 /** `education: null`: the user said there is none to list (#610). */
 export type ResumeAdditions = { skills?: string; education?: string | null; contact?: ContactChanges };
 
-const readAll = async (workspace: string) => {
+const readAll = async (workspace: string): Promise<z.infer<typeof additionsSchema>> => {
   const parsed = additionsSchema.safeParse(await readJson<unknown>(workspaceFile(workspace, RESUME_ADDITIONS_PATH)).catch(() => null));
-  return parsed.success ? parsed.data.resumes : {};
+  return parsed.success ? parsed.data : { schemaVersion: 1, resumes: {} };
 };
-
-/** Changed contact details come only with the hash of the file they were made on. */
-export async function readResumeAdditions(workspace: string, resumePath: string, sourceSha256: string | null = null): Promise<ResumeAdditions> {
-  const { contact, ...typed } = (await readAll(workspace))[resumePath] ?? {};
-  if (!contact || contact.sourceSha256 !== sourceSha256) return typed;
-  const { sourceSha256: _file, ...changes } = contact;
-  return { ...typed, contact: changes };
-}
-
-export async function saveContactChanges(workspace: string, resumePath: string, sourceSha256: string, changes: ContactChanges): Promise<void> {
-  const resumes = await readAll(workspace);
-  const { contact, ...typed } = resumes[resumePath] ?? {};
-  if (!contact && !Object.keys(changes).length) return;
+async function writeAll(workspace: string, next: z.infer<typeof additionsSchema>): Promise<void> {
   const path = workspaceFile(workspace, RESUME_ADDITIONS_PATH);
   await mkdir(dirname(path), { recursive: true });
-  await writeJsonAtomic(path, { schemaVersion: 1, resumes: { ...resumes, [resumePath]: { ...typed, ...(Object.keys(changes).length ? { contact: { sourceSha256, ...changes } } : {}) } } });
+  await writeJsonAtomic(path, next);
 }
 
-/** Another base resume was chosen: the newest resume wins over every change made before it. */
-export async function clearContactChanges(workspace: string): Promise<void> {
-  const resumes = await readAll(workspace);
-  if (!Object.values(resumes).some((entry) => entry.contact)) return;
-  await writeJsonAtomic(workspaceFile(workspace, RESUME_ADDITIONS_PATH), { schemaVersion: 1, resumes: Object.fromEntries(Object.entries(resumes).map(([path, { contact: _contact, ...typed }]) => [path, typed])) });
+/** `asWritten`: only the typed sections, without the contact details changed since. */
+export async function readResumeAdditions(workspace: string, resumePath: string, asWritten = false): Promise<ResumeAdditions> {
+  const { resumes, contact } = await readAll(workspace);
+  return { ...resumes[resumePath], ...(contact && !asWritten ? { contact } : {}) };
+}
+
+export const readContactChanges = async (workspace: string): Promise<ContactChanges> => (await readAll(workspace)).contact ?? {};
+
+export async function saveContactChanges(workspace: string, contact: ContactChanges): Promise<void> {
+  const { contact: before, ...rest } = await readAll(workspace);
+  const some = Object.keys(contact).length > 0;
+  if (before || some) await writeAll(workspace, { ...rest, ...(some ? { contact } : {}) });
 }
 
 /** Plain lines: no Markdown marks or bullets, and nothing that would read as a section heading of its own. */
@@ -66,15 +61,13 @@ export async function saveResumeAddition(workspace: string, resumePath: string, 
   const none = section === "education" && text === null;
   const value = section === "skills" ? lines.length ? notHeading(lines.join(", ")) : "" : lines.map(notHeading).join("\n");
   if (!value && !none) throw new Error(section === "skills" ? "Type at least one skill." : "Type what your Education section should say.");
-  const path = workspaceFile(workspace, RESUME_ADDITIONS_PATH);
-  const resumes = await readAll(workspace);
-  await mkdir(dirname(path), { recursive: true });
-  await writeJsonAtomic(path, { schemaVersion: 1, resumes: { ...resumes, [resumePath]: { ...resumes[resumePath], [section]: none ? null : value } } });
+  const all = await readAll(workspace);
+  await writeAll(workspace, { ...all, resumes: { ...all.resumes, [resumePath]: { ...all.resumes[resumePath], [section]: none ? null : value } } });
 }
 
 /** The resume's text with the contact details the user changed and the typed sections it lacks: Skills just above the jobs, Education at the end, headed like the jobs are. */
 export function withTypedSections(source: string, typed: ResumeAdditions): string {
-  const markdown = typed.contact ? withContactChanges(source, typed.contact) : source;
+  const markdown = typed.contact ? withContactChanges(source, typed.contact, "resume", "file") : source;
   if (!typed.skills && !typed.education) return markdown;
   const { sections } = resumeSections(markdown);
   const has = (key: string) => sections.some((section) => section.key === key);

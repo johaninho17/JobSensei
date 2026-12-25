@@ -205,7 +205,7 @@ export async function loadCanonicalResumeBaseline(workspacePath: string, relativ
   const source = await readFile(sourcePath);
   const extension = extname(relativePath).toLowerCase();
   const footprint = await profileBaseResume(workspacePath, relativePath);
-  const typed: ResumeAdditions = await readResumeAdditions(workspacePath, relativePath, asWritten ? null : sha256(source));
+  const typed: ResumeAdditions = await readResumeAdditions(workspacePath, relativePath, asWritten);
   if (extension === ".md") {
     return parseCanonicalMarkdown(withTypedSections(source.toString("utf8"), typed), relativePath, sha256(source), "markdown", footprint, [], typed.education === null);
   }

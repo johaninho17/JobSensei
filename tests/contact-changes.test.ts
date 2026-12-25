@@ -1,7 +1,9 @@
 // A phone, email or place edited in Settings reaches new resumes and letters (#705). Fictional people only.
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { finalizeApplication } from "../electron/application-finalize";
 import { validateJobApplication } from "../electron/application-validation";
@@ -14,6 +16,7 @@ import { buildContextManifest } from "../electron/context";
 import { createEvidenceSnapshot } from "../electron/evidence-snapshot";
 import { readTextFile } from "../electron/persistence";
 import { computeReadiness } from "../electron/setup-readiness";
+import { IdentityForm } from "../src/renderer/ProfileFields";
 import { findingWords } from "../src/shared/check-wording";
 import { featuresFor } from "../src/shared/edition";
 import { keptOnResumeNote, knownLogistics } from "../src/shared/profile-fields";
@@ -96,29 +99,71 @@ describe("a detail edited in Settings", () => {
     ["a street address", "location", "**Alex Morgan**\n12 Main St, Austin, TX 78701 | 555-010-0100"],
   ] as const)("is not guessed at: %s", (_name, kind, text) => {
     const lines = text.split("\n");
-    expect(applyContactChanges(lines, { [kind]: { to: NEW[kind], was: [] } })).toMatchObject({ lines, missing: [kind] });
+    expect(applyContactChanges(lines, { [kind]: { to: NEW[kind], was: [] } }, "edit")).toEqual({ lines, found: {} });
   });
 
-  it("a newly chosen base resume, or a changed file, wins over older edits", async () => {
+  const rewrite = (text: string, file = BASE) => writeFile(join(root, file), text + BODY.replace("Supported API integration 1.", "Supported API integrations."));
+
+  it("stands when something else in the resume file is fixed, and when the old place is written another way", async () => {
+    await person();
+    await edit({ phone: "555-020-0200", location: "Denver, CO" });
+    await rewrite("# **ALEX MORGAN**\n555.010.0100 | alex@example.com | Austin, Texas 78701");
+    expect(await header()).toBe("# **ALEX MORGAN**\n555-020-0200 | alex@example.com | Denver, CO");
+  });
+
+  it("gives way, per detail, when the file shows something else for it", async () => {
+    await person();
+    await edit({ phone: "555-020-0200", location: "Denver, CO" });
+    await rewrite("# **ALEX MORGAN**\n555-030-0300 | alex@example.com | Austin, TX");
+    expect(await header()).toBe("# **ALEX MORGAN**\n555-030-0300 | alex@example.com | Denver, CO");
+    // The new number in the file's own writing, or no number at all, is left as the file has it.
+    await rewrite("# **ALEX MORGAN**\n(555) 020 0200 | alex@example.com | Reno, NV");
+    expect(await header()).toBe("# **ALEX MORGAN**\n(555) 020 0200 | alex@example.com | Reno, NV");
+    await rewrite("# **ALEX MORGAN**\nalex@example.com");
+    expect(await header()).toBe("# **ALEX MORGAN**\nalex@example.com");
+  });
+
+  it("another base resume: an old detail is replaced there too, a new one stands", async () => {
+    await person();
+    await edit({ phone: "555-020-0200", location: "Denver, CO" });
+    await rewrite("**Alex Morgan**\nBoise, ID | 555-010-0100", "resumes/second.md");
+    await updateCandidateProfileSources(root, settings("resumes/second.md"));
+    expect(await header("resumes/second.md")).toBe("**Alex Morgan**\nBoise, ID | 555-020-0200");
+  });
+
+  it("a second edit replaces the first and what the file still shows; an edit back leaves the file's own", async () => {
     await person();
     await edit({ phone: "555-020-0200" });
-    await writeFile(join(root, "resumes", "second.md"), HEADER + BODY);
-    await updateCandidateProfileSources(root, settings("resumes/second.md"));
-    expect(await header("resumes/second.md")).toContain("(555) 010-0100");
-    await updateCandidateProfileSources(root, settings(BASE));
-    expect(await header()).toContain("(555) 010-0100");
     await edit({ phone: "555-030-0300" });
-    expect(await header()).toContain("555-030-0300");
-    await writeFile(join(root, BASE), `${HEADER}${BODY}\n`);
-    expect(await header()).toContain("(555) 010-0100");
+    await rewrite(HEADER);
+    expect(await header()).toContain("555-030-0300 |");
+    await edit({ phone: "555 010 0100" });
+    expect(await header()).toBe(HEADER);
   });
 
-  it("reaches a PDF base resume read from its Word or Markdown copy", async () => {
+  it("reaches a PDF base resume read from its copy, also after the copy or the PDF changes", async () => {
     await person();
     await writeFile(join(root, "resumes", "base.pdf"), "%PDF-1.4 made up");
     await updateCandidateProfileSources(root, settings("resumes/base.pdf"));
     await edit({ phone: "555-020-0200" });
+    await rewrite(HEADER);
+    await writeFile(join(root, "resumes", "base.pdf"), "%PDF-1.4 made up again");
     expect(await header("resumes/base.pdf")).toContain("555-020-0200");
+    await rewrite(HEADER.replace("(555) 010-0100", "555-040-0400"));
+    expect(await header("resumes/base.pdf")).toContain("555-040-0400");
+  });
+
+  it("one candidate's edit never reaches another's resume, with the same file name and the same details", async () => {
+    process.env.JOBSENSEI_EDITION = "recruiter";
+    await person();
+    const other = await mkdtemp(join(tmpdir(), "contact-other-"));
+    try {
+      await cp(root, other, { recursive: true });
+      await edit({ phone: "555-020-0200" });
+      expect(await header()).toContain("555-020-0200");
+      expect((await loadCanonicalResumeBaseline(other, BASE)).headerLines.join("\n")).toBe(HEADER);
+      expect((await readCandidateProfile(other))?.identity.phone).toBe(OLD.phone);
+    } finally { await rm(other, { recursive: true, force: true }); }
   });
 
   it("a recruiter's facts form counts only what was typed in it", async () => {
@@ -184,6 +229,12 @@ describe("drafts and the check", () => {
     await writeFile(job(".sensei/tracker.json"), JSON.stringify({ schemaVersion: 1, status: "applied", appliedAt: "2026-11-12", updatedAt: "2026-11-12T00:00:00.000Z" }));
     expect(await old()).toEqual([]);
   });
+});
+
+it("the note stays beside its own field", () => {
+  const html = renderToStaticMarkup(createElement(IdentityForm, { values: { fullName: "", artifactPrefix: "", email: "", phone: "", location: "Peoria, IL" }, onChange: () => undefined, kept: ["location"] }));
+  expect(html.match(/be matched on your base resume/g)).toHaveLength(1);
+  expect(html.slice(html.indexOf("Peoria, IL"))).toContain("be matched on your base resume");
 });
 
 it("a location saved with the details is not missing in Setup, What Agy sees or prep", async () => {
