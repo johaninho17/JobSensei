@@ -4,8 +4,12 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { newQueueItem } from "../shared/job-queue";
 import { looksLikePastedPosting } from "../shared/paste-limits";
-import type { JobFolderSummary, JobQueue, StagedReading } from "../shared/schemas";
+import { asJob } from "../shared/application-history";
+import { findDuplicateJob } from "../shared/job-organize";
+import { effectiveStatus } from "../shared/tracker";
+import type { JobFolderSummary, JobQueue, RememberedApplication, StagedReading } from "../shared/schemas";
 import { messageOf, plural, type QueueJob } from "./app-shared";
+import { describeApplication } from "./OverviewView";
 import { PostingSections } from "./PostingReading";
 import { DropArea } from "./DropArea";
 
@@ -27,6 +31,17 @@ export function draftWarnings(fields: Fields, reading: StagedReading): string[] 
   if (!requirements && !duties) warnings.push("No requirements or duties were found, so the fit score has little to go on. Check this is the whole posting.");
   else if ((!requirements || !duties) && reading.reading.characters < SHORT_POSTING) warnings.push("This posting is short. Check it is the whole description.");
   return [...new Set(warnings)];
+}
+
+/** The card's line for a posting the user already has or applied to, deleted jobs included (#675); null when it's new. */
+export function knownBefore(jobs: JobFolderSummary[], deletedJobs: RememberedApplication[], incoming: { url: string | null; company: string; title: string }): string | null {
+  // An application first: a copy saved later must not hide that the user applied.
+  const applications = [...jobs.filter((job) => effectiveStatus(job) !== "saved"), ...deletedJobs.map(asJob)];
+  const found = findDuplicateJob(applications, incoming) ?? findDuplicateJob(jobs, incoming);
+  if (!found) return null;
+  const applied = effectiveStatus(found.job) !== "saved";
+  const what = found.samePosting === false ? "an earlier posting of this role" : found.samePosting ? "this job" : "this role";
+  return `${applied ? `You applied to ${what} before` : `You already have ${what}`}: ${describeApplication(found.job)}`;
 }
 
 /** A posting that was already a job when it was saved. */
@@ -51,8 +66,10 @@ const fieldsOf = (reading: StagedReading): Fields => ({
   pay: reading.reading.pay ?? "",
 });
 
-export function AddJobPanel({ jobs, queue, prefill, onClose, onQueueJob, onConfirmNotApplied, onAdded }: {
+export function AddJobPanel({ jobs, deletedJobs, queue, prefill, onClose, onQueueJob, onConfirmNotApplied, onAdded }: {
   jobs: JobFolderSummary[];
+  /** Applications whose job was deleted. */
+  deletedJobs: RememberedApplication[];
   queue: JobQueue;
   prefill: AddJobPrefill | null;
   onClose: () => void;
@@ -200,6 +217,7 @@ export function AddJobPanel({ jobs, queue, prefill, onClose, onQueueJob, onConfi
         <datalist id={companies}>{companyNames.map((name) => <option key={name} value={name} />)}</datalist>
         {drafts.map((draft) => {
           const warnings = draftWarnings(draft.fields, draft.reading);
+          const known = knownBefore(jobs, deletedJobs, { url: draft.url, company: draft.fields.company.trim(), title: draft.fields.title.trim() });
           const unsure = new Set(draft.reading.meta.unsure ?? []);
           const field = (key: keyof Fields, label: string, hint?: string) => <label className={`add-job-field${unsure.has(key) && !draft.fields[key].trim() ? " is-unsure" : ""}`}>
             <span>{label}{unsure.has(key) && !draft.fields[key].trim() ? <em> · not found</em> : null}</span>
@@ -210,6 +228,7 @@ export function AddJobPanel({ jobs, queue, prefill, onClose, onQueueJob, onConfi
               <span className="muted">{draft.source}</span>
               <button className="btn-link" onClick={() => setDrafts((current) => current.filter((candidate) => candidate.id !== draft.id))}>Remove</button>
             </header>
+            {known && <p className="add-job-known" role="status">{known}</p>}
             <div className="add-job-fields">
               {field("title", "Title")}
               {field("company", "Company")}
