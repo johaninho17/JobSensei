@@ -11,7 +11,7 @@ import type { AgyUsageView, JobFolderSummary, RememberedApplication } from "../s
 import { Section } from "./Section";
 import { formatJobDate } from "./app-shared";
 import { AppPage, Panel, PanelGrid, Stat } from "./Templates";
-import { LearningsView } from "./InterviewsHome";
+import { LearningsView } from "./Learnings";
 import type { JobsFilter, JobsTab } from "./JobsHome";
 
 const pct = (value: number | null) => value === null ? "—" : `${Math.round(value * 100)}%`;

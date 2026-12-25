@@ -11,18 +11,19 @@ import { useUiState } from "./ui-state";
 import { jobCompany, messageOf, plural } from "./app-shared";
 import { AppPage, ViewSwitch } from "./Templates";
 import { DropArea } from "./DropArea";
+import { PastInterviews } from "./PastInterviews";
 
 /** The open view, kept for the session; another page writes it to open the recordings. */
 export const PRACTICE_VIEW_KEY = "practice:view";
-type PracticeView = "better" | "recordings";
+type PracticeView = "better" | "recordings" | "past";
 
-export function PracticeHome({ jobs, onOpenFile, onOpenMock }: { jobs: JobFolderSummary[]; onOpenFile: (path: string) => void; /** Mock Interview, where mock findings are approved. */ onOpenMock?: () => void }) {
+export function PracticeHome({ jobs, onOpenFile, onOpenInterview, onOpenMock }: { jobs: JobFolderSummary[]; onOpenInterview: (jobId: string, roundId?: string) => void; onOpenFile: (path: string) => void; /** Mock Interview, where mock findings are approved. */ onOpenMock?: () => void }) {
   const [view, setView] = useUiState<PracticeView>(PRACTICE_VIEW_KEY, "better");
   return <AppPage className="practice-home" title="Get better"
-    views={<ViewSwitch<PracticeView> label="Get better" value={view} onChange={setView} views={[{ id: "better", label: "What to work on" }, { id: "recordings", label: "Recordings" }]} />}>
+    views={<ViewSwitch<PracticeView> label="Get better" value={view} onChange={setView} views={[{ id: "better", label: "What to work on" }, { id: "recordings", label: "Recordings" }, { id: "past", label: "Past interviews" }]} />}>
     {/* What to work on asks about the findings itself, so the line would say them twice (U208). */}
     {view === "recordings" && <ContentNotice onOpenFindings={onOpenMock} />}
-    {view === "better" ? <GetBetterView onTryMock={onOpenMock} onAddRecording={() => setView("recordings")} /> : <div className="learned"><YourContent jobs={jobs} onOpenFile={onOpenFile} /></div>}
+    {view === "better" ? <GetBetterView onTryMock={onOpenMock} onAddRecording={() => setView("recordings")} /> : view === "past" ? <PastInterviews jobs={jobs} onOpen={onOpenInterview} /> : <div className="learned"><YourContent jobs={jobs} onOpenFile={onOpenFile} /></div>}
   </AppPage>;
 }
 
