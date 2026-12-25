@@ -15,6 +15,7 @@ import { IdentityForm, LogisticsForm, PrivateNamesField, VoiceFileField } from "
 import { useUnsavedEdits } from "./unsaved";
 import { AppPage, Panel, SectionNav, SettingsRow } from "./Templates";
 import { readSaved, writeSaved } from "./ui-state";
+import { Problem } from "./States";
 
 type Section = "voice" | "truth" | "interview" | "resume" | "identity" | "privacy";
 const SECTIONS: Array<{ id: Section; label: string }> = [
@@ -162,7 +163,7 @@ export function SettingsView({ archiveDays, onArchiveDays, profile, settings, on
       <SectionNav label="Settings sections" items={SECTIONS} value={section} onChange={openSection} />
       <div className="section-page-main">
         <h2>{SECTIONS.find((item) => item.id === section)!.label}</h2>
-        {problem && <p className="inline-error" role="alert">{problem}</p>}
+        {problem && <Problem>{problem}</Problem>}
 
         {section === "voice" && <Panel>
           {draft.voice !== null && <SettingsRow wide title="Your writing voice" control={<VoiceFileField path={voicePath} value={draft.voice} onChange={(voice) => set({ voice })} />} />}

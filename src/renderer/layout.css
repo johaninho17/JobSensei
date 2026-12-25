@@ -347,21 +347,10 @@
 .toast .btn-link { color: var(--canvas); font-weight: 650; }
 .toast-close { width: 28px; height: 28px; border: 0; border-radius: var(--radius-s); color: var(--canvas); background: none; font-size: var(--fs-18); cursor: pointer; opacity: .7; }
 .toast-close:hover { opacity: 1; }
-.shortcuts-panel { width: min(560px, 92vw); margin: 10vh auto 0; padding: var(--space-4) var(--space-5); border: 1px solid var(--line); border-radius: var(--radius-m); color: var(--ink); background: var(--raised); box-shadow: var(--shadow); }
-.shortcuts-panel:focus { outline: none; }
-.company-dialog { display: grid; gap: var(--space-3); width: min(440px, 92vw); margin: 18vh auto 0; padding: var(--space-4) var(--space-5); border: 1px solid var(--line); border-radius: var(--radius-m); color: var(--ink); background: var(--raised); box-shadow: var(--shadow); }
-.company-dialog h2 { margin: 0; font: 600 var(--fs-18)/1.3 var(--font-ui); }
-.company-dialog p { margin: 0; color: var(--muted); font-size: var(--fs-13); }
-.company-dialog input { min-height: 36px; padding: 0 var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-s); color: var(--ink); background: var(--canvas); font: inherit; }
-.company-dialog-actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
 /* Always ringed: after a mouse click the browser hides the focus, and then only the red answer stood out (#720). */
-.confirm-dialog button:focus { outline: none; box-shadow: var(--focus); }
-.shortcuts-panel header { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-3); }
-.shortcuts-panel h2 { margin: 0; }
 .shortcuts-panel dl { display: grid; gap: var(--space-2); margin: 0; }
 .shortcuts-panel dl > div { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: var(--space-3); align-items: baseline; }
 .shortcuts-panel dd { margin: 0; color: var(--muted); }
-.health-panel { max-height: 80vh; overflow: auto; }
 .health-group { padding: var(--space-2) 0; border-top: 1px solid var(--line); }
 .health-group summary { cursor: pointer; }
 .health-group summary span { color: var(--muted); }
@@ -425,7 +414,6 @@
 .doc-inline { padding-top: var(--space-3); }
 .doc-inline-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding-bottom: var(--space-2); border-bottom: 1px solid var(--line); color: var(--muted); font: var(--fs-12) var(--font-ui); }
 .doc-inline-body { padding-top: var(--space-3); }
-.doc-inline-empty { margin: 0; padding: var(--space-4) 0; color: var(--muted); }
 .subtabs-panel > .dashboard-stack { padding-top: var(--space-3); }
 
 /* Jobs home: one-line setup banner, compact status filter, queue in its own subtab. */
@@ -784,7 +772,6 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 .recruiter-notes .onboarding-actions { margin-top: var(--space-2); align-items: center; }
 
 /* Who is this for? (recruiter plan R5) */
-.who-dialog { width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 64px); overflow: auto; }
 .who-list { list-style: none; margin: var(--space-2) 0; padding: 0; display: grid; gap: var(--space-2); }
 .who-list > li { padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--canvas); }
 .who-list > li.is-good { border-color: var(--accent); }
@@ -813,14 +800,10 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 /* Privacy and terms (recruiter plan R6, both editions) */
 .privacy-page { max-width: var(--measure); }
 .privacy-page hr { border: 0; border-top: 1px solid var(--line); margin: var(--space-4) 0; }
-.privacy-dialog { width: min(720px, calc(100vw - 32px)); max-height: calc(100vh - 64px); overflow: auto; }
 .btn-primary.is-danger { background: var(--risk); border-color: var(--risk); color: var(--on-accent); }
 
 /* Candidate intake (recruiter plan R8) */
-.intake-dialog { width: min(600px, calc(100vw - 32px)); max-height: 100%; margin-top: 0; overflow: auto; }
 /* A question is asked over the dialog it is about, wherever that one is drawn (#717). */
-.search-overlay:has(> .confirm-dialog) { z-index: 1801; }
-.search-overlay:has(> .intake-dialog) { padding-block: 32px; grid-template-rows: minmax(0, 1fr); }
 .candidate-intake { display: grid; gap: var(--space-3); }
 .candidate-intake label small, .intake-label small { display: block; color: var(--muted); font-size: var(--fs-13); font-weight: 400; }
 .candidate-intake textarea { width: 100%; padding: var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-s); color: var(--ink); background: var(--canvas); font: inherit; resize: vertical; }
@@ -833,7 +816,6 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 .candidates-nav { display: flex; gap: var(--space-1); padding: var(--space-2) var(--space-5) 0; border-bottom: 1px solid var(--line); }
 .candidates-nav button { padding: var(--space-2) var(--space-3); border: 0; border-bottom: 2px solid transparent; color: var(--muted); background: none; font: 600 var(--fs-13) var(--font-ui); cursor: pointer; }
 .candidates-nav button[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
-.recruiter-settings { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 200px); margin-top: 0; overflow-y: auto; }
 .recruiter-settings-tabs { padding: 0; margin-bottom: var(--space-3); }
 .recruiter-settings-body section { display: grid; gap: var(--space-2); margin-bottom: var(--space-4); }
 .recruiter-settings-body h3, .candidate-settings h3 { margin: 0; font: 600 var(--fs-15) var(--font-ui); }

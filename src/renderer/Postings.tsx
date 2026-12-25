@@ -7,6 +7,8 @@ import { newQueueItem } from "../shared/job-queue";
 import { WhoIsThisFor } from "./Candidates";
 import { AppPage } from "./Templates";
 import { useUnsavedEdits } from "./unsaved";
+import { Dialog } from "./Dialog";
+import { Loading, Problem } from "./States";
 
 const message = (caught: unknown) => (caught instanceof Error ? caught.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") : "Something went wrong.");
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
@@ -85,8 +87,8 @@ export function PostingsView({ activeId, onActive, onToast }: { activeId: string
       <textarea id="postings-input" rows={3} value={input} onChange={(event) => setInput(event.target.value)} placeholder="https://jobs.example.com/…" />
       <div className="onboarding-actions"><button className="btn-primary" disabled={busy || !input.trim()}>{busy ? "Adding…" : "Add and choose candidates"}</button></div>
     </form>
-    {error && <p className="inline-error" role="alert">{error}</p>}
-    {!entries && !error && <p className="muted">Reading postings…</p>}
+    {error && <Problem>{error}</Problem>}
+    {!entries && !error && <Loading>Reading postings…</Loading>}
     {entries && !entries.length && <p className="muted">No postings yet. Add one above.</p>}
     {entries && entries.length > 0 && <table className="pipeline-table postings-table">
       <thead><tr><th scope="col">Company</th><th scope="col">Role</th><th scope="col">Added</th><th scope="col">Given to</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
@@ -99,13 +101,9 @@ export function PostingsView({ activeId, onActive, onToast }: { activeId: string
       </tr>)}</tbody>
     </table>}
     {asking && <WhoIsThisFor posting={asking.posting} remaining={asking.remaining} activeId={activeId} onDone={(ids, forRest) => { asking.resolve(ids, forRest); setAsking(null); }} />}
-    {company && <div className="search-overlay" role="presentation">
-      <form className="company-dialog" role="dialog" aria-modal="true" aria-labelledby="postings-company-title" onSubmit={(event) => { event.preventDefault(); company.resolve(companyName.trim() || null); setCompany(null); }}>
-        <h2 id="postings-company-title">Which company is this?</h2>
-        <p>{company.posting.title ?? "This posting"} doesn't name the employer. A team, division, or recruiting agency isn't the company.</p>
-        <input autoFocus value={companyName} maxLength={120} onChange={(event) => setCompanyName(event.target.value)} aria-label="Company name" />
-        <div className="company-dialog-actions"><button type="button" className="btn-quiet" onClick={() => { company.resolve(null); setCompany(null); }}>Skip</button><button className="btn-primary" disabled={!companyName.trim()}>Save</button></div>
-      </form>
-    </div>}
+    {company && <Dialog title="Which company is this?" onClose={() => { company.resolve(null); setCompany(null); }} onSubmit={() => { company.resolve(companyName.trim() || null); setCompany(null); }} actions={<><button type="button" className="btn-quiet" onClick={() => { company.resolve(null); setCompany(null); }}>Skip</button><button className="btn-primary" disabled={!companyName.trim()}>Save</button></>}>
+      <p>{company.posting.title ?? "This posting"} doesn't name the employer. A team, division, or recruiting agency isn't the company.</p>
+      <input autoFocus value={companyName} maxLength={120} onChange={(event) => setCompanyName(event.target.value)} aria-label="Company name" />
+    </Dialog>}
   </AppPage>;
 }

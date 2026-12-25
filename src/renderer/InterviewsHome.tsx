@@ -18,6 +18,7 @@ import { AppPage, ViewSwitch } from "./Templates";
 import type { MockReview } from "../shared/mock-review";
 import { reviewTrend } from "../shared/review-trend";
 import { DropArea } from "./DropArea";
+import { EmptyLine } from "./States";
 
 type InterviewsView = "active" | "past";
 
@@ -83,7 +84,7 @@ export function InterviewsHome({ allJobs, onSendPrompt, onOpen, onOpenMock }: { 
         {!interviewIsPast(job) && <span className="process-side">{action && <button className="btn-quiet btn-small process-action" onClick={action.run}>{action.label}</button>}</span>}
       </li>;
     })}</ul>}
-    {!list.length && <p className="doc-inline-empty">Nothing here.</p>}
+    {!list.length && <EmptyLine>Nothing here.</EmptyLine>}
   </>;
   // Current and Past split by the one rule of what is current (interview-progress.ts).
   const isCurrent = (job: JobFolderSummary) => activeInterviews([job]).length === 1;

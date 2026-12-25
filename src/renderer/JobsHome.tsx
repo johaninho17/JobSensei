@@ -17,6 +17,7 @@ import { FitBadge, type JobWorkspaceTab, type QueueJob, jobCompany, formatJobDat
 import { useDismiss } from "./menu-dismiss";
 import { localDay, parseDay } from "../shared/dates";
 import { bulkMovedLine } from "./move-toasts";
+import { Dialog } from "./Dialog";
 
 // CSV columns follow the edition: no interview column where interviews are left out.
 export const CSV_COLUMNS = { interviews: FEATURES.interviews };
@@ -31,12 +32,8 @@ const HEALTH_GROUPS: Array<{ id: string; title: string; help: string; match: (jo
 
 /** Data health: which jobs have gaps in their data, grouped by what's missing, each with the way to fill it. */
 function DataHealthPanel({ jobs, onOpenJob, onClose }: { jobs: JobFolderSummary[]; onOpenJob: (jobId: string) => void; onClose: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => { const opener = document.activeElement as HTMLElement | null; ref.current?.focus(); return () => opener?.focus?.(); }, []);
   const complete = jobs.filter((job) => !HEALTH_GROUPS.some((group) => group.match(job))).length;
-  return <div className="search-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <div className="shortcuts-panel health-panel" role="dialog" aria-modal="true" aria-labelledby="health-title" tabIndex={-1} ref={ref} onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); onClose(); } }}>
-      <header><h2 id="health-title">Data health</h2><button className="btn-quiet" onClick={onClose}>Close</button></header>
+  return <Dialog title="Data health" size="m" className="health-panel" closeOnOutside onClose={onClose} actions={<button className="btn-quiet" onClick={onClose}>Close</button>}>
       <p className="muted">{complete} of {plural(jobs.length, "job")} have complete data.</p>
       {HEALTH_GROUPS.map((group) => {
         const matching = jobs.filter(group.match);
@@ -47,8 +44,7 @@ function DataHealthPanel({ jobs, onOpenJob, onClose }: { jobs: JobFolderSummary[
           <ul>{matching.map((job) => <li key={job.id}><button className="btn-link" onClick={() => { onClose(); onOpenJob(job.id); }}>{jobCompany(job)}{job.title ? `, ${job.title}` : ""}</button> <span className="muted">{TRACKER_LABELS[effectiveStatus(job)]}</span></li>)}</ul>
         </details>;
       })}
-    </div>
-  </div>;
+  </Dialog>;
 }
 
 export type JobsFilter = "all" | "active" | "interviewing" | "review" | "favorites" | "quiet";

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { messageOf } from "./app-shared";
 import { contentWaitingLine, NO_CONTENT_WAITING, type ContentWaiting } from "../shared/content-waiting";
+import { Problem } from "./States";
 
 /** `onOpenFindings` opens Mock Interview, where mock findings are approved (U207: it used to open Recordings). */
 export function ContentNotice({ onOpenFindings }: { onOpenFindings?: () => void }) {
@@ -28,5 +29,5 @@ export function ContentNotice({ onOpenFindings }: { onOpenFindings?: () => void 
       {waiting.findings > 0 && onOpenFindings && <button className="btn-quiet btn-small" onClick={onOpenFindings}>Review</button>}
       {waiting.careerFiles > 0 && FEATURES.dataAnalysis && <button className="btn-quiet btn-small" disabled={reading} onClick={() => void readFiles()}>{reading ? "Reading…" : "Read career files"}</button>}
     </span>
-  </p>{problem && <p className="inline-error" role="alert">{problem}</p>}</>;
+  </p>{problem && <Problem>{problem}</Problem>}</>;
 }

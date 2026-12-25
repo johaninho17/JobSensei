@@ -8,6 +8,7 @@ import { applicationFacts, type ApplicationFact } from "../shared/application-fa
 import type { Submission } from "../shared/submission";
 import type { NoteDocument } from "../shared/line-notes";
 import { mayMakePdfs } from "./pdf-question";
+import { Loading, Problem } from "./States";
 
 const MUST_LABEL = { met: "Met", learnable: "To learn", blocker: "Blocker" } as const;
 
@@ -33,8 +34,8 @@ export function ReviewPanel({ job, resume, onUpdateTracker, onOpen }: { job: Job
   async function markApplied() {
     if (await mayMakePdfs([...(resume ? [resume] : []), `jobs/${job.id}/cover_letter.md`], onOpen)) await window.sensei.candidates.markApplied(job.id);
   }
-  if (error) return <p className="inline-error" role="alert">{error}</p>;
-  if (review === undefined) return <p className="muted">Reading the drafts…</p>;
+  if (error) return <Problem>{error}</Problem>;
+  if (review === undefined) return <Loading>Reading the drafts…</Loading>;
   if (review === null) return <p className="muted">No tailored resume yet. It appears here once Agy finishes this job.</p>;
   return <section className="review-panel" aria-label="Review before sending">
     <div className="review-bar">
@@ -50,7 +51,7 @@ export function ReviewPanel({ job, resume, onUpdateTracker, onOpen }: { job: Job
           : <button className="btn-primary" disabled={working} onClick={() => void act(markApplied)}>{working ? "Saving the PDFs…" : "Mark applied"}</button>}
       </span>
     </div>
-    {actionError && <p className="inline-error" role="alert">{actionError}</p>}
+    {actionError && <Problem>{actionError}</Problem>}
     <div className="doc-split is-aside-first">
       <div className="review-job">
         <h3>The job</h3>

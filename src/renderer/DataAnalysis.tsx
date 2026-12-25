@@ -2,6 +2,7 @@
 // and checks Agy's findings (electron/data-analysis.ts); nothing changes without the user's pick.
 import { useEffect, useState } from "react";
 import { readableQuote, type AnalysisView, type FixRow, type StoredFinding } from "../shared/data-analysis";
+import { Problem } from "./States";
 
 const KIND_LABEL: Record<StoredFinding["kind"], string> = { thin: "Thin", stale: "Out of date", conflict: "Conflict", duplicate: "Duplicate", import: "New file" };
 const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason)).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
@@ -42,8 +43,8 @@ export function DataAnalysis({ onToast }: { onToast: (message: string) => void }
       <h2 id="data-analysis-title">Your data{open.length > 0 && <span className="da-count">{open.length}</span>}</h2>
       {checkButton}
     </div>
-    {view.error && !view.running && <p className="inline-error" role="alert">The last check failed: {view.error}</p>}
-    {problem && <p className="inline-error" role="alert">{problem}</p>}
+    {view.error && !view.running && <Problem>The last check failed: {view.error}</Problem>}
+    {problem && <Problem>{problem}</Problem>}
     {open.length > 0 && <ul className="da-list">{open.map((finding) => <FindingCard key={finding.key} finding={finding} onDone={(message) => { onToast(message); load(); }} />)}</ul>}
   </section>;
 }
@@ -80,6 +81,6 @@ function FindingCard({ finding, onDone }: { finding: StoredFinding; onDone: (mes
       {editing && <button className="btn-link" disabled={busy} onClick={() => { setEditing(false); setRow(finding.fix.row); }}>Cancel</button>}
       <button className="btn-link pq-remove" disabled={busy} onClick={() => void decide("refuse")}>Refuse</button>
     </div>
-    {problem && <p className="inline-error" role="alert">{problem}</p>}
+    {problem && <Problem>{problem}</Problem>}
   </li>;
 }

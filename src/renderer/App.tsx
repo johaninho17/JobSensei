@@ -58,6 +58,8 @@ import { UNNAMED_CLIENT } from "../shared/posting-company";
 import { movedLine, undoApplies, withToast, withoutMovesOf } from "./move-toasts";
 import type { MenuChoice } from "./Menu";
 import { AddJobPanel, addedToast, type AddJobPrefill } from "./AddJobPanel";
+import { Dialog } from "./Dialog";
+import { EmptyLine, Loading, Problem } from "./States";
 
 const emptyWorkspace: WorkspaceSummary = { path: "", repositoryRoot: "", status: "unconfigured", contextFileCount: 0, jobCount: 0, hasIndex: false, hasCandidateProfile: false, hasBaseResume: false, agyAvailable: false, warnings: [] };
 const emptySettings: Settings = { schemaVersion: 1, workspacePath: null, baseResumePath: null, secondaryResumePaths: [], linkedinProfilePath: null, updatedAt: "" };
@@ -1318,7 +1320,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     "--right-resizer-width": layout.agy && !drawer && !setupView.signIn ? `${GRIP}px` : "0px",
     "--drawer-width": `${layout.agy}px`,
   } as CSSProperties;
-  const contextSourcesBlock = <section className="panel"><h2>{FEATURES.candidates ? "Candidate files" : "Career sources"}</h2><p>{FEATURES.candidates ? "Checked files are what Agy may use for this candidate." : "Checked files are what Agy reads as facts about you. Structured files are the strongest evidence."}</p><ContextAdder onAdd={(kind, paths) => void addContextFiles(kind, paths)} onReveal={() => undefined} /><div className="context-tree">{tree.length ? tree.map((node) => <TreeNode key={node.relativePath} node={node} selectedPath={selectedPath} baseResume={baseResume} onSelect={selectFile} selectedPaths={selectedCareerPaths} onTogglePath={togglePath} onDelete={deletePath} revealPath={treeRevealPath} />) : <p className="empty-small">No career context folders found.</p>}</div></section>;
+  const contextSourcesBlock = <section className="panel"><h2>{FEATURES.candidates ? "Candidate files" : "Career sources"}</h2><p>{FEATURES.candidates ? "Checked files are what Agy may use for this candidate." : "Checked files are what Agy reads as facts about you. Structured files are the strongest evidence."}</p><ContextAdder onAdd={(kind, paths) => void addContextFiles(kind, paths)} onReveal={() => undefined} /><div className="context-tree">{tree.length ? tree.map((node) => <TreeNode key={node.relativePath} node={node} selectedPath={selectedPath} baseResume={baseResume} onSelect={selectFile} selectedPaths={selectedCareerPaths} onTogglePath={togglePath} onDelete={deletePath} revealPath={treeRevealPath} />) : <EmptyLine>No career context folders found.</EmptyLine>}</div></section>;
   const contextResumesBlock = <section className="panel"><h2>Resumes</h2><ResumeSources settings={resumeSettings} selectedPath={selectedPath} onSelect={selectFile} onChoose={chooseResume} onRemoveSecondary={removeSecondary} /></section>;
   const recruiterNotesBlock = FEATURES.candidates ? <RecruiterNotes name={candidateProfile?.identity.fullName ?? null} onSaved={(path) => void checkContextPath(path)} /> : null;
   // Setup is the Profile page's first tab (U78); the Recruiter Edition shows it in its own candidate profile.
@@ -1419,11 +1421,11 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
             findings={FEATURES.dataAnalysis ? <DataAnalysis onToast={showToast} /> : undefined}
             savedAnswers={FEATURES.applicationQuestions ? <SavedAnswers onToast={showToast} /> : undefined}
             bullets={FEATURES.candidates ? undefined : <BulletBankPanel onToast={showToast} />}
-            jobFiles={<section className="panel"><h2>Job files in context</h2><button className="btn-link" onClick={() => { setSelectedJobFiles([]); void updateContext(selectedCareerPaths, []); }} disabled={!selectedJobFiles.length}>Clear job files ({selectedJobFiles.length})</button><div className="context-tree">{jobTree.length ? jobTree.map((node) => <TreeNode key={node.relativePath} node={node} selectedPath={selectedPath} baseResume={baseResume} onSelect={selectFile} selectedPaths={selectedJobFiles} onTogglePath={togglePath} onDelete={deletePath} revealPath={treeRevealPath} />) : <p className="empty-small">No job folders yet.</p>}</div></section>}
+            jobFiles={<section className="panel"><h2>Job files in context</h2><button className="btn-link" onClick={() => { setSelectedJobFiles([]); void updateContext(selectedCareerPaths, []); }} disabled={!selectedJobFiles.length}>Clear job files ({selectedJobFiles.length})</button><div className="context-tree">{jobTree.length ? jobTree.map((node) => <TreeNode key={node.relativePath} node={node} selectedPath={selectedPath} baseResume={baseResume} onSelect={selectFile} selectedPaths={selectedJobFiles} onTogglePath={togglePath} onDelete={deletePath} revealPath={treeRevealPath} />) : <EmptyLine>No job folders yet.</EmptyLine>}</div></section>}
           />
           : <JobsHome key={jobsAsk} jobs={jobs} onArchiveQuiet={FEATURES.overview ? archiveDays === null ? () => void startAutoArchive() : null : undefined} onOrderChange={(ids) => { jobOrder.current = ids; }} onOpenJob={openJob} onOpenJobView={openJobView} onOpenEvaluation={(jobId) => { setEvaluationRequest({ jobId, at: Date.now() }); openJobView(jobId, "application"); }} onMoveToTrash={(jobId) => deletePath(`jobs/${jobId}`)} onUpdateTracker={updateTracker} onToast={showToast} statusGroup={jobsStatusGroup} onStatusGroup={setJobsStatusGroup} queue={jobQueue} agyReady={agyReady} onOpenAgy={() => setRightPanelOpen(true)} onSaveQueue={(next) => void saveQueue(next)} onQueueJob={queueJob} onAddJob={() => openAddJob(null)} setup={<SetupLine readiness={readiness} onOpen={() => showPage("setup-home")} />} />}
-        {loading && <div className="viewer-state">Reading local workspace…</div>}
-        {error && <p className="error-copy viewer-error">{error}</p>}
+        {loading && <Loading>Reading local workspace…</Loading>}
+        {error && <Problem>{error}</Problem>}
       </section>
     </div>
     {layout.agy > 0 && !setupView.signIn && <div className="panel-resizer is-right" role="separator" aria-label="Resize the Agy panel" aria-orientation="vertical" aria-valuemin={AGY_PANEL_MIN} aria-valuemax={agyMaximum()} aria-valuenow={layout.agy} tabIndex={0} onPointerDown={beginPanelResize} onKeyDown={resizePanelWithKeyboard} onDoubleClick={() => setAgyWidth(430)} title="Drag to resize; double-click to reset" />}
@@ -1471,33 +1473,24 @@ const SINGLE_KEYS: Array<[string, string]> = [
 
 function ShortcutsPanel({ onClose }: { onClose: () => void }) {
   const [single, setSingle] = useState(singleKeysOn);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => { const opener = document.activeElement as HTMLElement | null; ref.current?.focus(); return () => opener?.focus?.(); }, []);
-  return <div className="search-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <div className="shortcuts-panel" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title" tabIndex={-1} ref={ref} onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); onClose(); } }}>
-      <header><h2 id="shortcuts-title">Keyboard shortcuts</h2><button className="btn-quiet" onClick={onClose}>Close</button></header>
-      <dl>{(single ? [...SHORTCUTS, ...SINGLE_KEYS] : SHORTCUTS).map(([keys, action]) => <div key={keys}><dt><kbd>{keys}</kbd></dt><dd>{action}</dd></div>)}</dl>
-      <label className="shortcuts-single"><input type="checkbox" checked={single} onChange={(event) => { setSingle(event.target.checked); setSingleKeys(event.target.checked); }} /> Also use single letters and numbers</label>
-    </div>
-  </div>;
+  return <Dialog title="Keyboard shortcuts" size="m" className="shortcuts-panel" closeOnOutside onClose={onClose} actions={<button className="btn-quiet" onClick={onClose}>Close</button>}>
+    <dl>{(single ? [...SHORTCUTS, ...SINGLE_KEYS] : SHORTCUTS).map(([keys, action]) => <div key={keys}><dt><kbd>{keys}</kbd></dt><dd>{action}</dd></div>)}</dl>
+    <label className="shortcuts-single"><input type="checkbox" checked={single} onChange={(event) => { setSingle(event.target.checked); setSingleKeys(event.target.checked); }} /> Also use single letters and numbers</label>
+  </Dialog>;
 }
 
 /** Asks which company a pasted posting is for, when the paste never names it. */
 function CompanyDialog({ title, via, onDone }: { title: string | null; via: string | null; onDone: (company: string | null) => void }) {
   const [value, setValue] = useState("");
-  return <div className="search-overlay" role="presentation" onKeyDown={(event) => { if (event.key === "Escape") onDone(null); }}>
-    <form className="company-dialog" role="dialog" aria-modal="true" aria-labelledby="company-dialog-title" onSubmit={(event) => { event.preventDefault(); onDone(value.trim() || null); }}>
-      <h2 id="company-dialog-title">Which company is this?</h2>
-      <p>The posting{title ? <> for <strong>{title}</strong></> : null} doesn't name the employer.{via ? <> {via} is a recruiting agency hiring for a client, so it isn't the company.</> : " A team, business unit, or job site isn't the company."}</p>
-      <input autoFocus value={value} placeholder="Company name" aria-label="Company name" onChange={(event) => setValue(event.target.value)} />
-      <div className="company-dialog-actions">
-        <button type="button" className="btn-quiet" onClick={() => onDone(null)}>Skip</button>
-        {/* Agy drafts without naming the agency or guessing the employer (#415). */}
-        <button type="button" className="btn-quiet" onClick={() => onDone(UNNAMED_CLIENT)}>Don't know: unnamed client</button>
-        <button className="btn-primary" disabled={!value.trim()}>Add job</button>
-      </div>
-    </form>
-  </div>;
+  return <Dialog title="Which company is this?" onClose={() => onDone(null)} onSubmit={() => onDone(value.trim() || null)} actions={<>
+    <button type="button" className="btn-quiet" onClick={() => onDone(null)}>Skip</button>
+    {/* Agy drafts without naming the agency or guessing the employer (#415). */}
+    <button type="button" className="btn-quiet" onClick={() => onDone(UNNAMED_CLIENT)}>Don't know: unnamed client</button>
+    <button className="btn-primary" disabled={!value.trim()}>Add job</button>
+  </>}>
+    <p>The posting{title ? <> for <strong>{title}</strong></> : null} doesn't name the employer.{via ? <> {via} is a recruiting agency hiring for a client, so it isn't the company.</> : " A team, business unit, or job site isn't the company."}</p>
+    <input autoFocus value={value} placeholder="Company name" aria-label="Company name" onChange={(event) => setValue(event.target.value)} />
+  </Dialog>;
 }
 
 
@@ -1544,7 +1537,7 @@ function InterviewWorkspaceStandalone({ jobId, roundId }: { jobId: string; round
   return <main className="standalone-shell">
     <ConfirmHost />
     <header className="topbar standalone-topbar"><div className="wordmark"><span className="wordmark-mark">S</span><span>Sensei</span></div><nav className="focus-navigation" aria-label="Interview window"><button className="btn-quiet" onClick={() => whenSaved(() => setPreview(null))} disabled={!preview}>Back to questions</button></nav><div className="standalone-title"><strong>{job ? jobCompany(job) : overview?.company ?? displayJobName(jobId)}</strong><small>{activeRound?.label ?? job?.title ?? "Interview preparation"}</small></div><button className="theme-toggle" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>{theme === "dark" ? "Day" : "Night"}</button></header>
-    <section className="standalone-workspace">{error && <p className="inline-error">{error}</p>}{job && overview && activeRound ? preview ? <section className="viewer-panel standalone-document"><div className="viewer-header"><div><h1>{preview.name}</h1></div><div className="viewer-header-actions"><span className="label source">{preview.fileType.toUpperCase()}</span><button className="viewer-close" onClick={() => whenSaved(() => setPreview(null))} aria-label="Return to interview dashboard">×</button></div></div><DocumentView preview={preview} isBaseResume={false} onExported={() => undefined} onSaved={async (saved) => setPreview(saved)} /></section> : <InterviewView job={job} overview={overview} loading={false} initialRoundId={activeRound.id} standalone onRoundChange={setActiveRoundId} onOpenFile={(path) => void selectDocument(path)} /> : !error && <p className="dashboard-loading">Loading interview workspace…</p>}</section>
+    <section className="standalone-workspace">{error && <Problem>{error}</Problem>}{job && overview && activeRound ? preview ? <section className="viewer-panel standalone-document"><div className="viewer-header"><div><h1>{preview.name}</h1></div><div className="viewer-header-actions"><span className="label source">{preview.fileType.toUpperCase()}</span><button className="viewer-close" onClick={() => whenSaved(() => setPreview(null))} aria-label="Return to interview dashboard">×</button></div></div><DocumentView preview={preview} isBaseResume={false} onExported={() => undefined} onSaved={async (saved) => setPreview(saved)} /></section> : <InterviewView job={job} overview={overview} loading={false} initialRoundId={activeRound.id} standalone onRoundChange={setActiveRoundId} onOpenFile={(path) => void selectDocument(path)} /> : !error && <p className="dashboard-loading">Loading interview workspace…</p>}</section>
   </main>;
 }
 
@@ -1553,7 +1546,7 @@ function InterviewWorkspaceStandalone({ jobId, roundId }: { jobId: string; round
 
 function ResumeSources({ settings, selectedPath, onSelect, onChoose, onRemoveSecondary }: { settings: Settings; selectedPath: string | null; onSelect: (path: string) => void; onChoose: (role: "base" | "secondary") => void; onRemoveSecondary: (path: string) => void }) {
   const secondary = settings.secondaryResumePaths;
-  return <section className="resume-sources"><div className="resume-heading"><span>Resume sources</span><span className="count">{(settings.baseResumePath ? 1 : 0) + secondary.length}</span></div><div className="resume-row-label"><span>Base resume</span><button className="btn-quiet btn-small" onClick={() => onChoose("base")}>Change</button></div>{settings.baseResumePath ? <button className={`resume-file ${selectedPath === settings.baseResumePath ? "is-selected" : ""}`} onClick={() => onSelect(settings.baseResumePath!)}><span className="file-icon">{settings.baseResumePath.endsWith("docx") ? "DOC" : "PDF"}</span><span className="tree-name">{settings.baseResumePath.split("/").pop()}</span><span className="base-mark">Base</span></button> : <p className="empty-small">No base resume selected.</p>}<div className="resume-row-label"><span>Secondary resumes</span><button className="btn-quiet btn-small" onClick={() => onChoose("secondary")}>Add</button></div>{secondary.length ? secondary.map((path) => <div className="resume-file-row" key={path}><button className={`resume-file ${selectedPath === path ? "is-selected" : ""}`} onClick={() => onSelect(path)}><span className="file-icon">{path.endsWith("docx") ? "DOC" : "PDF"}</span><span className="tree-name">{path.split("/").pop()}</span></button><button className="remove-button" aria-label={`Remove ${path.split("/").pop()}`} title="Remove secondary resume" onClick={() => onRemoveSecondary(path)}>×</button></div>) : <p className="empty-small">Older resumes add historical support.</p>}<div className="resume-row-label education-label"><span>LinkedIn profile</span></div><p className="resume-note">Education and additional career context</p></section>;
+  return <section className="resume-sources"><div className="resume-heading"><span>Resume sources</span><span className="count">{(settings.baseResumePath ? 1 : 0) + secondary.length}</span></div><div className="resume-row-label"><span>Base resume</span><button className="btn-quiet btn-small" onClick={() => onChoose("base")}>Change</button></div>{settings.baseResumePath ? <button className={`resume-file ${selectedPath === settings.baseResumePath ? "is-selected" : ""}`} onClick={() => onSelect(settings.baseResumePath!)}><span className="file-icon">{settings.baseResumePath.endsWith("docx") ? "DOC" : "PDF"}</span><span className="tree-name">{settings.baseResumePath.split("/").pop()}</span><span className="base-mark">Base</span></button> : <EmptyLine>No base resume selected.</EmptyLine>}<div className="resume-row-label"><span>Secondary resumes</span><button className="btn-quiet btn-small" onClick={() => onChoose("secondary")}>Add</button></div>{secondary.length ? secondary.map((path) => <div className="resume-file-row" key={path}><button className={`resume-file ${selectedPath === path ? "is-selected" : ""}`} onClick={() => onSelect(path)}><span className="file-icon">{path.endsWith("docx") ? "DOC" : "PDF"}</span><span className="tree-name">{path.split("/").pop()}</span></button><button className="remove-button" aria-label={`Remove ${path.split("/").pop()}`} title="Remove secondary resume" onClick={() => onRemoveSecondary(path)}>×</button></div>) : <EmptyLine>Older resumes add historical support.</EmptyLine>}<div className="resume-row-label education-label"><span>LinkedIn profile</span></div><p className="resume-note">Education and additional career context</p></section>;
 }
 
 function TreeNode({ node, selectedPath, baseResume, onSelect, depth = 0, selectedPaths, onTogglePath, onDelete, revealPath: highlightedPath }: { node: FileTreeNode; selectedPath: string | null; baseResume: string | null; onSelect: (path: string) => void; depth?: number; selectedPaths: string[]; onTogglePath: (path: string, checked: boolean) => void; onDelete: (path: string) => void; revealPath: string | null }) {

@@ -11,6 +11,7 @@ import { useUnsavedEdits, whenSaved } from "./unsaved";
 import { AppPage, ViewSwitch } from "./Templates";
 import { useUiState } from "./ui-state";
 import { DropArea } from "./DropArea";
+import { Loading, Problem } from "./States";
 
 /** Setup items that are filled in right in the row instead of in Settings. */
 const INLINE_SETUP: ReadonlySet<ReadinessItem["action"]> = new Set(["story", "logistics", "private-names", "voice", "targets", "facts"]);
@@ -127,7 +128,7 @@ function SetupEditor({ action, profile, onSaved, onClose }: { action: ReadinessI
       <label className="setup-check"><input type="checkbox" checked={approval} onChange={(event) => setApproval(event.target.checked)} /> The candidate approves each job before it is tailored</label>
       <label className="setup-field"><span>Companies to skip (one per line; the current employer on the resume is always skipped)</span><textarea rows={2} value={values.skip} onChange={set("skip")} placeholder={"A former employer\nA company they've already applied to"} /></label>
     </>}
-    {problem && <p className="inline-error" role="alert">{problem}</p>}
+    {problem && <Problem>{problem}</Problem>}
     <div className="onboarding-actions"><button className="btn-primary" disabled={saving} onClick={() => void save()}>{saving ? "Saving…" : "Save"}</button><button className="btn-quiet" onClick={onClose}>Cancel</button></div>
   </div>;
 }
@@ -151,7 +152,7 @@ export function setupStatus(readiness: Readiness, recruiter: boolean): string {
 export function SetupHome({ readiness, profile, onProfileSaved, onRefresh, onAction, onReveal, onAddLinkedin, onToast, embedded = false }: { onToast: (message: string) => void; /** Shown as a tab of the Profile page (U78): no page title of its own. */ embedded?: boolean; readiness: Readiness | null; profile: CandidateProfile | null; onProfileSaved: (profile: CandidateProfile | null) => void; onRefresh: () => void; onAction: (action: ReadinessItem["action"]) => void; onReveal: (path: string) => void; onAddLinkedin: () => void }) {
   useEffect(() => { onRefresh(); }, []);
   const [editing, setEditing] = useState<ReadinessItem["action"] | null>(null);
-  if (!readiness) return <section className="setup-home"><p className="muted">Checking your setup…</p></section>;
+  if (!readiness) return <section className="setup-home"><Loading>Checking your setup…</Loading></section>;
   const row = (item: ReadinessItem) => <li key={item.id} className={`setup-row is-${item.state}`}>
     <span className="setup-state">{READINESS_STATE[item.state]}</span>
     {/* A done step is one line; what it read and what it improves open on request (U82). */}

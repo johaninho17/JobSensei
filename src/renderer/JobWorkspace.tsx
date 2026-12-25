@@ -36,6 +36,7 @@ import { mayMakePdfs } from "./pdf-question";
 import { CATEGORY_LABELS, CLASSIFICATION_LABELS, type EvaluationView } from "../shared/evaluation";
 import { answerSections } from "../shared/answer-bank";
 import { localDay } from "../shared/dates";
+import { EmptyLine, Loading, Problem } from "./States";
 
 function TrackerPanel({ job, onUpdate }: { job: JobFolderSummary; onUpdate: (update: JobTrackerUpdate) => Promise<void> }) {
   const tracker = job.tracker;
@@ -274,7 +275,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
         </div>
       </div>
     </header>
-    {renameError && <p className="inline-error" role="alert">{renameError}</p>}
+    {renameError && <Problem>{renameError}</Problem>}
     {editingDetails && <EditJobDetails job={job} onClose={() => setEditingDetails(false)} onSaved={(next) => { onJobChanged(next); setEditingDetails(false); }} />}
     {showRounds ? interviewLoading ? <div className="round-line" aria-busy="true" /> : <RoundLine steps={steps} currentId={openStep?.id ?? null} onSelect={navigateRound} next={isArchived(job) || trackerStatus === "offer" || steps.some((step) => step.round?.status === "planned" && !step.date) ? undefined : { jobId: job.id, onPrepare: (label) => onInsertPrompt({ prompt: `Prepare ${jobLabel(job, " ")} ${label ? `${label} interview` : "next interview round"} (job: ${job.id})`.replace(/\s+/g, " "), label: `Prepare ${label?.toLowerCase() ?? "next round"}` }), onSaved: (next, roundId) => { setKept({ jobId: job.id, overview: next }); navigateRound(roundId); } }} />
       : job.hasApplicationMaterials && trackerStatus !== "rejected" && trackerStatus !== "withdrawn" && <JobProgress steps={jobSteps({ issues: issues.length, errors: errorCount, pdf: pdfState, applied: trackerStatus !== "saved", appliedOn: effectiveAppliedAt(job) ? formatJobDate(effectiveAppliedAt(job)!) : null, marksApplied: FEATURES.pdfsMarkApplied, interviews: FEATURES.interviews })} onChecks={openChecks} onPdfs={() => openAppView("resume")} />}
@@ -302,7 +303,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
           {/* Shown once there are rounds; the Interview tab has the empty state (#223). */}
           {FEATURES.interviews && (interviewLoading || rounds.length > 0) && <section className="panel">
             <h2>Interviews</h2>
-            {interviewLoading ? <p className="muted">Reading rounds…</p> : <ol className="round-list">{steps.map((step) => <li key={step.id}>{step.round ? <button className="btn-link" onClick={() => navigateRound(step.id)}>{step.label}</button> : <span>{step.label}</span>}<span className={`round-state is-${step.state}`}>{stepWhen(step)}</span></li>)}</ol>}
+            {interviewLoading ? <Loading>Reading rounds…</Loading> : <ol className="round-list">{steps.map((step) => <li key={step.id}>{step.round ? <button className="btn-link" onClick={() => navigateRound(step.id)}>{step.label}</button> : <span>{step.label}</span>}<span className={`round-state is-${step.state}`}>{stepWhen(step)}</span></li>)}</ol>}
           </section>}
           <TrackerPanel job={job} onUpdate={onUpdateTracker} />
         </div>
@@ -350,7 +351,7 @@ const CHANGE_LABEL = { reworded: "Reworded", added: "Added", removed: "Removed" 
 
 /** Compare with base (#351, #550): each changed line with its words marked; unchanged lines fold into one line per section. */
 function ChangesView({ changes, base }: { changes: ResumeChanges; base: "resume" | "cover letter" }) {
-  if (!changes.changed) return <p className="doc-inline-empty">Every line matches your base {base}.</p>;
+  if (!changes.changed) return <EmptyLine>Every line matches your base {base}.</EmptyLine>;
   const count = (state: BulletChange["state"]) => changes.sections.reduce((total, section) => total + section.changes.filter((change) => change.state === state).length, 0);
   const summary = (["reworded", "added", "removed"] as const).map((state) => [count(state), CHANGE_LABEL[state].toLowerCase()] as const).filter(([value]) => value > 0).map(([value, label]) => `${value} ${label}`).join(" · ");
   return <div className="resume-changes">
@@ -495,7 +496,7 @@ function QuestionsPanel({ jobId }: { jobId: string }) {
   </div>;
   return <div className="questions-panel">
     {status && <p className={`questions-status is-${state!.status}`} role="status" aria-live="polite">{running && <span className="run-dot" aria-hidden="true" />}{status}</p>}
-    {!state && <p className="doc-inline-empty">Written questions from the application form appear here during the application run (Greenhouse, Ashby, and Lever links). For other jobs, paste the questions below.</p>}
+    {!state && <EmptyLine>Written questions from the application form appear here during the application run (Greenhouse, Ashby, and Lever links). For other jobs, paste the questions below.</EmptyLine>}
     {state && state.questions.length > 0 && <ol className="question-list">{state.questions.map((question) => {
       const answer = state.answers.find((candidate) => candidate.id === question.id);
       const skipped = answer?.decision === "skip";
@@ -521,7 +522,7 @@ function QuestionsPanel({ jobId }: { jobId: string }) {
           : skipped ? <p className="question-skip">{answer?.reason ?? "Not a question to answer here."} <button className="btn-link" disabled={running} onClick={() => void window.sensei.questions.answerAnyway(jobId, question.id).then(() => setRunning(true))}>Answer anyway</button></p>
           : formFact && answer?.source ? <FormFactEditor jobId={jobId} question={question} answer={answer} disabled={running} />
           : text ? <div className="question-answer iv-markdown" dangerouslySetInnerHTML={{ __html: markdownHtml(text, [], { readable: true }) }} />
-          : <p className="doc-inline-empty">{running ? "Answering…" : "No answer yet."}</p>}
+          : <EmptyLine>{running ? "Answering…" : "No answer yet."}</EmptyLine>}
         {!skipped && <div className="question-meta">
           {/* A form fact (Yes/No, a choice) has its own Copy in its editor: no word count or second Copy for it. */}
           {text && !formFact && <span className={`tabular ${question.wordLimit && words > question.wordLimit ? "is-over" : ""}`}>{words} word{words === 1 ? "" : "s"}{limit ? ` · limit ${limit}` : ""}</span>}
@@ -718,10 +719,10 @@ function PostingView({ path }: { path: string | null }) {
     void window.sensei.files.preview(path).then((next) => { if (!cancelled) setPreview(next); }).catch(() => { if (!cancelled) setFailed(true); });
     return () => { cancelled = true; };
   }, [path, editing]);
-  if (!path) return <p className="doc-inline-empty">No job posting yet.</p>;
+  if (!path) return <EmptyLine>No job posting yet.</EmptyLine>;
   if (editing) return <><div className="posting-view-head"><button className="btn-quiet" onClick={() => whenSaved(() => setEditing(false))}>Done</button></div><DocInline path={path} label="job posting" /></>;
-  if (failed) return <p className="doc-inline-empty">The job posting could not be read.</p>;
-  if (!preview) return <p className="doc-inline-empty">Reading the job posting…</p>;
+  if (failed) return <EmptyLine>The job posting could not be read.</EmptyLine>;
+  if (!preview) return <Loading>Reading the job posting…</Loading>;
   if (preview.contentType === "data-url" || !preview.content) return <DocInline path={path} label="job posting" />;
   const reading = postingReading(preview.content);
   return <div className="posting-view">
@@ -786,10 +787,10 @@ export function DocInline({ path, label, lineNotes, missing }: { path: string | 
     void window.sensei.files.preview(path).then((next) => { if (!cancelled) setPreview(next); }).catch((caught) => { if (!cancelled) setFailed(/ENOENT|not found|no such file/i.test(messageOf(caught, "")) ? "missing" : "unread"); });
     return () => { cancelled = true; };
   }, [path]);
-  if (!path) return <p className="doc-inline-empty">No {label} yet. Ask Agy to draft the application.</p>;
-  if (failed === "missing" && missing) return <p className="doc-inline-empty">{missing}</p>;
-  if (failed) return <p className="doc-inline-empty">The {label} could not be read.</p>;
-  if (!preview || preview.relativePath !== path) return <p className="doc-inline-empty">Reading the {label}…</p>;
+  if (!path) return <EmptyLine>No {label} yet. Ask Agy to draft the application.</EmptyLine>;
+  if (failed === "missing" && missing) return <EmptyLine>{missing}</EmptyLine>;
+  if (failed) return <EmptyLine>The {label} could not be read.</EmptyLine>;
+  if (!preview || preview.relativePath !== path) return <Loading>Reading the {label}…</Loading>;
   return <div className="doc-inline"><DocumentView key={`${preview.relativePath}:${preview.modifiedAt}`} preview={preview} isBaseResume={false} exportHere={false} lineNotes={lineNotes} onExported={() => undefined} onSaved={async (saved) => setPreview(saved)} /></div>;
 }
 
@@ -818,7 +819,7 @@ function EditJobDetails({ job, onClose, onSaved }: { job: JobFolderSummary; onCl
     }).catch((caught) => setProblem(messageOf(caught, "The details could not be read.")));
   }, [job.id]);
   useUnsavedEdits(Boolean(form && start) && JSON.stringify(form) !== JSON.stringify(start?.form), onClose);
-  if (!form) return problem ? <p className="inline-error" role="alert">{problem}</p> : null;
+  if (!form) return problem ? <Problem>{problem}</Problem> : null;
   const set = (key: keyof NonNullable<typeof form>) => (event: { target: { value: string } }) => setForm({ ...form, [key]: event.target.value });
   // Pay is typed as digits and shown formatted ("$120,000"), in the form's currency.
   const digits = (value: string) => value.replace(/[^0-9]/g, "").replace(/^0+(?=\d)/, "");
@@ -853,7 +854,7 @@ function EditJobDetails({ job, onClose, onSaved }: { job: JobFolderSummary; onCl
       <label><span>Currency</span><select value={form.currency} onChange={set("currency")}>{[...new Set([...Object.keys(PAY_SYMBOLS), form.currency])].map((code) => <option key={code} value={code}>{code}</option>)}</select></label>
       <label><span>Per</span><select value={form.period} onChange={set("period")}><option value="year">Year</option><option value="month">Month</option><option value="hour">Hour</option></select></label>
     </div>
-    {problem && <p className="inline-error" role="alert">{problem}</p>}
+    {problem && <Problem>{problem}</Problem>}
     <div className="job-details-actions">
       <button className="btn-primary" disabled={saving} onClick={() => void save()}>{saving ? "Saving…" : "Save details"}</button>
       <button className="btn-link" disabled={saving} onClick={onClose}>Cancel</button>

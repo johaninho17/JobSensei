@@ -21,6 +21,7 @@ import { openSettingsAt, toast } from "./app-shared";
 import { singleKeysOn } from "./single-keys";
 import { cardScores, type MockReview } from "../shared/mock-review";
 import { RecordingStatus, useDebriefReviews, type DebriefReviewMap } from "./DebriefReview";
+import { Problem } from "./States";
 
 /** A round's tabs (#268): research is the job's, shown once from the header; files sit in a small menu. */
 type RoundView = "prep" | "research" | "questions" | "mock" | "debrief";
@@ -91,7 +92,7 @@ function NextRound({ jobId, rounds, onPrepare, onSaved, onClose }: { jobId: stri
       <button className="btn-quiet" disabled={!day}>Save</button>
     </>}
     <button type="button" className="btn-quiet" onClick={() => onPrepare(rounds.find((item) => item.id === round)?.label ?? null)}>Prepare with Agy</button>
-    {problem && <p className="inline-error" role="alert">{problem}</p>}
+    {problem && <Problem>{problem}</Problem>}
   </form>;
 }
 
@@ -124,7 +125,7 @@ function RoundDate({ jobId, step, today, onSaved }: { jobId: string; step: Inter
     <button className="btn-quiet" disabled={!value}>Save</button>
     {step.date && <button type="button" className="btn-link" onClick={() => void save(null)}>Clear</button>}
     <button type="button" className="btn-link" onClick={close}>Cancel</button>
-    {problem && <p className="inline-error" role="alert">{problem}</p>}
+    {problem && <Problem>{problem}</Problem>}
   </form>;
 }
 
@@ -557,7 +558,7 @@ function RoundDebrief({ job, round, debrief, onOpenFile }: { job: JobFolderSumma
       <button className="btn-primary" disabled={!text.trim()} onClick={() => void addNotes()}>Save debrief</button>
       <button className="btn-quiet" onClick={() => void addFiles()}>Add a recording</button>
     </div>
-    {problem && <p className="inline-error" role="alert">{problem}</p>}
+    {problem && <Problem>{problem}</Problem>}
     <JobDebriefs job={job} round={round} onOpenFile={onOpenFile} />
   </section>;
 }

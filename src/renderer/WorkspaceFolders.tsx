@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import type { LayoutPlan } from "../shared/schemas";
 import { workspaceMap } from "../shared/workspace-layout";
 import { Section } from "./Section";
+import { Problem } from "./States";
 
 export function WorkspaceFolders({ onToast, onChanged }: { onToast: (message: string) => void; onChanged: () => void }) {
   const [plan, setPlan] = useState<LayoutPlan | null>(null);
@@ -46,10 +47,10 @@ export function WorkspaceFolders({ onToast, onChanged }: { onToast: (message: st
       {archived.length > 0 && <details className="folders-moves"><summary>{archived.length} to the archive (copies and files the app no longer uses)</summary>
         <ul>{archived.map((move) => <li key={move.from}><code>{move.from}</code> <span className="muted">· {move.reason}</span></li>)}</ul></details>}
       {plan.notes.length > 0 && <ul className="folders-notes">{plan.notes.map((note) => <li key={note}>{note}</li>)}</ul>}
-      {plan.conflicts.length > 0 && <p className="inline-error" role="alert">Can't tidy yet: {plan.conflicts.slice(0, 3).join("; ")}{plan.conflicts.length > 3 ? ` and ${plan.conflicts.length - 3} more` : ""}. Rename or move those, then check again.</p>}
+      {plan.conflicts.length > 0 && <Problem>Can't tidy yet: {plan.conflicts.slice(0, 3).join("; ")}{plan.conflicts.length > 3 ? ` and ${plan.conflicts.length - 3} more` : ""}. Rename or move those, then check again.</Problem>}
     </>}
     <TidyFiles onToast={onToast} onChanged={onChanged} />
-    {problem && <p className="inline-error" role="alert">{problem}</p>}
+    {problem && <Problem>{problem}</Problem>}
     <div className="folders-actions">
       {!tidy && !confirming && <button className="btn-quiet" disabled={busy || plan.conflicts.length > 0 || plan.moves.length === 0} onClick={() => setConfirming(true)}>Tidy folders…</button>}
       {!tidy && confirming && <><span>Move {plan.moves.length} item{plan.moves.length === 1 ? "" : "s"} now? Agy will be closed; open it again afterwards.</span><button className="btn-primary" disabled={busy} onClick={() => void run("apply")}>{busy ? "Moving…" : "Yes, tidy"}</button><button className="btn-link" disabled={busy} onClick={() => setConfirming(false)}>Cancel</button></>}
@@ -88,7 +89,7 @@ function TidyFiles({ onToast, onChanged }: { onToast: (message: string) => void;
       {plan.toBackup.length > 0 && <details className="folders-moves"><summary>{plan.toBackup.length} leftover{plan.toBackup.length === 1 ? "" : "s"} to the backup</summary>
         <ul>{plan.toBackup.map((item) => <li key={item.path}><code>{item.path}</code> <span className="muted">· {item.why}</span></li>)}</ul></details>}
     </>}
-    {problem && <p className="inline-error" role="alert">{problem}</p>}
+    {problem && <Problem>{problem}</Problem>}
     <div className="folders-actions">
       {count > 0 && <button className="btn-quiet" disabled={busy} onClick={() => void run("apply")}>{busy ? "Tidying…" : `Tidy ${count} file${count === 1 ? "" : "s"}`}</button>}
       {plan.canUndo && <button className="btn-link" disabled={busy} onClick={() => void run("undo")}>Undo</button>}

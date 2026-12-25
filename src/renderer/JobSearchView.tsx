@@ -13,6 +13,7 @@ import { oneOf, useUiState } from "./ui-state";
 import { Section } from "./Section";
 import { draftFound, foundError, foundRowId, saveFound } from "./found-actions";
 import { boardKey, boardName, boardRef } from "../shared/boards";
+import { EmptyLine, Problem } from "./States";
 
 type Tab = "matches" | "drafting" | "saved" | "dismissed" | "settings" | "runs";
 type Sort = "fit" | "newest" | "company";
@@ -253,7 +254,7 @@ export function JobSearchView({ ranking = DEFAULT_RANKING, status, focusId, onQu
       <span className="toolbar-spacer" />
       <button className="btn-quiet" onClick={() => { setSelecting(!selecting); setSelected(new Set()); }}>{selecting ? "Done" : "Select"}</button>
     </> : undefined}>
-    {error && <p className="inline-error" role="alert">{error}</p>}
+    {error && <Problem>{error}</Problem>}
 
     {tab === "matches" && <div>
       {selecting && <div className="select-bar" role="toolbar" aria-label="Selected matches">
@@ -269,7 +270,7 @@ export function JobSearchView({ ranking = DEFAULT_RANKING, status, focusId, onQu
         </span>
       </div>}
       {/* No matches: say what the search looks for, next to the header's Run now (U191); with no titles, where to add them. */}
-      {!live.length ? running ? <p className="empty-line">Searching… matches appear here as each posting is checked.</p>
+      {!live.length ? running ? <EmptyLine>Searching… matches appear here as each posting is checked.</EmptyLine>
         : <p className="empty-line">
           {settings && searchLooksFor(settings) ? <>{searchLooksFor(settings)}{lastRun && lastRun.status !== "running" ? ` Last search: ${runSummary(lastRun, state?.runs)}` : ""}
             <button className="btn-link" onClick={() => setTab("settings")}>Edit search</button></>
@@ -285,7 +286,7 @@ export function JobSearchView({ ranking = DEFAULT_RANKING, status, focusId, onQu
     </div>}
 
     {(tab === "drafting" || tab === "saved" || tab === "dismissed") && <div>
-      {(() => { const list = tab === "drafting" ? drafting : tab === "saved" ? savedItems : dismissedItems; return list.length ? <ul className="find-list row-list">{list.map(renderItem)}</ul> : <p className="empty-line">Nothing here yet.</p>; })()}
+      {(() => { const list = tab === "drafting" ? drafting : tab === "saved" ? savedItems : dismissedItems; return list.length ? <ul className="find-list row-list">{list.map(renderItem)}</ul> : <EmptyLine>Nothing here yet.</EmptyLine>; })()}
     </div>}
 
     {tab === "settings" && settings && <SearchSettingsForm settings={settings} items={state?.items ?? []} onSaved={(next) => { setSettings(next); onToast("Search settings saved."); }} />}
@@ -377,7 +378,7 @@ function SearchSettingsForm({ settings, items, onSaved }: { settings: JobSearchS
       <label className="search-field"><span>Companies Agy looks for per search</span><input type="number" min={5} max={40} value={draft.resultsPerRun} onChange={(event) => set("resultsPerRun", Number(event.target.value) || 20)} /></label>
       <label className="search-field"><span>New matches per run, at most (newest first; the rest wait for the next run)</span><input type="number" min={5} max={300} value={draft.maxNewPerRun} onChange={(event) => set("maxNewPerRun", Number(event.target.value) || 60)} /></label>
     </Section>
-    {error && <p className="inline-error" role="alert">{error}</p>}
+    {error && <Problem>{error}</Problem>}
     <button className="btn-primary" type="submit" disabled={saving}>{saving ? "Saving…" : "Save search settings"}</button>
   </form>;
 }
@@ -421,7 +422,7 @@ function WatchedCompanies({ watched, items, onRemoveQuiet, onChange, autoWatch, 
       <label className="search-field"><span>Add by jobs link</span><input value={link} onChange={(event) => setLink(event.target.value)} placeholder="jobs.ashbyhq.com/acme" /></label>
       <button type="button" className="btn-quiet" disabled={!link.trim()} onClick={addLink}>Add</button>
     </div>
-    {problem && <p className="inline-error" role="alert">{problem}</p>}
+    {problem && <Problem>{problem}</Problem>}
     {suggestions === null ? <button type="button" className="btn-link" onClick={() => void window.sensei.jobSearch.suggestWatched().then(setSuggestions).catch(() => setSuggestions([]))}>Suggest companies from your jobs</button>
       : !fresh.length ? <p className="muted">No more companies from your jobs use a board the app reads directly.</p>
         : <div className="watched-suggestions"><span className="muted">From your jobs:</span>

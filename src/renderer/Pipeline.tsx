@@ -8,6 +8,7 @@ import { pipelineToCsv } from "../shared/jobs-csv";
 import { TRACKER_STATUSES, type TrackerStatus } from "../shared/schemas";
 import { TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, statusLabel } from "../shared/tracker";
 import { AppPage } from "./Templates";
+import { Loading, Problem } from "./States";
 
 const keyOf = (row: Pick<PipelineRow, "candidateId" | "id">) => `${row.candidateId}/${row.id}`;
 const postingKey = (row: PipelineRow) => `${jobCompany(row).toLowerCase()}|${(row.title ?? "").toLowerCase()}`;
@@ -80,8 +81,8 @@ export function PipelineView({ activeId, onOpenJob, onOpenCandidate, onToast }: 
       {TRACKER_STATUSES.map((value) => <button key={value} className={value === "applied" ? "btn-primary" : "btn-quiet"} onClick={() => void setChosenStatus(value)}>Mark {TRACKER_LABELS[value].toLowerCase()}</button>)}
       <button className="btn-link" onClick={() => setSelected(new Set())}>Clear</button>
     </div>}
-    {error && <p className="inline-error" role="alert">{error}</p>}
-    {!rows && !error && <p className="muted">Reading every candidate's jobs…</p>}
+    {error && <Problem>{error}</Problem>}
+    {!rows && !error && <Loading>Reading every candidate's jobs…</Loading>}
     {rows && !shown.length && <p className="muted">No jobs match. Add a job and choose who it is for.</p>}
     {shown.length > 0 && <table className="pipeline-table">
       <thead><tr><th scope="col"><input type="checkbox" aria-label="Select all jobs shown" checked={shown.every((row) => selected.has(keyOf(row)))} onChange={(event) => setSelected(event.target.checked ? new Set(shown.map(keyOf)) : new Set())} /></th><th scope="col">Candidate</th><th scope="col">Company</th><th scope="col">Title</th><th scope="col">Fit</th><th scope="col">Status</th><th scope="col">Applied</th><th scope="col">Sent via</th></tr></thead>

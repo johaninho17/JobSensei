@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { SearchResult, SearchResultKind } from "../shared/schemas";
 import { readSaved, writeSaved } from "./ui-state";
+import { Dialog } from "./Dialog";
 
 export type PaletteAction = {
   id: string;
@@ -127,8 +128,7 @@ export function SearchPalette({ open, actions, onClose, onOpenResult }: { open: 
     return entries.findIndex((entry) => entry.type === "action" && entry.action.id === id);
   }
 
-  return <div className="search-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <section className="search-palette" role="dialog" aria-modal="true" aria-label="Find a job">
+  return <Dialog label="Find a job" size="l" className="search-palette" closeOnOutside onClose={onClose}>
       <div className="search-input-row">
         <span aria-hidden="true">⌕</span>
         <input
@@ -171,6 +171,5 @@ export function SearchPalette({ open, actions, onClose, onOpenResult }: { open: 
         {!loading && !error && query.trim() && results.length === 0 && matchingActions.length === 0 && <p className="search-state">Nothing found.</p>}
       </div>
       <footer className="search-footer"><span>↑↓ to move</span><span>↵ to open</span></footer>
-    </section>
-  </div>;
+  </Dialog>;
 }

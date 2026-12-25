@@ -9,6 +9,7 @@ import { instructionProblem } from "./RecruiterSettings";
 import { SubTabPanel, SubTabs } from "./SubTabs";
 import { AppPage } from "./Templates";
 import { useUnsavedEdits, whenSaved } from "./unsaved";
+import { Loading, Problem } from "./States";
 
 export type ProfileTab = "overview" | "resume" | "files" | "resumes" | "notes" | "settings";
 
@@ -79,7 +80,7 @@ export function CandidateSettingsTab({ profile, onSaved }: { profile: CandidateP
   const savedSummary = choiceOf(profile?.preferences.resume.includeSummary);
   const savedInstructions = (profile?.preferences.agyInstructions ?? []).join("\n");
   useUnsavedEdits(summary !== savedSummary || instructionLines(instructions).join("\n") !== savedInstructions, () => { setSummary(savedSummary); setInstructions(savedInstructions); });
-  if (!profile) return <p className="muted">Reading the candidate's settings…</p>;
+  if (!profile) return <Loading>Reading the candidate's settings…</Loading>;
   const onOff = (value: boolean | undefined) => value === undefined ? "" : value ? " (on)" : " (off)";
   async function save() {
     if (!profile) return;
@@ -106,7 +107,7 @@ export function CandidateSettingsTab({ profile, onSaved }: { profile: CandidateP
       <button className="btn-primary" disabled={state === "saving"} onClick={() => void save()}>{state === "saving" ? "Saving…" : "Save"}</button>
       
     </div>
-    {error && <p className="inline-error" role="alert">{error}</p>}
+    {error && <Problem>{error}</Problem>}
     <h2>What Agy sees for them</h2>
     {preview ? <>
       {preview.styleRules.length > 0 && <><h3>Voice and story</h3><ul className="settings-preview-list">{preview.styleRules.map((rule) => <li key={rule}>{rule}</li>)}</ul></>}

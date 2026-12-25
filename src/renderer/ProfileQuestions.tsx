@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useUiState } from "./ui-state";
 import type { CareerQuestion, QuestionsView } from "../shared/profile-questions";
+import { Problem } from "./States";
 
 export function ProfileQuestions({ onToast }: { onToast: (message: string) => void }) {
   const [view, setView] = useState<QuestionsView | null>(null);
@@ -58,6 +59,6 @@ function QuestionRow({ question, onDone }: { question: CareerQuestion; onDone: (
         ? ["Doesn't apply to me", "I'd rather not say"].map((reason) => <button key={reason} className="btn-link pq-remove" disabled={busy} onClick={() => void remove(reason)}>{reason}</button>)
         : <button className="btn-link pq-remove" disabled={busy} onClick={() => (starter ? setSkipping(true) : void remove())}>{starter ? "Skip" : "Remove"}</button>}
     </div>
-    {problem && <p className="inline-error" role="alert">{problem}</p>}
+    {problem && <Problem>{problem}</Problem>}
   </li>;
 }

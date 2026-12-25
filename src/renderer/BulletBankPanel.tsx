@@ -2,6 +2,7 @@
 // for the same work (R6). This is the candidate's data, so it lives with their other lists, not with preferences.
 import { useEffect, useState } from "react";
 import type { BulletBank, BulletBankItem } from "../shared/schemas";
+import { EmptyLine } from "./States";
 
 export function BulletBankPanel({ onToast }: { onToast?: (message: string) => void }) {
   const [bank, setBank] = useState<BulletBank | null>(null);
@@ -30,7 +31,7 @@ export function BulletBankPanel({ onToast }: { onToast?: (message: string) => vo
       <button type="button" className="btn-primary btn-small" disabled={!text.trim() || !employer.trim()} onClick={() => void add()}>Add bullet</button>
     </div>
     {bank.bullets.length === 0
-      ? <p className="empty-small">No saved bullets yet.</p>
+      ? <EmptyLine>No saved bullets yet.</EmptyLine>
       : <ul className="pq-list">{bank.bullets.map((bullet) => <li key={bullet.id} className="pq-item bullet-bank-item">
         <span><strong>{bullet.employerName}</strong> · {bullet.text}</span>
         <button type="button" className="btn-link" onClick={() => void save(bank.bullets.filter((b) => b.id !== bullet.id), "Bullet removed.")}>Remove</button>

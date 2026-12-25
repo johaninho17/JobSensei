@@ -9,6 +9,7 @@ import { toast } from "./app-shared";
 import { DetailColumns, Panel } from "./Templates";
 import { withStoryTitles } from "../shared/story-bank";
 import { isPracticeRecording } from "../shared/recordings";
+import { Problem } from "./States";
 
 const day = (iso: string | null) => {
   if (!iso) return null;
@@ -118,7 +119,7 @@ export function GetBetterView({ onTryMock, onAddRecording }: { onTryMock?: () =>
     const offMocks = window.sensei.mock.onChanged(load);
     return () => { cancelled = true; offRecordings(); offMocks(); };
   }, []);
-  if (problem) return <p className="inline-error" role="alert">{problem}</p>;
+  if (problem) return <Problem>{problem}</Problem>;
   if (!list) return null;
   if (!list.items.length && !list.keepDoing.length && !list.questions.length) return <div className="better-empty">
     <h2>Nothing here until your first interview</h2>

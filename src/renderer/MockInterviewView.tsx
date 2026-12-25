@@ -12,6 +12,7 @@ import { askConfirm } from "./confirm";
 import { markdownHtml, sanitizeHtml } from "./markdown";
 import { PrepFocus, PrepPanels, QuestionList, ResearchPanels } from "./InterviewDocs";
 import { flag, useUiState } from "./ui-state";
+import { Problem } from "./States";
 
 const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason)).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
 const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor((ms % 60_000) / 1000)).padStart(2, "0")}`;
@@ -178,7 +179,7 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
           {!fixed && !general && <button className="btn-quiet" aria-pressed={prepOpen} disabled={!jobId || !roundId} onClick={() => setPrepOpen(!prepOpen)}>{prepOpen ? "Hide prep" : "Prep"}</button>}
         </div>
       </>}
-      {problem && <p className="inline-error" role="alert">{problem}</p>}
+      {problem && <Problem>{problem}</Problem>}
     </section>
     : <section className="panel mock-live" aria-label="Mock interview in progress">
       <div className="mock-live-head">

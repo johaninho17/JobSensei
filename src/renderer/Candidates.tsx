@@ -17,6 +17,8 @@ import { leaveRequest, OPEN_JOB_REQUEST, readSaved, useUiState } from "./ui-stat
 import { DropArea } from "./DropArea";
 import { addCandidate, deleteCandidate, openCandidate, reloadCandidates, renameCandidate, setCandidateStatus, showAllCandidates } from "./switch-candidate";
 import { useUnsavedEdits, whenSaved } from "./unsaved";
+import { Dialog } from "./Dialog";
+import { Loading, Problem } from "./States";
 
 const message = (caught: unknown) => (caught instanceof Error ? caught.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") : "Something went wrong.");
 
@@ -29,7 +31,7 @@ export function CandidateGate({ children }: { children: (state: CandidatesState)
   useEffect(() => { void window.sensei.candidates.state().then(setState, (caught) => setError(message(caught))); }, []);
   const active = state?.candidates.find((candidate) => candidate.id === state.activeId) ?? null;
   useEffect(() => { document.title = active ? `${active.displayName} · ${EDITION.productName}` : EDITION.productName; }, [active?.displayName]);
-  if (error) return <main className="candidates-home"><p className="inline-error" role="alert">{error}</p></main>;
+  if (error) return <main className="candidates-home"><Problem>{error}</Problem></main>;
   if (!state) return null;
   if (!active) return <CandidatesHome state={state} />;
   return <>{children(state)}</>;
@@ -75,16 +77,14 @@ function AddCandidateForm({ onCancel }: { onCancel: () => void }) {
       <button className="btn-quiet" type="button" onClick={onCancel}>Cancel</button>
       {!resume && name.trim() && <small className="muted">You can add the resume later; tailoring starts once it's there.</small>}
     </div>
-    {error && <p className="inline-error" role="alert">{error}</p>}
+    {error && <Problem>{error}</Problem>}
   </form>;
 }
 
 /** The form as a dialog. It is drawn on the page itself, so a menu that closes doesn't take it along. */
 function AddCandidateDialog({ onClose }: { onClose: () => void }) {
   const close = () => whenSaved(onClose);
-  return createPortal(<div className="search-overlay" role="presentation" onKeyDown={(event) => { if (event.key === "Escape") close(); }}>
-    <div className="company-dialog intake-dialog" role="dialog" aria-modal="true" aria-labelledby="intake-title"><h2 id="intake-title">Add a candidate</h2><AddCandidateForm onCancel={close} /></div>
-  </div>, document.body);
+  return createPortal(<Dialog title="Add a candidate" size="m" onClose={close}><AddCandidateForm onCancel={close} /></Dialog>, document.body);
 }
 
 /**
@@ -120,7 +120,7 @@ function CandidatesHome({ state }: { state: CandidatesState }) {
     {view === "reports" && <section className="candidates-page"><ReportsView initial={state} /></section>}
     {view === "pipeline" && <section className="candidates-page"><PipelineView activeId={null} onOpenJob={openJob} onOpenCandidate={open} onToast={(text) => setToast(text)} />{toast && <p className="muted" role="status">{toast}</p>}</section>}
     {view === "candidates" && <AppPage className="candidates-page" title="Candidates" titleId="candidates-title" status={listed.length ? `${listed.length} candidate${listed.length === 1 ? "" : "s"}` : "No candidates yet"} tip="Open a candidate to add jobs and review tailored resumes." actions={<button className="btn-primary" onClick={() => setAdding(true)}>Add candidate</button>}>
-      {error && <p className="inline-error" role="alert">{error}</p>}
+      {error && <Problem>{error}</Problem>}
       <table className="pipeline-table candidates-table">
         <thead><tr><th scope="col">Candidate</th><th scope="col">Status</th><th scope="col">Resume</th><th scope="col">Jobs</th><th scope="col">To approve</th><th scope="col">Ready to send</th><th scope="col">This week</th><th scope="col">Responses</th><th scope="col">Waiting</th><th scope="col">Last opened</th></tr></thead>
         <tbody>
@@ -212,7 +212,7 @@ export function CandidateSwitcher({ state }: { state: CandidatesState }) {
         <label><span>Name</span><input value={rename} onChange={(event) => setRename(event.target.value)} autoFocus maxLength={120} /></label>
         <div className="onboarding-actions"><button className="btn-primary" type="submit" disabled={!rename.trim()}>Save</button><button className="btn-quiet" type="button" onClick={() => setMode("menu")}>Cancel</button></div>
       </form>}
-      {error && <p className="inline-error" role="alert">{error}</p>}
+      {error && <Problem>{error}</Problem>}
     </div>
     </details>
   </>;
@@ -243,7 +243,7 @@ export function RecruiterNotes({ name, onSaved }: { name: string | null; onSaved
         {notes === saved && saved.trim() !== "" && <span className="muted">Saved and checked for Agy</span>}
       </div>
     </>}
-    {error && <p className="inline-error" role="alert">{error}</p>}
+    {error && <Problem>{error}</Problem>}
   </section>;
 }
 
@@ -264,12 +264,14 @@ export function WhoIsThisFor({ posting, activeId, remaining = 0, onDone }: { pos
   }, [posting.id]);
   const toggle = (id: string) => setChosen((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   const label = [posting.company, posting.title].filter(Boolean).join(", ") || posting.url || "this posting";
-  return <div className="search-overlay" role="presentation" onKeyDown={(event) => { if (event.key === "Escape") onDone(null, false); }}>
-    <form className="company-dialog who-dialog" role="dialog" aria-modal="true" aria-labelledby="who-title" onSubmit={(event) => { event.preventDefault(); if (chosen.size) onDone([...chosen], forRest); }}>
-      <h2 id="who-title">Who is this for?</h2>
+  return <Dialog title="Who is this for?" size="m" className="who-dialog" onClose={() => onDone(null, false)} onSubmit={() => { if (chosen.size) onDone([...chosen], forRest); }} actions={<>
+        {remaining > 0 && <label className="setup-check"><input type="checkbox" checked={forRest} onChange={(event) => setForRest(event.target.checked)} /> Use the same candidates for the next {remaining} link{remaining === 1 ? "" : "s"}</label>}
+        <button type="button" className="btn-quiet" onClick={() => onDone(null, false)}>Cancel</button>
+        <button className="btn-primary" disabled={!chosen.size}>{chosen.size > 1 ? `Tailor for ${chosen.size} candidates` : "Tailor for 1 candidate"}</button>
+  </>}>
       <p>{label}{posting.location ? ` · ${posting.location}` : ""}. Each candidate gets their own copy of the posting, tailored in their own folder.</p>
-      {error && <p className="inline-error" role="alert">{error}</p>}
-      {!rows && !error && <p className="muted">Checking candidates…</p>}
+      {error && <Problem>{error}</Problem>}
+      {!rows && !error && <Loading>Checking candidates…</Loading>}
       {rows && <ul className="who-list">{rows.map((row) => <li key={row.id} className={row.duplicate || row.blocker ? "is-warn" : row.suggested ? "is-good" : ""}>
         <label>
           <input type="checkbox" checked={chosen.has(row.id)} onChange={() => toggle(row.id)} />
@@ -277,13 +279,7 @@ export function WhoIsThisFor({ posting, activeId, remaining = 0, onDone }: { pos
         </label>
         {row.reasons.length > 0 && <ul className="who-reasons">{row.reasons.map((reason) => <li key={reason.text} className={reason.good ? "good" : "bad"}><span aria-hidden="true">{reason.good ? "✓" : "–"}</span> {reason.text}</li>)}</ul>}
       </li>)}</ul>}
-      <div className="company-dialog-actions">
-        {remaining > 0 && <label className="setup-check"><input type="checkbox" checked={forRest} onChange={(event) => setForRest(event.target.checked)} /> Use the same candidates for the next {remaining} link{remaining === 1 ? "" : "s"}</label>}
-        <button type="button" className="btn-quiet" onClick={() => onDone(null, false)}>Cancel</button>
-        <button className="btn-primary" disabled={!chosen.size}>{chosen.size > 1 ? `Tailor for ${chosen.size} candidates` : "Tailor for 1 candidate"}</button>
-      </div>
-    </form>
-  </div>;
+  </Dialog>;
 }
 
 /** Deleting is permanent: the recruiter types the name, and is offered an export first (recruiter plan R6). */
@@ -315,7 +311,7 @@ function DeleteCandidateForm({ candidate, onCancel }: { candidate: CandidateEntr
       <button className="btn-primary is-danger" type="submit" disabled={typed.trim() !== candidate.displayName || busy}>{busy ? "Deleting…" : "Delete for good"}</button>
       <button className="btn-quiet" type="button" onClick={onCancel}>Cancel</button>
     </div>
-    {error && <p className="inline-error" role="alert">{error}</p>}
+    {error && <Problem>{error}</Problem>}
   </form>;
 }
 
@@ -327,7 +323,7 @@ export function CandidateResumeCard({ name, problem, onChoose }: { name: string 
     <section className="onboarding-card">
       <h1 id="resume-card-title">Add {name ? `${name}'s` : "the"} base resume</h1>
       <p>Tailoring starts once {who}'s resume is in. Use a Word (.docx), Markdown (.md), or PDF file with selectable text; every tailored resume keeps its section order, dates, and length.</p>
-      {problem && <p className="inline-error" role="alert">{problem}</p>}
+      {problem && <Problem>{problem}</Problem>}
       <div className="onboarding-actions"><button className="btn-primary" disabled={busy} onClick={() => { setBusy(true); void onChoose().finally(() => setBusy(false)); }}>{busy ? "Reading…" : "Choose resume"}</button></div>
     </section>
   </main>;
@@ -346,20 +342,17 @@ export function ApprovalDialog({ candidate, onClose }: { candidate: CandidateEnt
   const load = () => void window.sensei.candidates.proposals(candidate.id).then(setItems, (caught) => setError(message(caught)));
   useEffect(load, [candidate.id]);
   const decide = (proposal: Proposal, approve: boolean) => void (approve ? window.sensei.candidates.approveProposal(candidate.id, proposal.id) : window.sensei.candidates.declineProposal(candidate.id, proposal.id)).then(load, (caught) => setError(message(caught)));
-  return <div className="search-overlay" role="presentation" onKeyDown={(event) => { if (event.key === "Escape") onClose(); }}>
-    <div className="company-dialog intake-dialog" role="dialog" aria-modal="true" aria-labelledby="approval-title">
-      <h2 id="approval-title">Waiting for {candidate.displayName}'s approval</h2>
+  return <Dialog title={<>Waiting for {candidate.displayName}'s approval</>} size="m" onClose={onClose}>
       <p>Send {candidate.displayName} the shortlist, then mark what they approved. Approved jobs join their queue and are tailored when you open them.</p>
-      {error && <p className="inline-error" role="alert">{error}</p>}
-      {!items ? <p className="muted">Reading…</p> : items.length ? <>
+      {error && <Problem>{error}</Problem>}
+      {!items ? <Loading>Reading…</Loading> : items.length ? <>
         <ol className="approval-list">{items.map((item) => <li key={item.id}>
           <span><strong>{[item.company, item.title].filter(Boolean).join(": ") || "Job"}</strong>{item.reasons.length > 0 && <small>{item.reasons.slice(0, 3).join(" · ")}</small>}{item.url && <small>{item.url}</small>}</span>
           <span className="review-actions"><button className="btn-primary" onClick={() => decide(item, true)}>Approved</button><button className="btn-quiet" onClick={() => decide(item, false)}>Declined</button></span>
         </li>)}</ol>
         <div className="onboarding-actions"><CopyButton text={shortlistText(candidate.displayName, items)} label="Copy shortlist to send" /><button className="btn-quiet" onClick={onClose}>Done</button></div>
       </> : <><p className="muted">Nothing is waiting.</p><div className="onboarding-actions"><button className="btn-quiet" onClick={onClose}>Done</button></div></>}
-    </div>
-  </div>;
+  </Dialog>;
 }
 
 /** The weekly report for one candidate: applications sent in a date range, ready to paste into an email (plan R8 P5). */
@@ -371,17 +364,14 @@ export function ReportDialog({ candidate, target, onClose }: { candidate: Candid
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { setRows(null); void window.sensei.candidates.report(candidate.id, from, to).then(setRows, (caught) => setError(message(caught))); }, [candidate.id, from, to]);
   const csv = rows ? ["Company,Title,Sent,Via,Fit,Status,Link", ...rows.map((row) => [row.company, row.title, row.date, row.via, row.fit, row.status, row.link].map((cell) => /[",\n]/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell).join(","))].join("\n") : "";
-  return <div className="search-overlay" role="presentation" onKeyDown={(event) => { if (event.key === "Escape") onClose(); }}>
-    <div className="company-dialog intake-dialog" role="dialog" aria-modal="true" aria-labelledby="report-title">
-      <h2 id="report-title">Report for {candidate.displayName}</h2>
+  return <Dialog title={<>Report for {candidate.displayName}</>} size="l" onClose={onClose}>
       <div className="report-dates"><label><span>From</span><input type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label><label><span>To</span><input type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label></div>
-      {error && <p className="inline-error" role="alert">{error}</p>}
-      {!rows ? <p className="muted">Reading…</p> : <>
+      {error && <Problem>{error}</Problem>}
+      {!rows ? <Loading>Reading…</Loading> : <>
         <p>{rows.length} application{rows.length === 1 ? "" : "s"} sent{target ? ` (weekly goal: ${target})` : ""}.</p>
         {rows.length > 0 && <table className="pipeline-table"><thead><tr><th scope="col">Company</th><th scope="col">Title</th><th scope="col">Sent</th><th scope="col">Via</th><th scope="col">Status</th></tr></thead>
           <tbody>{rows.map((row, index) => <tr key={`${index}-${row.company}`}><td>{row.company}</td><td>{row.title}</td><td>{row.date}</td><td>{row.via}</td><td>{row.status}</td></tr>)}</tbody></table>}
         <div className="onboarding-actions"><CopyButton text={reportText(candidate.displayName, from, to, rows, target)} label="Copy as email" />{rows.length > 0 && <CopyButton text={csv} label="Copy as CSV" />}<button className="btn-quiet" onClick={onClose}>Done</button></div>
       </>}
-    </div>
-  </div>;
+  </Dialog>;
 }

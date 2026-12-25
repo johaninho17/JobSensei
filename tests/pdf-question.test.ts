@@ -1,7 +1,7 @@
 // A PDF that would go out with an old phone, email or location is asked about before it is made (#705). Fictional people only.
 import { readdirSync, readFileSync } from "node:fs";
 import { afterEach, expect, it, vi } from "vitest";
-import { confirmQueue } from "../src/renderer/confirm";
+import { confirmQueue, firstAnswer } from "../src/renderer/confirm";
 import { saveDocumentPdf } from "../src/renderer/Documents";
 import { mayMakePdfs } from "../src/renderer/pdf-question";
 
@@ -9,10 +9,10 @@ const RESUME = "jobs/northwind/Alex_Northwind_Resume.md";
 const LETTER = "jobs/northwind/cover_letter.md";
 const finding = (document: "resume" | "letter", details = "phone") => ({ code: "OLD_CONTACT_DETAILS", artifact: (document === "resume" ? RESUME : LETTER).split("/")[2], message: `The ${document} still shows the old ${details}.` });
 
-function sensei(findings: unknown[]) {
+function sensei(findings: unknown[], lines: unknown[] = []) {
   const made: string[] = [];
   vi.stubGlobal("window", { addEventListener: () => undefined, removeEventListener: () => undefined, dispatchEvent: () => true, sensei: {
-    jobs: { oldContactDetails: async () => findings },
+    jobs: { oldContactDetails: async () => findings, framingLines: async () => lines },
     files: { pdfFreshness: async () => [], exportMarkdownPdf: async (source: string) => { made.push(source); return { relativePath: "jobs/northwind/pdfs/Alex_Resume.pdf" }; } },
   } });
   vi.stubGlobal("CustomEvent", class { constructor(public type: string, public init?: unknown) {} });
@@ -81,4 +81,18 @@ it("no button makes a job's PDF without coming through the question", () => {
   });
   expect(ways.map((way) => way.name).sort()).toEqual(["Documents.tsx", "Documents.tsx", "JobWorkspace.tsx", "JobWorkspace.tsx", "Review.tsx"]);
   expect(ways.filter((way) => !way.asks)).toEqual([]);
+});
+
+it("a line the user hasn't checked is asked about first, and Enter never says yes (U229)", async () => {
+  const line = (over: object = {}) => ({ text: "Cut updates by 35%.", artifact: "resume", level: 2, reason: "", revertTo: null, kept: false, ...over });
+  sensei([], [line(), line({ kept: true }), line({ artifact: "cover-letter" })]);
+  void mayMakePdfs([RESUME, LETTER], () => undefined);
+  const question = await asked();
+  expect(question.title).toBe("2 lines in the resume and letter still need your check.");
+  expect(firstAnswer(question)).toBe("instead");
+  confirmQueue.answer(false);
+  sensei([], [line({ artifact: "cover-letter" })]);
+  expect(await mayMakePdfs([RESUME])).toBe(true);
+  void mayMakePdfs([LETTER]);
+  expect(firstAnswer(await asked())).toBe("cancel");
 });
