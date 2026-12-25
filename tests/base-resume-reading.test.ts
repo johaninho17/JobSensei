@@ -224,6 +224,20 @@ describe("headings people leave out or repeat (#668)", () => {
     expect(resumeSections(HEADER + JOBS.replace("**WORK EXPERIENCE**\n\n", "") + SKILLS + EDUCATION).sections[0]!.headingLine).toBe("**WORK EXPERIENCE**");
   });
 
+  it("work under another heading is never read as a job", () => {
+    for (const heading of ["## Projects", "**VOLUNTEER WORK**", "Volunteer Work", "Selected Projects"]) {
+      const text = HEADER + `${heading}\n\nEvent Coordinator, Garden Map Project, 2020 - 2021\n\n- Planned six events.\n\n` + SKILLS + EDUCATION;
+      expect(resumeSections(text).sections.map((section) => section.key), heading).not.toContain("experience");
+    }
+  });
+
+  it("a Skills line is found under the contact line, and beside a Languages line", () => {
+    const top = resumeSections(HEADER + "Skills: forklift, radio\n\n" + JOBS + EDUCATION).sections;
+    expect(top.map((section) => section.key)).toEqual(["skills", "experience", "education"]);
+    const pair = resumeSections(HEADER + JOBS + EDUCATION + "Skills: forklift, radio\nLanguages: Spanish\n").sections;
+    expect(pair.at(-1)).toMatchObject({ key: "skills", lines: expect.arrayContaining(["forklift, radio", "Languages: Spanish"]) });
+  });
+
   it("doesn't guess: a job's own skills, several skills lines, or text without a job stay as written", () => {
     const perJob = HEADER + JOBS + "Skills: forklift, radio\n\n" + EDUCATION;
     expect(resumeSections(perJob).sections.map((section) => section.key)).toEqual(["experience", "education"]);

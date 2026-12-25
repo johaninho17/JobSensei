@@ -91,6 +91,15 @@ const CONTINUED = /[\s,–—-]*[([]?\s*\b(?:cont(?:inued|['’]?d)?)\b\.?\s*[)\
 /** "Skills: Excel, Word": the whole section on one line. */
 const SKILLS_LINE = /^((?:(?:technical|key|computer|professional|core|other|clinical)\s+)?skills)\s*:\s*(\S.*)$/i;
 
+/** "Languages: Spanish, French": a list with its own label, at home beside the skills. */
+const LABELLED_LIST = /^[A-Z][A-Za-z &/]{1,30}:\s*\S/;
+
+/** A line that starts another part of the resume, with or without a heading's look: "Volunteer Work", "## Projects". */
+function startsOtherPart(line: string): boolean {
+  const text = displayText(line);
+  return !isBullet(line) && !/\d/.test(text) && (/^\s*#{1,6}\s/.test(line) || QUALIFICATIONS.test(text) || text.split(/\s+/).length <= 4 && EXTRA.test(text));
+}
+
 /**
  * The lines with the headings people leave out or repeat put right (#668), so every reader sees the same sections:
  * a repeated heading goes; jobs that start right under the contact line or summary get the heading Work Experience;
@@ -118,10 +127,12 @@ function withPlainHeadings(source: string[]): string[] {
   if (!seen.has("skills") && skills.length === 1) {
     const at = skills[0]!;
     const under = lines.slice(0, at).reverse().find((line) => !isBullet(line) && knownKey(displayText(line)));
-    const next = lines.slice(at + 1).find((line) => line.trim());
     const [, name, list] = SKILLS_LINE.exec(displayText(lines[at]!))!;
     // Under a job it is that job's own list; with more lines below, those would be taken for skills.
-    if (under && knownKey(displayText(under)) !== "experience" && (!next || knownKey(displayText(next)) || headingShaped(next))) lines = [...lines.slice(0, at), heading(name!), "", list!, ...lines.slice(at + 1)];
+    const after = lines.slice(at + 1).filter((line) => line.trim());
+    const end = after.findIndex((line) => knownKey(displayText(line)) || headingShaped(line));
+    const listsOnly = (end < 0 ? after : after.slice(0, end)).every((line) => LABELLED_LIST.test(displayText(line)));
+    if (lines.slice(0, at).some((line) => line.trim()) && (!under || knownKey(displayText(under)) !== "experience") && listsOnly) lines = [...lines.slice(0, at), heading(name!), "", list!, ...lines.slice(at + 1)];
   }
   return lines;
 }
@@ -129,7 +140,8 @@ function withPlainHeadings(source: string[]): string[] {
 /** The first job above every heading but a summary: one line with a title, an employer and dates, and bullets below it. */
 function firstOpenJob(lines: string[]): number {
   const text = lines.flatMap((line, index) => line.trim() ? [index] : []);
-  const end = text.findIndex((index) => !isBullet(lines[index]!) && !["summary", null].includes(knownKey(displayText(lines[index]!))));
+  // Never the first line with text: that is the name's place.
+  const end = text.findIndex((index, position) => position > 0 && !isBullet(lines[index]!) && knownKey(displayText(lines[index]!)) !== "summary" && (knownKey(displayText(lines[index]!)) !== null || startsOtherPart(lines[index]!)));
   const open = end < 0 ? text : text.slice(0, end);
   return open.find((index, position) => position > 0 && open[position + 1] !== undefined && isBullet(lines[open[position + 1]!]!) && !isBullet(lines[index]!) && isOneLineJob(lines[index]!)) ?? -1;
 }
