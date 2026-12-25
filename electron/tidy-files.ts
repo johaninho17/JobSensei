@@ -270,7 +270,6 @@ export async function undoWorkspaceTidy(workspacePath: string): Promise<{ restor
     // A note edited since Tidy keeps its edits: only the paths go back.
     const asTidied = manifest.moves.reduce((text, step) => text.split(step.from).join(step.to), before);
     await writeTextAtomic(workspaceFile(root, item.path), current === asTidied && back.length === manifest.moves.length ? before : back.reduce((text, step) => text.split(step.to).join(step.from), current));
-    restored += 1;
   }
   const ledger = await readJson<Ledger>(workspaceFile(root, LEDGER)).catch(() => null);
   if (ledger?.files) {

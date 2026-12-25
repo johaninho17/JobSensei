@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { computeOverview, overviewLayout } from "../src/shared/overview";
+import { describeApplication } from "../src/renderer/OverviewView";
 import { searchLooksFor } from "../src/shared/job-search";
 import { computeLearnings } from "../src/shared/learnings";
 import { jobFolderSummarySchema, type JobFolderSummary } from "../src/shared/schemas";
@@ -9,6 +10,13 @@ const job = (id: string, fields: Partial<JobFolderSummary> & { status?: string; 
   id, relativePath: `jobs/${id}`, name: id, company: "Northstar Labs", createdAt: "2026-06-01T00:00:00Z", modifiedAt: "2026-06-01T00:00:00Z", artifactCount: 0,
   ...fields,
   tracker: fields.status ? { status: fields.status, appliedAt: fields.appliedAt ?? null, history: fields.history ?? [], archivedAt: fields.archivedAt ?? null } : null,
+});
+
+describe("one application in words", () => {
+  it("doesn't say applied twice (#665)", () => {
+    expect(describeApplication(job("a", { title: "Analyst", status: "applied", appliedAt: "2026-12-02" }))).toBe("Northstar Labs, Analyst (applied Dec 2)");
+    expect(describeApplication(job("b", { title: "Analyst", status: "rejected", appliedAt: "2026-12-02" }))).toBe("Northstar Labs, Analyst (rejected, applied Dec 2)");
+  });
 });
 
 describe("Overview numbers (#490)", () => {

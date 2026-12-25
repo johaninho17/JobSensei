@@ -663,6 +663,8 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     if (!silent) { setLoading(true); setError(null); }
     try {
       const summary = await window.sensei.workspace.getSummary();
+      // Known before the page is chosen, so setup never flashes up after the last job is deleted (#666).
+      if (FEATURES.overview && summary.status === "ready" && summary.jobCount === 0) setDeletedJobs(await window.sensei.jobs.listDeleted().catch(() => []));
       setWorkspace(summary);
       if (summary.status === "ready") {
         const [nextTree, nextBase, nextJobs, nextJobTree, nextSettings, nextProfile] = await Promise.all([window.sensei.files.listTree(), window.sensei.files.getBaseResume(), window.sensei.jobs.list(), window.sensei.jobs.listTree(), window.sensei.settings.get(), window.sensei.profile.get()]);
@@ -1197,8 +1199,10 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   const configured = workspace.status === "ready" && Boolean(workspace.path);
   const resumeReady = readiness ? readiness.items.find((item) => item.id === "resume")?.state === "done" : workspace.hasBaseResume;
   // The Recruiter Edition has no first-run steps: a candidate is ready once their resume is in (recruiter plan R8).
-  const needsSetup = configured && (FEATURES.candidates ? !resumeReady : !workspace.hasCandidateProfile || !resumeReady || (!onboardingDone && workspace.jobCount === 0));
-  const setupView = setupShell({ needsSetup, candidates: FEATURES.candidates, jobCount: workspace.jobCount, signingIn: agySigningIn > 0, panelOpen: rightPanelOpen, onProfile: navigationHistory[navigationIndex]?.kind === "setup-home" });
+  // Someone who deleted every job has still used the app: their applications stay in reach on Overview (#666).
+  const jobsOnRecord = workspace.jobCount + deletedJobs.length;
+  const needsSetup = configured && (FEATURES.candidates ? !resumeReady : !workspace.hasCandidateProfile || !resumeReady || (!onboardingDone && jobsOnRecord === 0));
+  const setupView = setupShell({ needsSetup, candidates: FEATURES.candidates, jobCount: jobsOnRecord, signingIn: agySigningIn > 0, panelOpen: rightPanelOpen, onProfile: navigationHistory[navigationIndex]?.kind === "setup-home" });
   // The sign-in screen keeps its own width beside the directions; only the sidebar steps aside for it.
   const signInWidth = Math.min(520, windowWidth * 0.44);
   const layout = shellLayout({ window: windowWidth, sidebarOpen: leftPanelOpen && !setupView.firstRun, sidebarWidth: leftPanelWidth, agyOpen: setupView.panel, agyWidth: setupView.signIn ? signInWidth : rightPanelWidth });
