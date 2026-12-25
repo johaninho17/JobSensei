@@ -11,6 +11,7 @@ import { SettingsStore } from "./settings";
 import { readJobQueue } from "./job-queue";
 import { listPipeline, setPipelineStatus } from "./pipeline";
 import { zipFolder } from "./zip-folder";
+import { skipInBackup } from "./pdf-file-actions";
 import { applyIntake, type CandidateIntake } from "./candidate-intake";
 import { applicationReview } from "./application-review";
 import { savingContactChanges } from "./contact-changes";
@@ -184,7 +185,7 @@ export function registerCandidateIpc(ctx: CandidateContext): void {
     const stamp = localDay();
     const target = await ctx.chooseSavePath(`${artifactPrefixFor(entry.displayName)}_${stamp}.zip`);
     if (!target) return null;
-    const files = await zipFolder(await candidatePath(ctx.root(), entry.id), target, artifactPrefixFor(entry.displayName));
+    const files = await zipFolder(await candidatePath(ctx.root(), entry.id), target, artifactPrefixFor(entry.displayName), skipInBackup);
     return { path: target, files };
   });
   ipcMain.handle("candidates:delete", async (_event, candidateId: unknown, typedName: unknown) => {
