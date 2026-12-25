@@ -103,6 +103,7 @@ export const FEATURE_MODULES: Record<string, keyof Features> = {
   "interviews/interview-context": "interviews",
   "calendar-event": "interviews",
   "interviews/interview-check": "interviews",
+  "interviews/interview-render": "interviews",
   "interviews/interview-backfill": "interviews",
   "question-ipc": "applicationQuestions",
   "question-agent": "applicationQuestions",
