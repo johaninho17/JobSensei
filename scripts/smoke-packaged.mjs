@@ -25,6 +25,12 @@ if (!app || !existsSync(app)) {
   console.error(`Packaged app not found under ${release}.`);
   process.exit(1);
 }
+// Google's terms don't let us ship Agy (#646), so no package may contain it under any of its names.
+const shipped = readdirSync(release, { recursive: true }).map(String).filter((path) => /(?:^|[\\/])(?:agy|antigravity)(?:\.exe)?$/i.test(path));
+if (shipped.length) {
+  console.error(`The package contains Agy, which JobSensei may not distribute: ${shipped.join(", ")}`);
+  process.exit(1);
+}
 const scratch = mkdtempSync(join(tmpdir(), "jobsensei-smoke-"));
 const out = join(scratch, "smoke.json");
 const env = { ...process.env, SENSEI_SMOKE_OUT: out, SENSEI_WORKSPACE: join(scratch, "workspace"), SENSEI_USER_DATA: join(scratch, "user-data") };

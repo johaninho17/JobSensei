@@ -24,21 +24,13 @@ export function resolveAgyExecutable(): string | null {
   const binaryName = process.platform === "win32" ? "agy.exe" : "agy";
   const candidates: string[] = [];
 
-  // 1. Packaged application resources (offline bundled binary)
-  if (process.resourcesPath) {
-    candidates.push(join(process.resourcesPath, "bin", binaryName));
-  }
-  // Local project development resources fallback
-  candidates.push(join(__dirname, "../../build-resources/bin", process.platform === "win32" ? "win" : "mac", binaryName));
-  candidates.push(join(__dirname, "../../resources/bin", binaryName));
-
-  // 2. Standard user-level and system candidate paths
+  // 1. Where Google's installer and others put it. The app never ships Agy itself (#646).
   candidates.push(join(home, ".local", "bin", "agy"));
   candidates.push("/usr/local/bin/agy");
   candidates.push("/opt/homebrew/bin/agy");
 
   if (process.platform === "win32") {
-    candidates.push(join(home, "AppData", "Local", "agy", "bin", "agy.exe"));
+    candidates.push(join(process.env.LOCALAPPDATA || join(home, "AppData", "Local"), "agy", "bin", "agy.exe"));
     candidates.push(join(home, "AppData", "Local", "Programs", "agy", "agy.exe"));
   }
 
@@ -49,7 +41,7 @@ export function resolveAgyExecutable(): string | null {
     } catch {}
   }
 
-  // 3. Fallback to system PATH
+  // 2. Fallback to system PATH
   const pathEntries = (process.env.PATH ?? "").split(delimiter).filter(Boolean);
   for (const dir of pathEntries) {
     const candidate = join(dir, binaryName);

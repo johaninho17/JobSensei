@@ -1963,6 +1963,10 @@ summary.run-status-line::-webkit-details-marker { display: none; }
   .live-reminder { display: none; }
 }
 
+/* Getting Agy from the Agy panel (#646); first setup shows the same words in its own step. */
+.get-agy { display: grid; gap: var(--space-3); padding: var(--space-4); border-bottom: 1px solid var(--line); background: var(--raised); font-size: var(--fs-14); }
+.get-agy p { margin: 0; }
+
 /* First setup (U210, #576): three steps on one page; Agy's own screen opens beside it for the sign-in. */
 .first-setup { display: block; width: min(640px, 100%); margin: 0 auto; padding: var(--space-6) 0; font-size: var(--fs-15); }
 .first-setup h1 { margin: 0; font-size: var(--fs-28); }

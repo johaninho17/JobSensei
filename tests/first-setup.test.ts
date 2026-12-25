@@ -76,10 +76,17 @@ describe("the setup page", () => {
   it("gives the directions while Agy's screen is open", () => {
     expect(page("missing", {}, true)).toContain("Continue with Google");
   });
-  it("says how to get a missing Agy back, in words with no computer terms", () => {
+  it("gets a missing Agy from Google with one button, in words with no computer terms (#646)", () => {
     const html = page("missing", { agyInstalled: false });
-    expect(html).toContain("Download JobSensei again");
-    expect(html).not.toMatch(/PATH|CLI|terminal|install Agy/);
+    expect(html).toContain("Get Agy from Google</button>");
+    expect(html).toContain("https://antigravity.google/terms");
+    expect(html).not.toMatch(/PATH|CLI|terminal/);
+    const waiting = page("missing", { agyInstalled: false, agyInstalling: true });
+    expect(waiting).toContain("This can take a few minutes");
+    expect(waiting).toMatch(/<button[^>]*disabled=""[^>]*>Getting Agy…/);
+  });
+  it("says before the sign-in what Google may do with the text, and how to turn it off (#646)", () => {
+    expect(page("missing")).toMatch(/Google may use what Agy reads.*\/config.*Enable Telemetry/);
   });
   it("opens the skills typed earlier for editing, and shows what the file itself says as text (#598)", () => {
     const readiness = readinessSchema.parse({ ready: true, blocker: null, done: 1, total: 2, items: [item("resume", "done"), item("agy", "missing")], resume: { name: "Alex Morgan", jobs: [], skills: "Food safty", education: "Salem High School", missing: null, typed: { skills: "Food safty" } } });
