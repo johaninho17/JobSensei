@@ -23,7 +23,7 @@ export function AgyConversations({ onOpened }: { /** Show the Agy panel after a 
   const remove = async (ids: string[]) => {
     if (!ids.length) return;
     const what = ids.length === 1 ? "this conversation" : `these ${ids.length} conversations`;
-    if (!await askConfirm({ title: `Delete ${what}?`, body: "Agy restarts, and they can't be brought back.", confirmLabel: "Delete", danger: true })) return;
+    if (!await askConfirm({ title: `Delete ${what}?`, body: "Agy restarts, and they can't be brought back.", confirmLabel: "Delete", risk: "loses" })) return;
     void act("Deleting…", async () => { setList(await window.sensei.terminal.deleteConversations(ids)); setChosen(new Set()); });
   };
   const toggle = (id: string) => setChosen((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });

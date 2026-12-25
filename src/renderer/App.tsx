@@ -207,11 +207,11 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     const found = findDuplicateJob(deletedJobs.map(asJob), incoming);
     if (!found) return true;
     if (shortcutAdding.current) notify("JobSensei has a question", "You may have applied to this job before. Open JobSensei to finish adding it.");
-    return askConfirm({ title: found.samePosting === false ? "You applied to an earlier posting of this role" : "You applied to this before", body: `${describeApplication(found.job)}. You deleted that job, but it still counts as an application.`, confirmLabel: "Add it again" });
+    return askConfirm({ title: found.samePosting === false ? "You applied to an earlier posting of this role" : "You applied to this before", body: `${describeApplication(found.job)}. You deleted that job, but it still counts as an application.`, confirmLabel: "Add it again", risk: "none" });
   }
   async function forgetApplication(application: RememberedApplication) {
     const job = asJob(application);
-    if (!(await askConfirm({ title: `Forget ${[job.company, job.title].filter(Boolean).join(", ") || job.name}?`, body: "It leaves your numbers, and JobSensei won't know you applied. This can't be undone.", confirmLabel: "Forget", danger: true }))) return;
+    if (!(await askConfirm({ title: `Forget ${[job.company, job.title].filter(Boolean).join(", ") || job.name}?`, body: "It leaves your numbers, and JobSensei won't know you applied. This can't be undone.", confirmLabel: "Forget", risk: "loses" }))) return;
     try { await window.sensei.jobs.forget(application.id, application.deletedAt!); setDeletedJobs(await window.sensei.jobs.listDeleted()); }
     catch (caught) { setError(messageOf(caught, "Couldn't forget that application.")); }
   }
@@ -226,9 +226,9 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     const existing = found.job;
     const which = `${[existing.company, existing.title].filter(Boolean).join(", ") || existing.name} (${TRACKER_LABELS[effectiveStatus(existing)].toLowerCase()}, added ${new Date(existing.createdAt).toLocaleDateString()})`;
     // An applied or archived job is never drafted over: a new posting, or the same one after applying, gets its own job (#456).
-    if (found.samePosting) return askConfirm({ title: "You already have this job", body: `${which}. Add it again anyway? If you applied or archived it, the new drafts get their own job.`, confirmLabel: "Add it again" });
-    if (found.samePosting === false) return askConfirm({ title: "An earlier posting of this role", body: `${which}. This posting is added as its own job; the earlier one stays as it is.`, confirmLabel: "Add as a new job" });
-    return askConfirm({ title: "You have a job with this company and title", body: `${which}. If this is a new posting, it gets its own job and the earlier one stays as it is.`, confirmLabel: "Add" });
+    if (found.samePosting) return askConfirm({ title: "You already have this job", body: `${which}. Add it again anyway? If you applied or archived it, the new drafts get their own job.`, confirmLabel: "Add it again", risk: "none" });
+    if (found.samePosting === false) return askConfirm({ title: "An earlier posting of this role", body: `${which}. This posting is added as its own job; the earlier one stays as it is.`, confirmLabel: "Add as a new job", risk: "none" });
+    return askConfirm({ title: "You have a job with this company and title", body: `${which}. If this is a new posting, it gets its own job and the earlier one stays as it is.`, confirmLabel: "Add", risk: "none" });
   }
   async function queueJob(input: { kind: "link"; url: string; batch?: { index: number; size: number } } | { kind: "paste"; text: string; note?: string; html?: string } | { kind: "found"; id: string; auto?: boolean } | { kind: "saved"; jobId: string } | { kind: "staged"; id: string; url: string | null; company: string; title: string }, manual: boolean): Promise<number> {
     // The app says what setup is missing before a job reaches Agy (electron/setup-readiness.ts owns the rules).
@@ -938,7 +938,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     const count = quiet.filter((job) => !kept.has(job.id)).length;
     const staying = quiet.length - count;
     if (!count) { showToast("These are starred or waiting for Agy, so they stay."); return; }
-    if (!(await askConfirm({ title: `Archive ${plural(count, "application")} with no reply?`, body: `${count === 1 ? "It leaves Active but still counts" : "They leave Active but still count"} as applied, and nothing is deleted.${staying ? ` ${staying} more ${staying === 1 ? "stays because it is" : "stay because they are"} starred or waiting for Agy.` : ""} From now on JobSensei archives an application by itself after ${STALE_DAYS} days with no news. You can change that in Settings, under Privacy and data.`, confirmLabel: "Archive" }))) return;
+    if (!(await askConfirm({ title: `Archive ${plural(count, "application")} with no reply?`, body: `${count === 1 ? "It leaves Active but still counts" : "They leave Active but still count"} as applied, and nothing is deleted.${staying ? ` ${staying} more ${staying === 1 ? "stays because it is" : "stay because they are"} starred or waiting for Agy.` : ""} From now on JobSensei archives an application by itself after ${STALE_DAYS} days with no news. You can change that in Settings, under Privacy and data.`, confirmLabel: "Archive", risk: "none" }))) return;
     try { setArchiveDays(await window.sensei.jobs.setAutoArchiveDays(STALE_DAYS)); } catch (caught) { setError(messageOf(caught, "Couldn't save that choice.")); return; }
     await sweepQuiet(true);
   }
@@ -1164,7 +1164,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   }
 
   async function removeSecondary(path: string) {
-    if (!(await askConfirm({ title: `Remove ${path} from secondary resumes?`, body: "The file itself is not deleted.", confirmLabel: "Remove" }))) return;
+    if (!(await askConfirm({ title: `Remove ${path} from secondary resumes?`, body: "The file itself is not deleted.", confirmLabel: "Remove", risk: "none" }))) return;
     setError(null);
     try {
       const nextSettings = await window.sensei.settings.removeSecondary(path);
@@ -1179,7 +1179,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   async function deletePath(path: string) {
     const job = jobs.find((candidate) => candidate.relativePath === path);
     const applied = FEATURES.overview && job !== undefined && effectiveStatus(job) !== "saved";
-    if (!(await askConfirm({ title: `Move ${job ? jobLabel(job) : path} to Trash?`, body: `You can recover it from your system Trash or Recycle Bin.${applied ? " It still counts as an application on Overview." : ""}`, confirmLabel: "Move to Trash", danger: true }))) return;
+    if (!(await askConfirm({ title: `Move ${job ? jobLabel(job) : path} to Trash?`, body: `You can recover it from your system Trash or Recycle Bin.${applied ? " It still counts as an application on Overview." : ""}`, confirmLabel: "Move to Trash", risk: "loses" }))) return;
     setError(null);
     try {
       const deletedPrefix = `${path}/`;
