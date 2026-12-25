@@ -1,7 +1,7 @@
 // A round's question cards as data (#113, ledger I22). Agy writes `interviews/<round>/question_bank.json`; the app
 // checks it and writes `question_bank.md` from it with `renderQuestionBank`, so the cards look the same every run.
 // The card fields are question card v3 (ledger I18); the interview pipeline skill owns what goes in each field, and
-// `electron/interview-check.ts` owns the quality checks, which read the rendered Markdown like any other bank.
+// `electron/interviews/interview-check.ts` owns the quality checks, which read the rendered Markdown like any other bank.
 import { z } from "zod";
 
 export const QUESTION_BANK_JSON = "question_bank.json";

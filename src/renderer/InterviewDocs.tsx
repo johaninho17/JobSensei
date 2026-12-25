@@ -1,6 +1,6 @@
 // A round's prep and the job's company research drawn from the JSON Agy writes (#307, ledger U140): Bento panels,
 // rows, and real tables, never a document sheet and never Markdown parsed by heading. The round page falls back to
-// the Markdown only when the user edited a file by hand (electron/interview-render.ts `interviewDocData`).
+// the Markdown only when the user edited a file by hand (electron/interviews/interview-render.ts `interviewDocData`).
 import { NO_REQUIREMENTS_LINE, type DebriefAnalysis, type Prep, type Research } from "../shared/interview-docs";
 import type { QuestionBank } from "../shared/question-bank";
 import { EditableLine, useFieldEdits } from "./EditableLine";

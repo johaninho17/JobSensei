@@ -4,8 +4,8 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { checkInterviewRound } from "../electron/interview-check";
-import { pendingInterviewDocs, renderInterviewDoc, resolvePendingInterviewDoc } from "../electron/interview-render";
+import { checkInterviewRound } from "../electron/interviews/interview-check";
+import { pendingInterviewDocs, renderInterviewDoc, resolvePendingInterviewDoc } from "../electron/interviews/interview-render";
 
 const renderRoundQuestionBank = (root: string, job: string, round: string, title: string) => renderInterviewDoc(root, job, round, "question_bank", title);
 const hasPendingQuestionBank = async (root: string, job: string, round: string) => (await pendingInterviewDocs(root, job, round)).includes(`${round}/question_bank.md`);

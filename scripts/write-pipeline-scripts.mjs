@@ -8,7 +8,7 @@ const features = featuresFor(parseEdition(process.env.JOBSENSEI_EDITION));
 const scripts = JSON.parse(readFileSync("package.json", "utf8")).scripts ?? {};
 const pipeline = {};
 for (const [name, command] of Object.entries(scripts)) {
-  const match = /\bnode (dist-electron\/electron\/[\w.-]+\.js)\s*$/.exec(command);
+  const match = /\bnode (dist-electron\/electron\/[\w./-]+\.js)\s*$/.exec(command);
   if (match && includedCommand(features, name)) pipeline[name] = match[1];
 }
 mkdirSync("dist-electron", { recursive: true });

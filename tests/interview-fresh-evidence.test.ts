@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildContextManifest } from "../electron/context";
 import { createEvidenceSnapshot } from "../electron/evidence-snapshot";
-import { INTERVIEW_SNAPSHOT_DIR, interviewEvidence } from "../electron/interview-context";
+import { INTERVIEW_SNAPSHOT_DIR, interviewEvidence } from "../electron/interviews/interview-context";
 
 async function demo(): Promise<{ root: string; jobId: string }> {
   const root = await mkdtemp(join(tmpdir(), "sensei-fresh-"));

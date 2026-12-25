@@ -115,7 +115,7 @@ const RECORDED_STAGE: Record<InterviewRoundKind, InterviewStage> = { recruiter: 
 
 /**
  * The rounds the app prepares, by rank. A round listed before its prep exists gets the ID its prep will use
- * (`INTERVIEW_STAGES` in electron/interview-context.ts; a test checks the two match), so preparing it keeps its date.
+ * (`INTERVIEW_STAGES` in electron/interviews/interview-context.ts; a test checks the two match), so preparing it keeps its date.
  */
 export const PLANNED_ROUNDS: Record<number, { id: string; stage: InterviewStage; label: string }> = {
   1: { id: "01-recruiter-screen", stage: "recruiter_screen", label: "Recruiter screen" },
