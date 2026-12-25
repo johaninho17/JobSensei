@@ -166,6 +166,20 @@ describe("tidying a workspace", () => {
     expect(Object.keys(byFrom).some((from) => from.startsWith("jobs") || from.startsWith("resumes"))).toBe(false);
   });
 
+  it("archives the unread one of two identical recordings, and neither when their names give two companies (#656)", async () => {
+    const root = await workspace();
+    await put(root, "debrief/lumen-hiring-manager.md", "the same talk");
+    await put(root, "debrief/lumen-hiring-manager-long-name.md", "the same talk");
+    await put(root, ".sensei/debrief-reviews/lumen-hiring-manager-long-name.md.json", "{\"score\":3}");
+    await put(root, "debrief/harbor-recruiter.md", "another talk");
+    await put(root, "debrief/juniper-recruiter-screen.md", "another talk");
+    const plan = await planMigration(root);
+    const archived = plan.moves.filter((move) => move.kind === "archive").map((move) => move.from);
+    expect(archived).toContain("debrief/lumen-hiring-manager.md");
+    expect(archived.filter((path) => /long-name|harbor|juniper/.test(path))).toEqual([]);
+    expect(plan.notes.join(" ")).toContain("check which company");
+  });
+
   it("keeps a copy that is the only one checked for Agy", async () => {
     const root = await workspace();
     await put(root, ".sensei/active-context.json", JSON.stringify({ selectedCareerPaths: ["context/broad/northstar-copy.md"] }));

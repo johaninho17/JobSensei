@@ -3,10 +3,11 @@
 // longer uses and exact duplicates go to `archive/`. Job folders, resumes, and the profile file are not touched.
 import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, rename, rm, rmdir, stat } from "node:fs/promises";
-import { dirname, join, resolve, sep } from "node:path";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import { LAYOUT_FILE, LAYOUT_V2_RULES, parseLayoutVersion, strayRootItems, type RootEntry } from "../src/shared/workspace-layout";
 import type { LayoutMove, LayoutPlan } from "../src/shared/schemas";
 import { forgetLayout } from "./layout";
+import { hasDebriefReview } from "./debrief-review-files";
 import { readJson, writeJsonAtomic } from "./persistence";
 
 export const MIGRATION_LOG = ".sensei/layout-migration.json";
@@ -68,6 +69,11 @@ async function exactCopies(root: string, files: string[], keepFirst: (a: string,
   return out.sort((a, b) => a.copy.localeCompare(b.copy));
 }
 
+/** Whose recording it is: its folder, or for one straight in debrief/ the first word of its name ("northwind-recruiter.md"). */
+function companyOf(path: string): string {
+  return dirname(path) === "debrief" ? basename(path).split(/[_\s.-]+/)[0]!.toLowerCase() : dirname(path);
+}
+
 /** What a migration would do. Reads only. */
 export async function planMigration(workspacePath: string): Promise<MigrationPlan> {
   const root = resolve(workspacePath);
@@ -91,9 +97,12 @@ export async function planMigration(workspacePath: string): Promise<MigrationPla
   }
   const recordings = (await filesUnder(root, "debrief")).filter((path) => !path.startsWith("debrief/interview-memory/"));
   const numbered = (path: string) => (/\(\d+\)|\bcopy\b/i.test(path) ? 1 : 0);
-  for (const { copy, of } of await exactCopies(root, recordings, (a, b) => numbered(a) - numbered(b) || a.length - b.length || a.localeCompare(b))) {
+  const reviewed = new Set<string>();
+  for (const path of recordings) if (await hasDebriefReview(root, path)) reviewed.add(path);
+  const unread = (path: string) => (reviewed.has(path) ? 0 : 1);
+  for (const { copy, of } of await exactCopies(root, recordings, (a, b) => unread(a) - unread(b) || numbered(a) - numbered(b) || a.length - b.length || a.localeCompare(b))) {
     // The same file under two companies is a mix-up for the user to sort out (Interviews → Your content flags it), not a spare copy.
-    if (dirname(copy) !== dirname(of)) { notes.push(`${copy} has the same content as ${of}. Both stay; check which company it belongs to.`); continue; }
+    if (companyOf(copy) !== companyOf(of)) { notes.push(`${copy} has the same content as ${of}. Both stay; check which company it belongs to.`); continue; }
     moves.push({ from: copy, to: `archive/duplicates/${copy}`, kind: "archive", reason: `exact copy of ${of}` });
     archived.add(copy);
   }
