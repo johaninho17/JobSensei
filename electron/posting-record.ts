@@ -393,7 +393,9 @@ export function parseWorkSetup(text: string): PostingWorkSetup | null {
 // ---- Smaller facts ---------------------------------------------------------------------------------------
 // Read whole or not at all: "1.5+", "3 to 5" and "two to four" are never their last number (#701, #707).
 const YEAR_NUMBER = "(?:\\d+(?:[.,]\\d)?(?:\\s\\d/\\d)?|one|two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen)";
-const YEAR_COUNT = `(?<!\\d|\\d[.,/]|\\b\\d\\s\\d/)\\b(${YEAR_NUMBER}\\s*(?:(?:\\+\\s*)?(?:[-–]|to\\b)\\s*${YEAR_NUMBER})?\\s*(?:\\+\\s*)?years?)`;
+// "Twenty-five years" is not read at all: its last word alone would be five.
+const TENS = "(?:twenty|thirty|forty|fifty|sixty)[-\\s]";
+const YEAR_COUNT = `(?<!\\d|\\d[.,/]|\\b\\d\\s\\d/|\\b${TENS})\\b(${YEAR_NUMBER}\\s*(?:(?:\\+\\s*)?(?:[-–]|to\\b)\\s*${YEAR_NUMBER})?\\s*(?:\\+\\s*)?years?)`;
 const YEARS = new RegExp(`${YEAR_COUNT}\\b(?!\\s+(?:old|of age))`, "i");
 const YEARS_OF_EXPERIENCE = new RegExp(`${YEAR_COUNT}\\s+(?:of\\s+)?(?:professional\\s+|relevant\\s+)?experience`, "i");
 function experienceOf(required: string[], body: string): string | null {

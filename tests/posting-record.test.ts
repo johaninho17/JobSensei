@@ -140,6 +140,7 @@ describe("posting record: golden postings", () => {
     // Ranges in words, commas and halves (#707).
     expect(read("3 to 5 years of dispatch experience")).toBe("3 to 5 years");
     expect(read("Two to four years of dispatch experience")).toBe("Two to four years");
+    for (const line of ["Twenty-five years of dispatch experience", "Twenty five years of dispatch experience", "Over twenty-one years in business"]) expect(read(line)).toBeNull();
     expect(read("1.5 to 2+ years of dispatch experience")).toBe("1.5 to 2+ years");
     expect(read("1,5 years of dispatch experience")).toBe("1,5 years");
     expect(read("2 1/2 years of dispatch experience")).toBe("2 1/2 years");
