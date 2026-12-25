@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "applicationRunId": "237ad04606a8ecc1d2b815fbc17f96f07febaa22b4ba204f7eb06c71bd2ae496",
-  "evidenceSnapshotId": "32d62b7314b109da5455dc072b250673b62936d8f85a8dd4874d609acab0aa21",
-  "manifestHash": "fae9a1f398b53cf32e350912d0938bce9a8c4728cff1fb09976cd40abc2ccd98",
+  "applicationRunId": "8db06fc874bb80e1c65f343a618a511d38a7c52244471a399557139155f96e73",
+  "evidenceSnapshotId": "7555a285e639a8ffbe876b50fa3b3cd93d6ceeb6dc60cb2462637246891255e6",
+  "manifestHash": "fcfd69fa956b10b84d4c333d22d0c8344eed3a74b5ee81a0f70f18bea7e43e59",
   "baseResumePath": "resumes/Alex_Morgan_Resume.md",
   "resume": {
-    "publicArtifact": "Alex_Morgan_Plaid_Resume.md",
+    "publicArtifact": "Alex_Morgan_Parcelwren_Resume.md",
     "claimMappings": [
       {
         "publicText": "**Distributed Systems & Architecture:** RESTful APIs, Microservices, Event-Driven Architecture, OAuth2, OpenAPI, gRPC, Message Queues (Kafka, RabbitMQ), Distributed Caching, Domain-Driven Design (DDD).",
@@ -20,11 +20,11 @@
           "context/structured/meridian.md",
           "context/structured/kinetics.md"
         ],
-        "timeline": "prior",
+        "timeline": "transition",
         "ownership": "supported"
       },
       {
-        "publicText": "**Backend Engineering & Databases:** TypeScript/JavaScript (Node.js), Go, SQL, PostgreSQL, Python, Redis, DynamoDB, MongoDB, Git.",
+        "publicText": "**Backend Engineering & Databases:** TypeScript/JavaScript (Node.js), Go, Python, SQL, PostgreSQL, Redis, DynamoDB, MongoDB, Git.",
         "claimType": "candidate",
         "evidenceIds": [
           "context:meridian:2021:connectors",
@@ -35,7 +35,7 @@
         "sourcePaths": [
           "context/structured/meridian.md"
         ],
-        "timeline": "prior",
+        "timeline": "transition",
         "ownership": "supported"
       },
       {
@@ -50,8 +50,16 @@
           "context/structured/meridian.md",
           "context/structured/kinetics.md"
         ],
-        "timeline": "prior",
+        "timeline": "transition",
         "ownership": "supported"
+      },
+      {
+        "publicText": "**Languages:** English (Native speaker), Spanish (Professional working proficiency).",
+        "claimType": "non-factual",
+        "evidenceIds": [],
+        "sourcePaths": [],
+        "timeline": null,
+        "ownership": ""
       },
       {
         "publicText": "Architected and scaled TypeScript and Go integration adapters across 25+ external partner REST APIs, processing over 45M monthly transactions.",
@@ -190,7 +198,7 @@
     "publicArtifact": "cover_letter.md",
     "claimMappings": [
       {
-        "publicText": "I am applying for the Integrations Operations Engineer role at Plaid.",
+        "publicText": "I am applying for the Carrier Integrations Engineer role at Parcelwren.",
         "claimType": "non-factual",
         "evidenceIds": [],
         "sourcePaths": [],
@@ -209,11 +217,11 @@
           "context/structured/cascade.md",
           "context/structured/meridian.md"
         ],
-        "timeline": "prior",
+        "timeline": "transition",
         "ownership": "supported"
       },
       {
-        "publicText": "I want my next role to sit directly in hands-on integration operations, where shipping production fixes and working alongside external partners matter equally.",
+        "publicText": "I want my next role to stay close to hands-on integration work, where shipping production fixes and working alongside external partners matter equally.",
         "claimType": "non-factual",
         "evidenceIds": [],
         "sourcePaths": [],
@@ -255,7 +263,7 @@
         "sourcePaths": [
           "context/structured/meridian.md"
         ],
-        "timeline": "prior",
+        "timeline": "current",
         "ownership": "supported"
       },
       {
@@ -276,7 +284,7 @@
         "sourcePaths": [
           "context/structured/meridian.md"
         ],
-        "timeline": "prior",
+        "timeline": "current",
         "ownership": "supported"
       },
       {
@@ -290,7 +298,7 @@
         "sourcePaths": [
           "context/structured/meridian.md"
         ],
-        "timeline": "prior",
+        "timeline": "transition",
         "ownership": "supported"
       },
       {
@@ -302,7 +310,7 @@
         "sourcePaths": [
           "context/structured/meridian.md"
         ],
-        "timeline": "prior",
+        "timeline": "current",
         "ownership": "supported"
       },
       {
@@ -314,7 +322,7 @@
         "ownership": ""
       },
       {
-        "publicText": "I would be glad to speak with your team about how I work and learn more about the Integrations Operations Engineering group at Plaid.",
+        "publicText": "I would be glad to speak with your team about how I work and learn more about the Carrier Integrations team at Parcelwren.",
         "claimType": "non-factual",
         "evidenceIds": [],
         "sourcePaths": [],
@@ -324,32 +332,102 @@
     ],
     "careerArc": [
       {
-        "stage": "Engineered core RESTful API services and database connectors supporting customer-facing web and mobile applications.",
-        "timeline": "prior",
-        "evidenceIds": [
-          "context:cascade:2015:rest-services",
-          "context:meridian:2021:connectors",
-          "context:meridian:2022:uptime-debug"
-        ]
-      },
-      {
-        "stage": "Engineered core RESTful API services and database connectors supporting customer-facing web and mobile applications.",
-        "timeline": "prior",
-        "evidenceIds": [
-          "context:cascade:2015:rest-services",
-          "context:cascade:2016:data-sync"
-        ]
-      },
-      {
         "stage": "Developed modular backend ingestion microservices in Node.js and TypeScript handling streaming data feeds across diverse third-party APIs.",
         "timeline": "prior",
         "evidenceIds": [
           "context:kinetics:2018:ingestion",
           "context:kinetics:2019:postgres-perf"
         ]
+      },
+      {
+        "stage": "Spearheaded the technical triage workflow for partner escalations, authoring architectural integration guides that reduced enterprise onboarding cycles by 35%.",
+        "timeline": "current",
+        "evidenceIds": [
+          "context:meridian:2024:partner-guides"
+        ]
+      },
+      {
+        "stage": "Engineered core RESTful API services and database connectors supporting customer-facing web and mobile applications.",
+        "timeline": "transition",
+        "evidenceIds": [
+          "context:cascade:2015:rest-services",
+          "context:meridian:2021:connectors",
+          "context:meridian:2022:uptime-debug"
+        ]
       }
     ]
   },
   "excludedClaims": [],
-  "warnings": []
+  "warnings": [],
+  "keywords": [
+    {
+      "term": "TypeScript",
+      "status": "backed",
+      "evidenceIds": [
+        "context:meridian:2021:connectors"
+      ]
+    },
+    {
+      "term": "Node.js",
+      "status": "backed",
+      "evidenceIds": [
+        "context:meridian:2023:retry-engine"
+      ]
+    },
+    {
+      "term": "Go",
+      "status": "backed",
+      "evidenceIds": [
+        "context:meridian:2021:connectors"
+      ]
+    },
+    {
+      "term": "PostgreSQL",
+      "status": "backed",
+      "evidenceIds": [
+        "context:meridian:2023:sql-scoping"
+      ]
+    },
+    {
+      "term": "webhooks",
+      "status": "backed",
+      "evidenceIds": [
+        "context:meridian:2023:retry-engine"
+      ],
+      "inEvidence": "webhook"
+    },
+    {
+      "term": "Redis",
+      "status": "backed",
+      "evidenceIds": [
+        "context:meridian:2023:retry-engine"
+      ]
+    },
+    {
+      "term": "Datadog",
+      "status": "backed",
+      "evidenceIds": [
+        "context:meridian:2023:synthetic-probes"
+      ]
+    },
+    {
+      "term": "on-call",
+      "status": "backed",
+      "evidenceIds": [
+        "context:meridian:2024:oncall-sla"
+      ]
+    },
+    {
+      "term": "shipping carrier APIs",
+      "status": "not_backed",
+      "evidenceIds": []
+    },
+    {
+      "term": "online retail",
+      "status": "not_backed",
+      "evidenceIds": []
+    }
+  ],
+  "putBack": [],
+  "keywordNotes": []
 }

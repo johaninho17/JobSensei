@@ -1,7 +1,7 @@
 // The one reading of a resume's sections (ledger R3: each candidate's own format is kept, in any order).
 // Used by the canonical parser (canonical-resume.ts) and the length measurement (resume-footprint.ts), so the two
 // never disagree about where Experience starts or ends.
-import { headingDates, isOneLineJob } from "./resume-heading";
+import { headingDates, isJobTitle, isOneLineJob } from "./resume-heading";
 
 export function displayText(value: string): string {
   return value
@@ -107,15 +107,20 @@ function startsOtherPart(line: string): boolean {
  */
 function withPlainHeadings(source: string[]): string[] {
   const seen = new Set<string>();
+  let otherPart = false;
   let lines = source.flatMap((line) => {
     const text = displayText(line);
     const key = isBullet(line) ? null : knownKey(text);
+    if (key) otherPart = false;
+    else if (!isBullet(line) && headingShaped(line) && EXTRA.test(text) && !isJobTitle(text)) otherPart = true;
     if (key) { seen.add(key); return [line]; }
     const plain = text.replace(CONTINUED, "");
     const repeated = plain !== text && !isBullet(line) ? knownKey(plain) : null;
     if (!repeated) return [line];
     // Jobs above a continued Experience that can't be read would be lost without a word: the resume is refused instead.
     if (repeated === "experience" && !seen.has(repeated) && firstOpenJob(source.slice(0, source.indexOf(line))) < 0) return [line];
+    // Below another part, such as Volunteer Work, this heading is all that says jobs follow: it stays, so setup can say it.
+    if (repeated === "experience" && otherPart) return [line.replace(text, plain)];
     return seen.has(repeated) || repeated === "experience" ? [] : (seen.add(repeated), [line.replace(text, plain)]);
   });
   // A heading written like the resume's own ("**EDUCATION**" gives "**WORK EXPERIENCE**").
@@ -135,7 +140,7 @@ function withPlainHeadings(source: string[]): string[] {
     const inJobs = under !== undefined && knownKey(displayText(under)) === "experience";
     const after = lines.slice(at + 1).filter((line) => line.trim());
     const end = after.findIndex((line) => knownKey(displayText(line)) || (!inJobs && headingShaped(line)));
-    const listsOnly = (end < 0 ? after : after.slice(0, end)).every((line) => LABELLED_LIST.test(displayText(line)));
+    const listsOnly = (end < 0 ? after : after.slice(0, end)).every((line) => LABELLED_LIST.test(displayText(line)) && !headingDates(displayText(line)));
     if (lines.slice(0, at).some((line) => line.trim()) && listsOnly) lines = [...lines.slice(0, at), heading(name!), "", list!, ...lines.slice(at + 1)];
   }
   return lines;
@@ -181,6 +186,7 @@ export function resumeSections(markdown: string): { headerLines: string[]; secti
   lines.forEach((line, index) => {
     if (index <= first || index === qualifications || known.has(index) || /^[-*+]\s/.test(line.trim())) return;
     const text = displayText(line);
+    if (isTitledJob(text, lines.slice(index + 1))) return;
     if (headingShaped(line) && text.split(/\s+/).length <= 6 && EXTRA.test(text)) starts.push({ index, key: "extra" });
   });
   starts.sort((a, b) => a.index - b.index);
@@ -192,7 +198,28 @@ export function resumeSections(markdown: string): { headerLines: string[]; secti
   return { headerLines: lines.slice(0, first), sections };
 }
 
-/** Under Experience a typed bullet is a bullet in every format; the other sections stay as written. */
+/** "Project Manager" with dates before its first bullet is a job, not a Projects section (#692). */
+function isTitledJob(text: string, below: string[]): boolean {
+  const title = text.replace(/\s*\([^)]*\)\s*$/, "").split(/\s*,\s*/)[0]!;
+  const filled = below.filter((line) => line.trim());
+  const bullet = filled.findIndex(isBullet);
+  return isJobTitle(title) && filled.slice(0, bullet < 0 ? 3 : Math.min(bullet, 3)).some((line) => headingDates(displayText(line)));
+}
+
+/** A list a job ends with, such as "Skills: scheduling, radio" or "Tools & technologies: …". */
+const JOB_LIST = /^(?:[a-z]+\s+(?:(?:&|and)\s+)?){0,2}(?:skills|languages|tools|technologies|tech\s+stack|software|systems|environment|equipment|certifications?|licen[sc]es?)(?:\s+used)?\s*:\s*\S/i;
+
+/**
+ * Under Experience a typed bullet is a bullet in every format, and so is a list right below a job's bullets: it belongs
+ * to that job and is never the next job's heading (#692). The other sections stay as written.
+ */
 function sectionLines(key: SectionKey, lines: string[]): string[] {
-  return key === "experience" ? lines.map(typedBulletsToMarkdown) : lines;
+  if (key !== "experience") return lines;
+  let afterBullet = false;
+  return lines.map(typedBulletsToMarkdown).map((line) => {
+    if (!line.trim()) return line;
+    const own = !isBullet(line) && afterBullet && JOB_LIST.test(displayText(line)) ? `- ${displayText(line)}` : line;
+    afterBullet = isBullet(own);
+    return own;
+  });
 }

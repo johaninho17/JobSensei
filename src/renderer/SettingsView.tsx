@@ -206,7 +206,7 @@ export function SettingsView({ archiveDays, onArchiveDays, profile, settings, on
         </>}
 
         {section === "identity" && <Panel>
-          <SettingsRow wide title="Your details" note="Used on every resume, cover letter, and file name" control={<IdentityForm values={draft.identity} onChange={(identity) => set({ identity })} />} />
+          <SettingsRow wide title="Your details" note="For form answers and file names. Resumes and letters show the contact line from your resume file, so change it there too." control={<IdentityForm values={draft.identity} onChange={(identity) => set({ identity })} />} />
           <SettingsRow title="Base resume" note={settings.baseResumePath ?? "None selected"} control={<button type="button" className="btn-quiet" onClick={() => choose("base")}>{settings.baseResumePath ? "Change" : "Choose"}</button>} />
           <SettingsRow title="Other resumes" note="More evidence for Agy to draw on" control={<button type="button" className="btn-quiet" onClick={() => choose("secondary")}>Add</button>} />
         </Panel>}

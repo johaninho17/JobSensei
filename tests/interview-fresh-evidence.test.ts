@@ -12,7 +12,7 @@ async function demo(): Promise<{ root: string; jobId: string }> {
   const root = await mkdtemp(join(tmpdir(), "sensei-fresh-"));
   await cp(join(__dirname, "..", "examples", "demo-workspace"), root, { recursive: true });
   await buildContextManifest(root, {}, { baseResumePath: "resumes/Alex_Morgan_Resume.md", secondaryResumePaths: [], linkedinProfilePath: null });
-  return { root, jobId: "plaid-integrations-operations-engineer" };
+  return { root, jobId: "parcelwren-carrier-integrations-engineer" };
 }
 
 describe("fresh evidence for interview prep", () => {
