@@ -9,6 +9,7 @@
 // without Agy.
 // --empty starts on an empty workspace, as on a first launch (#576).
 // A step that takes over 60 s (a wait: its own time more) fails the run and closes the app; DRIVE_STEP_MS changes the limit.
+// A start that fails on the known copy fault (#655) is tried again, up to 3 times, and says so.
 // Steps:
 //   width <px>              window width (height 1000)
 //   page <name>             a sidebar page: Overview, Jobs, Job Search, Interviews, Profile, Agy, Docs
@@ -40,6 +41,7 @@
 //   shot <name>             screenshot to <out>/<name>.png
 import { chmod, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir, userInfo } from "node:os";
+import { spawnSync } from "node:child_process";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { _electron } from "playwright-core";
@@ -142,6 +144,11 @@ async function openedFolder() {
 }
 
 class FolderEscape extends Error {}
+/** The first copy of Agy's files sometimes fails under Playwright's debugger on a busy computer, never in the app itself (#655). */
+const START_FAULT = /startup initialization error: Error: (?:ENOTSUP|EISDIR)/;
+const STARTS = 3;
+const start = Number(process.env.DRIVE_START || 1);
+let stepRan = false;
 const errors = [];
 let failed = false;
 try {
@@ -305,6 +312,7 @@ try {
   };
 
   for (const step of args) {
+    stepRan = true;
     const [verb, ...rest] = step.trim().split(/\s+/);
     const run = steps[verb];
     console.log(`> ${step}`);
@@ -322,6 +330,11 @@ try {
   await within("closing the app", 10_000, app.close()).catch((error) => { console.log(error.message); failed = true; app.process().kill("SIGKILL"); });
   if (ownHome) console.log(`Stub Agy calls: ${(await readFile(agyLog, "utf8").catch(() => "")).split("\n").filter(Boolean).length}`);
   await rm(scratch, { recursive: true, force: true }).catch(() => undefined);
+}
+// Only before the first step, so no step ever runs twice.
+if (failed && !stepRan && start < STARTS && START_FAULT.test(mainLog.join(""))) {
+  console.log(`The app didn't start (#655). Starting it again, ${start + 1} of ${STARTS}.`);
+  process.exit(spawnSync(process.execPath, process.argv.slice(1), { stdio: "inherit", env: { ...process.env, DRIVE_START: String(start + 1) } }).status ?? 1);
 }
 console.log(errors.length ? `Console errors (${errors.length}):\n${errors.map((error) => `  ${error}`).join("\n")}` : "No console errors.");
 process.exit(failed || errors.length ? 1 : 0);
