@@ -102,7 +102,7 @@ export function interviewJobs(jobs: JobFolderSummary[]): JobFolderSummary[] {
 }
 
 /**
- * The Interviews page's Current list; the sidebar's Interviews number counts exactly these (#7): the jobs above that
+ * The Interviews page's Current list (#7): the jobs above that
  * are not finished.
  */
 export function activeInterviews(jobs: JobFolderSummary[]): JobFolderSummary[] {

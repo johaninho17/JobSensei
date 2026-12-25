@@ -19,14 +19,11 @@ import type { MockReview } from "../shared/mock-review";
 import { reviewTrend } from "../shared/review-trend";
 import { DropArea } from "./DropArea";
 
-/** The Interviews page subtab, kept for the session; other pages write it to open a subtab. */
-export const INTERVIEWS_VIEW_KEY = "interviews:view";
-type InterviewsView = "active" | "past" | "better" | "learned";
+type InterviewsView = "active" | "past";
 
-export function InterviewsHome({ allJobs, onSendPrompt, onOpen, onOpenFile, onOpenMock }: { allJobs: JobFolderSummary[]; onSendPrompt: (action: Pick<JobAction, "prompt" | "label">) => void; onOpen: (jobId: string, roundId?: string) => void; onOpenFile: (path: string) => void; /** Mock Interview, where mock findings are approved. */ onOpenMock?: () => void }) {
-  // Current processes, past ones, Get better (U204), and recordings (#270). Kept for the session (#452); another page opens a
-  // subtab by writing this key before it shows the page (the Agy page and the content notice open "learned").
-  const [view, setView] = useUiState<InterviewsView>(INTERVIEWS_VIEW_KEY, "active");
+export function InterviewsHome({ allJobs, onSendPrompt, onOpen, onOpenMock }: { allJobs: JobFolderSummary[]; onSendPrompt: (action: Pick<JobAction, "prompt" | "label">) => void; onOpen: (jobId: string, roundId?: string) => void; /** Mock Interview, where mock findings are approved. */ onOpenMock?: () => void }) {
+  // Get better and the recordings are their own page (PracticeHome.tsx). The view is kept for the session (#452).
+  const [view, setView] = useUiState<InterviewsView>("interviews:view", "active");
   const processJobs = useMemo(() => interviewJobs(allJobs), [allJobs]);
   const [mockScores, setMockScores] = useUiState<Record<string, number[]>>("interviews:mock-scores", {});
   useEffect(() => {
@@ -88,21 +85,16 @@ export function InterviewsHome({ allJobs, onSendPrompt, onOpen, onOpenFile, onOp
     })}</ul>}
     {!list.length && <p className="doc-inline-empty">Nothing here.</p>}
   </>;
-  // Current and Past split by the rule the sidebar number counts with, so the two never disagree.
+  // Current and Past split by the one rule of what is current (interview-progress.ts).
   const isCurrent = (job: JobFolderSummary) => activeInterviews([job]).length === 1;
   const current = rows.filter((row) => isCurrent(row.job)).length;
   return <AppPage className="interviews-home" title="Interviews" tip="One row per interview process: its next round, your mock scores, and the next thing to do."
     views={<ViewSwitch<InterviewsView> label="Interviews" value={view} onChange={setView}
-      views={[{ id: "active", label: "Current", count: current }, { id: "past", label: "Past", count: rows.length - current }, { id: "better", label: "Get better" }, { id: "learned", label: "Recordings" }]} />}>
-    {/* Get better asks about the findings itself, so the line would say them twice (U208). */}
-    {view !== "better" && <ContentNotice onOpenFindings={onOpenMock} />}
+      views={[{ id: "active", label: "Current", count: current }, { id: "past", label: "Past", count: rows.length - current }]} />}>
+    <ContentNotice onOpenFindings={onOpenMock} />
     <div className="interviews-body">
       {view === "active" && renderRows(rows.filter((row) => isCurrent(row.job)))}
       {view === "past" && renderRows(rows.filter((row) => !isCurrent(row.job)))}
-      {view === "better" && <GetBetterView onTryMock={onOpenMock} onAddRecording={() => setView("learned")} />}
-      {view === "learned" && <div className="learned">
-        <YourContent jobs={allJobs} onOpenFile={onOpenFile} />
-      </div>}
     </div>
   </AppPage>;
 }
@@ -168,83 +160,4 @@ export function LearningsView({ learn, layout }: { learn: Learnings; layout: Ove
       <ul className="learn-fixes">{learn.reasons.map((row) => <li key={row.jobId}><span>{row.company}: {row.reason}</span><small>{row.stage}</small></li>)}</ul>
     </Section>}
   </div>;
-}
-
-const RECORDING_KIND: Record<RecordingInfo["kind"], string> = { interview: "Interview", practice: "Practice", notes: "Notes" };
-const addedOn = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", ...(new Date(iso).getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
-/**
- * Your recordings (U203, U204). Every recording added is read on its own, one at a time; what it changed in Get better,
- * your interview facts, and your story bank shows in one line with Undo.
- */
-function YourContent({ jobs, onOpenFile }: { jobs: JobFolderSummary[]; onOpenFile: (path: string) => void }) {
-  const [data, setData] = useState<Awaited<ReturnType<typeof window.sensei.content.recordings>> | null>(null);
-  const [message, setMessage] = useState("");
-  const load = () => window.sensei.content.recordings().then(setData).catch((caught) => setMessage(messageOf(caught, "Couldn't read your recordings.")));
-  useEffect(() => { void load(); }, []);
-  // Files placed in the recordings folder by hand show up without a restart (#16).
-  useEffect(() => window.sensei.workspace.onChanged((paths) => { if (!paths.length || paths.some(isRecordingPath)) void load(); }), []);
-  const reviews = useDebriefReviews();
-  const jobName = (id: string | null) => { const job = id ? jobs.find((candidate) => candidate.id === id) : null; return job ? `${jobCompany(job)}${job.title ? `, ${job.title}` : ""}` : null; };
-  const recordings = [...(data?.recordings ?? [])].filter((recording) => recording.state !== "duplicate").sort((a, b) => b.addedAt.localeCompare(a.addedAt));
-  const flagged = (data?.recordings ?? []).filter((recording) => recording.state === "duplicate");
-  const working = Object.values(reviews).filter((entry) => entry.state === "queued" || entry.state === "reviewing" || entry.state === "none").length;
-  const why = (recording: RecordingInfo) => recording.state === "skipped" ? "Skipped" : recording.words < SHORT_RECORDING_WORDS ? `Kept, not read: ${plural(recording.words, "word")}. Agy reads ${SHORT_RECORDING_WORDS} words or more.` : null;
-  return <div className="your-content">
-    <section className="panel">
-      <h3>Add a recording</h3>
-      <RecordingAdder jobs={jobs} onAdded={(text) => { setMessage(text); void load(); }} />
-      {message && <p role="status" className="export-note">{message}</p>}
-    </section>
-    <section className="panel">
-      <h3>Recordings{recordings.length ? <span className="muted"> {recordings.length}</span> : null}</h3>
-      {working > 0 && <p className="muted" role="status">Reading {plural(working, "recording")}, one at a time.</p>}
-      {recordings.length ? <ul className="recording-list">{recordings.map((recording) => <li key={recording.path}>
-        <span className="setup-state">{RECORDING_KIND[recording.kind]}</span>
-        <span><strong>{recording.path.split("/").pop()}</strong><small>{addedOn(recording.addedAt)} · {jobName(recording.jobId) ?? "Not linked to a job"}</small></span>
-        <button className="btn-link" onClick={() => onOpenFile(recording.path)}>Open</button>
-        <div className="recording-review">{why(recording) ? <span className="muted debrief-review-state">{why(recording)}</span> : <RecordingStatus path={recording.path} entry={reviews[recording.path]} />}</div>
-      </li>)}</ul> : <p className="muted">No recordings yet.</p>}
-      {flagged.length > 0 && <p className="learn-note">{flagged.map((recording) => `${recording.path.replace(/^debrief\//, "")} is an exact copy of ${recording.duplicateOf?.replace(/^debrief\//, "")}`).join("; ")}. Copies are read once; if one is filed under the wrong company, move or delete it.</p>}
-    </section>
-  </div>;
-}
-
-/** Interviews → Your content → Add recordings (#16): pick the kind and the job, then Add files or drop them. */
-function RecordingAdder({ jobs, onAdded }: { jobs: JobFolderSummary[]; onAdded: (message: string) => void }) {
-  // A half-pasted debrief, its kind and job stay until it is added (#452).
-  const [kind, setKind] = useUiState<RecordingKind>("interviews:add-kind", "interview");
-  const [jobId, setJobId] = useUiState("interviews:add-job", "");
-  const [pasted, setPasted] = useUiState("interviews:add-pasted", "");
-  // Only jobs that are Interviewing can be linked (#248); a job already picked stays listed.
-  const sorted = jobs.filter((job) => effectiveStatus(job) === "interviewing" || job.id === jobId).sort((a, b) => jobCompany(a).localeCompare(jobCompany(b)));
-  async function add(paths?: string[]) {
-    try {
-      const result = paths ? await window.sensei.content.importRecordingPaths(paths, kind, jobId || null) : await window.sensei.content.addRecordings(kind, jobId || null);
-      if (!result.added.length && !result.skipped.length) return;
-      const skipped = result.skipped.filter((item) => !item.reason.startsWith("already added"));
-      onAdded([result.added.length ? `Added ${plural(result.added.length, "file")}.` : "", ...skipped.map((item) => `${item.name}: ${item.reason}.`)].filter(Boolean).join(" "));
-    } catch (caught) { onAdded(messageOf(caught, "Couldn't add those files.")); }
-  }
-  async function addPasted() {
-    try {
-      await window.sensei.content.importRecordingText(pasted, kind, jobId || null);
-      setPasted("");
-      onAdded("Added your notes.");
-    } catch (caught) { onAdded(messageOf(caught, "Couldn't add those notes.").replace(/^Error invoking remote method '[^']+': (Error: )?/, "")); }
-  }
-  return <DropArea label="Add recordings" className="context-add" types="Transcripts, captions, notes: text, Word, PDF or subtitles"
-    onFiles={(paths) => void add(paths)} onChoose={() => void add()}>
-    <div className="segmented" role="group" aria-label="Kind of recording">
-      <button aria-pressed={kind === "interview"} onClick={() => setKind("interview")}>Real interview</button>
-      <button aria-pressed={kind === "practice"} onClick={() => setKind("practice")}>Practice interview</button>
-    </div>
-    <textarea className="debrief-paste" value={pasted} onChange={(event) => setPasted(event.target.value)} rows={4} placeholder="Paste notes or a transcript" aria-label="Paste notes or a transcript" />
-    {kind === "interview" && sorted.length > 0 && <details className="debrief-job"><summary>{jobId ? `Linked to ${(() => { const job = sorted.find((candidate) => candidate.id === jobId); return job ? jobLabel(job) : jobId; })()}` : "Link to a job (optional)"}</summary><label className="search-field"><span>Job</span><select value={jobId} onChange={(event) => setJobId(event.target.value)}>
-      <option value="">No job</option>
-      {sorted.map((job) => <option key={job.id} value={job.id}>{jobCompany(job)}{job.title ? `, ${job.title}` : ""}</option>)}
-    </select></label></details>}
-    <div className="context-add-actions">
-      <button className="btn-primary" disabled={!pasted.trim()} onClick={() => void addPasted()}>Add notes</button>
-    </div>
-  </DropArea>;
 }

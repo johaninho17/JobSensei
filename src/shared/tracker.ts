@@ -87,7 +87,7 @@ export function isArchived(job: StatusInputs & { tracker: (StatusInputs["tracker
   return Boolean(job.tracker?.archivedAt) || ["rejected", "withdrawn"].includes(effectiveStatus(job));
 }
 
-/** The sidebar's Jobs number (#211): live applications only (Applied, Interviewing, Offer), never archived ones. */
+/** How many live applications there are (#211): only those (Applied, Interviewing, Offer), never archived ones. */
 export function liveApplicationCount(jobs: Array<StatusInputs & { tracker: (StatusInputs["tracker"] & { archivedAt?: string | null }) | null }>): number {
   return jobs.filter((job) => !isArchived(job) && ["applied", "interviewing", "offer"].includes(effectiveStatus(job))).length;
 }

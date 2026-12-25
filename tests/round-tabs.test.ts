@@ -52,10 +52,10 @@ describe("interview round page", () => {
     expect(view).toContain('importRecordingText(text, "interview", job.id, round.id)');
   });
 
-  it("the sidebar's Mock Interview opens the mock page, where any current job and round can be practiced (#279)", () => {
+  it("Mock interview opens the mock page from other pages, where any current job and round can be practiced (#279)", () => {
     const app = readFileSync("src/renderer/App.tsx", "utf8");
     expect(app).toContain('const openMockInterview = () => void showPage("mock-home");');
-    expect(app).toContain("onClick={openMockInterview}");
+    expect(app).toContain("onOpenMock={FEATURES.mockInterview ? openMockInterview : undefined}");
   });
 
   it("names a round's debrief notes for the round", async () => {

@@ -19,7 +19,7 @@ describe("job card status dot (U79)", () => {
 });
 
 describe("Profile page (U78)", () => {
-  it("Setup and Career context are one page: Setup is its first tab, one sidebar item", async () => {
+  it("Setup and Career context are one page: Setup is its first tab, one page", async () => {
     const [app, context] = await Promise.all(["src/renderer/App.tsx", "src/renderer/SetupAndContext.tsx"].map((path) => readFile(path, "utf8")));
     expect(app).toContain('currentLocation.kind === "context-home" || currentLocation.kind === "setup-home" ? <ContextHome key={`${currentLocation.kind}:${profileVisit}`}');
     expect(app).toContain("setup={setupHomeBlock}");
@@ -33,8 +33,8 @@ describe("Profile page (U78)", () => {
   });
 });
 
-describe("Jobs header and sidebar views (U79, #156)", () => {
-  it("statuses move to the sidebar and a header menu; Add jobs is a header button; Sort and Group sit in View", async () => {
+describe("Jobs header views (U79, #156; U229)", () => {
+  it("the header switch has every status view, the rarer ones under More; Add jobs is a header button; Sort and Group sit in View", async () => {
     const [jobs, app] = await Promise.all(["src/renderer/JobsHome.tsx", "src/renderer/App.tsx"].map((path) => readFile(path, "utf8")));
     expect(jobs).not.toContain("<SubTabs");
     expect(jobs).toContain('<AppPage className="jobs-home" title="Jobs"');
@@ -43,9 +43,9 @@ describe("Jobs header and sidebar views (U79, #156)", () => {
     expect(jobs).toContain('{addOpen ? "Close" : "Add jobs"}');
     expect(jobs).toContain("if (!open && !visible.length) return null;");
     expect(jobs).toMatch(/<summary>Display<\/summary>[\s\S]*Layout[\s\S]*Sort jobs[\s\S]*Group jobs/);
-    expect(app).toContain('className="side-sub"');
-    expect(app).toContain("jobsTabsWithCounts(jobs)");
-    expect(app).toContain("setJobsStatusGroup(view.id); void showPage(\"jobs-home\");");
+    expect(jobs).toContain('group: "More"');
+    expect(jobs).toContain("jobsTabsWithCounts(jobs)");
+    expect(app).not.toMatch(/side-sub|app-sidebar/);
   });
 
   it("the setup line can be hidden until its missing steps change, but not while setup blocks adding jobs", async () => {
@@ -85,12 +85,11 @@ describe("The job page, compact (U79, #157)", () => {
 });
 
 describe("Narrow windows (U207)", () => {
-  it("the page keeps its column at the app's smallest width: no rule takes the sidebar out of the grid", async () => {
-    const css = await readFile("src/renderer/layout.css", "utf8");
-    // The grid places children in order, so a fixed sidebar put the page in the sidebar's 0px column.
-    expect(css).not.toMatch(/\.app-sidebar \{[^}]*position: fixed/);
-    expect(css.match(/--sidebar-w: 0px/g)).toHaveLength(1);
-    // The Agy panel too: fixed at half height, it floated over its own empty column.
+  it("the frame has no sidebar left, and the page's column never depends on another part being there (U229)", async () => {
+    const css = `${await readFile("src/renderer/layout.css", "utf8")}${await readFile("src/renderer/frame.css", "utf8")}`;
+    expect(css).not.toMatch(/app-sidebar|--sidebar-w/);
+    // Each part names its place in the grid, so one that leaves moves no other.
+    for (const part of [".frame-head", ".shell-main", ".shell .panel-resizer.is-right", ".shell .terminal-panel"]) expect(css, part).toContain(`${part} { grid-area:`);
     expect(await readFile("src/renderer/styles.css", "utf8")).not.toMatch(/\.terminal-panel[^{]*\{[^}]*position: fixed/);
   });
   it("a stacked interview row keeps space under its button", async () => {
@@ -108,9 +107,10 @@ describe("One page header (U82, #165)", () => {
     expect(await readFile("src/renderer/layout.css", "utf8")).not.toContain(".page-head p {");
   });
 
-  it("Favorites appears only when a job is starred", async () => {
+  it("Favorites are the first thing the search offers, only when a job is starred", async () => {
     const app = await readFile("src/renderer/App.tsx", "utf8");
-    expect(app).toContain("{!FEATURES.candidates && favoriteJobs.length > 0 && (() => {");
+    const actions = app.slice(app.indexOf("const paletteActions"));
+    expect(actions.indexOf("favoriteJobs.map(")).toBeLessThan(actions.indexOf("PLACES.flatMap("));
     expect(app).not.toContain("Star a job (☆) in Jobs to keep it here.");
   });
 });
@@ -251,14 +251,7 @@ describe("Show less, reveal on demand: documents (U89, #185)", () => {
   });
 });
 
-describe("Show less, reveal on demand: sidebar and saved messages (U89, #187)", () => {
-  it("Favorites fold, remembered, and start folded past three", async () => {
-    const app = await readFile("src/renderer/App.tsx", "utf8");
-    expect(app).toContain("favoritesOpenPick ?? favoriteJobs.length <= 3");
-    expect(app).toContain('writeSaved("sensei-side-favorites"');
-    expect(app).toContain('className="side-recent-toggle" aria-expanded={favoritesOpen}');
-  });
-
+describe("Show less, reveal on demand: saved messages (U89, #187)", () => {
   it("finished saves are a toast, not a label that stays", async () => {
     const shared = await readFile("src/renderer/app-shared.tsx", "utf8");
     expect(shared).toContain("export function toast(message: string)");
@@ -299,8 +292,8 @@ describe("Overview and Checks say it once (#223)", () => {
   });
 });
 
-describe("Jobs page: one View menu, and sidebar counts that agree (#224)", () => {
-  it("layout sits in View, Select in the more menu, and the sidebar hides a zero Jobs count", async () => {
+describe("Jobs page: one View menu, and counts that agree (#224)", () => {
+  it("layout sits in View, Select in the more menu, and the live applications are counted in one place", async () => {
     const jobs = await readFile("src/renderer/JobsHome.tsx", "utf8");
     const toolbar = jobs.slice(jobs.indexOf("const toolbar = <>"), jobs.indexOf("{facets.company && <CompanyStrip"));
     const view = toolbar.slice(toolbar.indexOf('jobs-view-menu'), toolbar.indexOf("</details>"));
@@ -308,8 +301,8 @@ describe("Jobs page: one View menu, and sidebar counts that agree (#224)", () =>
     expect(toolbar).not.toMatch(/className="filter-toggle" aria-pressed=\{selecting\}/);
     expect(toolbar).toContain('"Select jobs"');
     expect(jobs).toMatch(/<button className="btn-link" onClick=\{exitSelect\}>Done<\/button>/);
-    const app = await readFile("src/renderer/App.tsx", "utf8");
-    expect(app).toContain("liveApplicationCount(jobs) > 0 && <span");
+    expect(jobs.match(/liveApplicationCount\(/g)).toHaveLength(1);
+    expect(await readFile("src/renderer/App.tsx", "utf8")).not.toContain("liveApplicationCount(");
   });
 });
 
@@ -357,11 +350,12 @@ describe("Profile setup says it once (#240)", () => {
 });
 
 describe("Navigation says it once (#242)", () => {
-  it("the top bar's quick settings drop what the sidebar and its toggle already do, and the note paragraph", async () => {
+  it("the top bar's quick settings drop what the bar already does, and the note paragraph", async () => {
     const app = await readFile("src/renderer/App.tsx", "utf8");
-    const menu = app.slice(app.indexOf("function TopbarMenu("), app.indexOf("function CompanyDialog("));
-    expect(menu).not.toMatch(/Hide sidebar|Show sidebar|"Settings…"|topbar-menu-note/);
-    expect(menu).toContain('aria-label="Quick settings"');
+    const menu = app.slice(app.indexOf("const quick: MenuChoice[]"), app.indexOf("];", app.indexOf("const quick: MenuChoice[]")));
+    expect(menu).toContain('label: "Keyboard shortcuts"');
+    expect(menu).not.toMatch(/sidebar|"Settings|Add a job|topbar-menu-note/);
+    expect(await readFile("src/renderer/TopBar.tsx", "utf8")).toContain('label="Quick settings"');
   });
 });
 

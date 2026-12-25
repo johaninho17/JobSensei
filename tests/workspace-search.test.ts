@@ -202,12 +202,13 @@ describe("Job Actions", () => {
     expect(buildJobActions(null, null, null)).toEqual([]);
   });
 
-  it("keeps the trimmed top bar: search, job chip, terminal toggle, one settings menu", async () => {
+  it("keeps the trimmed top bar: places, search, Agy, one settings menu", async () => {
     const app = await rendererPagesSource(process.cwd());
-    const header = app.slice(app.indexOf('<header className="topbar">'), app.indexOf("</header>", app.indexOf('<header className="topbar">')));
+    const bar = await readFile(join(process.cwd(), "src/renderer/TopBar.tsx"), "utf8");
+    const header = bar.slice(bar.indexOf('<header className="topbar">'), bar.indexOf("</header>"));
 
     expect(header).toContain('className="search-trigger"');
-    expect(header).toContain("<TopbarMenu");
+    expect(header).toContain("<QuickMenu");
     expect(header).not.toContain(">Rescan</button>");
     expect(app).not.toContain('className="statusbar"');
     expect(app).not.toContain("Codex / antigravity terminal");
@@ -228,10 +229,11 @@ describe("design system (Phase 3)", () => {
 
   it("keeps one navigation model and one interview view", async () => {
     const app = await rendererPagesSource(process.cwd());
-    const sidebar = app.slice(app.indexOf('className="app-sidebar"'), app.indexOf("</nav>", app.indexOf('className="app-sidebar"')));
-    // Setup and Career context are one Profile item (U78): it opens setup-home, the Profile page's first tab.
-    for (const page of ["jobs-home", "interviews-home", "setup-home"]) expect(sidebar).toContain(`showPage("${page}")`);
-    expect(sidebar).not.toContain('showPage("context-home")');
+    // One table says where each page is (places.ts); the bar and the row draw it and name no page themselves (U229).
+    const bar = await readFile(join(process.cwd(), "src/renderer/TopBar.tsx"), "utf8");
+    expect(bar).toContain("PLACES.map(");
+    expect(bar).not.toMatch(/"[\w-]+-home"/);
+    expect(app).not.toMatch(/side-nav|app-sidebar/);
     expect(app.match(/<InterviewView /g)?.length).toBe(2); // job tab and pop-out window
     expect(app).not.toMatch(/function InterviewDashboard|function InterviewGuide/);
     expect(app).toContain('readSaved("sensei-theme-v2") === "dark" ? "dark" : "light"');

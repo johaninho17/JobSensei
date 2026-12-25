@@ -1,41 +1,55 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { AGY_MIN, PAGE_MIN, shellLayout } from "../src/renderer/shell-layout";
+import { AGY_MIN, DOC_READABLE, GRIP, LIST_GAP, LIST_MIN, PAGE_MIN, listFolds, shellLayout } from "../src/renderer/shell-layout";
 
-const at = (window: number, more: Partial<Parameters<typeof shellLayout>[0]> = {}) => shellLayout({ window, sidebarOpen: true, sidebarWidth: 236, agyOpen: true, agyWidth: 430, ...more });
+const at = (window: number, agyWidth = 430) => shellLayout({ window, agyOpen: true, agyWidth });
+/** What the page's content gets: 32px of padding on each side, 24 in a window under 860 (frame.css). */
+const content = (window: number, agyWidth = 430) => { const layout = at(window, agyWidth); return window - (layout.drawer ? 0 : layout.agy + GRIP) - (window < 860 ? 48 : 64); };
 
-// #585, U211: at 900 with Agy open the page used to get 227.
-describe("a narrow window keeps the page readable", () => {
-  it.each([
-    [1440, { docked: true, cover: false, agy: 430 }],
-    [1213, { docked: true, cover: false, agy: 430 }],
-    [1212, { docked: false, cover: false, agy: 430 }],
-    [977, { docked: false, cover: false, agy: 430 }],
-    [976, { docked: false, cover: false, agy: 429 }],
-    [900, { docked: false, cover: false, agy: 353 }],
-    [887, { docked: false, cover: false, agy: 340 }],
-    [886, { docked: false, cover: true, agy: 0 }],
-    [720, { docked: false, cover: true, agy: 0 }],
-  ])("at %i: sidebar, then Agy, then Agy alone", (window, expected) => expect(at(window)).toMatchObject(expected));
+// U211 decided that the page gives way last; U229 says what the page has to keep: a readable document.
+describe("the Agy panel and the document", () => {
+  it.each([[1440], [1280]])("at %i the panel stands beside the document, at the person's own width", (window) => {
+    expect(at(window)).toEqual({ drawer: false, agy: 430 });
+    expect(content(window)).toBeGreaterThanOrEqual(DOC_READABLE);
+  });
 
-  it("never leaves the page under its smallest width, at any width of window or panels", () => {
-    for (let window = 720; window <= 1920; window += 1) for (const agyWidth of [300, 340, 430, 900]) for (const sidebarWidth of [190, 236, 560]) for (const sidebarOpen of [true, false]) for (const agyOpen of [true, false]) {
-      const layout = shellLayout({ window, sidebarOpen, sidebarWidth, agyOpen, agyWidth });
-      if (layout.cover) continue;
-      const page = window - (layout.docked ? sidebarWidth : 0) - (layout.agy ? layout.agy + 7 : 0);
-      expect(page).toBeGreaterThanOrEqual(PAGE_MIN);
-      if (agyOpen) expect(layout.agy).toBeGreaterThanOrEqual(Math.min(AGY_MIN, agyWidth));
+  it("at 760 it is a drawer over the page, which stays in sight beside it", () => {
+    expect(at(760)).toEqual({ drawer: true, agy: 430 });
+    expect(at(760, 900).agy).toBeLessThan(760);
+  });
+
+  it("changes exactly where a readable document and the narrowest panel no longer fit side by side", () => {
+    const smallest = PAGE_MIN + GRIP + AGY_MIN;
+    expect(at(smallest)).toEqual({ drawer: false, agy: AGY_MIN });
+    expect(at(smallest - 1).drawer).toBe(true);
+  });
+
+  it("never leaves the page under its smallest width, at any width of window or panel", () => {
+    for (let window = 720; window <= 1920; window += 1) for (const agyWidth of [300, 340, 430, 900]) {
+      const layout = at(window, agyWidth);
+      expect(layout.agy).toBeGreaterThanOrEqual(Math.min(AGY_MIN, agyWidth));
+      if (!layout.drawer) expect(window - layout.agy - GRIP).toBeGreaterThanOrEqual(PAGE_MIN);
     }
   });
 
-  it("keeps a sidebar the user hid hidden, and docks it again without Agy", () => {
-    expect(at(1440, { sidebarOpen: false })).toMatchObject({ docked: false, fits: true });
-    expect(at(900, { agyOpen: false })).toMatchObject({ docked: true, agy: 0 });
-    expect(at(720, { agyOpen: false })).toMatchObject({ docked: false, cover: false });
+  it("closed, it takes nothing", () => expect(shellLayout({ window: 760, agyOpen: false, agyWidth: 430 })).toEqual({ drawer: false, agy: 0 }));
+
+  it("the list folds before the document gets too narrow: beside the panel at 1280, not at 1440", () => {
+    expect(listFolds(content(1440))).toBe(false);
+    expect(listFolds(content(1280))).toBe(true);
+    expect(listFolds(1280 - 64)).toBe(false);
+    expect(listFolds(LIST_MIN + LIST_GAP + DOC_READABLE)).toBe(false);
+    expect(listFolds(LIST_MIN + LIST_GAP + DOC_READABLE - 1)).toBe(true);
   });
 
-  it("uses the same width for the click, the job tabs and the styles, and the window can reach 720", () => {
+  it("the styles and the window agree with these widths", () => {
     expect(readFileSync("src/renderer/layout.css", "utf8")).toContain("@container app-page (max-width: 699.98px) {\n  .peek-panel { display: none; }");
     expect(readFileSync("electron/main.ts", "utf8")).toContain("minWidth: 720");
+    const frame = readFileSync("src/renderer/frame.css", "utf8");
+    // A drawer lies on the page; the page is never hidden behind it.
+    expect(frame).toContain(".shell.is-agy-drawer .terminal-panel { grid-area: 2 / 1 / 3 / -1; justify-self: end;");
+    expect(frame).not.toMatch(/visibility: hidden/);
+    // Two equal answers to "is it narrow": the page's smallest width counts the padding the narrow window really has.
+    expect(PAGE_MIN - DOC_READABLE).toBe(2 * 24);
   });
 });

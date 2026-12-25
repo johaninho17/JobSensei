@@ -256,7 +256,7 @@ function MarkdownDocument({ preview, focusAnchor, exportHere, lineNotes, onExpor
       return;
     }
     try { await onSaved(saved); }
-    catch { setMessage("Saved locally. Rescan to refresh the sidebar."); }
+    catch { setMessage("Saved locally. Rescan (⋯ at the top) to see it everywhere."); }
   }
 
   async function reloadFromDisk() {

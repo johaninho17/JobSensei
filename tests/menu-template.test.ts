@@ -51,10 +51,10 @@ describe("menu template", () => {
     for (const file of files) {
       const source = read(file);
       for (const match of source.matchAll(/<(\w+)([^>]*?)role="menu"([^>]*)>/g)) {
-        if (!/className="[^"]*\bmenu\b/.test(match[0])) problems.push(`${file}: role="menu" without .menu`);
+        if (!/className=(?:"|\{`)[^"`]*\bmenu\b/.test(match[0])) problems.push(`${file}: role="menu" without .menu`);
       }
       for (const match of source.matchAll(/<button([^>]*?)role="menuitem(?:radio)?"([^>]*)>/g)) {
-        if (!/className="[^"]*\bmenu-item\b/.test(match[0])) problems.push(`${file}: menuitem without .menu-item`);
+        if (!/className=(?:"|\{`)[^"`]*\bmenu-item\b/.test(match[0])) problems.push(`${file}: menuitem without .menu-item`);
       }
       for (const match of source.matchAll(/className="([^"]*(?:jobs-more-menu|topbar-menu-list|tree-context-menu|job-actions-menu|jobs-filters-menu|tab-menu-list)[^"]*)"/g)) {
         if (!/\bmenu\b/.test(match[1]!)) problems.push(`${file}: ${match[1]} without .menu`);

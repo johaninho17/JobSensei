@@ -76,10 +76,8 @@ describe("saved mocks", () => {
     expect(mockFileBase(null, "01-recruiter-screen", "2026-11-28T10:00:00Z")).toBe("mock-interview-recruiter-screen-2026-11-28");
   });
 
-  it("the page is in the Interviews sidebar group and every ending saves", () => {
-    const app = readFileSync("src/renderer/App.tsx", "utf8");
-    expect(app).toContain('id="side-interviews-views"');
-    expect(app).toContain("Mock Interview");
+  it("the page has its place and every ending saves", () => {
+    expect(readFileSync("src/renderer/places.ts", "utf8")).toContain('kind: "mock-home", label: "Mock interview"');
     expect(readFileSync("src/renderer/MockInterviewView.tsx", "utf8")).toContain("useEffect(() => () => call.current?.end(), [])");
   });
 });

@@ -1,37 +1,46 @@
 import { useEffect, useState, type RefObject } from "react";
 
 /**
- * Who gives way when the window is narrow (#585, U211). The page keeps PAGE_MIN; the sidebar steps aside first, then the
- * Agy panel narrows to AGY_MIN, then Agy fills the window by itself. The widths and choices the user saved are only read
- * here, never changed, so a wider window brings everything back.
+ * Who gives way when the window is narrow (U211, U229). The document on screen keeps a readable width, so the Agy panel
+ * stands beside the page only when both fit; then the page gets narrower, and the two-text layout folds its left list
+ * (`listFolds`) before the document does. Without that room the panel is a drawer over the page. The panel width the
+ * person dragged is only read here, never changed, so a wider window brings it back.
  */
-export const PAGE_MIN = 540;
+
+/** A document stays readable down to about 60 characters a line, sheet padding included (measured on the resume at 15px). */
+export const DOC_READABLE = 520;
+/** The page's own padding, left and right together, in a window short of room (--space-5 in layout.css). */
+const PAGE_PADDING = 48;
+export const PAGE_MIN = DOC_READABLE + PAGE_PADDING;
 export const AGY_MIN = 340;
 /** Below this the panel's header needs tighter spacing to stay on one row. */
 export const AGY_SLIM = 370;
 export const GRIP = 7;
+/** What stays visible of the page beside a drawer, so it reads as something lying on the page. */
+const DRAWER_EDGE = 48;
+/** The left list of the two-text layout, and the space between the two (parts.css). */
+export const LIST_MIN = 300;
+export const LIST_GAP = 32;
 /** Page content narrower than this has no room for the preview beside the Jobs list, nor for every job tab. */
 export const NARROW_PAGE = 700;
 
 export type ShellLayout = {
-  /** Agy fills the window; the page waits behind it. */
-  cover: boolean;
-  /** There is room for the sidebar beside the page, whether or not the user hid it. */
-  fits: boolean;
-  /** The sidebar is beside the page. */
-  docked: boolean;
-  /** The Agy panel's width beside the page; 0 when it is closed or fills the window. */
+  /** The Agy panel lies over the page, because beside it the document would be too narrow to read. */
+  drawer: boolean;
+  /** The Agy panel's width; 0 when it is closed. */
   agy: number;
 };
 
-export function shellLayout({ window, sidebarOpen, sidebarWidth, agyOpen, agyWidth }: { window: number; sidebarOpen: boolean; sidebarWidth: number; agyOpen: boolean; agyWidth: number }): ShellLayout {
+export function shellLayout({ window, agyOpen, agyWidth }: { window: number; agyOpen: boolean; agyWidth: number }): ShellLayout {
+  if (!agyOpen) return { drawer: false, agy: 0 };
   // Someone who dragged the panel below AGY_MIN keeps that width.
-  const cover = agyOpen && window < PAGE_MIN + GRIP + Math.min(AGY_MIN, agyWidth);
-  const beside = agyOpen && !cover ? agyWidth + GRIP : 0;
-  const fits = !cover && window - beside - sidebarWidth >= PAGE_MIN;
-  const docked = sidebarOpen && fits;
-  const rest = window - (docked ? sidebarWidth : 0);
-  return { cover, fits, docked, agy: beside ? Math.min(agyWidth, rest - GRIP - PAGE_MIN) : 0 };
+  const drawer = window < PAGE_MIN + GRIP + Math.min(AGY_MIN, agyWidth);
+  return { drawer, agy: Math.min(agyWidth, drawer ? window - DRAWER_EDGE : window - GRIP - PAGE_MIN) };
+}
+
+/** Whether the two-text layout, given this much width, shows its list on request instead of beside the document. */
+export function listFolds(width: number): boolean {
+  return width < LIST_MIN + LIST_GAP + DOC_READABLE;
 }
 
 export function useWindowWidth(): number {
@@ -44,14 +53,18 @@ export function useWindowWidth(): number {
   return width;
 }
 
-/** True while the element's content is narrower than NARROW_PAGE, the width its `app-page` container queries use. */
-export function useNarrowPage(ref: RefObject<HTMLElement | null>): boolean {
-  const [narrow, setNarrow] = useState(false);
+/** True while `is` says so of the element's content width. `is` must be a function that never changes. */
+export function useWidthRule(ref: RefObject<HTMLElement | null>, is: (width: number) => boolean): boolean {
+  const [on, setOn] = useState(false);
   useEffect(() => {
     if (!ref.current) return;
-    const observer = new ResizeObserver(([entry]) => setNarrow(entry!.contentRect.width < NARROW_PAGE));
+    const observer = new ResizeObserver(([entry]) => setOn(is(entry!.contentRect.width)));
     observer.observe(ref.current);
     return () => observer.disconnect();
-  }, [ref]);
-  return narrow;
+  }, [ref, is]);
+  return on;
 }
+
+const isNarrow = (width: number) => width < NARROW_PAGE;
+/** True while the element's content is narrower than NARROW_PAGE, the width its `app-page` container queries use. */
+export const useNarrowPage = (ref: RefObject<HTMLElement | null>): boolean => useWidthRule(ref, isNarrow);

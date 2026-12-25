@@ -79,7 +79,7 @@ function AddCandidateForm({ onCancel }: { onCancel: () => void }) {
   </form>;
 }
 
-/** The form as a dialog. It is drawn on the page itself, so a menu or sidebar that closes doesn't take it along. */
+/** The form as a dialog. It is drawn on the page itself, so a menu that closes doesn't take it along. */
 function AddCandidateDialog({ onClose }: { onClose: () => void }) {
   const close = () => whenSaved(onClose);
   return createPortal(<div className="search-overlay" role="presentation" onKeyDown={(event) => { if (event.key === "Escape") close(); }}>
@@ -109,7 +109,7 @@ function CandidatesHome({ state }: { state: CandidatesState }) {
       <span className="candidates-brand">{EDITION.productName}</span>
       <span><button className="btn-link" onClick={() => setSettings(true)}>Settings</button> · <button className="btn-link" onClick={() => setPrivacy(true)}>Privacy and terms</button></span>
     </header>
-    {/* The recruiter's pages when no candidate is open (plan Q1); inside a candidate they are in the sidebar. */}
+    {/* The recruiter's pages when no candidate is open (plan Q1); inside a candidate they are the place Candidates. */}
     <nav className="candidates-nav" aria-label="Recruiter">
       <button aria-current={view === "candidates" ? "page" : undefined} onClick={() => go("candidates")}>Candidates</button>
       <button aria-current={view === "pipeline" ? "page" : undefined} onClick={() => go("pipeline")}>Pipeline</button>
@@ -158,7 +158,7 @@ function ArchivedList({ candidates }: { candidates: CandidateEntry[] }) {
   </details>;
 }
 
-/** Top of the sidebar: who is open, and switching, adding, renaming, or archiving. */
+/** Beside the open candidate's name in the top bar: who else there is, and switching, adding, renaming, or archiving. */
 export function CandidateSwitcher({ state }: { state: CandidatesState }) {
   const active = state.candidates.find((candidate) => candidate.id === state.activeId)!;
   const others = state.candidates.filter((candidate) => candidate.id !== active.id && candidate.status !== "archived");
@@ -186,7 +186,7 @@ export function CandidateSwitcher({ state }: { state: CandidatesState }) {
   return <>
     {adding && <AddCandidateDialog onClose={() => setAdding(false)} />}
     <details className="candidate-switcher" ref={details} onToggle={() => { setMode("menu"); setError(null); }}>
-    <summary aria-label={`Candidate: ${active.displayName}. Switch candidate`}><small>Candidate</small><strong>{active.displayName}</strong></summary>
+    <summary aria-label={`Candidate: ${active.displayName}. Switch candidate`} title="Switch candidate"><span aria-hidden="true">▾</span></summary>
     <div className="jobs-more-menu candidate-menu menu" role="menu">
       {mode === "menu" && <>
         {others.map((candidate) => {

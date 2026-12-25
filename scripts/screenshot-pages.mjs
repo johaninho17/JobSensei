@@ -1,6 +1,6 @@
 // Screenshots of the built app's pages (ledger U77, U78) for visual QA: light and dark, wide and narrow, with the Agy
 // panel open and closed. Runs on a scratch copy of the fictional demo workspace, never on data/.
-// Usage: npm run build && node scripts/screenshot-pages.mjs <out-dir> [Today,Jobs,...]  (sidebar names; default Jobs)
+// Usage: npm run build && node scripts/screenshot-pages.mjs <out-dir> [Today,Jobs,...]  (names as in drive-app.mjs; default Jobs)
 // SHOT_WIDTHS=1480,1920 and SHOT_THEMES=light choose the window widths and themes (default 1480,1000 and light,dark).
 import { cp, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -25,9 +25,13 @@ try {
   const page = await app.firstWindow();
   await page.waitForLoadState("domcontentloaded");
   const size = (width, height) => app.evaluate(({ BrowserWindow }, [w, h]) => BrowserWindow.getAllWindows()[0].setSize(w, h), [width, height]);
-  // Sidebar pages by name; "Job" opens the first job, "Job posting" its posting, "Job resume" its resume.
+  // Pages by name; "Job" opens the first job, "Job posting" its posting, "Job resume" its resume.
   const open = async (name) => {
-    await page.locator(".app-sidebar button", { hasText: name.startsWith("Job") && name !== "Job Search" ? "Jobs" : name }).first().click();
+    const target = name.startsWith("Job") && name !== "Job Search" ? "All jobs" : name;
+    const inRow = page.locator(".page-row button", { hasText: target });
+    // The place that has the page is the one whose row of pages names it.
+    for (const place of await page.locator(".place-link").all()) { await place.click(); await page.waitForTimeout(300); if (await inRow.count()) break; }
+    await inRow.first().click();
     await page.waitForTimeout(700);
     if (name === "Job" || name === "Job posting" || name === "Job resume" || name === "Job checks") { await page.locator(".job-row, .job-card").first().dblclick({ position: { x: 24, y: 12 } }); await page.waitForTimeout(800); }
     // A job tab by name; pages you look up sit in the More menu (#550, U199), like drive-app's tab step.
@@ -36,7 +40,7 @@ try {
     if (name === "Job checks") { await pickDoc("Checks and fit"); await page.locator(".check-group > summary").first().click().catch(() => undefined); await page.waitForTimeout(300); }
     if (name === "Job resume") await pickDoc("Resume");
   };
-  const toggle = page.locator(".topbar-toggle");
+  const toggle = page.locator(".agy-toggle");
   const panelOpen = async () => (await toggle.getAttribute("aria-pressed")) === "true";
   const togglePanel = () => toggle.click().then(() => page.waitForTimeout(500));
 

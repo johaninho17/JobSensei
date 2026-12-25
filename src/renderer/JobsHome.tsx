@@ -11,7 +11,7 @@ import { STALE_DAYS, STATUS_GROUPS, TRACKER_LABELS, effectiveAppliedAt, effectiv
 import { agySignedIn, type Readiness } from "../shared/readiness";
 import { CompanyStrip, JobFilters, SavedViews, storeJobViews, storedJobViews } from "./JobOrganize";
 import { NARROW_PAGE } from "./shell-layout";
-import { AppPage, CompanyMark, GroupHead, PeekPanel, PeekSection, ViewSwitch } from "./Templates";
+import { AppPage, CompanyMark, GroupHead, PeekPanel, PeekSection, ViewSwitch, type ViewOption } from "./Templates";
 import { GROUPINGS, NO_FACETS, countWithin, facetChips, settingsSortKey, groupJobs, matchesFacets, type Grouping, type JobFacets, type JobView } from "../shared/job-organize";
 import { FitBadge, type JobWorkspaceTab, type QueueJob, jobCompany, formatJobDate, messageOf, plural, saveFavoriteJobIds, storedFavoriteJobIds } from "./app-shared";
 import { useDismiss } from "./menu-dismiss";
@@ -59,7 +59,7 @@ const ALL_FIELDS: JobFields = { location: true, added: true };
 const SORTS = ["added", "company", "role", "fit", "status", "settings"] as const;
 type JobsSort = (typeof SORTS)[number];
 export type JobsTab = "active" | "ready" | "interviewing" | "offer" | "reached" | "applied" | "saved" | "archived" | "all";
-/** Jobs by status (U79: sidebar sub-items under Jobs and the status menu in the page header); Active is the default. */
+/** Jobs by status (U79: the switch in the page header, the rarer ones under More); Active is the default. */
 export const JOB_TABS: Array<{ id: JobsTab; label: string; statuses: TrackerStatus[] | null }> = [
   { id: "active", label: "Active", statuses: ["saved", "applied", "interviewing", "offer"] },
   // Drafts done, not applied yet (`src/shared/tracker.ts` owns the rule and the label).
@@ -75,7 +75,7 @@ export const JOB_TABS: Array<{ id: JobsTab; label: string; statuses: TrackerStat
   { id: "all", label: "All", statuses: null },
 ];
 const ACTIVE_STATUSES: TrackerStatus[] = ["saved", "applied", "interviewing", "offer"];
-/** Whether a job belongs to a status view; the page and the sidebar both count with this. */
+/** Whether a job belongs to a status view; every count uses this. */
 export function inJobsTab(job: JobFolderSummary, value: JobsTab): boolean {
   if (value === "archived") return isArchived(job);
   // All is every job, archived included: otherwise it always matched Active and read as a mistake. Archived jobs still
@@ -406,8 +406,8 @@ export function JobsHome({ jobs, onArchiveQuiet, onOrderChange, onOpenJob, onOpe
       {dragJob && <div className="jobs-board-ends">{END_GROUPS.filter((status) => !columns.includes(status) && canMoveTo(dragJob, status)).map((status) => <div key={status} data-group={status} className={dropOn === status ? "is-over" : undefined}>{statusGroupLabel(status)}</div>)}</div>}
     </div>;
   };
-  // The status views in the header (mock A): the four main ones, plus the one picked in the sidebar when it is another.
-  const headViews = tabCounts.filter((candidate) => MAIN_TABS.includes(candidate.id) || candidate.id === tab);
+  // The status views in the header (mock A): the four main ones, then the others that have jobs, under More.
+  const headViews: ViewOption<JobsTab>[] = [...tabCounts.filter((view) => MAIN_TABS.includes(view.id)), ...tabCounts.filter((view) => !MAIN_TABS.includes(view.id) && (view.count > 0 || view.id === tab)).map((view) => ({ ...view, group: "More" }))];
   const groups = tab === "archived"
     ? [{ key: "reached", label: "Reached interviews", jobs: visibleJobs.filter(reachedInterview) }, { key: "no-reply", label: "No reply", jobs: visibleJobs.filter((job) => !reachedInterview(job) && effectiveStatus(job) === "applied") }, { key: "no-interview", label: "No interview", jobs: visibleJobs.filter((job) => !reachedInterview(job) && effectiveStatus(job) !== "applied") }].filter((entry) => entry.jobs.length)
     : groupJobs(visibleJobs, group).map((entry) => ({ ...entry, action: group === "company" && entry.jobs.length > 1 ? <button className="btn-link" onClick={() => setFacets({ ...facets, company: entry.label })}>View company</button> : undefined }));
@@ -504,7 +504,7 @@ function jobGrid(columns: string[], selecting: boolean): string {
   return [...(selecting ? ["28px"] : []), ...columns.map((column) => COLUMN_WIDTHS[column]!)].join(" ");
 }
 
-/** One job count (#518, U98): the page header names the same number the sidebar shows, live applications, and how many
+/** One job count (#518, U98): the page header names the live applications and how many
  * jobs the open view lists; the two numbers are labelled so they never look like they disagree. */
 export function jobsHeadCount(jobs: JobFolderSummary[], shown: number): string {
   const live = liveApplicationCount(jobs);

@@ -1,4 +1,4 @@
-// Settings, a sidebar page (#561): a section list at the left, one section at a time, each setting one SettingsRow.
+// Settings, a page of its own (#561): a section list at the left, one section at a time, each setting one SettingsRow.
 // Settings hold preferences only (#567, ledger U206): career data is on Profile, What Agy sees is on the Agy page.
 // The regular app only; the Recruiter Edition has its own small dialog (RecruiterSettings.tsx).
 import { useEffect, useRef, useState } from "react";

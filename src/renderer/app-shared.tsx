@@ -23,7 +23,7 @@ export function storedFavoriteJobIds(): Set<string> {
 
 const FAVORITES_EVENT = "sensei-favorites-changed";
 
-/** Saves the starred jobs (Jobs ☆) and tells the rest of the window, so the sidebar's Favorites list follows at once. */
+/** Saves the starred jobs (Jobs ☆) and tells the rest of the window, so the search's favorites follow at once. */
 export function saveFavoriteJobIds(ids: Set<string>): void {
   writeSaved(JOB_FAVORITES_KEY, JSON.stringify([...ids]));
   window.dispatchEvent(new Event(FAVORITES_EVENT));

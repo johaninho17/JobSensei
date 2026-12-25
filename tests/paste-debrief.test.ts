@@ -25,6 +25,6 @@ describe("pasted debriefs (#213)", () => {
   it("tells Agy an unlinked recording still counts and never to ask which job", async () => {
     const workflow = await readFile(".agents/workflows/jobsensei-debrief-review.md", "utf8");
     expect(workflow).toContain("never ask which job it was");
-    expect(await readFile("src/renderer/InterviewsHome.tsx", "utf8")).not.toContain("Agy will ask");
+    expect(await readFile("src/renderer/PracticeHome.tsx", "utf8")).not.toContain("Agy will ask");
   });
 });

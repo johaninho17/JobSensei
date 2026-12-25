@@ -1,5 +1,5 @@
 // Recruiter Edition (plan Q2): the recruiter's own settings: name and agency (for reports), the defaults every
-// candidate inherits unless their Profile → Settings says otherwise, and privacy. Opened from the sidebar, ⌘, and
+// candidate inherits unless their Profile → Settings says otherwise, and privacy. Opened from the top bar, ⌘, and
 // the Candidates page. Only rendered when FEATURES.candidates is on.
 import { agyBehaviorSchema, type AgyBehavior } from "../shared/agy-behavior";
 import { AgyBehaviorSettings } from "./AgyBehaviorSettings";

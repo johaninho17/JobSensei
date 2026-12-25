@@ -11,9 +11,10 @@
 // A step that takes over 60 s (a wait: its own time more) fails the run and closes the app; DRIVE_STEP_MS changes the limit.
 // A start that fails on the known copy fault (#655) is tried again, up to 3 times, and says so.
 // Steps:
-//   width <px>              window width (height 1000)
-//   page <name>             a sidebar page: Overview, Jobs, Job Search, Interviews, Profile, Agy, Docs
-//   add-posting <file>      Jobs → Add job → Paste the file's text → Read posting; prints the read fields and warnings
+//   width <px>[x<px>]       window width, and height (1000 without one), e.g. "width 1280x800"
+//   zoom <percent>          text and everything else larger, e.g. "zoom 125"; "zoom 100" goes back
+//   page <name>             a page by its name in the frame (src/renderer/places.ts): Jobs, Job Search, Interviews, Profile, Get better, Mock interview, Numbers, Settings, Agy, Help, Pipeline, Postings, Reports
+//   add-posting <file>      Add a job (or the Recruiter Edition's Jobs page) → Paste the file's text → Read posting; prints the read fields and warnings
 //   queue                   after add-posting: press Save and draft with Agy (title and company must be filled)
 //   open-job <n|text>       open the nth job (1-based) or the first whose row contains the text
 //   tab <name>              a job tab or document: Overview, Interview, Files, Posting, Resume, Cover letter, Evaluation
@@ -36,6 +37,7 @@
 //   drag <card text> -> <status>  drag a board card with the mouse to a column (or Rejected, Withdrawn), e.g. "drag Nurse -> Applied"
 //   lift <card text>        start dragging a board card and hold it, to look at the drop targets; "release" lets go
 //   double-click-row <n> <percent>  double-click the nth list row this far across its width; fails when the job doesn't open
+//   brass                   list what is brass on screen; fails when more than one thing is
 //   focused                 print the element that has the focus
 //   theme <light|dark>      the app's theme (reloads the window)
 //   agy <open|closed>       the Agy panel
@@ -165,9 +167,17 @@ try {
   page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
   page.on("pageerror", (error) => errors.push(String(error)));
   const settle = (ms = 500) => page.waitForTimeout(ms);
-  const width = (px) => app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0].setSize(w, 1000), px);
+  const width = (px, height = 1000) => app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setSize(...size), [px, height]);
   await width(1480);
-  const sidebar = async (name) => { const show = page.getByRole("button", { name: "Show sidebar" }); if (await show.count()) { await show.click(); await settle(300); } await page.locator(".app-sidebar button", { hasText: name }).first().click(); await settle(800); };
+  /** Opens a page by its name: its place in the top bar, then the page in the row under it (none when a place has one page). */
+  const PLACE_OF = { "Jobs": 0, "All jobs": 0, "Job Search": 0, "Interviews": 0, "Profile": 1, "Get better": 1, "Mock interview": 1, "Numbers": 1, "Settings": 2, "Agy": 2, "Help": 2, "Pipeline": -1, "Postings": -1, "Reports": -1 };
+  const openPage = async (name) => {
+    if (!(name in PLACE_OF)) throw new Error(`no page "${name}"; pages: ${Object.keys(PLACE_OF).join(", ")}`);
+    if (edition === "recruiter" && name === "Help") { await page.getByRole("button", { name: "Quick settings" }).click(); await page.getByRole("menuitem", { name: "Help" }).click(); await settle(800); return; }
+    await page.locator(".place-link").nth(PLACE_OF[name] + (edition === "recruiter" ? 1 : 0)).click(); await settle(800);
+    const inRow = page.locator(".page-row button", { hasText: name === "Jobs" ? "All jobs" : name });
+    if (await inRow.count()) { await inRow.first().click(); await settle(800); }
+  };
 
   // Mouse steps for the board (#586): real mouse moves, so the browser starts its own drag.
   const lift = async (text) => {
@@ -179,13 +189,14 @@ try {
     await settle(200);
   };
   const steps = {
-    width: async (px) => { await width(Number(px)); await settle(300); },
-    page: sidebar,
+    width: async (size) => { await width(...size.split("x").map(Number)); await settle(300); },
+    zoom: async (percent) => { await app.evaluate(({ BrowserWindow }, factor) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(factor), Number(percent) / 100); await settle(400); },
+    page: openPage,
     "add-posting": async (file) => {
       const text = await readFile(resolve(file), "utf8");
       const firstJob = page.locator(".first-setup").getByRole("button", { name: "Add a job" });
       if (await firstJob.count()) await firstJob.click();
-      else { await sidebar("Jobs"); await page.getByRole("button", { name: "Add job", exact: true }).click(); }
+      else await page.getByRole("button", { name: "Add a job", exact: true }).click();
       await settle(300);
       await page.getByRole("tab", { name: "Paste" }).click();
       await page.locator("#add-job-input").fill(text);
@@ -196,7 +207,7 @@ try {
     },
     queue: async () => { await page.getByRole("button", { name: /Save (and draft with Agy|\d+ jobs and draft with Agy)/ }).click(); await settle(800); },
     "open-job": async (which) => {
-      await sidebar("Jobs");
+      await openPage("Jobs");
       const rows = page.locator(".job-row, .job-card");
       const target = /^\d+$/.test(which) ? rows.nth(Number(which) - 1) : rows.filter({ hasText: which }).first();
       await target.dblclick({ position: { x: 24, y: 12 } }); await settle(800);
@@ -301,8 +312,18 @@ try {
         const view = document.querySelector(".viewer-panel");
         const head = document.querySelector(".terminal-header");
         const tabs = [...document.querySelectorAll(".workspace-tabs > *")].map((el) => Math.round(el.getBoundingClientRect().top));
-        return `window ${window.innerWidth} | sidebar ${px(".app-sidebar")} | page ${px(".viewer-panel")} | Agy ${px(".terminal-panel")} | sideways ${view ? view.scrollWidth - view.clientWidth : 0} | Agy header ${head ? Math.round(head.getBoundingClientRect().height) : 0} high, over by ${head ? head.scrollWidth - head.clientWidth : 0} | tab rows ${new Set(tabs).size}`;
+        return `window ${window.innerWidth} | page ${px(".viewer-panel")} | Agy ${px(".terminal-panel")} | sideways ${view ? view.scrollWidth - view.clientWidth : 0} | Agy ${document.querySelector(".is-agy-drawer") ? "over the page" : "beside the page"} | Agy header ${head ? Math.round(head.getBoundingClientRect().height) : 0} high, over by ${head ? head.scrollWidth - head.clientWidth : 0} | tab rows ${new Set(tabs).size}`;
       })}`);
+    },
+    // Brass means "do this next" and shows once (U229): what on screen has it as a colour of its own.
+    brass: async () => {
+      const found = await page.evaluate(() => {
+        const probe = document.body.appendChild(document.createElement("i")); probe.style.color = "var(--brass)"; const brass = getComputedStyle(probe).color; probe.remove();
+        const has = (el) => { const style = getComputedStyle(el); return el.getClientRects().length > 0 && (style.color === brass || style.backgroundColor === brass || ["Top", "Right", "Bottom", "Left"].some((side) => style[`border${side}Color`] === brass && style[`border${side}Width`] !== "0px")); };
+        return [...document.querySelectorAll(".shell *")].filter((el) => has(el) && !(el.parentElement && has(el.parentElement)) && !el.closest(".terminal-host")).map((el) => el.className || el.tagName);
+      });
+      console.log(`  brass: ${found.length ? found.join(" | ") : "none"}`);
+      if (found.length > 1) throw new Error("brass shows more than once");
     },
     focused: async () => { console.log(`  focus: ${await page.evaluate(() => { const el = document.activeElement; return el ? `${el.tagName.toLowerCase()} "${el.getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 80) ?? ""}"` : "none"; })}`); },
     // Text drawn wider than its card (#586).
@@ -313,11 +334,16 @@ try {
       }));
       console.log(`  text past its card: ${wide.length ? wide.join(" | ") : "none"}`);
     },
-    // Select mode's "Mark as" buttons share their names with the sidebar's views, so they get their own step.
+    // Select mode's "Mark as" buttons share their names with the header's views, so they get their own step.
     "mark-as": async (status) => { await page.locator(".select-bar-actions").getByRole("button", { name: status, exact: true }).click(); await settle(700); },
     theme: async (name) => { await page.evaluate((value) => window.localStorage.setItem("sensei-theme-v2", value), name); await page.reload(); await settle(1500); },
-    agy: async (state) => { const toggle = page.locator(".topbar-toggle"); if ((await toggle.getAttribute("aria-pressed") === "true") !== (state === "open")) { await toggle.click(); await settle(600); } },
-    shot: async (name) => { const path = join(out, `${name || "shot"}.png`); await page.screenshot({ path }); console.log(`  saved ${path}`); },
+    agy: async (state) => { const toggle = page.locator(".agy-toggle"); if ((await toggle.getAttribute("aria-pressed") === "true") !== (state === "open")) { await toggle.click(); await settle(600); } },
+    shot: async (name) => { const path = join(out, `${name || "shot"}.png`); 
+      // A zoomed page comes out cropped from Playwright, so Electron takes that picture itself.
+      const zoomed = await app.evaluate(async ({ BrowserWindow }) => { const contents = BrowserWindow.getAllWindows()[0].webContents; return contents.getZoomFactor() === 1 ? null : (await contents.capturePage()).toPNG().toString("base64"); });
+      if (zoomed) await writeFile(path, Buffer.from(zoomed, "base64")); else await page.screenshot({ path });
+      console.log(`  saved ${path}`);
+    },
   };
 
   for (const step of args) {

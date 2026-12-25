@@ -8,10 +8,12 @@ import "@fontsource-variable/atkinson-hyperlegible-next";
 import "./tokens.css";
 import "./styles.css";
 import "./layout.css";
+import "./frame.css";
+import "./parts.css";
 
 // The page title is the window title: name the edition so the user always knows which build this is.
 document.title = EDITION.productName;
-// Every dropdown opens where there is room, never under the sidebar or off the page (#482).
+// Every dropdown opens where there is room, never off the page (#482).
 installMenuPlacement();
 // Every menu and popover closes on a click outside it and on Escape (#531).
 installMenuDismiss();
