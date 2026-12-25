@@ -36,7 +36,7 @@ import type { AgyAction } from "../shared/agy-actions";
 import { findDuplicateJob, NO_FACETS } from "../shared/job-organize";
 import { isTypingTarget, routeFile, routePaste } from "../shared/drop-router";
 import { autoDraftPicks, searchProgressText, type SearchRun, type SearchStatus } from "../shared/job-search";
-import { IS_MAC, type JobWorkspaceTab, type PromptRequest, displayJobName, jobCompany, filePaths, findNode, messageOf, OPEN_SETTINGS_EVENT, onFavoritesChanged, plural, storedFavoriteJobIds, workspaceLabel } from "./app-shared";
+import { IS_MAC, type JobWorkspaceTab, type PromptRequest, displayJobName, jobCompany, filePaths, findNode, messageOf, OPEN_SETTINGS_EVENT, onFavoritesChanged, plural, storedFavoriteJobIds, workspaceLabel, jobLabel } from "./app-shared";
 import { RUN_KIND_LABEL, RUN_STATE_LABEL, TerminalPanel } from "./TerminalPanel";
 import { CSV_COLUMNS, JobsHome, SetupLine, jobsTabsWithCounts, type JobsFilter, type JobsTab } from "./JobsHome";
 import { ContextAdder, ContextHome, SetupHome } from "./SetupAndContext";
@@ -1169,8 +1169,9 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   }
 
   async function deletePath(path: string) {
-    const applied = FEATURES.overview && jobs.some((job) => job.relativePath === path && effectiveStatus(job) !== "saved");
-    if (!(await askConfirm({ title: `Move ${path} to Trash?`, body: `You can recover it from your system Trash or Recycle Bin.${applied ? " It still counts as an application on Overview." : ""}`, confirmLabel: "Move to Trash", danger: true }))) return;
+    const job = jobs.find((candidate) => candidate.relativePath === path);
+    const applied = FEATURES.overview && job !== undefined && effectiveStatus(job) !== "saved";
+    if (!(await askConfirm({ title: `Move ${job ? jobLabel(job) : path} to Trash?`, body: `You can recover it from your system Trash or Recycle Bin.${applied ? " It still counts as an application on Overview." : ""}`, confirmLabel: "Move to Trash", danger: true }))) return;
     setError(null);
     try {
       const deletedPrefix = `${path}/`;

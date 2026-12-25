@@ -213,6 +213,9 @@ export function JobsHome({ jobs, onArchiveQuiet, onOrderChange, onOpenJob, onOpe
       || (value === "quiet" && staleApplications([job]).length > 0);
   };
   const tab: JobsTab = JOB_TABS.some((candidate) => candidate.id === statusGroup) ? statusGroup as JobsTab : "active";
+  // Past applications are told apart by when you applied, not by when the job came in.
+  const byApplied = tab === "applied" || tab === "archived" || tab === "reached";
+  const dateColumn = byApplied ? "job-col-mid" : "job-col-wide";
   const inTab = inJobsTab;
   const tabCounts = useMemo(() => jobsTabsWithCounts(jobs), [jobs]);
   // The jobs the open tab, filters, and search show; a quick filter's count is how many of these it keeps (#15).
@@ -229,7 +232,8 @@ export function JobsHome({ jobs, onArchiveQuiet, onOrderChange, onOpenJob, onOpe
         if (sort === "fit") return (b.rating ?? -1) - (a.rating ?? -1);
         if (sort === "status") return TRACKER_STATUSES.indexOf(effectiveStatus(a)) - TRACKER_STATUSES.indexOf(effectiveStatus(b)) || Date.parse(b.createdAt) - Date.parse(a.createdAt);
         if (sort === "settings") return settingsSortKey(b) - settingsSortKey(a);
-        return Date.parse(b.createdAt) - Date.parse(a.createdAt) || jobCompany(a).toLowerCase().localeCompare(jobCompany(b).toLowerCase());
+        const applied = byApplied ? (effectiveAppliedAt(b) ?? "").localeCompare(effectiveAppliedAt(a) ?? "") : 0;
+        return applied || Date.parse(b.createdAt) - Date.parse(a.createdAt) || jobCompany(a).toLowerCase().localeCompare(jobCompany(b).toLowerCase());
       });
   }, [jobs, query, filter, sort, favorites, tab, facets]);
   const stale = staleApplications(jobs);
@@ -323,13 +327,13 @@ export function JobsHome({ jobs, onArchiveQuiet, onOrderChange, onOpenJob, onOpe
   // List (#518, #551): Role and Company are their own columns; interview prep lives on the job page, not in the list.
   const columns = ["fit", "role", "company", fields.location ? "location" : "", "status", fields.added ? "added" : "", "actions"].filter(Boolean);
   // Wide, narrow and tiny grids (#551): a narrow page drops Location and Added, a tiny one Status too (the peek shows it).
-  const grid = { "--job-grid": jobGrid(columns, selecting), "--job-grid-narrow": jobGrid(columns.filter((column) => column !== "location" && column !== "added"), selecting), "--job-grid-tiny": jobGrid(columns.filter((column) => column !== "location" && column !== "added" && column !== "status"), selecting) } as React.CSSProperties;
+  const grid = { "--job-grid": jobGrid(columns, selecting), "--job-grid-narrow": jobGrid(columns.filter((column) => column !== "location" && (byApplied || column !== "added")), selecting), "--job-grid-tiny": jobGrid(columns.filter((column) => column !== "location" && column !== "added" && column !== "status"), selecting) } as React.CSSProperties;
   const listHead = <div className="job-list-head" role="row" style={grid}>
     {selecting && <span role="columnheader"><span className="sr-only">Selected</span></span>}
     {sortHead("fit", "Fit")}{sortHead("role", "Role")}{sortHead("company", "Company")}
     {fields.location && <span role="columnheader" className="job-col-wide">Location</span>}
     <span className="job-col-mid">{sortHead("status", "Status")}</span>
-    {fields.added && <span className="job-col-wide">{sortHead("added", "Added")}</span>}
+    {fields.added && <span className={dateColumn}>{sortHead("added", byApplied ? "Applied" : "Added")}</span>}
     <span role="columnheader"><span className="sr-only">Favorite and actions</span></span>
   </div>;
   const renderRows = (list: JobFolderSummary[]) => list.map((job) => <div key={job.id} role="row" tabIndex={0} className={`job-row${selected.has(job.id) ? " is-selected" : ""}${peekId === job.id ? " is-peeked" : ""}`} aria-selected={selecting ? selected.has(job.id) : peekId === job.id} style={grid}
@@ -341,7 +345,7 @@ export function JobsHome({ jobs, onArchiveQuiet, onOrderChange, onOpenJob, onOpe
       <span role="cell" className="job-row-company"><CompanyMark name={name(job)} /><span>{name(job)}</span></span>
       {fields.location && <span role="cell" className="job-row-muted job-col-wide">{job.location ?? "Not stated"}</span>}
       <span role="cell" className="job-col-mid">{statusSelect(job)}</span>
-      {fields.added && <span role="cell" className="job-row-muted tabular job-col-wide">{formatJobDate(job.createdAt)}</span>}
+      {fields.added && <span role="cell" className={`job-row-muted tabular ${dateColumn}`}>{byApplied ? effectiveAppliedAt(job) && formatJobDate(effectiveAppliedAt(job)!) : formatJobDate(job.createdAt)}</span>}
       <span role="cell" className="jobs-row-actions"><button className={`job-favorite ${favorites.has(job.id) ? "is-favorite" : ""}`} aria-pressed={favorites.has(job.id)} aria-label={`Favorite ${name(job)}, ${job.title ?? "role"}`} onClick={(event) => { event.stopPropagation(); toggleFavorite(job.id); }}>{favorites.has(job.id) ? "★" : "☆"}</button><JobMenuButton job={job} handlers={menuHandlers(job)} /></span>
     </div>);
   const renderList = (groups: Array<{ key: string; label: string; jobs: JobFolderSummary[]; action?: React.ReactNode }>) => <div className="job-list" role="table" aria-label="Jobs">
@@ -420,11 +424,11 @@ export function JobsHome({ jobs, onArchiveQuiet, onOrderChange, onOpenJob, onOpe
       <summary>Display</summary>
       <div className="jobs-more-menu menu menu-panel">
         <div className="jobs-sort"><span>Layout</span><div className="segmented jobs-view-layout" role="group" aria-label="Layout">{(["list", "board"] as JobsView[]).map((value) => <button key={value} aria-pressed={view === value} onClick={() => setView(value)}>{value === "list" ? "List" : "Board"}</button>)}</div></div>
-        <label className="jobs-sort"><span>Sort</span><select value={sort} onChange={(event) => setSort(event.target.value as JobsSort)} aria-label="Sort jobs"><option value="added">Recently added</option><option value="fit">Best fit</option><option value="status">Status</option><option value="company">Company A-Z</option><option value="role">Role A-Z</option><option value="settings">Agy settings (boldest first)</option></select></label>
+        <label className="jobs-sort"><span>Sort</span><select value={sort} onChange={(event) => setSort(event.target.value as JobsSort)} aria-label="Sort jobs"><option value="added">{byApplied ? "Recently applied" : "Recently added"}</option><option value="fit">Best fit</option><option value="status">Status</option><option value="company">Company A-Z</option><option value="role">Role A-Z</option><option value="settings">Agy settings (boldest first)</option></select></label>
         {view === "list" && <label className="jobs-sort"><span>Group</span><select value={group} onChange={(event) => setGroup(event.target.value as Grouping)} aria-label="Group jobs"><option value="none">No groups</option><option value="status">Status</option><option value="company">Company</option><option value="role">Kind of role</option><option value="work">Work setup</option></select></label>}
         {view === "list" && <fieldset className="jobs-sort jobs-fields"><legend>Show</legend>
           <label><input type="checkbox" checked={fields.location} onChange={(event) => setFields({ ...fields, location: event.target.checked })} /> Location</label>
-          <label><input type="checkbox" checked={fields.added} onChange={(event) => setFields({ ...fields, added: event.target.checked })} /> Added</label>
+          <label><input type="checkbox" checked={fields.added} onChange={(event) => setFields({ ...fields, added: event.target.checked })} /> {byApplied ? "Applied" : "Added"}</label>
         </fieldset>}
       </div>
     </details>
