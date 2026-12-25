@@ -6,10 +6,12 @@ import type { ApplicationReview } from "../shared/review";
 import { effectiveAppliedAt, effectiveStatus, statusLabel } from "../shared/tracker";
 import { applicationFacts, type ApplicationFact } from "../shared/application-facts";
 import type { Submission } from "../shared/submission";
+import type { NoteDocument } from "../shared/line-notes";
+import { mayMakePdfs } from "./pdf-question";
 
 const MUST_LABEL = { met: "Met", learnable: "To learn", blocker: "Blocker" } as const;
 
-export function ReviewPanel({ job, onUpdateTracker, onOpenResume }: { job: JobFolderSummary; onUpdateTracker: (update: JobTrackerUpdate) => Promise<void>; onOpenResume: () => void }) {
+export function ReviewPanel({ job, resume, onUpdateTracker, onOpen }: { job: JobFolderSummary; resume: string | null; onUpdateTracker: (update: JobTrackerUpdate) => Promise<void>; onOpen: (document: NoteDocument) => void }) {
   const [review, setReview] = useState<ApplicationReview | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [changedOnly, setChangedOnly] = useState(false);
@@ -27,6 +29,10 @@ export function ReviewPanel({ job, onUpdateTracker, onOpenResume }: { job: JobFo
     setActionError(null);
     try { await task(); setSubmission(await window.sensei.candidates.submission(job.id)); } catch (caught) { setActionError(caught instanceof Error ? caught.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") : "That didn't work."); } finally { setWorking(false); }
   }
+  // Marking applied makes both PDFs, so the same question comes first.
+  async function markApplied() {
+    if (await mayMakePdfs([...(resume ? [resume] : []), `jobs/${job.id}/cover_letter.md`], onOpen)) await window.sensei.candidates.markApplied(job.id);
+  }
   if (error) return <p className="inline-error" role="alert">{error}</p>;
   if (review === undefined) return <p className="muted">Reading the drafts…</p>;
   if (review === null) return <p className="muted">No tailored resume yet. It appears here once Agy finishes this job.</p>;
@@ -36,12 +42,12 @@ export function ReviewPanel({ job, onUpdateTracker, onOpenResume }: { job: JobFo
         ? <span><strong>Sent {submission.date}</strong>{submission.platform ? ` via ${submission.platform}` : ""} · resume version {submission.resumeVersion} · {submission.files.length} PDF{submission.files.length === 1 ? "" : "s"} kept{submission.screenshot ? " · confirmation saved" : ""}</span>
         : <span><strong>{statusLabel(job)}</strong>{applied && effectiveAppliedAt(job) ? ` on ${effectiveAppliedAt(job)}` : ""} · {review.changed} of {review.total} resume lines changed from the base{review.letter ? " · cover letter written" : ""}</span>}
       <span className="review-actions">
-        <button className="btn-link" onClick={onOpenResume}>Open to edit</button>
+        <button className="btn-link" onClick={() => onOpen("resume")}>Open to edit</button>
         {submission && <button className="btn-link" onClick={() => void window.sensei.files.reveal(submission.files[0]?.split("/").slice(0, -1).join("/") ?? `jobs/${job.id}/submitted`).catch(() => undefined)}>Show sent files</button>}
         {submission && !submission.screenshot && <button className="btn-link" disabled={working} onClick={() => void act(() => window.sensei.candidates.addConfirmation(job.id))}>Add confirmation</button>}
         {applied
           ? <button className="btn-quiet" disabled={working} onClick={() => void act(async () => { if (submission) await window.sensei.candidates.undoApplied(job.id); else await onUpdateTracker({ status: "saved", appliedAt: null }); })}>Undo applied</button>
-          : <button className="btn-primary" disabled={working} onClick={() => void act(() => window.sensei.candidates.markApplied(job.id))}>{working ? "Saving the PDFs…" : "Mark applied"}</button>}
+          : <button className="btn-primary" disabled={working} onClick={() => void act(markApplied)}>{working ? "Saving the PDFs…" : "Mark applied"}</button>}
       </span>
     </div>
     {actionError && <p className="inline-error" role="alert">{actionError}</p>}

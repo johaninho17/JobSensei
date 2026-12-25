@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { LogisticsForm, PrivateNamesField, StoryFieldsForm, VoiceFileField } from "./ProfileFields";
-import { type CandidateProfile, type WorkspaceSummary, type InterviewLogistics } from "../shared/schemas";
+import { type CandidateProfile, type WorkspaceSummary, type InterviewLogistics, type SavedProfile } from "../shared/schemas";
 import { type Readiness, type ReadinessItem } from "../shared/readiness";
 import { Section } from "./Section";
 import { WorkspaceFolders } from "./WorkspaceFolders";
-import { logisticsUpdate, parseNames, readLogistics, readStoryFields, storyUpdate, type StoryFields } from "../shared/profile-fields";
+import { keptOnResumeNote, logisticsUpdate, parseNames, readLogistics, readStoryFields, storyUpdate, type StoryFields } from "../shared/profile-fields";
 import { messageOf } from "./app-shared";
 import { DocInline } from "./JobWorkspace";
 import { useUnsavedEdits, whenSaved } from "./unsaved";
@@ -87,7 +87,10 @@ function SetupEditor({ action, profile, onSaved, onClose }: { action: ReadinessI
         const floor = Number(values.salaryFloor!.replace(/[^0-9.]/g, ""));
         next = await window.sensei.profile.updatePreferences({ ...profile.preferences, targets: { roles: lines(values.roles!), locations: lines(values.locations!), workModes: modes as CandidateProfile["preferences"]["targets"]["workModes"], level: (values.level || null) as CandidateProfile["preferences"]["targets"]["level"], salaryFloor: values.salaryFloor!.trim() && floor > 0 ? Math.round(floor) : null, needsSponsorship: sponsorship, skipCompanies: lines(values.skip!).slice(0, 40), weeklyTarget: Number(values.weeklyTarget) >= 1 ? Math.min(500, Math.round(Number(values.weeklyTarget))) : null, approval } });
       }
+      const kept = keptOnResumeNote((next as SavedProfile | null)?.keptOnResume, next?.identity ?? {});
       onSaved(next);
+      // The form stays open with the note; Close or another Save leaves it.
+      if (kept) { setEdited(false); setProblem(kept); return; }
       onClose();
     } catch (caught) {
       setProblem(messageOf(caught, "Couldn't save that."));

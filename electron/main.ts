@@ -57,7 +57,7 @@ import { TerminalSession, appRoot as terminalAppRoot, resolveAgyExecutable } fro
 import { buildContextManifest, contextSources, readActiveContextManifest, refreshActiveContextManifest } from "./context";
 import { exportMarkdownPdf } from "./pdf-export";
 import { invalidateSearchIndex, searchWorkspace } from "./search";
-import { getJobApplicationStatus, validateJobApplication } from "./application-validation";
+import { getJobApplicationStatus, oldContactFindings, validateJobApplication } from "./application-validation";
 import { computeReadiness } from "./setup-readiness";
 import { CONTEXT_EXTENSIONS, importContextFiles, type ContextKind } from "./context-import";
 import { addJobFiles } from "./job-files";
@@ -65,6 +65,8 @@ import { createCandidateProfile, migrateRemovedVoiceKnobs, readCandidateProfile,
 import { compactStyleRules, profileInstructionLines } from "./evidence-snapshot";
 import { loadCanonicalResumeBaseline } from "./canonical-resume";
 import { copyIntoResumes, refuseOldWordFile } from "./resume-files";
+import { knownLogistics } from "../src/shared/profile-fields";
+import { savingContactChanges } from "./contact-changes";
 import { saveResumeAddition } from "./resume-additions";
 import { buildAgyInputs } from "./agy-inputs";
 import { postingRecordFor, readPostingRecord } from "./posting-record";
@@ -267,14 +269,14 @@ ipcMain.handle("profile:get", async () => {
 });
 ipcMain.handle("profile:create", async (_event, input) => createCandidateProfile(requireWorkspace(), input, await settingsStore.get()));
 ipcMain.handle("profile:update-preferences", async (_event, preferences) => updateCandidateProfilePreferences(requireWorkspace(), preferences));
-ipcMain.handle("profile:update-details", async (_event, details) => updateCandidateProfileDetails(requireWorkspace(), {
+ipcMain.handle("profile:update-details", async (_event, details) => savingContactChanges(requireWorkspace(), (folder) => updateCandidateProfileDetails(folder, {
   transitionSummary: typeof details?.transitionSummary === "string" ? details.transitionSummary : undefined,
   confidentialNames: Array.isArray(details?.confidentialNames) ? details.confidentialNames.filter((value: unknown): value is string => typeof value === "string") : undefined,
   boundaries: Array.isArray(details?.boundaries) ? details.boundaries.filter((value: unknown): value is string => typeof value === "string") : undefined,
   interviewLogistics: details?.interviewLogistics && typeof details.interviewLogistics === "object" ? details.interviewLogistics : undefined,
   practiceInterviewsAsEvidence: typeof details?.practiceInterviewsAsEvidence === "boolean" ? details.practiceInterviewsAsEvidence : undefined,
   identity: details?.identity && typeof details.identity === "object" ? Object.fromEntries(["fullName", "artifactPrefix", "email", "phone", "location"].filter((key) => typeof details.identity[key] === "string").map((key) => [key, details.identity[key] as string])) : undefined,
-}));
+})));
 ipcMain.handle("profile:letter-files", async () => listLetterFiles(requireWorkspace()));
 ipcMain.handle("profile:preview", async () => {
   const workspace = requireWorkspace();
@@ -287,7 +289,7 @@ ipcMain.handle("profile:preview", async () => {
     styleRules: compactStyleRules(voiceText, profile),
     instructions: profileInstructionLines(profile, true, await recruiterInstructionsFor(workspace)),
     baseResumeHasSummary: baseline ? Boolean(baseline.originalSummaryLines?.length) : null,
-    interviewLogistics: Object.entries(profile?.preferences.interview ?? {})
+    interviewLogistics: Object.entries(profile ? knownLogistics(profile) : {})
       .map(([key, value]) => `${key}: ${value || "⚠ not set (prep will ask you to fill it in)"}`),
     storyBankPath: await readFile(assertInsideWorkspace(workspace, join(workspace, "profile", "story_bank.md")), "utf8").then(() => "profile/story_bank.md", () => null),
     inputs: await buildAgyInputs(workspace, profile),
@@ -611,6 +613,7 @@ ipcMain.handle("jobs:field-edits", async (_event, jobId: unknown) => readFieldEd
 ipcMain.handle("jobs:save-field-edit", async (_event, jobId: unknown, key: unknown, text: unknown) => saveFieldEdit(requireWorkspace(), String(jobId), String(key), typeof text === "string" ? text : null));
 ipcMain.handle("jobs:validate-application", async (_event, jobId: string) => validateJobApplication(requireWorkspace(), jobId, false));
 // Keep or revert a line the framing setting flags (electron/framing-choices.ts, #97).
+ipcMain.handle("jobs:old-contact-details", async (_event, jobId: string) => oldContactFindings(requireWorkspace(), String(jobId)));
 ipcMain.handle("jobs:framing-lines", async (_event, jobId: string) => framingLinesFor(requireWorkspace(), String(jobId)));
 ipcMain.handle("jobs:resume-changes", async (_event, jobId: string) => resumeChangesFor(requireWorkspace(), String(jobId)));
 ipcMain.handle("jobs:letter-changes", async (_event, jobId: string) => letterChangesFor(requireWorkspace(), String(jobId)));

@@ -1,7 +1,6 @@
 import { join } from "node:path";
 import type { CandidateProfile, JobFolderSummary } from "../src/shared/schemas";
 import { computeLearnings, furthestRecordedStage } from "../src/shared/learnings";
-import { readLogistics } from "../src/shared/profile-fields";
 import { effectiveStatus } from "../src/shared/tracker";
 import { candidateQuestions, mergeQuestions, questionsSchema, type CareerQuestion, type QuestionsView } from "../src/shared/profile-questions";
 import { queueAnswer, readAnswerInbox } from "./answer-filing";
@@ -12,7 +11,7 @@ import { loadVocabulary, readSearchSettings, readSearchState } from "./job-searc
 import { readJson, writeJsonAtomic } from "./persistence";
 import { updateJobTracker } from "./tracker";
 import { buildAgyInputs } from "./agy-inputs";
-import { readStoryFields } from "../src/shared/profile-fields";
+import { knownLogistics, readStoryFields } from "../src/shared/profile-fields";
 import { STARTER_CATEGORY_LABEL, STARTER_QUESTIONS, pickStarterQuestions, starterCount, starterCoverage } from "../src/shared/starter-questions";
 import { localDay } from "../src/shared/dates";
 
@@ -57,7 +56,7 @@ export async function refreshQuestions(workspace: string, input: { jobs: JobFold
     const knownTerms = (term: string) => new RegExp(`(?:^|[^a-z0-9])${term.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:$|[^a-z0-9])`).test(vocab.text);
     const recentRuns = search.runs.filter((run) => run.status === "done" && run.source === "search").slice(-3);
     const recentItems = search.items.filter((item) => recentRuns.some((run) => run.id === item.runId));
-    const logistics = readLogistics(input.profile);
+    const logistics = knownLogistics(input.profile);
     const fresh = candidateQuestions({
       jobs: input.jobs,
       gapTerms: computeLearnings(input.jobs).gapTerms,

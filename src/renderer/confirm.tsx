@@ -9,6 +9,10 @@ export type ConfirmRequest = {
   /** Button text for yes, e.g. "Discard changes" or "Move to Trash". */
   confirmLabel: string;
   cancelLabel?: string;
+  /** A third choice, and the one to take first: answers no, then does this instead. */
+  instead?: { label: string; act: () => void };
+  /** Yes is the risky answer: without `instead`, Cancel has the focus, so Enter alone never says yes. */
+  cautious?: boolean;
   /** Marks a destructive choice (red button). */
   danger?: boolean;
 };
@@ -37,18 +41,20 @@ function answer(yes: boolean): void {
 
 export function ConfirmHost() {
   const [, setTick] = useState(0);
-  const confirmRef = useRef<HTMLButtonElement>(null);
+  const focusRef = useRef<HTMLButtonElement>(null);
   useEffect(() => { const listener = () => setTick((tick) => tick + 1); listeners.add(listener); return () => { listeners.delete(listener); }; }, []);
   const request = pending[0];
-  useEffect(() => { if (request) confirmRef.current?.focus(); }, [request]);
+  const cancelFirst = Boolean(request?.cautious && !request.instead);
+  useEffect(() => { if (request) focusRef.current?.focus(); }, [request]);
   if (!request) return null;
   return <div className="search-overlay" role="presentation" onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); answer(false); } }} onMouseDown={(event) => { if (event.target === event.currentTarget) answer(false); }}>
     <div className="company-dialog confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-dialog-title" aria-describedby={request.body ? "confirm-dialog-body" : undefined}>
       <h2 id="confirm-dialog-title">{request.title}</h2>
       {request.body && <p id="confirm-dialog-body">{request.body}</p>}
       <div className="company-dialog-actions">
-        <button type="button" className="btn-quiet" onClick={() => answer(false)}>{request.cancelLabel ?? "Cancel"}</button>
-        <button type="button" ref={confirmRef} className={request.danger ? "btn-primary is-danger" : "btn-primary"} onClick={() => answer(true)}>{request.confirmLabel}</button>
+        <button type="button" ref={cancelFirst ? focusRef : undefined} className={cancelFirst ? "btn-primary" : "btn-quiet"} onClick={() => answer(false)}>{request.cancelLabel ?? "Cancel"}</button>
+        <button type="button" ref={request.instead || cancelFirst ? undefined : focusRef} className={request.instead || cancelFirst ? "btn-quiet" : request.danger ? "btn-primary is-danger" : "btn-primary"} onClick={() => answer(true)}>{request.confirmLabel}</button>
+        {request.instead && <button type="button" ref={focusRef} className="btn-primary" onClick={() => { const { act } = request.instead!; answer(false); act(); }}>{request.instead.label}</button>}
       </div>
     </div>
   </div>;
