@@ -1,6 +1,7 @@
 // The one reading of a resume's sections (ledger R3: each candidate's own format is kept, in any order).
 // Used by the canonical parser (canonical-resume.ts) and the length measurement (resume-footprint.ts), so the two
 // never disagree about where Experience starts or ends.
+import { isOneLineJob } from "./resume-heading";
 
 export function displayText(value: string): string {
   return value
@@ -83,12 +84,62 @@ function headingShaped(line: string): boolean {
 
 export type ResumeSection = { key: SectionKey; headingLine: string; lines: string[] };
 
+const knownKey = (text: string) => KNOWN.find(([, pattern]) => pattern.test(text))?.[0] ?? null;
+const isBullet = (line: string) => /^\s*[-*+]\s/.test(line) || TYPED_BULLET_LINE.test(line);
+/** "EXPERIENCE (cont.)", "Education, continued": a heading repeated after a page break. */
+const CONTINUED = /[\s,–—-]*[([]?\s*\b(?:cont(?:inued|['’]?d)?)\b\.?\s*[)\]]?$/i;
+/** "Skills: Excel, Word": the whole section on one line. */
+const SKILLS_LINE = /^((?:(?:technical|key|computer|professional|core|other|clinical)\s+)?skills)\s*:\s*(\S.*)$/i;
+
+/**
+ * The lines with the headings people leave out or repeat put right (#668), so every reader sees the same sections:
+ * a repeated heading goes; jobs that start right under the contact line or summary get the heading Work Experience;
+ * and one "Skills: …" line outside the jobs becomes the Skills section. The user's file is never changed.
+ */
+function withPlainHeadings(source: string[]): string[] {
+  const seen = new Set<string>();
+  let lines = source.flatMap((line) => {
+    const text = displayText(line);
+    const key = isBullet(line) ? null : knownKey(text);
+    if (key) { seen.add(key); return [line]; }
+    const plain = text.replace(CONTINUED, "");
+    const repeated = plain !== text && !isBullet(line) ? knownKey(plain) : null;
+    if (!repeated) return [line];
+    return seen.has(repeated) || repeated === "experience" && firstOpenJob(source) >= 0 ? [] : (seen.add(repeated), [line.replace(text, plain)]);
+  });
+  // A heading written like the resume's own ("**EDUCATION**" gives "**WORK EXPERIENCE**").
+  const model = lines.find((line) => !isBullet(line) && knownKey(displayText(line))) ?? "**X**";
+  const heading = (words: string) => { const text = displayText(model); return model.trim().replace(text, text === text.toUpperCase() ? words.toUpperCase() : words); };
+  if (!seen.has("experience")) {
+    const job = firstOpenJob(lines);
+    if (job >= 0) lines = [...lines.slice(0, job), heading("Work Experience"), "", ...lines.slice(job)];
+  }
+  const skills = lines.flatMap((line, index) => !isBullet(line) && SKILLS_LINE.test(displayText(line)) ? [index] : []);
+  if (!seen.has("skills") && skills.length === 1) {
+    const at = skills[0]!;
+    const under = lines.slice(0, at).reverse().find((line) => !isBullet(line) && knownKey(displayText(line)));
+    const next = lines.slice(at + 1).find((line) => line.trim());
+    const [, name, list] = SKILLS_LINE.exec(displayText(lines[at]!))!;
+    // Under a job it is that job's own list; with more lines below, those would be taken for skills.
+    if (under && knownKey(displayText(under)) !== "experience" && (!next || knownKey(displayText(next)) || headingShaped(next))) lines = [...lines.slice(0, at), heading(name!), "", list!, ...lines.slice(at + 1)];
+  }
+  return lines;
+}
+
+/** The first job above every heading but a summary: one line with a title, an employer and dates, and bullets below it. */
+function firstOpenJob(lines: string[]): number {
+  const text = lines.flatMap((line, index) => line.trim() ? [index] : []);
+  const end = text.findIndex((index) => !isBullet(lines[index]!) && !["summary", null].includes(knownKey(displayText(lines[index]!))));
+  const open = end < 0 ? text : text.slice(0, end);
+  return open.find((index, position) => position > 0 && open[position + 1] !== undefined && isBullet(lines[open[position + 1]!]!) && !isBullet(lines[index]!) && isOneLineJob(lines[index]!)) ?? -1;
+}
+
 /**
  * Splits a resume into its header and sections, in the resume's own order. Skills, Experience, and Education are
  * found by name wherever they are; other headings after the first known section become extra sections.
  */
 export function resumeSections(markdown: string): { headerLines: string[]; sections: ResumeSection[] } {
-  const lines = markdown.replaceAll("\r\n", "\n").split("\n");
+  const lines = withPlainHeadings(markdown.replaceAll("\r\n", "\n").split("\n"));
   const known = new Map<number, Exclude<SectionKey, "extra">>();
   const seen = new Set<string>();
   lines.forEach((line, index) => {
