@@ -4,50 +4,92 @@
     "requirements": [
       {
         "id": "req:1",
+        "category": "technical",
+        "classification": "direct",
+        "evidenceId": "context:meridian:2021:connectors",
+        "blocker": false
+      },
+      {
+        "id": "req:2",
+        "category": "technical",
+        "classification": "direct",
+        "evidenceId": "context:meridian:2021:microservices-core",
+        "blocker": false
+      },
+      {
+        "id": "req:3",
+        "category": "technical",
+        "classification": "direct",
+        "evidenceId": "context:meridian:2023:sql-scoping",
+        "blocker": false
+      },
+      {
+        "id": "req:4",
         "category": "core",
         "classification": "direct",
         "evidenceId": "context:meridian:2022:uptime-debug",
         "blocker": false
       },
       {
-        "id": "req:2",
-        "category": "outcomes",
-        "classification": "direct",
-        "evidenceId": "context:meridian:2023:sql-scoping",
-        "blocker": false
-      },
-      {
-        "id": "req:3",
+        "id": "req:5",
         "category": "scope",
         "classification": "strong_transferable",
         "evidenceId": "context:meridian:2024:partner-guides",
-        "blocker": false
-      },
-      {
-        "id": "req:4",
-        "category": "technical",
-        "classification": "direct",
-        "evidenceId": "context:meridian:2023:retry-engine",
-        "blocker": false
-      },
-      {
-        "id": "req:5",
-        "category": "technical",
-        "classification": "strong_transferable",
-        "evidenceId": "context:meridian:2024:mentorship-rfcs",
         "blocker": false
       },
       {
         "id": "req:6",
         "category": "scope",
+        "classification": "adjacent_transferable",
+        "evidenceId": "context:meridian:2021:connectors",
+        "blocker": false
+      },
+      {
+        "id": "req:7",
+        "category": "core",
+        "classification": "strong_transferable",
+        "evidenceId": "context:meridian:2022:uptime-debug",
+        "blocker": false
+      },
+      {
+        "id": "req:8",
+        "category": "outcomes",
+        "classification": "strong_transferable",
+        "evidenceId": "context:meridian:2023:sql-scoping",
+        "blocker": false
+      },
+      {
+        "id": "req:9",
+        "category": "core",
+        "classification": "strong_transferable",
+        "evidenceId": "context:meridian:2024:partner-guides",
+        "blocker": false
+      },
+      {
+        "id": "req:10",
+        "category": "core",
         "classification": "direct",
+        "evidenceId": "context:meridian:2023:retry-engine",
+        "blocker": false
+      },
+      {
+        "id": "req:11",
+        "category": "scope",
+        "classification": "direct",
+        "evidenceId": "context:meridian:2024:mentorship-rfcs",
+        "blocker": false
+      },
+      {
+        "id": "req:12",
+        "category": "scope",
+        "classification": "adjacent_transferable",
         "evidenceId": "context:meridian:2024:partner-guides",
         "blocker": false
       }
     ],
     "topStrength": "Over 8 years of TypeScript, Go, Node.js, and PostgreSQL engineering with direct ownership of external partner REST API adapters, SQL-based incident impact scoping, and a 15-minute integration on-call SLA.",
-    "mainGap": "Direct experience with financial-institution data partners and banking connectivity platforms is not present in the record and will be learned on the job.",
-    "recommendation": "Strong fit; proceed with the application highlighting partner API integration adapters, production outage triage, and SQL-driven customer impact prioritization."
+    "mainGap": "Direct experience with shipping carriers or online retail is not present in the record and will be learned on the job.",
+    "recommendation": "Strong fit; apply, leading with partner API integration adapters, production outage triage, and SQL-driven customer impact prioritization."
   },
   "resume": {
     "skillsLines": [
@@ -61,7 +103,7 @@
         ]
       },
       {
-        "text": "**Backend Engineering & Databases:** TypeScript/JavaScript (Node.js), Go, SQL, PostgreSQL, Python, Redis, DynamoDB, MongoDB, Git.",
+        "text": "**Backend Engineering & Databases:** TypeScript/JavaScript (Node.js), Go, Python, SQL, PostgreSQL, Redis, DynamoDB, MongoDB, Git.",
         "evidenceIds": [
           "context:meridian:2021:connectors",
           "context:meridian:2023:sql-scoping",
@@ -76,6 +118,10 @@
           "context:kinetics:2020:contract-tests",
           "context:meridian:2022:uptime-debug"
         ]
+      },
+      {
+        "text": "**Languages:** English (Native speaker), Spanish (Professional working proficiency).",
+        "evidenceIds": []
       }
     ],
     "employers": [
@@ -117,17 +163,17 @@
     ]
   },
   "coverLetter": {
-    "date": "December 8, 2026",
+    "date": "December 24, 2026",
     "recipientLines": [
       "Hiring Manager",
-      "Plaid"
+      "Parcelwren"
     ],
     "salutation": "Dear Hiring Manager,",
     "bodyParagraphs": [
       {
         "sentences": [
           {
-            "text": "I am applying for the Integrations Operations Engineer role at Plaid.",
+            "text": "I am applying for the Carrier Integrations Engineer role at Parcelwren.",
             "evidenceIds": []
           },
           {
@@ -139,7 +185,7 @@
             ]
           },
           {
-            "text": "I want my next role to sit directly in hands-on integration operations, where shipping production fixes and working alongside external partners matter equally.",
+            "text": "I want my next role to stay close to hands-on integration work, where shipping production fixes and working alongside external partners matter equally.",
             "evidenceIds": []
           }
         ]
@@ -204,7 +250,7 @@
             "evidenceIds": []
           },
           {
-            "text": "I would be glad to speak with your team about how I work and learn more about the Integrations Operations Engineering group at Plaid.",
+            "text": "I would be glad to speak with your team about how I work and learn more about the Carrier Integrations team at Parcelwren.",
             "evidenceIds": []
           }
         ]
@@ -213,5 +259,74 @@
     "closing": "Sincerely,"
   },
   "excludedClaims": [],
-  "warnings": []
+  "warnings": [],
+  "keywords": [
+    {
+      "term": "TypeScript",
+      "status": "backed",
+      "evidenceIds": [
+        "context:meridian:2021:connectors"
+      ]
+    },
+    {
+      "term": "Node.js",
+      "status": "backed",
+      "evidenceIds": [
+        "context:meridian:2023:retry-engine"
+      ]
+    },
+    {
+      "term": "Go",
+      "status": "backed",
+      "evidenceIds": [
+        "context:meridian:2021:connectors"
+      ]
+    },
+    {
+      "term": "PostgreSQL",
+      "status": "backed",
+      "evidenceIds": [
+        "context:meridian:2023:sql-scoping"
+      ]
+    },
+    {
+      "term": "webhooks",
+      "status": "backed",
+      "evidenceIds": [
+        "context:meridian:2023:retry-engine"
+      ],
+      "inEvidence": "webhook"
+    },
+    {
+      "term": "Redis",
+      "status": "backed",
+      "evidenceIds": [
+        "context:meridian:2023:retry-engine"
+      ]
+    },
+    {
+      "term": "Datadog",
+      "status": "backed",
+      "evidenceIds": [
+        "context:meridian:2023:synthetic-probes"
+      ]
+    },
+    {
+      "term": "on-call",
+      "status": "backed",
+      "evidenceIds": [
+        "context:meridian:2024:oncall-sla"
+      ]
+    },
+    {
+      "term": "shipping carrier APIs",
+      "status": "not_backed",
+      "evidenceIds": []
+    },
+    {
+      "term": "online retail",
+      "status": "not_backed",
+      "evidenceIds": []
+    }
+  ]
 }

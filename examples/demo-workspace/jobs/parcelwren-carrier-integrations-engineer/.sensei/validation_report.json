@@ -1,0 +1,237 @@
+{
+  "status": "passed",
+  "jobId": "parcelwren-carrier-integrations-engineer",
+  "runId": "8db06fc874bb80e1c65f343a618a511d38a7c52244471a399557139155f96e73",
+  "snapshotId": "7555a285e639a8ffbe876b50fa3b3cd93d6ceeb6dc60cb2462637246891255e6",
+  "manifestHash": "fcfd69fa956b10b84d4c333d22d0c8344eed3a74b5ee81a0f70f18bea7e43e59",
+  "fitScore": 4.3,
+  "fitConfidence": "medium",
+  "gateStatus": "accepted",
+  "coverLetterSkipped": null,
+  "settingsScore": {
+    "score": 53,
+    "band": "balanced",
+    "parts": {
+      "framing": 6,
+      "fit-credit": 5,
+      "fit-gate": 5,
+      "lines-reworked": 5
+    },
+    "behavior": {
+      "framing": "framed",
+      "fit": {
+        "strictness": "balanced",
+        "strong": 0.85,
+        "adjacent": 0.65,
+        "unclear": 0.25,
+        "gate": 3.2,
+        "weights": {
+          "core": 40,
+          "technical": 25,
+          "scope": 15,
+          "outcomes": 10,
+          "domain": 5,
+          "learning": 5
+        }
+      },
+      "linesReworked": 4,
+      "search": {
+        "fit": 1,
+        "freshness": 0,
+        "pay": 0,
+        "likeInterviewed": 0.25
+      },
+      "taskModels": {
+        "panel": null,
+        "application": null,
+        "interviewPrep": null,
+        "answers": null,
+        "reviews": null,
+        "analysis": null,
+        "search": null,
+        "ratings": null,
+        "filing": null
+      },
+      "continueAcrossJobs": true
+    }
+  },
+  "ats": {
+    "status": "not_exported",
+    "pdfPath": null,
+    "extractedCharacters": 0,
+    "missingFields": []
+  },
+  "keywordClasses": [
+    {
+      "term": "req:1 3+ years building or supporting software that depends on other companies' APIs.",
+      "classification": "transferable",
+      "evidenceIds": [
+        "context:meridian:2021:connectors"
+      ]
+    },
+    {
+      "term": "req:2 Working knowledge of TypeScript and Node.js, or Go with a willingness to learn TypeScript.",
+      "classification": "supported",
+      "evidenceIds": [
+        "context:meridian:2021:microservices-core"
+      ]
+    },
+    {
+      "term": "req:3 Experience running SQL or PostgreSQL diagnostic queries during a production incident.",
+      "classification": "transferable",
+      "evidenceIds": [
+        "context:meridian:2023:sql-scoping"
+      ]
+    },
+    {
+      "term": "req:4 Experience finding the cause of failures that cross more than one system.",
+      "classification": "supported",
+      "evidenceIds": [
+        "context:meridian:2022:uptime-debug"
+      ]
+    },
+    {
+      "term": "req:5 Clear writing, for engineers at a carrier as well as for people who have never seen an API.",
+      "classification": "transferable",
+      "evidenceIds": [
+        "context:meridian:2024:partner-guides"
+      ]
+    },
+    {
+      "term": "req:6 Working knowledge of shipping carrier APIs, or the patience to learn them.",
+      "classification": "transferable",
+      "evidenceIds": [
+        "context:meridian:2021:connectors"
+      ]
+    },
+    {
+      "term": "req:7 Track down broken carrier connections, ship a tested fix to production, and watch the numbers afterwards to be sure the problem is gone.",
+      "classification": "transferable",
+      "evidenceIds": [
+        "context:meridian:2022:uptime-debug"
+      ]
+    },
+    {
+      "term": "req:8 Use SQL to find out how many shops and shipments an incident touches, so the team repairs the most harmful problems first.",
+      "classification": "transferable",
+      "evidenceIds": [
+        "context:meridian:2023:sql-scoping"
+      ]
+    },
+    {
+      "term": "req:9 Work with carrier engineering teams when the fault is on their side: send clear steps to reproduce it and stay with the case until it is closed.",
+      "classification": "transferable",
+      "evidenceIds": [
+        "context:meridian:2024:partner-guides"
+      ]
+    },
+    {
+      "term": "req:10 Keep labels and tracking events moving during a carrier outage with retries, queues, and rate limits.",
+      "classification": "supported",
+      "evidenceIds": [
+        "context:meridian:2023:retry-engine"
+      ]
+    },
+    {
+      "term": "req:11 Review teammates' code and help set the testing standards for our carrier adapters.",
+      "classification": "supported",
+      "evidenceIds": [
+        "context:meridian:2024:mentorship-rfcs"
+      ]
+    },
+    {
+      "term": "req:12 Be the person support turns to for hard shipping cases, and explain the cause in words a shop owner understands.",
+      "classification": "transferable",
+      "evidenceIds": [
+        "context:meridian:2024:partner-guides"
+      ]
+    },
+    {
+      "term": "3+ years building or supporting software that depends on other companies' APIs (must-have)",
+      "classification": "supported",
+      "evidenceIds": [
+        "context:meridian:2021:connectors"
+      ]
+    },
+    {
+      "term": "Working knowledge of TypeScript and Node.js, or Go with a willingness to learn TypeScript (must-have)",
+      "classification": "supported",
+      "evidenceIds": [
+        "context:meridian:2021:microservices-core"
+      ]
+    },
+    {
+      "term": "Experience running SQL or PostgreSQL diagnostic queries during a production incident (must-have)",
+      "classification": "supported",
+      "evidenceIds": [
+        "context:meridian:2023:sql-scoping"
+      ]
+    },
+    {
+      "term": "Experience finding the cause of failures that cross more than one system (must-have)",
+      "classification": "supported",
+      "evidenceIds": [
+        "context:meridian:2022:uptime-debug"
+      ]
+    },
+    {
+      "term": "Clear writing, for engineers at a carrier as well as for people who have never seen an API (must-have)",
+      "classification": "supported",
+      "evidenceIds": [
+        "context:meridian:2024:partner-guides"
+      ]
+    },
+    {
+      "term": "Working knowledge of shipping carrier APIs, or the patience to learn them (must-have)",
+      "classification": "unsupported",
+      "evidenceIds": [
+        "context:meridian:2021:connectors"
+      ]
+    }
+  ],
+  "stretch": {
+    "level": "low",
+    "tailoredPercent": 38,
+    "average": 0.85,
+    "counts": {
+      "asEvidence": 5,
+      "reworded": 5,
+      "framed": 3,
+      "unsupported": 0
+    },
+    "top": [
+      {
+        "text": "Architected and scaled TypeScript and Go integration adapters across 25+ external partner REST APIs, processing over 45M monthly transactions.",
+        "artifact": "resume",
+        "level": 2,
+        "reason": "Stronger than its evidence: across.",
+        "evidenceIds": [
+          "context:meridian:2021:connectors"
+        ]
+      },
+      {
+        "text": "That experience pushed me toward integration ownership at Meridian Cloud Systems, where I stepped into leading external partner connectivity across more than twenty-five partner connections.",
+        "artifact": "cover-letter",
+        "level": 2,
+        "reason": "Stronger than its evidence: across.",
+        "evidenceIds": [
+          "context:meridian:2021:connectors"
+        ]
+      },
+      {
+        "text": "Today, I lead partner integration reliability and escalation triage, working directly with external engineering leaders and internal teams to diagnose authentication issues, schema drift, and cross-service failures.",
+        "artifact": "cover-letter",
+        "level": 2,
+        "reason": "Stronger than its evidence: lead.",
+        "evidenceIds": [
+          "context:meridian:2022:uptime-debug",
+          "context:meridian:2024:partner-guides"
+        ]
+      }
+    ]
+  },
+  "framingLines": [],
+  "putBack": [],
+  "keywordNotes": [],
+  "issues": []
+}

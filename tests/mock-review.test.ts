@@ -162,7 +162,7 @@ describe("question cards learn from mocks (#269)", () => {
       { reviewedAt: "2026-11-27", answers: [answer("A hard integration you fixed", 4), answer("Why this company", 3)] },
     ] as never;
     expect(cardScores(["Walk me through a hard integration you fixed.", "What salary are you looking for?"], reviews)).toEqual([{ score: 4, reviewedAt: "2026-11-27" }, null]);
-    expect(questionSimilarity("Why Plaid?", "Why do you want to work at Plaid?")).toBeGreaterThan(0.2);
+    expect(questionSimilarity("Why Parcelwren?", "Why do you want to work at Parcelwren?")).toBeGreaterThan(0.2);
   });
 
   it("cards show the score and a one-question mock", async () => {
