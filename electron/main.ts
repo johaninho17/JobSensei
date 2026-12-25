@@ -47,6 +47,7 @@ import { applyMigration, healStrayPaths, planMigration, undoMigration } from "./
 import { applyWorkspaceTidy, canUndoWorkspaceTidy, planWorkspaceTidy, undoWorkspaceTidy } from "./tidy-files";
 import { framingLinesFor, keepFramingLine, revertFramingLine } from "./framing-choices";
 import { bankProvenLines } from "./proven-lines";
+import { registerJobLinesIpc } from "./job-lines-ipc";
 import { letterChangesFor, resumeChangesFor } from "./resume-changes";
 import { readFieldEdits, saveFieldEdit } from "./field-edits";
 import { readJobOverrides, saveJobOverrides } from "./job-overrides";
@@ -869,6 +870,7 @@ const featureContext: FeatureContext = {
 };
 function featureWindows(): BrowserWindow[] { return interviewIpc?.interviewWindows() ?? []; }
 async function registerFeatureIpc(): Promise<void> {
+  registerJobLinesIpc(featureContext);
   if (features.interviews) { const module = await import("./interviews/interview-ipc.js"); module.registerInterviewIpc(featureContext); interviewIpc = module; }
   if (features.applicationQuestions) (await import("./question-ipc.js")).registerQuestionIpc(featureContext);
   // A base letter for a candidate who has none (#469): the regular app only, as the Recruiter Edition writes no letters.

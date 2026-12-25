@@ -271,7 +271,7 @@ export function evaluationView(markdown: string, settings: FitSettings, notes?: 
     confidence: result.confidence,
     gateStatus: gateStatusFor(result, settings.gate),
     learnablePenalty: result.learnablePenalty ?? 0,
-    requirements: result.requirements.map((row) => ({ requirement: plainRequirement(row.requirement), category: row.category, weight: row.weight, classification: row.classification, hasEvidence: evidenced(row.evidence) })),
+    requirements: result.requirements.map((row) => ({ requirement: plainRequirement(row.requirement), category: row.category, weight: row.weight, classification: row.classification, hasEvidence: evidenced(row.evidence), evidenceId: evidenceIds(row.evidence)[0] ?? null })),
     mustHaves: (result.mustHaves ?? []).map((row) => ({ requirement: plainRequirement(row.requirement), status: row.status, note: row.note.trim() || null })),
     topStrength: notes?.topStrength ?? null,
     mainGap: notes?.mainGap ?? null,

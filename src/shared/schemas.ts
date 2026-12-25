@@ -1744,6 +1744,19 @@ export interface SenseiApi {
     oldContactDetails(jobId: string): Promise<ValidationIssue[]>;
     /** Lines the framing setting flags, as the files are now (#97). */
     framingLines(jobId: string): Promise<FramingLine[]>;
+    /** The resume and letter line by line, with what they ask (U229; electron/job-lines.ts). */
+    lines(jobId: string): Promise<import("./job-lines").JobLines>;
+    /** Saves one decision about a line and returns the lines after it. `id` and `line` are the line as shown. */
+    lineChoice(jobId: string, input: { document: "resume" | "letter"; id: string | null; line: string; choice: import("./job-lines").LineChoice; text?: string }): Promise<import("./job-lines").JobLines>;
+    /** Keeps a changed heading, job, date or school as the person's own (#718). */
+    keepPart(jobId: string, document: "resume" | "letter", part: string): Promise<import("./job-lines").JobLines>;
+    /** Remembers which changed lines the person has looked at, until the next draft. */
+    linesOpened(jobId: string, texts: string[]): Promise<void>;
+    /** Asks Agy to change one line in the background; its answer waits for a choice. */
+    askLine(jobId: string, document: "resume" | "letter", line: string, words: string): Promise<string>;
+    /** Stops waiting for that answer; returns the words that were asked. */
+    stopLine(jobId: string, id: string): Promise<string | null>;
+    onLinesChanged(callback: (jobId: string) => void): () => void;
     /** What changed (#351): the tailored resume against the base resume, bullet by bullet; null when there is nothing to compare. */
     resumeChanges(jobId: string): Promise<import("./resume-changes").ResumeChanges | null>;
     letterChanges(jobId: string): Promise<import("./resume-changes").ResumeChanges | null>;
