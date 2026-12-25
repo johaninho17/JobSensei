@@ -264,6 +264,16 @@ describe("headings people leave out or repeat (#668)", () => {
     expect(jobBlocks(sections[1]!.lines).map((block) => block.heading[0])).toEqual(["**Shift Supervisor**", `**${title}**`]);
   });
 
+  it("a bullet that runs onto an indented line stays one bullet, and an indented job stays a job (#692)", () => {
+    const experience = (jobs: string) => jobBlocks(resumeSections(`${HEADER}${SKILLS}## Experience\n\n${jobs}\n\n${EDUCATION}`).sections.find((section) => section.key === "experience")!.lines);
+    const wrapped = experience("**Shift Lead**\nBasalt Foods, 2018 - 2021\n- Led the night shift and wrote the notes that\n  the day team used\n  on Fridays.\nSkills: training, safety\n\n**Project Manager**\nCedar Print, 2015 - 2018\n- Planned press runs.");
+    expect(wrapped.map((block) => block.bullets)).toEqual([["Led the night shift and wrote the notes that the day team used on Fridays.", "Skills: training, safety"], ["Planned press runs."]]);
+    expect(wrapped[1]!.heading[0]).toBe("**Project Manager**");
+    for (const job of ["  Project Manager\n  Cedar Print, 2015 - 2018", "  Cedar Print\n  Project Manager, 2015 - 2018", "  Project Manager, Cedar Print, 2015 - 2018"]) {
+      expect(experience(`  Shift Lead\n  Basalt Foods, 2018 - 2021\n  - Led the night shift.\n${job}\n  - Planned press runs.`)).toHaveLength(2);
+    }
+  });
+
   it("the only Skills line, right under the last job, is the resume's skills (#684)", async () => {
     const text = HEADER + JOBS.trimEnd() + "\nSkills: forklift, radio\n\n" + EDUCATION;
     const { sections } = resumeSections(text);

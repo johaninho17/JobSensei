@@ -204,11 +204,20 @@ const JOB_LIST = /^(?:(?:technical|key|core|relevant)\s+)?(?:skills|languages|to
  */
 function sectionLines(key: SectionKey, lines: string[]): string[] {
   if (key !== "experience") return lines;
+  const read: string[] = [];
   let afterBullet = false;
-  return lines.map(typedBulletsToMarkdown).map((line) => {
-    if (!line.trim()) return line;
-    const own = isBullet(line) ? line : afterBullet && JOB_LIST.test(displayText(line)) ? `- ${displayText(line)}` : line;
+  lines.map(typedBulletsToMarkdown).forEach((line, index, all) => {
+    if (!line.trim()) { read.push(line); return; }
+    if (afterBullet && wrapsBullet(line, all[index + 1] ?? "") && isBullet(read.at(-1)!)) { read.push(`${read.pop()!.trimEnd()} ${line.trim()}`); return; }
+    const own = !isBullet(line) && afterBullet && JOB_LIST.test(displayText(line)) ? `- ${displayText(line)}` : line;
     afterBullet = isBullet(own);
-    return own;
+    read.push(own);
   });
+  return read;
+}
+
+/** An indented line right below a bullet that carries it on, and can't be the next job: no title, no dates, no bold. */
+function wrapsBullet(line: string, next: string): boolean {
+  const text = displayText(line);
+  return /^(?:\s{2,}|\t)[^\s#*_]/.test(line) && !isBullet(line) && !JOB_LIST.test(text) && !isJobTitle(text) && !headingDates(text) && (isBullet(next) || !headingDates(displayText(next)));
 }
