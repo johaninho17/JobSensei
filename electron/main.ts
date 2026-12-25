@@ -65,6 +65,8 @@ import { createCandidateProfile, migrateRemovedVoiceKnobs, readCandidateProfile,
 import { compactStyleRules, profileInstructionLines } from "./evidence-snapshot";
 import { loadCanonicalResumeBaseline } from "./canonical-resume";
 import { copyIntoResumes, refuseOldWordFile } from "./resume-files";
+import { knownLogistics } from "../src/shared/profile-fields";
+import { savingContactChanges } from "./contact-changes";
 import { saveResumeAddition } from "./resume-additions";
 import { buildAgyInputs } from "./agy-inputs";
 import { postingRecordFor, readPostingRecord } from "./posting-record";
@@ -267,14 +269,14 @@ ipcMain.handle("profile:get", async () => {
 });
 ipcMain.handle("profile:create", async (_event, input) => createCandidateProfile(requireWorkspace(), input, await settingsStore.get()));
 ipcMain.handle("profile:update-preferences", async (_event, preferences) => updateCandidateProfilePreferences(requireWorkspace(), preferences));
-ipcMain.handle("profile:update-details", async (_event, details) => updateCandidateProfileDetails(requireWorkspace(), {
+ipcMain.handle("profile:update-details", async (_event, details) => savingContactChanges(requireWorkspace(), () => updateCandidateProfileDetails(requireWorkspace(), {
   transitionSummary: typeof details?.transitionSummary === "string" ? details.transitionSummary : undefined,
   confidentialNames: Array.isArray(details?.confidentialNames) ? details.confidentialNames.filter((value: unknown): value is string => typeof value === "string") : undefined,
   boundaries: Array.isArray(details?.boundaries) ? details.boundaries.filter((value: unknown): value is string => typeof value === "string") : undefined,
   interviewLogistics: details?.interviewLogistics && typeof details.interviewLogistics === "object" ? details.interviewLogistics : undefined,
   practiceInterviewsAsEvidence: typeof details?.practiceInterviewsAsEvidence === "boolean" ? details.practiceInterviewsAsEvidence : undefined,
   identity: details?.identity && typeof details.identity === "object" ? Object.fromEntries(["fullName", "artifactPrefix", "email", "phone", "location"].filter((key) => typeof details.identity[key] === "string").map((key) => [key, details.identity[key] as string])) : undefined,
-}));
+})));
 ipcMain.handle("profile:letter-files", async () => listLetterFiles(requireWorkspace()));
 ipcMain.handle("profile:preview", async () => {
   const workspace = requireWorkspace();
@@ -287,7 +289,7 @@ ipcMain.handle("profile:preview", async () => {
     styleRules: compactStyleRules(voiceText, profile),
     instructions: profileInstructionLines(profile, true, await recruiterInstructionsFor(workspace)),
     baseResumeHasSummary: baseline ? Boolean(baseline.originalSummaryLines?.length) : null,
-    interviewLogistics: Object.entries(profile?.preferences.interview ?? {})
+    interviewLogistics: Object.entries(profile ? knownLogistics(profile) : {})
       .map(([key, value]) => `${key}: ${value || "⚠ not set (prep will ask you to fill it in)"}`),
     storyBankPath: await readFile(assertInsideWorkspace(workspace, join(workspace, "profile", "story_bank.md")), "utf8").then(() => "profile/story_bank.md", () => null),
     inputs: await buildAgyInputs(workspace, profile),

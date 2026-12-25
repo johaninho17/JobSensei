@@ -199,12 +199,13 @@ function parseCanonicalMarkdown(
   return canonicalResumeBaselineSchema.parse({ ...core, baselineId: sha256(JSON.stringify(core)) });
 }
 
-export async function loadCanonicalResumeBaseline(workspacePath: string, relativePath: string): Promise<CanonicalResumeBaseline> {
+/** `asWritten`: without the contact details the user changed since (#705). */
+export async function loadCanonicalResumeBaseline(workspacePath: string, relativePath: string, asWritten = false): Promise<CanonicalResumeBaseline> {
   const sourcePath = assertInsideWorkspace(workspacePath, resolve(workspacePath, relativePath));
   const source = await readFile(sourcePath);
   const extension = extname(relativePath).toLowerCase();
   const footprint = await profileBaseResume(workspacePath, relativePath);
-  const typed: ResumeAdditions = await readResumeAdditions(workspacePath, relativePath);
+  const typed: ResumeAdditions = await readResumeAdditions(workspacePath, relativePath, asWritten ? null : sha256(source));
   if (extension === ".md") {
     return parseCanonicalMarkdown(withTypedSections(source.toString("utf8"), typed), relativePath, sha256(source), "markdown", footprint, [], typed.education === null);
   }
@@ -229,7 +230,7 @@ export async function loadCanonicalResumeBaseline(workspacePath: string, relativ
         const companionPath = assertInsideWorkspace(workspacePath, resolve(workspacePath, companionRelative));
         const info = await stat(companionPath).catch(() => null);
         if (info?.isFile()) {
-          const companionBaseline = await loadCanonicalResumeBaseline(workspacePath, companionRelative);
+          const companionBaseline = await loadCanonicalResumeBaseline(workspacePath, companionRelative, asWritten);
           const { baselineId: _ignored, ...coreWithoutId } = {
             ...companionBaseline,
             sourcePath: relativePath,

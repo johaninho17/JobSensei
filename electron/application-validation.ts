@@ -50,6 +50,10 @@ import { FRAMING_LABELS, FRAMING_MAX_LEVEL, type FramingStop } from "../src/shar
 import type { RatedLine } from "./stretch-score";
 import { baseBulletInPlace, canonicalCoverLetterDrifts, canonicalResumeDrifts } from "./canonical-resume";
 import { readCandidateProfile } from "./candidate-profile";
+import { currentContactChanges } from "./contact-changes";
+import { applyContactChanges, contactHeader, oldContactDetails, withContactChanges, type ContactChanges } from "./contact-details";
+import { readJobTracker } from "./tracker";
+import { effectiveStatus } from "../src/shared/tracker";
 import { lineKey, scoreStretch } from "./stretch-score";
 
 interface LoadedApplication {
@@ -71,6 +75,10 @@ interface LoadedApplication {
   applicationContext: ApplicationContext | null;
   candidateProfile: CandidateProfile | null;
   jobDescriptionText: string | null;
+  /** The contact details the user changed since the base resume was written (#705). */
+  contactChanges: ContactChanges;
+  /** Applied or later, or put away: what was sent can't be changed any more. */
+  sent: boolean;
 }
 
 type AtsCheck = {
@@ -164,7 +172,7 @@ async function inspectExportedResumePdf(loaded: LoadedApplication, issues: Valid
     const profile = loaded.candidateProfile;
     const expected = [
       ...(profile?.identity.fullName ? [{ label: profile.identity.fullName, value: normalizeAtsText(profile.identity.fullName) }] : []),
-      ...(profile?.identity.email ? [{ label: "email", value: normalizeAtsText(profile.identity.email) }] : []),
+      ...(profile?.identity.email && normalizeAtsText(loaded.resumeMarkdown ?? "").includes(normalizeAtsText(profile.identity.email)) ? [{ label: "email", value: normalizeAtsText(profile.identity.email) }] : []),
       { label: "Professional Experience", value: "professional experience" },
       { label: "Education", value: "education" },
       ...(baseline?.employers ?? []).map((employer) => ({ label: `employer: ${employer.name}`, value: normalizeAtsText(employer.name) })),
@@ -518,7 +526,24 @@ export function confidentialNameIssues(
   return found;
 }
 
+/**
+ * The header a draft is held to, with the contact details changed since (#705): a document corrected by hand is not
+ * "changed", and one that still shows the old detail is OLD_CONTACT_DETAILS's to say.
+ */
+function withChangedContact(baseline: CanonicalResumeBaseline, changes: ContactChanges): CanonicalResumeBaseline {
+  return { ...baseline, headerLines: applyContactChanges(baseline.headerLines, changes, true).lines };
+}
+
+function oldContactIssues(loaded: LoadedApplication): ValidationIssue[] {
+  if (loaded.sent) return [];
+  return ([["resume", loaded.resumeName ?? "resume", loaded.resumeMarkdown], ["letter", "cover_letter.md", loaded.coverMarkdown]] as const).flatMap(([document, name, markdown]) => {
+    const old = markdown ? oldContactDetails(contactHeader(markdown, document), loaded.contactChanges) : [];
+    return old.length ? [issue("OLD_CONTACT_DETAILS", name, "contact", `The ${document} still shows the old ${old.join(" and ")}.`, "Change it in the document before you send it.", "warning")] : [];
+  });
+}
+
 function validateVisibleArtifacts(loaded: LoadedApplication, issues: ValidationIssue[]): void {
+  issues.push(...oldContactIssues(loaded));
   issues.push(...confidentialNameIssues(
     [
       { name: loaded.resumeName ?? "resume", markdown: loaded.resumeMarkdown },
@@ -564,7 +589,7 @@ function validateVisibleArtifacts(loaded: LoadedApplication, issues: ValidationI
   } else {
     collectError(issues, "RESUME_CONTENT_INVALID", loaded.resumeName, () => validateApplicationArtifact(loaded.resumeMarkdown!, "resume", { baseHasSummary: Boolean(loaded.snapshot?.canonicalResume?.summaryHeadingLine), baseHasEducation: !loaded.snapshot?.canonicalResume || Boolean(loaded.snapshot.canonicalResume.educationHeadingLine) }));
     if (loaded.snapshot?.canonicalResume) {
-      for (const drift of canonicalResumeDrifts(loaded.resumeMarkdown, loaded.snapshot.canonicalResume)) {
+      for (const drift of canonicalResumeDrifts(withContactChanges(loaded.resumeMarkdown, loaded.contactChanges, "resume", true), withChangedContact(loaded.snapshot.canonicalResume, loaded.contactChanges))) {
         issues.push({
           ...issue(
             drift.code,
@@ -675,7 +700,7 @@ function validateVisibleArtifacts(loaded: LoadedApplication, issues: ValidationI
     try {
       result = validateApplicationArtifact(loaded.coverMarkdown, "cover-letter", { letterHardWordMax: loaded.applicationContext?.coverLetterBrief?.hardWordMax ?? null });
       if (loaded.snapshot?.canonicalResume) {
-        for (const drift of canonicalCoverLetterDrifts(loaded.coverMarkdown, loaded.snapshot.canonicalResume)) {
+        for (const drift of canonicalCoverLetterDrifts(withContactChanges(loaded.coverMarkdown, loaded.contactChanges, "letter", true), withChangedContact(loaded.snapshot.canonicalResume, loaded.contactChanges))) {
           issues.push({
             ...issue(
               drift.code,
@@ -1012,6 +1037,8 @@ async function loadApplication(workspacePath: string, jobId: string): Promise<Lo
   const evidenceResult = await readJsonState(join(statePath, "application_evidence.json"), applicationEvidenceSchema);
   const applicationContext = await readOptionalJson(join(statePath, "application_context.json"), applicationContextSchema);
   const snapshot = await readStateWithLegacy(statePath, jobPath, "evidence_snapshot.json", evidenceSnapshotSchema);
+  const tracker = await readJobTracker(jobPath).catch(() => null);
+  const pdfs = await readdir(join(jobPath, "pdfs")).catch(() => [] as string[]);
   const loaded: LoadedApplication = {
     jobPath,
     statePath,
@@ -1029,6 +1056,8 @@ async function loadApplication(workspacePath: string, jobId: string): Promise<Lo
     applicationContext,
     candidateProfile,
     jobDescriptionText: await readOptionalText(join(jobPath, "original_jd.md")) ?? await readOptionalText(join(jobPath, "original_jd.txt")),
+    contactChanges: await currentContactChanges(workspace, candidateProfile?.sources.baseResumePath),
+    sent: Boolean(tracker?.archivedAt) || effectiveStatus({ tracker, hasApplicationMaterials: Boolean(resumeName), interviewRoundLabel: null, hasPdfs: pdfs.some((name) => /\.pdf$/i.test(name)) }) !== "saved",
   };
   // A run that writes no letter (src/shared/cover-letter-policy.ts) ignores any cover_letter.md left from an older run.
   if (loaded.snapshot?.coverLetterPlan?.write === false) loaded.coverMarkdown = null;

@@ -13,6 +13,7 @@ import { writeJsonAtomic, readTextFile } from "./persistence";
 import { toDisk } from "../src/shared/workspace-layout";
 
 import { assertInsideWorkspace, layoutVersion, workspaceFile } from "./workspace";
+import { knownLogistics } from "../src/shared/profile-fields";
 import { activeCoaching } from "../src/shared/get-better";
 import { getBetter } from "./get-better-read";
 import { EVIDENCE_ID_PATTERN, parseStoryBank, type Story } from "../src/shared/story-bank";
@@ -242,7 +243,7 @@ export async function interviewContextData(workspacePath: string, jobId: string,
     savedAnswers: await savedAnswersFor(workspace, job.company ?? null),
     /** Career direction, story, working style, and values from Settings: the substance behind motivation questions. */
     careerStory: narrativeStoryLines(profile),
-    logistics: logisticsLines(profile?.preferences.interview),
+    logistics: logisticsLines(knownLogistics(profile)),
     /** The questions interviews ask the candidate most (U204), for any role and round. */
     questionsAsked: list.questions.slice(0, 20).map((entry) => ({ question: entry.question, times: entry.times })),
     priorRounds,

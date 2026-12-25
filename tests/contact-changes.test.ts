@@ -1,0 +1,195 @@
+// A phone, email or place edited in Settings reaches new resumes and letters (#705). Fictional people only.
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { finalizeApplication } from "../electron/application-finalize";
+import { validateJobApplication } from "../electron/application-validation";
+import { saveApplicationFacts } from "../electron/candidate-facts";
+import { readCandidateProfile, updateCandidateProfileDetails, updateCandidateProfileSources } from "../electron/candidate-profile";
+import { loadCanonicalResumeBaseline } from "../electron/canonical-resume";
+import { savingContactChanges } from "../electron/contact-changes";
+import { applyContactChanges } from "../electron/contact-details";
+import { buildContextManifest } from "../electron/context";
+import { createEvidenceSnapshot } from "../electron/evidence-snapshot";
+import { readTextFile } from "../electron/persistence";
+import { computeReadiness } from "../electron/setup-readiness";
+import { findingWords } from "../src/shared/check-wording";
+import { featuresFor } from "../src/shared/edition";
+import { keptOnResumeNote, knownLogistics } from "../src/shared/profile-fields";
+import type { Settings } from "../src/shared/schemas";
+
+const BASE = "resumes/base.md";
+const OLD = { phone: "(555) 010-0100", email: "alex@example.com", location: "Austin, TX" };
+const BODY = `\n\n## **SKILLS**\n**Engineering:** TypeScript\n\n## **PROFESSIONAL EXPERIENCE**\n### **Northstar Labs**\n*Solutions Engineer* | *2024 - Present*\n${Array.from({ length: 10 }, (_, index) => `- Supported API integration ${index + 1}.`).join("\n")}\n\n## **EDUCATION**\n### **Example University**\nBachelor of Science\n`;
+const HEADER = "# **ALEX MORGAN**\n(555) 010-0100 | alex@example.com | Austin, TX";
+
+const edition = process.env.JOBSENSEI_EDITION;
+let root = "";
+beforeEach(async () => {
+  delete process.env.JOBSENSEI_EDITION;
+  root = await mkdtemp(join(tmpdir(), "contact-"));
+  for (const dir of [".sensei", "context/structured", "resumes", "jobs/sample-role/.sensei", "profile"]) await mkdir(join(root, dir), { recursive: true });
+});
+afterEach(async () => {
+  if (edition === undefined) delete process.env.JOBSENSEI_EDITION; else process.env.JOBSENSEI_EDITION = edition;
+  await rm(root, { recursive: true, force: true });
+});
+
+type Identity = { phone?: string | null; email?: string | null; location?: string | null };
+async function person(header = HEADER, identity: Identity = OLD, interview = {}): Promise<void> {
+  await writeFile(join(root, BASE), header + BODY);
+  await writeFile(join(root, "profile", "candidate.json"), JSON.stringify({ schemaVersion: 1, identity: { fullName: "Alex Morgan", artifactPrefix: "Alex_Morgan", ...identity }, sources: { baseResumePath: BASE }, career: {}, preferences: { resume: {}, coverLetter: {}, interview }, truth: {}, updatedAt: "2026-11-10T00:00:00.000Z" }));
+}
+const edit = (identity: Record<string, string>) => savingContactChanges(root, () => updateCandidateProfileDetails(root, { identity }));
+const header = async (path = BASE) => (await loadCanonicalResumeBaseline(root, path)).headerLines.join("\n");
+const settings = (baseResumePath: string): Settings => ({ schemaVersion: 1, workspacePath: null, baseResumePath, secondaryResumePaths: [], linkedinProfilePath: null, updatedAt: "" });
+
+describe("a detail edited in Settings", () => {
+  const NEW = { phone: "555-020-0200", email: "alex.new@example.com", location: "Denver, CO" };
+  it.each([
+    ["one line", HEADER, "# **ALEX MORGAN**\n555-020-0200 | alex.new@example.com | Denver, CO"],
+    ["labels and bold", "**Alex Morgan**\n\n**Austin, TX** • Phone: 555.010.0100 • Email: ALEX@example.com", "**Alex Morgan**\n**Denver, CO** • Phone: 555-020-0200 • Email: alex.new@example.com"],
+    ["one per line", "**Alex Morgan**\nAustin, TX, USA\n+1 (555) 010-0100\nalex@example.com", "**Alex Morgan**\nDenver, CO\n555-020-0200\nalex.new@example.com"],
+    ["links", "**Alex Morgan**\n[(555) 010-0100](tel:+15550100100) | [alex@example.com](mailto:alex@example.com) | [linkedin.com/in/alex-5550100100](https://linkedin.com/in/alex-5550100100) | Austin, TX", "**Alex Morgan**\n[555-020-0200](tel:5550200200) | [alex.new@example.com](mailto:alex.new@example.com) | [linkedin.com/in/alex-5550100100](https://linkedin.com/in/alex-5550100100) | Denver, CO"],
+    ["commas and a zip code", "**Alex Morgan**\nAustin, TX 78701 555-010-0100, alex@example.com", "**Alex Morgan**\nDenver, CO 555-020-0200, alex.new@example.com"],
+    ["the name on the same line", "**Alex Morgan** | Austin, TX | (555) 010-0100 | alex@example.com", "**Alex Morgan** | Denver, CO | 555-020-0200 | alex.new@example.com"],
+  ])("takes the old one's place: %s", async (_name, before, after) => {
+    await person(before);
+    expect((await edit(NEW)).keptOnResume).toBeUndefined();
+    expect(await header()).toBe(after);
+    expect(await readFile(join(root, BASE), "utf8")).toBe(before + BODY);
+  });
+
+  it("also when Settings had none before, and again after a second edit", async () => {
+    await person(HEADER, {});
+    await edit({ phone: "555-020-0200", location: "Denver, CO" });
+    await edit({ phone: "555-030-0300", location: "Boise, ID" });
+    expect(await header()).toBe("# **ALEX MORGAN**\n555-030-0300 | alex@example.com | Boise, ID");
+  });
+
+  it("leaves everything else alone, and spaces or another way to write a number are not an edit", async () => {
+    await person("# **ALEX MORGAN**\n555-099-0999 | other@example.com | Boise, ID");
+    await edit(OLD);
+    await edit({ phone: " 555 010 0100 ", email: "ALEX@example.com ", location: "Austin,  TX " });
+    expect(await header()).toContain("555-099-0999 | other@example.com | Boise, ID");
+    await expect(readFile(join(root, "profile", "resume_additions.json"))).rejects.toThrow();
+  });
+
+  it("an edit of the phone never touches a place that differs on purpose, and an edit of the place says it can't be matched", async () => {
+    await person("**Alex Morgan**\nCentral Illinois | (555) 010-0100", { ...OLD, location: "Springfield, IL" });
+    expect((await edit({ ...OLD, phone: "555-020-0200", location: "Springfield, IL" })).keptOnResume).toBeUndefined();
+    expect(await header()).toBe("**Alex Morgan**\nCentral Illinois | 555-020-0200");
+    const saved = await edit({ location: "Peoria, IL" });
+    expect(saved.keptOnResume).toEqual(["location"]);
+    expect(keptOnResumeNote(saved.keptOnResume)).toContain("The location couldn't be matched on your base resume");
+    expect(await header()).toContain("Central Illinois | 555-020-0200");
+    // Said once: the next save names only what it changed (this resume has no email), and nothing of it is stored.
+    expect((await edit({ email: "alex.new@example.com" })).keptOnResume).toEqual(["email"]);
+    expect(await readFile(join(root, "profile", "candidate.json"), "utf8")).not.toContain("keptOnResume");
+  });
+
+  it.each([
+    ["two phones", "phone", "**Alex Morgan**\n555-011-0111 | 555-012-0122"],
+    ["letters after the name", "location", "Alex Morgan, PA\nalex@example.com | 555-010-0100"],
+    ["a job title before a state", "location", "**Alex Morgan**\nRegistered Nurse, CA | 555-010-0100"],
+    ["a street address", "location", "**Alex Morgan**\n12 Main St, Austin, TX 78701 | 555-010-0100"],
+  ] as const)("is not guessed at: %s", (_name, kind, text) => {
+    const lines = text.split("\n");
+    expect(applyContactChanges(lines, { [kind]: { to: NEW[kind], was: [] } })).toMatchObject({ lines, missing: [kind] });
+  });
+
+  it("a newly chosen base resume, or a changed file, wins over older edits", async () => {
+    await person();
+    await edit({ phone: "555-020-0200" });
+    await writeFile(join(root, "resumes", "second.md"), HEADER + BODY);
+    await updateCandidateProfileSources(root, settings("resumes/second.md"));
+    expect(await header("resumes/second.md")).toContain("(555) 010-0100");
+    await updateCandidateProfileSources(root, settings(BASE));
+    expect(await header()).toContain("(555) 010-0100");
+    await edit({ phone: "555-030-0300" });
+    expect(await header()).toContain("555-030-0300");
+    await writeFile(join(root, BASE), `${HEADER}${BODY}\n`);
+    expect(await header()).toContain("(555) 010-0100");
+  });
+
+  it("reaches a PDF base resume read from its Word or Markdown copy", async () => {
+    await person();
+    await writeFile(join(root, "resumes", "base.pdf"), "%PDF-1.4 made up");
+    await updateCandidateProfileSources(root, settings("resumes/base.pdf"));
+    await edit({ phone: "555-020-0200" });
+    expect(await header("resumes/base.pdf")).toContain("555-020-0200");
+  });
+
+  it("a recruiter's facts form counts only what was typed in it", async () => {
+    process.env.JOBSENSEI_EDITION = "recruiter";
+    await person(HEADER, { phone: OLD.phone }, { location: "Reno, NV" });
+    const save = (input: Parameters<typeof saveApplicationFacts>[1]) => savingContactChanges(root, () => saveApplicationFacts(root, input), ({ identity, preferences }) => ({ ...identity, location: identity.location ?? preferences.interview.location }));
+    await save({ phone: OLD.phone, location: "Reno, NV", noticePeriod: "Two weeks" });
+    expect(await header()).toBe(HEADER);
+    await save({ phone: "555-020-0200", location: "Reno, NV" });
+    expect(await header()).toBe("# **ALEX MORGAN**\n555-020-0200 | alex@example.com | Austin, TX");
+  });
+});
+
+describe("drafts and the check", () => {
+  const job = (name: string) => join(root, "jobs", "sample-role", name);
+  async function draft(): Promise<void> {
+    await buildContextManifest(root, { structuredPaths: ["context/structured/work.md"], broadPaths: [], careerPaths: [], jobPaths: [], jobIds: [] }, { baseResumePath: BASE, secondaryResumePaths: [], linkedinProfilePath: null });
+    await createEvidenceSnapshot(root, "sample-role");
+    const snapshot = JSON.parse(await readTextFile(job(".sensei/evidence_snapshot.json")));
+    const run = JSON.parse(await readFile(job(".sensei/application_run.json"), "utf8"));
+    const evidenceIds = ["context:work:api"];
+    await writeFile(job(".sensei/application_bundle.json"), JSON.stringify({
+      schemaVersion: 1, applicationRunId: run.runId, evidenceSnapshotId: snapshot.snapshotId, canonicalBaselineId: snapshot.canonicalResume.baselineId,
+      evaluationMarkdown: "# Application Evaluation\n\n### Requirement Scoring\n| Requirement | Category | Weight | Material | Classification | Evidence |\n| --- | --- | ---: | --- | --- | --- |\n| API integration | core | 100% | yes | direct | context:work:api |",
+      resume: { skillsLines: [{ text: "**Engineering:** TypeScript", evidenceIds: [] }], employers: [{ name: "Northstar Labs", bullets: Array.from({ length: 10 }, (_, index) => ({ text: `Configured and tested API integration workflow ${index + 1}.`, evidenceIds })) }] },
+      coverLetter: { date: "November 10, 2026", recipientLines: ["Hiring Manager", "Sample"], salutation: "Dear Hiring Manager,", bodyParagraphs: [{ sentences: [{ text: "I configured and tested API integrations for customer workflows.", evidenceIds }] }, { sentences: [{ text: "Before that, I documented customer workflows and API setup for new engineers.", evidenceIds: ["context:work:docs"] }] }, { sentences: [{ text: "Thank you for your consideration.", evidenceIds: [] }] }], closing: "Sincerely," },
+      excludedClaims: [], warnings: [],
+    }));
+    await finalizeApplication(root, "sample-role", false);
+  }
+  const files = async () => ({ resume: job((await readdir(job(""))).find((name) => name.endsWith("_Resume.md"))!), letter: job("cover_letter.md") });
+  const issues = async () => (await validateJobApplication(root, "sample-role")).issues;
+  const old = async () => (await issues()).filter((issue) => issue.code === "OLD_CONTACT_DETAILS");
+  beforeEach(async () => {
+    await person();
+    await writeFile(join(root, "context", "denylist.md"), "# Career Claim Denylist\n");
+    await writeFile(join(root, "context", "structured", "work.md"), "# Work\n\n- source_role: direct project notes\n- confidence: high\n\n| Evidence ID | Year | Project | Explicit claim | Scope note | Source locator | Confidence | Public use |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| context:work:api | 2025 | Northstar Labs | Configured and tested API integrations for customer workflows. | Configuration and testing scope. | Notes | high | eligible |\n| context:work:docs | 2024 | Northstar Labs | Documented customer workflows and API setup for new engineers. | Documentation scope. | Notes | high | eligible |\n");
+    await writeFile(job("job.json"), JSON.stringify({ company: "Sample", title: "Engineer" }));
+    await writeFile(job("original_jd.txt"), "Sample needs API integration and customer workflow experience.");
+  });
+
+  it("a new resume and letter carry the edited details", async () => {
+    await edit({ phone: "555-020-0200", location: "Denver, CO" });
+    await draft();
+    const { resume, letter } = await files();
+    for (const file of [resume, letter]) expect(await readFile(file, "utf8")).toContain("555-020-0200 | alex@example.com | Denver, CO");
+    expect((await issues()).filter((issue) => /CONTACT|HEADER/.test(issue.code))).toEqual([]);
+  });
+
+  it("a finished one that shows the old detail says so until it is corrected or sent", async () => {
+    await draft();
+    expect(await old()).toEqual([]);
+    await edit({ phone: "555-020-0200" });
+    expect((await old()).map((issue) => findingWords(issue).what)).toEqual(["The resume still shows your old phone.", "The letter still shows your old phone."]);
+    const { resume, letter } = await files();
+    for (const file of [resume, letter]) await writeFile(file, (await readFile(file, "utf8")).replace("(555) 010-0100", "(555) 020-0200"));
+    expect((await issues()).filter((issue) => /CONTACT|HEADER/.test(issue.code))).toEqual([]);
+    // Any other number is still a change nobody made in Settings.
+    await writeFile(resume, (await readFile(resume, "utf8")).replace("(555) 020-0200", "555-040-0400"));
+    expect((await issues()).map((issue) => issue.code)).toContain("CONTACT_DRIFT");
+    await writeFile(resume, (await readFile(resume, "utf8")).replace("555-040-0400", "(555) 010-0100"));
+    expect(await old()).toHaveLength(1);
+    await writeFile(job(".sensei/tracker.json"), JSON.stringify({ schemaVersion: 1, status: "applied", appliedAt: "2026-11-12", updatedAt: "2026-11-12T00:00:00.000Z" }));
+    expect(await old()).toEqual([]);
+  });
+});
+
+it("a location saved with the details is not missing in Setup, What Agy sees or prep", async () => {
+  await person(HEADER, OLD, { workAuthorization: "Yes", compensation: "$90,000", noticePeriod: "Two weeks", workArrangement: "Remote" });
+  const profile = await readCandidateProfile(root);
+  expect(knownLogistics(profile).location).toBe("Austin, TX");
+  const readiness = await computeReadiness({ workspacePath: root, profile, settings: null, manifest: null, contextFileCount: 0, agy: { installed: true, signedIn: true }, features: featuresFor("standard") } as unknown as Parameters<typeof computeReadiness>[0]);
+  expect(readiness.items.find((item) => item.id === "logistics")).toMatchObject({ state: "done" });
+});

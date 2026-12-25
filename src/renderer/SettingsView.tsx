@@ -2,7 +2,7 @@
 // Settings hold preferences only (#567, ledger U206): career data is on Profile, What Agy sees is on the Agy page.
 // The regular app only; the Recruiter Edition has its own small dialog (RecruiterSettings.tsx).
 import { useEffect, useRef, useState } from "react";
-import { logisticsUpdate, parseNames, readLogistics } from "../shared/profile-fields";
+import { keptOnResumeNote, logisticsUpdate, parseNames, readLogistics } from "../shared/profile-fields";
 import { pickBaseLetter } from "../shared/base-cover-letter";
 import { DEFAULT_LETTER_STYLE_SETUPS, LETTER_STYLES, LETTER_STYLE_LABELS, letterStyleSetupSchema, type LetterStyle, type LetterStyleSetup, type LetterStyleSetups } from "../shared/letter-styles";
 import { AUTO_ARCHIVE_DAYS, EMPTY_INTERVIEW_LOGISTICS, type AutoArchiveDays, type CandidateProfile, type Settings } from "../shared/schemas";
@@ -142,7 +142,7 @@ export function SettingsView({ archiveDays, onArchiveDays, profile, settings, on
       savedNow.current = draft;
       setSaved(draft);
       onProfileUpdated(withDetails ?? updated);
-      toast("Settings saved.");
+      toast(["Settings saved.", keptOnResumeNote(withDetails?.keptOnResume)].filter(Boolean).join(" "));
     } catch (caught) {
       setProblem(messageOf(caught, "The settings couldn't be saved."));
     } finally {
@@ -206,7 +206,7 @@ export function SettingsView({ archiveDays, onArchiveDays, profile, settings, on
         </>}
 
         {section === "identity" && <Panel>
-          <SettingsRow wide title="Your details" note="For form answers and file names. Resumes and letters show the contact line from your resume file, so change it there too." control={<IdentityForm values={draft.identity} onChange={(identity) => set({ identity })} />} />
+          <SettingsRow wide title="Your details" note="A phone, email or location you change here goes on every new resume and letter" control={<IdentityForm values={draft.identity} onChange={(identity) => set({ identity })} />} />
           <SettingsRow title="Base resume" note={settings.baseResumePath ?? "None selected"} control={<button type="button" className="btn-quiet" onClick={() => choose("base")}>{settings.baseResumePath ? "Change" : "Choose"}</button>} />
           <SettingsRow title="Other resumes" note="More evidence for Agy to draw on" control={<button type="button" className="btn-quiet" onClick={() => choose("secondary")}>Add</button>} />
         </Panel>}

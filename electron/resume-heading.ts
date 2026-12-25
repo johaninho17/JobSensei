@@ -17,6 +17,9 @@ const ROLE = "(?:accountant|administrator|advisor|adviser|advocate|agent|aide|am
 const TITLE = new RegExp(`\\b${ROLE}(?:\\s+(?:[IVX]{1,4}|\\d))?$|^${ROLE}\\s+of\\b|\\b(?:director|head|vp|vice president|manager|dean|chief)\\s+of\\b`, "i");
 const REGION = "(?:A[KLRZ]|C[AOT]|D[CE]|FL|GA|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|O[HKR]|P[AR]|RI|S[CD]|T[NX]|UT|V[AT]|W[AIVY]|AB|BC|MB|NB|NL|NS|ON|PE|QC|SK|UK|USA?|U\\.S\\.A?\\.?)";
 const REGION_NAME = /^(?:Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|Florida|Georgia|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada|New Hampshire|New Jersey|New Mexico|New York|North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina|South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Washington|West Virginia|Wisconsin|Wyoming|United States|United Kingdom|Canada|Ontario|Quebec|British Columbia|Alberta)$/i;
+/** A state, province or country as a place names it: "CO", "Colorado", "USA". */
+export const isRegion = (text: string): boolean => new RegExp(`^${REGION}$`).test(text) || REGION_NAME.test(text);
+export const readsAsJobTitle = (text: string): boolean => TITLE.test(text);
 const COMPANY_SUFFIX = /^(?:inc|llc|ltd|limited|co|corp|corporation|lp|llp|pllc|plc|gmbh)\.?$/i;
 
 /** One part of a heading without the marks left around it. A bracket goes only when its other half is not in the part. */

@@ -9,6 +9,7 @@ import { BaseResumeProblem, loadCanonicalResumeBaseline, nameOnResume } from "./
 import { RESUME_ADDITIONS_PATH, readResumeAdditions, type ResumeAdditions } from "./resume-additions";
 import { doubtfulJob, jobReadBack } from "./resume-heading";
 import { displayText } from "./resume-sections";
+import { knownLogistics } from "../src/shared/profile-fields";
 import { featuresFor, type Features } from "../src/shared/edition";
 import { currentEdition } from "./edition";
 
@@ -144,7 +145,7 @@ export async function computeReadiness(input: ReadinessInput): Promise<Readiness
   });
 
   if (features.interviews) {
-    const logistics = profile?.preferences.interview;
+    const logistics = profile ? knownLogistics(profile) : null;
     const blanks = logistics ? Object.entries({ location: logistics.location, "work authorization": logistics.workAuthorization, "pay target": logistics.compensation, "notice period": logistics.noticePeriod, "work setup": logistics.workArrangement }).filter(([, value]) => !filled(value)).map(([label]) => label) : ["all"];
     add({
       id: "logistics", level: "recommended", state: blanks.length ? "missing" : "done", action: "logistics", path: null,
@@ -170,7 +171,7 @@ export async function computeReadiness(input: ReadinessInput): Promise<Readiness
       id: "facts", level: "recommended", state: facts >= 4 ? "done" : "missing", action: "facts", path: null,
       title: "Application facts",
       detail: facts ? `${facts} of 6 common form answers filled in.` : "Not filled in yet: email, phone, location, work authorization, pay expectation, start date.",
-      improves: "The details every employer form asks for, with copy buttons on each job. Never sent to Agy.",
+      improves: "The details every employer form asks for, with copy buttons on each job. A phone, email or location you change here also goes on every new resume. Never sent to Agy.",
     });
   }
 

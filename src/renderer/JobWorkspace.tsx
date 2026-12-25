@@ -964,6 +964,7 @@ const ISSUE_KINDS: Array<[RegExp, string]> = [
   [/SINGLE_INSTANCE/, "Lines about one time"],
   [/CONFIDENTIAL_NAME/, "Private client or partner names"],
   [/RESUME_CONTENT_INVALID/, "Resume doesn't match your base resume"],
+  [/OLD_CONTACT/, "Old contact details"],
   [/COVER_/, "Cover letter"],
   [/FIT_|EVALUATION/, "Fit evaluation"],
   [/ATS/, "PDF text for applicant systems"],

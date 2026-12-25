@@ -1,6 +1,7 @@
 // Application questions answered from the candidate profile (issue #161). One owner of which form question takes which
 // profile fact, and of how a fact picks a dropdown option. Code only: these answers never go to Agy, and a blank fact
 // is asked for once and saved to the profile, never guessed (I11).
+import { knownLogistics } from "./profile-fields";
 import type { ApplicationQuestion, CandidateProfile, QuestionAnswer } from "./schemas";
 
 export const PROFILE_FACT_KEYS = ["sponsorship", "workAuthorization", "compensation", "noticePeriod", "relocation", "workArrangement", "location", "heardAbout", "pronouns", "yearsExperience"] as const;
@@ -68,7 +69,7 @@ export function factFor(label: string): ProfileFactKey | null {
 /** The fact's saved value ("" when blank). Location falls back to the identity's location, as the facts sheet does. */
 export function profileFact(profile: CandidateProfile | null, key: ProfileFactKey): string {
   if (!profile) return "";
-  if (key === "location") return (profile.preferences.interview.location || profile.identity.location || "").trim();
+  if (key === "location") return knownLogistics(profile).location;
   if ((LOGISTICS_FACT_KEYS as readonly string[]).includes(key)) return (profile.preferences.interview[key as (typeof LOGISTICS_FACT_KEYS)[number]] ?? "").trim();
   return (profile.preferences.applicationFacts.answers[key as keyof CandidateProfile["preferences"]["applicationFacts"]["answers"]] ?? "").trim();
 }

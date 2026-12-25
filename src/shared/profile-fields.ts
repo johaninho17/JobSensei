@@ -1,4 +1,4 @@
-import type { CandidateProfile, InterviewLogistics } from "./schemas";
+import type { CandidateProfile, ContactKind, InterviewLogistics } from "./schemas";
 import { EMPTY_INTERVIEW_LOGISTICS } from "./schemas";
 
 /**
@@ -28,6 +28,13 @@ export function storyUpdate(fields: StoryFields): { transitionSummary: string; n
   };
 }
 
+/** Said once, on saving (#705): a changed detail that can't be found for certain on the base resume stays as it is there. */
+export function keptOnResumeNote(kinds: ContactKind[] | undefined): string {
+  if (!kinds?.length) return "";
+  const [it, last] = [kinds.length > 1 ? "them" : "it", kinds.at(-1)!];
+  return `The ${kinds.length > 1 ? `${kinds.slice(0, -1).join(", ")} and ${last}` : last} couldn't be matched on your base resume, so new resumes keep what it says. Change ${it} in that file.`;
+}
+
 /** Names typed one per line or separated by commas: trimmed, blanks dropped, each name once. */
 export function parseNames(text: string): string[] {
   return [...new Set(text.split(/[\n,]/).map((name) => name.trim()).filter(Boolean))];
@@ -35,6 +42,12 @@ export function parseNames(text: string): string[] {
 
 export function readLogistics(profile: CandidateProfile | null): InterviewLogistics {
   return { ...EMPTY_INTERVIEW_LOGISTICS, ...(profile?.preferences.interview ?? {}) };
+}
+
+/** The logistics as prep, Setup and What Agy sees know them: a location saved with the user's details counts (#705). */
+export function knownLogistics(profile: CandidateProfile | null): InterviewLogistics {
+  const logistics = readLogistics(profile);
+  return { ...logistics, location: logistics.location.trim() || profile?.identity.location?.trim() || "" };
 }
 
 /** Logistics are used word for word (I11), so only surrounding spaces are removed; blanks stay blank. */
