@@ -19,7 +19,7 @@ export function registerDataAnalysisIpc(ctx: FeatureContext): void {
   ipcMain.handle("analysis:run", async () => {
     if (running) return;
     const agyPath = resolveAgyExecutable();
-    if (!agyPath) throw new Error("Agy isn't installed, so the check can't run.");
+    if (!agyPath) throw new Error("Agy isn't on this computer yet. Open the Agy panel to get it, then try again.");
     const workspace = ctx.requireWorkspace();
     running = true;
     changed();
