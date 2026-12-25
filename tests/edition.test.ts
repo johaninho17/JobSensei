@@ -142,6 +142,32 @@ describe("setup per edition", () => {
 });
 
 describe("privacy and terms per edition (recruiter plan R6)", () => {
+  it("names everyone the app contacts (#723)", async () => {
+    const { readdirSync, readFileSync } = await import("node:fs");
+    const { featureText, featuresFor } = await import("../src/shared/edition");
+    const page = (edition: "solo" | "recruiter") => featureText(featuresFor(edition), readFileSync(new URL("../PRIVACY.md", import.meta.url), "utf8"));
+    // Each address in the code, with the words of the page that cover it. A new address fails here until the page names it.
+    const posting = "the job site's public address for that posting";
+    const covered: Array<[RegExp, string]> = [
+      [/greenhouse\.io$/, "Greenhouse"], [/ashbyhq\.com$/, "Ashby"], [/lever\.co$/, "Lever"], [/bamboohr\.com$/, "BambooHR"], [/breezy\.hr$/, "Breezy"],
+      [/personio\./, "Personio"], [/rippling\.com$/, "Rippling"], [/recruitee\.com$|myworkdayjobs\.com$|workable\.com$|smartrecruiters\.com$|amazon\.jobs$/, posting],
+      [/^api\.github\.com$|^github\.com$/, "asks GitHub"], [/^antigravity\.google$/, "Google's own installer"], [/^www\.google\.com$/, "whether the computer is online"],
+    ];
+    const root = new URL("../electron/", import.meta.url);
+    const sources = readdirSync(root, { recursive: true }).map(String).filter((name) => /\.ts$/.test(name))
+      .map((name) => readFileSync(new URL(name.replaceAll("\\", "/"), root), "utf8").replace(/^\s*(\/\/|\*|\/\*).*$/gm, ""));
+    // `${slug}.breezy.hr` is Breezy; an address that is only a variable is the posting's own, which the page covers.
+    const hosts = new Set(sources.flatMap((text) => [...text.matchAll(/https:\/\/((?:\$\{[^}]*\}|[\w.-])+)/g)].map((match) => match[1]!.replace(/\$\{[^}]*\}/g, "x").toLowerCase())));
+    const named = [...hosts].filter((host) => /[a-z]{2,}\.[a-z]{2,}$|personio\./.test(host) && !/(^|\.)example(\.|$)|example\.com$/.test(host));
+    expect(named.length).toBeGreaterThan(10);
+    expect(named.filter((host) => !covered.some(([address, words]) => address.test(host) && page("solo").includes(words)))).toEqual([]);
+    expect(sources.some((text) => text.includes("@google/genai"))).toBe(true);
+    expect(page("solo")).toContain("your voice goes live to Google's Gemini");
+    expect(page("recruiter")).not.toMatch(/mock interview|Gemini/i);
+    // The light rating sends a card made from the resume and the career records (job-search.ts, profileCard).
+    expect(page("solo")).toContain("short card about you");
+    expect(page("solo")).not.toContain("never your resume");
+  });
   it("shows each edition only what it does, with no markers left", async () => {
     const { readFileSync } = await import("node:fs");
     const { featureText, featuresFor } = await import("../src/shared/edition");
