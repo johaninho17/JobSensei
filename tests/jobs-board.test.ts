@@ -147,7 +147,7 @@ describe("The toast after a move (#586)", () => {
     expect(app).toContain("{ quiet: true, undoOf: tracker.status }");
     expect(home).toContain("onToast(bulkMovedLine(chosen, status)");
     expect(home).toContain("for (const undo of undos) await undo?.()");
-    expect(home).toContain('{ status: "applied" }, { quiet: true, undoOf: "rejected" }');
+    expect(home).toContain('{ undo: true, status: "applied" }, { quiet: true, undoOf: "rejected" }');
   });
 });
 
