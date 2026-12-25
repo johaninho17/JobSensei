@@ -238,7 +238,7 @@ export function JobsHome({ jobs, onArchiveQuiet, onOrderChange, onOpenJob, onOpe
     setClosing(true);
     const closed = [...stale];
     try { for (const job of closed) await onUpdateTracker(job.id, { status: "rejected" }, { quiet: true }); } finally { setClosing(false); }
-    onToast(`Marked ${closed.length} application${closed.length === 1 ? "" : "s"} as rejected`, () => void (async () => { for (const job of closed) await onUpdateTracker(job.id, { status: "applied" }, { quiet: true, undoOf: "rejected" }); })());
+    onToast(`Marked ${closed.length} application${closed.length === 1 ? "" : "s"} as rejected`, () => void (async () => { for (const job of closed) await onUpdateTracker(job.id, { undo: true, status: "applied" }, { quiet: true, undoOf: "rejected" }); })());
   }
   // Multi-select: click toggles, Shift-click selects the range from the last click, Escape leaves select mode.
   const visibleIds = visibleJobs.map((job) => job.id);
