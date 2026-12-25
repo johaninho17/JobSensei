@@ -212,7 +212,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   async function forgetApplication(application: RememberedApplication) {
     const job = asJob(application);
     if (!(await askConfirm({ title: `Forget ${[job.company, job.title].filter(Boolean).join(", ") || job.name}?`, body: "It leaves your numbers, and JobSensei won't know you applied. This can't be undone.", confirmLabel: "Forget", danger: true }))) return;
-    try { await window.sensei.jobs.forget(application.id); setDeletedJobs(await window.sensei.jobs.listDeleted()); }
+    try { await window.sensei.jobs.forget(application.id, application.deletedAt!); setDeletedJobs(await window.sensei.jobs.listDeleted()); }
     catch (caught) { setError(messageOf(caught, "Couldn't forget that application.")); }
   }
   /** A job the user already has is asked about before it is added again (#456: a new posting never lands in an old job). */

@@ -72,7 +72,7 @@ export function OverviewView({ jobs, deleted, onForget, onOpenJobs, onOpenList, 
 
     {FEATURES.learnings && <LearningsView learn={learn} layout={layout} />}
     {deleted.length > 0 && <Section id="overview-deleted" title="Deleted jobs, still counted" count={deleted.length} defaultOpen={false}>
-      <ul className="learn-fixes">{deleted.map((entry) => <li key={entry.id}><span>{describeApplication(asJob(entry))}</span><button className="btn-link" aria-label={`Forget ${describeApplication(asJob(entry))}`} onClick={() => onForget(entry)}>Forget</button></li>)}</ul>
+      <ul className="learn-fixes">{deleted.map((entry) => <li key={asJob(entry).id}><span>{describeApplication(asJob(entry))}</span><button className="btn-link" aria-label={`Forget ${describeApplication(asJob(entry))}`} onClick={() => onForget(entry)}>Forget</button></li>)}</ul>
     </Section>}
     {/* Your results first; how Agy's runs went comes last. */}
     {usage && (usage.limits.length > 0 || tasks.length > 0) && <Panel title="Agy">

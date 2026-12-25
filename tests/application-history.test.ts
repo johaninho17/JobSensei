@@ -24,7 +24,8 @@ const numbers = async () => {
   const jobs = await listJobs(root);
   const deleted = (await listDeletedApplications(root)).map(asJob);
   const { readyToSend, stale, ...view } = computeOverview(jobs, deleted, new Date(2026, 11, 24));
-  return { view, learn: computeLearnings([...jobs, ...deleted]), names: [...jobs, ...deleted].map((job) => `${job.company}: ${job.title}`).sort() };
+  const learn = computeLearnings([...jobs, ...deleted]);
+  return { view, learn: { ...learn, reasons: learn.reasons.map(({ jobId, ...reason }) => reason) }, names: [...jobs, ...deleted].map((job) => `${job.company}: ${job.title}`).sort() };
 };
 
 beforeEach(async () => {
@@ -96,13 +97,56 @@ describe("Applications are remembered (#648)", () => {
 
   it("knows a deleted application when its posting is added again, until it is forgotten", async () => {
     await listJobs(root);
-    await expect(forgetApplication(root, "harbor")).rejects.toThrow("still in Jobs");
     await rm(join(root, "jobs", "harbor"), { recursive: true });
     const deleted = await listDeletedApplications(root);
-    expect(findDuplicateJob(deleted.map(asJob), { company: "Harbor Foods", title: "Operations Lead" })?.job.id).toBe("harbor");
-    await forgetApplication(root, "harbor");
+    expect(findDuplicateJob(deleted.map(asJob), { company: "Harbor Foods", title: "Operations Lead" })?.job.name).toBe("harbor");
+    await forgetApplication(root, "harbor", deleted[0]!.deletedAt!);
     expect(await listDeletedApplications(root)).toEqual([]);
     expect((await saved()).map((entry) => entry.id)).toEqual(["northstar"]);
+  });
+
+  it("keeps the deleted application when its posting is added again in the same folder", async () => {
+    const before = await numbers();
+    await rm(join(root, "jobs", "harbor"), { recursive: true });
+    await listJobs(root);
+    // Added again: the new job gets the old folder's name and is not applied to yet.
+    await addJob("harbor", "Harbor Foods", null);
+    expect((await numbers()).view).toEqual(before.view);
+    expect((await listDeletedApplications(root)).map((entry) => entry.id)).toEqual(["harbor"]);
+    // Applied to again on another day: two applications. Undo takes back only the new one.
+    await updateJobTracker(root, "harbor", { status: "applied", appliedAt: "2026-12-20" });
+    expect((await numbers()).view.applied).toBe(before.view.applied + 1);
+    await updateJobTracker(root, "harbor", { status: "saved", appliedAt: null });
+    expect((await numbers()).view).toEqual(before.view);
+    await updateJobTracker(root, "harbor", { status: "applied", appliedAt: "2026-12-20" });
+    await listJobs(root);
+    await rm(join(root, "jobs", "harbor"), { recursive: true });
+    const both = await listDeletedApplications(root);
+    expect(both.map((entry) => entry.tracker!.appliedAt).sort()).toEqual(["2026-12-02", "2026-12-20"]);
+    await forgetApplication(root, "harbor", both.find((entry) => entry.tracker!.appliedAt === "2026-12-20")!.deletedAt!);
+    expect((await numbers()).view).toEqual(before.view);
+  });
+
+  it("counts a job restored as a copy once, and once more after it is deleted again", async () => {
+    const before = await numbers();
+    for (let round = 0; round < 2; round++) {
+      await rm(join(root, "jobs", "harbor"), { recursive: true });
+      expect((await numbers()).view).toEqual(before.view);
+      await addJob("harbor", "Harbor Foods", { status: "applied", appliedAt: "2026-12-02" });
+      expect(await listDeletedApplications(root)).toEqual([]);
+      expect((await numbers()).view).toEqual(before.view);
+    }
+    await rm(join(root, "jobs", "harbor"), { recursive: true });
+    expect((await listDeletedApplications(root)).length).toBe(1);
+  });
+
+  it("keeps the good entries when one can't be read", async () => {
+    await listJobs(root);
+    await rm(join(root, "jobs", "harbor"), { recursive: true });
+    await listJobs(root);
+    await writeFile(file(), JSON.stringify({ applications: [...await saved(), { id: "odd" }] }));
+    expect((await listDeletedApplications(root)).map((entry) => entry.id)).toEqual(["harbor"]);
+    expect((await listDeletedApplications(root)).map((entry) => entry.id)).toEqual(["harbor"]);
   });
 
   it("keeps a record it can't read instead of writing over it", async () => {

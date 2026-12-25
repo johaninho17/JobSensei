@@ -468,7 +468,7 @@ ipcMain.handle("files:export-markdown-pdf", async (_event, input) => {
 
 ipcMain.handle("jobs:list", async () => listJobs(requireWorkspace()));
 ipcMain.handle("jobs:list-deleted", async () => listDeletedApplications(requireWorkspace()));
-ipcMain.handle("jobs:forget", async (_event, jobId: unknown) => forgetApplication(requireWorkspace(), String(jobId)));
+ipcMain.handle("jobs:forget", async (_event, jobId: unknown, deletedAt: unknown) => forgetApplication(requireWorkspace(), String(jobId), String(deletedAt)));
 ipcMain.handle("jobs:list-tree", async () => listJobTree(requireWorkspace()));
 ipcMain.handle("jobs:list-artifacts", async (_event, jobId: string) => listJobArtifacts(requireWorkspace(), jobId));
 ipcMain.handle("jobs:preview-artifact", async (_event, jobId: string, relativePath: string) => {

@@ -478,6 +478,8 @@ export const rememberedApplicationSchema = jobFolderSummarySchema.pick({
 }).extend({
   /** Who said it was applied to: the user, or the app from the PDFs or interview prep (`effectiveStatus`). */
   statusFrom: z.enum(["user", "app"]),
+  /** When the app first saw its job folder gone; null while the job is in Jobs. */
+  deletedAt: z.string().nullable().default(null),
   role: roleFactsSchema.pick({ source: true, workMode: true, seniority: true, payRange: true }).nullable().default(null),
 });
 export type RememberedApplication = z.infer<typeof rememberedApplicationSchema>;
@@ -1712,7 +1714,7 @@ export interface SenseiApi {
     /** Applications whose job was deleted (#648): still counted, never in the job lists. */
     listDeleted(): Promise<RememberedApplication[]>;
     /** Forgets one deleted job's application for good. */
-    forget(jobId: string): Promise<void>;
+    forget(jobId: string, deletedAt: string): Promise<void>;
     listTree(): Promise<FileTreeNode[]>;
     listArtifacts(jobId: string): Promise<ArtifactFile[]>;
     previewArtifact(jobId: string, relativePath: string): Promise<FilePreview>;
