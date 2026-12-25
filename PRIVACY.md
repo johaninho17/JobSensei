@@ -13,19 +13,22 @@ JobSensei runs on your computer. It has no accounts, no servers of its own, and 
 
 ## What leaves your computer
 
-- **Job postings you add by link.** The app opens the posting's web page to save a copy, like a browser would.
-- **Text Agy reads.** Agy, Google's Antigravity command-line tool, writes the drafts. When it runs, the text it reads (the posting, the base resume, the career files you checked<!-- feature:candidates -->, and recruiter notes<!-- /feature -->) is sent to Google's model under your Google account and Google's terms. JobSensei limits what Agy can open to the workspace<!-- feature:candidates --> of the candidate you have open<!-- /feature -->, and Agy can't change the base resumes in it; it can't change Google's terms.
+- **Job postings you add by link.** The app opens the posting's web page, or the job site's public address for that posting, to save a copy, like a browser would.
+- **Text Agy reads.** Agy, Google's Antigravity command-line tool, writes the drafts. When it runs, the text it reads (the posting, the base resume, the career files you checked<!-- feature:candidates -->, and recruiter notes<!-- /feature --><!-- feature:interviews -->, and the transcripts of interviews and mock interviews it reviews<!-- /feature -->) is sent to Google's model under your Google account and Google's terms. JobSensei tells Agy to open files only in the workspace<!-- feature:candidates --> of the candidate you have open<!-- /feature --> and never to change the base resumes in it. On a Mac, Agy enforces that for the commands it runs too; on Windows it doesn't.
 - **What Google may do with that text.** Google may use what Agy reads and writes to improve its products. To turn that off, open the Agy panel, choose **Console**, type `/config`, and turn off **Enable Telemetry**. Google saves the choice with your account, and still uses the text to run the service. See [Google's Antigravity terms](https://antigravity.google/terms).
 - **Getting Agy.** JobSensei doesn't contain Agy. If it isn't on your computer, the **Get Agy from Google** button runs Google's own installer, which downloads Agy from Google and installs it for your user account. Agy then keeps itself up to date.
+<!-- feature:mockInterview -->
+- **Spoken mock interviews.** They run only after you add your own Gemini key in Settings. During the call, your voice goes live to Google's Gemini, under your key and Google's terms. The interviewer is also told about the job: what it asks for, which of those things you don't show yet, notes about the company, practice questions, the resume you made for it, and anything you typed for the interviewer. On Gemini's free tier, Google may use the conversations to improve its products. The transcript is saved in your workspace, and Agy reads it to write the review. The key stays in this computer's keychain.
+<!-- /feature -->
 <!-- feature:jobSearch -->
-- **Job Search.** A search sends your search settings (titles, places, keywords; never your resume or career files) to Agy, and the app reads public job lists from job boards (Ashby, Greenhouse, Lever) to check postings are still open.
+- **Job Search.** A search sends your search settings (titles, places, keywords; never your resume or career files) to Agy, and the app reads companies' public job lists (Ashby, Greenhouse, Lever, BambooHR, Breezy, Personio, Rippling) to find jobs and check that they are still open. Before a scheduled search it asks a Google address whether the computer is online; nothing about you is sent.
 <!-- /feature -->
 <!-- feature:applicationQuestions -->
 - **Application questions.** For Greenhouse, Ashby, and Lever postings the app reads the board's public application form to find the written questions.
 <!-- /feature -->
 - **Update check.** Once per launch the app asks GitHub whether a newer release exists. No personal information is sent.
 
-Nothing else leaves your computer.
+Nothing else leaves your computer unless you send it. Links you click open in your browser.
 
 ## Export and delete
 
