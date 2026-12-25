@@ -128,7 +128,7 @@ export function JobSearchView({ ranking = DEFAULT_RANKING, status, focusId, onQu
   }
 
   async function removeAllDismissed() {
-    if (!(await askConfirm({ title: `Remove ${dismissedItems.length} dismissed ${dismissedItems.length === 1 ? "match" : "matches"}?`, body: "They won't come back in a search.", confirmLabel: "Remove" }))) return;
+    if (!(await askConfirm({ title: `Remove ${dismissedItems.length} dismissed ${dismissedItems.length === 1 ? "match" : "matches"}?`, body: "They won't come back in a search.", confirmLabel: "Remove", risk: "loses" }))) return;
     setState(await window.sensei.jobSearch.remove(dismissedItems.map((item) => item.id)));
     onToast("Dismissed matches removed.");
   }

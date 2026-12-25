@@ -91,7 +91,7 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
   const round = rounds.find((candidate) => candidate.id === roundId);
 
   async function removeMock(file: string) {
-    if (!(await askConfirm({ title: "Delete this mock?", body: "It moves to the Trash with its review.", confirmLabel: "Move to Trash", danger: true }))) return;
+    if (!(await askConfirm({ title: "Delete this mock?", body: "It moves to the Trash with its review.", confirmLabel: "Move to Trash", risk: "loses" }))) return;
     try { await window.sensei.mock.remove(file); onToast("Mock moved to the Trash."); loadMocks(); }
     catch (reason) { onToast(errorText(reason)); }
   }
