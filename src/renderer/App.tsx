@@ -44,7 +44,7 @@ import { FirstSetup } from "./FirstSetup";
 import { setupShell } from "../shared/first-setup";
 import { DocumentView } from "./Documents";
 import { DocInline, JobWorkspaceDashboard } from "./JobWorkspace";
-import { leaveEdits, whenSaved } from "./unsaved";
+import { leaveBoxOnClose, leaveEdits, whenSaved } from "./unsaved";
 import { INTERVIEWS_VIEW_KEY, InterviewsHome } from "./InterviewsHome";
 import { leaveRequest, OPEN_JOB_REQUEST, readSaved, takeRequest, useScrollMemory, writeSaved, writeSession } from "./ui-state";
 import { useDismiss } from "./menu-dismiss";
@@ -981,6 +981,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       }
     } finally { pendingBusy.current = false; }
   }
+  useEffect(leaveBoxOnClose, []);
   useEffect(() => {
     if (!FEATURES.jobSearch) return;
     const onFocus = () => void pickUpScheduled();

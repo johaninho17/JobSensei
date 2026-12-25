@@ -574,9 +574,13 @@ ipcMain.handle("runs:latest", async () => runWatcher.current());
 // The app-owned Agy home for background Agy runs (written answers, search, rating), one per workspace (a candidate's
 // folder in the Recruiter Edition shares it, with that candidate's Agy history swapped in).
 const agyHomes = createAgyHomeCache((workspace) => prepareAgyHome(app.getPath("userData"), workspace, [], { appRoot: terminalAppRoot(), runtimePath: process.execPath }, agyHomeName));
+/** Saves under way that quitting waits for: a box left by closing the window saves at that moment (#687). */
+const savesUnderWay = new Set<Promise<unknown>>();
 ipcMain.handle("jobs:update-tracker", async (_event, jobId: unknown, update: unknown) => {
   const workspace = requireWorkspace();
-  const tracker = await updateJobTracker(workspace, String(jobId), update);
+  const saving = updateJobTracker(workspace, String(jobId), update);
+  savesUnderWay.add(saving);
+  const tracker = await saving.finally(() => savesUnderWay.delete(saving));
   // A job that reached an interview banks its resume lines for later drafts (#355; proven-lines.ts owns the rule).
   if (tracker.status === "interviewing" || tracker.status === "offer") void bankProvenLines(workspace, String(jobId)).catch(() => undefined);
   void listJobs(workspace).catch(() => undefined);
@@ -1039,5 +1043,10 @@ app.on("web-contents-created", (_event, contents) => {
 });
 
 // Not on before-quit: the user can still keep the app open there, and a running draft must go on.
+app.on("will-quit", (event) => {
+  if (!savesUnderWay.size) return;
+  event.preventDefault();
+  void Promise.allSettled([...savesUnderWay]).then(() => app.quit());
+});
 app.on("will-quit", () => { globalShortcut.unregisterAll(); workspaceWatcher?.close(); if (workspaceWatchTimer) clearTimeout(workspaceWatchTimer); terminal.stop(); });
 app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
