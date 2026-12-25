@@ -194,6 +194,8 @@ export async function listLibrary(root: string): Promise<LibraryEntry[]> {
     if (seen) seen.sentTo = [...seen.sentTo, ...entry.sentTo];
     else merged.set(key, { ...entry, sentTo: [...entry.sentTo] });
   }
+  // In the order they were sent, so the last one says how it stands now, whichever copy it was sent from (#688).
+  for (const entry of merged.values()) entry.sentTo.sort((a, b) => a.at.localeCompare(b.at));
   return [...merged.values()];
 }
 

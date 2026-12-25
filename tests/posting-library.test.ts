@@ -197,6 +197,10 @@ describe("candidate approval, weekly report, insight (recruiter plan R8 P5)", ()
     expect(await readProposals(jordanFolder)).toEqual([]);
     expect(await exists(join(jordanFolder, ".sensei", "proposals", `${second!.id}.md`))).toBe(false);
     expect(await givenTo("Juniper Analytics")).toEqual(["declined"]);
+    // Pasted and given again: the newer copy's answer is out, whatever the older copy says.
+    await stageLibraryPaste(root, JD.replace("Northstar Labs", "Juniper Analytics"), "paste-ghi789");
+    await sendPosting(root, "paste-ghi789", [jordan.id], alex.id, new Date(Date.now() + 60_000));
+    expect((await givenTo("Juniper Analytics"))?.at(-1)).toBe("proposed");
   });
 
   it("counts applications this week, replies, and interviews, and writes the report and shortlist as plain text", async () => {
