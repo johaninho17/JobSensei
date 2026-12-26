@@ -40,7 +40,7 @@ describe("where interviews live", () => {
   });
   it("says why career files can't be read, instead of doing nothing (#654)", () => {
     const notice = readFileSync("src/renderer/ContentNotice.tsx", "utf8");
-    expect(notice).toMatch(/analysis\.run\(\); \} catch \(caught\) \{ setProblem\(/);
+    expect(notice).toMatch(/readCareerFiles\(window\.sensei\)[^\n]*\} catch \(caught\) \{ setProblem\(/);
     expect(notice).toContain('<Problem>{problem}</Problem>');
   });
   it("each recorded interview has a note, and a short recording says what length is read (#594)", () => {

@@ -26,7 +26,7 @@ export function ProfileQuestions({ onToast }: { onToast: (message: string) => vo
   </section>;
 }
 
-function QuestionRow({ question, onDone }: { question: CareerQuestion; onDone: (message: string) => void }) {
+export function QuestionRow({ question, onDone }: { question: CareerQuestion; onDone: (message: string) => void }) {
   // Half-typed answers outlive a switch to another tab or page.
   const [text, setText] = useUiState(`profile-question:${question.id}`, "");
   const [busy, setBusy] = useState(false);
@@ -50,11 +50,11 @@ function QuestionRow({ question, onDone }: { question: CareerQuestion; onDone: (
   const starter = question.kind === "starter";
   const typed = question.kind === "skill" || question.kind === "search-title" || question.kind === "logistics" || starter;
   return <li className="pq-item">
-    <p className="pq-text" title={question.why}>{question.text}</p>
+    <p className="pq-text" id={`pq-${question.id}`} title={question.why}>{question.text}</p>
     <div className="pq-answer">
       {question.options.map((option) => <button key={option} className="btn-quiet btn-small" disabled={busy} onClick={() => void answer(option)}>{option}</button>)}
       {typed && <form className="pq-inline" onSubmit={(event) => { event.preventDefault(); if (text.trim()) void answer(text); }}>
-        <input value={text} onChange={(event) => setText(event.target.value)} placeholder={question.kind === "skill" ? "Where and how you used it" : question.kind === "search-title" ? "A title to use instead" : "Your answer, in your words"} aria-label="Your answer" />
+        <input value={text} onChange={(event) => setText(event.target.value)} placeholder={question.kind === "skill" ? "Where and how you used it" : question.kind === "search-title" ? "A title to use instead" : "Your answer, in your words"} aria-labelledby={`pq-${question.id}`} />
         <button className="btn-quiet btn-small" type="submit" disabled={busy || !text.trim()}>Save</button>
       </form>}
       {starter && skipping

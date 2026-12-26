@@ -2,13 +2,15 @@
 // read on their own (U203), so they aren't counted. Owner of the count: electron/content-waiting.ts.
 import { useEffect, useState } from "react";
 import { messageOf } from "./app-shared";
+import { readCareerFiles, SignInFirst } from "./read-career-files";
 import { contentWaitingLine, NO_CONTENT_WAITING, type ContentWaiting } from "../shared/content-waiting";
 import { Problem } from "./States";
 
-export function ContentNotice() {
+export function ContentNotice({ onSignIn }: { onSignIn: () => void }) {
   const [waiting, setWaiting] = useState<ContentWaiting>(NO_CONTENT_WAITING);
   const [reading, setReading] = useState(false);
   const [problem, setProblem] = useState("");
+  const [signedOut, setSignedOut] = useState(false);
   const load = () => void window.sensei.content.waiting().then(setWaiting).catch(() => undefined);
   useEffect(() => {
     load();
@@ -21,12 +23,12 @@ export function ContentNotice() {
   const readFiles = async () => {
     setReading(true);
     setProblem("");
-    try { await window.sensei.analysis.run(); } catch (caught) { setProblem(messageOf(caught, "The career files couldn't be read.")); } finally { setReading(false); load(); }
+    try { setSignedOut(await readCareerFiles(window.sensei) === "signed-out"); } catch (caught) { setProblem(messageOf(caught, "The career files couldn't be read.")); } finally { setReading(false); load(); }
   };
   return <><p className="empty-line content-notice" role="status">
     <span><strong>Waiting for you</strong> · {line}.{waiting.careerFiles > 0 ? " Drafts can't use career files until they're read." : ""}</span>
     <span className="content-notice-actions">
       {waiting.careerFiles > 0 && FEATURES.dataAnalysis && <button className="btn-quiet btn-small" disabled={reading} onClick={() => void readFiles()}>{reading ? "Reading…" : "Read career files"}</button>}
     </span>
-  </p>{problem && <Problem>{problem}</Problem>}</>;
+  </p>{signedOut && <SignInFirst onSignIn={onSignIn} />}{problem && <Problem>{problem}</Problem>}</>;
 }

@@ -19,18 +19,18 @@ import { toast } from "./app-shared";
 import { effectiveStatus, isArchived } from "../shared/tracker";
 
 /** The setup steps and questions that make drafts better, everything that waits for a yes, and the files nobody looked at yet. */
-function Missing({ setup, newFiles }: { setup: ReactNode; newFiles: ReactNode }) {
+function Missing({ setup, newFiles, onSignIn }: { setup: ReactNode; newFiles: ReactNode; onSignIn: () => void }) {
   return <div className="about-missing">
     {setup}
     {FEATURES.profileQuestions && <ProfileQuestions onToast={toast} />}
     <FactsToApprove />
     {FEATURES.newFilesNotice && newFiles}
-    {FEATURES.contentRefresh && <ContentNotice />}
-    {FEATURES.dataAnalysis && <DataAnalysis onToast={toast} />}
+    {FEATURES.contentRefresh && <ContentNotice onSignIn={onSignIn} />}
+    {FEATURES.dataAnalysis && <DataAnalysis onToast={toast} onSignIn={onSignIn} />}
   </div>;
 }
 
-export function AboutYou({ name, section, onSection, loading, jobs, setup, newFiles, files, numbers, candidate = {}, onOpenFile, onOpenInterview }: {
+export function AboutYou({ name, section, onSection, loading, jobs, setup, newFiles, files, numbers, candidate = {}, onOpenFile, onOpenInterview, onSignIn }: {
   /** The page's title: About you, or the open candidate's name. */
   name: string;
   section: AboutSection;
@@ -46,6 +46,8 @@ export function AboutYou({ name, section, onSection, loading, jobs, setup, newFi
   /** The Recruiter Edition's own sections. */
   candidate?: Partial<Record<AboutSection, ReactNode>>;
   onOpenFile: (path: string) => void;
+  /** Opens Agy's panel to sign in. */
+  onSignIn: () => void;
   onOpenInterview: (jobId: string, roundId?: string) => void;
 }) {
   const [adding, setAdding] = useState(false);
@@ -56,7 +58,7 @@ export function AboutYou({ name, section, onSection, loading, jobs, setup, newFi
   const current = jobs.filter((job) => effectiveStatus(job) === "interviewing" && !isArchived(job)).sort((a, b) => Date.parse(b.modifiedAt) - Date.parse(a.modifiedAt));
   const startMock = () => { setPractice({ question: null }); if (shown.id !== "mocks") onSection("mocks"); };
   const body: Partial<Record<AboutSection, ReactNode>> = {
-    missing: <Missing setup={setup} newFiles={newFiles} />,
+    missing: <Missing setup={setup} newFiles={newFiles} onSignIn={onSignIn} />,
     files,
     stories: <DocInline path="profile/story_bank.md" label="story bank" missing="No stories yet. They are written with your first interview prep." />,
     answers: <div className="about-answers">{FEATURES.applicationQuestions && <SavedAnswers onToast={toast} />}<BulletBankPanel onToast={toast} /></div>,

@@ -18,7 +18,7 @@ import { whenSaved } from "./unsaved";
  * are typed once here and saved to the profile, so every job uses them (issue #161); a fact that fits none of the
  * options, or a question with no profile fact, is answered for this job only.
  */
-function FormFactEditor({ jobId, question, answer, disabled, onAnswerAnyway }: { jobId: string; question: ApplicationQuestion; answer: QuestionAnswer; disabled: boolean; onAnswerAnyway?: () => void }) {
+export function FormFactEditor({ jobId, question, answer, disabled, onAnswerAnyway }: { jobId: string; question: ApplicationQuestion; answer: QuestionAnswer; disabled: boolean; onAnswerAnyway?: () => void }) {
   const options = question.options ?? [];
   // Saved to the profile: a blank fact, or changing a typed profile answer. Changing a picked option is for this job only.
   const toProfile = isBlankFact(answer) || (answer.source === "profile" && !options.length);
@@ -43,7 +43,7 @@ function FormFactEditor({ jobId, question, answer, disabled, onAnswerAnyway }: {
       <button className="btn-link" disabled={disabled} onClick={() => { setValue(options.length ? "" : answer.text ?? ""); setEditing(true); }}>Change{toProfile ? " in profile" : ""}</button>
     </div>
   </div>;
-  const label = answer.factKey ? factLabel(answer.factKey) : "Your answer";
+  const label = answer.factKey ? factLabel(answer.factKey) : question.label;
   return <div className="question-fact">
     {answer.decision === "skip" && <p className="question-skip">{answer.reason}</p>}
     <form className="question-fact-row" onSubmit={(event) => { event.preventDefault(); void save(value); }}>
