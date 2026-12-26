@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { SearchResult, SearchResultKind } from "../shared/schemas";
 import { readSaved, writeSaved } from "./ui-state";
 import { Dialog } from "./Dialog";
+import { theirWords } from "../shared/whose";
 
 export type PaletteAction = {
   id: string;
@@ -152,7 +153,7 @@ export function SearchPalette({ open, actions, onClose, onOpenResult }: { open: 
         {!loading && !error && resultGroups.map(([kind, label]) => {
           const grouped = results.filter((result) => result.kind === kind);
           if (!grouped.length) return null;
-          return <section className="search-group" key={kind}><h2>{label}<span>{grouped.length}</span></h2>{grouped.map((result) => {
+          return <section className="search-group" key={kind}><h2>{theirWords(label)}<span>{grouped.length}</span></h2>{grouped.map((result) => {
             const index = indexForResult(result.id);
             return <button key={result.id} className={index === activeIndex ? "is-active" : ""} role="option" aria-selected={index === activeIndex} disabled={result.kind !== "job" && !result.relativePath} onClick={() => choose({ type: "result", result })}>
               <span className="search-result-icon">{KIND_LABEL[kind]}</span>

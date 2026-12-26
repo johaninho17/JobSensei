@@ -21,6 +21,7 @@ import { missingKeywords, namesTerm } from "./keyword-check";
 import { readJson, writeJsonAtomic, writeTextAtomic } from "./persistence";
 import { lineKey } from "./stretch-score";
 import { jobLock, withWriteLock } from "./write-lock";
+import { theirWords } from "../src/shared/whose";
 
 const BULLET = /^\s*(?:[-*+]\s+)/;
 /** One line of a document in its file: where it starts, how many lines of the file it takes, and what it is compared with. */
@@ -192,7 +193,7 @@ function sourceFor(loaded: LoadedApplication, text: string, cited: Array<{ publi
   const numbers = text.match(/\d+(?:[.,]\d+)*/g) ?? [];
   const shows = (claim: string, number: string) => new RegExp(`(?<![\\d.])${number.replace(".", "\\.")}(?!\\d)`).test(claim);
   const inBase = loaded.snapshot && cited.length ? numbers.filter((number) => !claims.some((claim) => shows(claim, number))).map((number) => baseLineShowing(text, number, loaded.snapshot!)).find((line) => line !== null) : null;
-  if (inBase) return { says: `Your base resume: ${plainLine(inBase)}`, of: text };
+  if (inBase) return { says: `${theirWords("Your base resume:")} ${plainLine(inBase)}`, of: text };
   // Of several records, the one that shows most of the line's numbers.
   const best = [...claims].sort((a, b) => numbers.filter((number) => shows(b, number)).length - numbers.filter((number) => shows(a, number)).length)[0];
   return best ? { says: plainLine(best), of: text } : null;
@@ -324,7 +325,7 @@ function nextLine({ choice, text }: LineChoiceInput, place: Place, read: ReadDoc
   if (choice === "back") {
     const before = place.change?.state === "reworded" ? place.change.before : null;
     const base = before === null ? undefined : read.base.find((line) => lineKey(plainLine(line)) === lineKey(before)) ?? read.base.find((line) => lineText(plainLine(line)) === lineText(before));
-    if (!base) throw new Error("Your base document has no earlier line for this one.");
+    if (!base) throw new Error(theirWords("Your base document has no earlier line for this one."));
     return base.trim().replace(BULLET, "");
   }
   const words = text?.replace(/\s+/g, " ").trim();

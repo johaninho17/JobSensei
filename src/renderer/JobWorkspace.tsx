@@ -38,6 +38,7 @@ import { pairOf, type Picked, type Request } from "./two-texts";
 import { RequestList, TwoTexts, useOutsideChanges } from "./TwoTexts";
 import { readSession, useUiState, writeSession } from "./ui-state";
 import { leaveEdits, whenSaved } from "./unsaved";
+import { theirWords } from "../shared/whose";
 
 type View = NoteDocument | "questions" | "checks" | "files" | "details";
 const NO_LINES: JobLine[] = [];
@@ -366,7 +367,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     {!pdfsInStep && <PdfChip source={documentPath} />}
     <MoreMenu label={`More for the ${document}`}>{(close) => <>
       <button className="menu-item" onClick={() => { close(); setEditing(document); }}>Edit the whole {document}</button>
-      <button className="menu-item" onClick={() => { close(); setComparing(document); }}>Compare with your base {document}</button>
+      <button className="menu-item" onClick={() => { close(); setComparing(document); }}>{theirWords(`Compare with your base ${document}`)}</button>
       <PdfFileItems source={documentPath} />
     </>}</MoreMenu>
   </> : undefined} />;
@@ -374,7 +375,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
   const list = <>
     {!postingPath ? <PastePosting jobId={job.id} onAdded={() => { setPostingVersion((now) => now + 1); }} />
       : requests.length ? <>
-          {!drafted && <p className="muted">Nothing here is compared with your files yet. That happens when the draft is written.</p>}
+          {!drafted && <p className="muted">{theirWords("Nothing here is compared with your files yet. That happens when the draft is written.")}</p>}
           <RequestList requests={requests} picked={picked} lineWords={lineWordsOf(shownDocument)} onPick={pickRequest} />
         </>
       : posting === undefined ? <Loading>Reading the posting…</Loading> : <EmptyLine>This posting lists no requirements.</EmptyLine>}
@@ -446,8 +447,8 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
 
 /** The base resume beside a posting nothing is written for yet. */
 function BaseResume({ path }: { path: string | null }) {
-  if (!path) return <EmptyLine>Your resume isn't in the app yet.</EmptyLine>;
-  return <><p className="muted">Your resume, not changed for this job yet.</p><DocInline path={path} label="resume" readOnly /></>;
+  if (!path) return <EmptyLine>{theirWords("Your resume isn't in the app yet.")}</EmptyLine>;
+  return <><p className="muted">{theirWords("Your resume, not changed for this job yet.")}</p><DocInline path={path} label="resume" readOnly /></>;
 }
 
 /** Every change against the base document at once (U198). */

@@ -13,6 +13,7 @@ import "./parts.css";
 import "./jobs.css";
 import "./job.css";
 import "./record.css";
+import { setWritesForOthers } from "../shared/whose";
 
 // The page title is the window title: name the edition so the user always knows which build this is.
 document.title = EDITION.productName;
@@ -21,6 +22,7 @@ installMenuPlacement();
 // Every menu and popover closes on a click outside it and on Escape (#531).
 installMenuDismiss();
 // Drafts count as applied only where the edition says so (a recruiter marks jobs applied).
+setWritesForOthers(FEATURES.candidates);
 setPdfsMarkApplied(FEATURES.pdfsMarkApplied);
 // Development only: a test script can run a mock with a recorded answer (#255).
 if (FEATURES.mockInterview) void import("./mock/dev-spike").then((module) => module.registerMockDevHook()).catch(() => undefined);

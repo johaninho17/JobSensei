@@ -16,6 +16,7 @@ import { useUnsavedEdits } from "./unsaved";
 import { AppPage, Panel, SectionNav, SettingsRow } from "./Templates";
 import { readSaved, writeSaved } from "./ui-state";
 import { Problem } from "./States";
+import { theirWords } from "../shared/whose";
 
 type Section = "voice" | "truth" | "interview" | "resume" | "identity" | "privacy";
 const SECTIONS: Array<{ id: Section; label: string }> = [
@@ -205,9 +206,9 @@ export function SettingsView({ archiveDays, onArchiveDays, profile, settings, on
 
         {section === "resume" && <>
           <Panel><SettingsRow title="Tailor the professional summary" htmlFor="settings-summary"
-            note={preview?.baseResumeHasSummary === false ? "Your base resume has no summary, so this has no effect" : "Off keeps your base resume's summary exactly as written"}
+            note={theirWords(preview?.baseResumeHasSummary === false ? "Your base resume has no summary, so this has no effect" : "Off keeps your base resume's summary exactly as written")}
             control={<input id="settings-summary" type="checkbox" checked={draft.includeSummary} onChange={(event) => set({ includeSummary: event.target.checked })} />} /></Panel>
-          <p className="muted">Length and bullets follow your base resume: each job keeps its number of bullets, and the resume keeps its number of pages.</p>
+          <p className="muted">{theirWords("Length and bullets follow your base resume: each job keeps its number of bullets, and the resume keeps its number of pages.")}</p>
         </>}
 
         {section === "identity" && <Panel>

@@ -1,5 +1,6 @@
 // The two texts of a job page (U229): what the posting asks and the lines of the resume and the letter, with everything
 // the app knows about each line. electron/job-lines.ts reads it from the job's files; the page draws it as it comes.
+import { theirWords } from "./whose";
 import { FIT_CLASSIFICATIONS } from "./evaluation";
 import type { NoteDocument } from "./line-notes";
 
@@ -108,6 +109,6 @@ export function withMarks(raw: string, words: string): string {
 /** "40%, 12 and Kafka" */
 export const listed = (names: string[]): string => names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 /** What a line says that nothing in the person's files shows. After a request, only what they didn't write themselves. */
-export const unseenWords = (names: string[], asked = false): string => asked
+export const unseenWords = (names: string[], asked = false): string => theirWords(asked
   ? `You didn't ask for ${listed(names)}, and your files don't show ${names.length > 1 ? "them" : "it"}.`
-  : `Your files don't show ${listed(names)}.`;
+  : `Your files don't show ${listed(names)}.`);

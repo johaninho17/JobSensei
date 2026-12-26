@@ -9,6 +9,7 @@ import type { LineChoice } from "./line-card";
 import { markdownHtml } from "./markdown";
 import { EmptyLine } from "./States";
 import { readSession, writeSession } from "./ui-state";
+import { theirWords } from "../shared/whose";
 
 export const draftKeyOf = (jobId: string, lineId: string) => `job:${jobId}:line:${lineId}`;
 
@@ -60,7 +61,7 @@ export function JobDocumentView({ jobId, name, document, epoch, marked, changed,
     <article className={`job-sheet is-${name}`}>
       {document.blocks.map((block, index) => block.kind === "line" ? card(block) : <div key={`text-${index}`} className="job-sheet-text" dangerouslySetInnerHTML={{ __html: markdownHtml(block.markdown) }} />)}
     </article>
-    {document.leftOut.length > 0 && <details className="job-left-out"><summary>{plural(document.leftOut.length, "line")} of your base {name === "resume" ? "resume" : "letter"} left out here</summary><ul>{document.leftOut.map((line, index) => <li key={index}>{line}</li>)}</ul></details>}
+    {document.leftOut.length > 0 && <details className="job-left-out"><summary>{theirWords(`${plural(document.leftOut.length, "line")} of your base ${name === "resume" ? "resume" : "letter"} left out here`)}</summary><ul>{document.leftOut.map((line, index) => <li key={index}>{line}</li>)}</ul></details>}
   </>;
 }
 

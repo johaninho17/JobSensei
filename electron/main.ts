@@ -74,6 +74,7 @@ import { postingRecordFor, readPostingRecord } from "./posting-record";
 import { POSTING_FILE_EXTENSIONS, stagePostingFile } from "./posting-file";
 import { listLetterFiles } from "./base-cover-letter";
 import { readBulletBank, saveBulletBank } from "./bullet-bank";
+import { theirWords } from "../src/shared/whose";
 
 // Tests and the new-user check run the app with a throwaway settings folder, so real settings are never touched.
 const edition = currentEdition();
@@ -365,7 +366,7 @@ ipcMain.handle("first-setup:save-resume-section", async (_event, section: unknow
   if ((section !== "skills" && section !== "education") || (typeof text !== "string" && text !== null)) throw new Error("That section can't be saved.");
   const workspace = requireWorkspace();
   const resumePath = (await readCandidateProfile(workspace))?.sources.baseResumePath ?? (await settingsStore.get()).baseResumePath;
-  if (!resumePath) throw new Error("Choose your resume first.");
+  if (!resumePath) throw new Error(theirWords("Choose your resume first."));
   await saveResumeAddition(workspace, resumePath, section, text);
 });
 ipcMain.handle("agy:install", async () => {

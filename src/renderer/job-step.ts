@@ -3,6 +3,7 @@
 import type { JobFolderSummary } from "../shared/schemas";
 import { appliedToday, effectiveStatus, isArchived } from "../shared/tracker";
 import { resumeStep } from "./next-step";
+import { theirWords } from "../shared/whose";
 
 export type JobStepKind = "queued" | "resume" | "write" | "check" | "found" | "pdfs" | "mark" | "applied" | "offer" | "round" | "prepare";
 export type JobStep = { kind: JobStepKind; sentence: string; detail?: string; /** None while the job waits for Agy. */ action?: string; /** The quiet way, never the loudest button: taking "applied" back, or marking it once the posting is open. */ quiet?: string };
@@ -46,7 +47,7 @@ export function jobStep(input: {
     return result === "accepted" || result === "declined" ? null : { kind: "offer", sentence: "You have an offer. What did you answer?", action: "I accepted it" };
   }
   if (queue && queue.state !== "stopped") return { kind: "queued", sentence: queue.text };
-  if (status === "saved" && !job.hasApplicationMaterials && input.posting && !input.baseResume) return { kind: "resume", sentence: "Your resume comes first", action: "Add your resume" };
+  if (status === "saved" && !job.hasApplicationMaterials && input.posting && !input.baseResume) return { kind: "resume", sentence: theirWords("Your resume comes first"), action: theirWords("Add your resume") };
   if (status === "saved" && !job.hasApplicationMaterials) return input.posting ? {
     kind: "write", sentence: `Write a resume${input.letters ? " and letter" : ""} for this job`,
     detail: queue ? `Last time it stopped: ${queue.text}` : "Agy, the AI writer in this app, writes a draft. You look it over next to the posting.", action: input.letters ? "Write them" : "Write it",

@@ -1,6 +1,7 @@
 // The application check's findings in the user's words (#581): what is wrong, and what to do. The messages and hints the
 // check itself writes (electron/application-validation.ts, application-artifacts.ts) are for Agy and stay as they are.
 import { listed } from "./job-lines";
+import { theirWords } from "./whose";
 
 type Finding = { code: string; message: string; repairHint: string; severity: "error" | "warning"; explanation?: { sentence?: string | null } | null };
 export type FindingWords = { what: string; todo: string };
@@ -87,6 +88,10 @@ const WORDS: Array<[RegExp, { what: string | ((message: string) => string); todo
 
 /** "The resume and letter still show your old phone.": what OLD_CONTACT_DETAILS found, in one sentence when it is the same in both. */
 export function oldContactWords(findings: Array<Pick<Finding, "message">>): string {
+  return theirWords(oldContactSentence(findings));
+}
+
+function oldContactSentence(findings: Array<Pick<Finding, "message">>): string {
   const found = findings.map(({ message }) => message.match(/^The (resume|letter) still shows the old (.+)\.$/)).filter((match) => match !== null);
   if (!found.length) return "This still shows an old contact detail.";
   if (found.length > 1 && found.every((match) => match[2] === found[0]![2])) return `The ${found.map((match) => match[1]).join(" and ")} still show your old ${found[0]![2]}.`;
@@ -99,7 +104,12 @@ export const BUILDER_WORDS = /\b(?:JSON|audit|schema|snapshot|manifest|canonical
 /** Whether a code has its own words. The check may give no code without them (tests/check-wording.test.ts). */
 export const hasOwnWords = (code: string): boolean => /GROUNDING/.test(code) || PAST_EVIDENCE.test(code) || WORDS.some(([pattern]) => pattern.test(code));
 
-export function findingWords({ code, message, repairHint, severity, explanation }: Finding): FindingWords {
+export function findingWords(finding: Finding): FindingWords {
+  const { what, todo } = applicantWords(finding);
+  return { what: theirWords(what), todo: theirWords(todo) };
+}
+
+function applicantWords({ code, message, repairHint, severity, explanation }: Finding): FindingWords {
   const coded = WORDS.find(([pattern]) => pattern.test(code))?.[1];
   if (coded) return { what: typeof coded.what === "string" ? coded.what : coded.what(message), todo: coded.todo };
   if (PAST_EVIDENCE.test(code)) {

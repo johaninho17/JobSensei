@@ -5,6 +5,7 @@ import { AGY_WROTE, CHOICE_WORDS, STOP_ASKING, focusAfter, lineChoices, lineLabe
 import { Problem } from "./States";
 import { useTypedDraft, useUiState, writeSession } from "./ui-state";
 import { FILES_LABEL } from "./words";
+import { theirWords } from "../shared/whose";
 
 export function LineCard({ line, on, changed = false, working, draftKey, onPick, onAskAgy, onChoose }: {
   line: CardLine;
@@ -50,7 +51,7 @@ export function LineCard({ line, on, changed = false, working, draftKey, onPick,
   const facts: Array<[string, string, string?]> = [
     ...(check ? [["Check this", check, "is-check"] as [string, string, string]] : []),
     ...(line.asks ?? []).map((ask, index): [string, string] => [index ? "" : "They ask", ask]),
-    ...(source ? [[FILES_LABEL, source] as [string, string]] : []),
+    ...(source ? [[theirWords(FILES_LABEL), source] as [string, string]] : []),
     ...(before ? [["Before", before, "is-before"] as [string, string, string]] : []),
   ];
   return <div className={["line-card", on && "is-on", (line.check || line.beforeAgy) && "is-check", line.kind !== "same" && "is-changed", changed && "is-fresh"].filter(Boolean).join(" ")} data-line={line.id}>

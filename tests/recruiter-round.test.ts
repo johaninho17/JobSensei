@@ -10,6 +10,9 @@ import { readRecruiterSettings, readRoster } from "../electron/candidates";
 import { addCandidateWithIntake } from "../electron/candidate-intake";
 import { profileInstructionLines } from "../electron/evidence-snapshot";
 import { clearSession, typedDraftNames, useTypedDraft } from "../src/renderer/ui-state";
+import { findingWords } from "../src/shared/check-wording";
+import { unseenWords } from "../src/shared/job-lines";
+import { setWritesForOthers, theirWords } from "../src/shared/whose";
 
 const temps: string[] = [];
 async function temp(): Promise<string> {
@@ -79,5 +82,34 @@ describe("leaving a candidate names what is unsaved", () => {
     line("Led onboarding calls");
     line("");
     expect(typedDraftNames()).toEqual([]);
+  });
+});
+
+describe("the recruiter is not the applicant", () => {
+  afterEach(() => setWritesForOthers(false));
+
+  it("says their, and leaves quoted lines and the regular app's words alone", () => {
+    expect(theirWords("Your files")).toBe("Your files");
+    setWritesForOthers(true);
+    expect(theirWords("Your files")).toBe("Their files");
+    expect(theirWords("Compare with your base resume")).toBe("Compare with their base resume");
+    expect(theirWords("Close to something in your files")).toBe("Close to something in their files");
+    expect(theirWords("This goes further than your career files show: “Ran your files desk”")).toBe("This goes further than their career files show: “Ran your files desk”");
+    expect(theirWords("Keep it, or draft again to replace your change.")).toBe("Keep it, or draft again to replace your change.");
+    expect(unseenWords(["Kafka"])).toBe("Their files don't show Kafka.");
+    expect(findingWords({ code: "RESUME_DENSITY_LOW", message: "", repairHint: "", severity: "warning" }).what).toBe("The resume is shorter than their base resume.");
+  });
+
+  it("every shared page asks the one helper", () => {
+    // Each use site, so a new sentence about "your files" there is noticed.
+    const sites = ["src/renderer/LineCard.tsx", "src/renderer/TwoTexts.tsx", "src/renderer/JobWorkspace.tsx", "src/renderer/JobDocument.tsx", "src/renderer/SettingsView.tsx", "src/renderer/AgyBehaviorSettings.tsx", "src/renderer/JobChecks.tsx", "src/renderer/job-step.ts", "src/renderer/SearchPalette.tsx", "src/renderer/ProfileFields.tsx"];
+    for (const path of sites) {
+      const bare = readFileSync(path, "utf8").split("\n").filter((line) => !/^\s*(?:\/\/|\/?\*|\{\/\*)/.test(line)
+        && /\b[Yy]our (?:(?:base|career) )?(?:resume|files|evidence)\b|FILES_LABEL,|REQUEST_WORDS\[|FRAMING_LABELS\[|"Your files"/.test(line)
+        && !line.includes("theirWords(") && !/^\s*(?:\{ id: "[\w-]+", title: |\[\/.*\/, |\["career", |\{ key: "\w+", )/.test(line));
+      if (path.endsWith("ProfileFields.tsx")) expect(readFileSync(path, "utf8")).toContain("theirWords(field.hint)");
+      if (path.endsWith("AgyBehaviorSettings.tsx")) expect(readFileSync(path, "utf8")).toContain("theirWords(`${row.value(behavior)}. ${row.help}`)");
+      expect(bare, path).toEqual([]);
+    }
   });
 });

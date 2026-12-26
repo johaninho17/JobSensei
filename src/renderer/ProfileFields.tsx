@@ -2,6 +2,7 @@
 // instruction, and one way of saving (reading and saving: src/shared/profile-fields.ts).
 import type { ContactKind, InterviewLogistics } from "../shared/schemas";
 import { keptOnResumeNote, type StoryFields } from "../shared/profile-fields";
+import { theirWords } from "../shared/whose";
 
 type Change<T> = (next: T) => void;
 
@@ -73,7 +74,7 @@ export const IDENTITY_FIELDS: Array<{ key: keyof IdentityValues; label: string; 
 export function IdentityForm({ values, onChange, kept = [] }: { values: IdentityValues; onChange: Change<IdentityValues>; kept?: ContactKind[] }) {
   return <div className="profile-fields">
     {IDENTITY_FIELDS.map((field) => <label key={field.key} className="setup-field"><span>{field.label}</span>
-      <input aria-label={field.label} value={values[field.key]} placeholder={field.hint} onChange={(event) => onChange({ ...values, [field.key]: event.target.value })} />
+      <input aria-label={field.label} value={values[field.key]} placeholder={field.hint && theirWords(field.hint)} onChange={(event) => onChange({ ...values, [field.key]: event.target.value })} />
       {kept.filter((kind) => kind === field.key).map((kind) => <small key={kind} role="status">{keptOnResumeNote([kind], values)}</small>)}
     </label>)}
   </div>;

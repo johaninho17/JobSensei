@@ -4,6 +4,7 @@
 import type { EvidenceSnapshot, PostingKeyword } from "../src/shared/schemas";
 import { joinSkills, splitSkills } from "./skills-line";
 import { abbreviates, baseText, copiedDuty, namesTerm, postingText, sameTerm, usableRows } from "./keyword-check";
+import { theirWords } from "../src/shared/whose";
 
 type Line = { text: string; evidenceIds: string[] };
 
@@ -90,7 +91,7 @@ export function mendSkills<L extends Line>(lines: L[], bullets: string[], snapsh
   const notes = [
     ...duties.length ? [`Left out of the skills, because it is a duty copied from the posting: ${duties.join(", ")}.`] : [],
     ...marked.length ? [`Marked as studied, not used at work: ${marked.join(", ")}.`] : [],
-    ...back.length ? [`Put back skills from your base resume: ${back.join(", ")}.`] : [],
+    ...back.length ? [`${theirWords("Put back skills from your base resume:")} ${back.join(", ")}.`] : [],
   ];
   return { lines: mended.filter(({ parts }) => parts.skills.length).map(({ parts: _, ...line }) => line), notes };
 }

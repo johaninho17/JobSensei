@@ -8,6 +8,7 @@ import { checkCountLabel, messageOf, plural } from "./app-shared";
 import { DocInline } from "./DocInline";
 import { EditableLine, useFieldEdits } from "./EditableLine";
 import { Loading, Problem } from "./States";
+import { theirWords } from "../shared/whose";
 
 /** Plain titles for the checker's codes (U137): one group per kind, so nobody reads codes or the same line twice. */
 const MATCHED_SKILLS = "Skills Agy matched in other words";
@@ -35,7 +36,7 @@ const ISSUE_KINDS: Array<[RegExp, string]> = [
   [/KEYWORDS_MISSING|SKILL_MISSING/, "Keywords the resume leaves out"],
   [/STALE|MISSING/, "Missing or out-of-date document"],
 ];
-export const issueKind = (code: string) => ISSUE_KINDS.find(([pattern]) => pattern.test(code))?.[1] ?? "Other things to check";
+export const issueKind = (code: string) => theirWords(ISSUE_KINDS.find(([pattern]) => pattern.test(code))?.[1] ?? "Other things to check");
 const issueWhere = (artifact: string) => /resume/i.test(artifact) ? "Resume" : /cover/i.test(artifact) ? "Cover letter" : /evaluation/i.test(artifact) ? "Evaluation" : null;
 
 /**
@@ -54,7 +55,7 @@ const plainLine = (text: string) => text.replace(/\*\*|__|`/g, "").replace(/\s+/
 /** The stale notice names the career files that changed (U207), so the user knows why a redraft is worth it. */
 export function staleCopy(changed: string[]): string {
   const names = [...new Set(changed.map((path) => path.split("/").pop() ?? path))];
-  if (!names.length) return "Your career files changed after this draft was written. Draft it again to use them.";
+  if (!names.length) return theirWords("Your career files changed after this draft was written. Draft it again to use them.");
   const list = names.length > 3 ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more` : names.join(", ");
   return `${list} changed after this draft was written. Draft it again to use ${names.length === 1 ? "it" : "them"}.`;
 }
@@ -150,8 +151,8 @@ const STRETCH_LEVEL = ["As evidence", "Reworded", "Framed stronger", "Not suppor
 /** How far the drafts reach past the evidence: shown beside fit, never part of it. */
 function StretchSummary({ stretch }: { stretch: NonNullable<JobFolderSummary["stretch"]> }) {
   return <details className={`stretch-summary is-${stretch.level}`}>
-    <summary title="How far the resume and letter reach past your evidence. Open for the lines.">Stretch {STRETCH_LABEL[stretch.level]}, {stretch.tailoredPercent}% of the resume tailored</summary>
-    <p className="muted">How far the resume and letter reach past your evidence. {stretch.counts.unsupported} not supported, {stretch.counts.framed} framed stronger, {stretch.counts.reworded} reworded, {stretch.counts.asEvidence} as the evidence says.</p>
+    <summary title={theirWords("How far the resume and letter reach past your evidence. Open for the lines.")}>Stretch {STRETCH_LABEL[stretch.level]}, {stretch.tailoredPercent}% of the resume tailored</summary>
+    <p className="muted">{theirWords("How far the resume and letter reach past your evidence.")} {stretch.counts.unsupported} not supported, {stretch.counts.framed} framed stronger, {stretch.counts.reworded} reworded, {stretch.counts.asEvidence} as the evidence says.</p>
     {stretch.top.length > 0 && <ul className="stretch-lines">{stretch.top.map((line) => <li key={line.text}><span className="stretch-tag">{STRETCH_LEVEL[line.level]}</span> {line.text.replace(/[*_`]/g, "")}<span className="muted"> ({line.artifact === "resume" ? "resume" : "letter"}) {line.reason}</span></li>)}</ul>}
   </details>;
 }
