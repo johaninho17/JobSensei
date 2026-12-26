@@ -228,7 +228,7 @@ describe("the window asks before the main process is told", () => {
     const state = await import("../src/renderer/ui-state");
     const { renderToStaticMarkup } = await import("react-dom/server");
     const { createElement } = await import("react");
-    renderToStaticMarkup(createElement(() => { state.useTypedDraft("jobs:add-input"); return null; }));
+    renderToStaticMarkup(createElement(() => { state.useTypedDraft("jobs:add-input", "the text in Add jobs"); return null; }));
     state.writeSession("jobs:add-input", "https://example.com/job");
     expect(await r.moveToCandidate("blair")).toBe(false);
     const staying = r.openCandidate("blair");
@@ -254,7 +254,7 @@ describe("the window asks before the main process is told", () => {
   });
 
   it("Add jobs keeps its text as a draft the switch can see", () => {
-    expect(readFileSync("src/renderer/JobQueueBox.tsx", "utf8")).toContain('useTypedDraft("jobs:add-input")');
+    expect(readFileSync("src/renderer/JobQueueBox.tsx", "utf8")).toContain('useTypedDraft("jobs:add-input", "the text in Add jobs")');
   });
 
   it("a running job is told before anything is asked", async () => {

@@ -108,18 +108,26 @@ export function useUiState<T>(key: string, initial: T | (() => T), keep: Keep<T>
   return [current.value, set];
 }
 
-const drafts = new Set<string>();
+const drafts = new Map<string, string>();
 
 /**
  * Half-typed text that outlives its page, but not a reload. Its box may be off the screen, so opening another candidate
- * looks here as well as at the editors (switch-candidate.ts, #717).
+ * looks here as well as at the editors (switch-candidate.ts, #717). `name` says what the text is in that question.
  */
-export function useTypedDraft(key: string): [string, (next: SetStateAction<string>) => void] {
-  drafts.add(key);
-  return useUiState(key, "");
+export function useTypedDraft(key: string, name: string): [string, (next: SetStateAction<string>) => void] {
+  drafts.set(key, name);
+  const [value, set] = useUiState(key, "");
+  // Kept at once: a box that has left the screen never runs its update, and saved text would be asked about again (#718).
+  const write = useCallback((next: SetStateAction<string>) => {
+    writeSession(key, typeof next === "function" ? next(readSession<string>(key) ?? "") : next);
+    set(next);
+  }, [key, set]);
+  return [value, write];
 }
-export const hasTypedDraft = () => [...drafts].some((key) => Boolean(readSession<string>(key)?.trim()));
-export const dropTypedDrafts = () => { for (const key of drafts) memory.delete(key); };
+/** The names of the boxes that hold text now, each once. */
+export const typedDraftNames = () => [...new Set([...drafts].filter(([key]) => readSession<string>(key)?.trim()).map(([, name]) => name))];
+export const hasTypedDraft = () => typedDraftNames().length > 0;
+export const dropTypedDrafts = () => { for (const key of drafts.keys()) memory.delete(key); };
 
 /** Brings a scrolling element back to where it was the last time this key was shown (top when never shown). */
 export function useScrollMemory(key: string, ref: RefObject<HTMLElement | null>): void {

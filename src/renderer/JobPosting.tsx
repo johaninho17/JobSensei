@@ -44,7 +44,7 @@ function PostingText({ path, record }: { path: string; record: PostingRecord | n
 
 /** A job the app has no posting for. */
 export function PastePosting({ jobId, onAdded }: { jobId: string; onAdded: () => void }) {
-  const [text, setText] = useTypedDraft(`job:${jobId}:posting-paste`);
+  const [text, setText] = useTypedDraft(`job:${jobId}:posting-paste`, "the pasted job posting");
   const [html, setHtml] = useState<string | undefined>(undefined);
   const [problem, setProblem] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);

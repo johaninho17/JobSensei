@@ -11,7 +11,7 @@ const DOCUMENT = { resume: "resume", letter: "letter" } as const;
 
 export function AgyLineBox({ about, onShow }: { about: LineRef; /** Brings the job's page to the front; the page then shows the line. */ onShow: (about: LineRef) => void }) {
   const { lines } = useJobLines(about.jobId);
-  const [words, setWords] = useTypedDraft(wordsKey(about));
+  const [words, setWords] = useTypedDraft(wordsKey(about), "what you typed for Agy");
   const [problem, setProblem] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);

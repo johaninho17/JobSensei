@@ -3,10 +3,13 @@ import { readFileSync } from "node:fs";
 import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readRecruiterSettings, readRoster } from "../electron/candidates";
 import { addCandidateWithIntake } from "../electron/candidate-intake";
 import { profileInstructionLines } from "../electron/evidence-snapshot";
+import { clearSession, typedDraftNames, useTypedDraft } from "../src/renderer/ui-state";
 
 const temps: string[] = [];
 async function temp(): Promise<string> {
@@ -51,5 +54,30 @@ describe("no cover letter where letters are left out", () => {
   it("What Agy sees names no letter length or style without letters", () => {
     const profile = { truth: {}, preferences: { coverLetter: { length: { min: 200, max: 280 } } } } as never;
     expect(profileInstructionLines(profile, false).join("\n")).not.toContain("Cover letters:");
+  });
+});
+
+describe("leaving a candidate names what is unsaved", () => {
+  const box = (key: string, name: string) => {
+    let set!: (next: string) => void;
+    renderToStaticMarkup(createElement(() => { [, set] = useTypedDraft(key, name); return null; }));
+    return set;
+  };
+  beforeEach(() => clearSession());
+
+  it("names the box that holds the text", () => {
+    box("jobs:add-input", "the text in Add jobs");
+    const line = box("job:a:line:3", "the new words for a line");
+    line("Led onboarding calls");
+    expect(typedDraftNames()).toEqual(["the new words for a line"]);
+    expect(readFileSync("src/renderer/switch-candidate.ts", "utf8")).not.toContain('"the text in Add jobs"');
+  });
+
+  it("forgets text cleared after its box left the screen", () => {
+    const line = box("job:a:line:3", "the new words for a line");
+    // A server render never updates again, as an unmounted card does not: saving must still clear what is kept.
+    line("Led onboarding calls");
+    line("");
+    expect(typedDraftNames()).toEqual([]);
   });
 });

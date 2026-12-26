@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { AGY_WROTE, CHOICE_WORDS, STOP_ASKING, focusAfter, lineChoices, lineLabel, sourceOf, type CardLine, type LineChoice } from "./line-card";
 import { Problem } from "./States";
-import { useTypedDraft, useUiState } from "./ui-state";
+import { useTypedDraft, useUiState, writeSession } from "./ui-state";
 import { FILES_LABEL } from "./words";
 
 export function LineCard({ line, on, changed = false, working, draftKey, onPick, onAskAgy, onChoose }: {
@@ -24,7 +24,7 @@ export function LineCard({ line, on, changed = false, working, draftKey, onPick,
 }) {
   const why = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
-  const [draft, setDraft] = useTypedDraft(draftKey);
+  const [draft, setDraft] = useTypedDraft(draftKey, "the new words for a line");
   // The words the typing started from: when the line itself changes meanwhile, the card says so and keeps the typed text.
   const [from, setFrom] = useUiState<string | null>(`${draftKey}:from`, null);
   const [text, setText] = useState(draft || line.text);
@@ -32,7 +32,7 @@ export function LineCard({ line, on, changed = false, working, draftKey, onPick,
   const [problem, setProblem] = useState<string | null>(null);
   const editing = from !== null;
   const rest = (step: Parameters<typeof focusAfter>[0]) => requestAnimationFrame(() => (focusAfter(step) === "box" ? box : why).current?.focus({ preventScroll: true }));
-  const stop = () => { setDraft(""); setFrom(null); };
+  const stop = () => { setDraft(""); writeSession(`${draftKey}:from`, null); setFrom(null); };
 
   async function choose(choice: LineChoice, wording?: string) {
     if (choice === "reword" && wording === undefined) { setText(line.text); setFrom(line.text); rest("reword"); return; }

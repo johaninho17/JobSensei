@@ -10,7 +10,7 @@ import { useTypedDraft } from "./ui-state";
 const QUEUE_LABEL: Record<JobQueue["items"][number]["status"], string> = { queued: "Waiting", running: "Running in Agy", done: "Done", needs_attention: "Needs attention" };
 
 export function JobQueueBox({ open, focus, onClose, queue, jobs, agyReady, onOpenAgy, onSave, onQueueJob, onOpenJob }: { open: boolean; focus: boolean; onClose: () => void; queue: JobQueue; jobs: JobFolderSummary[]; agyReady: boolean; onOpenAgy: () => void; onSave: (queue: JobQueue) => void; onQueueJob: QueueJob; onOpenJob: (jobId: string) => void }) {
-  const [input, setInput] = useTypedDraft("jobs:add-input");
+  const [input, setInput] = useTypedDraft("jobs:add-input", "the text in Add jobs");
   const [problem, setProblem] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const value = input.trim();

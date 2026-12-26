@@ -80,7 +80,7 @@ describe("one owner for remembered UI state", () => {
     const jobs = source("JobsHome.tsx");
     expect(jobs).toMatch(/const \[addOpen, setAddOpen\] = useUiState\("sensei-jobs-add-open", false, \{ saved: flag\(\) \}\)/);
     const box = source("JobQueueBox.tsx");
-    expect(box).toMatch(/const \[input, setInput\] = useTypedDraft\("jobs:add-input"\)/);
+    expect(box).toMatch(/const \[input, setInput\] = useTypedDraft\("jobs:add-input", /);
     expect(box).toMatch(/autoFocus=\{focus\}/);
   });
 
