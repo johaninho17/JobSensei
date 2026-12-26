@@ -35,6 +35,7 @@ import { usePostingReading } from "./PostingReading";
 import { EmptyLine, Loading, Problem } from "./States";
 import { SubTabPanel, SubTabs } from "./SubTabs";
 import { pairOf, type Picked, type Request } from "./two-texts";
+import { ToolNotes, useToolNotes } from "./ToolNotes";
 import { RequestList, TwoTexts, useOutsideChanges } from "./TwoTexts";
 import { readSession, useUiState, writeSession } from "./ui-state";
 import { leaveEdits, whenSaved } from "./unsaved";
@@ -92,6 +93,8 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
   const postingFile = files.find((file) => /^original_jd\./i.test(file.name))?.relativePath ?? null;
   const postingPath = postingFile ?? (postingVersion ? `jobs/${job.id}/original_jd.md` : null);
   const posting = usePostingReading(postingPath, postingVersion);
+  // Before a draft only: the draft itself says what each request goes with.
+  const tools = useToolNotes(FEATURES.profileQuestions && !drafted && postingPath && !isArchived(job) ? job.id : null, posting);
 
   // ---- The two texts
   const { lines, problem: unreadable, put } = useJobLines(drafted ? job.id : null, status);
@@ -380,8 +383,8 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
   const list = <>
     {!postingPath ? <PastePosting jobId={job.id} onAdded={() => { setPostingVersion((now) => now + 1); }} />
       : requests.length ? <>
-          {!drafted && <p className="muted">{theirWords("Nothing here is compared with your files yet. That happens when the draft is written.")}</p>}
-          <RequestList requests={requests} picked={picked} lineWords={lineWordsOf(shownDocument)} onPick={pickRequest} />
+          {!drafted && !tools.notes.length && <p className="muted">{theirWords("Nothing here is compared with your files yet. That happens when the draft is written.")}</p>}
+          <RequestList requests={requests} picked={picked} lineWords={lineWordsOf(shownDocument)} onPick={pickRequest} under={(id) => { const notes = tools.notes.filter((note) => note.requestId === id); return notes.length ? <ToolNotes jobId={job.id} notes={notes} onAnswered={tools.reload} /> : null; }} />
         </>
       : posting === undefined ? <Loading>Reading the posting…</Loading> : <EmptyLine>This posting lists no requirements.</EmptyLine>}
     {postingPath && <FullPosting jobId={job.id} path={postingPath} record={posting} folded={requests.length > 0} onChanged={() => setPostingVersion((now) => now + 1)} />}

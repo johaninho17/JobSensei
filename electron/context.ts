@@ -111,6 +111,16 @@ export async function buildContextManifest(workspacePath: string, selection: Con
   return manifest;
 }
 
+/** Every file the person gave the app, chosen for drafts or not (#733); the rules for drafts and README files are none. */
+export async function personFiles(workspacePath: string): Promise<{ base: string | null; paths: string[] }> {
+  const profile = await readCandidateProfile(workspacePath);
+  const resumes = await listResumePaths(workspacePath, profile?.sources.baseResumePath ?? (await readActiveContextManifest(workspacePath))?.baseResumePath ?? null, profile?.sources.secondaryResumePaths ?? []);
+  const files: ContextManifest["sourceFiles"] = [];
+  const linkedin = profile?.sources.linkedinProfilePath;
+  for (const path of [...resumes.baseResumePath ? [resumes.baseResumePath] : [], ...resumes.secondaryResumePaths, ...linkedin ? [linkedin] : [], ...CONTEXT_ROOTS]) await collectRelativePath(workspacePath, path, files);
+  return { base: resumes.baseResumePath, paths: [...new Set(files.map((file) => file.path))].filter((path) => !POLICY_PATHS.includes(path) && !/(?:^|\/)README\.md$/i.test(path)) };
+}
+
 export function contextManifestPath(workspacePath: string): string {
   return assertInsideWorkspace(workspacePath, join(workspacePath, MANIFEST_PATH));
 }

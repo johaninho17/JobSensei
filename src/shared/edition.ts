@@ -117,6 +117,7 @@ export const FEATURE_MODULES: Record<string, keyof Features> = {
   "profile-questions-ipc": "profileQuestions",
   "profile-questions": "profileQuestions",
   "answer-filing": "profileQuestions",
+  "tool-answers": "profileQuestions",
   "data-analysis-ipc": "dataAnalysis",
   "data-analysis": "dataAnalysis",
   "mock-interview-ipc": "mockInterview",

@@ -2,7 +2,7 @@
 // top, and what comes after the row a person is on. Pure, so tests/jobs-list.test.ts checks it without a window.
 // JobsHome.tsx draws it; the statuses themselves are src/shared/tracker.ts.
 import { localDay, parseDay } from "../shared/dates";
-import { capabilitiesIn } from "../shared/capabilities";
+import { surelyNamed } from "../shared/tool-names";
 import type { InboxItem } from "../shared/job-search";
 import { dayWords, roundAction, roundDay, stepWhen, type InterviewStep } from "../shared/interview-progress";
 import { normalPayText } from "../shared/pay";
@@ -54,13 +54,6 @@ const clean = (text: string) => text.trim().replace(/^[-•*]\s*/, "").replace(/
 const NO_CLEARANCE = /\b(?:no|not|without|isn't|aren't)\b[^.]*\bclearance\b|\bclearance\b[^.]*\b(?:not (?:be )?(?:required|needed|necessary)|optional|preferred|a plus)\b/i;
 /** The posting's own line, when it asks for a clearance or citizenship. */
 const mustHold = (line: string | null | undefined) => line && (/\bclearance\b/i.test(line) && !NO_CLEARANCE.test(line) || /\bmust be (?:a |an )?(?:u\.?s\.?|united states|\w+) citizens?\b/i.test(line)) ? clean(line) : null;
-/** Kinds of work whose names are tools or skills. A capitalized word outside them may be a place or the start of a sentence. */
-const TOOL_KINDS = new Set(["integrations-apis", "automation-scripting", "data-analysis", "dashboards-bi", "data-engineering", "ai-llm", "ai-agents", "prompt-rag", "software-engineering", "backend-services", "frontend-web", "cloud-devops", "databases", "version-control", "testing-qa", "design-ux"]);
-const PLAIN_WORD = /^(?:agents?|apis?|analy\w*|automat\w*|benchmarks?|cloud|coding|containers?|databases?|debug\w*|infrastructure|ingestion|integrations?|metrics|programming|prompts?|prototyp\w*|quer(?:y|ies)|reporting|repositor\w*|rest|retrieval|schemas?|scripts?|scripting|servers?|services?|tests?|testing|usability|visual\w*|warehous\w*)$/i;
-/** Tools and skills by name that those kinds of work don't list, in any field. */
-const TOOL_NAMES = new Set("Angular Ansible AutoCAD CAD CRM Databricks Datadog Elasticsearch ERP Figma GAAP GCP Grafana HubSpot Illustrator InDesign Jenkins Jira Linux Marketo MATLAB NetSuite Oracle Photoshop Quickbooks Rails Redshift Revit Rust Salesforce SAP Scala SEO ServiceNow Snowflake SolidWorks Splunk SSIS Stata Terraform Unix VBA Vue Windows Workday Zendesk".split(" "));
-/** Whether a name the posting reader marked is surely a tool or skill; the reader also marks other capitalized words. */
-const surelyNamed = (name: string) => /^[A-Za-z][A-Za-z.+#]*$/.test(name) && name !== "PhD" && (TOOL_NAMES.has(name) || /[a-z][A-Z]/.test(name) || (name === "REST" || !PLAIN_WORD.test(name)) && capabilitiesIn(name).some((kind) => TOOL_KINDS.has(kind)));
 const namedTools = (tools: string[]) => list(tools.filter(surelyNamed).slice(0, 2)) || null;
 
 type PostingFacts = Pick<JobFolderSummary, "role" | "location" | "health">;
