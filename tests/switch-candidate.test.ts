@@ -193,6 +193,36 @@ describe("the window asks before the main process is told", () => {
     expect(r.document.body.inert).toBe(false);
   });
 
+  it("a request typed in Agy's Console is asked about while Agy works on it, and not when that can't be known", async () => {
+    const r = await renderer();
+    const { consoleInput, watchConsole } = await import("../src/renderer/agy-chat");
+    const at = (now: number, lastOutputAt: number, screen: "ready" | "blocked" | "unknown" = "ready", agy = true) => watchConsole({ running: true, agy, startedAt: 0, lastOutputAt, recentOutput: "", screen }, now);
+    const type = (text: string, now: number) => { for (const key of text) consoleInput(key, now); consoleInput("\r", now); };
+    at(10_000, 0);
+    type("draft a letter", 10_000);
+    at(20_000, 19_900);
+    const staying = r.openCandidate("blair");
+    await vi.waitFor(() => expect(r.queue.size()).toBe(1));
+    expect(r.queue.first()?.title).toBe("Stop Agy's answer?");
+    r.queue.answer(false);
+    expect(await staying).toBe(false);
+    // Agy finished: nothing to stop, and later output is not that request.
+    at(60_000, 30_000);
+    at(61_000, 60_900);
+    expect(r.chat.consoleSentAt).toBeNull();
+    // Not asked: keys that send nothing (Enter alone, arrows), a plain shell, and a screen that says nothing.
+    consoleInput("\r", 70_000);
+    consoleInput("\x1b[A", 70_000);
+    consoleInput("\r", 70_000);
+    expect(r.chat.consoleSentAt).toBeNull();
+    at(80_000, 0, "ready", false);
+    type("ls", 80_000);
+    at(90_000, 0, "unknown");
+    type("x", 90_000);
+    expect(r.chat.consoleSentAt).toBeNull();
+    expect(await r.openCandidate("blair")).toBe(true);
+  });
+
   it("text left in Add jobs is asked about from any page, and only while it is there (#717)", async () => {
     const r = await renderer();
     const state = await import("../src/renderer/ui-state");

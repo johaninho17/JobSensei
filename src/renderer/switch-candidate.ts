@@ -27,7 +27,7 @@ export async function changeCandidate(act: () => Promise<unknown>, options: { as
     if (hasUnsavedEdits() || hasTypedDraft()) {
       if (!ask || !(await (hasUnsavedEdits() ? confirmDiscard() : confirmDiscard("the text in Add jobs")))) return stay();
     }
-    if (leaves && agyChat.answering) {
+    if (leaves && (agyChat.answering || agyChat.consoleSentAt !== null)) {
       if (!ask || !(await askConfirm({ title: "Stop Agy's answer?", body: "Agy is still working on what you sent in its panel. Leaving this candidate stops it.", confirmLabel: "Stop and leave", risk: "loses" }))) return stay();
     }
     // Nothing can be typed or clicked while the folder changes: it would belong to nobody.

@@ -13,7 +13,7 @@ import { FitAddon } from "@xterm/addon-fit";
 import { type RunStatus } from "../shared/schemas";
 import { type JobAction } from "./job-actions";
 import "@xterm/xterm/css/xterm.css";
-import { agyChat } from "./agy-chat";
+import { agyChat, consoleInput, watchConsole } from "./agy-chat";
 import { waitForAgyReady } from "./agy-ready";
 import { modelName, taskForAction } from "../shared/agy-models";
 import { type PromptRequest, type QueueJob, formatRelativeDate, messageOf } from "./app-shared";
@@ -191,6 +191,13 @@ export function TerminalPanel({ jobOnScreen, latestRun, cwd, historyKey, selecte
         else if (run === "unknown" && now - Math.max(lastOutputAtRef.current, activeStartedAtRef.current) > 2500) finishChatRunRef.current("success");
       }).catch(() => undefined);
     }, 1500);
+    return () => window.clearInterval(timer);
+  }, []);
+  // A request typed in the Console is asked about like one from the chat, until Agy is idle again.
+  useEffect(() => {
+    const check = () => void window.sensei.terminal.status().then((state) => watchConsole(state, Date.now())).catch(() => undefined);
+    check();
+    const timer = window.setInterval(check, 1500);
     return () => window.clearInterval(timer);
   }, []);
   // A job the queue sends to Agy shows in the chat like one the user sent (the queue has already written it).
@@ -490,7 +497,7 @@ export function TerminalPanel({ jobOnScreen, latestRun, cwd, historyKey, selecte
     const resizeObserver = new ResizeObserver(resize);
     resizeObserver.observe(hostRef.current);
     window.addEventListener("resize", resize);
-    terminal.onData((data) => void window.sensei.terminal.write(data));
+    terminal.onData((data) => { consoleInput(data, Date.now()); void window.sensei.terminal.write(data); });
     terminalReadyRef.current = false;
     setTerminalReady(false);
     void window.sensei.terminal.start({}).then(({ cwd: startedCwd, agyStarted }) => {
