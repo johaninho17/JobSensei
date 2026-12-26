@@ -261,6 +261,36 @@ describe("asking Agy to change one line", () => {
     expect(await line(LINE)).toMatchObject({ check: null, beforeAgy: null });
   });
 
+  it("names an ordinary-looking name Agy added: a tool, a company, a name of two words", async () => {
+    const { text } = await line(LINE);
+    for (const [added, says] of [
+      ["for 9,000 stores with Salesforce", "You didn't ask for 9,000 and Salesforce, and your files don't show them."],
+      ["with Oracle and Excel", "You didn't ask for Oracle and Excel, and your files don't show them."],
+      ["at Northwind", "You didn't ask for Northwind, and your files don't show it."],
+      ["for Acme Logistics", "You didn't ask for Acme Logistics, and your files don't show it."],
+    ] as const) {
+      const agy = writer(answer(`${text.replace(/\.$/, "")} ${added}.`));
+      await agy.ask(root, JOB, "resume", text, "Add detail"); await agy.idle();
+      expect((await line(LINE)).check).toBe(says);
+      await choose(LINE, "undoAgy");
+    }
+  });
+
+  it("stays quiet about names that were there, were asked for in any case, or stand in the files", async () => {
+    const { text } = await line(LINE);
+    for (const [words, asked] of [
+      ["Queried PostgreSQL during Partner Incidents.", "Shorter"],
+      ["Ran PostgreSQL diagnostic queries with Salesforce.", "say I used salesforce"],
+      ["Ran PostgreSQL diagnostic queries at Meridian Cloud Systems. Shared Datadog reports.", "Say where"],
+    ] as const) {
+      const agy = writer(answer(words));
+      await agy.ask(root, JOB, "resume", text, asked); await agy.idle();
+      const now = linesOf((await jobLinesFor(root, JOB)).resume).find((candidate) => candidate.beforeAgy)!;
+      expect(now).toMatchObject({ text: words, check: null });
+      await chooseLine(root, JOB, { document: "resume", id: now.id, line: now.text, choice: "undoAgy" });
+    }
+  });
+
   it("does not question what the person asked for themselves", async () => {
     const agy = writer(answer("Ran PostgreSQL diagnostic queries, cutting 61% of incidents."));
     await agy.ask(root, JOB, "resume", (await line(LINE)).text, "Say it cut 61% of incidents");

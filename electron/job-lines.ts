@@ -10,6 +10,7 @@ import { documentNotes, lineText, type NoteDocument } from "../src/shared/line-n
 import { compareResume, type BulletChange } from "../src/shared/resume-changes";
 import { FRAMING_CHOICES_FILE, framingChoicesSchema } from "../src/shared/schemas";
 import { baseLineShowing, unseenIn } from "./application-artifacts";
+import { addedNames, filesText } from "./asked-names";
 import { loadApplication, validateJobApplication, type LoadedApplication } from "./application-validation";
 import { readBaseCoverLetter } from "./base-cover-letter";
 import { isBaseResumeRow } from "./candidate-evidence";
@@ -84,9 +85,14 @@ async function readDocuments(workspacePath: string, loaded: LoadedApplication): 
 const isKept = (loaded: LoadedApplication, text: string) => loaded.keptLines.has(lineKey(text));
 
 /** What the person did not ask for and nothing of theirs shows; null when the app can't tell. */
-export function unprovenAfterAsk(loaded: LoadedApplication, text: string, before: string, words: string): string | null {
+export function unprovenAfterAsk(loaded: LoadedApplication, document: NoteDocument, text: string, before: string, words: string): string | null {
   if (!loaded.snapshot) return null;
-  const names = unseenIn(text, [before, words], loaded.snapshot, loaded.evidence?.keywords ?? []);
+  const files = filesText(loaded.snapshot);
+  // A letter may name the job and the company it is written for.
+  if (document === "letter") files.push(...(loaded.jobDescriptionText ?? "").split("\n").filter((row) => /^# |^\W*(?:company|role|title)\b\W*:/i.test(row)).slice(0, 4));
+  const added = addedNames(text, [before, words], files);
+  const other = unseenIn(text, [before, words], loaded.snapshot, loaded.evidence?.keywords ?? []).filter((name) => /^[^\p{L}]*\d/u.test(name));
+  const names = [...other, ...added];
   return names.length ? unseenWords(names, true) : null;
 }
 
@@ -337,7 +343,7 @@ export async function writeAgyLine(workspacePath: string, jobId: string, askId: 
     const raw = withMarks(place.raw, words);
     await writeLineLocked(workspacePath, jobId, loaded, ask.document, read, place, raw);
     const text = plainLine(raw);
-    const check = unprovenAfterAsk(loaded, text, plainLine(before), `${earlier?.words ?? ""} ${ask.words}`);
+    const check = unprovenAfterAsk(loaded, ask.document, text, plainLine(before), `${earlier?.words ?? ""} ${ask.words}`);
     await changeStateLocked(workspacePath, jobId, (state) => {
       state.agy = state.agy.filter((candidate) => candidate.id !== earlier?.id).map((candidate) => candidate.id === askId ? { ...candidate, state: "changed" as const, line: text, before, check, reason: null } : candidate);
     });
