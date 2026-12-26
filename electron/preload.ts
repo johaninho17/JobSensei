@@ -27,6 +27,7 @@ const api: SenseiApi = {
   content: {
     recordings: () => ipcRenderer.invoke("content:recordings"),
     skip: (paths) => ipcRenderer.invoke("content:skip", paths),
+    linkRecording: (path, jobId) => ipcRenderer.invoke("content:link-recording", path, jobId),
     markSeen: () => ipcRenderer.invoke("content:mark-seen"),
     waiting: () => ipcRenderer.invoke("content:waiting"),
     debriefReviews: () => ipcRenderer.invoke("content:debrief-reviews"),

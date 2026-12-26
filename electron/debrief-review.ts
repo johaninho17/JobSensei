@@ -14,11 +14,12 @@ import { checkEvidence, checkStories, mockScore } from "../src/shared/mock-revie
 import { practiceCountsAsEvidence } from "../src/shared/practice-evidence";
 import { parseStoryBank, type Story } from "../src/shared/story-bank";
 import { RECORDING_TEXT, isPracticeRecording, isRecordingPath, stageOf, recordingLabel } from "../src/shared/recordings";
+import { localDay } from "../src/shared/dates";
 import { parseAgyJson } from "../src/shared/agy-json";
 import { recordFiles } from "./answer-filing";
 import { readCandidateProfile } from "./candidate-profile";
-import { matchJob } from "./content-refresh";
-import { applyTranscript, interviewFacts, recordingDate, undoTranscript } from "./get-better";
+import { recordingJob } from "./content-refresh";
+import { applyTranscript, factsOfRecording, interviewFacts, undoTranscript } from "./get-better";
 import { getBetter } from "./get-better-read";
 import { interviewContextData, normalizeInterviewStage } from "./interviews/interview-context";
 import { readJson, readTextFile, writeJsonAtomic } from "./persistence";
@@ -63,7 +64,7 @@ const knownStage = (stage: string | null | undefined) => { try { return normaliz
 export async function reviewDebrief(workspace: string, path: string, jobs: Record<string, string>, runner: AgyRunner, now = new Date(), holdCheckMs?: number): Promise<DebriefReview> {
   const data = await readFile(workspaceFile(workspace, safePath(path)));
   const text = data.toString("utf8");
-  const jobId = matchJob(path, Object.keys(jobs));
+  const jobId = await recordingJob(workspace, path, Object.keys(jobs));
   const stage = stageOf(path.split("/").pop() ?? "");
   const { context } = jobId ? await interviewContextData(workspace, jobId, knownStage(stage)).catch(() => ({ context: null })) : { context: null };
   const jobTitle = context?.job.title ?? (jobId ? jobs[jobId] ?? null : null);
@@ -103,8 +104,9 @@ export async function saveAndFile(workspace: string, input: { path: string; data
   // A debrief has no reliable speaker split, so a quote must at least be in the file, word for word (T1 checks still apply).
   const facts = checkEvidence(reply.evidenceProposals, { candidateText: text, recordRows: records, declined: new Set() });
   const storyCheck = checkStories(reply.storyProposals, { candidateText: text, stories: input.stories, declined: new Set() });
-  const date = await recordingDate(workspace, path, now.toISOString());
-  const label = recordingLabel(path, input.company);
+  const said = await factsOfRecording(workspace, path);
+  const date = said?.date ?? localDay(now);
+  const label = recordingLabel(path, input.company, null, said?.title ?? null);
   const applied = await applyTranscript(workspace, {
     text, source: { path, label, date, what: "Interview debrief" }, coaching: reply.coaching, shown: input.shown ?? (await getBetter(workspace, now)).items.map((item) => item.id), questions: reply.questions,
     facts: facts.kept, dropFacts: reply.dropFacts, stories: storyCheck.kept, storyUpdates: storyCheck.updates,

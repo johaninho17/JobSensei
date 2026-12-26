@@ -5,12 +5,14 @@ import type { RecordingKind } from "../src/shared/recordings";
 import { dialog, ipcMain } from "electron";
 import { watch, type FSWatcher } from "node:fs";
 import { assertInsideWorkspace, workspaceFile } from "./workspace";
-import { markRecordingsSeen, scanRecordings, skipRecordings } from "./content-refresh";
+import { linkRecordings, markRecordingsSeen, scanRecordings, skipRecordings } from "./content-refresh";
 import type { FeatureContext } from "./feature-context";
 import { DEBRIEF_REVIEW_JSON_SCHEMA, reviewableDebrief, type DebriefReview } from "../src/shared/debrief-review";
 import { SHORT_RECORDING_WORDS, recordingLabel } from "../src/shared/recordings";
 import { listJobFolders } from "./job-folders";
 import { readDebriefReview, reviewIsCurrent, undoRecording } from "./debrief-review";
+import { readCandidateProfile } from "./candidate-profile";
+import { effectiveStatus } from "../src/shared/tracker";
 import { headlessAgy } from "./question-agent";
 import { draftRunning } from "./run-status";
 import { createRecordingReader } from "./review-queue";
@@ -63,22 +65,30 @@ export function registerContentIpc(ctx: FeatureContext): void {
       watched = { workspace, watcher };
     } catch { /* no debrief folder yet: the next sweep tries again */ }
   };
+  /** The recordings with a job to suggest for each unlinked one, and the candidate left out of who was in it (#730). */
+  const scan = async (workspace: string) => {
+    const jobs = await listJobFolders(workspace).catch(() => []);
+    const self = (await readCandidateProfile(workspace).catch(() => null))?.identity.fullName ?? null;
+    const recordings = await scanRecordings(workspace, jobs.map((job) => ({ id: job.id, company: job.company, title: job.title, interviewing: effectiveStatus(job) === "interviewing", dates: (job.tracker?.interviews ?? []).flatMap((event) => event.date ?? []) })), self);
+    return { jobs, recordings };
+  };
   setTimeout(() => void sweep().catch((error) => console.error("Recording sweep failed:", error)), 15_000);
   ipcMain.handle("content:recordings", async () => {
     const workspace = ctx.requireWorkspace();
-    const recordings = await scanRecordings(workspace, Object.keys(await ctx.jobNames()));
+    const { recordings } = await scan(workspace);
     void sweep().catch(() => undefined);
     return { recordings };
   });
   // Each reviewable debrief with its review, or whether one is queued, running, failed, or not asked for yet.
   ipcMain.handle("content:debrief-reviews", async () => {
     const workspace = ctx.requireWorkspace();
-    const companies = new Map((await listJobFolders(workspace).catch(() => [])).map((job) => [job.id, job.company]));
-    const out: Record<string, { label: string; review: DebriefReview | null; state: "done" | "queued" | "reviewing" | "failed" | "none"; message: string | null }> = {};
-    for (const recording of await scanRecordings(workspace, Object.keys(await ctx.jobNames()))) {
+    const { jobs, recordings } = await scan(workspace);
+    const companies = new Map(jobs.map((job) => [job.id, job.company]));
+    const out: Record<string, { label: string; date: string; review: DebriefReview | null; state: "done" | "queued" | "reviewing" | "failed" | "none"; message: string | null }> = {};
+    for (const recording of recordings) {
       if (!reviewableDebrief(recording, SHORT_RECORDING_WORDS)) continue;
       const current = await reviewIsCurrent(workspace, recording.path);
-      out[recording.path] = { label: recordingLabel(recording.path, companies.get(recording.jobId ?? "") ?? null, recording.jobId), review: current ? await readDebriefReview(workspace, recording.path) : null, state: queue.state(recording.path) ?? (current ? "done" : "none"), message: queue.failedMessage(recording.path) };
+      out[recording.path] = { label: recordingLabel(recording.path, companies.get(recording.jobId ?? "") ?? null, recording.jobId, recording.title), date: recording.date, review: current ? await readDebriefReview(workspace, recording.path) : null, state: queue.state(recording.path) ?? (current ? "done" : "none"), message: queue.failedMessage(recording.path) };
     }
     return out;
   });
@@ -116,5 +126,13 @@ export function registerContentIpc(ctx: FeatureContext): void {
     return afterImport(await importRecordings(ctx.requireWorkspace(), paths as string[], kindOf(kind), jobOf(jobId)));
   });
   ipcMain.handle("content:import-recording-text", async (_event, text: unknown, kind: unknown, jobId: unknown, stage: unknown) => afterImport(await importRecordingText(ctx.requireWorkspace(), typeof text === "string" ? text : "", kindOf(kind), jobOf(jobId), new Date(), typeof stage === "string" ? stage.slice(0, 40) : null)));
+  // The user's yes to a suggested job, or another choice (#730); null is "none". The file keeps its name.
+  ipcMain.handle("content:link-recording", async (_event, path: unknown, jobId: unknown) => {
+    const workspace = ctx.requireWorkspace();
+    const job = jobOf(jobId);
+    if (typeof path !== "string" || (jobId !== null && !(job && (await listJobFolders(workspace)).some((entry) => entry.id === job)))) throw new Error("That job isn't there any more.");
+    await linkRecordings(workspace, [path], job, job === null);
+    changed();
+  });
   ipcMain.handle("content:skip", async (_event, paths: unknown) => skipRecordings(ctx.requireWorkspace(), Array.isArray(paths) ? paths.filter((path): path is string => typeof path === "string") : []));
 }

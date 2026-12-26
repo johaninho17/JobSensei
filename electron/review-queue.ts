@@ -2,6 +2,7 @@
 // claimed before the first await, so sweeps that arrive together (start, page load, folder watch) never review the
 // same recording twice or two at once; a second run would overwrite the record of what the first one filed.
 import { scanRecordings } from "./content-refresh";
+import { correctRecordingDates } from "./recording-dates";
 import { notYetReviewed, reviewDebrief } from "./debrief-review";
 import type { AgyRunner } from "./question-agent";
 import { SHORT_RECORDING_WORDS } from "../src/shared/recordings";
@@ -76,9 +77,17 @@ export function createRecordingReader(options: {
       await reviewDebrief(workspace, path, await options.jobNames(), await options.runner(workspace), new Date(), options.waitMs);
     },
   });
+  // Older dates are put right once per start, before anything new is filed (#730), and never during a draft.
+  const datesRight = new Set<string>();
+  const correctDates = async (workspace: string): Promise<void> => {
+    if (datesRight.has(workspace) || await options.draftRunning(workspace)) return;
+    datesRight.add(workspace);
+    try { if ((await correctRecordingDates(workspace)).changed.length) options.changed?.(); } catch (error) { console.error("Correcting recording dates failed:", error); }
+  };
   const sweep = async (): Promise<string | null> => {
     const workspace = options.workspace();
     if (!workspace) return null;
+    await correctDates(workspace);
     const recordings = await scanRecordings(workspace, Object.keys(await options.jobNames()));
     for (const path of await notYetReviewed(workspace, recordings, SHORT_RECORDING_WORDS)) if (queue.state(path) !== "failed") queue.enqueue(path);
     return workspace;
