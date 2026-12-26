@@ -2,9 +2,9 @@
 
 **JobSensei is a free desktop app for people applying for jobs.** You give it your resume and notes about your work. For each job you add, it shows how well you fit, and drafts a tailored resume, a cover letter, and interview preparation for you to check and edit. Your files stay in a folder on your own computer.
 
-![A job in JobSensei: how well the candidate fits, what is still to learn, and the facts from the posting](docs/images/job-overview.png)
+![A job in JobSensei: what the posting asks for on the left, the tailored resume on the right](docs/images/job-overview.png)
 
-![The tailored resume compared with the original, line by line: what was reworded, added, and removed](docs/images/resume-changes.png)
+![One resume line opened: the requests it answers are marked on the left, and changed and new lines are labelled](docs/images/resume-changes.png)
 
 *The person, the employers, and the job in these pictures are made up.*
 
