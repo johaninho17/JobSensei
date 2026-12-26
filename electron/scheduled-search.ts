@@ -9,7 +9,7 @@ import { FILING_SCHEMA, fileAnswers, readAnswerInbox } from "./answer-filing";
 import { readCandidateProfile } from "./candidate-profile";
 import { listJobsAndDeleted } from "./application-history";
 import { RATING_SCHEMA, SEARCH_SCHEMA, SEARCH_TIMEOUT_SECONDS, jobsForSearch, readSearchSettings, readSearchState, releaseSearchLock, runSearch, saveSearchState, searchLearning, takeSearchLock } from "./job-search";
-import { headlessAgy } from "./question-agent";
+import { headlessAgy } from "./headless-agy";
 import { resolveAgyExecutable } from "./terminal";
 
 export type ScheduledOutcome = { ran: false; reason: string } | { ran: true; run: SearchRun; picks: number; repeatedFailure: boolean };

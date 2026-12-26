@@ -17,7 +17,7 @@ import { loadCanonicalResumeBaseline } from "./canonical-resume";
 import { loadVocabulary } from "./job-search";
 import { readJson, writeJsonAtomic } from "./persistence";
 import { addQuestion } from "./profile-questions";
-import type { AgyRunner } from "./question-agent";
+import type { AgyRunner } from "./headless-agy";
 import { workspaceFile } from "./workspace";
 
 const RECORDS_DIR = "context/structured";

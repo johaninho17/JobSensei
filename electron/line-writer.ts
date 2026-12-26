@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { changeDocumentState } from "./document-state";
 import { lineForAgy, writeAgyLine } from "./job-lines";
-import type { AgyRunner } from "./question-agent";
+import type { AgyRunner } from "./headless-agy";
 import { lineKey } from "./stretch-score";
 import type { NoteDocument } from "../src/shared/line-notes";
 import { plainLine } from "../src/shared/job-lines";

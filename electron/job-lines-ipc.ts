@@ -5,7 +5,7 @@ import type { FeatureContext } from "./feature-context";
 import { addPostingToJob } from "./jd-fetch";
 import { chooseLine, jobLinesFor, keepPart, linesOpened } from "./job-lines";
 import { LINE_SCHEMA, LineWriter } from "./line-writer";
-import { headlessAgy } from "./question-agent";
+import { headlessAgy } from "./headless-agy";
 import { invalidateSearchIndex } from "./search";
 import { resolveAgyExecutable } from "./terminal";
 

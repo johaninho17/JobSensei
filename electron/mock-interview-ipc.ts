@@ -9,7 +9,7 @@ import { GENERAL_JOB_ID, MOCK_API_VERSION, MOCK_MODEL, buildSystemInstruction, m
 import { buildMockBrief, deleteMock, listMocks, mockPrep, mockRounds, saveMock } from "./mock-interview";
 import { decideEvidence, undoMock, MOCK_REVIEW_JSON_SCHEMA, readReview, reviewMock, unreviewedMocks } from "./mock-review";
 import { buildGeneralMockBrief, generalMockRoles, generalMockRounds } from "./general-mock";
-import { headlessAgy } from "./question-agent";
+import { headlessAgy } from "./headless-agy";
 import { resolveAgyExecutable } from "./terminal";
 
 import { hasStoredGeminiKey, readGeminiKey, removeGeminiKey, saveGeminiKey } from "./gemini-key";

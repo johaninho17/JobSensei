@@ -3,7 +3,7 @@
 // same recording twice or two at once; a second run would overwrite the record of what the first one filed.
 import { scanRecordings } from "./content-refresh";
 import { notYetReviewed, reviewDebrief } from "./debrief-review";
-import type { AgyRunner } from "./question-agent";
+import type { AgyRunner } from "./headless-agy";
 import { SHORT_RECORDING_WORDS } from "../src/shared/recordings";
 
 export interface ReviewQueue {

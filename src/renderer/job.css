@@ -42,10 +42,10 @@
 /* Looking things up: checks and fit, files, details. */
 .job-look-up { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-4); }
 .job-look-up h2 { margin: 0; font-size: var(--fs-18); }
-.job-checks { display: grid; gap: var(--space-5); max-width: 860px; }
+.job-checks { display: grid; gap: var(--space-5); max-width: var(--form-max); }
 .job-checks-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .job-checks-head p { margin: 0; }
-.job-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--space-5) var(--space-7); max-width: 980px; }
+.job-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--space-5) var(--space-7); max-width: var(--form-max); }
 .job-details > section { display: grid; align-content: start; gap: var(--space-4); }
 .job-details h2 { margin: 0; font-size: var(--fs-15); }
 

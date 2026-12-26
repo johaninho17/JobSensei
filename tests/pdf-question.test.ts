@@ -9,10 +9,13 @@ const RESUME = "jobs/northwind/Alex_Northwind_Resume.md";
 const LETTER = "jobs/northwind/cover_letter.md";
 const finding = (document: "resume" | "letter", details = "phone") => ({ code: "OLD_CONTACT_DETAILS", artifact: (document === "resume" ? RESUME : LETTER).split("/")[2], message: `The ${document} still shows the old ${details}.` });
 
-function sensei(findings: unknown[], lines: unknown[] = []) {
+type Doc = { flagged?: number; notes?: Array<{ contact: boolean }> };
+const doc = ({ flagged = 0, notes = [] }: Doc) => ({ path: "", notes, leftOut: [], blocks: Array.from({ length: flagged + 1 }, (_, at) => ({ kind: "line", line: { id: String(at), text: `Line ${at}`, kind: "changed", before: null, opened: true, beforeAgy: null, check: at < flagged ? { note: "Stronger than your files show." } : null } })) });
+
+function sensei(findings: unknown[], lines: { resume?: Doc; letter?: Doc; asks?: unknown[] } | null = {}) {
   const made: string[] = [];
   vi.stubGlobal("window", { addEventListener: () => undefined, removeEventListener: () => undefined, dispatchEvent: () => true, sensei: {
-    jobs: { oldContactDetails: async () => findings, framingLines: async () => lines },
+    jobs: { oldContactDetails: async () => findings, lines: async () => { if (!lines) throw new Error("unreadable"); return { resume: doc(lines.resume ?? {}), letter: doc(lines.letter ?? {}), asks: lines.asks ?? [], requests: [], sent: false }; } },
     files: { pdfFreshness: async () => [], exportMarkdownPdf: async (source: string) => { made.push(source); return { relativePath: "jobs/northwind/pdfs/Alex_Resume.pdf" }; } },
   } });
   vi.stubGlobal("CustomEvent", class { constructor(public type: string, public init?: unknown) {} });
@@ -70,7 +73,7 @@ it("one document's PDF and the chip's Update make nothing until the answer is ye
 });
 
 // The buttons themselves: Make PDFs (with or without "and mark applied") and the job's menu, one document's PDF and the
-// chip, Approve & Export, and the Recruiter Edition's Mark applied.
+// chip, and the Recruiter Edition's Mark applied.
 it("no button makes a job's PDF without coming through the question", () => {
   const ways = readdirSync("src/renderer").filter((name) => /\.tsx?$/.test(name)).flatMap((name) => {
     const text = readFileSync(`src/renderer/${name}`, "utf8");
@@ -79,20 +82,36 @@ it("no button makes a job's PDF without coming through the question", () => {
       return { name, asks: before.slice(before.lastIndexOf("function ")).includes("await mayMakePdfs(") };
     });
   });
-  expect(ways.map((way) => way.name).sort()).toEqual(["Documents.tsx", "Documents.tsx", "JobWorkspace.tsx", "JobWorkspace.tsx", "Review.tsx"]);
+  expect(ways.map((way) => way.name).sort()).toEqual(["Documents.tsx", "Documents.tsx", "JobWorkspace.tsx", "JobWorkspace.tsx"]);
   expect(ways.filter((way) => !way.asks)).toEqual([]);
 });
 
 it("a line the user hasn't checked is asked about first, and Enter never says yes (U229)", async () => {
-  const line = (over: object = {}) => ({ text: "Cut updates by 35%.", artifact: "resume", level: 2, reason: "", revertTo: null, kept: false, ...over });
-  sensei([], [line(), line({ kept: true }), line({ artifact: "cover-letter" })]);
+  sensei([], { resume: { flagged: 1 }, letter: { flagged: 1 } });
   void mayMakePdfs([RESUME, LETTER], () => undefined);
   const question = await asked();
   expect(question.title).toBe("2 lines in the resume and letter still need your check.");
   expect(firstAnswer(question)).toBe("instead");
   confirmQueue.answer(false);
-  sensei([], [line({ artifact: "cover-letter" })]);
+  sensei([], { letter: { flagged: 1 } });
   expect(await mayMakePdfs([RESUME])).toBe(true);
   void mayMakePdfs([LETTER]);
   expect(firstAnswer(await asked())).toBe("cancel");
+});
+
+it("an old phone is not counted a second time as a part to check", async () => {
+  sensei([finding("resume")], { resume: { notes: [{ contact: true }] } });
+  void mayMakePdfs([RESUME]);
+  expect((await asked()).title).toBe("The resume still shows your old phone.");
+});
+
+it("a line Agy is still changing holds the PDFs and marking the job applied", async () => {
+  sensei([], { asks: [{ id: "a", document: "letter", state: "working" }] });
+  void mayMakePdfs([RESUME, LETTER], undefined, "applied");
+  expect(await asked()).toMatchObject({ title: "Agy is still changing a line in the letter.", confirmLabel: "Mark as applied anyway", risk: "old" });
+});
+
+it("a job that can't be read line by line still makes its PDFs", async () => {
+  sensei([], null);
+  expect(await mayMakePdfs([RESUME])).toBe(true);
 });

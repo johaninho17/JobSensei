@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { AGY_TASKS, agyPlanLabel, LOW_QUOTA, TASK_DEFAULTS, chooseModel, hydrogenOnly, isQuotaError, parseAgyUsage, poolOf, spentPools } from "../src/shared/agy-models";
 import { agyUsageView, resetUsageState, usageSummary } from "../electron/agy-usage";
-import { headlessAgy } from "../electron/question-agent";
+import { headlessAgy } from "../electron/headless-agy";
 
 // `agy usage` as Agy prints it (2026-12-09).
 const USAGE = [
@@ -88,7 +88,7 @@ echo '{"status":"SUCCESS","conversation_id":"c-1","response":"{}","duration_seco
   it("starts each run on its task's model and writes one usage row", async () => {
     if (process.platform === "win32") return;
     const { dir, fake, calls } = await fakeAgy();
-    await headlessAgy({ task: "ratings", agyPath: fake, agyHome: dir, cwd: dir })("prompt", { conversationId: null });
+    await headlessAgy({ task: "ratings", jsonSchema: "{}", agyPath: fake, agyHome: dir, cwd: dir })("prompt", { conversationId: null });
     expect((await calls())[0]).toContain(`--model ${TASK_DEFAULTS.ratings.model}`);
     const rows = (await readFile(join(dir, ".sensei", "usage.jsonl"), "utf8")).trim().split("\n").map((line) => JSON.parse(line));
     expect(rows).toEqual([expect.objectContaining({ task: "ratings", model: TASK_DEFAULTS.ratings.model, source: "default", status: "ok", seconds: 2.5, totalTokens: 125 })]);
@@ -109,14 +109,14 @@ echo '{"status":"SUCCESS","conversation_id":"c-1","response":"{}","duration_seco
     if (process.platform === "win32") return;
     const { dir, fake, calls } = await fakeAgy();
     // The answers default (Hydrogen High) isn't in the fake list; its fallback (Sonnet 5.5 Medium) is.
-    await headlessAgy({ task: "answers", agyPath: fake, agyHome: dir, cwd: dir })("prompt", { conversationId: null });
+    await headlessAgy({ task: "answers", jsonSchema: "{}", agyPath: fake, agyHome: dir, cwd: dir })("prompt", { conversationId: null });
     expect((await calls())[0]).toContain(`--model ${TASK_DEFAULTS.answers.fallback}`);
   });
 
   it("retries once on the fallback when a run reports a spent pool, and logs both runs", async () => {
     if (process.platform === "win32") return;
     const { dir, fake, calls } = await fakeAgy(TASK_DEFAULTS.ratings.model);
-    const reply = await headlessAgy({ task: "ratings", agyPath: fake, agyHome: dir, cwd: dir })("prompt", { conversationId: null });
+    const reply = await headlessAgy({ task: "ratings", jsonSchema: "{}", agyPath: fake, agyHome: dir, cwd: dir })("prompt", { conversationId: null });
     expect(reply.response).toBe("{}");
     const made = await calls();
     expect(made).toHaveLength(2);

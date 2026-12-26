@@ -7,7 +7,7 @@ import type { FeatureContext } from "./feature-context";
 import { invalidateJobCache } from "./job-folders";
 import { listJobsAndDeleted } from "./application-history";
 import { RATING_SCHEMA, SEARCH_SCHEMA, clearPendingDrafts, jobsForSearch, searchLearning, rateItems, releaseSearchLock, searchLockHolder, takeSearchLock, readSearchSettings, readSearchState, runSearch, saveFoundJob, saveSearchSettings, setItemStatus, removeDismissed, stageFoundJob, SEARCH_TIMEOUT_SECONDS } from "./job-search";
-import { headlessAgy } from "./question-agent";
+import { headlessAgy } from "./headless-agy";
 import { runScheduledSearch } from "./scheduled-search";
 import { ensureSchedule, scheduleInfo } from "./search-schedule";
 import { resolveAgyExecutable } from "./terminal";
