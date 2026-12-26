@@ -82,18 +82,18 @@ describe("a job is suggested, never linked on a guess", () => {
     expect(suggest("Interview at Lumenfield", "debrief/mock-2.md")).toBeNull();
   });
   it("a company called by an everyday word needs to be written as a name, and a second sign", () => {
-    const jobs = [{ id: "notion-analyst", company: "Notion", title: "Data Analyst", dates: ["2026-10-22"] }];
+    const jobs = [{ id: "harbor-analyst", company: "Harbor", title: "Data Analyst", dates: ["2026-10-22"] }];
     const suggest = (title: string | null, more: { company?: string; date?: string; dateFrom?: "file" | "added" } = {}) => suggestJob({ path: "debrief/call.md", title, ...more }, jobs);
     expect(suggest("A notion about data work")).toBeNull();
-    expect(suggest("Notion of a good analyst")).toBeNull();
-    expect(suggest("Debrief. Notion analyst questions")).toBeNull();
-    expect(suggest("Our Notion of teamwork")).toBeNull();
-    expect(suggest("Chat with Notion")).toBeNull();
-    expect(suggest("Chat with Notion, data team")).toBe("notion-analyst");
-    expect(suggest("Notes from the Notion recruiter screen")).toBe("notion-analyst");
-    expect(suggest("Chat with Notion", { date: "2026-10-21", dateFrom: "file" })).toBe("notion-analyst");
-    expect(suggest("Chat with Notion", { date: "2026-10-21", dateFrom: "added" })).toBeNull();
-    expect(suggest(null, { company: "Notion" })).toBe("notion-analyst");
+    expect(suggest("Harbor of a good analyst")).toBeNull();
+    expect(suggest("Debrief. Harbor analyst questions")).toBeNull();
+    expect(suggest("Our Harbor of teamwork")).toBeNull();
+    expect(suggest("Chat with Harbor")).toBeNull();
+    expect(suggest("Chat with Harbor, data team")).toBe("harbor-analyst");
+    expect(suggest("Notes from the Harbor recruiter screen")).toBe("harbor-analyst");
+    expect(suggest("Chat with Harbor", { date: "2026-10-21", dateFrom: "file" })).toBe("harbor-analyst");
+    expect(suggest("Chat with Harbor", { date: "2026-10-21", dateFrom: "added" })).toBeNull();
+    expect(suggest(null, { company: "Harbor" })).toBe("harbor-analyst");
   });
   it("after none, no job is suggested again, also once renamed; a choice can be taken back", async () => {
     const { root, write } = await workspace();
