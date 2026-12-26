@@ -23,6 +23,7 @@ import { readJson, writeJsonAtomic, writeTextAtomic } from "./persistence";
 import { buildPostingRecord } from "./posting-record";
 import type { AgyRunner } from "./headless-agy";
 import { appFetch } from "./app-fetch";
+import { workSetupWord } from "../src/shared/posting-fields";
 
 /**
  * Job Search (phase 1). One headless Agy run finds posting links from the user's search settings only (no resume,
@@ -591,7 +592,7 @@ export async function runSearch(deps: SearchDeps): Promise<{ state: JobSearchSta
       runId: run.id,
       status: "new",
       pay: record.pay?.text ?? null,
-      workSetup: record.workSetup?.text ?? board?.job.workplace ?? record.workSetup?.mode ?? null,
+      workSetup: workSetupWord(record.workSetup?.mode ?? board?.job.workplace),
       level: record.seniority,
       fit: learnedFit(quickFit(record, vocab, settings), deps.learned),
       jobId: null,

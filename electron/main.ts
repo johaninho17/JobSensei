@@ -75,6 +75,7 @@ import { POSTING_FILE_EXTENSIONS, stagePostingFile } from "./posting-file";
 import { listLetterFiles } from "./base-cover-letter";
 import { readBulletBank, saveBulletBank } from "./bullet-bank";
 import { theirWords } from "../src/shared/whose";
+import { workSetupWord } from "../src/shared/posting-fields";
 
 // Tests and the new-user check run the app with a throwaway settings folder, so real settings are never touched.
 const edition = currentEdition();
@@ -506,7 +507,7 @@ ipcMain.handle("jobs:read-staged", async (_event, id: unknown) => {
     meta,
     reading: {
       title: record.title, company: record.company, location: record.location,
-      workSetup: record.workSetup?.text ?? null, pay: record.pay?.text ?? null,
+      workSetup: workSetupWord(record.workSetup?.mode), pay: record.pay?.text ?? null,
       requirements: record.requirements.length, duties: record.responsibilities.length, characters: markdown.length, sections: record.sections ?? [],
     },
   };
