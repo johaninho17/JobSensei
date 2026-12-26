@@ -1,6 +1,6 @@
 name: Try the installed app
 
-# Installs a public release the way a first user does, on a real Windows and a real Mac computer, and goes through first
+# Installs a public release (or, before a release, a fresh build) the way a first user does, on a real Windows and a real Mac computer, and goes through first
 # setup, a job, its PDFs and an interview date with a made-up candidate (#748, #626). Started by hand; it publishes
 # nothing. The pictures, PDFs and logs are the run's artifacts. Agy is never installed here.
 on:
@@ -17,6 +17,11 @@ on:
         default: both
         type: choice
         options: [both, windows, mac]
+      build:
+        description: 'Try an installer built from this branch instead of a release'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -39,10 +44,24 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      # Only the driver's own packages: the app itself comes from the release.
-      - run: npm ci --ignore-scripts
+      # For a release, only the driver's own packages: the app itself comes from the release.
+      - if: ${{ !inputs.build }}
+        run: npm ci --ignore-scripts
+
+      - name: Build the installer from this branch
+        if: ${{ inputs.build }}
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          npm ci
+          npm run build
+          npx electron-builder --config build-config/edition.cjs --publish never
+          mkdir -p out download
+          cp release/${{ runner.os == 'Windows' && 'JobSensei-Setup-*.exe' || 'JobSensei-*-arm64.dmg' }} download/
+          { echo "Built from $GITHUB_SHA"; ls -l download; } | tee out/install.log
 
       - name: Download the public installer
+        if: ${{ !inputs.build }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ inputs.tag }}
