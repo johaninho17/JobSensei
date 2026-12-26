@@ -158,7 +158,7 @@ describe("Queue from Add job", () => {
     const box = readFileSync("src/renderer/JobQueueBox.tsx", "utf8");
     const form = box.slice(box.indexOf("{open && <form"), box.indexOf("</form>}"));
     expect(form).not.toContain("autoRun");
-    expect(box).toContain('{!queue.autoRun ? "Queue paused" : waitsForAgy ? "Queue waiting" : "Queue running"}');
+    expect(box).toContain('{!queue.autoRun ? "Queue paused" : quota ? quota : waitsForAgy ? "Queue waiting" : "Queue running"}');
     expect(box).toContain('{queue.autoRun ? "Pause the queue"');
   });
 

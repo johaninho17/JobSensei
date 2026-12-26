@@ -5,7 +5,8 @@ import { ConfirmHost, askConfirm } from "./confirm";
 import { goTarget, neighborJob, statusKeyAction } from "../shared/shortcuts";
 import { createPortal } from "react-dom";
 import { TRACKER_STATUSES, type JobQueue, type JobTrackerUpdate, type TrackerStatus, type RunStatus, type ApplicationStatus, type CandidateProfile, type ContextManifest, type FilePreview, type FileTreeNode, type InterviewOverview, type AutoArchiveDays, type JobFolderSummary, type RememberedApplication, type SearchResult, type Settings, type WorkspaceSummary } from "../shared/schemas";
-import { advanceQueue, afterQuotaHit, agyReadiness, newQueueItem, promptForItem, quotaHitOnRunning, joinQueue, queueItemFor, queuePlace, withJobBack, withoutJob } from "../shared/job-queue";
+import { newQueueItem, joinQueue, queueItemFor, queuePlace, quotaWaitText, withJobBack, withoutJob } from "../shared/job-queue";
+import { createQueueRunner, type QueueRunnerParts } from "./queue-runner";
 import { taskForAction } from "../shared/agy-models";
 import { jobsToCsv } from "../shared/jobs-csv";
 import { TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, readyToSend, STALE_DAYS, staleApplications, undoMove } from "../shared/tracker";
@@ -42,7 +43,7 @@ import { DocInline } from "./DocInline";
 import { JobWorkspaceDashboard } from "./JobWorkspace";
 import { showLine, useLineNews, type LineRef } from "./agy-line";
 import { moveToCandidate, openCandidate, showAllCandidates } from "./switch-candidate";
-import { leaveBoxOnClose, leaveEdits, whenSaved } from "./unsaved";
+import { hasUnsavedEdits, leaveBoxOnClose, leaveEdits, whenSaved } from "./unsaved";
 import { AboutYou } from "./AboutYou";
 import { ABOUT_SECTIONS, type AboutSection } from "./about";
 import { PLACES, type PageKind, type PlaceId } from "./places";
@@ -161,7 +162,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   async function saveQueue(next: JobQueue) {
     queueRef.current = next;
     setJobQueue(next);
-    try { const saved = await window.sensei.queue.save(next); queueRef.current = saved; setJobQueue(saved); }
+    try { const saved = await window.sensei.queue.save(next); if (queueRef.current === next) { queueRef.current = saved; setJobQueue(saved); } }
     catch (caught) { setError(messageOf(caught, "Unable to save the job queue.")); }
   }
   const [companyAsk, setCompanyAsk] = useState<{ title: string | null; via: string | null; resolve: (company: string | null) => void } | null>(null);
@@ -303,87 +304,68 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     if (jobQueue.items.some((item) => item.status === "done")) void saveQueue({ ...jobQueue, items: jobQueue.items.filter((item) => item.status !== "done") });
   }, [jobQueue]);
   // Queue runner: while links wait or run, check the latest run every 5 seconds; send the next link when Agy is idle.
-  const queueActivity = jobQueue.items.map((item) => item.status).join(",");
+  /** The job on screen, for the runner: it never starts a job whose documents are being edited (#735). */
+  const viewedJobIdRef = useRef<string | null>(null);
+  const queueParts = useRef<QueueRunnerParts | null>(null);
+  queueParts.current = {
+    queue: () => queueRef.current,
+    save: saveQueue,
+    latestRun: () => lastRunRef.current,
+    terminal: window.sensei.terminal,
+    onReady: setAgyReady,
+    notify,
+    stillNoQuota: () => showToast("Agy still has no quota left"),
+    beingEdited: (jobId) => jobId !== null && viewedJobIdRef.current === jobId && hasUnsavedEdits(),
+    prepared: async () => {
+      if (baseLetterGate.current === "unknown") {
+        const status = await window.sensei.baseLetter?.status().catch(() => "off" as const);
+        if (status === "needed") {
+          baseLetterGate.current = "writing";
+          notify("Writing your base cover letter", "Every letter starts from it. Edit it in Settings → Writing.");
+          void window.sensei.baseLetter.write().then((result) => {
+            baseLetterGate.current = "done";
+            if (result.error) notify("Couldn't write a base cover letter", result.error);
+          });
+        } else baseLetterGate.current = "done";
+      }
+      return baseLetterGate.current === "done";
+    },
+    // Recruiter Edition: move on to the next candidate with jobs waiting. Switching reloads the window, so their jobs run
+    // in their own folder with their own Agy.
+    lineEnded: async (queue) => {
+      if (!FEATURES.candidates || queue.items.some((item) => item.status === "needs_attention")) return false;
+      const next = await window.sensei.candidates.nextQueued().catch(() => null);
+      if (!next) return false;
+      await saveQueue(queue);
+      const waiting = `${next.name}: ${plural(next.waiting, "job")} waiting`;
+      // With unsaved text on screen it stays here; the recruiter opens the next candidate when ready.
+      if (await moveToCandidate(next.id).catch(() => false)) notify("Moving to the next candidate", waiting);
+      else notify("Open the next candidate when you're ready", waiting);
+      return true;
+    },
+    // Jobs continue one conversation, cleared every CONTINUE_LIMIT jobs, unless the user turned continuing off (#373); the
+    // Recruiter Edition keeps each candidate's conversation (its own --continue).
+    beforeSend: async () => {
+      if (!FEATURES.candidates && clearBeforeJob(effectiveBehavior(profileRef.current?.preferences.agy), jobsInConversation.current)) {
+        await window.sensei.terminal.write("/clear\r");
+        await new Promise((resolve) => window.setTimeout(resolve, 2500));
+        jobsInConversation.current = 0;
+      }
+      jobsInConversation.current += 1;
+    },
+    // A queued draft never opens the Agy panel (#247): it runs in the background; the job list shows its progress.
+    onSent: (text, item) => window.dispatchEvent(new CustomEvent("sensei-agy-sent", { detail: { text, label: item.label ?? item.url ?? "Queued job" } })),
+  };
+  // Kept for the life of the window, so two of its steps never overlap.
+  const runQueue = useRef<(() => Promise<void>) | null>(null);
+  if (!runQueue.current) runQueue.current = createQueueRunner(() => queueParts.current!);
+  const queueActivity = [...jobQueue.items.map((item) => item.status), jobQueue.quotaWait?.asked].join(",");
   useEffect(() => {
     if (!jobQueue.items.some((item) => item.status === "queued" || item.status === "running")) return;
-    let cancelled = false;
-    const tick = async () => {
-      const terminalState = await window.sensei.terminal.status().catch(() => null);
-      const latest = lastRunRef.current;
-      if (cancelled) return;
-      const before = queueRef.current;
-      const ready = terminalState ? agyReadiness(terminalState, Date.now()) : false;
-      setAgyReady(ready);
-      // Agy's quota ran out on the running job (#430): rest that pool, move to the fallback, and send the job once more
-      // there; with no fallback left it needs attention with the reason, never "running" with Agy idle.
-      if (quotaHitOnRunning(before, terminalState?.quotaAt)) {
-        const hit = await window.sensei.terminal.quotaHit?.("application").catch(() => null);
-        if (cancelled) return;
-        const next = afterQuotaHit(before, Boolean(hit?.switched), Date.now());
-        const item = next.items.find((candidate) => candidate.id === before.items.find((running) => running.status === "running")?.id);
-        notify(item?.status === "queued" ? "Agy's quota ran out; trying again" : "A queued job needs attention", item?.status === "queued" ? `${item.label ?? item.url ?? "Queued job"} on ${hit?.model ?? "the fallback model"}` : item?.reason ?? "");
-        await saveQueue(next);
-        return;
-      }
-      // Before the next queued job, the panel moves to the Applications model (#110). A restart means Agy is not
-      // ready yet, so the job goes on a later tick, once Agy is idle on the new model.
-      if (ready && before.items.some((item) => item.status === "queued") && !before.items.some((item) => item.status === "running")) {
-        if (baseLetterGate.current === "writing") return;
-        if (baseLetterGate.current === "unknown") {
-          const status = await window.sensei.baseLetter?.status().catch(() => "off" as const);
-          if (cancelled) return;
-          if (status === "needed") {
-            baseLetterGate.current = "writing";
-            notify("Writing your base cover letter", "Every letter starts from it. Edit it in Settings → Writing.");
-            void window.sensei.baseLetter.write().then((result) => {
-              baseLetterGate.current = "done";
-              if (result.error) notify("Couldn't write a base cover letter", result.error);
-            });
-            return;
-          }
-          baseLetterGate.current = "done";
-        }
-        const use = await window.sensei.terminal.useTask?.("application").catch(() => null);
-        if (cancelled || use?.switched) return;
-      }
-      const { queue, send } = advanceQueue(before, latest, Date.now(), ready);
-      for (const item of queue.items) {
-        const was = before.items.find((candidate) => candidate.id === item.id)?.status;
-        if (was === "running" && item.status === "done") notify("Application drafted", latest?.label ?? item.label ?? item.url ?? "");
-        if (was === "running" && item.status === "needs_attention") notify("A queued job needs attention", item.label ?? item.url ?? "");
-      }
-      if (before.items.some((item) => item.status === "running") && !queue.items.some((item) => item.status === "queued" || item.status === "running")) {
-        // Recruiter Edition: move on to the next candidate with jobs waiting. Switching reloads the window, so their
-        // jobs run in their own folder with their own Agy.
-        if (FEATURES.candidates && !queue.items.some((item) => item.status === "needs_attention")) {
-          const next = await window.sensei.candidates.nextQueued().catch(() => null);
-          if (next) {
-            await saveQueue(queue);
-            const waiting = `${next.name}: ${plural(next.waiting, "job")} waiting`;
-            // With unsaved text on screen it stays here; the recruiter opens the next candidate when ready.
-            if (await moveToCandidate(next.id).catch(() => false)) { notify("Moving to the next candidate", waiting); return; }
-            notify("Open the next candidate when you're ready", waiting);
-            return;
-          }
-        }
-        notify("Job queue finished", `${queue.items.filter((item) => item.status === "done").length} drafted, ${queue.items.filter((item) => item.status === "needs_attention").length} need attention`);
-      }
-      if (JSON.stringify(queue) !== JSON.stringify(queueRef.current)) await saveQueue(queue);
-      // A queued draft never opens the Agy panel (#247): it runs in the background; the job list shows its progress.
-      if (send) {
-        // Jobs continue one conversation, cleared every CONTINUE_LIMIT jobs, unless the user turned continuing off (#373); the Recruiter Edition keeps
-        // each candidate's conversation (its own --continue).
-        if (!FEATURES.candidates && clearBeforeJob(effectiveBehavior(profileRef.current?.preferences.agy), jobsInConversation.current)) {
-          await window.sensei.terminal.write("/clear\r");
-          await new Promise((resolve) => window.setTimeout(resolve, 2500));
-          jobsInConversation.current = 0;
-        }
-        jobsInConversation.current += 1;
-        const text = promptForItem(send); await window.sensei.terminal.write(`${text}\r`); window.dispatchEvent(new CustomEvent("sensei-agy-sent", { detail: { text, label: send.label ?? send.url ?? "Queued job" } })); }
-    };
-    void tick();
-    const timer = window.setInterval(() => void tick(), 5000);
-    return () => { cancelled = true; window.clearInterval(timer); };
+    const tick = () => void runQueue.current?.();
+    tick();
+    const timer = window.setInterval(tick, 5000);
+    return () => window.clearInterval(timer);
   }, [jobQueue.autoRun, queueActivity]);
   // Run watcher: the main process pushes the latest run when it changes (one watcher for the whole app). Here the app
   // notifies when a run finishes and starts written answers, even with the Agy panel closed.
@@ -1222,6 +1204,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   const activeJobs = activeJobIds.map((id) => jobs.find((job) => job.id === id)).filter((job): job is JobFolderSummary => Boolean(job));
   const viewedPath = preview?.relativePath ?? selectedPath;
   const viewedJobId = viewedPath?.match(/^jobs\/([^/]+)/)?.[1] ?? activeJobId;
+  viewedJobIdRef.current = viewedJobId;
   const viewedJob = viewedJobId ? jobs.find((job) => job.id === viewedJobId) ?? null : null;
   useEffect(() => {
     let cancelled = false;
@@ -1413,7 +1396,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     <ConfirmHost />
     {dropping && workspace.status === "ready" && <div className="drop-anywhere" aria-hidden="true"><span>Drop to add: job postings, career files, recordings</span></div>}
     {addJob && <AddJobPanel key={addJob.key} jobs={jobs} deletedJobs={deletedJobs} queue={jobQueue} prefill={addJob.prefill} onClose={() => setAddJob(null)} onQueueJob={queueJob} onConfirmNotApplied={confirmNotApplied}
-      onAdded={(count, ahead, how, existing) => { setAddJob(null); if (setupView.firstRun) finishOnboarding(); void refresh(true); showToast(addedToast(count, ahead, how, jobQueue.autoRun, existing, needsSignIn), undefined, existing.length === 1 ? () => void openJob(existing[0]!.jobId) : undefined); }} />}
+      onAdded={(count, ahead, how, existing) => { setAddJob(null); if (setupView.firstRun) finishOnboarding(); void refresh(true); showToast(addedToast(count, ahead, how, jobQueue.autoRun, existing, needsSignIn, quotaWaitText(jobQueue)), undefined, existing.length === 1 ? () => void openJob(existing[0]!.jobId) : undefined); }} />}
     <ToastRegion toasts={toasts} onDismiss={(id) => setToasts((current) => current.filter((toast) => toast.id !== id))} />
     {shortcutsOpen && <ShortcutsPanel onClose={() => setShortcutsOpen(false)} />}
     {companyAsk && <CompanyDialog title={companyAsk.title} via={companyAsk.via} onDone={(company) => { companyAsk.resolve(company); setCompanyAsk(null); }} />}

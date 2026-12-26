@@ -26,9 +26,11 @@ describe("one conversation per job", () => {
 
   it("the queue sends /clear before a job when the rule says so, in the regular app only", () => {
     const app = readFileSync("src/renderer/App.tsx", "utf8");
-    const send = app.slice(app.indexOf("if (send) {"), app.indexOf("sensei-agy-sent"));
+    const send = app.slice(app.indexOf("beforeSend: async"), app.indexOf("sensei-agy-sent"));
     expect(send).toContain("!FEATURES.candidates && clearBeforeJob(");
     expect(send).toContain('terminal.write("/clear\\r")');
-    expect(send.indexOf("/clear")).toBeLessThan(send.indexOf("promptForItem(send)"));
+    const runner = readFileSync("src/renderer/queue-runner.ts", "utf8");
+    expect(runner.indexOf("await parts.beforeSend()")).toBeGreaterThan(0);
+    expect(runner.indexOf("await parts.beforeSend()")).toBeLessThan(runner.indexOf("promptForItem(send)"));
   });
 });
