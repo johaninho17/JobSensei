@@ -3,12 +3,12 @@
 /* Next step: the only brass (tests/redesign-rules.test.ts). */
 .next { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); max-width: 100%; padding: 10px var(--space-4); border: 1px solid var(--line-strong); border-radius: var(--radius-m); background: var(--raised); }
 .next p { margin: 0; font-size: var(--fs-15); }
-.next strong { font-weight: 600; }
+.next strong { font-weight: var(--fw-strong); }
 .next small { display: block; font-size: var(--fs-13); }
 .next-head { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3) var(--space-5); padding: var(--space-2) 0 var(--space-6); }
-.next-head h1 { max-width: 34ch; margin: 0; font: 600 var(--fs-28)/1.25 var(--font-ui); letter-spacing: -.018em; text-wrap: balance; }
+.next-head h1 { max-width: 34ch; margin: 0; font: var(--fw-strong) var(--fs-28)/var(--lh-tight) var(--font-ui); letter-spacing: -.018em; text-wrap: balance; }
 .next-head p { margin: 0; }
-.next-head .next-word { margin-bottom: 2px; color: var(--muted); font-weight: 600; }
+.next-head .next-word { margin-bottom: 2px; color: var(--muted); font-weight: var(--fw-strong); }
 .nothing-next { margin: 0; color: var(--muted); }
 
 /* A list in groups. */
@@ -16,41 +16,41 @@
 .grouped-list[data-columns="jobs"] { --list-cols: minmax(0, 4.1fr) minmax(0, 1.7fr) minmax(0, 2fr) minmax(0, 1.6fr) minmax(0, 2.7fr); }
 .grouped-list[data-columns="recordings"] { --list-cols: minmax(0, 4.4fr) minmax(0, 2fr) minmax(0, 1fr) minmax(0, 5fr); }
 .grouped-list ul { margin: 0; padding: 0; list-style: none; }
-.list-group { padding-bottom: 18px; }
+.list-group { padding-bottom: var(--space-4); }
 /* The heading stands in the rows' own columns, so its label is above the last one, and stays in sight over a long group. */
 .list-head { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: var(--list-cols) 32px; align-items: baseline; gap: 0 var(--space-4); padding: var(--space-2) 0 6px; border-bottom: 1px solid var(--line-strong); background: var(--canvas); }
-.list-head > div { display: flex; grid-column: 1 / -3; align-items: baseline; gap: 14px; min-width: 0; }
+.list-head > div { display: flex; grid-column: 1 / -3; align-items: baseline; gap: var(--space-3); min-width: 0; }
 .list-head > div:only-child { grid-column: 1 / -1; }
-.list-head h2 { flex: none; margin: 0; color: var(--muted); font: 600 var(--fs-15)/1.3 var(--font-ui); }
+.list-head h2 { flex: none; margin: 0; color: var(--muted); font: var(--fw-strong) var(--fs-15)/var(--lh-tight) var(--font-ui); }
 :is(.is-needs, .is-look, .is-soon) > .list-head h2 { color: var(--ink); }
 .list-head p { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .list-head .btn-link { flex: none; padding: 0; }
 .list-label { overflow: hidden; color: var(--muted); font-size: var(--fs-13); text-overflow: ellipsis; white-space: nowrap; }
-.list-group .list-none { margin: 0; padding: 9px 0; color: var(--muted); }
-.list-group li { border-bottom: 1px solid var(--line); scroll-margin-top: 40px; }
+.list-group .list-none { margin: 0; padding: var(--space-2) 0; color: var(--muted); }
+.list-group li { border-bottom: 1px solid var(--line); scroll-margin-top: var(--space-6); }
 .list-group li:hover { background: var(--hover); }
 .list-group li.is-open { margin: var(--space-2) 0; padding-left: 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-m); background: var(--raised); }
 .group-row { position: relative; display: flex; align-items: center; gap: var(--space-4); }
-.list-open { display: grid; flex: 1; grid-template-columns: var(--list-cols); align-items: baseline; gap: 0 var(--space-4); min-width: 0; padding: 6px 0; border: 0; color: var(--ink); background: none; font: var(--fs-14)/1.45 var(--font-ui); text-align: left; }
+.list-open { display: grid; flex: 1; grid-template-columns: var(--list-cols); align-items: baseline; gap: 0 var(--space-4); min-width: 0; padding: 6px 0; border: 0; color: var(--ink); background: none; font: var(--fs-14)/var(--lh-body) var(--font-ui); text-align: left; }
 button.list-open { cursor: pointer; }
 .list-title, .list-place, .list-fact { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .is-open .list-title { white-space: normal; }
-.list-title small { display: block; overflow: hidden; color: var(--muted); font-size: var(--fs-13); font-weight: 400; letter-spacing: 0; text-overflow: ellipsis; }
+.list-title small { display: block; overflow: hidden; color: var(--muted); font-size: var(--fs-13); font-weight: var(--fw-normal); letter-spacing: 0; text-overflow: ellipsis; }
 .list-fact { color: var(--muted); font-variant-numeric: tabular-nums; }
 .list-state { min-width: 0; color: var(--muted); }
 [data-columns="jobs"] .list-state { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:is(.is-needs, .is-look) .list-open { padding-block: 9px; }
-.is-soon .list-title { font-weight: 600; }
-:is(.is-needs, .is-look) .list-title { font-size: var(--fs-15); font-weight: 600; }
+:is(.is-needs, .is-look) .list-open { padding-block: var(--space-2); }
+.is-soon .list-title { font-weight: var(--fw-strong); }
+:is(.is-needs, .is-look) .list-title { font-size: var(--fs-15); font-weight: var(--fw-strong); }
 :is(.is-needs, .is-look, .is-soon) .list-state { color: var(--ink); }
-.is-needs .list-state { font-weight: 600; }
-.list-group .list-state.is-quiet { color: var(--muted); font-weight: 400; }
+.is-needs .list-state { font-weight: var(--fw-strong); }
+.list-group .list-state.is-quiet { color: var(--muted); font-weight: var(--fw-normal); }
 /* A row with more to say opens in place: the mark before its name shows it. */
-.is-needs .list-title, .can-open .list-title, [data-columns] .list-title { padding-left: 20px; }
+.is-needs .list-title, .can-open .list-title, [data-columns] .list-title { padding-left: var(--space-wide); }
 .can-open .list-title { position: relative; }
 .can-open .list-title::before { content: ""; position: absolute; top: .48em; left: 3px; width: 6px; height: 6px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
 .can-open.is-open .list-title::before { top: .32em; transform: rotate(45deg); }
-.list-detail { margin-right: var(--space-3); padding: var(--space-3) 20px var(--space-4); border-top: 1px solid var(--line); }
+.list-detail { margin-right: var(--space-3); padding: var(--space-3) var(--space-wide) var(--space-4); border-top: 1px solid var(--line); }
 /* Every row of a list with columns ends in the same 32 px, so its cells stand under the heading's. */
 [data-columns] .group-row::after { content: ""; flex: none; width: 32px; }
 [data-columns] .group-row > :not(.list-open) { position: absolute; right: 0; }
@@ -136,9 +136,9 @@ button.list-open { cursor: pointer; }
 
 /* A labelled field. */
 .field { display: grid; justify-items: start; gap: var(--space-1); }
-.field > label { font-weight: 600; }
+.field > label { font-weight: var(--fw-strong); }
 .field > small { color: var(--muted); font-size: var(--fs-13); }
-.field > :is(input, select, textarea) { width: 100%; max-width: var(--form-max); min-height: 36px; }
+.field > :is(input, select, textarea) { width: 100%; max-width: var(--form-max); min-height: var(--control-l); }
 
 /* A window over the page. */
 .dialog-backdrop { position: fixed; z-index: 1800; inset: 0; display: grid; align-items: start; justify-items: center; padding: min(14vh, 140px) var(--space-5) var(--space-6); overflow: auto; background: var(--scrim); }
@@ -146,10 +146,10 @@ button.list-open { cursor: pointer; }
 .dialog.is-m { width: min(560px, 100%); }
 .dialog.is-l { width: min(760px, 100%); }
 .dialog:focus { outline: none; }
-.dialog > h2 { margin: 0; font: 600 var(--fs-18)/1.3 var(--font-ui); }
+.dialog > h2 { margin: 0; font: var(--fw-strong) var(--fs-18)/var(--lh-tight) var(--font-ui); }
 .dialog p { margin: 0; }
 .dialog > p { color: var(--muted); }
-.dialog > input { min-height: 36px; }
+.dialog > input { min-height: var(--control-l); }
 .dialog-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
 /* A question can come up over another window. */
 .dialog-backdrop:has(> .confirm-dialog) { z-index: 1801; }
