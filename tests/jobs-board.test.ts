@@ -152,7 +152,7 @@ describe("The toast after a move (#586)", () => {
     expect(app).toContain("window.sensei.jobs.restoreTracker(jobId, job.tracker, tracker.updatedAt)");
     expect(home).toContain("onToast(bulkMovedLine(chosen, status)");
     expect(home).toContain("for (const undo of undos) await undo?.()");
-    expect(home).not.toContain("() => void onUpdateTracker(");
+    expect(home).not.toMatch(/onToast\([^\n]*onUpdateTracker\(/);
   });
 });
 
