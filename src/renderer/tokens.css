@@ -72,6 +72,18 @@
   --space-5: 24px;
   --space-6: 32px;
   --space-7: 48px;
+  /* 20px, on the same 4px grid: the room for a row's opening mark and the roomier inset of an open panel. */
+  --space-wide: 20px;
+  /* Control heights (#752): small (row actions, chips), medium (most controls), large (fields and the main actions). */
+  --control-s: 28px;
+  --control-m: 32px;
+  --control-l: 36px;
+  /* Two weights, and three line heights: headings and one-line controls, the app's text, long reading. */
+  --fw-normal: 400;
+  --fw-strong: 600;
+  --lh-tight: 1.25;
+  --lh-body: 1.45;
+  --lh-read: 1.65;
   /* Density (U79): every card and page gap reads these, so the whole app tightens in one place. */
   --card-pad: var(--space-4);
   --card-pad-x: var(--space-4);
@@ -118,7 +130,7 @@
   --raised-nested: #f2f4f1;
 }
 
-:root { color: var(--ink); background: var(--canvas); font-family: var(--font-ui); font-size: var(--fs-14); line-height: 1.45; font-synthesis: none; -webkit-font-smoothing: antialiased; }
+:root { color: var(--ink); background: var(--canvas); font-family: var(--font-ui); font-size: var(--fs-14); line-height: var(--lh-body); font-synthesis: none; -webkit-font-smoothing: antialiased; }
 body { background: var(--canvas); }
 :focus-visible { outline: none; box-shadow: var(--focus); }
 @media (prefers-reduced-motion: reduce) {
@@ -126,7 +138,7 @@ body { background: var(--canvas); }
 }
 
 /* Base type (#541): one sans, weight 600, a short scale. Labels are sentence case, never all caps. */
-h1, h2, h3 { font-family: var(--font-display); font-weight: 600; letter-spacing: -.01em; line-height: 1.25; text-wrap: balance; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: var(--fw-strong); letter-spacing: -.01em; line-height: var(--lh-tight); text-wrap: balance; }
 h1 { font-size: var(--fs-22); }
 h2 { font-size: var(--fs-18); }
 h3 { font-size: var(--fs-15); }
