@@ -97,6 +97,14 @@ export function undoMove(before: TrackedJob & { tracker: (TrackedJob["tracker"] 
   return { undo: true, status: effectiveStatus(before), ...(current.appliedAt === moved.appliedAt ? { appliedAt: effectiveAppliedAt(before) } : {}), ...(before.tracker?.archivedAt ? { archivedAt: before.tracker.archivedAt } : {}) };
 }
 
+/**
+ * What Undo saves when making the PDFs marked a drafted job applied (U62), or null when Undo gives back the earlier
+ * record. A job with no record would count as applied again at once, because its PDFs now exist (#773).
+ */
+export function draftedAgain(before: TrackedJob, update: JobTrackerUpdate): JobTrackerUpdate | null {
+  return update.status === "applied" && !before.tracker && readyToSend(before) ? { undo: true, status: "saved", appliedAt: null } : null;
+}
+
 type MarkedJob = StatusInputs & { tracker: (StatusInputs["tracker"] & Partial<Pick<JobTracker, "history">>) | null };
 /**
  * A saved or drafted job that was marked applied today, as making the PDFs does (U62), so the job page can offer "Not
