@@ -2,6 +2,7 @@
 // were only studied, duties copied as skills, and a skills line that only changed order. It never
 // judges a bullet: merged, split and rewritten ones look alike to it, and undoing a good one loses true content.
 import type { EvidenceSnapshot, PostingKeyword } from "../src/shared/schemas";
+import { joinSkills, splitSkills } from "./skills-line";
 import { abbreviates, baseText, copiedDuty, namesTerm, postingText, sameTerm, usableRows } from "./keyword-check";
 
 type Line = { text: string; evidenceIds: string[] };
@@ -26,19 +27,6 @@ export function restoreSkillOrder<L extends Line>(lines: L[], baseLines: string[
   return { lines: [...restored].sort((a, b) => place(a) - place(b)), putBack };
 }
 
-const LABEL = /^\s*(?:[-*+]\s+)?(?:\*\*[^*]+:\*\*|\*\*[^*]+\*\*:|[^:*]{1,60}:)?\s*/;
-const SEPARATOR = /\s*[,;|•·]\s*(?![^()]*\))/;
-/** A skills line as its label, its skills, and what joins and ends them. */
-function split(line: string) {
-  const start = LABEL.exec(line)?.[0] ?? "";
-  const body = line.slice(start.length).trim();
-  const mark = /[;|•·]/.exec(body.replace(/\([^)]*\)/g, ""))?.[0];
-  return {
-    start, end: body.endsWith(".") ? "." : "", joint: !mark ? ", " : mark === ";" ? "; " : ` ${mark} `,
-    skills: body.replace(/\.$/, "").split(SEPARATOR).map((skill) => skill.replace(/^(?:and|&)\s+/i, "").trim()).filter(Boolean),
-  };
-}
-const join = ({ start, skills, joint, end }: ReturnType<typeof split>) => `${start}${skills.join(joint)}${end}`;
 /** The names inside one skill: "Excel (VLOOKUP, pivot tables)" is three. */
 const names = (skill: string) => skill.split(/[(),;/]/).map((name) => name.trim()).filter(Boolean);
 
@@ -59,21 +47,21 @@ export function mendSkills<L extends Line>(lines: L[], bullets: string[], snapsh
   const baseLines = snapshot.canonicalResume?.originalSkillsLines ?? [];
   const [posting, base] = [postingText(snapshot), baseText(snapshot)];
   const [duties, marked, back]: string[][] = [[], [], []];
-  const mended: Array<Line & { parts: ReturnType<typeof split> }> = lines.map((line) => {
-    const parts = split(line.text);
+  const mended: Array<Line & { parts: ReturnType<typeof splitSkills> }> = lines.map((line) => {
+    const parts = splitSkills(line.text);
     const skills = parts.skills.filter((skill) => !copiedDuty(skill, posting) || namesTerm(base, skill) || !duties.push(skill)).map((skill) => {
       const now = markStudied(skill, keywords, base);
       if (now !== skill) marked.push(skill);
       return now;
     });
     const changed = skills.length !== parts.skills.length || skills.some((skill, at) => skill !== parts.skills[at]);
-    return { ...line, parts: { ...parts, skills }, text: changed ? join({ ...parts, skills }) : line.text };
+    return { ...line, parts: { ...parts, skills }, text: changed ? joinSkills({ ...parts, skills }) : line.text };
   });
   const listed = () => mended.flatMap(({ parts }) => parts.skills);
   const says = (skill: string) => names(skill).every((name) => listed().some((other) => namesTerm(other, name) || abbreviates(name, other)));
   const length = (all: string[]) => all.join("").length;
   baseLines.forEach((baseLine, index) => {
-    const parts = split(baseLine);
+    const parts = splitSkills(baseLine);
     const row = usableRows(snapshot).find(({ evidenceId }) => evidenceId === `base:skills:${index + 1}`)?.evidenceId;
     const named = label(baseLine);
     // The line with the base's label, or the one in its place when Agy gave it another name.
@@ -87,7 +75,7 @@ export function mendSkills<L extends Line>(lines: L[], bullets: string[], snapsh
       // A shorter name Agy wrote for it ("Excel" for "Microsoft Excel") makes way for the base's own.
       const shorter = target?.parts.skills.findIndex((other) => namesTerm(skill, other) && !namesTerm(base.replaceAll(skill, ""), other)) ?? -1;
       const skills = !target ? [skill] : shorter >= 0 ? target.parts.skills.map((other, at) => at === shorter ? skill : other) : [...target.parts.skills, skill];
-      const text = join({ ...(target?.parts ?? parts), skills });
+      const text = joinSkills({ ...(target?.parts ?? parts), skills });
       const fits = target ? text.length <= baseLine.length : length([...mended.map((line) => line.text), text]) <= length(baseLines);
       if (!needed(skill) && !fits) continue;
       back.push(skill);

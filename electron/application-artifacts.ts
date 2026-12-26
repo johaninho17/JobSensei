@@ -2,6 +2,7 @@ import { denylistHits } from "../src/shared/denylist";
 import { FILE_PREFIX } from "../src/shared/file-prefix";
 import { basename } from "node:path";
 import { experienceBulletLines } from "./resume-heading";
+import { SKILLS_LABEL } from "./skills-line";
 import { resumeSections } from "./resume-sections";
 import { baseText, namesTerm, rewordedSkill, singularNames, spelledOutIn, usableRows } from "./keyword-check";
 import {
@@ -566,7 +567,7 @@ function skillSupport(evidenceIds: string[], snapshot: EvidenceSnapshot, keyword
  */
 export function pruneUnsupportedSkills(line: string, evidenceIds: string[], snapshot: EvidenceSnapshot, keywords: PostingKeyword[] = []): { text: string; removed: string[] } {
   const supports = skillSupport(evidenceIds, snapshot, keywords);
-  const label = /^\s*(?:\*\*[^*]+:\*\*|\*\*[^*]+\*\*:|[^:*]{1,60}:)\s*/.exec(line)?.[0] ?? "";
+  const label = SKILLS_LABEL.exec(line)?.[0] ?? "";
   const body = line.slice(label.length).trim();
   const period = body.endsWith(".");
   const segments = body.replace(/\.$/, "").split(/,\s*(?![^()]*\))/).map((segment) => segment.trim()).filter(Boolean);
