@@ -201,7 +201,7 @@ describe("candidate approval, weekly report, insight (recruiter plan R8 P5)", ()
     const [proposal] = await readProposals(jordanFolder);
     expect(proposal).toMatchObject({ company: "Northstar Labs", title: "Support Engineer" });
     expect((await readJobQueue(jordanFolder)).items).toEqual([]);
-    expect((await suggestCandidates(root, "paste-abc123")).find((row) => row.id === jordan.id)?.duplicate).toBe("Already queued for this posting");
+    expect((await suggestCandidates(root, "paste-abc123")).find((row) => row.id === jordan.id)?.duplicate).toBe("Waiting for their answer on this posting");
     // Postings says "to approve" only while the answer is out (#688).
     const givenTo = async (company: string) => (await listLibrary(root)).find((entry) => entry.company === company)?.sentTo.map((send) => send.kind);
     expect(await givenTo("Northstar Labs")).toEqual(["proposed"]);

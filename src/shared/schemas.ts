@@ -1598,6 +1598,10 @@ export interface SenseiApi {
     remove(id: string, reason?: string): Promise<void>;
     /** Adds the next batch of starter questions; returns how many (#120). */
     askMore(): Promise<number>;
+    /** What a job page says about the tools the posting names (#733, electron/tool-answers.ts). */
+    tools(jobId: string): Promise<import("./tool-names").ToolNote[]>;
+    /** One answer for every job; null takes it back, so it is asked again. */
+    answerTool(jobId: string, name: string, answer: import("./tool-names").ToolAnswer | null, where?: string): Promise<void>;
     onChanged(callback: () => void): () => void;
   };
   /** Data analysis in About you (#200, electron/data-analysis.ts). */
