@@ -115,9 +115,12 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
   const waiting = useMemo(() => new Set(queue.items.flatMap((item) => item.jobId && item.status !== "done" ? [item.jobId] : [])), [queue]);
   const kept = useMemo(() => filtered ? jobs.filter((job) => matchesFacets(job, facets) && inOnly(job, only, favorites)) : jobs, [jobs, facets, only, favorites, filtered]);
   // Filters are about jobs; a match has neither a status nor tags, so it steps aside while one is on.
-  const items = useMemo(() => filtered ? [] : rankInbox((found?.items ?? []).filter((item) => item.status === "new" || item.id === held?.id), sort === "company" ? "company" : "fit", ranking)
+  const allItems = useMemo(() => rankInbox((found?.items ?? []).filter((item) => item.status === "new" || item.id === held?.id), sort === "company" ? "company" : "fit", ranking)
     // A posting with many offices names the person's own area.
-    .map((item) => ({ ...item, location: focusLocation(item.location, areasFor(searchedPlaces)) ?? item.location })), [found, searchedPlaces, sort, ranking, filtered, held?.id]);
+    .map((item) => ({ ...item, location: focusLocation(item.location, areasFor(searchedPlaces)) ?? item.location })), [found, searchedPlaces, sort, ranking, held?.id]);
+  const items = useMemo(() => filtered ? [] : allItems, [allItems, filtered]);
+  // What each group has without the filter, so one it empties says so and never looks as if nothing were there.
+  const unfiltered = useMemo(() => filtered ? new Map(listGroups({ jobs, matches: allItems, lines, now }).map((group) => [group.id, group.entries.length])) : null, [filtered, jobs, allItems, lines, now]);
   const groups = useMemo(() => listGroups({ jobs: kept, matches: items, lines, rounds, sort, held, waiting: filtered ? undefined : waiting, now }), [kept, items, lines, rounds, sort, held, waiting, filtered, now]);
   const typed = query.trim();
   // Search looks at everything, a job in the queue and an archived one included.
@@ -286,7 +289,8 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
   const listed = onBoard ? [] : typed ? [{ id: "results", title: "Results", rows: results.slice(0, RESULTS_FIRST).map(rowOf) }]
     : groups.map((group) => ({ id: group.id, title: GROUP_TITLES[group.id], tone: group.id === "need" ? "needs" as const : group.id === "new" ? "look" as const : group.id === "interviews" ? "soon" as const : undefined,
       // A filter names the jobs the person wants to see, so none of them is folded away.
-      first: filtered ? undefined : GROUP_FIRST[group.id], rows: group.entries.map(rowOf) }));
+      first: filtered ? undefined : GROUP_FIRST[group.id], rows: group.entries.map(rowOf),
+      none: leftOutWords(unfiltered?.get(group.id) ?? 0) ?? undefined }));
 
   /** Clicks and keys on a row while selecting, or with Cmd or Ctrl held, pick it instead of opening it. */
   function pickInstead(event: MouseEvent) {
@@ -340,13 +344,12 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
   const clear = () => { setQuery(""); setFacets(NO_FACETS); setOnly("all"); };
   const chips = facetChips(facets);
   const tools = !nothingYet && <div className="jobs-tools">
-    <input type="search" spellCheck={false} className="jobs-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search these jobs" aria-label="Search jobs" />
-    <JobFilters jobs={jobs} facets={facets} onChange={setFacets} />
+    <JobFilters jobs={jobs} query={query} onQuery={setQuery} facets={facets} onChange={setFacets} />
     <MenuButton className="jobs-menu" label="Show and sort" choice buttonProps={{ className: "btn-quiet" }} choices={[
       ...showing.map((value) => ({ id: value, label: ONLY_LABELS[value], current: only === value, run: () => setOnly(value) })),
       ...SORTS.map((value, index) => ({ id: `sort-${value}`, label: <span className={index ? undefined : "jobs-menu-break"}>{SORT_LABELS[value]}</span>, current: sort === value, run: () => setSort(value) })),
     ]}>{only === "all" ? "Show" : ONLY_LABELS[only]}</MenuButton>
-    {(chips.length > 0 || only !== "all") && <div className="filter-chips" aria-label="Filters on">{chips.map((chip) => <button key={chip.key} className="filter-chip" onClick={() => setFacets(chip.without)} aria-label={`Remove filter: ${chip.label}`}>{chip.label}<span aria-hidden="true"> ✕</span></button>)}<button className="btn-link" onClick={clear}>Show all jobs</button></div>}
+    {(typed || filtered) && <div className="filter-chips" aria-label="Filters on">{typed && <button className="filter-chip" onClick={() => setQuery("")} aria-label={`Remove filter: ${typed}`}>“{typed}”<span aria-hidden="true"> ✕</span></button>}{chips.map((chip) => <button key={chip.key} className="filter-chip" onClick={() => setFacets(chip.without)} aria-label={`Remove filter: ${chip.label}`}>{chip.label}<span aria-hidden="true"> ✕</span></button>)}<button className="btn-link" onClick={clear}>Show all jobs</button></div>}
     <SavedViews views={views} current={{ tab: only, query, facets, group: "none", sort }} onChange={(next) => { setViews(next); storeJobViews(next); }}
       onApply={(saved) => { setQuery(saved.query); setFacets(saved.facets); setOnly((showing as string[]).includes(saved.tab) ? saved.tab as Only : "all"); if ((SORTS as readonly string[]).includes(saved.sort)) setSort(saved.sort as JobsSort); const group = groupForStatus(saved.tab); if (group) { setWhole((current) => ({ ...current, [group]: true })); setGoto(group); } }} />
     <span className="toolbar-spacer" />
@@ -385,13 +388,16 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
     {healthOpen && <DataHealthPanel jobs={jobs} onOpenJob={onOpenJob} onClose={() => setHealthOpen(false)} />}
     {menu && <JobMenu job={menu.job} at={menu} handlers={handlersFor(menu.job)} onClose={() => { const id = menu.job.id; setMenu(null); rowElement(id)?.querySelector<HTMLElement>(".list-open")?.focus({ preventScroll: true }); }} />}
     {nothingYet ? null
-      : typed && !results.length ? <EmptyLine action={<button className="btn-link" onClick={() => setQuery("")}>Clear the search</button>}>No job matches “{typed}”.</EmptyLine>
-      : filtered && !kept.length ? <EmptyLine action={<button className="btn-link" onClick={clear}>Show all jobs</button>}>No jobs match these filters.</EmptyLine>
-      : onBoard ? <JobsBoard jobs={boardJobs} handlersFor={handlersFor} selecting={selecting} selected={selected} onSelect={toggleSelected} onMove={(job, status) => void update(job.id, { status: statusOfGroup(status) })} />
+      : typed && !results.length ? <EmptyLine >{filtered ? `No job matches “${typed}” with these filters.` : `No job matches “${typed}”.`}</EmptyLine>
+      : filtered && !kept.length ? <EmptyLine>No jobs match these filters.</EmptyLine>
+      : onBoard ? <JobsBoard jobs={boardJobs} leftOut={(status) => filtered ? leftOutWords(jobs.filter((job) => !isArchived(job) && statusGroupOf(job) === status).length) : null} handlersFor={handlersFor} selecting={selecting} selected={selected} onSelect={toggleSelected} onMove={(job, status) => void update(job.id, { status: statusOfGroup(status) })} />
       : <GroupedList label="Jobs" storeKey={LIST_KEY} groups={listed} openId={openId} onOpenRow={(id) => id === null ? foldRow() : openRow(id)} />}
     {typed && results.length > RESULTS_FIRST && <p className="muted">The first {RESULTS_FIRST} of {results.length}. Type more to find the one you want.</p>}
   </div>;
 }
+
+/** For a group or a column the filters leave empty; null when it has nothing without them either. */
+const leftOutWords = (count: number): string | null => count ? `${count} not shown because of the filters.` : null;
 
 /** The next round of every job in an interview process, by the same rule as the job's own page. */
 function useNextRounds(jobs: JobFolderSummary[]): Record<string, NextRound> {

@@ -29,6 +29,8 @@ export type ListGroup = {
   tone?: "needs" | "look" | "soon";
   /** How many rows show until the person asks for the rest: 0 for a group people rarely open. */
   first?: number;
+  /** Said when no row is shown though the group has some, such as rows a filter leaves out. Without it an empty group is left out. */
+  none?: string;
 };
 
 export function GroupedList({ label, groups, storeKey, openId = null, onOpenRow }: {
@@ -45,14 +47,15 @@ export function GroupedList({ label, groups, storeKey, openId = null, onOpenRow 
   const shown = groups.flatMap((group) => rowsOf(group).map((row) => row.id));
   useHeldPlace(root, shown);
   return <div className="grouped-list" ref={root} role="group" aria-label={label}>
-    {groups.filter((group) => group.rows.length > 0).map((group) => {
+    {groups.filter((group) => group.rows.length > 0 || group.none).map((group) => {
       const rows = rowsOf(group);
       const whole = Boolean(opened[group.id]);
       return <section key={group.id} className={`list-group${group.tone ? ` is-${group.tone}` : ""}`} aria-label={group.title}>
         <h2>{group.title}</h2>
         <div>
+          {!group.rows.length && <p className="list-none">{group.none}</p>}
           {rows.length > 0 && <ul>{rows.map((row) => <Row key={row.id} row={row} open={openId === row.id} onToggle={() => onOpenRow?.(openId === row.id ? null : row.id)} />)}</ul>}
-          {group.first !== undefined && group.rows.length > group.first && <button type="button" className="btn-link list-more" aria-expanded={whole} onClick={() => setOpened({ ...opened, [group.id]: !whole })}>{whole ? group.first ? "Show the latest only" : `Hide ${group.title.toLowerCase()}` : `Show ${group.first ? "all " : ""}${group.title.toLowerCase()} (${group.rows.length})`}</button>}
+          {group.first !== undefined && group.rows.length > group.first && <button type="button" className="btn-link list-more" aria-expanded={whole} onClick={() => setOpened({ ...opened, [group.id]: !whole })}>{group.first ? whole ? "Show fewer" : `Show all ${group.rows.length}` : whole ? `Hide ${group.title.toLowerCase()}` : `Show ${group.title.toLowerCase()} (${group.rows.length})`}</button>}
         </div>
       </section>;
     })}

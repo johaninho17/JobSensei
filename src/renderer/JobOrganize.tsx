@@ -20,12 +20,18 @@ const SETTINGS_LABEL: Record<string, string> = { ...Object.fromEntries(SETTINGS_
 function toggle<T>(list: T[], value: T): T[] { return list.includes(value) ? list.filter((item) => item !== value) : [...list, value]; }
 
 /** The Filters menu: company, work setup, fit, interviews, and tags, each with how many jobs it has. */
-export function JobFilters({ jobs, facets, onChange }: { jobs: JobFolderSummary[]; facets: JobFacets; onChange: (next: JobFacets) => void }) {
+export function JobFilters({ jobs, query, onQuery, facets, onChange }: { jobs: JobFolderSummary[]; query: string; onQuery: (next: string) => void; facets: JobFacets; onChange: (next: JobFacets) => void }) {
   const options = facetOptions(jobs);
-  const active = facetsActive(facets);
-  return <details className="jobs-filters">
+  const active = facetsActive(facets) + (query.trim() ? 1 : 0);
+  const words = useRef<HTMLInputElement>(null);
+  // Opened to type at once: the words are its first field.
+  return <details className="jobs-filters" onToggle={(event) => { if (event.currentTarget.open) words.current?.focus(); }}>
     <summary className="filter-toggle" aria-label={`Filters${active ? `, ${active} on` : ""}`}>Filters{active > 0 && <span>{active}</span>}</summary>
     <div className="jobs-filters-menu menu menu-panel">
+      <label className="jobs-filter-row"><span>Words</span>
+        <input ref={words} type="text" spellCheck={false} value={query} placeholder="Company, title, place or notes" onChange={(event) => onQuery(event.target.value)}
+          onKeyDown={(event) => { if (event.key !== "Enter") return; const menu = event.currentTarget.closest("details")!; menu.open = false; menu.querySelector("summary")!.focus(); }} />
+      </label>
       <label className="jobs-filter-row"><span>Company</span>
         <select value={facets.company ?? ""} onChange={(event) => onChange({ ...facets, company: event.target.value || null })}>
           <option value="">Any company</option>
@@ -54,7 +60,7 @@ export function JobFilters({ jobs, facets, onChange }: { jobs: JobFolderSummary[
       </label>}
       {(options.tags.length > 0 || facets.tags.length > 0) && <div className="jobs-filter-row"><span>Tags</span><div className="pill-group">{options.tags.map((tag) => <button key={tag.name} type="button" className="pill" aria-pressed={facets.tags.some((own) => own.toLowerCase() === tag.name.toLowerCase())} onClick={() => onChange({ ...facets, tags: facets.tags.some((own) => own.toLowerCase() === tag.name.toLowerCase()) ? facets.tags.filter((own) => own.toLowerCase() !== tag.name.toLowerCase()) : [...facets.tags, tag.name] })}>{tag.name} <small>{tag.count}</small></button>)}</div></div>}
       {options.tags.length === 0 && <p className="muted jobs-filter-hint">Add tags on a job's Overview (Tracking) to filter by them here.</p>}
-      {active > 0 && <button type="button" className="btn-link" onClick={() => onChange(NO_FACETS)}>Clear filters</button>}
+      {active > 0 && <button type="button" className="btn-link" onClick={() => { onChange(NO_FACETS); onQuery(""); }}>Clear filters</button>}
     </div>
   </details>;
 }

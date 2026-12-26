@@ -9,8 +9,10 @@ import { JobMenu, JobMenuButton, type JobMenuHandlers } from "./JobMenu";
 
 export const BOARD_FIRST = 12;
 
-export function JobsBoard({ jobs, handlersFor, selecting, selected, onSelect, onMove }: {
+export function JobsBoard({ jobs, leftOut, handlersFor, selecting, selected, onSelect, onMove }: {
   jobs: JobFolderSummary[];
+  /** What a column says when a filter leaves out every job it has; null when it has none. */
+  leftOut: (status: StatusGroup) => string | null;
   handlersFor: (job: JobFolderSummary) => JobMenuHandlers;
   selecting: boolean;
   selected: Set<string>;
@@ -64,6 +66,7 @@ export function JobsBoard({ jobs, handlersFor, selecting, selected, onSelect, on
       const drop = !dragJob || statusGroupOf(dragJob) === status ? "" : canMoveTo(dragJob, status) ? " can-drop" : " no-drop";
       return <section key={status} data-group={status} className={`jobs-board-column${column.length ? "" : " is-empty"}${drop}${dropOn === status ? " is-over" : ""}`} aria-label={`${statusGroupLabel(status)}, ${plural(column.length, "job")}`}>
         <h2 className="jobs-board-head" tabIndex={-1}>{statusGroupLabel(status)}</h2>
+        {!column.length && leftOut(status) && <p className="list-none">{leftOut(status)}</p>}
         {column.length > 0 && <ul className="jobs-board-cards">{(open ? column : column.slice(0, BOARD_FIRST)).map((job) => <JobCard key={job.id} job={job} handlers={{ ...handlersFor(job), onSetStatus: (next) => move(job, next, "menu") }} selecting={selecting} selected={selected.has(job.id)} dragged={dragJob === job} onSelect={(event) => onSelect(job.id, event)} onDrag={() => setDragging({ id: job.id, from: status })} onDragEnd={endDrag} />)}</ul>}
         {column.length > BOARD_FIRST && <button className="btn-link jobs-board-more" aria-expanded={open} onClick={() => setOpened((current) => { const next = new Set(current); if (!next.delete(status)) next.add(status); return next; })}>{open ? "Show fewer" : `Show ${column.length - BOARD_FIRST} more`}</button>}
       </section>;

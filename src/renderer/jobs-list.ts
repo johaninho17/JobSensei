@@ -15,7 +15,7 @@ export const GROUP_TITLES: Record<GroupId, string> = {
   applied: "Applied", saved: "Saved", archived: "Archived",
 };
 /** How many rows a group shows until the person asks for the rest. */
-export const GROUP_FIRST: Partial<Record<GroupId, number>> = { new: 8, applied: 8, saved: 0, archived: 0 };
+export const GROUP_FIRST: Partial<Record<GroupId, number>> = { need: 5, new: 8, applied: 8, saved: 0, archived: 0 };
 /** An added job nobody decided about is new for this long; after that it stands under Saved. */
 export const NEW_DAYS = 14;
 export const RESULTS_FIRST = 60;
