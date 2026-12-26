@@ -47,6 +47,7 @@ import { spawnSync } from "node:child_process";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { _electron } from "playwright-core";
+import { STARTS, startsAgain } from "./drive-start.mjs";
 
 const args = process.argv.slice(2);
 let out = resolve("drive-output");
@@ -146,9 +147,6 @@ async function openedFolder() {
 }
 
 class FolderEscape extends Error {}
-/** The first copy of Agy's files sometimes fails under Playwright's debugger on a busy computer, never in the app itself (#655). */
-const START_FAULT = /startup initialization error: Error: (?:ENOTSUP|EISDIR)/;
-const STARTS = 3;
 const start = Number(process.env.DRIVE_START || 1);
 let stepRan = false;
 const errors = [];
@@ -377,8 +375,7 @@ try {
   if (ownHome) console.log(`Stub Agy calls: ${(await readFile(agyLog, "utf8").catch(() => "")).split("\n").filter(Boolean).length}`);
   await rm(scratch, { recursive: true, force: true }).catch(() => undefined);
 }
-// Only before the first step, so no step ever runs twice.
-if (failed && !stepRan && start < STARTS && START_FAULT.test(mainLog.join(""))) {
+if (startsAgain({ failed, stepRan, start, log: mainLog.join("") })) {
   console.log(`The app didn't start (#655). Starting it again, ${start + 1} of ${STARTS}.`);
   process.exit(spawnSync(process.execPath, process.argv.slice(1), { stdio: "inherit", env: { ...process.env, DRIVE_START: String(start + 1) } }).status ?? 1);
 }
