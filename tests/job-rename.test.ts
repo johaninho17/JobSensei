@@ -60,7 +60,7 @@ describe("rename a job folder to match its details (#115)", () => {
     expect(linked.map((recording) => recording.jobId)).toEqual(["northstar-labs-support-engineer", "northstar-labs-support-engineer"]);
   });
 
-  it("keeps a recording that pointed at the job only by its file name or title (#740)", async () => {
+  it("keeps a recording linked only by its file name, and never links one that was only suggested (#740, U230)", async () => {
     const { root, write } = await workspace();
     await write("debrief/acme-recruiter.md", "A call about the queue.");
     await write("debrief/tuesday.md", "Meeting Title: Acme support engineer interview\n\nAcme asked about the queue.");
@@ -68,7 +68,7 @@ describe("rename a job folder to match its details (#115)", () => {
     await renameJobFolder(root, OLD);
     const NEW = "northstar-labs-support-engineer";
     const after = await scanRecordings(root, [{ id: NEW, company: "Northstar Labs", title: "Support Engineer" }]);
-    expect(Object.fromEntries(after.map((recording) => [recording.path, recording.jobId]))).toEqual({ "debrief/acme-recruiter.md": NEW, "debrief/lunch.md": null, "debrief/tuesday.md": NEW });
+    expect(Object.fromEntries(after.map((recording) => [recording.path, recording.jobId]))).toEqual({ "debrief/acme-recruiter.md": NEW, "debrief/lunch.md": null, "debrief/tuesday.md": null });
   });
 
   it("puts every stored reference back when the folder can't be moved", async () => {

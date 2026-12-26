@@ -83,15 +83,15 @@ async function textFiles(root: string): Promise<string[]> {
 }
 
 /**
- * The recordings that point at a job only by their file name or title (#740): nothing is stored for them, so the rename
- * would lose them. `saved`: the job as its posting named it, which an older title may still use.
+ * The recordings linked to a job only through their file name (#740): nothing is stored for them, so the rename would
+ * lose them. A job that is only suggested is not stored: linking stays the user's click (U230). `saved`: the job as its posting named it, which an older title may still use.
  */
 async function recordingsByName(workspace: string, jobId: string, saved: { company?: string | null; title?: string | null }, { asRecordingJob, scanRecordings }: typeof import("./content-refresh")): Promise<string[]> {
   const jobs = (await listJobFolders(workspace)).map(asRecordingJob);
   const before = jobs.map((job) => job.id === jobId ? { ...job, company: saved.company ?? job.company, title: saved.title ?? job.title } : job);
   const self = (await readCandidateProfile(workspace).catch(() => null))?.identity.fullName ?? null;
   const found = [...await scanRecordings(workspace, jobs, self), ...await scanRecordings(workspace, before, self)];
-  return [...new Set(found.filter((entry) => !entry.chosen && (entry.jobId === jobId || entry.suggestedJobId === jobId)).map((entry) => entry.path))];
+  return [...new Set(found.filter((entry) => !entry.chosen && entry.jobId === jobId).map((entry) => entry.path))];
 }
 
 /** A system error ("EPERM: operation not permitted, rename …") says nothing about what to do. */
