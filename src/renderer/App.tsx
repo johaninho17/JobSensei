@@ -1453,7 +1453,7 @@ const SHORTCUTS: Array<[string, string]> = [
 ];
 /** Off until the person turns them on (single-keys.ts). */
 const SINGLE_KEYS: Array<[string, string]> = [
-  ["g then j / s / i / c / a / d", "Go to Jobs, Job Search, Interviews, your career files, Agy, or Help"],
+  ["g then j / s / i / c / a / d", "Go to Jobs, the job search, Interviews, your career files, Agy, or Help"],
   ["[ and ]", "Previous or next job in the Jobs list you came from (on a job page)"],
   ["1 – 4", "Set the open job to Saved, Applied, Interviewing, or Offer"],
   ["5 5 / 6 6", "Mark the open job Rejected or Withdrawn (press twice; Undo in the toast)"],
