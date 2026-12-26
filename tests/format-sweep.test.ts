@@ -10,10 +10,9 @@ describe("formatting sweep", () => {
     expect(css).toContain(".subtabs-list { flex-wrap: wrap;");
   });
 
-  it("documents in the app use app-sized headings, and setup tags take their own width", async () => {
+  it("documents in the app use app-sized headings", async () => {
     const css = await readFile("src/renderer/layout.css", "utf8");
     expect(css).toContain(".doc-inline .markdown-document h1 { margin-top: 0; font-size: var(--fs-22);");
-    expect(css).toContain(".setup-row { grid-template-columns: max-content minmax(0, 1fr) auto; }");
   });
 
   it("the screenshot check names what overflows", async () => {

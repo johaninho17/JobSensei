@@ -111,7 +111,7 @@ describe("round page draws data (#307)", () => {
 
   it("the round page no longer reads research or prep sections by heading when data exists", () => {
     const view = readFileSync("src/renderer/InterviewView.tsx", "utf8");
-    expect(view).toContain("data.research ? <ResearchPanels");
+    expect(view).toMatch(/data\.research \? .*<ResearchPanels/);
     expect(view).toContain("data.prep ? <PrepPanels");
     expect(view).toContain("data.bank ? cardsFromBank(data.bank)");
   });

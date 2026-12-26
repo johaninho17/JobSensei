@@ -40,7 +40,7 @@ export function entryForEnter(query: string, entries: PaletteEntry[], moved: num
 
 const resultGroups: Array<[SearchResultKind, string]> = [
   ["job", "Jobs"],
-  ["career", "Career context"],
+  ["career", "Your files"],
   ["application", "Application files"],
   ["interview", "Interview and challenge material"],
 ];

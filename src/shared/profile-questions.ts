@@ -4,7 +4,7 @@ import type { JobFolderSummary } from "./schemas";
 import { effectiveStatus } from "./tracker";
 
 /**
- * Questions for you (Profile page): asked only from real gaps in the user's own data, kept until answered or removed.
+ * Questions for you (About you): asked only from real gaps in the user's own data, kept until answered or removed.
  * Answers go to their owner: career records (filed by Agy, electron/answer-filing.ts), the tracker, search settings, or
  * the profile's interview logistics (electron/questions.ts).
  */

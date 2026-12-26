@@ -6,9 +6,9 @@ import { pageRow, placeOf, placesFor } from "../src/renderer/places";
 import { PageRow, TopBar } from "../src/renderer/TopBar";
 import { REQUEST_WORDS } from "../src/renderer/words";
 
-const solo = placesFor({ jobSearch: true, interviews: true, mockInterview: true, overview: true, agyPage: true, candidates: false });
-const recruiter = placesFor({ jobSearch: false, interviews: false, mockInterview: false, overview: false, agyPage: false, candidates: true });
-const kinds = (places: typeof solo) => places.flatMap((place) => place.pages.flatMap((page) => page.also ? [page.kind, page.also] : [page.kind]));
+const solo = placesFor({ jobSearch: true, interviews: true, agyPage: true, candidates: false });
+const recruiter = placesFor({ jobSearch: false, interviews: false, agyPage: false, candidates: true });
+const kinds = (places: typeof solo) => places.flatMap((place) => place.pages.flatMap((page) => [page.kind]));
 
 // U229: the sidebar is gone. Everything it opened is in one table, so no page can be left without a door.
 describe("where every page lives", () => {
@@ -32,7 +32,7 @@ describe("where every page lives", () => {
     expect(placeOf("job", solo)).toBe("jobs");
     expect(pageRow("job", solo)).toEqual([]);
     expect(pageRow("jobs-home", recruiter)).toEqual([]);
-    expect(pageRow("context-home", solo).map((page) => page.label)).toEqual(["Profile", "Get better", "Mock interview", "Numbers"]);
+    expect(pageRow("setup-home", solo)).toEqual([]);
   });
 });
 

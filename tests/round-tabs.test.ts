@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { roundStep } from "../src/renderer/InterviewView";
+import type { InterviewStep } from "../src/shared/interview-progress";
 import { importRecordingText } from "../electron/recording-import";
 
 // #268: a round's page has Prep, Questions, Mock, Debrief; files sit in a menu. #307 (2026-12-02): the job's
@@ -15,17 +17,34 @@ describe("interview round page", () => {
     expect(view).toMatch(/\{ id: "research" as const, label: "Research"/);
     expect(view).not.toMatch(/\{ id: "files"/);
     expect(view).toContain("Company research");
-    expect(view).toContain('className="iv-files-menu"');
+    expect(view).toContain('label="More for this round"');
   });
 
   // #587: one question at a time, rounds on the top line, one main button, a date the user can set.
   it("shows one question beside the list, keeps the search, and has no cards to open", () => {
-    expect(view).toContain('<nav className="qa-list" aria-label="Questions"');
-    expect(view).toContain('<article className="qa-answer panel">');
-    expect(view).toContain('placeholder="Search this round  /"');
+    expect(view).toContain('<TwoTexts listTitle="What they may ask"');
+    expect(view).toContain('<article className="paper iv-answer"');
+    expect(view).toContain('aria-label="Search the questions"');
     expect(view).not.toMatch(/icard|Expand all|aria-expanded=\{hasDetail/);
     const css = readFileSync("src/renderer/layout.css", "utf8");
-    expect(css).not.toMatch(/\.icard|\.iv-rail|\.iv-qlayout|\.iv-stepper/);
+    expect(css).not.toMatch(/\.icard|\.iv-|\.qa-|\.live-|\.round-line/);
+  });
+
+  // Lead-changes 12h: another company's questions or research never pass for this job's.
+  it("says which job the questions and the research were written for", () => {
+    expect(view.match(/<WrittenFor job=\{job\} \/>/g)?.length).toBe(3);
+  });
+
+  it("names one next step from facts only, and none when its view is open", () => {
+    const step = (date: string | null) => ({ label: "Hiring manager", date, time: null, state: "next", over: false }) as unknown as InterviewStep;
+    const has = { today: "2026-12-25", cards: true, view: "questions" as const, canPrepare: true, mock: true };
+    expect(roundStep(step(null), "mock", has)).toMatchObject({ sentence: "Practice the hiring manager interview", act: "mock" });
+    expect(roundStep(step("2026-12-25"), "live", has)).toMatchObject({ sentence: "The hiring manager interview is today", act: "live" });
+    // A round without a date says nothing about when.
+    expect(roundStep(step(null), "prepare", has)?.sentence).toBe("The hiring manager interview is not prepared");
+    expect(roundStep(step(null), "mock", { ...has, view: "mock" })).toBeNull();
+    expect(roundStep(step(null), "debrief", { ...has, view: "debrief" })).toBeNull();
+    expect(roundStep(step(null), "prepare", { ...has, canPrepare: false })).toBeNull();
   });
 
   it("puts one main button on the title line, by the rule the Interviews page uses", () => {
@@ -54,7 +73,7 @@ describe("interview round page", () => {
 
   it("Mock interview opens the mock page from other pages, where any current job and round can be practiced (#279)", () => {
     const app = readFileSync("src/renderer/App.tsx", "utf8");
-    expect(app).toContain('const openMockInterview = () => void showPage("mock-home");');
+    expect(app).toContain('const openMockInterview = () => void openAbout("mocks");');
     expect(app).toContain("onOpenMock={FEATURES.mockInterview ? openMockInterview : undefined}");
   });
 
