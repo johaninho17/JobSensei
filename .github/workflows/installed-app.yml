@@ -173,6 +173,12 @@ jobs:
           DRIVE_INSTALLED="$APP" npm run --silent drive -- --out out/calendar \
             "open-job Parcelwren" "tab Interview" "click Add to calendar" "wait 15000" "screen calendar" 2>&1 | tee out/calendar.log
           cp "$TMPDIR"/jobsensei-calendar/*.ics out/calendar/
+          # Accept the event, then show its day: only then is its date and time on the screen (#626).
+          osascript -e 'tell application "Calendar" to activate' -e 'delay 2' -e 'tell application "System Events" to key code 36' || true
+          sleep 5
+          osascript -e 'tell application "Calendar"' -e 'switch view to day view' -e 'view calendar at ((current date) + 7 * days)' -e 'end tell' || true
+          sleep 8
+          node scripts/screen.mjs out/calendar/calendar-day.png
 
       - name: Is there a calendar app on this Windows?
         if: runner.os == 'Windows'
