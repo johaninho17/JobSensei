@@ -96,12 +96,13 @@ const lineItems = (line: string): Item[] => {
 /** A line that lists nothing but spoken languages. */
 const isSpokenLine = (line: string) => { const items = lineItems(line); return items.length > 0 && items.every((item) => item.spoken); };
 
+/** The items a line lists. "Portuguese: fluent" is a language with its level, not a label with a skill. */
+const skillsOf = (line: string) => { const whole = line.replace(/^\s*[-*+]\s+/, ""); return spokenItem(whole) ? [whole] : splitSkills(line).skills; };
+
 /** Each language the base resume names anywhere outside the jobs, with the highest level it gives. */
 function baseLanguages(baseline: CanonicalResumeBaseline): Map<string, number> {
   const levels = new Map<string, number>();
   const lines = [...baseline.originalSkillsLines, ...baseline.educationLines ?? [], ...(baseline.extraSections ?? []).flatMap((section) => section.lines), ...baseline.originalSummaryLines ?? [], ...baseline.headerLines ?? []];
-  // "Portuguese: fluent" is a language with its level, not a label with a skill.
-  const skillsOf = (line: string) => { const whole = line.replace(/^\s*[-*+]\s+/, ""); return spokenItem(whole) ? [whole] : splitSkills(line).skills; };
   for (const line of lines) for (const { spoken } of itemsOf(skillsOf(line))) {
     for (const name of spoken?.names ?? []) levels.set(name, Math.max(levels.get(name) ?? 0, spoken!.level));
   }
@@ -122,6 +123,9 @@ export function withBaseLanguages(baseline: CanonicalResumeBaseline, drafted: st
   const own = baseline.originalSkillsLines.filter(isSpokenLine);
   const mixed = baseline.originalSkillsLines.find((line) => isLanguagesLine(line) && !isSpokenLine(line) && lineItems(line).some((item) => item.spoken));
   const ownItems = mixed ? lineItems(mixed).filter((item) => item.spoken).map((item) => item.text) : [];
+  // What the resume says in the base resume's words whatever the draft does: those are never drafted a second time.
+  const stated = new Set([...own, ...ownItems, ...baseline.educationLines ?? [], ...(baseline.extraSections ?? []).flatMap((section) => section.lines), ...baseline.headerLines ?? []]
+    .flatMap((line) => itemsOf(skillsOf(line))).flatMap((item) => item.spoken?.names ?? []));
   const placed = new Set<string>();
   const lines = drafted.flatMap((text, from): SkillsLine[] => {
     const items = lineItems(text);
@@ -135,7 +139,7 @@ export function withBaseLanguages(baseline: CanonicalResumeBaseline, drafted: st
       if (!spoken) return true;
       const claims = more(spoken);
       if (claims) leftOut.push(item);
-      return !claims && !languages;
+      return !claims && !languages && !spoken.names.every((name) => stated.has(name));
     }).map((item) => item.text);
     if (isLanguagesLine(text) && mixed && !placed.has(mixed) && kept.length) { kept.push(...ownItems); placed.add(mixed); }
     if (kept.length) {
