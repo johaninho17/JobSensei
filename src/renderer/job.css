@@ -18,6 +18,7 @@
 .job-document { display: grid; margin-top: var(--space-2); grid-template-columns: minmax(0, 1fr); gap: var(--space-3); scroll-margin-top: var(--space-5); }
 .job-document .subtabs-panel { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: var(--space-3); }
 .job-document .subtabs-panel > :not(button, p) { width: 100%; }
+.job-document .subtabs-panel:focus-visible { border-radius: var(--radius-m); box-shadow: var(--focus); }
 .job-document p.muted { margin: 0; }
 
 /* "What they ask for" and the tabs stand on one line. */

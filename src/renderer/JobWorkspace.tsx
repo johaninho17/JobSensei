@@ -43,7 +43,7 @@ type View = NoteDocument | "questions" | "checks" | "files" | "details";
 const NO_LINES: JobLine[] = [];
 const LOOK_UP: Partial<Record<View | "interview", string>> = { checks: "Checks and fit", files: "Files", details: "Details and notes" };
 
-export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, status, applicationLoading, overview: loadedOverview, interviewLoading: overviewLoading, jobTree, jobActions, queuePlace = null, baseResume, onAskAgy, onStatus, onSelect, activeTab, activeRoundId, onNavigate, onInsertPrompt, onUpdateTracker, onJobChanged, onJobRenamed }: {
+export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, status, applicationLoading, overview: loadedOverview, interviewLoading: overviewLoading, jobTree, jobActions, queuePlace = null, baseResume, onAddResume, onAskAgy, onStatus, onSelect, activeTab, activeRoundId, onNavigate, onInsertPrompt, onUpdateTracker, onJobChanged, onJobRenamed }: {
   evaluationRequest?: { jobId: string; at: number } | null;
   onOpenJobs: () => void;
   job: JobFolderSummary;
@@ -56,6 +56,8 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
   /** Where the job is in Agy's line, if it is in it (#595). */
   queuePlace?: QueuePlace | null;
   baseResume: string | null;
+  /** Opens the place where the base resume is added. */
+  onAddResume: () => void;
   /** Opens the Agy panel. */
   onAskAgy: () => void;
   onStatus: (status: ApplicationStatus) => void;
@@ -170,7 +172,16 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     put(next);
     const now = words ? linesOf(next[target]).find((candidate) => candidate.id === line.id) ?? null : null;
     if (now) followLine({ jobId: job.id, document: target, line: now.text });
-    if (choice === "takeOut") { setPicked(null); sheet.current?.focus({ preventScroll: true }); }
+    if (choice === "takeOut") {
+      setPicked(null);
+      sheet.current?.focus({ preventScroll: true });
+      toast("Line taken out.", () => {
+        sheet.current?.focus({ preventScroll: true });
+        own(line.text);
+        void window.sensei.jobs.lineChoice(job.id, { document: target, id: null, line: line.text, choice: "putIn" })
+          .then(documentsChanged, (caught: unknown) => toast(messageOf(caught, "The line could not be put back.")));
+      });
+    }
     if (choice !== "keep") documentsChanged();
     void window.sensei.jobs.getApplicationStatus(job.id).then(onStatus).catch(() => undefined);
   }
@@ -275,7 +286,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
   const postingLink = /^https?:\/\//i.test(job.role?.source ?? "") ? job.role!.source : null;
   const roundNext = FEATURES.interviews && nowRound ? roundStep(nowRound, roundAction(nowRound, FEATURES.mockInterview, today), { today, cards: Boolean(nowRound.round?.artifactPaths.questionBank), view: null, canPrepare: true, mock: FEATURES.mockInterview }) : null;
   const step = jobStep({
-    job, posting: postingPath !== null, queue: queuePlace, letters: FEATURES.coverLetters,
+    job, posting: postingPath !== null, baseResume: baseResume !== null, queue: queuePlace, letters: FEATURES.coverLetters,
     documents: lines ? { toCheck: toCheck(lines.resume) + toCheck(lines.letter), notOpened: notOpened(lines.resume) + notOpened(lines.letter), resume: lines.resume !== null } : null,
     otherErrors: issues.filter((issue) => issue.severity === "error" && findingDocument(issue) === null).length,
     pdf: resumePath ? pdf : null, link: postingLink !== null, onePdf: sources.length === 1,
@@ -299,6 +310,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
   function act() {
     if (step?.action === OPEN_POSTING) window.open(postingLink!);
     else if (kind === "write" && draftAction) onInsertPrompt(draftAction);
+    else if (kind === "resume") onAddResume();
     else if (kind === "check") showFirst();
     else if (kind === "found") go("checks");
     else if (kind === "pdfs") void makePdfs();
@@ -405,7 +417,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
                 action={step?.action ? { label: busy && kind === "pdfs" ? "Making…" : step.action, onClick: act, disabled: kind === "write" && !draftAction } : undefined}>
                 {step?.quiet && <button className="btn-link" disabled={busy} onClick={actQuietly}>{step.quiet}</button>}
                 {kind === "offer" && <button className="btn-quiet" onClick={() => saveOutcome("declined")}>I declined it</button>}
-                {kind === "write" && !drafted && <button className="btn-quiet" onClick={() => void onUpdateTracker({ archivedAt: localDay() }).then(() => toast("Archived. It is under Archived in Jobs."))}>Not for me</button>}
+                {(kind === "write" || kind === "resume") && !drafted && <button className="btn-quiet" onClick={() => void onUpdateTracker({ archivedAt: localDay() }).then(() => toast("Archived. It is under Archived in Jobs."))}>Not for me</button>}
                 {stale && <button className="btn-quiet" onClick={() => onInsertPrompt(draftAction)}>Write it again</button>}
               </NextStep> : null}
         </div>

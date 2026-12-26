@@ -10,7 +10,7 @@ import { invalidateSearchIndex } from "./search";
 import { resolveAgyExecutable } from "./terminal";
 
 const documentSchema = z.enum(["resume", "letter"]);
-const choiceSchema = z.object({ document: documentSchema, id: z.string().nullable(), line: z.string().min(1), choice: z.enum(["keep", "back", "undoAgy", "takeOut", "reword"]), text: z.string().max(4000).optional() });
+const choiceSchema = z.object({ document: documentSchema, id: z.string().nullable(), line: z.string().min(1), choice: z.enum(["keep", "back", "undoAgy", "takeOut", "reword", "putIn"]), text: z.string().max(4000).optional() });
 
 export function registerJobLinesIpc(ctx: FeatureContext): void {
   const writer = new LineWriter(async (workspace) => {

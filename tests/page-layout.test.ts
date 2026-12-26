@@ -210,7 +210,7 @@ describe("Show less, reveal on demand: documents (U89, #185)", () => {
 describe("Show less, reveal on demand: saved messages (U89, #187)", () => {
   it("finished saves are a toast, not a label that stays", async () => {
     const shared = await readFile("src/renderer/app-shared.tsx", "utf8");
-    expect(shared).toContain("export function toast(message: string)");
+    expect(shared).toContain("export function toast(message: string");
     for (const file of ["AgyBehaviorSettings", "BrowserSetting", "CandidateProfile", "RecruiterSettings"]) {
       const source = await readFile(`src/renderer/${file}.tsx`, "utf8");
       expect(source, file).toContain("toast(");

@@ -58,7 +58,7 @@ export function FitBadge({ rating, gate = FIT_GATE }: { rating: number | null; /
 }
 
 /** A pop-up for something that just finished ("Saved."): a toast, never a label that stays on the page (U89). */
-export function toast(message: string): void { window.dispatchEvent(new CustomEvent("sensei-announce", { detail: message })); }
+export function toast(message: string, /** Shows Undo beside it. */ undo?: () => void): void { window.dispatchEvent(new CustomEvent("sensei-announce", { detail: undo ? { message, undo } : message })); }
 export const OPEN_SETTINGS_EVENT = "sensei-open-settings";
 /** Opens the Settings page on one of its sections, from a place that has no way there of its own. */
 export function openSettingsAt(section: string): void {

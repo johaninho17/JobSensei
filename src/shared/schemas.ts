@@ -1747,7 +1747,7 @@ export interface SenseiApi {
     /** The resume and letter line by line, with what they ask (U229; electron/job-lines.ts). */
     lines(jobId: string): Promise<import("./job-lines").JobLines>;
     /** Saves one decision about a line and returns the lines after it. `id` and `line` are the line as shown. */
-    lineChoice(jobId: string, input: { document: "resume" | "letter"; id: string | null; line: string; choice: import("./job-lines").LineChoice; text?: string }): Promise<import("./job-lines").JobLines>;
+    lineChoice(jobId: string, input: { document: "resume" | "letter"; id: string | null; line: string; choice: import("./job-lines").LineChoice | /** Undoes "takeOut". */ "putIn"; text?: string }): Promise<import("./job-lines").JobLines>;
     /** Keeps a changed heading, job, date or school as the person's own (#718). */
     keepPart(jobId: string, document: "resume" | "letter", part: string): Promise<import("./job-lines").JobLines>;
     /** Remembers which changed lines the person has looked at, until the next draft. */

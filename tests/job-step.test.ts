@@ -9,7 +9,7 @@ import { readSession, writeSession } from "../src/renderer/ui-state";
 const now = new Date(2026, 11, 20, 12);
 const job = (drafted: boolean, tracker: Partial<JobTracker> | null = null) => ({ id: "northwind", hasApplicationMaterials: drafted, tracker: tracker && { status: "saved", appliedAt: null, archivedAt: null, notes: "", history: [], ...tracker } }) as unknown as JobFolderSummary;
 type Input = Parameters<typeof jobStep>[0];
-const base = { posting: true, queue: null, letters: true, documents: { toCheck: 0, notOpened: 0, resume: true }, otherErrors: 0, pdf: "none", link: true, onePdf: false, round: null, prepare: null, now } satisfies Omit<Input, "job">;
+const base = { posting: true, baseResume: true, queue: null, letters: true, documents: { toCheck: 0, notOpened: 0, resume: true }, otherErrors: 0, pdf: "none", link: true, onePdf: false, round: null, prepare: null, now } satisfies Omit<Input, "job">;
 const step = (over: Partial<Input>) => jobStep({ ...base, job: job(true), ...over });
 
 describe("the next step of a job", () => {
@@ -28,6 +28,10 @@ describe("the next step of a job", () => {
     const applied = job(true, { status: "applied", appliedAt: "2026-12-20", history: [{ status: "applied", at: "2026-12-20T09:00:00" }] as never });
     expect(step({ job: applied, pdf: "current" })).toEqual({ kind: "applied", sentence: "Marked as applied today", detail: "Drag the PDFs into the application.", action: "Open the posting", quiet: "Not sent yet" });
     expect(step({ job: applied, link: false })).toEqual({ kind: "applied", sentence: "Marked as applied today", quiet: "Not sent yet" });
+  });
+  it("asks for the person's own resume before a draft", () => {
+    expect(step({ job: job(false), baseResume: false })).toEqual({ kind: "resume", sentence: "Your resume comes first", action: "Add your resume" });
+    expect(step({ baseResume: false })?.kind).toBe("pdfs");
   });
   it("a line to check comes before the PDFs, even when they are made", () => {
     expect(step({ documents: { toCheck: 1, notOpened: 0, resume: true }, pdf: "current" })?.kind).toBe("check");

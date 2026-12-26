@@ -146,6 +146,30 @@ describe("choices on a line", () => {
     expect(await resume()).toContain("\n**Cloud & Infrastructure:** Docker, Datadog.\n");
   });
 
+  it("puts lines taken out back where they stood, letter for letter, in either order", async () => {
+    const before = await resume();
+    const added = linesOf((await jobLinesFor(root, JOB)).resume).filter((candidate) => candidate.kind === "new").slice(0, 2);
+    for (const order of [added, [...added].reverse()]) {
+      for (const one of added) await choose(one.text, "takeOut");
+      expect(await resume()).not.toContain(added[0]!.text);
+      for (const one of order) await chooseLine(root, JOB, { document: "resume", id: null, line: one.text, choice: "putIn" });
+      expect(await resume()).toBe(before);
+    }
+    await expect(chooseLine(root, JOB, { document: "resume", id: null, line: added[0]!.text, choice: "putIn" })).rejects.toThrow(/can't be put back/);
+  });
+
+  it("puts a letter's paragraph back with the empty line around it, the last one too", async () => {
+    const file = join(root, "jobs", JOB, "cover_letter.md");
+    const before = await readFile(file, "utf8");
+    const paragraphs = linesOf((await jobLinesFor(root, JOB)).letter);
+    for (const one of [paragraphs[0]!, paragraphs.at(-1)!]) {
+      await chooseLine(root, JOB, { document: "letter", id: one.id, line: one.text, choice: "takeOut" });
+      expect(await readFile(file, "utf8")).not.toBe(before);
+      await chooseLine(root, JOB, { document: "letter", id: null, line: one.text, choice: "putIn" });
+      expect(await readFile(file, "utf8")).toBe(before);
+    }
+  });
+
   it("refuses a line that is no longer there, and writes nothing", async () => {
     const before = await resume();
     await expect(chooseLine(root, JOB, { document: "resume", id: "resume-9", line: "Words that were there before.", choice: "takeOut" })).rejects.toThrow(/isn't in the document/);

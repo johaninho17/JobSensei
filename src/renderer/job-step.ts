@@ -4,7 +4,7 @@ import type { JobFolderSummary } from "../shared/schemas";
 import { appliedToday, effectiveStatus, isArchived } from "../shared/tracker";
 import { resumeStep } from "./next-step";
 
-export type JobStepKind = "queued" | "write" | "check" | "found" | "pdfs" | "mark" | "applied" | "offer" | "round" | "prepare";
+export type JobStepKind = "queued" | "resume" | "write" | "check" | "found" | "pdfs" | "mark" | "applied" | "offer" | "round" | "prepare";
 export type JobStep = { kind: JobStepKind; sentence: string; detail?: string; /** None while the job waits for Agy. */ action?: string; /** The quiet way, never the loudest button: taking "applied" back, or marking it once the posting is open. */ quiet?: string };
 export type PdfState = "none" | "stale" | "current";
 
@@ -13,6 +13,8 @@ export const OPEN_POSTING = "Open the posting";
 export function jobStep(input: {
   job: JobFolderSummary;
   posting: boolean;
+  /** The person's own resume is in the app; without it nothing can be written. */
+  baseResume: boolean;
   queue: { state: "waiting" | "running" | "stopped"; text: string } | null;
   letters: boolean;
   /** The documents as read; null while they are being read or can't be. */
@@ -44,6 +46,7 @@ export function jobStep(input: {
     return result === "accepted" || result === "declined" ? null : { kind: "offer", sentence: "You have an offer. What did you answer?", action: "I accepted it" };
   }
   if (queue && queue.state !== "stopped") return { kind: "queued", sentence: queue.text };
+  if (status === "saved" && !job.hasApplicationMaterials && input.posting && !input.baseResume) return { kind: "resume", sentence: "Your resume comes first", action: "Add your resume" };
   if (status === "saved" && !job.hasApplicationMaterials) return input.posting ? {
     kind: "write", sentence: `Write a resume${input.letters ? " and letter" : ""} for this job`,
     detail: queue ? `Last time it stopped: ${queue.text}` : "Agy, the AI writer in this app, writes a draft. You look it over next to the posting.", action: input.letters ? "Write them" : "Write it",

@@ -329,7 +329,7 @@ try {
       console.log(`  brass: ${found.length ? found.join(" | ") : "none"}`);
       if (found.length > 1) throw new Error("brass shows more than once");
     },
-    focused: async () => { console.log(`  focus: ${await page.evaluate(() => { const el = document.activeElement; return el ? `${el.tagName.toLowerCase()} "${el.getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 80) ?? ""}"` : "none"; })}`); },
+    focused: async () => { console.log(`  focus: ${await page.evaluate(() => { const el = document.activeElement; return el ? `${el.tagName.toLowerCase()} "${el.getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 80) ?? ""}"${el.matches(":focus-visible") && (getComputedStyle(el).boxShadow !== "none" || getComputedStyle(el).outlineStyle !== "none") ? ", ring" : ", no ring"}` : "none"; })}`); },
     // Text drawn wider than its card (#586).
     spills: async () => {
       const wide = await page.locator(".job-card").evaluateAll((cards) => cards.flatMap((card) => {

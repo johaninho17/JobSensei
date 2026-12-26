@@ -50,7 +50,7 @@ The app runs hidden (`scripts/quiet-window.cjs`), so a run never covers the user
 | `mark-as <status>` | in select mode, set the status of the selected jobs |
 | `spills` | text drawn wider than its board card |
 | `widths` | the width of the page and the Agy panel, and whether the page scrolls sideways |
-| `focused` | the element that has the focus |
+| `focused` | the element that has the focus, and whether a focus ring shows |
 | `theme <light\|dark>`, `agy <open\|closed>` | the theme, the Agy panel |
 | `shot <name>` | a screenshot in the out dir |
 
