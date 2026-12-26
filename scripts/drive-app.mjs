@@ -10,6 +10,8 @@
 // --empty starts on an empty workspace, as on a first launch (#576).
 // A step that takes over 60 s (a wait: its own time more) fails the run and closes the app; DRIVE_STEP_MS changes the limit.
 // A start that fails on the known copy fault (#655) is tried again, up to 3 times, and says so.
+// DRIVE_INSTALLED=<the app's program> drives an installed app instead of the build (#748): in its real folders, with no
+// scratch copy and no stub Agy, so only on GitHub's computers. It takes a picture after every step and keeps the app's log.
 // Steps:
 //   width <px>[x<px>]       window width, and height (1000 without one), e.g. "width 1280x800"
 //   zoom <percent>          text and everything else larger, e.g. "zoom 125"; "zoom 100" goes back
@@ -41,13 +43,16 @@
 //   theme <light|dark>      the app's theme (reloads the window)
 //   agy <open|closed>       the Agy panel
 //   shot <name>             screenshot to <out>/<name>.png
-import { chmod, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+//   screen <name>           the whole screen, with other apps and system dialogs (only on GitHub's computers)
+//   check-pdfs <count>      waits up to 45 s for this many PDFs in the job folders, says how long it took, and checks that each is a real PDF with the candidate's name as text; copies them to <out>
+import { chmod, cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir, userInfo } from "node:os";
 import { spawnSync } from "node:child_process";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { createRequire } from "node:module";
 import { _electron } from "playwright-core";
 import { STARTS, startFailed, startsAgain } from "./drive-start.mjs";
+import { screenPicture } from "./screen.mjs";
 
 const args = process.argv.slice(2);
 let out = resolve("drive-output");
@@ -56,16 +61,21 @@ const empty = args[0] === "--empty";
 if (empty) args.shift();
 if (!args.length) { console.error("Give steps, e.g. npm run drive -- \"page Jobs\" \"open-job 1\" \"tab Letter\" \"read\""); process.exit(2); }
 
+const installed = process.env.DRIVE_INSTALLED ? resolve(process.env.DRIVE_INSTALLED) : null;
+if (installed && process.env.GITHUB_ACTIONS !== "true") { console.error("DRIVE_INSTALLED opens the app in its real folders, so it runs only on GitHub's computers."); process.exit(2); }
+
 const root = process.cwd();
 const require = createRequire(import.meta.url);
 const scratch = await realpath(await mkdtemp(join(tmpdir(), "sensei-drive-")));
-const workspace = join(scratch, "workspace");
-const userData = join(scratch, "user-data");
+// An installed app says itself where its folders are, once it is open.
+let workspace = join(scratch, "workspace");
+let userData = join(scratch, "user-data");
 // DRIVE_WORKSPACE copies another workspace instead, so a page is seen with full data. The original is only read; keep the pictures private.
 const demo = process.env.DRIVE_WORKSPACE ? resolve(process.env.DRIVE_WORKSPACE) : join(root, "examples", "demo-workspace");
-const { EDITION_MARKER, parseEdition } = require(join(root, "dist-electron", "src", "shared", "edition.js"));
+const { EDITION_MARKER, parseEdition } = installed ? { parseEdition: () => "solo" } : require(join(root, "dist-electron", "src", "shared", "edition.js"));
 const edition = parseEdition(process.env.JOBSENSEI_EDITION);
-if (edition === "recruiter") await seedRecruiterRoot(workspace);
+if (installed) { /* its own folder */ }
+else if (edition === "recruiter") await seedRecruiterRoot(workspace);
 else if (empty) await mkdir(workspace, { recursive: true });
 else await cp(demo, workspace, { recursive: true });
 if (process.env.DRIVE_WORKSPACE) await noSchedule(join(workspace, ".sensei", "job-search", "settings.json"));
@@ -73,7 +83,7 @@ const env = { ...process.env, SENSEI_WORKSPACE: workspace, SENSEI_USER_DATA: use
 // A HOME outside the user's own folder is the caller's scratch HOME; otherwise the run makes one with a stub Agy.
 const real = await realpath(userInfo().homedir);
 const given = process.env.HOME ? await realpath(process.env.HOME).catch(() => null) : null;
-const ownHome = !given || given === real || given.startsWith(`${real}/`);
+const ownHome = !installed && (!given || given === real || given.startsWith(`${real}/`));
 const home = ownHome ? join(scratch, "home") : given;
 const agyLog = join(scratch, "agy-calls.log");
 const stub = join(home, ".local", "bin", "agy");
@@ -95,14 +105,16 @@ async function onlyStubAgy(found) {
   throw new Error("Not the stub Agy.");
 }
 const terminalModule = join(root, "dist-electron", "electron", "terminal.js");
-const before = { HOME: process.env.HOME, PATH: process.env.PATH };
-Object.assign(process.env, { HOME: env.HOME, PATH: env.PATH });
-const expected = require(terminalModule).resolveAgyExecutable();
-Object.assign(process.env, before);
-// Checked before the app opens, so another Agy never starts.
-await onlyStubAgy(expected);
+if (!installed) {
+  const before = { HOME: process.env.HOME, PATH: process.env.PATH };
+  Object.assign(process.env, { HOME: env.HOME, PATH: env.PATH });
+  const expected = require(terminalModule).resolveAgyExecutable();
+  Object.assign(process.env, before);
+  // Checked before the app opens, so another Agy never starts.
+  await onlyStubAgy(expected);
+}
 await mkdir(out, { recursive: true });
-const app = await _electron.launch({
+const app = await _electron.launch(installed ? { executablePath: installed, args: [], env: process.env } : {
   executablePath: require("electron"),
   args: ["-r", join(root, "scripts", "quiet-window.cjs"), join(root, "dist-electron", "electron", "main.js")],
   env,
@@ -113,7 +125,7 @@ app.process().stdout?.on("data", (chunk) => mainLog.push(String(chunk)));
 app.process().stderr?.on("data", (chunk) => mainLog.push(String(chunk)));
 
 // Asked again inside the app, which also looks in its own resources folder.
-await onlyStubAgy(await app.evaluate((_electron, path) => process.mainModule.require(path).resolveAgyExecutable(), terminalModule)).catch(async (error) => { await app.close(); throw error; });
+if (!installed) await onlyStubAgy(await app.evaluate((_electron, path) => process.mainModule.require(path).resolveAgyExecutable(), terminalModule)).catch(async (error) => { await app.close(); throw error; });
 
 /** A copy of a real workspace keeps its search schedule off, so a run never searches or leaves a schedule behind. */
 async function noSchedule(path) {
@@ -155,16 +167,21 @@ try {
   let page = await app.firstWindow();
   await page.waitForLoadState("domcontentloaded");
   // The app saves its workspace before it opens the window, so this is the folder it opened (#546).
-  const opened = await openedFolder();
+  if (installed) {
+    userData = await app.evaluate(({ app: electronApp }) => electronApp.getPath("userData"));
+    workspace = (await openedFolder()).saved ?? workspace;
+  }
+  const opened = installed ? { inside: true, rel: workspace } : await openedFolder();
   const why = mainLog.join("").split("\n").filter((line) => /folder|startup/i.test(line)).slice(0, 3).join(" | ");
   if (!opened.inside) throw new Stopped(`the app opened ${opened.saved ?? "no folder"}, not the scratch copy ${workspace}.${why ? ` Main process: ${why}` : ""}`);
   if (startFailed(mainLog.join(""))) throw new Stopped(`the app didn't start. Main process: ${why}`);
-  console.log(`Folder: ${opened.rel} in scratch (${edition} edition)`);
+  console.log(installed ? `Installed app: ${installed}\nFolder: ${workspace}` : `Folder: ${opened.rel} in scratch (${edition} edition)`);
   page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
   page.on("pageerror", (error) => errors.push(String(error)));
   const settle = (ms = 500) => page.waitForTimeout(ms);
   const width = (px, height = 1000) => app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setSize(...size), [px, height]);
-  await width(1480);
+  // An installed app keeps the size it opens with, as a user sees it.
+  if (!installed) await width(1480);
   /** Opens a page by its name: its place in the top bar, then the page in the row under it (none when a place has one page). */
   const PLACE_OF = { "Jobs": 0, "Job search": 0, "About you": 1, "What is missing": 1, "Your files": 1, "Story bank": 1, "Answers and bullets": 1, "Get better": 1, "Recordings": 1, "Mock interviews": 1, "Past interviews": 1, "Numbers": 1, "Settings": 2, "Agy": 2, "Help": 2, "Pipeline": -1, "Postings": -1, "Reports": -1 };
   const openPage = async (name) => {
@@ -264,14 +281,14 @@ try {
     put: async (paths) => {
       const [dest, source] = paths.split(/\s+/);
       const target = resolve(workspace, dest);
-      if (!target.startsWith(`${workspace}/`)) throw new Error("put writes only inside the scratch workspace");
+      if (!target.startsWith(`${workspace}${sep}`)) throw new Error("put writes only inside the scratch workspace");
       await mkdir(dirname(target), { recursive: true });
       await cp(resolve(source), target, { recursive: true });
       console.log(`  put ${dest}`);
     },
     remove: async (path) => {
       const target = resolve(workspace, path);
-      if (!target.startsWith(`${workspace}/`)) throw new Error("remove deletes only inside the scratch workspace");
+      if (!target.startsWith(`${workspace}${sep}`)) throw new Error("remove deletes only inside the scratch workspace");
       await rm(target);
       console.log(`  removed ${path}`);
     },
@@ -352,7 +369,37 @@ try {
       if (zoomed) await writeFile(path, Buffer.from(zoomed, "base64")); else await page.screenshot({ path });
       console.log(`  saved ${path}`);
     },
+    screen: async (name) => { console.log(`  saved ${screenPicture(join(out, `${name || "screen"}.png`))}`); },
+    "check-pdfs": async (count) => {
+      const wanted = Number(count || 1);
+      const list = async () => (await readdir(join(workspace, "jobs"), { recursive: true })).filter((path) => /\.pdf$/i.test(path));
+      const from = Date.now();
+      let found = await list();
+      while (found.length < wanted && Date.now() - from < 45_000) { await settle(500); found = await list(); }
+      console.log(`  ${found.length} PDF(s) after ${Math.round((Date.now() - from) / 1000)} s`);
+      const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+      for (const path of found) {
+        const bytes = await readFile(join(workspace, "jobs", path));
+        if (bytes.subarray(0, 5).toString("latin1") !== "%PDF-") throw new Error(`${path} is not a PDF`);
+        const pdf = await getDocument({ data: Uint8Array.from(bytes) }).promise;
+        let text = "";
+        for (let number = 1; number <= pdf.numPages; number += 1) text += (await (await pdf.getPage(number)).getTextContent()).items.map((item) => item.str ?? "").join(" ");
+        console.log(`  ${path}: ${bytes.length} bytes, ${pdf.numPages} page(s), ${text.length} characters`);
+        await cp(join(workspace, "jobs", path), join(out, basename(path)));
+        if (!/alex\s+morgan/i.test(text)) throw new Error(`${path} does not have the candidate's name as text`);
+      }
+      if (found.length < wanted) throw new Error(`${found.length} PDF(s) in the job folders, ${wanted} expected`);
+    },
   };
+  let taken = 0;
+  /** An installed app's run is looked at afterwards, so every step leaves a picture, a failed one too. */
+  const picture = async (step) => {
+    if (!installed || /^(shot|screen|wait|put|pick|check-pdfs)\b/.test(step)) return;
+    taken += 1;
+    const name = `${String(taken).padStart(2, "0")}-${step.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 50)}`;
+    await page.screenshot({ path: join(out, `${name}.png`), timeout: 15_000 }).catch((error) => console.log(`  no picture: ${String(error.message).split("\n")[0]}`));
+  };
+  await picture("start");
 
   for (const step of args) {
     stepRan = true;
@@ -360,7 +407,7 @@ try {
     const run = steps[verb];
     console.log(`> ${step}`);
     if (!run) { console.log(`  unknown step "${verb}"; steps: ${Object.keys(steps).join(", ")}`); failed = true; break; }
-    try { await within(step, Number(process.env.DRIVE_STEP_MS || 60_000) + (verb === "wait" ? Number(rest[0]) || 0 : 0), run(rest.join(" "))); } catch (error) { console.log(`  FAILED: ${String(error?.message ?? error).split("\n")[0]}`); failed = true; break; }
+    try { await within(step, Number(process.env.DRIVE_STEP_MS || 60_000) + (verb === "wait" ? Number(rest[0]) || 0 : 0), run(rest.join(" "))); await picture(step); } catch (error) { console.log(`  FAILED: ${String(error?.message ?? error).split("\n")[0]}`); failed = true; await picture(`failed ${step}`); break; }
   }
 } catch (error) {
   if (!(error instanceof Stopped)) throw error;
@@ -372,6 +419,7 @@ try {
   await app.evaluate(({ dialog }) => { dialog.showMessageBoxSync = (_window, options) => { console.log(`Asked: ${options.message}`); return 1; }; }).catch(() => undefined);
   await within("closing the app", 10_000, app.close()).catch((error) => { console.log(error.message); failed = true; app.process().kill("SIGKILL"); });
   if (ownHome) console.log(`Stub Agy calls: ${(await readFile(agyLog, "utf8").catch(() => "")).split("\n").filter(Boolean).length}`);
+  if (installed) await cp(join(userData, "logs", "main.log"), join(out, "app-main.log")).catch(() => console.log("The app wrote no log."));
   await rm(scratch, { recursive: true, force: true }).catch(() => undefined);
 }
 if (startsAgain({ failed, stepRan, start, log: mainLog.join("") })) {

@@ -1,0 +1,166 @@
+name: Try the installed app
+
+# Installs a public release the way a first user does, on a real Windows and a real Mac computer, and goes through first
+# setup, a job, its PDFs and an interview date with a made-up candidate (#748, #626). Started by hand; it publishes
+# nothing. The pictures, PDFs and logs are the run's artifacts. Agy is never installed here.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release to try, such as v0.9.1 (empty: the latest)'
+        required: false
+        default: ''
+        type: string
+      computer:
+        description: 'Which computer (GitHub may have no free Mac for a while)'
+        required: false
+        default: both
+        type: choice
+        options: [both, windows, mac]
+
+permissions:
+  contents: read
+
+jobs:
+  try:
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each computer is a job of its own: one finishes and keeps its pictures without the other.
+        os: ${{ fromJSON(inputs.computer == 'windows' && '["windows-latest"]' || inputs.computer == 'mac' && '["macos-latest"]' || '["windows-latest", "macos-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # Only the driver's own packages: the app itself comes from the release.
+      - run: npm ci --ignore-scripts
+
+      - name: Download the public installer
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          PATTERN: ${{ runner.os == 'Windows' && 'JobSensei-Setup-*.exe' || 'JobSensei-[0-9]*-arm64.dmg' }}
+        run: |
+          mkdir -p out
+          gh release download ${TAG:+"$TAG"} --repo "$GITHUB_REPOSITORY" --pattern "$PATTERN" --dir download
+          ls -l download | tee out/install.log
+
+      - name: Install on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem download\*.exe | Select-Object -First 1).FullName
+          # A browser marks what it downloads; with the mark, a double click shows what a first user sees.
+          Set-Content -Path $setup -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3"
+          "Signature: $((Get-AuthenticodeSignature $setup).Status)" | Tee-Object out\install.log -Append
+          Start-Process explorer.exe "`"$setup`""
+          Start-Sleep 20
+          node scripts/screen.mjs out/install-1-double-click.png
+          Get-Process | Where-Object { $_.Path -eq $setup -or $_.Name -eq 'smartscreen' } | ForEach-Object { "Open after the double click: $($_.Name)" } | Tee-Object out\install.log -Append
+          # The warning belongs to Explorer, which Windows starts again by itself.
+          Stop-Process -Name smartscreen, explorer -Force -ErrorAction SilentlyContinue
+          Unblock-File $setup
+          Start-Process $setup -ArgumentList '/S' -Wait
+          $shell = New-Object -ComObject WScript.Shell
+          $app = $null
+          foreach ($folder in 'Programs', 'Desktop') {
+            $link = Join-Path ([Environment]::GetFolderPath($folder)) 'JobSensei.lnk'
+            if (-not (Test-Path $link)) { throw "No shortcut in $folder." }
+            $app = $shell.CreateShortcut($link).TargetPath
+            "Shortcut in ${folder}: $app" | Tee-Object out\install.log -Append
+          }
+          if (-not (Test-Path $app)) { throw "The shortcut points to nothing: $app" }
+          "APP=$app" | Out-File $env:GITHUB_ENV -Append
+          Start-Process $link
+          Start-Sleep 20
+          node scripts/screen.mjs out/install-2-first-start.png
+          if (-not (Get-Process JobSensei -ErrorAction SilentlyContinue)) { throw 'The app did not start from its shortcut.' }
+          Stop-Process -Name JobSensei -Force
+          Start-Sleep 3
+
+      - name: Install on the Mac
+        if: runner.os == 'macOS'
+        run: |
+          exec > >(tee -a out/install.log) 2>&1
+          dmg=$(ls "$PWD"/download/*.dmg)
+          app=/Applications/JobSensei.app
+          mark="0083;$(printf %x "$(date +%s)");Safari;"
+          # A browser marks what it downloads; with the mark, macOS treats the app as it does for a first user.
+          xattr -w com.apple.quarantine "$mark" "$dmg"
+          spctl --status || true
+          volume=$(hdiutil attach "$dmg" | sed -n 's|.*\(/Volumes/.*\)|\1|p' | tail -1)
+          open "$volume"; sleep 5
+          node scripts/screen.mjs out/install-1-disk-image.png
+          cp -R "$volume/JobSensei.app" /Applications/
+          # Finder passes the mark on to the copy; cp may not.
+          xattr -p com.apple.quarantine "$app" || { echo "cp left the mark out; adding it as Finder does."; xattr -w com.apple.quarantine "$mark" "$app"; }
+          echo "Gatekeeper on the app:"; spctl -a -vv "$app" || true
+          codesign -dv "$app" 2>&1 | grep -E 'Signature|TeamIdentifier' || true
+          # `open` waits for as long as the warning is on the screen.
+          open "$app" > /dev/null 2>&1 &
+          sleep 20
+          node scripts/screen.mjs out/install-2-first-open.png
+          pgrep -x JobSensei > /dev/null && echo "It opened with the mark still on." || echo "macOS did not open it."
+          pkill -x JobSensei || true
+          killall CoreServicesUIAgent || true
+          kill %1 2> /dev/null || true
+          # The README's one-time trust step.
+          xattr -cr "$app"
+          open "$app"
+          sleep 20
+          node scripts/screen.mjs out/install-3-after-trust-step.png
+          pgrep -x JobSensei > /dev/null || { echo "The app did not start after the README's trust step."; exit 1; }
+          pkill -x JobSensei; sleep 3
+          hdiutil detach "$volume" || true
+          echo "APP=$app/Contents/MacOS/JobSensei" >> "$GITHUB_ENV"
+
+      # The demo workspace's job already has a resume and a letter, so its PDFs need no Agy. It comes with the files it
+      # was written from; without them the app asks for a new draft first.
+      - name: First setup, a job and its PDFs
+        run: |
+          set -o pipefail
+          job=jobs/parcelwren-carrier-integrations-engineer
+          DRIVE_INSTALLED="$APP" npm run --silent drive -- --out out/setup \
+            "pick tests/fixtures/installed-app/alex-morgan.docx" "click Choose your resume" "wait 3000" "read .first-setup" \
+            "click Looks right" "click Do this later" \
+            "add-posting tests/fixtures/installed-app/posting.txt" "click =Save job" "wait 2000" "screen after-first-job" \
+            "put context examples/demo-workspace/context" "put resumes/Alex_Morgan_Resume.md examples/demo-workspace/resumes/Alex_Morgan_Resume.md" \
+            "put $job examples/demo-workspace/$job" "wait 4000" "page Jobs" \
+            "open-job Parcelwren" "tab Letter" "tab Resume" "click Make the PDFs" "check-pdfs 2" "wait 1000" "read" "tab Files" "screen files" 2>&1 | tee out/setup.log
+
+      # A second start of the same app, as on the next day.
+      - name: An interview date
+        run: |
+          set -o pipefail
+          day=$(node -p 'new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10)')
+          DRIVE_INSTALLED="$APP" npm run --silent drive -- --out out/interview \
+            "open-job Parcelwren" "tab Interview" "click Add interview date" "fill Interview date -> $day" "fill Time -> 14:30" "click =Save" "wait 1000" "read" 2>&1 | tee out/interview.log
+
+      - name: Add to calendar, in the Mac's Calendar
+        if: runner.os == 'macOS'
+        run: |
+          set -o pipefail
+          DRIVE_INSTALLED="$APP" npm run --silent drive -- --out out/calendar \
+            "open-job Parcelwren" "tab Interview" "click Add to calendar" "wait 15000" "screen calendar" 2>&1 | tee out/calendar.log
+          cp "$TMPDIR"/jobsensei-calendar/*.ics out/calendar/
+
+      - name: Is there a calendar app on this Windows?
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $types = @((Get-Item 'Registry::HKEY_CLASSES_ROOT\.ics' -ErrorAction SilentlyContinue).GetValue('')) + @((Get-Item 'Registry::HKEY_CLASSES_ROOT\.ics\OpenWithProgids' -ErrorAction SilentlyContinue).Property) | Where-Object { $_ }
+          $(if ($types) { "Opens .ics files: $($types -join ', ')" } else { 'No app on this computer opens .ics files, so Add to calendar was not tried.' }) | Tee-Object out\calendar.log
+
+      - name: Keep the pictures, PDFs and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: installed-app-${{ runner.os }}
+          path: out

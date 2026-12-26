@@ -24,6 +24,18 @@ describe("npm run drive starting again (#655)", () => {
   });
 });
 
+describe("driving an installed app (#748)", () => {
+  it("never opens it, or takes a picture of the screen, outside GitHub's computers", () => {
+    const env = { ...process.env, GITHUB_ACTIONS: "", DRIVE_INSTALLED: process.execPath };
+    const drive = spawnSync(process.execPath, [resolve("scripts/drive-app.mjs"), "page Jobs"], { env, encoding: "utf8", timeout: 30_000 });
+    expect(drive.status).toBe(2);
+    expect(drive.stderr).toContain("only on GitHub's computers");
+    const screen = spawnSync(process.execPath, [resolve("scripts/screen.mjs"), "never.png"], { env, encoding: "utf8", timeout: 30_000 });
+    expect(screen.status).not.toBe(0);
+    expect(screen.stderr).toContain("only on GitHub's computers");
+  });
+});
+
 describe("npm run drive itself, on a start that fails (#655)", () => {
   let root = "";
   // The few built files the driver reads, made up in a folder of the test's own.
