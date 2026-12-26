@@ -9,7 +9,6 @@ const sheets = readdirSync(dir).filter((name) => name.endsWith(".css") && name !
 
 /** Still typed by hand, per stylesheet. Lower a number when a sheet improves; never raise one. */
 const LEFT: Record<string, number> = {
-  "frame.css": 15,
   "job.css": 21,
   "jobs.css": 26,
   "layout.css": 188,
