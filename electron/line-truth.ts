@@ -1,6 +1,7 @@
 import { withCurrentRole } from "./candidate-evidence";
 import { baseText, namesTerm } from "./keyword-check";
 import { claimExplanation, hasMetric, metricsIn, missingSkills, namedTerms, normalizeResumeText, splitSentences, stripMarkdown, termTokens, wronglyListedKeyword, type ClaimFailure, type TruthKind } from "./application-artifacts";
+import { namesTool, toolsIn } from "../src/shared/tool-names";
 import type { EvidenceSnapshot, PostingKeyword } from "../src/shared/schemas";
 
 /**
@@ -293,7 +294,9 @@ export function truthFailures(lines: TruthLine[], sources: TruthSources): ClaimF
     const seen = new Set(items.flatMap((item) => [...item.terms]));
     const allText = ` ${items.map((item) => `${item.claim} ${item.scope}`).join(" ")} ${base} ${facts.employers.map(({ name }) => name).join(" ")} `;
     const tools = namedTerms(said.replace(/[’']s\b/g, ""), facts.posting).filter((term) => !/^\d/.test(term) && !termTokens(term).every((part) => COMMON.has(part)));
-    const unknownTools = tools.filter((term) => {
+    // Tools written like ordinary words ("Snowflake") are known by the job page's list only (#733).
+    const listedTools = toolsIn(said).filter((name) => namesTool(allText, name) === "no" && !tools.some((term) => term.includes(name) || name.includes(term)));
+    const unknownTools = [...tools, ...listedTools].filter((term) => {
       const parts = termTokens(term.replace(/[-/]/g, " "));
       if (parts.every((part) => facts.titleWords.has(part))) return false;
       return !namesTerm(allText, term) && !parts.every((part) => seen.has(part)) && !spelledNearly(term, seen) && !spellsOut(said, term, seen);
