@@ -113,3 +113,11 @@ describe("the recruiter is not the applicant", () => {
     }
   });
 });
+
+describe("Postings takes what Add jobs takes", () => {
+  it("asks the one shared rule for a pasted posting", () => {
+    const source = readFileSync("src/renderer/Postings.tsx", "utf8");
+    expect(source).toContain("!allLinks && !looksLikePastedPosting(value)");
+    expect(source).not.toMatch(/value\.length < \d+/);
+  });
+});

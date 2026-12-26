@@ -10,6 +10,7 @@ import { AppPage } from "./Templates";
 import { useUnsavedEdits } from "./unsaved";
 import { Dialog } from "./Dialog";
 import { EmptyLine, Loading, Problem } from "./States";
+import { looksLikePastedPosting } from "../shared/paste-limits";
 
 const message = (caught: unknown) => (caught instanceof Error ? caught.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") : "Something went wrong.");
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
@@ -47,7 +48,7 @@ export function PostingsView({ activeId, onActive, onToast }: { activeId: string
     if (!value) return;
     const links = value.split(/\s+/).filter(Boolean);
     const allLinks = links.every((link) => /^https?:\/\/\S+$/i.test(link));
-    if (!allLinks && value.length < 400) { setError("Paste job links (one per line) or a whole job description."); return; }
+    if (!allLinks && !looksLikePastedPosting(value)) { setError("Paste job links (one per line) or a whole job description."); return; }
     setBusy(true); setError(null);
     const failed: string[] = [];
     let same: string[] | null = null;
