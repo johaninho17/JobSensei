@@ -11,7 +11,10 @@
 /* An open row: its first text holds the focus, so it needs no ring of its own. */
 .row-lead { margin: 0 0 var(--space-2); font-size: var(--fs-15); font-weight: 600; }
 .row-lead:focus { outline: none; }
-.row-asks { display: grid; gap: var(--space-1); max-width: var(--measure); margin: 0 0 var(--space-3); padding-left: var(--space-5); }
+.row-asks { max-width: var(--measure); }
+.row-asks li { padding: 5px 0; }
+.row-asks + p { margin: var(--space-3) 0 0; }
+.list-detail > .row-choices:nth-child(2) { margin-top: 0; }
 .row-choices { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-top: var(--space-3); }
 .row-pick { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-s); color: var(--accent); font-size: var(--fs-13); vertical-align: text-bottom; }
 

@@ -157,6 +157,12 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
     row.scrollIntoView({ block: "nearest" });
     row.querySelector<HTMLElement>(".row-lead")?.focus({ preventScroll: true });
   });
+  // A decision takes its button away; the focus stays in the row, on its first text.
+  const openEntry = openId ? shownEntries.find((entry) => entry.id === openId) : undefined;
+  const openWaits = Boolean(openEntry && stillWaits(openEntry, lines, now) && !waiting.has(openEntry.id));
+  useEffect(() => {
+    if (openId && document.activeElement === document.body) rowElement(openId)?.querySelector<HTMLElement>(".row-lead")?.focus({ preventScroll: true });
+  }, [openId, openWaits]);
   function foldRow() {
     const id = openId;
     openRow(null);
@@ -298,21 +304,18 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
   }
 
   // ---- The page ----
-  const openEntry = openId ? shownEntries.find((entry) => entry.id === openId) : undefined;
   const step = headStep(groups, lines, rounds, now);
   const nothingYet = !jobs.length && !items.length;
   const addFirst = () => FEATURES.candidates ? setAddOpen(true) : onAddJob();
   // One next step on the page: the first job to add, the row being decided, or what waits first.
+  // While a row is open the sentence is about it, and about the next one once it is decided.
+  const sentenceOf = (entry: Entry | null | undefined) => entry ? entrySentence(entry, lines, now) : null;
   const sentence = nothingYet ? "Add your first job"
-    : openEntry ? stillWaits(openEntry, lines, now) ? entrySentence(openEntry, lines, now) : `${entryCompany(openEntry)}: ${lowerState(openEntry)}.`
+    : openEntry ? sentenceOf(stillWaits(openEntry, lines, now) ? openEntry : nextWaiting(groups, openEntry.id, lines, now))
     : step?.sentence ?? null;
   const action = nothingYet ? FEATURES.candidates && addOpen ? undefined : { label: "Add a job", onClick: addFirst }
     : openEntry || !step ? undefined
     : { label: onBoard && step.act === "show" && jobs.some((job) => job.id === step.id) ? "Open the job" : step.label, onClick: () => runStep(step) };
-  function lowerState(entry: Entry): string {
-    const words = entry.kind === "match" ? entry.item.status === "dismissed" ? "Not for me" : entry.item.status === "saved" ? "Saved" : "Waiting to be written" : waiting.has(entry.id) ? "Waiting to be written" : stateWords(entry.job, lines, rounds, now);
-    return words.charAt(0).toLowerCase() + words.slice(1);
-  }
   function runStep(next: NonNullable<typeof step>) {
     const job = jobs.find((candidate) => candidate.id === next.id);
     const round = rounds[next.id];

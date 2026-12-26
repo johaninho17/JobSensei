@@ -14,19 +14,27 @@ import { LineCard } from "./LineCard";
 import type { LineChoice } from "./line-card";
 import type { NeedKind } from "./jobs-list";
 import { mayMakePdfs } from "./pdf-question";
-import { Loading, Problem } from "./States";
+import { Problem } from "./States";
 import { readSession } from "./ui-state";
 
 export type AfterRow = { /** The next row that waits, named; null when none does. */ next: { name: string; open: () => void } | null; onOpenJob: () => void };
 
 /** The first text of an open row. The focus rests here, never on a button, so pressing Enter again decides nothing. */
-function Lead({ children }: { children: ReactNode }) { return <p className="row-lead" tabIndex={-1}>{children}</p>; }
+function Lead({ children, said = false }: { children: ReactNode; /** The row itself shows it already: for the focus and a screen reader only. */ said?: boolean }) { return <p className={`row-lead${said ? " sr-only" : ""}`} tabIndex={-1}>{children}</p>; }
+
+/** A line as it reads on paper, without its Markdown. */
+const onPaper = (line: string) => line.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\*+/g, "").replace(/\s+/g, " ").trim();
+/** New words keep the bold start of the old line, as in a line of skills. */
+function sameBold(old: string, next: string): string {
+  const bold = /^\*\*(.+?)\*\*/.exec(old)?.[1];
+  return bold && next.startsWith(bold) ? `**${bold}**${next.slice(bold.length)}` : next;
+}
 
 /** The words of one open line, saved into its document: replaced, or gone when `next` is null. */
 export function withLine(markdown: string, line: string, next: string | null): string | null {
   const rows = markdown.split("\n"), wanted = lineText(line);
   const at = rows.findIndex((row) => lineText(row.replace(/^\s*(?:[-*•]|\d+\.)\s+/, "")) === wanted);
-  if (at >= 0) { if (next === null) rows.splice(at, 1); else rows[at] = `${/^\s*(?:(?:[-*•]|\d+\.)\s+)?/.exec(rows[at]!)![0]}${next}`; return rows.join("\n"); }
+  if (at >= 0) { if (next === null) rows.splice(at, 1); else rows[at] = `${/^\s*(?:(?:[-*•]|\d+\.)\s+)?/.exec(rows[at]!)![0]}${sameBold(line.trim(), next)}`; return rows.join("\n"); }
   // A sentence inside a longer paragraph, as in a letter.
   return markdown.includes(line) ? markdown.replace(line, () => next ?? "").replace(/ {2,}/g, " ") : null;
 }
@@ -79,7 +87,7 @@ export function JobDetail({ job, need, state, onLines, onApplied, onNotSent, aft
     {problem && <Problem>{problem}</Problem>}
   </>;
   if (need === "send") return <><Lead>The PDFs are made.</Lead><div className="row-choices"><button className="btn-quiet" onClick={onApplied}>I sent it, mark applied</button>{openJob}</div></>;
-  return <><Lead>{state}</Lead><Choices after={after}>{onNotSent && <button className="btn-quiet" onClick={onNotSent}>Not sent yet</button>}</Choices></>;
+  return <><Lead said>{state}</Lead><Choices after={after}>{onNotSent && <button className="btn-quiet" onClick={onNotSent}>Not sent yet</button>}</Choices></>;
 }
 
 /** Under a decided row: take it back, the next one, or the job itself. */
@@ -106,12 +114,12 @@ function CheckLines({ job, onLines, openJob }: { job: JobFolderSummary; onLines:
   }
   if (problem) return <><Problem>{problem}</Problem><div className="row-choices">{openJob}</div></>;
   const line = lines?.[0];
-  if (!line) return <Loading />;
+  // The first text stays the same element while the lines are read, so the focus on it holds.
   return <div ref={lead}>
-    <Lead>{line.artifact === "resume" ? "In your resume" : "In your letter"}{lines.length > 1 ? `, 1 of ${lines.length} to check` : ""}</Lead>
-    <LineCard key={line.text} on draftKey={`jobs:line:${job.id}:${line.text}`} onPick={() => undefined}
-      line={{ id: line.text, text: line.text, kind: line.revertTo ? "changed" : "new", before: line.revertTo, check: findingWords({ code: "LINE_PAST_FRAMING", message: line.reason, repairHint: "", severity: "warning" }).what }}
-      onChoose={(choice, text) => choose(line, choice, text)} />
+    <Lead>{line ? `${line.artifact === "resume" ? "In your resume" : "In your letter"}${lines!.length > 1 ? `, 1 of ${lines!.length} to check` : ""}` : "Reading the lines to check…"}</Lead>
+    {line && <LineCard key={line.text} on draftKey={`jobs:line:${job.id}:${line.text}`} onPick={() => undefined}
+      line={{ id: line.text, text: onPaper(line.text), kind: line.revertTo ? "changed" : "new", before: line.revertTo && onPaper(line.revertTo), check: findingWords({ code: "LINE_PAST_FRAMING", message: line.reason, repairHint: "", severity: "warning" }).what }}
+      onChoose={(choice, text) => choose(line, choice, text)} />}
     <div className="row-choices">{openJob}</div>
   </div>;
 }
@@ -122,7 +130,7 @@ export function NewJobDetail({ job, decided, state, busy, onDraft, onLater, onNo
 }) {
   const [posting, setPosting] = useState<PostingRecord | null>(null);
   useEffect(() => { void window.sensei.jobs.getPosting(job.id).then(setPosting, () => undefined); }, [job.id]);
-  if (decided) return <><Lead>{state}</Lead><Choices after={after} /></>;
+  if (decided) return <><Lead said>{state}</Lead><Choices after={after} /></>;
   const asks = posting?.requirements.slice(0, 5) ?? [];
   const facts = [normalPayText(job.role?.pay ?? null) ?? job.role?.pay, job.location].filter(Boolean).join(", ");
   return <>
