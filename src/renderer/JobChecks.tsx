@@ -132,7 +132,7 @@ export function EvaluationPanel({ jobId, view, stretch }: { jobId: string; view:
       <ul className="eval-rows">{view.requirements.map((row, index) => <li key={`${index}-${row.requirement}`}>
         <span className="eval-req">{row.requirement}</span>
         <span className="eval-area muted">{CATEGORY_LABELS[row.category] ?? row.category} · <span className="tabular">{row.weight}%</span></span>
-        <span className={`eval-chip is-${MATCH_TONE[row.classification] ?? "gap"}`} title={row.hasEvidence ? "Backed by your records" : "No record cited"}>{CLASSIFICATION_LABELS[row.classification] ?? row.classification}</span>
+        <span className={`eval-chip is-${MATCH_TONE[row.classification] ?? "gap"}`} title={row.hasEvidence ? "Backed by a record" : "No record cited"}>{CLASSIFICATION_LABELS[row.classification] ?? row.classification}</span>
       </li>)}</ul>
     </section>
     {view.mustHaves.length > 0 && <section className="panel">
