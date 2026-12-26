@@ -1,6 +1,6 @@
 # JobSensei
 
-**JobSensei is a free desktop app for people applying for jobs.** You give it your resume and notes about your work. For each job you add, it shows how well you fit, and drafts a tailored resume, a cover letter, and interview preparation for you to check and edit. Your files stay in a folder on your own computer.
+**JobSensei is a free desktop app for people applying for jobs, in any field.** You give it your resume and notes about your work. For each job you add, it shows how well you fit, and drafts a tailored resume, a cover letter, and interview preparation for you to check and edit. Your files stay in a folder on your own computer.
 
 ![A job in JobSensei: what the posting asks for on the left, the tailored resume on the right](docs/images/job-overview.png)
 
@@ -10,12 +10,13 @@
 
 ## Download
 
-Read these two things first:
+Read these three things first:
 
-- **Your computer will warn you once.** JobSensei is not signed with a paid Apple or Microsoft certificate yet, so macOS or Windows stops it the first time. [Open it the first time](#open-it-the-first-time) shows what to do.
-- **The drafts are written by Agy, an AI helper from Google.** It isn't in the download. During setup, the **Get Agy from Google** button installs it, and you sign in with your Google account. How much you can draft in a day depends on Google's limits for that account. What Agy reads to write a draft is sent to Google, which may use it to improve its products unless you turn that off; [Privacy](PRIVACY.md) shows how. Without Agy you can still organize jobs, edit documents, and make PDFs.
+- **Your computer will warn you once.** Apple and Microsoft charge app makers for a certificate, and JobSensei doesn't have one yet, so macOS or Windows stops it the first time. [Open it the first time](#open-it-the-first-time) shows what to click.
+- **The drafts are written by Agy, an AI helper from Google.** It isn't in the download. During setup, the **Get Agy from Google** button installs it, and you sign in with your Google account. How much you can draft in a day depends on Google's limits for that account. Without Agy you can still organize jobs, edit documents, and make PDFs.
+- **What Agy reads to write a draft is sent to Google.** Google may use it to improve its products unless you turn that off; [Privacy](PRIVACY.md) shows how.
 
-Then open the newest release, scroll down to the list of files called **Assets**, and click the one for your computer:
+Then open the newest release, scroll down to the list of files called **Assets**, and click the one for your computer. You need only that one file:
 
 | Your computer | File to choose |
 | --- | --- |
@@ -29,7 +30,7 @@ There is no version for Intel Macs.
 **Mac**
 1. Open the downloaded file and drag JobSensei to Applications.
 2. Open JobSensei. When macOS stops it, go to System Settings → Privacy & Security, scroll down, and click **Open Anyway**.
-3. If that button isn't there, or macOS says the app is damaged, open the Terminal app, paste this line, press Return, and open JobSensei again. It removes the mark that macOS puts on downloaded apps, for this app only:
+3. Only if that button isn't there, or macOS says the app is damaged, open the Terminal app, paste this line, press Return, and open JobSensei again. It removes the mark that macOS puts on downloaded apps, for this app only:
 
    ```bash
    xattr -cr /Applications/JobSensei.app
