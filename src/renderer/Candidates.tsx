@@ -286,7 +286,7 @@ export function WhoIsThisFor({ posting, activeId, remaining = 0, onDone }: { pos
       {!rows && !error && <Loading>Checking candidates…</Loading>}
       {rows && <ul className="who-list">{rows.map((row) => <li key={row.id} className={row.duplicate || row.blocker ? "is-warn" : row.suggested ? "is-good" : ""}>
         <label>
-          <input type="checkbox" checked={chosen.has(row.id)} onChange={() => toggle(row.id)} />
+          <input type="checkbox" checked={chosen.has(row.id)} disabled={row.waiting} onChange={() => toggle(row.id)} />
           <span className="who-name"><strong>{row.name}</strong>{row.id === activeId && <small>Open now</small>}{row.status !== "active" && <small>{STATUS_LABEL[row.status as CandidateEntry["status"]] ?? row.status}</small>}{row.suggested && <small className="who-tag">Suggested</small>}</span>
         </label>
         {row.reasons.length > 0 && <ul className="who-reasons">{row.reasons.map((reason) => <li key={reason.text} className={reason.good ? "good" : "bad"}><span aria-hidden="true">{reason.good ? "✓" : "–"}</span> {reason.text}</li>)}</ul>}

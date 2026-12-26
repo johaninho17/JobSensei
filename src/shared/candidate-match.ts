@@ -5,7 +5,7 @@ import type { CandidateTargets } from "./schemas";
 import { SENIORITY_LEVELS, type PostingRecord } from "./posting";
 
 export type PostingFacts = Pick<PostingRecord, "title" | "company" | "location" | "url" | "pay" | "workSetup" | "seniority" | "workAuthorization">;
-export type ExistingPosting = { jobId: string | null; url: string | null; company: string | null; title: string | null; /** Proposed, not queued: the candidate hasn't answered yet (#719). */ waiting?: boolean };
+export type ExistingPosting = { jobId: string | null; url: string | null; company: string | null; title: string | null; /** Proposed, not queued: the candidate hasn't answered yet (#719). */ waiting?: boolean; /** Already found to be this very posting. */ same?: boolean };
 export type LibraryPosting = { id: string; title: string | null; company: string | null; location: string | null; url: string | null };
 /** Who a library posting went to (plan Q4): queued for tailoring, or proposed to a candidate who approves jobs first. */
 export type PostingSend = { candidateId: string; kind: "queued" | "proposed"; at: string; /** The proposal it became, when they approve first. */ proposalId?: string };
@@ -54,7 +54,7 @@ export function matchCandidate(posting: PostingFacts, targets: CandidateTargets,
   let score = 0;
   const title = posting.title ?? "";
 
-  const duplicateOf = existing.find((item) => (posting.url && item.url && item.url.replace(/[?#].*$/, "").toLowerCase() === posting.url.replace(/[?#].*$/, "").toLowerCase())
+  const duplicateOf = existing.find((item) => item.same || (posting.url && item.url && item.url.replace(/[?#].*$/, "").toLowerCase() === posting.url.replace(/[?#].*$/, "").toLowerCase())
     || (key(posting.company) && key(posting.title) && key(item.company) === key(posting.company) && key(item.title) === key(posting.title)));
   const duplicate = duplicateOf ? (duplicateOf.jobId ? `Already has this job (${duplicateOf.jobId})` : duplicateOf.waiting ? "Waiting for their answer on this posting" : "Already queued for this posting") : null;
 
@@ -105,7 +105,7 @@ export function matchCandidate(posting: PostingFacts, targets: CandidateTargets,
   return { score, suggested: hasTargets && !blocker && !duplicate && score >= 1, blocker, duplicate, reasons };
 }
 
-export type CandidateSuggestion = CandidateMatch & { id: string; name: string; status: string };
+export type CandidateSuggestion = CandidateMatch & { id: string; name: string; status: string; /** This very posting waits for their answer. */ waiting?: boolean };
 
 /** A job in the cross-candidate pipeline. */
 export type PipelineRow = import("./schemas").JobFolderSummary & { candidateId: string; candidateName: string; submission?: { platform: string | null; resumeVersion: string; date: string } | null };

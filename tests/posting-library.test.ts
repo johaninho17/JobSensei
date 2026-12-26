@@ -1,9 +1,12 @@
 // Recruiter plan R5: one posting for several candidates. Fictional candidates and postings only.
+import { readFileSync } from "node:fs";
 import { mkdtemp, readFile, rm, stat, writeFile, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { matchCandidate, yearlyPay } from "../src/shared/candidate-match";
+import { pasteProblem } from "../src/shared/paste-limits";
+import { readProposals } from "../electron/proposals";
 import { EMPTY_CANDIDATE_TARGETS, type CandidateTargets } from "../src/shared/schemas";
 import { addCandidate, candidatePath } from "../electron/candidates";
 import { readJobQueue } from "../electron/job-queue";
@@ -20,6 +23,8 @@ const posting = {
   workSetup: { mode: "hybrid" as const, daysInOffice: 3, text: "Hybrid" }, seniority: "senior" as const,
   workAuthorization: "We are unable to sponsor visas for this role.",
 };
+
+const read = (path: string) => readFileSync(path, "utf8");
 
 describe("who a posting suits (matchCandidate)", () => {
   it("suggests a candidate whose targets fit, with a reason for each", () => {
@@ -154,6 +159,33 @@ describe("posting library (recruiter plan R5)", () => {
     await rm(join(await candidatePath(root, jordan.id), ".sensei", "app", "settings.json"));
     await stageLibraryPaste(root, JD, "paste-abc123");
     expect((await suggestCandidates(root, "paste-abc123")).find((row) => row.id === jordan.id)).toMatchObject({ suggested: false, blocker: "No base resume yet (open them, then Base resume)" });
+  });
+
+  it("the same posting can't wait for one candidate's answer twice (#751)", async () => {
+    const { root, alex, jordan } = await recruiterRoot();
+    const profile = join(await candidatePath(root, jordan.id), "profile", "candidate.json");
+    const saved = JSON.parse(await readFile(profile, "utf8")) as { preferences: { targets: CandidateTargets } };
+    saved.preferences.targets = { ...saved.preferences.targets, approval: true };
+    await writeFile(profile, JSON.stringify(saved));
+    const pasted = `Warehouse work at the north depot.\n\n${"You will load pallets, count stock and keep the loading bay clear for the next truck. ".repeat(4)}`;
+    await stageLibraryPaste(root, pasted, "paste-abc123");
+    await sendPosting(root, "paste-abc123", [jordan.id], alex.id);
+    await stageLibraryPaste(root, pasted, "paste-def456");
+    expect((await suggestCandidates(root, "paste-def456")).find((row) => row.id === jordan.id)).toMatchObject({ waiting: true, suggested: false, duplicate: "Waiting for their answer on this posting" });
+    expect((await sendPosting(root, "paste-def456", [jordan.id], alex.id)).proposed).toEqual([jordan.id]);
+    const folder = await candidatePath(root, jordan.id);
+    expect(await readProposals(folder)).toHaveLength(1);
+    await stageLibraryPaste(root, pasted.replace("north depot", "south depot"), "paste-ghi789");
+    expect((await suggestCandidates(root, "paste-ghi789")).find((row) => row.id === jordan.id)?.waiting).toBeFalsy();
+    await sendPosting(root, "paste-ghi789", [jordan.id], alex.id);
+    expect(await readProposals(folder)).toHaveLength(2);
+    expect(read("src/renderer/Candidates.tsx")).toContain("disabled={row.waiting}");
+  });
+
+  it("a too short description is told it is too short, not asked for links (#751)", () => {
+    expect(pasteProblem("Warehouse associate, nights. Apply at the desk.")).toBe("That paste is too short to be a job description.");
+    expect(pasteProblem("https://jobs.example.test/1 and more")).toBe("Paste job links (one per line) or a whole job description.");
+    for (const file of ["Postings", "AddJobPanel"]) expect(read(`src/renderer/${file}.tsx`)).toContain("pasteProblem(value)");
   });
 
   it("refuses posting IDs that could leave the library", async () => {

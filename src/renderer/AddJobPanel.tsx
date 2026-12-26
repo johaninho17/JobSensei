@@ -3,7 +3,7 @@
 // the formatted posting before it joins the queue. Unsure fields stay empty and marked (U140), never guessed.
 import { useEffect, useId, useRef, useState } from "react";
 import { newQueueItem } from "../shared/job-queue";
-import { looksLikePastedPosting } from "../shared/paste-limits";
+import { TOO_SHORT_PASTE, looksLikePastedPosting, pasteProblem } from "../shared/paste-limits";
 import { asJob } from "../shared/application-history";
 import { findDuplicateJob } from "../shared/job-organize";
 import { effectiveStatus } from "../shared/tracker";
@@ -136,7 +136,8 @@ export function AddJobPanel({ jobs, deletedJobs, queue, prefill, onClose, onQueu
         await stage("Pasted posting", null, (id) => window.sensei.jobs.stagePastedJd(value, id, html));
         pastedHtml.current = null;
         setInput("");
-      } else setProblem(way === "link" ? "Paste a full job link (https://…), one per line." : "Paste the whole job description, or switch to Link.");
+      } else if (pasteProblem(value) === TOO_SHORT_PASTE) setProblem(TOO_SHORT_PASTE);
+      else setProblem(way === "link" ? "Paste a full job link (https://…), one per line." : "Paste the whole job description, or switch to Link.");
     } catch (caught) {
       setProblem(messageOf(caught, "That doesn't look like a job description."));
     } finally {
