@@ -249,7 +249,7 @@ describe("design system (Phase 3)", () => {
   it("has toasts with undo, a shortcuts list, and a palette without all-caps tags", async () => {
     const [app, palette] = await Promise.all(["App.tsx", "SearchPalette.tsx"].map((file) => readFile(join(process.cwd(), "src/renderer", file), "utf8")));
     expect(app).toMatch(/function ToastRegion[\s\S]*role="status" aria-live="polite"[\s\S]*Undo/);
-    expect(app).toMatch(/updateTracker\(jobId, undoMove\(job, tracker, current\), \{ quiet: true, undoOf: tracker\.status \}\)/);
+    expect(app).toMatch(/updateTracker\(jobId, update\.status \? undoMove\(job, tracker, current\) : \{ archivedAt: job\.tracker\?\.archivedAt \?\? null \}, \{ quiet: true, undoOf: update\.status && tracker\.status \}\)/);
     expect(app).toContain("function ShortcutsPanel");
     expect(palette).not.toMatch(/"(?:JOB|CTX|INT|APP|ACT|ESC)"|>(?:JOB|CTX|INT|APP|ACT|ESC)</);
     expect(palette).toContain("rememberRecent(entry.action.id)");
