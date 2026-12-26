@@ -9,7 +9,7 @@ import { dirname } from "node:path";
 import { moveDebriefReview } from "./debrief-review-files";
 import { readJson, writeJsonAtomic, writeTextAtomic } from "./persistence";
 import { assertInsideWorkspace, workspaceFile } from "./workspace";
-import { isPracticeRecording, jobAtCompany, stageOf } from "../src/shared/recordings";
+import { isPracticeRecording, isRoundName, jobAtCompany, stageOf } from "../src/shared/recordings";
 export { stageOf };
 
 export type TidyMove = { from: string; to: string; why: string };
@@ -113,8 +113,9 @@ export function planTidy(input: { recordings: string[]; jobs: TidyJob[]; leftove
       const key = (jobId && !jobAtCompany(jobId, company) ? jobId.split("-")[0]! : company).toLowerCase().replace(/[^a-z0-9]/g, "");
       // The stage is read after the company's name, so "IronSite" never reads as "onsite".
       const rest = withoutCompany(name, key);
-      const stage = stageOf(rest) ?? (slug(stem(rest)) || "interview");
-      base = `${jobId ? prefixFor(jobId, input.jobs, key) : key}-${stage}${dateOf(name)}`;
+      // With no job, a name that says more than the round keeps its words: one of them may be the company (#730).
+      const stage = (jobId || folder || isRoundName(`x-${rest}`) ? stageOf(rest) : null) ?? (slug(stem(rest)) || "interview");
+      base = `${jobId ? prefixFor(jobId, input.jobs, key) : key}-${stage}${stage.includes(dateOf(name).slice(1)) ? "" : dateOf(name)}`;
       why = jobId ? `Recording for job ${jobId}` : "Recording with no matching job";
     }
     moves.push({ from: path, to: claim(base, ext), why });
@@ -175,7 +176,11 @@ export async function planWorkspaceTidy(workspacePath: string): Promise<TidyPlan
 const MANIFEST = ".sensei/tidy-files.json";
 const LEDGER = ".sensei/content-sources.json";
 type Manifest = { at: string; backup: string; moves: TidyMove[]; backedUp: Array<{ from: string; to: string }>; rewritten?: Array<{ path: string; copy: string }> };
-type Ledger = { files: Record<string, unknown> };
+type Ledger = { files: Record<string, unknown>; links?: Record<string, unknown> };
+/** A recording's ledger entry and the job the user linked it to (#730) follow it to its new path. */
+function moveInLedger(ledger: Ledger, from: string, to: string): void {
+  for (const kept of [ledger.files, ledger.links]) if (kept && kept[from] !== undefined) { kept[to] = kept[from]; delete kept[from]; }
+}
 
 async function move(root: string, from: string, to: string): Promise<void> {
   const target = workspaceFile(root, to);
@@ -208,7 +213,7 @@ export async function applyWorkspaceTidy(workspacePath: string, now = new Date()
   for (const step of plan.moves) { await move(root, step.from, step.to); done.push(step); }
   const ledger = await readJson<Ledger>(workspaceFile(root, LEDGER)).catch(() => null);
   if (ledger?.files) {
-    for (const step of done) if (ledger.files[step.from] !== undefined) { ledger.files[step.to] = ledger.files[step.from]; delete ledger.files[step.from]; }
+    for (const step of done) moveInLedger(ledger, step.from, step.to);
     await writeJsonAtomic(workspaceFile(root, LEDGER), ledger);
   }
   for (const step of done) await moveDebriefReview(root, step.from, step.to);
@@ -273,7 +278,7 @@ export async function undoWorkspaceTidy(workspacePath: string): Promise<{ restor
   }
   const ledger = await readJson<Ledger>(workspaceFile(root, LEDGER)).catch(() => null);
   if (ledger?.files) {
-    for (const step of back) if (ledger.files[step.to] !== undefined) { ledger.files[step.from] = ledger.files[step.to]; delete ledger.files[step.to]; }
+    for (const step of back) moveInLedger(ledger, step.to, step.from);
     await writeJsonAtomic(workspaceFile(root, LEDGER), ledger);
   }
   for (const step of back) await moveDebriefReview(root, step.to, step.from);

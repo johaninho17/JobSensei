@@ -4,7 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
+import { linkRecordings, scanRecordings } from "../electron/content-refresh";
 import { renameJobFolder, rewriteJobId, targetJobId } from "../electron/job-rename";
+import { importRecordingText } from "../electron/recording-import";
 
 // Renaming a job's folder to match its details (#115). Fictional candidate (Alex Morgan) only.
 const OLD = "acme-support-engineer";
@@ -46,6 +48,29 @@ describe("rename a job folder to match its details (#115)", () => {
     expect(snapshot.evidenceRows[0]).toEqual({ evidenceId: `job:${NEW}:original-jd`, sourcePath: `jobs/${NEW}/original_jd.md` });
     expect(JSON.parse(await readFile(join(root, "profile/answer_bank.json"), "utf8")).answers[0].jobId).toBe(NEW);
     expect(await readFile(join(root, ".sensei/activity.jsonl"), "utf8")).toMatch(/"type":"job_renamed","oldId":"acme-support-engineer","newId":"northstar-labs-support-engineer"/);
+  });
+
+  it("keeps a recording linked to the job, linked later or chosen when it was added (#730)", async () => {
+    const { root, write } = await workspace();
+    await write("debrief/call.md", "A call.");
+    await linkRecordings(root, ["debrief/call.md"], OLD);
+    await importRecordingText(root, "Notes chosen for this job when added.", "interview", OLD, new Date(2026, 11, 20));
+    await renameJobFolder(root, OLD);
+    const linked = await scanRecordings(root, ["northstar-labs-support-engineer"]);
+    expect(linked.map((recording) => recording.jobId)).toEqual(["northstar-labs-support-engineer", "northstar-labs-support-engineer"]);
+  });
+
+  it("puts every stored reference back when the folder can't be moved", async () => {
+    const { root, write } = await workspace();
+    await write("debrief/call.md", "A call.");
+    await linkRecordings(root, ["debrief/call.md"], OLD);
+    const read = () => Promise.all([".sensei/content-sources.json", "profile/answer_bank.json", `jobs/${OLD}/.sensei/application_draft.json`, `jobs/${OLD}/Alex_Morgan_Acme_Resume.md`].map((path) => readFile(join(root, path), "utf8")));
+    const before = await read();
+    // The log can't be written: its place is taken by a folder, so the last step fails after the move.
+    await mkdir(join(root, ".sensei/activity.jsonl"), { recursive: true });
+    await expect(renameJobFolder(root, OLD)).rejects.toThrow();
+    expect(await read()).toEqual(before);
+    expect(existsSync(join(root, "jobs/northstar-labs-support-engineer"))).toBe(false);
   });
 
   it("refuses a queued job and leaves everything as it was", async () => {

@@ -38,7 +38,9 @@ import {
   validateCoverLetterAuditJson,
   validateResumeAuditJson,
   type ClaimFailure,
-  unseenIn,
+  employerBullets,
+  skillSectionLines,
+  splitSentences,
   ClaimValidationError,
 } from "./application-artifacts";
 import { currentManifestHash } from "./context-manifest-hash";
@@ -56,11 +58,15 @@ import { findingSentence, lineText, type NoteDocument } from "../src/shared/line
 import { readCandidateProfile } from "./candidate-profile";
 import { readContactChanges } from "./resume-additions";
 import { contactHeader, oldContactDetails, type ContactChanges } from "./contact-details";
+import { readBaseCoverLetter } from "./base-cover-letter";
+import { truthFailures, type TruthLine } from "./line-truth";
 import { readJobTracker } from "./tracker";
 import { effectiveStatus } from "../src/shared/tracker";
 import { lineKey, scoreStretch } from "./stretch-score";
 
 export interface LoadedApplication {
+  /** The candidate's base letter as the run saw it, or as it is now for drafts that kept none. */
+  baseLetter: string[];
   jobPath: string;
   statePath: string;
   run: ApplicationRun | null;
@@ -241,8 +247,9 @@ export async function validateJobApplication(workspacePath: string, jobId: strin
   const found: ValidationIssue[] = [];
   validateRunIntegrity(loaded, found);
   validateVisibleArtifacts(loaded, found);
-  const stretch = validateEvidenceMap(loaded, found);
-  const issues = found.flatMap((finding) => withoutRecord(loaded, finding) ?? []).filter((finding) => stillOpen(loaded, finding));
+  const paperwork: ValidationIssue[] = [];
+  const stretch = validateEvidenceMap(loaded, found, paperwork);
+  const issues = found.filter((finding) => stillOpen(loaded, finding));
   const framingStop = loaded.snapshot?.settingsScore?.behavior.framing ?? "framed";
   // Lines edited or reverted since drafting are no longer in the documents, so they aren't flagged.
   const currentLines = (stretch?.lines ?? []).filter((line) => inDocument(line.artifact === "resume" ? loaded.resumeMarkdown : loaded.coverMarkdown, line.text));
@@ -266,6 +273,7 @@ export async function validateJobApplication(workspacePath: string, jobId: strin
     coverLetterSkipped: loaded.snapshot?.coverLetterPlan?.write === false ? loaded.snapshot.coverLetterPlan.reason : null,
     settingsScore: loaded.snapshot?.settingsScore ?? null,
     issues,
+    paperwork,
   });
 
   if (persistRunState && loaded.run) {
@@ -562,22 +570,6 @@ function protectedPartIssues(loaded: LoadedApplication, document: NoteDocument, 
     expected: drift.expected,
     actual: drift.actual,
   }));
-}
-
-/**
- * A resume line the draft has no record for. One that says what the base resume says needs none. In a document the
- * person saved here it is their own wording, so only the numbers and tools nothing of theirs shows are named (U229);
- * a line another program wrote keeps the finding as it is.
- */
-function withoutRecord(loaded: LoadedApplication, finding: ValidationIssue): ValidationIssue | null {
-  if (finding.code !== "RESUME_GROUNDING_INVALID" || !/must have an exact JSON evidence mapping/.test(finding.message) || !loaded.resumeMarkdown || !loaded.snapshot?.canonicalResume) return finding;
-  const wanted = lineText(plainLine(finding.explanation?.sentence ?? ""));
-  const { employers, originalSkillsLines } = loaded.snapshot.canonicalResume;
-  if ([...employers.flatMap((employer) => employer.originalBullets), ...originalSkillsLines].some((line) => lineText(plainLine(line)) === wanted)) return null;
-  if (loaded.documentState.saved.resume !== fingerprint(loaded.resumeMarkdown)) return finding;
-  const line = loaded.resumeMarkdown.split("\n").map((raw) => plainLine(raw.replace(/^\s*[-*+]\s+/, ""))).find((text) => lineText(text) === wanted);
-  const names = line ? unseenIn(line, [], loaded.snapshot, loaded.evidence?.keywords ?? []) : [];
-  return line && names.length ? { ...finding, message: `Names terms the cited rows don't mention: ${names.join(", ")}.`, explanation: { ...finding.explanation!, sentence: line } } : line ? null : finding;
 }
 
 /** Findings about a line the person kept, or one that is no longer in the document, are done (U229). */
@@ -936,7 +928,7 @@ export function framingIssues(lines: RatedLine[], stop: FramingStop): Validation
     "Reword it closer to the cited evidence, or change the setting in Agy → Behavior.", "warning"));
 }
 
-function validateEvidenceMap(loaded: LoadedApplication, issues: ValidationIssue[]): (StretchScore & { lines: RatedLine[] }) | null {
+function validateEvidenceMap(loaded: LoadedApplication, issues: ValidationIssue[], paperwork: ValidationIssue[]): (StretchScore & { lines: RatedLine[] }) | null {
   if (loaded.evidenceUnreadable || !loaded.evidence) {
     issues.push(issue("EVIDENCE_MAP_INCOMPLETE", ".sensei/application_evidence.json", null, "The compact evidence map is missing or malformed.", "The drafts remain reviewable, but their claim grounding is not fully machine-verified.", "warning"));
     return null;
@@ -954,7 +946,12 @@ function validateEvidenceMap(loaded: LoadedApplication, issues: ValidationIssue[
   if (loaded.evidence.resume.publicArtifact !== loaded.resumeName) {
     issues.push(issue("EVIDENCE_MAP_MISMATCH", ".sensei/application_evidence.json", "resume.publicArtifact", "The evidence map identifies another resume.", "Stop and leave the drafts pending review.", "error"));
   }
-  const resumeFailures = collectClaimIssues(issues, "RESUME_GROUNDING_INVALID", (claimFailures) => validateResumeAuditJson(
+  const { resumeLines, letterLines } = truthLines(loaded);
+  const sources = { snapshot: loaded.snapshot, baseLetter: loaded.baseLetter, keywords: loaded.evidence.keywords };
+  const resumeFailures = claimIssues(issues, "RESUME_GROUNDING_INVALID", truthFailures(resumeLines, sources));
+  const coverFailures = claimIssues(issues, "COVER_GROUNDING_INVALID", truthFailures(letterLines, sources));
+  const untrue = new Set([...resumeFailures, ...coverFailures].map((failure) => lineKey(failure.explanation.sentence ?? "")));
+  collectClaimIssues(paperwork, issues, untrue, "RESUME_GROUNDING_INVALID", (claimFailures) => validateResumeAuditJson(
     resumeAuditFromEvidence(loaded.evidence!),
     {
       publicMarkdown: loaded.resumeMarkdown!,
@@ -966,7 +963,7 @@ function validateEvidenceMap(loaded: LoadedApplication, issues: ValidationIssue[
       claimFailures,
     },
   ));
-  const coverFailures = !letter ? [] : collectClaimIssues(issues, "COVER_GROUNDING_INVALID", (claimFailures) => validateCoverLetterAuditJson(
+  if (letter) collectClaimIssues(paperwork, issues, untrue, "COVER_GROUNDING_INVALID", (claimFailures) => validateCoverLetterAuditJson(
     coverAuditFromEvidence(loaded.evidence!, letter),
     {
       publicMarkdown: loaded.coverMarkdown!,
@@ -974,7 +971,7 @@ function validateEvidenceMap(loaded: LoadedApplication, issues: ValidationIssue[
       snapshot: loaded.snapshot!,
       applicationRunId: loaded.run!.runId,
       claimFailures,
-      baseLetter: loaded.applicationContext?.coverLetterBrief?.baseLetter,
+      baseLetter: loaded.baseLetter,
     },
   ));
   const snapshot = loaded.snapshot;
@@ -988,10 +985,8 @@ function validateEvidenceMap(loaded: LoadedApplication, issues: ValidationIssue[
       ...(snapshot.canonicalResume?.originalSkillsLines ?? []),
     ],
     rowText: new Map(snapshot.evidenceRows.map((row) => [row.evidenceId, `${row.claim} ${row.scope}`])),
-    // Only failures that mean the line says more than its evidence; evidence-rule failures (corroboration,
-    // routing, currency) are reported as warnings but are not inflation.
+    // Lines nothing the person has shows. How well Agy cited (corroboration, routing, labels) is paperwork, not inflation.
     unsupported: [...resumeFailures, ...coverFailures]
-      .filter((failure) => INFLATION_FAILURE.test(failure.message))
       .map((failure) => ({ text: failure.explanation.sentence ?? "", reason: failure.message }))
       .filter((line) => line.text),
   });
@@ -1073,6 +1068,7 @@ export async function loadApplication(workspacePath: string, jobId: string): Pro
   const tracker = await readJobTracker(jobPath).catch(() => null);
   const pdfs = await readdir(join(jobPath, "pdfs")).catch(() => [] as string[]);
   const loaded: LoadedApplication = {
+    baseLetter: await baseLetterOf(workspace, statePath, applicationContext, candidateProfile),
     jobPath,
     statePath,
     run: await readStateWithLegacy(statePath, jobPath, "application_run.json", applicationRunSchema),
@@ -1098,6 +1094,16 @@ export async function loadApplication(workspacePath: string, jobId: string): Pro
   return loaded;
 }
 
+async function baseLetterOf(workspace: string, statePath: string, context: ApplicationContext | null, profile: CandidateProfile | null): Promise<string[]> {
+  if (context) { if (context.coverLetterBrief?.baseLetter?.length) return context.coverLetterBrief.baseLetter; }
+  else {
+    // A run file in an older form still holds the letter.
+    const saved = await readOptionalJson(join(statePath, "application_context.json"), { parse: (value: unknown) => (value as { coverLetterBrief?: { baseLetter?: unknown } } | null)?.coverLetterBrief?.baseLetter });
+    if (Array.isArray(saved) && saved.length && saved.every((part) => typeof part === "string")) return saved;
+  }
+  return (await readBaseCoverLetter(workspace, profile).catch(() => null))?.paragraphs ?? [];
+}
+
 async function readStateWithLegacy<T>(statePath: string, jobPath: string, name: string, schema: { parse(value: unknown): T }): Promise<T | null> {
   return await readOptionalJson(join(statePath, name), schema) ?? readOptionalJson(join(jobPath, name), schema);
 }
@@ -1113,16 +1119,39 @@ async function readJsonState<T>(path: string, schema: { parse(value: unknown): T
 }
 
 const MAX_CLAIM_ISSUES = 10;
-/** Grounding failures that mean a line claims more than its evidence (used by the stretch score). */
-const INFLATION_FAILURE = /names terms|skills not found|upgrades ownership|public metric|share no wording|denylist|deny:/i;
+/** Every line of the documents that is checked for truth, with the rows Agy cited for it, if any. */
+function truthLines(loaded: LoadedApplication): { resumeLines: TruthLine[]; letterLines: TruthLine[] } {
+  const cited = (mappings: Array<{ publicText: string; evidenceIds: string[] }> = []) => {
+    const ids = new Map(mappings.map((mapping) => [lineKey(mapping.publicText), mapping.evidenceIds]));
+    return (text: string) => ids.get(lineKey(text)) ?? [];
+  };
+  const resumeIds = cited(loaded.evidence?.resume.claimMappings), letterIds = cited(loaded.evidence?.coverLetter?.claimMappings);
+  const resume = loaded.resumeMarkdown ?? "";
+  const mapped = new Set([...(loaded.evidence?.resume.claimMappings ?? []), ...(loaded.evidence?.coverLetter?.claimMappings ?? [])].map((mapping) => lineKey(mapping.publicText)));
+  const saved = { resume: loaded.documentState.saved.resume === fingerprint(resume), letter: loaded.documentState.saved.letter === fingerprint(loaded.coverMarkdown ?? "") };
+  // The person's own words are asked about only for a tool or number nothing shows (U229).
+  const byHand = (document: "resume" | "letter", text: string) => saved[document] && !mapped.has(lineKey(text));
+  return {
+    resumeLines: [
+      ...(loaded.snapshot?.canonicalResume?.employers ?? []).flatMap(({ name }) => employerBullets(resume, name).map((text) => ({ text, kind: "bullet" as const, employer: name, evidenceIds: resumeIds(text), byHand: byHand("resume", text) }))),
+      ...skillSectionLines(resume).map((text) => ({ text, kind: "skills" as const, evidenceIds: resumeIds(text), byHand: byHand("resume", text) })),
+    ],
+    letterLines: loaded.coverMarkdown ? coverLetterBodyParagraphs(loaded.coverMarkdown).flatMap(splitSentences).map((text) => ({ text, kind: "sentence" as const, evidenceIds: letterIds(text), byHand: byHand("letter", text) })) : [],
+  };
+}
 
-/**
- * Grounding warnings name every failing line with the rows it cited. A stale manifest is
- * MANIFEST_STALE's job, so it is not repeated here.
- */
-function collectClaimIssues(issues: ValidationIssue[], code: string, run: (claimFailures: ClaimFailure[]) => unknown): ClaimFailure[] {
+/** How well Agy cited: for Agy and the diagnostics file, never shown to the person (#515). A line already found untrue is left out; the denylist is the person's own rule and stays a warning. */
+function collectClaimIssues(paperwork: ValidationIssue[], issues: ValidationIssue[], untrue: Set<string>, code: string, run: (claimFailures: ClaimFailure[]) => unknown): void {
   const claimFailures: ClaimFailure[] = [];
-  collectError(issues, code, ".sensei/application_evidence.json", () => run(claimFailures), "warning");
+  collectError(paperwork, code, ".sensei/application_evidence.json", () => run(claimFailures), "warning");
+  for (const failure of claimFailures.filter(({ explanation }) => explanation.claimType === "denylist")) {
+    issues.push(issue(code, ".sensei/application_evidence.json", null, failure.message, "Take out what the person asked to keep out of applications.", "warning"));
+  }
+  claimIssues(paperwork, code, claimFailures.filter((failure) => failure.explanation.claimType !== "denylist" && !untrue.has(lineKey(failure.explanation.sentence ?? ""))));
+}
+
+/** Names every failing line with the rows it cited. A stale manifest is MANIFEST_STALE's job, so it is not repeated here. */
+function claimIssues(issues: ValidationIssue[], code: string, claimFailures: ClaimFailure[]): ClaimFailure[] {
   const hint = "Cite the evidence row that names or spells out the claim's terms, or reword the line to what the row says.";
   for (const failure of claimFailures.slice(0, MAX_CLAIM_ISSUES)) {
     issues.push(issue(code, ".sensei/application_evidence.json", null, failure.message, hint, "warning", failure.explanation));
