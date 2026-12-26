@@ -2,14 +2,11 @@
 // (next-step.ts); this adds the steps before a draft, at an interview, and for an offer.
 import type { JobFolderSummary } from "../shared/schemas";
 import { appliedToday, effectiveStatus, isArchived } from "../shared/tracker";
-import type { RoundAction } from "../shared/interview-progress";
 import { resumeStep } from "./next-step";
 
 export type JobStepKind = "queued" | "write" | "check" | "found" | "pdfs" | "mark" | "applied" | "offer" | "round" | "prepare";
 export type JobStep = { kind: JobStepKind; sentence: string; detail?: string; /** None while the job waits for Agy. */ action?: string };
 export type PdfState = "none" | "stale" | "current";
-
-const ROUND: Partial<Record<RoundAction, string>> = { debrief: "Write down how it went", live: "Open your notes", mock: "Practice out loud" };
 
 export function jobStep(input: {
   job: JobFolderSummary;
@@ -24,7 +21,8 @@ export function jobStep(input: {
   pdf: PdfState | null;
   /** Only a resume goes out, so there is one PDF. */
   onePdf: boolean;
-  round: { label: string; when: string; action: RoundAction } | null;
+  /** The next step of the round itself, in its own words (roundStep), so both places say the same. */
+  round: { sentence: string; label: string } | null;
   /** What Agy is asked for before the next interview, when it isn't prepared. */
   prepare: string | null;
   now?: Date;
@@ -53,7 +51,7 @@ export function jobStep(input: {
     if (input.onePdf) return { ...step, sentence: pdf === "stale" ? "The PDF is older than your last change" : "The PDF isn't made yet", action: "Make the PDF" };
     return pdf === "stale" ? { ...step, sentence: "The PDFs are older than your last change" } : step;
   }
-  if (input.round && ROUND[input.round.action]) return { kind: "round", sentence: `${input.round.label}, ${input.round.when}`, action: ROUND[input.round.action]! };
+  if (input.round) return { kind: "round", sentence: input.round.sentence, action: input.round.label };
   if (input.prepare) return { kind: "prepare", sentence: input.prepare, action: "Ask Agy" };
   return null;
 }

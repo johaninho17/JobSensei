@@ -210,6 +210,6 @@ export function FormAnswers() {
     {facts.length ? <ul>{facts.map((fact, index) => <li key={`${index}-${fact.label}`}>
       <span><small>{fact.label}</small> {fact.value}</span>
       <button className="btn-link" onClick={() => copy(fact, index)}>{copied === `${index}` ? "Copied" : "Copy"}</button>
-    </li>)}</ul> : <p className="muted">No form answers yet. Add them on the Candidate page under Application facts.</p>}
+    </li>)}</ul> : <p className="muted">No form answers yet. Add them on the candidate's page: What is missing, Application facts.</p>}
   </div>;
 }

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { resumeFile } from "../shared/call-sheet";
 import { localDay } from "../shared/dates";
-import { interviewSteps, interviewsOpen, openingStep, roundAction, stepWhen } from "../shared/interview-progress";
+import { interviewSteps, interviewsOpen, openingStep, roundAction } from "../shared/interview-progress";
 import { jobLabel } from "../shared/job-company";
 import { linesOf, notOpened, toCheck, type JobDocument, type JobLine, type JobLines } from "../shared/job-lines";
 import type { QueuePlace } from "../shared/job-queue";
@@ -18,7 +18,7 @@ import { askAbout, askOf, followLine, isRunning, lineShown, useAgyLine, useDocum
 import { fileNodes, findNode, jobCompany, messageOf, toast, type JobWorkspaceTab } from "./app-shared";
 import { DocInline } from "./DocInline";
 import { PdfChip, PdfFileItems, PdfTextSizeSelect, documentsChanged, pdfsCreated, usePdfFreshness } from "./Documents";
-import { InterviewView, RoundLine, openRoundView } from "./InterviewView";
+import { InterviewView, RoundLine, openRoundView, roundStep, startRound, useToday } from "./InterviewView";
 import { DRAFT_ACTION_ID, type JobAction } from "./job-actions";
 import { jobStep, type PdfState } from "./job-step";
 import { JobChecks, staleCopy } from "./JobChecks";
@@ -271,12 +271,14 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
   const draftAction = jobActions.find((action) => action.id === DRAFT_ACTION_ID);
   const prepare = jobActions.find((action) => action.recommended && action.id !== DRAFT_ACTION_ID && action.id !== "start-current-mock");
   const issues = drafted ? status?.validation?.issues ?? [] : [];
+  const today = useToday();
+  const roundNext = FEATURES.interviews && nowRound ? roundStep(nowRound, roundAction(nowRound, FEATURES.mockInterview, today), { today, cards: Boolean(nowRound.round?.artifactPaths.questionBank), view: null, canPrepare: true, mock: FEATURES.mockInterview }) : null;
   const step = jobStep({
     job, posting: postingPath !== null, queue: queuePlace, letters: FEATURES.coverLetters,
     documents: lines ? { toCheck: toCheck(lines.resume) + toCheck(lines.letter), notOpened: notOpened(lines.resume) + notOpened(lines.letter), resume: lines.resume !== null } : null,
     otherErrors: issues.filter((issue) => issue.severity === "error" && findingDocument(issue) === null).length,
     pdf: resumePath ? pdf : null, onePdf: sources.length === 1,
-    round: FEATURES.interviews && nowRound ? { label: nowRound.label, when: stepWhen(nowRound), action: roundAction(nowRound, FEATURES.mockInterview) } : null,
+    round: roundNext,
     prepare: FEATURES.interviews && prepare ? prepare.label : null,
   });
   // The button that was pressed may now mean something else, so the focus leaves it: Enter again decides nothing.
@@ -301,7 +303,12 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     else if (kind === "mark") void markApplied();
     else if (kind === "applied") { const update = notSentYet(job); if (update) void onUpdateTracker(update); }
     else if (kind === "offer") saveOutcome("accepted");
-    else if (kind === "round" && nowRound) { const what = roundAction(nowRound, FEATURES.mockInterview); openRoundView(job.id, what === "debrief" ? "debrief" : what === "mock" ? "mock" : "questions"); goRound(nowRound.id); }
+    else if (kind === "round" && nowRound) {
+      if (roundNext?.act === "prepare") return onInsertPrompt({ prompt: `Prepare ${jobLabel(job, " ")} ${nowRound.label} interview (job: ${job.id})`.replace(/\s+/g, " "), label: `Prepare ${nowRound.label.toLowerCase()}` });
+      if (roundNext?.act === "debrief") openRoundView(job.id, "debrief");
+      else if (roundNext) startRound(job.id, roundNext.act);
+      goRound(nowRound.id);
+    }
     else if (kind === "prepare" && prepare) onInsertPrompt(prepare);
   }
   const stale = ready && kind !== "write" && status?.state === "stale" && Boolean(status.changedSources?.length) && draftAction && !queuePlace;

@@ -233,7 +233,7 @@ export async function decideFinding(workspace: string, id: string, decision: Dec
     await writeJsonAtomic(workspaceFile(workspace, REFUSED), { keys: [...refused].sort() });
     status = "refused";
   } else if (decision === "ask" || finding.fix.action === "ask") {
-    if (decision !== "ask") throw new Error("This finding asks you a question; answer it on Profile.");
+    if (decision !== "ask") throw new Error("This finding asks you a question; answer it in About you.");
     await addQuestion(workspace, {
       id: `analysis:${finding.key}`, kind: "skill", subject: finding.subject, options: [],
       text: finding.fix.question ?? finding.issue, why: finding.issue,

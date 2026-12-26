@@ -77,7 +77,7 @@ describe("saved mocks", () => {
   });
 
   it("the page has its place and every ending saves", () => {
-    expect(readFileSync("src/renderer/places.ts", "utf8")).toContain('kind: "mock-home", label: "Mock interview"');
+    expect(readFileSync("src/renderer/about.ts", "utf8")).toContain('id: "mocks", label: "Mock interviews"');
     expect(readFileSync("src/renderer/MockInterviewView.tsx", "utf8")).toContain("useEffect(() => () => call.current?.end(), [])");
   });
 });
@@ -117,7 +117,7 @@ describe("mock interview, after the first live test (#263)", () => {
   });
 
   it("lists only current interviews (interviewing, not archived), with live captions and a prep panel", () => {
-    expect(readFileSync("src/renderer/App.tsx", "utf8")).toContain('jobs.filter((job) => effectiveStatus(job) === "interviewing" && !isArchived(job))');
+    expect(readFileSync("src/renderer/AboutYou.tsx", "utf8")).toContain('jobs.filter((job) => effectiveStatus(job) === "interviewing" && !isArchived(job))');
     const view = readFileSync("src/renderer/MockInterviewView.tsx", "utf8");
     expect(view).toContain("onDraft: setDraft");
     expect(view).toContain("MockPrepPanel");

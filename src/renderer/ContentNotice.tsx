@@ -16,7 +16,8 @@ export function ContentNotice({ onOpenFindings }: { onOpenFindings?: () => void 
     const stops = [window.sensei.analysis.onChanged(load), window.sensei.mock.onChanged(load)];
     return () => stops.forEach((stop) => stop());
   }, []);
-  const line = contentWaitingLine(waiting);
+  // Without a way to them, mock findings are not named: What is missing lists them itself.
+  const line = contentWaitingLine(onOpenFindings ? waiting : { ...waiting, findings: 0 });
   if (!line) return null;
   const readFiles = async () => {
     setReading(true);

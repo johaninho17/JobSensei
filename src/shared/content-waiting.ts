@@ -2,7 +2,7 @@ import { z } from "zod";
 
 /** Content waiting to be read or accepted (#424): owner `electron/content-waiting.ts`. */
 export const contentWaitingSchema = z.object({
-  /** Career files with no evidence rows yet (Profile → Read new files). */
+  /** Career files with no evidence rows yet (About you → Read new files). */
   careerFiles: z.number().int().min(0),
   /** Evidence a mock review proposed that the user hasn't accepted or refused (recordings file on their own, U203). */
   findings: z.number().int().min(0),

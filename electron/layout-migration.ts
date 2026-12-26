@@ -101,7 +101,7 @@ export async function planMigration(workspacePath: string): Promise<MigrationPla
   for (const path of recordings) if (await hasDebriefReview(root, path)) reviewed.add(path);
   const unread = (path: string) => (reviewed.has(path) ? 0 : 1);
   for (const { copy, of } of await exactCopies(root, recordings, (a, b) => unread(a) - unread(b) || numbered(a) - numbered(b) || a.length - b.length || a.localeCompare(b))) {
-    // The same file under two companies is a mix-up for the user to sort out (Interviews → Your content flags it), not a spare copy.
+    // The same file under two companies is a mix-up for the user to sort out (About you → Recordings flags it), not a spare copy.
     if (companyOf(copy) !== companyOf(of)) { notes.push(`${copy} has the same content as ${of}. Both stay; check which company it belongs to.`); continue; }
     moves.push({ from: copy, to: `archive/duplicates/${copy}`, kind: "archive", reason: `exact copy of ${of}` });
     archived.add(copy);

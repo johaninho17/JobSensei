@@ -11,11 +11,11 @@ export type Features = {
   applicationQuestions: boolean;
   /** Interview content refresh from new recordings (debrief folder). */
   contentRefresh: boolean;
-  /** Interviews → Learnings. */
+  /** About you → Numbers. */
   learnings: boolean;
   /** Story bank and interview voice. */
   interviewProfile: boolean;
-  /** "New since you last looked" for career files on Profile. */
+  /** "New since you last looked" for career files, in About you. */
   newFilesNotice: boolean;
   /** Job Search: finding postings on boards, watched companies, and scheduled searches. */
   jobSearch: boolean;
@@ -25,9 +25,9 @@ export type Features = {
   candidateFilesEligible: boolean;
   /** Cover letters. The Recruiter Edition writes resumes only: recruiters send the resume and their own note (#444). */
   coverLetters: boolean;
-  /** Questions for you on the Profile page, from real gaps; skill answers are filed into the career records by Agy. */
+  /** Questions for you in About you, from real gaps; skill answers are filed into the career records by Agy. */
   profileQuestions: boolean;
-  /** Data analysis on the Profile page (#200): findings about the career records the user accepts, edits, asks, or refuses. */
+  /** Data analysis in About you (#200): findings about the career records the user accepts, edits, asks, or refuses. */
   dataAnalysis: boolean;
   /** Spoken mock interviews with Gemini Live as the interviewer (#255–#258); Agy reviews each one. */
   mockInterview: boolean;

@@ -31,7 +31,7 @@ describe("mock prep and question lists", () => {
   it("shows the three key points without their story IDs in the text", () => {
     const prep = prepSchema.parse({ schemaVersion: 1, keyPoints: [{ text: "Keeps integrations healthy", ids: ["S1"] }, { text: "Explains plainly", ids: [] }, { text: "Fixes causes", ids: [] }], beforeYouStart: ["Answer first"], learnBeforeInterview: ["How bank links work"], sections: [], storyMap: [{ question: "A hard problem", story: "S1" }] });
     const html = renderToStaticMarkup(createElement(PrepFocus, { prep }));
-    expect(html).toContain("3 things to get across");
+    expect(html).toContain("Three things to get across");
     expect(html).toContain(">Keeps integrations healthy<");
     expect(html).toContain("Answer first");
   });

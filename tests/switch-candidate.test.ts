@@ -290,6 +290,8 @@ describe("the window asks before the main process is told", () => {
   it("every editor of this edition reports its unsaved text", () => {
     const editors: Record<string, number> = { "Candidates.tsx": 2, "CandidateProfile.tsx": 1, "RecruiterSettings.tsx": 1, "Postings.tsx": 1, "AgyBehaviorSettings.tsx": 1, "EditableLine.tsx": 1, "AddJobPanel.tsx": 1, "JobDetails.tsx": 1 };
     for (const [name, count] of Object.entries(editors)) expect(readFileSync(join("src/renderer", name), "utf8").split("useUnsavedEdits(").length - 1, name).toBeGreaterThanOrEqual(count);
-    expect(readFileSync("src/renderer/CandidateProfile.tsx", "utf8")).toContain("onChange={(next) => whenSaved(() => setTab(next))}");
+    const app = readFileSync("src/renderer/App.tsx", "utf8");
+    const open = app.slice(app.indexOf("async function openAbout("));
+    expect(open.slice(0, open.indexOf("\n  }\n"))).toContain("if (!(await leaveEdits())) return;");
   });
 });

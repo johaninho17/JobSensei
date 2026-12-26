@@ -18,7 +18,7 @@ export function WhatAgySees() {
     <h3>Voice and story</h3>
     {preview.styleRules.length
       ? <ul className="settings-preview-list">{preview.styleRules.map((rule) => <li key={rule}>{rule}</li>)}</ul>
-      : <EmptyLine>Nothing yet. Add your writing voice and career story on Profile.</EmptyLine>}
+      : <EmptyLine>Nothing yet. Add your writing voice and career story in About you.</EmptyLine>}
     <h3>Rules for every application</h3>
     <ul className="settings-preview-list">{preview.instructions.map((rule) => <li key={rule}>{rule}</li>)}</ul>
     {preview.interviewLogistics.length > 0 && <>

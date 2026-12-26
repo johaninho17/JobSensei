@@ -1,4 +1,4 @@
-// Profile → Setup shows the checklist first and one line per list (#566, ledger U205). With real data the lists
+// What is missing shows the setup steps first (#566, ledger U205, U229). With real data the lists
 // (data findings, saved answers) printed in full above the checklist on every Profile tab, findings showed stored
 // table rows, and the status said "Ready" while Agy sign-in was still to do. These tests hold each fix.
 import { readFileSync } from "node:fs";
@@ -7,8 +7,9 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { readableQuote } from "../src/shared/data-analysis";
+import { aboutSections } from "../src/renderer/about";
 import type { Readiness, ReadinessItem } from "../src/shared/readiness";
-import { ContextHome, setupStatus } from "../src/renderer/SetupAndContext";
+import { SetupSteps, setupStatus } from "../src/renderer/SetupAndContext";
 
 const item = (id: string, level: ReadinessItem["level"], state: ReadinessItem["state"]): ReadinessItem =>
   ({ id, level, state, title: id, detail: "", improves: "", lines: [], action: "none", path: null });
@@ -44,39 +45,37 @@ describe("One status that agrees with the checklist (#566)", () => {
   });
 });
 
-describe("Setup lists nothing in full (#566)", () => {
-  const render = () => renderToStaticMarkup(createElement(ContextHome, {
-    startView: "setup",
-    setup: createElement("div", { id: "checklist" }, "CHECKLIST"),
-    notice: () => createElement("div", { id: "lines" }, "LINES"),
-    findings: createElement("div", null, "FULL-FINDINGS"),
-    savedAnswers: createElement("div", null, "FULL-ANSWERS"),
-    sources: createElement("div", null, "SOURCES"),
-    notes: null, resumes: null, jobFiles: null,
-    onOpen: () => undefined,
-  }));
+describe("What is missing (U229)", () => {
+  const step = (id: string, level: ReadinessItem["level"], state: ReadinessItem["state"], action: ReadinessItem["action"]): ReadinessItem => ({ ...item(id, level, state), action });
+  const render = (items: ReadinessItem[], ready: boolean) => renderToStaticMarkup(createElement(SetupSteps, { readiness: readiness(items, ready), profile: null, onProfileSaved: () => undefined, onRefresh: () => undefined, onAction: () => undefined, onReveal: () => undefined, onAddLinkedin: () => undefined }));
 
-  it("opens on the checklist, with the summary lines below it", () => {
-    const html = render();
-    expect(html).toContain("CHECKLIST");
-    expect(html.indexOf("CHECKLIST")).toBeLessThan(html.indexOf("LINES"));
+  it("asks for what is needed first, then what makes drafts better, and folds what is filled in", () => {
+    const html = render([step("Voice", "recommended", "missing", "none"), step("Base resume", "required", "missing", "resume"), step("Your name", "required", "done", "profile")], false);
+    expect(html.indexOf("Needed first")).toBeLessThan(html.indexOf("Makes drafts better"));
+    expect(html.indexOf("Base resume")).toBeLessThan(html.indexOf("Voice"));
+    expect(html).toContain("Choose resume");
+    expect(html).not.toContain("Your name");
+    expect(html).toContain("Show filled in (1)");
   });
-  it("the full lists are their own tabs, not part of Setup", () => {
-    const html = render();
-    expect(html).not.toContain("FULL-FINDINGS");
-    expect(html).not.toContain("FULL-ANSWERS");
-    expect(html).not.toContain("SOURCES");
-    // Findings and Saved answers share one "Your data" segment beside Setup (U113: about four segments a row).
-    expect(html).toMatch(/aria-haspopup="menu"[^>]*>Your data/);
+  it("says nothing about readiness once nothing is needed, and never counts the steps", () => {
+    const html = render([step("Your name", "required", "done", "profile"), step("Voice", "recommended", "missing", "none")], true);
+    expect(html).not.toContain('class="setup-status"');
+    expect(html).not.toMatch(/\d of \d/);
   });
-  it("the Profile page passes only one-line summaries to Setup", () => {
-    const app = readFileSync(join(__dirname, "..", "src", "renderer", "App.tsx"), "utf8");
-    const start = app.indexOf("notice={(show) =>");
-    expect(start, "App.tsx gives ContextHome its notice as a render function").toBeGreaterThan(-1);
-    const notice = app.slice(start, app.indexOf("resumes={", start));
-    expect(notice).not.toMatch(/<DataAnalysis\s/);
-    expect(notice).not.toMatch(/<SavedAnswers\s/);
-    expect(notice).toMatch(/<DataAnalysisLine\s/);
-    expect(notice).toMatch(/<SavedAnswersLine\s/);
+  it("saved answers and career files are sections of their own, not part of it", () => {
+    const page = readFileSync(join(__dirname, "..", "src", "renderer", "AboutYou.tsx"), "utf8");
+    const missing = page.slice(page.indexOf("function Missing("), page.indexOf("export function AboutYou"));
+    expect(missing).not.toMatch(/SavedAnswers|BulletBank|YourFiles/);
+  });
+});
+
+describe("the sections of About you (U229)", () => {
+  const solo = { candidates: false, interviews: true, mockInterview: true, overview: true, contentRefresh: true, interviewProfile: true };
+  const recruiter = { candidates: true, interviews: false, mockInterview: false, overview: false, contentRefresh: false, interviewProfile: false };
+  it("start with what is missing, then the person's facts, then their interviews", () => {
+    expect(aboutSections(solo).map((entry) => entry.label)).toEqual(["What is missing", "Your files", "Story bank", "Answers and bullets", "Get better", "Recordings", "Mock interviews", "Past interviews", "Numbers"]);
+  });
+  it("the Recruiter Edition has the candidate's own, and nothing about interviews", () => {
+    expect(aboutSections(recruiter).map((entry) => entry.label)).toEqual(["What is missing", "Base resume", "Files", "Other resumes", "Notes", "Their settings"]);
   });
 });

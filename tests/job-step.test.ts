@@ -52,7 +52,7 @@ describe("the next step of a job", () => {
   });
   it("at an interview, the round's own step", () => {
     const interviewing = job(true, { status: "interviewing" });
-    expect(step({ job: interviewing, round: { label: "Recruiter", when: "today", action: "live" } })).toMatchObject({ kind: "round", sentence: "Recruiter, today", action: "Open your notes" });
+    expect(step({ job: interviewing, round: { sentence: "The recruiter screen is today", label: "Start live mode" } })).toEqual({ kind: "round", sentence: "The recruiter screen is today", action: "Start live mode" });
     expect(step({ job: interviewing, prepare: "Prepare the next round" })).toMatchObject({ kind: "prepare", action: "Ask Agy" });
   });
 });

@@ -52,12 +52,12 @@ describe("unsaved edits are never dropped in silence (#450)", () => {
     const setup = read("src/renderer/SetupAndContext.tsx");
     expect(setup).toContain('<div className="setup-editor" onChange={() => setEdited(true)}>');
     expect(setup).toContain("useUnsavedEdits(edited, onClose)");
-    expect(setup).toContain("whenSaved(() => setEditing(item.action))");
+    expect(setup).toContain("onOpenRow={(id) => whenSaved(() => setOpenId(id))}");
   });
 
   it("every way of moving in the app asks first, job tabs included", () => {
     const app = read("src/renderer/App.tsx");
-    for (const name of ["selectFile", "closeDocument", "navigateHistory", "openJob", "showPage", "openSources", "openJobView"]) {
+    for (const name of ["selectFile", "closeDocument", "navigateHistory", "openJob", "showPage", "openAbout", "openJobView"]) {
       const start = app.indexOf(`async function ${name}(`);
       expect(start, name).toBeGreaterThan(-1);
       expect(app.slice(start, app.indexOf("\n  }\n", start)), name).toContain("if (!(await leaveEdits())) return;");

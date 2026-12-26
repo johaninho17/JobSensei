@@ -125,7 +125,7 @@ export function FirstSetup({ profile, readiness, hasJobs, signingIn, onSigningIn
   const nothingToList = (checked: boolean, onChange: (checked: boolean) => void) => <label className="first-setup-none"><input type="checkbox" checked={checked} onChange={(event) => { setProblem(null); onChange(event.target.checked); }} />I have no education to list</label>;
   const another = <button type="button" className="btn-link" disabled={busy} onClick={() => setChoosing(true)}>Choose another resume</button>;
   const resumeBody = view === "choose" ? <>
-    {resume?.state === "problem" && !choosing && <Problem>{resume.detail.replace(/ in (?:Profile → )?Setup\.$/, ".")}</Problem>}
+    {resume?.state === "problem" && !choosing && <Problem>{resume.detail}</Problem>}
     <DropArea className="first-setup-drop" label="Your resume" prompt="Drop your resume here" types="Word or PDF" chooseLabel="Choose your resume" busy={busy} onFiles={(paths) => void choose(paths[0])} onChoose={() => void choose()} />
     {choosing && <div className="first-setup-actions"><button type="button" className="btn-link" onClick={() => setChoosing(false)}>Keep this resume</button></div>}
   </> : read && <form className="first-setup-form" noValidate onSubmit={(event) => { event.preventDefault(); confirmResume(); }}>
