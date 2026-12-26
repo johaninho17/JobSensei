@@ -6,6 +6,7 @@
 //               Profile answers filed into career records (today-answers.json).
 import { readFile, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { shownToPerson } from "../src/shared/check-wording";
 import type { AgyActivity } from "../src/shared/schemas";
 import { RUNNING_WINDOW_MS } from "./run-status";
 import { assertInsideWorkspace, workspaceFile } from "./workspace";
@@ -50,10 +51,10 @@ export async function agyActivity(workspacePath: string, options: { now?: number
     const name = [job?.company, job?.title].filter(Boolean).join(", ") || jobId;
     const timing = await json<{ startedAt?: string; snapshotAt?: string; finalizedAt?: string; stoppedAt?: string; durationSeconds?: number }>(join(state, "run_timing.json"));
     if (timing?.startedAt) {
-      const report = await json<{ status?: string; issues?: Array<{ severity?: string }> }>(join(state, "validation_report.json"));
+      const report = await json<{ status?: string; issues?: Array<{ severity?: string; code?: string; field?: string | null }> }>(join(state, "validation_report.json"));
       const running = !timing.finalizedAt && !timing.stoppedAt && now - Date.parse(timing.startedAt) < RUNNING_WINDOW_MS;
       const bundleAt = await stat(join(state, "application_bundle.json")).then((info) => info.mtimeMs, () => null);
-      const issues = report?.issues ?? [];
+      const issues = (report?.issues ?? []).filter(shownToPerson);
       const result: AgyActivity["result"] = running ? "running" : !timing.finalizedAt ? "failed" : report?.status === "failed" ? "failed" : issues.some((issue) => issue.severity === "warning" || issue.severity === "error") ? "warnings" : "passed";
       out.push({ id: `application:${jobId}`, kind: "application", where: "panel", label: `Application: ${name}`, at: timing.finalizedAt ?? timing.startedAt, durationSeconds: timing.durationSeconds ?? seconds(timing.startedAt, timing.finalizedAt), result, detail: timing.finalizedAt && issues.length ? `${issues.length} thing${issues.length === 1 ? "" : "s"} to check` : null, steps: draftSteps(timing, bundleAt, running, result === "failed" && Boolean(timing.finalizedAt)), open: { jobId, tab: "application" } });
     }

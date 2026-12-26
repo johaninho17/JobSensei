@@ -1,6 +1,7 @@
 import { withCurrentRole } from "./candidate-evidence";
 import { baseText, namesTerm } from "./keyword-check";
-import { claimExplanation, hasMetric, metricsIn, missingSkills, namedTerms, normalizeResumeText, splitSentences, stripMarkdown, termTokens, wronglyListedKeyword, type ClaimFailure } from "./application-artifacts";
+import { claimExplanation, hasMetric, metricsIn, missingSkills, namedTerms, normalizeResumeText, splitSentences, stripMarkdown, termTokens, wronglyListedKeyword, type ClaimFailure, type TruthKind } from "./application-artifacts";
+import { namesTool, toolsIn } from "../src/shared/tool-names";
 import type { EvidenceSnapshot, PostingKeyword } from "../src/shared/schemas";
 
 /**
@@ -280,19 +281,22 @@ export function truthFailures(lines: TruthLine[], sources: TruthSources): ClaimF
   return lines.flatMap((line): ClaimFailure[] => {
     const plain = stripMarkdown(line.text);
     if (!plain || facts.own.has(normalizeResumeText(plain))) return [];
-    const fail = (message: string): ClaimFailure[] => [{ message, explanation: claimExplanation(line.text, line.kind, line.evidenceIds, snapshot) }];
+    const fail = (kind: TruthKind, message: string): ClaimFailure[] => [{ kind, message, explanation: claimExplanation(line.text, line.kind, line.evidenceIds, snapshot) }];
     if (line.kind === "skills") {
       const missing = missingSkills(line.text, facts.usable, snapshot, keywords).filter((skill) => !skillShown(skill, facts, base));
-      return missing.length ? fail(`Skills not found in any eligible evidence row or the base resume: ${list(missing)}.`) : [];
+      return missing.length ? fail("tool", `Skills not found in any eligible evidence row or the base resume: ${list(missing)}.`) : [];
     }
-    if (line.kind === "sentence" && FOLLOWED.test(plain)) return fail("Claims a history with the company that no record shows.");
+    // What the person can look up comes first: a line gets one warning, and one for Agy must not stand in for it.
+    const followed = line.kind === "sentence" && FOLLOWED.test(plain) ? fail("wording", "Claims a history with the company that no record shows.") : [];
     const said = line.kind === "bullet" ? plain : claimPart(plain, facts.employers);
-    if (!said) return [];
+    if (!said) return followed;
     const items = line.kind === "bullet" && line.employer ? facts.items.filter((item) => !item.employer || employerKey(item.employer) === employerKey(line.employer!)) : facts.items;
     const seen = new Set(items.flatMap((item) => [...item.terms]));
     const allText = ` ${items.map((item) => `${item.claim} ${item.scope}`).join(" ")} ${base} ${facts.employers.map(({ name }) => name).join(" ")} `;
     const tools = namedTerms(said.replace(/[’']s\b/g, ""), facts.posting).filter((term) => !/^\d/.test(term) && !termTokens(term).every((part) => COMMON.has(part)));
-    const unknownTools = tools.filter((term) => {
+    // Tools written like ordinary words ("Snowflake") are known by the job page's list only (#733).
+    const listedTools = toolsIn(said).filter((name) => namesTool(allText, name) === "no" && !tools.some((term) => term.includes(name) || name.includes(term)));
+    const unknownTools = [...tools, ...listedTools].filter((term) => {
       const parts = termTokens(term.replace(/[-/]/g, " "));
       if (parts.every((part) => facts.titleWords.has(part))) return false;
       return !namesTerm(allText, term) && !parts.every((part) => seen.has(part)) && !spelledNearly(term, seen) && !spellsOut(said, term, seen);
@@ -305,22 +309,26 @@ export function truthFailures(lines: TruthLine[], sources: TruthSources): ClaimF
       unknownTools.length ? `Names terms the cited rows don't mention: ${list(unknownTools)}.` : "",
       numbers.length ? `The public metric${numbers.length > 1 ? "s" : ""} ${numbers.map((number) => `\`${number}\``).join(", ")} ${numbers.length > 1 ? "do" : "does"} not appear in its eligible evidence.` : "",
     ].filter(Boolean);
-    if (parts.length) return fail(parts.join(" "));
-    if (line.byHand) return [];
+    if (parts.length) return fail(unknownTools.length ? "tool" : "number", parts.join(" "));
+    if (line.byHand) return followed;
     const listed = line.kind === "bullet" ? wronglyListedKeyword(line.text, snapshot, keywords) : null;
-    if (listed) return fail(listed);
+    // "Only close to the evidence" and "only in other words" compare wording; the other two name a skill to look up.
+    const compared = listed !== null && /only close|other words/.test(listed);
+    if (listed && !compared) return fail("tool", listed);
     const title = titleFinding(said, sources, items);
-    if (title) return fail(`Gives a job title no record shows: ${title}.`);
+    if (title) return fail("title", `Gives a job title no record shows: ${title}.`);
     const led = leadFinding(said, items, facts.weight);
-    if (led) return fail(`The public claim upgrades ownership beyond its selected evidence: ${led}.`);
+    if (led) return fail("lead", `The public claim upgrades ownership beyond its selected evidence: ${led}.`);
+    if (listed) return fail("wording", listed);
+    if (followed.length) return followed;
     const made = madeFinding(said, items, facts.weight);
-    if (made) return fail(`The public claim upgrades ownership beyond its selected evidence: ${made}.`);
+    if (made) return fail("wording", `The public claim upgrades ownership beyond its selected evidence: ${made}.`);
     const tried = triedFinding(said, tools, items, facts.weight);
-    if (tried.length) return fail(`Says work was shipped that the records only show as tried: ${list(tried)}.`);
+    if (tried.length) return fail("wording", `Says work was shipped that the records only show as tried: ${list(tried)}.`);
     const later = startFinding(said, facts, tools);
-    if (later.length) return fail(`Tells later work as the start of the career: ${list(later)}.`);
+    if (later.length) return fail("wording", `Tells later work as the start of the career: ${list(later)}.`);
     const now = line.kind === "sentence" ? nowFinding(said, items, facts.weight) : null;
-    if (now) return fail(`A current responsibility requires explicitly ongoing evidence: ${now}.`);
+    if (now) return fail("wording", `A current responsibility requires explicitly ongoing evidence: ${now}.`);
     return [];
   });
 }

@@ -43,6 +43,8 @@ describe("untrue lines warn (#515)", () => {
     ["a term of the posting nothing shows", () => bullet("Answered hospital questions to meet SLA targets."), /SLA/],
     ["a number nothing shows", () => bullet("Led onboarding webinars for 90 new hospital customers."), /`90`/],
     ["a tool only another employer's record shows", () => bullet("Built Tableau dashboards of class attendance.", "Brightwater Clinic"), /Tableau/],
+    ["a tool written like an ordinary word", () => bullet("Loaded webinar attendance into Snowflake for hospital customers."), /mention: Snowflake\./],
+    ["the same in a letter", () => check("At Larkfield Software I kept the trainers' contacts in Salesforce."), /mention: Salesforce\./],
     ["a skill nothing shows", () => check("**Tools:** Excel, Kubernetes", { kind: "skills" }), /Kubernetes/],
     ["past work told as now", () => check("I maintain Moodle courses for ward staff."), /ongoing evidence/],
     ["today's tool at the career's start", () => check("I started my career building Tableau dashboards for ward staff."), /start of the career: Tableau/],
@@ -54,6 +56,21 @@ describe("untrue lines warn (#515)", () => {
     ["a history with the company", () => check("Having followed Harborline's mission for years, I would be glad to join."), /history with the company/],
     ["a title nobody gave", () => check("As Senior Learning Architect at Larkfield Software, I have taught hospital customers."), /Senior Learning Architect/],
   ])("%s", (_, run, message) => { const found = run(); expect(found).toHaveLength(1); expect(found[0]).toMatch(message); });
+});
+
+describe("a warning says what it is about, so the person sees only what they can look up (#515)", () => {
+  const kind = (text: string, more: Partial<TruthLine> = {}) => truthFailures([{ text, kind: "sentence", evidenceIds: [], ...more }], { snapshot, baseLetter })[0]?.kind;
+  it.each([
+    ["number", "Led onboarding webinars for 90 new hospital customers.", { kind: "bullet", employer: "Larkfield Software" }],
+    ["tool", "**Tools:** Excel, Kubernetes", { kind: "skills" }],
+    ["title", "As Senior Learning Architect at Larkfield Software, I have taught hospital customers.", {}],
+    ["lead", "I moved to Larkfield Software to own needs assessment sessions, and to teach.", {}],
+    ["wording", "At Brightwater Clinic I spent my days building forecast models.", {}],
+    ["wording", "I maintain Moodle courses for ward staff.", {}],
+    ["wording", "I spent the spring shipping a chatbot prototype for patient questions.", {}],
+    ["wording", "Having followed Harborline's mission for years, I would be glad to join.", {}],
+    ["number", "Having followed Harborline's mission for years, I taught 90 hospital customers.", {}],
+  ] as Array<[string, string, Partial<TruthLine>]>)("%s: %s", (wanted, text, more) => expect(kind(text, more)).toBe(wanted));
 });
 
 describe("true lines stay quiet, however they are cited (#515)", () => {
@@ -73,6 +90,8 @@ describe("true lines stay quiet, however they are cited (#515)", () => {
     ["an adjective that looks like leading", () => check("Teaching wards pushed me to learn both patience and direct needs assessment talk.")],
     ["praise for the company's field", () => check("Having taught ward staff, I appreciate what SLA targets do for a hospital.")],
     ["an abbreviation spelled out", () => check("At Larkfield Software I moved the trainers' files into a Learning Management System (LMS).")],
+    ["an everyday word that is also a tool", () => bullet("Set access rules for ward staff and helped them excel at webinars.")],
+    ["a tool under its other spelling", () => bullet("Built Tableau Desktop dashboards of webinar attendance.")],
     ["a tool's name a letter or two off", () => bullet("Wrote LookML views of webinar attendance.")],
     ["work the records do not call a trial", () => bullet("Launched onboarding webinars for hospital customers.")],
     ["an activity told in ordinary words", () => check("**Teaching:** Webinar Planning, Needs Elicitation, Patient Feedback Collection", { kind: "skills" })],

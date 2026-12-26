@@ -1,8 +1,8 @@
 // Drive the built app with steps to prove a change works (#524; adapted from pstack's create-verification-skill, MIT).
 // Runs on a scratch copy of the fictional demo workspace, never on data/ or the user's real folders. With
 // JOBSENSEI_EDITION=recruiter the scratch folder is a recruiter root whose one candidate is the demo workspace (#546).
-// Prints what each step read, then any console errors; exits 1 when a step fails, the page logged an error, or the app
-// opened a folder outside the scratch dir.
+// Prints what each step read, then any console errors; exits 1 when a step fails, the page logged an error, the app's
+// start failed, or it opened a folder outside the scratch dir.
 // Usage: npm run build && npm run drive -- [--out <dir>] [--empty] "<step>" "<step>" ...
 // The real Agy never starts (#603): the app gets a scratch HOME whose .local/bin/agy is a stub that waits and logs its
 // calls. A HOME you set outside your own folder is kept: its .local/bin/agy is your fake, or leave it out to see a computer
@@ -47,6 +47,7 @@ import { spawnSync } from "node:child_process";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { _electron } from "playwright-core";
+import { STARTS, startFailed, startsAgain } from "./drive-start.mjs";
 
 const args = process.argv.slice(2);
 let out = resolve("drive-output");
@@ -145,10 +146,7 @@ async function openedFolder() {
   return { saved, inside: rel !== "" && !rel.startsWith("..") && !isAbsolute(rel), rel };
 }
 
-class FolderEscape extends Error {}
-/** The first copy of Agy's files sometimes fails under Playwright's debugger on a busy computer, never in the app itself (#655). */
-const START_FAULT = /startup initialization error: Error: (?:ENOTSUP|EISDIR)/;
-const STARTS = 3;
+class Stopped extends Error {}
 const start = Number(process.env.DRIVE_START || 1);
 let stepRan = false;
 const errors = [];
@@ -158,10 +156,9 @@ try {
   await page.waitForLoadState("domcontentloaded");
   // The app saves its workspace before it opens the window, so this is the folder it opened (#546).
   const opened = await openedFolder();
-  if (!opened.inside) {
-    const why = mainLog.join("").split("\n").filter((line) => /folder|startup/i.test(line)).slice(0, 3).join(" | ");
-    throw new FolderEscape(`the app opened ${opened.saved ?? "no folder"}, not the scratch copy ${workspace}.${why ? ` Main process: ${why}` : ""}`);
-  }
+  const why = mainLog.join("").split("\n").filter((line) => /folder|startup/i.test(line)).slice(0, 3).join(" | ");
+  if (!opened.inside) throw new Stopped(`the app opened ${opened.saved ?? "no folder"}, not the scratch copy ${workspace}.${why ? ` Main process: ${why}` : ""}`);
+  if (startFailed(mainLog.join(""))) throw new Stopped(`the app didn't start. Main process: ${why}`);
   console.log(`Folder: ${opened.rel} in scratch (${edition} edition)`);
   page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
   page.on("pageerror", (error) => errors.push(String(error)));
@@ -366,7 +363,7 @@ try {
     try { await within(step, Number(process.env.DRIVE_STEP_MS || 60_000) + (verb === "wait" ? Number(rest[0]) || 0 : 0), run(rest.join(" "))); } catch (error) { console.log(`  FAILED: ${String(error?.message ?? error).split("\n")[0]}`); failed = true; break; }
   }
 } catch (error) {
-  if (!(error instanceof FolderEscape)) throw error;
+  if (!(error instanceof Stopped)) throw error;
   console.log(`STOPPED: ${error.message}`);
   failed = true;
 } finally {
@@ -377,8 +374,7 @@ try {
   if (ownHome) console.log(`Stub Agy calls: ${(await readFile(agyLog, "utf8").catch(() => "")).split("\n").filter(Boolean).length}`);
   await rm(scratch, { recursive: true, force: true }).catch(() => undefined);
 }
-// Only before the first step, so no step ever runs twice.
-if (failed && !stepRan && start < STARTS && START_FAULT.test(mainLog.join(""))) {
+if (startsAgain({ failed, stepRan, start, log: mainLog.join("") })) {
   console.log(`The app didn't start (#655). Starting it again, ${start + 1} of ${STARTS}.`);
   process.exit(spawnSync(process.execPath, process.argv.slice(1), { stdio: "inherit", env: { ...process.env, DRIVE_START: String(start + 1) } }).status ?? 1);
 }

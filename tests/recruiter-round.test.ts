@@ -97,7 +97,7 @@ describe("the recruiter is not the applicant", () => {
     expect(theirWords("This goes further than your career files show: “Ran your files desk”")).toBe("This goes further than their career files show: “Ran your files desk”");
     expect(theirWords("Keep it, or draft again to replace your change.")).toBe("Keep it, or draft again to replace your change.");
     expect(unseenWords(["Kafka"])).toBe("Their files don't show Kafka.");
-    expect(findingWords({ code: "RESUME_DENSITY_LOW", message: "", repairHint: "", severity: "warning" }).what).toBe("The resume is shorter than their base resume.");
+    expect(findingWords({ code: "RESUME_DENSITY_HIGH", message: "", repairHint: "", severity: "warning" }).what).toBe("The resume is longer than their base resume.");
   });
 
   it("every shared page asks the one helper", () => {
