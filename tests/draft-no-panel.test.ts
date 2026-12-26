@@ -5,8 +5,11 @@ import { describe, expect, it } from "vitest";
 describe("queued drafts", () => {
   it("send to Agy without opening the panel", () => {
     const app = readFileSync("src/renderer/App.tsx", "utf8");
-    const send = app.slice(app.indexOf("if (send) {"), app.indexOf("sensei-agy-sent"));
-    expect(send).toContain("terminal.write");
-    expect(send).not.toContain("setRightPanelOpen");
+    const parts = app.slice(app.indexOf("queueParts.current = {"), app.indexOf("createQueueRunner(() =>"));
+    expect(parts).toContain("sensei-agy-sent");
+    expect(parts).not.toContain("setRightPanelOpen");
+    const runner = readFileSync("src/renderer/queue-runner.ts", "utf8");
+    expect(runner).toContain("terminal.write(");
+    expect(runner).not.toContain("setRightPanelOpen");
   });
 });

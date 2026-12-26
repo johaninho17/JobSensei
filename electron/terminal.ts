@@ -128,8 +128,8 @@ export class TerminalSession {
    * Puts the panel on another task's model (#110). A running Agy is restarted on it and continues the same
    * conversation; a stopped one just starts on it next time. Returns whether Agy was restarted.
    */
-  async switchModel(args: string[], source: string | null): Promise<boolean> {
-    if (JSON.stringify(args) === JSON.stringify(this.modelArgs)) return false;
+  async switchModel(args: string[], source: string | null, /** Restart on the same model too, to clear a quota notice (#735). */ always = false): Promise<boolean> {
+    if (!always && JSON.stringify(args) === JSON.stringify(this.modelArgs)) return false;
     this.setModelArgs(args, source);
     if (!this.process || !this.runningAgy) return false;
     await this.stopAndWait();

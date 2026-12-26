@@ -49,13 +49,14 @@ export function knownBefore(jobs: JobFolderSummary[], deletedJobs: RememberedApp
 export type ExistingJob = { jobId: string; label: string };
 
 /** The toast after Add job: it says where the jobs went and never says Agy will start when the queue is paused. */
-export function addedToast(count: number, ahead: number, how: "queued" | "saved", autoRun: boolean, existing: ExistingJob[] = [], /** Agy is not signed in, so nothing starts yet. */ needsSignIn = false): string {
+export function addedToast(count: number, ahead: number, how: "queued" | "saved", autoRun: boolean, existing: ExistingJob[] = [], /** Agy is not signed in, so nothing starts yet. */ needsSignIn = false, /** Agy has no quota left: when it is back (#735). */ quota: string | null = null): string {
   if (existing.length && !count) return `${existing.length === 1 ? `${existing[0]!.label} is` : `These ${existing.length} jobs are`} already in Jobs. Nothing was added.`;
-  if (existing.length) return `${addedToast(count, ahead, how, autoRun, [], needsSignIn)} ${existing.length === 1 ? `${existing[0]!.label} was` : `${existing.length} were`} already there.`;
+  if (existing.length) return `${addedToast(count, ahead, how, autoRun, [], needsSignIn, quota)} ${existing.length === 1 ? `${existing[0]!.label} was` : `${existing.length} were`} already there.`;
   const jobs = count === 1 ? "Job" : `${count} jobs`;
   if (how === "saved") return `${jobs} saved to Jobs. Not sent to Agy.`;
   if (!autoRun) return `${jobs} saved to Jobs and waiting for Agy. The queue is paused; start it from Jobs.`;
   if (needsSignIn) return `${jobs} saved to Jobs. Agy starts once you sign in.`;
+  if (quota) return `${jobs} saved to Jobs. ${quota}.`;
   return `${jobs} saved to Jobs and waiting for Agy. ${ahead ? `${plural(ahead, "job")} ahead.` : "Agy starts as soon as it is free."}`;
 }
 

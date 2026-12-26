@@ -1394,11 +1394,22 @@ export const jobQueueItemSchema = z.object({
   jobId: z.string().nullable().default(null),
   /** Agy ran out of quota on this item once and it was sent again on the fallback model (#430). */
   quotaRetried: z.boolean().default(false),
+  /** The item already waited for Agy's quota once, so its next wait is never a short one (#735). */
+  quotaWaited: z.boolean().optional(),
   /** Why the item needs attention, when the app knows (e.g. Agy's quota ran out). */
   reason: z.string().max(200).nullable().default(null),
 }).refine((item) => item.kind === "paste" || item.url !== null, "A link item needs its link.");
 export type JobQueueItem = z.infer<typeof jobQueueItemSchema>;
-export const jobQueueSchema = z.object({ autoRun: z.boolean().default(true), items: z.array(jobQueueItemSchema).max(50).default([]) });
+/** No model has quota left (#735): nothing is sent before `until`. Saved with the queue, so a restart keeps it. */
+export const quotaWaitSchema = z.object({
+  since: z.string(),
+  until: z.string(),
+  /** `until` is when Agy says its quota is back; otherwise it is only when the app looks again. */
+  known: z.boolean(),
+  /** The user pressed Try now. */
+  asked: z.boolean().optional(),
+});
+export const jobQueueSchema = z.object({ autoRun: z.boolean().default(true), items: z.array(jobQueueItemSchema).max(50).default([]), quotaWait: quotaWaitSchema.nullable().optional().catch(null) });
 export type JobQueue = z.infer<typeof jobQueueSchema>;
 
 /** The latest pipeline run, shown above the terminal. Read from files the commands already write. */
@@ -1882,10 +1893,10 @@ export interface SenseiApi {
     /** Quota left per pool, runs per task over 7 days, and the model each task runs on now (#110). */
     usage(fresh?: boolean): Promise<AgyUsageView>;
     /** Moves the panel to a panel task's model before a run (restarting Agy with the same conversation when it differs). */
-    useTask(task: "panel" | "application" | "interviewPrep"): Promise<{ switched: boolean; model: string | null; note: string | null }>;
+    useTask(task: "panel" | "application" | "interviewPrep", /** For the job queue (#735): `quota` comes back when no model has any. `asked` reads the quota again and forgets what earlier runs reported, `clearNotice` restarts Agy when its quota notice is still on screen. */ queued?: { asked: boolean; clearNotice: boolean }): Promise<{ switched: boolean; model: string | null; note: string | null; quota?: { backAt: string | null } }>;
     /** Stops Agy, deletes the chosen memory items (or all), starts Agy again; returns the list after. */
     /** Agy said its quota ran out (#430): rest that pool, move the panel to the task's fallback; `switched` = it now runs on another model. */
-    quotaHit(task: "application" | "interviewPrep"): Promise<{ switched: boolean; model: string | null; note: string | null }>;
+    quotaHit(task: "application" | "interviewPrep"): Promise<{ switched: boolean; model: string | null; note: string | null; /** No model has quota: when Agy is back, null when it doesn't say (#735). */ quota?: { backAt: string | null } }>;
     deleteMemory(ids: string[] | "all"): Promise<Array<{ id: string; bytes: number; updatedAt: string }>>;
     /** Agy page → Conversations: this workspace's past conversations, newest first. */
     conversations(): Promise<AgyConversationSummary[]>;
