@@ -1,7 +1,6 @@
 import { AgyLineBox } from "./AgyLine";
 import { leaveLine, lineInView, useAgyLine, type LineRef } from "./agy-line";
 import { useEffect, useRef, useState } from "react";
-import { FEATURES } from "../shared/edition";
 import { AGY_PRIVACY, GetAgy } from "./GetAgy";
 import { looksLikePastedPosting } from "../shared/paste-limits";
 import type { AddJobPrefill } from "./AddJobPanel";
