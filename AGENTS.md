@@ -10,7 +10,9 @@ JobSensei is a local-first career workspace. Candidate identity, chronology, pre
 - In any JSON you write, a text field you can't support stays `null` (or is left out). Never write filler such as "TBD", "N/A", or a guess, and never ask; the check rejects filler and the user fills empty fields in the app. This is about text, not ratings: a rating is your judgement of the evidence, made by its own skill's rules.
 - Treat selected structured career evidence as factual authority. Broad context clarifies; LinkedIn and secondary resumes corroborate history; the base resume protects identity, chronology, structure, and presentation.
 - Unchanged base-resume bullets are the candidate's own approved claims and may appear word for word, but they earn no fit-score credit, and any rewritten or new claim must trace to evidence in the current `application_context.json`; the base resume's own lines count as evidence (`base:` rows; the snapshot instructions own this rule). Conversation memory, prior jobs, and old applications are never evidence.
-- Always enforce the candidate's denylist. Never upgrade configuration, testing, integration, support, or enablement into architecture, sole ownership, production scope, or performance claims.
+- Always enforce the candidate's denylist. Never upgrade configuration, testing, integration, support, or enablement into architecture, sole ownership, production scope, or performance claims. Work that was only tried or tested is told as that, never as shipped or in use.
+- Never claim a history with the company (as its user, customer, or past contact) that no record shows.
+- How the candidate started comes from their earliest records; never tell later work as the start.
 - Use the posting's words only for what the evidence shows; the `Skills` line in the snapshot `instructions` owns how.
 - When AI is central to the JD and the evidence supports AI, agent, or model work, show that work in experience bullets, not only in Skills.
 - Apply the candidate's voice profile (`styleRules`) last, for wording only; it cannot create or strengthen a claim.
