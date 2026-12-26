@@ -58,10 +58,10 @@ For a customer-facing role, `resumePlan` supplies selected recent customer evide
 
 ## Execution Boundary
 
-Use one screening batch, one intake/snapshot batch, one constrained generation batch, and one `application:finalize` command. Do not delegate to subagents. Do not run shell-based word counting. Finalization is diagnostic; after it returns, stop without editing or rerunning anything.
+Use one screening batch, one intake/snapshot batch, one constrained generation batch, then finalize as step 6 of the pipeline skill says (it owns the one allowed retry). Do not delegate to subagents. Do not run shell-based word counting.
 
 ## Validation Severity
 
 Technical errors include missing or unreadable required inputs, stale or wrong run context, and inability to compose the protected canonical template. The finalizer's returned `fitScore`, `fitConfidence`, and `gateStatus` are the only completion-summary score values.
 
-Review warnings cover weak evidence overlap, unsupported or denylisted claims, invented metrics, ownership inflation, resume bullet allocation, preferred density, cover-letter length, body-paragraph preferences, formatting differences, and incomplete hidden evidence bookkeeping. After the `3.5/5` gate passes, these warnings never prevent the Markdown resume and cover letter from being persisted and never trigger automatic rewriting.
+Review warnings cover weak evidence overlap, unsupported or denylisted claims, invented metrics, ownership inflation, resume bullet allocation, preferred density, cover-letter length, body-paragraph preferences, formatting differences, and incomplete hidden evidence bookkeeping. These warnings never prevent the Markdown resume and cover letter from being persisted and never trigger automatic rewriting.

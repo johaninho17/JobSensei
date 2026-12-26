@@ -13,8 +13,8 @@ Use these interpretation bands:
 - `4.5–5.0`: exceptional direct fit; at least 80% of the core is direct, with no material core gap.
 - `4.0–4.4`: strong fit; mostly direct, at most one material transferable core requirement.
 - `3.5–3.9`: credible fit; real transferable evidence, but not near-direct.
-- `3.2–3.4`: stretch worth applying to (the gate is 3.2); show the tradeoffs.
-- `<3.2`: weak fit or a meaningful blocker.
+- Below `3.5`, at or above `fitGate` in the application context (the candidate's setting): stretch worth applying to; show the tradeoffs.
+- Below `fitGate`: weak fit or a meaningful blocker.
 
 Use `high` confidence only when at least 75% of weighted material requirements are direct, with no major gap or source conflict. Use `medium` for mixed direct/transferable evidence and `low` for unclear or primarily transferable core evidence.
 

@@ -129,4 +129,4 @@ Every editable skills line, rewritten bullet, and factual cover-letter sentence 
 
 ## Time Budget
 
-Use at most 5 operations: `jd:fetch` (URL or `--staged <paste-id>`), the snapshot, one context read, one bundle write, and the finalize. Never list directories, read files for context, or create scaffolding. Target: under 60 seconds end to end. A warning is a completed run, not permission to investigate or repair.
+Use at most 5 operations: `jd:fetch` (URL or `--staged <paste-id>`), the snapshot, one context read, one bundle write, and the finalize (plus the one retry step 6 allows). Never list directories, read files for context, or create scaffolding. Target: under 60 seconds end to end. A warning is a completed run, not permission to investigate or repair.
