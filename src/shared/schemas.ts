@@ -1519,8 +1519,6 @@ export interface SenseiApi {
     exportCandidate(candidateId: string): Promise<{ path: string; files: number } | null>;
     /** Deletes a candidate for good; the typed name must match. Returns what was removed. */
     deleteCandidate(candidateId: string, typedName: string): Promise<{ name: string; removed: string[] }>;
-    /** A drafted job's resume lines, what changed from the base, and the evidence behind each change (recruiter plan R8). */
-    review(jobId: string): Promise<import("./review").ApplicationReview>;
     /** Jobs waiting for a candidate's approval, and the weekly report (recruiter plan R8 P5). */
     proposals(candidateId: string): Promise<import("./recruiter-insight").Proposal[]>;
     approveProposal(candidateId: string, proposalId: string): Promise<void>;

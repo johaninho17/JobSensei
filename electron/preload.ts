@@ -97,7 +97,6 @@ const api: SenseiApi = {
     nextQueued: () => ipcRenderer.invoke("candidates:next-queued"),
     busy: () => ipcRenderer.invoke("candidates:busy"),
     pipeline: () => ipcRenderer.invoke("pipeline:list"),
-    review: (jobId) => ipcRenderer.invoke("review:get", jobId),
     saveFacts: (input) => ipcRenderer.invoke("candidates:save-facts", input),
     submission: (jobId) => ipcRenderer.invoke("submission:get", jobId),
     proposals: (candidateId) => ipcRenderer.invoke("proposals:list", candidateId),

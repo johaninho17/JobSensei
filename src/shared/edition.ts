@@ -137,7 +137,6 @@ export const FEATURE_MODULES: Record<string, keyof Features> = {
   "posting-library": "candidates",
   pipeline: "candidates",
   "candidate-intake": "candidates",
-  "application-review": "candidates",
   "candidate-facts": "candidates",
   submission: "candidates",
   proposals: "candidates",
