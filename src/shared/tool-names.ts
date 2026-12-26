@@ -27,18 +27,18 @@ const CODE = /\b(?:Python|Java|JavaScript|TypeScript|Rust|Ruby|C\+\+|C#|SQL|SAS|
 const tools = (list: string, extra: Omit<Tool, "names"> = {}): Tool[] => list.split(",").map((entry) => ({ names: entry.trim().split("|"), ...extra }));
 const TOOLS: Tool[] = [
   // Health care
-  ...tools("Pyxis, Omnicell, PointClickCare|Point Click Care, eClinicalWorks, athenahealth|athenaOne, MEDITECH, Allscripts, NextGen Healthcare|NextGen EHR, Kareo, HealthStream, Dentrix, Eaglesoft, Practice Fusion, MatrixCare, WellSky, Axxess"),
+  ...tools("Pyxis, Omnicell, PointClickCare|Point Click Care, eClinicalWorks|eCW, athenahealth|athenaOne, MEDITECH, Allscripts, NextGen Healthcare|NextGen EHR, Kareo, HealthStream, Dentrix, Eaglesoft, Practice Fusion, MatrixCare, WellSky, Axxess"),
   ...tools("Epic|EpicCare", { word: true, when: /\b(?:chart\w*|EHR|EMR|records?|document\w*|patients?|clinic\w*|nurs\w+|hospital|go-live|orders?|health\w*)\b/i }),
   ...tools("Cerner|PowerChart|Cerner PowerChart"),
   // Sales, marketing and service
-  ...tools("Salesforce|SFDC, HubSpot, ZoomInfo, Sales Navigator|LinkedIn Sales Navigator, SalesLoft, Apollo.io, Outreach.io, Zendesk, Freshdesk, Pipedrive, Zoho|Zoho CRM, Marketo, Pardot, Mailchimp, Klaviyo, Hootsuite, Shopify, WordPress, Google Analytics|GA4, Google Ads, Veeva|Veeva CRM, RepTrax, VendorMate, Clari, Gainsight"),
+  ...tools("Salesforce|SFDC, HubSpot, ZoomInfo, Sales Navigator|LinkedIn Sales Navigator|LinkedIn Sales Nav|Sales Nav, SalesLoft, Apollo.io, Outreach.io, Zendesk, Freshdesk, Pipedrive, Zoho|Zoho CRM, Marketo, Pardot, Mailchimp, Klaviyo, Hootsuite, Shopify, WordPress, Google Analytics|GA4, Google Ads, Veeva|Veeva CRM, RepTrax, VendorMate, Clari, Gainsight"),
   ...tools("Gong, Intercom", { word: true }),
   // Warehouse, shipping and making things
   ...tools("ShipStation, WorldShip|UPS WorldShip, Blue Yonder|JDA WMS, Manhattan WMS|Manhattan Associates, Fishbowl Inventory, SAP|SAP S/4HANA|SAP ERP, AutoCAD|Auto CAD, SolidWorks|Solid Works, Revit, SketchUp, Mastercam, Fusion 360, Procore, Bluebeam, UKG, Samsara"),
   ...tools("RF scanner|RF gun|radio frequency scanner, pallet jack, reach truck, cherry picker"),
   ...tools("Kronos", { word: true }),
   // Accounting and office
-  ...tools("QuickBooks|Quick Books|QBO, NetSuite|Net Suite, Sage Intacct, Sage 50, Sage 100, Xero, FreshBooks, Yardi, BlackLine, Bill.com, CaseWare, TeamMate, ADP|ADP Workforce Now, Paychex, Paycom, Hyperion, Google Sheets, PowerPoint|Microsoft PowerPoint, SharePoint, Microsoft Access|MS Access, Airtable, Smartsheet, DocuSign, UltiPro, BambooHR"),
+  ...tools("QuickBooks|Quick Books|QBO, NetSuite|Net Suite, Sage Intacct, Sage 50, Sage 100, Xero, FreshBooks, Yardi, BlackLine, Bill.com, CaseWare, TeamMate, ADP|ADP Workforce Now, Paychex, Paycom, Hyperion, Google Sheets|GSheets, PowerPoint|Microsoft PowerPoint, SharePoint, Microsoft Access|MS Access, Airtable, Smartsheet, DocuSign, UltiPro, BambooHR"),
   ...tools("Excel|Microsoft Excel|MS Excel, Workday, Oracle, Slack, Asana, Trello, Sage, Gusto, Concur|SAP Concur", { word: true }),
   ...tools("Notion", { word: true, not: /\bnotion that\b/i }),
   // Teaching
@@ -46,14 +46,14 @@ const TOOLS: Tool[] = [
   ...tools("Seesaw", { word: true, not: /\b(?:play(?:ground|time)?|swings?|recess)\b/i }),
   ...tools("Canvas", { word: true, not: /\bcanvas(?:s?ing|ser)|\bpaint/i }),
   // Design and media
-  ...tools("Figma, Photoshop|Adobe Photoshop, Adobe Illustrator, InDesign|Adobe InDesign, Premiere Pro, After Effects, Final Cut Pro, Lightroom, Webflow"),
+  ...tools("Figma, Photoshop|Adobe Photoshop, Adobe Illustrator, InDesign|Adobe InDesign, Premiere Pro|PPro, After Effects, Final Cut Pro|FCPX, Lightroom, Webflow"),
   // Data and research
   ...tools("Tableau, Power BI|PowerBI|Microsoft Power BI, Looker, Snowflake, Databricks, BigQuery, Redshift, Alteryx, SPSS, Stata, MATLAB, dbt, PySpark|Apache Spark, Kafka|Apache Kafka, Hadoop, VBA, Qualtrics, Python, NumPy, PyTorch, TensorFlow, Jupyter"),
   ...tools("SQL", { not: /\b(?:MQLs?|SQLs|leads?|targets?|quotas?|meetings?|BANT)\b/i }),
   ...tools("R, SAS", { word: true, when: CODE }),
   ...tools("Airflow|Apache Airflow", { word: true }),
   // Software and IT
-  ...tools("JavaScript, TypeScript, C++, C#, PHP, Kotlin, Golang, Ruby on Rails, Django, Next.js|NextJS, Node.js|NodeJS|Node JS, Vue.js|VueJS, AngularJS|Angular, GraphQL, PostgreSQL|Postgres, MySQL, MongoDB|Mongo DB, Redis, Elasticsearch, Docker, Kubernetes|K8s, Terraform, Jenkins, GitHub|Git Hub, GitLab, AWS|Amazon Web Services, GCP|Google Cloud|Google Cloud Platform, ServiceNow|Service Now, Jira, Splunk, Datadog, Grafana, PowerShell, Active Directory, Jamf, Playwright, FreeRTOS, Altium, Linux, HTML, CSS"),
+  ...tools("JavaScript, TypeScript, C++, C#|CSharp, PHP, Kotlin, Golang, Ruby on Rails, Django, Next.js|NextJS, Node.js|NodeJS|Node JS, Vue.js|VueJS|Vue, AngularJS|Angular, GraphQL, PostgreSQL|Postgres|PSQL, MySQL, MongoDB|Mongo DB|Mongo, Redis, Elasticsearch, Docker, Kubernetes|K8s, Terraform, Jenkins, GitHub|Git Hub, GitLab, AWS|Amazon Web Services, GCP|Google Cloud|Google Cloud Platform, ServiceNow|Service Now, Jira, Splunk, Datadog, Grafana, PowerShell, Active Directory, Jamf, Playwright, FreeRTOS, Altium, Linux, HTML, CSS"),
   ...tools("React|ReactJS|React.js, Azure|Microsoft Azure, Git, Jest, Cypress, Confluence, Ansible, Selenium", { word: true }),
   ...tools("Java", { word: true, not: /\b(?:tea|coffee|caf[eé])\b/i }),
   ...tools("Go, Swift, Rust, Ruby, Scala", { word: true, when: CODE }),
@@ -75,6 +75,17 @@ function standsAlone(text: string, at: number, end: number): boolean {
   const starts = !text.slice(0, at).trim() || /[.!?:•]\s*$/.test(text.slice(0, at));
   return (!before || !/^[A-Z]/.test(before) || BEFORE.test(before)) && (!after || AFTER.test(after)) && !(starts && /^ [a-z]/.test(text.slice(end)));
 }
+
+/**
+ * Short forms people write for a tool that also mean something else (PCC is also patient-centered care). One of them in a
+ * person's files makes the app unsure: no question, and no proof that they used the tool. A posting's names it nowhere.
+ */
+const UNSURE: Record<string, string[]> = {
+  PointClickCare: ["PCC"], eClinicalWorks: ["ECW"], athenahealth: ["Athena"], "NextGen Healthcare": ["NextGen"], WordPress: ["WP"], QuickBooks: ["QB"],
+  "Power BI": ["PBI"], PowerPoint: ["PPT"], BigQuery: ["BQ"], Photoshop: ["PS"], "After Effects": ["AE"], "Final Cut Pro": ["FCP"], "RF scanner": ["RF"],
+  JavaScript: ["JS"], TypeScript: ["TS"], "C++": ["CPP"], "Ruby on Rails": ["RoR", "Rails"], "Node.js": ["Node"], "Active Directory": ["AD"],
+  ServiceNow: ["SNOW", "SNow"], TensorFlow: ["TF"], Terraform: ["TF"], "Infinite Campus": ["IC"], "Articulate Storyline": ["Storyline"],
+};
 
 /** A line about the competition names what others sell, not what the job uses. */
 const RIVALS = /\b(?:(?:sell|sells|selling|sold|win|wins|compet\w+) against|competitors?)\b/i;
@@ -100,17 +111,18 @@ export const spellingsOf = (name: string): string[] => TOOLS.find((tool) => tool
 
 /**
  * Whether a line of the person's files names a tool. "maybe" is a line with its letters that may mean something else
- * ("Go to market"): the app then says nothing about it, neither that the files show it nor that they don't.
+ * ("Go to market", or a short form of UNSURE): the app then asks nothing about it and does not count it as used.
  */
 export function namesTool(line: string, name: string): "yes" | "maybe" | "no" {
   if (toolsIn(line).includes(name)) return "yes";
+  const short = UNSURE[spellingsOf(name)[0]!];
+  if (short && finderOf(short, "")!.test(line)) return "maybe";
   return new RegExp(`(?<![A-Za-z0-9])(?:${spellingsOf(name).map(spelled).join("|")})(?![A-Za-z0-9])`, name.length < 5 ? "" : "i").test(line) ? "maybe" : "no";
 }
 
 export type ToolAnswer = "yes" | "no" | "skip";
 /** What the job page says under a request that names a tool (#733). Only `no`, the person's own answer, says it is missing. */
 export type ToolNote = { requestId: string; name: string } & (
-  | { state: "found"; line: string }
   | { state: "yes"; where: string }
   | { state: "no" }
   | { state: "ask" });

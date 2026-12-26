@@ -44,6 +44,16 @@ describe("Names of tools", () => {
     expect(["Power BI", "PowerBI", "Microsoft Power BI"].map((text) => toolsIn(`Reports in ${text}`))).toEqual([["Power BI"], ["Power BI"], ["Power BI"]]);
     expect(toolsIn("quickbooks, QuickBooks and Quick Books")).toEqual(["QuickBooks"]);
   });
+  it("reads the clear short forms as the tool", () => {
+    for (const [short, name] of [["eCW", "eClinicalWorks"], ["Sales Nav", "Sales Navigator"], ["GSheets", "Google Sheets"], ["PSQL", "PostgreSQL"], ["Mongo", "MongoDB"], ["CSharp", "C#"], ["FCPX", "Final Cut Pro"]]) expect(toolsIn(`Works in ${short}`), short).toEqual([name]);
+  });
+  it("is unsure about a short form that also means something else", () => {
+    for (const [short, name] of [["PBI", "Power BI"], ["PPT", "PowerPoint"], ["QB", "QuickBooks"], ["BQ", "BigQuery"], ["JS", "JavaScript"], ["TS", "TypeScript"], ["CPP", "C++"], ["AE", "After Effects"], ["SNOW", "ServiceNow"], ["Athena", "athenahealth"]]) {
+      expect(namesTool(`Works in ${short}`, name!), short).toBe("maybe");
+      expect(toolsIn(`Works in ${short}`), short).toEqual([]);
+    }
+    expect(namesTool("Sorted bq samples", "BigQuery")).toBe("no");
+  });
   it("leaves ordinary words alone", () => {
     for (const text of ["Excel at teamwork", "Go to market with us", "Works with every teammate", "Hits monthly SQL targets", "Sells against Oracle", "Slack time"]) expect(toolsIn(text), text).toEqual([]);
     expect(namesTool("Go to person for new nurses", "Go")).toBe("maybe");
@@ -51,9 +61,19 @@ describe("Names of tools", () => {
 });
 
 describe("The tools a job names", () => {
-  it("shows the line of the person's files that names one, in any spelling", async () => {
+  it("says nothing under a tool the person's files name, unless they said Yes about it", async () => {
     const root = await workspace();
-    expect(await toolNotes(root, "job-a", posting(["Charting in Cerner"]))).toEqual([{ requestId: "req:1", name: "Cerner", state: "found", line: "Charted for 20 patients a shift in PowerChart." }]);
+    expect(await toolNotes(root, "job-a", posting(["Charting in Cerner"]))).toEqual([]);
+    await answerTool(root, "job-a", "Cerner", "yes", "On days at Larkfield.");
+    expect(await toolNotes(root, "job-a", posting(["Charting in Cerner"]))).toEqual([{ requestId: "req:1", name: "Cerner", state: "yes", where: "On days at Larkfield." }]);
+  });
+  it("asks nothing where the files use a short form that may mean something else, and never takes it as proof", async () => {
+    const root = await workspace([row("pcc", "Charted in PCC on nights.")]);
+    expect(await toolNotes(root, "job-a", posting(["Daily charting in PointClickCare"]))).toEqual([]);
+    expect(namesTool("Charted in PCC on nights.", "PointClickCare")).toBe("maybe");
+    expect(toolsIn("Delivers PCC to every resident")).toEqual([]);
+    await answerTool(root, "job-a", "PointClickCare", "no");
+    expect(await toolNotes(root, "job-a", posting(["Daily charting in PointClickCare"]))).toMatchObject([{ state: "no" }]);
   });
   it("asks at most three questions a job, required ones first, and no more once they are answered", async () => {
     const root = await workspace();
@@ -93,7 +113,7 @@ describe("The tools a job names", () => {
     const root = await workspace();
     await answerTool(root, "job-a", "Pyxis", "no");
     await writeFile(join(root, "context/structured/new.md"), [...RECORD, row("pyxis", "Stocked the Pyxis cabinet each night."), ""].join("\n"));
-    expect(await toolNotes(root, "job-a", posting(["Knows Pyxis"]))).toMatchObject([{ state: "found", line: "Stocked the Pyxis cabinet each night." }]);
+    expect(await toolNotes(root, "job-a", posting(["Knows Pyxis"]))).toEqual([]);
   });
   it("answers nothing on Enter", () => {
     const preventDefault = vi.fn();

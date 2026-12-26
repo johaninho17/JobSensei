@@ -1,7 +1,6 @@
-// Under a request that names a tool (#733, ledger U232): the line of their files that shows it, or "Have you used it?".
+// Under a request that names a tool (#733, ledger U232): "Have you used it?", or what they answered.
 // Nothing is saved by Enter: a key pressed on the way through the page must not answer for the person.
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { listed } from "../shared/job-lines";
 import type { ToolAnswer, ToolNote } from "../shared/tool-names";
 import { messageOf, toast } from "./app-shared";
 import { Field } from "./Field";
@@ -26,16 +25,12 @@ export function useToolNotes(jobId: string | null, posting: unknown): { notes: T
 export const enterAnswersNothing = (event: Pick<KeyboardEvent, "key" | "preventDefault">): void => { if (event.key === "Enter") event.preventDefault(); };
 
 export function ToolNotes({ jobId, notes, onAnswered }: { jobId: string; notes: ToolNote[]; onAnswered: () => void }) {
-  // Tools one line shows are said once, with that line.
-  const lines = new Map<string, string[]>();
-  for (const note of notes) if (note.state === "found") lines.set(note.line, [...lines.get(note.line) ?? [], note.name]);
   return <div className="tool-notes">
-    {[...lines].map(([line, names]) => <small key={line}>{listed(names)} in your files: “{line}”</small>)}
-    {notes.map((note) => note.state === "found" ? null : <ToolRow key={note.name} jobId={jobId} note={note} onAnswered={onAnswered} />)}
+    {notes.map((note) => <ToolRow key={note.name} jobId={jobId} note={note} onAnswered={onAnswered} />)}
   </div>;
 }
 
-function ToolRow({ jobId, note, onAnswered }: { jobId: string; note: Exclude<ToolNote, { state: "found" }>; onAnswered: () => void }) {
+function ToolRow({ jobId, note, onAnswered }: { jobId: string; note: ToolNote; onAnswered: () => void }) {
   const { name } = note;
   const [changing, setChanging] = useState(false);
   const [saidYes, setSaidYes] = useUiState(`tool:${name}:yes`, false);

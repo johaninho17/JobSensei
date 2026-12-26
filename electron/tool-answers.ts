@@ -1,5 +1,5 @@
-// The tools a job names, held against the person's files (#733, ledger U232): the line that shows one, or up to three
-// questions a job, "Have you used it?". Words are compared, no AI. Only their own No is ever shown as missing.
+// The tools a job names, held against the person's files (#733, ledger U232): a tool they show needs nothing; for others,
+// up to three questions a job, "Have you used it?". Words are compared, no AI. Only their own No is ever shown as missing.
 import { readFile, stat } from "node:fs/promises";
 import { extname } from "node:path";
 import { plainLine } from "../src/shared/job-lines";
@@ -13,8 +13,8 @@ import { readToolAnswers, saveToolAnswer } from "./tool-statements";
 import { workspaceFile } from "./workspace";
 
 const MAX_QUESTIONS = 3;
-/** A line of the person's files; `shown` when it reads as a sentence, not as data. */
-type FileLine = { text: string; shown: boolean };
+/** A line of the person's files; `says` when it reads as a sentence about them, not as data: only that shows a tool. */
+type FileLine = { text: string; says: boolean };
 
 const read = new Map<string, { version: string; lines: FileLine[] }>();
 async function linesOfFile(workspace: string, relative: string): Promise<FileLine[]> {
@@ -29,11 +29,11 @@ async function linesOfFile(workspace: string, relative: string): Promise<FileLin
   const data = [".json", ".csv"].includes(extname(relative).toLowerCase());
   let claimAt = -1;
   const lines = text.split("\n").flatMap((raw): FileLine[] => {
-    if (!/^\s*\|/.test(raw)) { claimAt = -1; const line = plainLine(raw.replace(/^\s*(?:[-*+•]|#+|\d+[.)])\s+/, "")); return line ? [{ text: line, shown: !data }] : []; }
+    if (!/^\s*\|/.test(raw)) { claimAt = -1; const line = plainLine(raw.replace(/^\s*(?:[-*+•]|#+|\d+[.)])\s+/, "")); return line ? [{ text: line, says: !data }] : []; }
     // A record's table: the claim is what the person did; its other columns only say the name stands somewhere.
     const cells = raw.split("|").slice(1, -1).map(plainLine);
     if (/^Evidence ID$/i.test(cells[0] ?? "")) { claimAt = cells.findIndex((cell) => /claim/i.test(cell)); return []; }
-    return cells.map((cell, index) => ({ text: cell, shown: index === claimAt })).filter(({ text: cell }) => cell && !/^[-:]+$/.test(cell));
+    return cells.map((cell, index) => ({ text: cell, says: index === claimAt })).filter(({ text: cell }) => cell && !/^[-:]+$/.test(cell));
   });
   read.set(path, { version, lines });
   return lines;
@@ -46,24 +46,15 @@ async function personLines(workspace: string): Promise<{ lines: FileLine[]; all:
   return { lines: files.flatMap(({ lines }) => lines), all: files.some(({ path, lines }) => path === base && lines.length > 0) };
 }
 
-/** What the files say about a tool: the line that names it, "maybe" when that is unsure, or nothing. */
-function seenIn(lines: FileLine[], name: string): { line: string } | "maybe" | null {
+/** What the files say about a tool: that they show it, "maybe" when that is unsure, or nothing. */
+function seenIn(lines: FileLine[], name: string): "yes" | "maybe" | "no" {
   let unsure = false;
-  for (const { text, shown } of lines) {
-    const says = namesTool(text, name);
-    if (says === "yes" && shown) return { line: text };
-    unsure ||= says !== "no";
+  for (const { text, says } of lines) {
+    const names = namesTool(text, name);
+    if (names === "yes" && says) return "yes";
+    unsure ||= names !== "no";
   }
-  return unsure ? "maybe" : null;
-}
-
-/** The part of a long line around the name. */
-function around(line: string, name: string, room = 140): string {
-  if (line.length <= room) return line;
-  const at = Math.max(0, ...spellingsOf(name).map((spelling) => line.toLowerCase().indexOf(spelling.toLowerCase())));
-  const from = at < room - 30 ? 0 : line.lastIndexOf(" ", at - 50) + 1;
-  const cut = line.slice(from, from + room);
-  return `${from ? "…" : ""}${from + room < line.length ? `${cut.replace(/\s+\S*$/, "")}…` : cut}`;
+  return unsure ? "maybe" : "no";
 }
 
 /** The notes for one job, at most one per tool, under the first request that names it. */
@@ -83,9 +74,9 @@ export async function toolNotes(workspace: string, jobId: string, posting: Pick<
     if (given?.answer === "yes") return [{ requestId, name, state: "yes", where: given.where }];
     const seen = seenIn(lines, name);
     // A file that names the tool wins over an older No.
-    if (seen && seen !== "maybe") return [{ requestId, name, state: "found", line: around(seen.line, name) }];
+    if (seen === "yes") return [];
     if (given?.answer === "no") return [{ requestId, name, state: "no" }];
-    if (given || seen || !all || settled.has(name) || left <= 0) return [];
+    if (given || seen === "maybe" || !all || settled.has(name) || left <= 0) return [];
     left -= 1;
     return [{ requestId, name, state: "ask" }];
   });

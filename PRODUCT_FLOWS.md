@@ -59,7 +59,7 @@ The finalizer then:
 - writes the reviewable Markdown resume, cover letter, and evaluation;
 - stops after one attempt, even when review warnings exist.
 
-Before anything is written, **What they ask for** on the job page looks up the tools the posting names in your files. A tool they show has the line it stands in under the request. For up to three others the app asks "Not seen in your files: NAME. Have you used it?" **Yes** asks where, in one sentence, which is filed into your career records as your own words; **No** is remembered as your answer; **Skip** never asks about it again. An answer holds for every job and can be changed there, and a file that names the tool counts more than an older No. This needs no AI. The Recruiter Edition doesn't ask: the recruiter can't answer from the candidate's own experience.
+Before anything is written, **What they ask for** on the job page looks up the tools the posting names in your files. A tool they show needs nothing from you. For up to three others the app asks "Not seen in your files: NAME. Have you used it?" **Yes** asks where, in one sentence, which is filed into your career records as your own words; **No** is remembered as your answer; **Skip** never asks about it again. An answer holds for every job and can be changed there, and a file that names the tool counts more than an older No. This needs no AI. The Recruiter Edition doesn't ask: the recruiter can't answer from the candidate's own experience.
 
 On the job page, a line you take out can be put back with Undo in the message that follows. **Edit the whole resume** (or letter) in the document's ⋯ menu opens its text ready to type; **Save** keeps it and **Back to the lines** leaves, asking first when something is unsaved.
 
