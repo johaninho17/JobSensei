@@ -5,14 +5,13 @@ import type { RecordingKind } from "../src/shared/recordings";
 import { dialog, ipcMain } from "electron";
 import { watch, type FSWatcher } from "node:fs";
 import { assertInsideWorkspace, workspaceFile } from "./workspace";
-import { linkRecordings, markRecordingsSeen, scanRecordings, skipRecordings } from "./content-refresh";
+import { asRecordingJob, linkRecordings, markRecordingsSeen, scanRecordings, skipRecordings } from "./content-refresh";
 import type { FeatureContext } from "./feature-context";
 import { DEBRIEF_REVIEW_JSON_SCHEMA, reviewableDebrief, type DebriefReview } from "../src/shared/debrief-review";
 import { SHORT_RECORDING_WORDS, recordingLabel } from "../src/shared/recordings";
 import { listJobFolders } from "./job-folders";
 import { readDebriefReview, reviewIsCurrent, undoRecording } from "./debrief-review";
 import { readCandidateProfile } from "./candidate-profile";
-import { effectiveStatus } from "../src/shared/tracker";
 import { headlessAgy } from "./headless-agy";
 import { draftRunning } from "./run-status";
 import { createRecordingReader } from "./review-queue";
@@ -69,7 +68,7 @@ export function registerContentIpc(ctx: FeatureContext): void {
   const scan = async (workspace: string) => {
     const jobs = await listJobFolders(workspace).catch(() => []);
     const self = (await readCandidateProfile(workspace).catch(() => null))?.identity.fullName ?? null;
-    const recordings = await scanRecordings(workspace, jobs.map((job) => ({ id: job.id, company: job.company, title: job.title, interviewing: effectiveStatus(job) === "interviewing", dates: (job.tracker?.interviews ?? []).flatMap((event) => event.date ?? []) })), self);
+    const recordings = await scanRecordings(workspace, jobs.map(asRecordingJob), self);
     return { jobs, recordings };
   };
   setTimeout(() => void sweep().catch((error) => console.error("Recording sweep failed:", error)), 15_000);

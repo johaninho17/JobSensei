@@ -3,6 +3,8 @@
 // interview content files before the app changes them.
 import { RECORDINGS_LEDGER, RECORDING_TEXT, jobAtCompany, recordingKind, settledKind, wordCount, type RecordingType, type UsedIn } from "../src/shared/recordings";
 import { isOrdinaryName, recordingFacts, suggestJob, type RecordingFacts, type RecordingJob } from "../src/shared/recording-facts";
+import type { JobFolderSummary } from "../src/shared/schemas";
+import { effectiveStatus } from "../src/shared/tracker";
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, readFile, readdir, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
@@ -118,6 +120,9 @@ const linkedJob = (ledger: Ledger, path: string, jobIds: string[]): string | nul
 export async function recordingJob(workspacePath: string, path: string, jobIds: string[]): Promise<string | null> {
   return linkedJob(await readLedger(assertInsideWorkspace(workspacePath, workspacePath)), path, jobIds);
 }
+
+/** A job as a recording's name or title is matched to it. */
+export const asRecordingJob = (job: JobFolderSummary): RecordingJob => ({ id: job.id, company: job.company, title: job.title, interviewing: effectiveStatus(job) === "interviewing", dates: (job.tracker?.interviews ?? []).flatMap((event) => event.date ?? []) });
 
 /**
  * Every recording under debrief/, with what the app knows about it. The ledger is seeded once from the old list. `jobs`:

@@ -95,6 +95,12 @@ describe("a job is suggested, never linked on a guess", () => {
     expect(suggest("Chat with Harbor", { date: "2026-10-21", dateFrom: "added" })).toBeNull();
     expect(suggest(null, { company: "Harbor" })).toBe("harbor-analyst");
   });
+  it("the company's name followed by the job's title is a sure sign; a word in a phrase is none (#740)", () => {
+    const jobs = [{ id: "bridge-account-executive", company: "Bridge", title: "Account Executive" }];
+    const suggest = (title: string) => suggestJob({ path: "debrief/call.md", title }, jobs);
+    expect(suggest("Bridge Account Executive interview")).toBe("bridge-account-executive");
+    expect(suggest("Building a Bridge to Account Teams")).toBeNull();
+  });
   it("after none, no job is suggested again, also once renamed; a choice can be taken back", async () => {
     const { root, write } = await workspace();
     for (const job of JOBS) await write(`jobs/${job.id}/original_jd.md`, "x");
