@@ -43,7 +43,7 @@ There is no version for Intel Macs.
 
 The first time you open it, the app walks you through three steps: your resume (Word or PDF), Agy, and your first job. Then:
 
-1. On the **Profile** page, add what your resume leaves out: project notes, reviews, older roles. The more it can read, the more it can back up.
+1. In **About you**, add what your resume leaves out: project notes, reviews, older roles. The more it can read, the more it can back up.
 2. Add a job: paste its link or its text.
 3. JobSensei shows how well you fit, and Agy drafts a resume and a cover letter from your own records. The app checks the drafts and marks what to look at.
 4. Read and edit them, then make the PDFs. Nothing is sent for you: you apply yourself.

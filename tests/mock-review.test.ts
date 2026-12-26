@@ -149,28 +149,31 @@ describe("review v2 screens (#264)", () => {
   it("shows the summary first, one folded line per answer, practice-again, and the weak-answer option (U137)", async () => {
     const { readFileSync } = await import("node:fs");
     const view = readFileSync("src/renderer/MockInterviewView.tsx", "utf8");
-    for (const text of ["How to pass this round", "review-summary", "review-meters", "<details className=\"review-answer\">", "Missed", "Next time", "Practice this again", "weakest answer", "mock-trend"]) expect(view).toContain(text);
+    // A score and a verdict that say different things never stand side by side: scored answers, or else the verdict.
+    expect(view).toMatch(/review\.answers\.length \? `Answers: .* : `\$\{VERDICT/);
+    for (const text of ["Do better next time", "<li key={index}><details>", "Missed", "Next time", "Practice this again", "to answer better"]) expect(view).toContain(text);
   });
 });
 
 describe("question cards learn from mocks (#269)", () => {
   it("gives a card the newest review's score for the most alike question, and nothing for questions no mock asked", async () => {
     const { cardScores, questionSimilarity } = await import("../src/shared/mock-review");
-    const answer = (question: string, value: number) => ({ question, scores: { structure: value, specifics: value, relevance: value } });
+    const answer = (question: string, value: number) => ({ question, nextTime: `Better, ${value}`, scores: { structure: value, specifics: value, relevance: value } });
     const reviews = [
       { reviewedAt: "2026-11-20", answers: [answer("Tell me about a hard integration you fixed", 2)] },
       { reviewedAt: "2026-11-27", answers: [answer("A hard integration you fixed", 4), answer("Why this company", 3)] },
     ] as never;
-    expect(cardScores(["Walk me through a hard integration you fixed.", "What salary are you looking for?"], reviews)).toEqual([{ score: 4, reviewedAt: "2026-11-27" }, null]);
+    expect(cardScores(["Walk me through a hard integration you fixed.", "What salary are you looking for?"], reviews)).toEqual([{ score: 4, reviewedAt: "2026-11-27", nextTime: "Better, 4" }, null]);
     expect(questionSimilarity("Why Parcelwren?", "Why do you want to work at Parcelwren?")).toBeGreaterThan(0.2);
   });
 
-  it("cards show the score and a one-question mock", async () => {
+  it("a question shows what to do next time, never a score, and starts a one-question mock", async () => {
     const { readFileSync } = await import("node:fs");
     const view = readFileSync("src/renderer/InterviewView.tsx", "utf8");
-    expect(view).toContain("Practice this one (mock)");
-    expect(view).toContain("Weak first");
-    expect(readFileSync("src/renderer/MockInterviewView.tsx", "utf8")).toContain("instructions: practiceInstructions(practice)");
+    expect(view).toContain("Practice this one");
+    expect(view).toContain("Weakest first");
+    expect(view).toContain("nextTime={scores.get(card.id)?.nextTime ?? null}");
+    expect(readFileSync("src/renderer/MockInterviewView.tsx", "utf8")).toContain("instructions: practice.question ? practiceInstructions(practice.question)");
   });
 });
 
@@ -179,7 +182,7 @@ describe("interview prep builds on mock reviews (#271)", () => {
     const { interviewContextData } = await import("../electron/interviews/interview-context");
     const root = await workspace();
     const file = await saveMock(root, session([turn("interviewer", "Why Northwind?", 0, 2), turn("candidate", SAID, 3, 20)]));
-    const answer = (question: string, value: number) => ({ question, scores: { structure: value, specifics: value, relevance: value }, worked: "w", improve: "Say the result first", didntSay: [], nextTime: "n", bestStory: null, missedKeywords: [], delivery: "d" });
+    const answer = (question: string, value: number) => ({ question, nextTime: `Better, ${value}`, scores: { structure: value, specifics: value, relevance: value }, worked: "w", improve: "Say the result first", didntSay: [], nextTime: "n", bestStory: null, missedKeywords: [], delivery: "d" });
     const reply = { answers: [answer("Why Northwind", 2), answer("A hard support problem", 4)], overall: { verdict: "borderline", verdictReason: "r", topFixes: ["Name why this company"], etiquette: [] }, evidenceProposals: [],
       coaching: { items: [{ id: null, better: "Name why this company", how: "One reason from their product.", quote: SAID.slice(0, 30), status: "new" }], keepDoing: [] } };
     await reviewMock(root, file, async () => ({ response: JSON.stringify(reply), conversationId: null }));

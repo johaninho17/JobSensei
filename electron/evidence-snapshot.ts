@@ -702,7 +702,7 @@ async function coverLetterSources(workspace: string, profile: CandidateProfile |
   const read = (path: string) => readFile(assertInsideWorkspace(workspace, join(workspace, path)), "utf8").catch(() => "");
   const [base, storyText, getBetter] = await Promise.all([
     readBaseCoverLetter(workspace, profile), read("profile/story_bank.md"),
-    // Started from older interview files here when missing, so drafts see it without the Interviews page being opened (#424).
+    // Started from older interview files here when missing, so drafts see it without a page being opened (#424).
     import("./get-better-read.js").then((module) => module.getBetter(workspace)).catch(() => null),
   ]);
   const known = new Set(snapshot.evidenceRows.map((row) => row.evidenceId));

@@ -5,19 +5,19 @@
  */
 import { RECORD_PLACE } from "./words";
 
-export type PageKind = "jobs-home" | "search-home" | "interviews-home" | "setup-home" | "context-home" | "practice-home" | "mock-home" | "overview-home" | "settings-home" | "agy-home" | "docs-home" | "pipeline-home" | "postings-home" | "reports-home";
+export type PageKind = "jobs-home" | "search-home" | "setup-home" | "settings-home" | "agy-home" | "docs-home" | "pipeline-home" | "postings-home" | "reports-home";
 export type PlaceId = "candidates" | "jobs" | "record" | "settings";
 
 /** What an edition has of the pages that not every edition has. */
-export type PlaceFeatures = { interviews: boolean; mockInterview: boolean; overview: boolean; agyPage: boolean; candidates: boolean };
+export type PlaceFeatures = { agyPage: boolean; candidates: boolean };
 
 export type PlacePage = {
   kind: PageKind;
+  /** A page of this one without a line of its own. */
+  also?: PageKind;
   label: string;
   /** For the search: what a person might type for it. */
   finds: string;
-  /** Another location that is this same page. */
-  also?: PageKind;
   only?: keyof PlaceFeatures;
 };
 export type Place = { id: PlaceId; label: string; only?: keyof PlaceFeatures; pages: PlacePage[] };
@@ -29,14 +29,11 @@ const TABLE: Place[] = [
     { kind: "reports-home", label: "Reports", finds: "numbers weekly", only: "candidates" },
   ] },
   { id: "jobs", label: "Jobs", pages: [
-    { kind: "jobs-home", also: "search-home", label: "All jobs", finds: "home list board queue" },
-    { kind: "interviews-home", label: "Interviews", finds: "rounds prep process", only: "interviews" },
+    { kind: "jobs-home", also: "search-home", label: "Jobs", finds: "home list board queue interviews offers" },
   ] },
   { id: "record", label: RECORD_PLACE, pages: [
-    { kind: "setup-home", also: "context-home", label: "Profile", finds: "files sources resume story bank saved answers setup" },
-    { kind: "practice-home", label: "Get better", finds: "recordings debrief coach practice", only: "interviews" },
-    { kind: "mock-home", label: "Mock interview", finds: "practice voice", only: "mockInterview" },
-    { kind: "overview-home", label: "Numbers", finds: "overview statistics learnings deleted applications", only: "overview" },
+    // One page; its sections are listed in about.ts, and the search finds each of them.
+    { kind: "setup-home", label: RECORD_PLACE, finds: "profile" },
   ] },
   { id: "settings", label: "Settings", pages: [
     { kind: "settings-home", label: "Settings", finds: "preferences writing letter privacy backup identity" },
@@ -51,7 +48,7 @@ export function placesFor(features: PlaceFeatures): Place[] {
   return TABLE.filter(on).map((place) => ({ ...place, pages: place.pages.filter(on) }));
 }
 
-export const PLACES = placesFor({ interviews: FEATURES.interviews, mockInterview: FEATURES.mockInterview, overview: FEATURES.overview, agyPage: FEATURES.agyPage, candidates: FEATURES.candidates });
+export const PLACES = placesFor({ agyPage: FEATURES.agyPage, candidates: FEATURES.candidates });
 
 const holds = (page: PlacePage, kind: string) => page.kind === kind || page.also === kind;
 

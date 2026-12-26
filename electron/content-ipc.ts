@@ -100,7 +100,7 @@ export function registerContentIpc(ctx: FeatureContext): void {
   ipcMain.handle("content:mark-seen", async () => markRecordingsSeen(ctx.requireWorkspace()));
   // What waits to be read or accepted, counted once for every page (#424).
   ipcMain.handle("content:waiting", async () => contentWaiting(ctx.requireWorkspace()));
-  // Recordings added from Interviews → Your content: a file dialog, or paths of dropped files (electron/recording-import.ts).
+  // Recordings added from About you → Recordings: a file dialog, or paths of dropped files (electron/recording-import.ts).
   const kindOf = (kind: unknown): RecordingKind => kind === "practice" ? "practice" : "interview";
   const afterImport = <T>(result: T): T => { void sweep().catch(() => undefined); return result; };
   const jobOf = (jobId: unknown): string | null => typeof jobId === "string" && /^[a-z0-9][a-z0-9-]*$/.test(jobId) ? jobId : null;

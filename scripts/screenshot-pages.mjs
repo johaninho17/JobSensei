@@ -27,11 +27,17 @@ try {
   const size = (width, height) => app.evaluate(({ BrowserWindow }, [w, h]) => BrowserWindow.getAllWindows()[0].setSize(w, h), [width, height]);
   // Pages by name; "Job" opens the first job, "Job posting" its posting, "Job resume" its resume.
   const open = async (name) => {
-    const target = name.startsWith("Job") && name !== "Job Search" ? "All jobs" : name;
+    const target = name.startsWith("Job") ? "Jobs" : name;
     const inRow = page.locator(".page-row button", { hasText: target });
-    // The place that has the page is the one whose row of pages names it.
-    for (const place of await page.locator(".place-link").all()) { await place.click(); await page.waitForTimeout(300); if (await inRow.count()) break; }
-    await inRow.first().click();
+    const section = page.locator(".about-page .section-nav button", { hasText: target });
+    // The place that has the page: by its own name, by its row of pages, or by a section of About you.
+    for (const place of await page.locator(".place-link").all()) {
+      await place.click(); await page.waitForTimeout(300);
+      if ((await place.innerText()).trim() === target) break;
+      if (await inRow.count()) { await inRow.first().click(); break; }
+      if (await section.count()) { await section.first().click(); break; }
+    }
+    if (name === "Job search") await page.locator(".jobs-tools").getByRole("button", { name }).click();
     await page.waitForTimeout(700);
     if (name === "Job" || name === "Job posting" || name === "Job resume" || name === "Job checks") { await page.locator(".grouped-list .list-open").first().click(); await page.waitForTimeout(500); if (await page.locator(".job-page").count() === 0) await page.getByRole("button", { name: "Open the job" }).first().click(); await page.waitForTimeout(800); }
     // A job tab by name; pages you look up sit in the More menu (#550, U199), like drive-app's tab step.

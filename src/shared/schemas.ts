@@ -1474,7 +1474,7 @@ export type AgyActivity = {
   detail: string | null;
   /** A draft's steps, from the times the run itself records; a finished step has its seconds when they are known (#562). */
   steps?: Array<{ label: string; state: "done" | "failed" | "now" | "next"; seconds: number | null }>;
-  open: { jobId?: string; tab?: "application" | "interview"; roundId?: string; page?: "search-home" | "setup-home" | "interviews-home" };
+  open: { jobId?: string; tab?: "application" | "interview"; roundId?: string; page?: "search-home" | "setup-home" };
 };
 
 export type RecordingInfo = { path: string; size: number; state: "new" | "changed" | "imported" | "duplicate" | "skipped"; duplicateOf: string | null; jobId: string | null; usedIn?: Array<{ area: "Story bank" | "Interview voice" | "Role memory" | "Interview stories"; count: number }>; usedInShared?: boolean; importedAt?: string | null; addedAt: string; words: number; kind: "interview" | "practice" | "notes" };
@@ -1590,7 +1590,7 @@ export interface SenseiApi {
     apply(): Promise<LayoutPlan>;
     undo(): Promise<{ restored: number; skipped: string[] }>;
   };
-  /** Questions for you on the Profile page (electron/profile-questions.ts). */
+  /** Questions for you in About you (electron/profile-questions.ts). */
   profileQuestions: {
     get(): Promise<QuestionsView>;
     answer(id: string, answer: string): Promise<{ queued: boolean }>;
@@ -1600,7 +1600,7 @@ export interface SenseiApi {
     askMore(): Promise<number>;
     onChanged(callback: () => void): () => void;
   };
-  /** Data analysis on the Profile page (#200, electron/data-analysis.ts). */
+  /** Data analysis in About you (#200, electron/data-analysis.ts). */
   analysis: {
     get(): Promise<import("./data-analysis").AnalysisView>;
     /** Starts the check in the background; the result arrives through onChanged. */

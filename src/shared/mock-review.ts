@@ -240,12 +240,12 @@ export { questionSimilarity };
  * The latest mock score for each question card (#269): the newest review's answer whose question is most like the
  * card's (at least 0.4 alike). Cards no mock asked get no score.
  */
-export function cardScores(cards: string[], reviews: Array<Pick<MockReview, "reviewedAt" | "answers">>): Array<{ score: number; reviewedAt: string } | null> {
+export function cardScores(cards: string[], reviews: Array<Pick<MockReview, "reviewedAt" | "answers">>): Array<{ score: number; reviewedAt: string; nextTime: string } | null> {
   const newestFirst = [...reviews].sort((a, b) => b.reviewedAt.localeCompare(a.reviewedAt));
   return cards.map((card) => {
     for (const review of newestFirst) {
       const best = review.answers.map((answer) => ({ answer, alike: questionSimilarity(card, answer.question) })).sort((a, b) => b.alike - a.alike)[0];
-      if (best && best.alike >= 0.4) return { score: Math.round(answerScore(best.answer) * 10) / 10, reviewedAt: review.reviewedAt };
+      if (best && best.alike >= 0.4) return { score: Math.round(answerScore(best.answer) * 10) / 10, reviewedAt: review.reviewedAt, nextTime: best.answer.nextTime };
     }
     return null;
   });

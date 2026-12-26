@@ -31,7 +31,7 @@ describe("mock prep and question lists", () => {
   it("shows the three key points without their story IDs in the text", () => {
     const prep = prepSchema.parse({ schemaVersion: 1, keyPoints: [{ text: "Keeps integrations healthy", ids: ["S1"] }, { text: "Explains plainly", ids: [] }, { text: "Fixes causes", ids: [] }], beforeYouStart: ["Answer first"], learnBeforeInterview: ["How bank links work"], sections: [], storyMap: [{ question: "A hard problem", story: "S1" }] });
     const html = renderToStaticMarkup(createElement(PrepFocus, { prep }));
-    expect(html).toContain("3 things to get across");
+    expect(html).toContain("Three things to get across");
     expect(html).toContain(">Keeps integrations healthy<");
     expect(html).toContain("Answer first");
   });
@@ -42,8 +42,7 @@ describe("mock prep and question lists", () => {
     for (const panel of ["<PrepPanels", "<QuestionList", "<ResearchPanels"]) expect(mock).toContain(panel);
   });
 
-  it("Questions asked most is a plain list, and Privacy uses the help-article style", () => {
-    expect(source("InterviewsHome.tsx")).not.toContain("markdownHtml");
+  it("Privacy uses the help-article style", () => {
     const privacy = source("Privacy.tsx");
     expect(privacy).toContain('className="privacy-page doc-article"');
     expect(privacy).not.toContain("iv-markdown");

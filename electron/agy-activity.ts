@@ -88,8 +88,8 @@ export async function agyActivity(workspacePath: string, options: { now?: number
   const ledger = await json<{ files?: Record<string, { status: string; importedAt?: string | null }> }>(workspaceFile(root, ".sensei/content-sources.json"));
   const updates = new Map<string, number>();
   for (const file of Object.values(ledger?.files ?? {})) if (file.status === "imported" && file.importedAt) updates.set(file.importedAt, (updates.get(file.importedAt) ?? 0) + 1);
-  for (const [at, count] of updates) out.push({ id: `content:${at}`, kind: "content", where: "panel", label: "Interview content update", at, durationSeconds: null, result: "passed", detail: `${count} recording${count === 1 ? "" : "s"}`, open: { page: "interviews-home" } });
+  for (const [at, count] of updates) out.push({ id: `content:${at}`, kind: "content", where: "panel", label: "Interview content update", at, durationSeconds: null, result: "passed", detail: `${count} recording${count === 1 ? "" : "s"}`, open: { page: "setup-home" } });
   const pending = await json<{ startedAt?: string; recordings?: unknown[] }>(workspaceFile(root, ".sensei/content-update.json"));
-  if (pending?.startedAt) out.push({ id: `content:pending`, kind: "content", where: "panel", label: "Interview content update", at: pending.startedAt, durationSeconds: null, result: "running", detail: `${pending.recordings?.length ?? 0} recordings`, open: { page: "interviews-home" } });
+  if (pending?.startedAt) out.push({ id: `content:pending`, kind: "content", where: "panel", label: "Interview content update", at: pending.startedAt, durationSeconds: null, result: "running", detail: `${pending.recordings?.length ?? 0} recordings`, open: { page: "setup-home" } });
   return out.filter((entry) => !Number.isNaN(Date.parse(entry.at))).sort((a, b) => b.at.localeCompare(a.at)).slice(0, options.limit ?? 60);
 }

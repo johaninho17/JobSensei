@@ -13,7 +13,7 @@
 // Steps:
 //   width <px>[x<px>]       window width, and height (1000 without one), e.g. "width 1280x800"
 //   zoom <percent>          text and everything else larger, e.g. "zoom 125"; "zoom 100" goes back
-//   page <name>             a page by its name in the frame (src/renderer/places.ts): Jobs, Job Search, Interviews, Profile, Get better, Mock interview, Numbers, Settings, Agy, Help, Pipeline, Postings, Reports
+//   page <name>             a page by its name in the frame (src/renderer/places.ts): Jobs, Job search, About you or one of its sections (Your files, Recordings, Mock interviews, Numbers, and so on), Settings, Agy, Help, Pipeline, Postings, Reports
 //   add-posting <file>      Add a job (or the Recruiter Edition's Jobs page) → Paste the file's text → Read posting; prints the read fields and warnings
 //   queue                   after add-posting: press Save and draft with Agy (title and company must be filled)
 //   open-job <n|text>       open the nth job (1-based) or the first whose row contains the text
@@ -169,13 +169,18 @@ try {
   const width = (px, height = 1000) => app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setSize(...size), [px, height]);
   await width(1480);
   /** Opens a page by its name: its place in the top bar, then the page in the row under it (none when a place has one page). */
-  const PLACE_OF = { "Jobs": 0, "All jobs": 0, "Job Search": 0, "Interviews": 0, "Profile": 1, "Get better": 1, "Mock interview": 1, "Numbers": 1, "Settings": 2, "Agy": 2, "Help": 2, "Pipeline": -1, "Postings": -1, "Reports": -1 };
+  const PLACE_OF = { "Jobs": 0, "Job search": 0, "About you": 1, "What is missing": 1, "Your files": 1, "Story bank": 1, "Answers and bullets": 1, "Get better": 1, "Recordings": 1, "Mock interviews": 1, "Past interviews": 1, "Numbers": 1, "Settings": 2, "Agy": 2, "Help": 2, "Pipeline": -1, "Postings": -1, "Reports": -1 };
   const openPage = async (name) => {
     if (!(name in PLACE_OF)) throw new Error(`no page "${name}"; pages: ${Object.keys(PLACE_OF).join(", ")}`);
     if (edition === "recruiter" && name === "Help") { await page.getByRole("button", { name: "Quick settings" }).click(); await page.getByRole("menuitem", { name: "Help" }).click(); await settle(800); return; }
+    const section = page.locator(".about-page .section-nav button", { hasText: name });
+    if (await section.count()) { await section.first().click(); await settle(800); return; }
     await page.locator(".place-link").nth(PLACE_OF[name] + (edition === "recruiter" ? 1 : 0)).click(); await settle(800);
-    const inRow = page.locator(".page-row button", { hasText: name === "Jobs" ? "All jobs" : name });
+    const inRow = page.locator(".page-row button", { hasText: name });
     if (await inRow.count()) { await inRow.first().click(); await settle(800); }
+    if (name === "Job search") { await page.locator(".jobs-tools").getByRole("button", { name }).click(); await settle(800); }
+    // A section of About you (src/renderer/about.ts).
+    if (await section.count()) { await section.first().click(); await settle(800); }
   };
 
   // Mouse steps for the board (#586): real mouse moves, so the browser starts its own drag.
