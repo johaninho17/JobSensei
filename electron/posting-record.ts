@@ -14,7 +14,7 @@ import { POSTING_BOARDS, POSTING_EXPECTED_FIELDS, type PostingBlock, type Postin
 import { mistypedAmount, salaryInThousands, sharedThousands } from "../src/shared/pay";
 
 /** Bump when any parsing rule changes: saved records with an older version are rebuilt. */
-export const POSTING_PARSER_VERSION = 22;
+export const POSTING_PARSER_VERSION = 23;
 export const POSTING_RECORD_FILE = ".sensei/posting.json";
 
 type SectionKind = PostingSectionKind;

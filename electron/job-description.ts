@@ -34,13 +34,16 @@ function openingTitleLabel(markdown: string): string | null {
   return first.flatMap((line) => /^\s*(?:[-*+]\s+)?title\s*:\s*(\S.*)$/i.exec(line.replace(/\*\*/g, ""))?.[1]?.trim() ?? [])[0] ?? null;
 }
 
+/** A line of a list ("- Lead a team", "2) Keep stock") is never the title (#759). */
+const LIST_LINE = /^\s*(?:[-*+•·‣◦▪●]|\d{1,2}[.)])\s+/;
+
 /**
  * A pasted posting usually starts with the role name on its own line ("Customer Solutions Engineer"), with no `#`
  * heading. That line is the title when it is short, has no label, and is not a sentence.
  */
 export function firstLineTitle(markdown: string): string | null {
   const line = markdown.replace(/\r\n?/g, "\n").split("\n").map((value) => value.replace(/^#+\s*/, "").replace(/\*\*/g, "").trim()).find(Boolean);
-  if (!line || line.length > 90 || line.length < 3) return null;
+  if (!line || line.length > 90 || line.length < 3 || LIST_LINE.test(line)) return null;
   if (/[.!?]$/.test(line) || /^[^:]{1,30}:\s/.test(line) || /^(?:original\s+)?job\s+description$|^(?:about|overview|summary|description|apply|job details?)\b/i.test(line)) return null;
   return line;
 }
@@ -84,13 +87,14 @@ const companyLine = (text: string | undefined) => Boolean(text && text.length >=
  * when the line above it can't be told to be a company.
  */
 function openingBlock(lines: string[]): { title: string | null; company: string | null; location: string | null } {
-  const [first = "", second = "", third = ""] = lines;
+  const [opening = "", second = "", third = ""] = lines;
+  const first = LIST_LINE.test(opening) ? "" : opening;
   const [name, ...rest] = second.split(/\s+[·•|—–-]\s+/);
   const beside = rest.map(placeLine).find(Boolean) ?? null;
   if (isRole(first) && beside && companyLine(name)) return { title: first, company: name!, location: beside };
   const below = placeLine(third);
   if (isRole(first) && below && companyLine(second)) return { title: first, company: second, location: below };
-  if (below && companyLine(first) && isRole(second) && !/[.!?]$/.test(second)) return { title: second, company: first, location: below };
+  if (below && companyLine(first) && isRole(second) && !LIST_LINE.test(second) && !/[.!?]$/.test(second)) return { title: second, company: first, location: below };
   return { title: null, company: null, location: isRole(first) ? placeLine(second) ?? beside ?? below : null };
 }
 
@@ -105,11 +109,11 @@ export function pastedIdentity(markdown: string): { title: string | null; compan
   const lines = openingLines(markdown);
   for (const line of lines) {
     const split = /^(.{3,80}?)\s*(?:,|\s+at\s+|\s*@\s*)\s*([^,|@]{2,40}?)\s*$/.exec(line);
-    if (split && line.length <= 120 && ROLE_WORD.test(split[1]!) && namedCompany(split[2]!.trim(), markdown)) return { title: split[1]!.trim(), company: split[2]!.trim() };
+    if (split && !LIST_LINE.test(line) && line.length <= 120 && ROLE_WORD.test(split[1]!) && namedCompany(split[2]!.trim(), markdown)) return { title: split[1]!.trim(), company: split[2]!.trim() };
   }
   const first = firstLineTitle(markdown);
   if (first && !ROLE_WORD.test(first) && namedCompany(first, markdown)) {
-    const role = lines.slice(1).find((line) => line.length <= 90 && ROLE_WORD.test(line) && !/[.!?]$/.test(line) && !/^[^:]{1,30}:\s/.test(line));
+    const role = lines.slice(1).find((line) => line.length <= 90 && !LIST_LINE.test(line) && ROLE_WORD.test(line) && !/[.!?]$/.test(line) && !/^[^:]{1,30}:\s/.test(line));
     return { title: role ?? null, company: first };
   }
   const block = openingBlock(lines);
