@@ -41,12 +41,16 @@ const beside = ({ what, todo }: { what: string; todo: string }) => ({ what: what
 
 export function documentNotes(findings: Finding[], framing: FramingLine[], document: NoteDocument): LineNote[] {
   const open = framing.filter((line) => !line.kept && (line.artifact === "resume" ? "resume" : "letter") === document);
+  // One warning per line: what the check found names the problem, the framing choice adds Keep and Revert to it.
+  const groundingOf = (text: string) => findings.find((finding) => /GROUNDING/.test(finding.code) && findingDocument(finding) === document && lineText(findingSentence(finding) ?? "") === lineText(text));
+  const grounded = (text: string) => { const finding = groundingOf(text); return finding ? { ...beside(findingWords(finding)), says: finding.explanation?.sources[0]?.claim ?? null } : {}; };
   const past = open.map((line): LineNote => ({
     sentence: line.text, mustFix: false, says: null,
     ...beside(findingWords({ code: "LINE_PAST_FRAMING", message: line.reason, repairHint: "", severity: "warning" })),
     framing: { text: line.text, canRevert: Boolean(line.revertTo) },
+    ...grounded(line.text),
   }));
-  const rest = findings.filter((finding) => findingDocument(finding) === document && !(open.length && FRAMING_CODE.test(finding.code))).map((finding): LineNote => ({
+  const rest = findings.filter((finding) => findingDocument(finding) === document && !(open.length && FRAMING_CODE.test(finding.code)) && !open.some((line) => finding === groundingOf(line.text))).map((finding): LineNote => ({
     sentence: findingSentence(finding), mustFix: finding.severity === "error", ...beside(findingWords(finding)),
     says: /GROUNDING/.test(finding.code) ? finding.explanation?.sources[0]?.claim ?? null : null, framing: null,
   }));

@@ -506,6 +506,7 @@ export async function finalizeApplication(workspacePath: string, jobId: string, 
       settingsScore: null,
       ats: null,
       keywordClasses: [],
+      paperwork: [],
       issues: inputValidationIssues(error, mayRetry),
     };
     if (persistRunState) {
@@ -548,11 +549,12 @@ export async function recordRunDuration(workspacePath: string, jobId: string, no
 export function finalizeOutput(report: ApplicationValidationReport, durationSeconds: number | null): string {
   const errors = report.issues.filter((issue) => issue.severity === "error");
   const warnings = report.issues.filter((issue) => issue.severity !== "error");
+  // How well the lines are cited is told to Agy here and nowhere else (#515).
   const summary = {
     status: report.status,
     mustFix: errors.map((issue) => ({ code: issue.code, field: issue.field, message: issue.message, repairHint: issue.repairHint })),
     // Every match has the same message, so its line says which skill.
-    warnings: warnings.map((issue) => ({ code: issue.code, message: issue.code === "RESUME_KEYWORD_REWORDED" ? `${issue.message} ${issue.explanation?.sentence ?? ""}` : issue.message })),
+    warnings: [...warnings, ...(report.paperwork ?? [])].map((issue) => ({ code: issue.code, message: issue.code === "RESUME_KEYWORD_REWORDED" ? `${issue.message} ${issue.explanation?.sentence ?? ""}` : issue.message })),
     ...(report.putBack.length ? { putBack: report.putBack } : {}),
     ...(report.keywordNotes.length ? { keywordNotes: report.keywordNotes } : {}),
     fitScore: report.fitScore,

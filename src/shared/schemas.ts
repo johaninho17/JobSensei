@@ -1310,6 +1310,8 @@ export const applicationValidationReportSchema = z.object({
   /** Keywords it didn't count and skills it took off (#574); shown on Checks and in the evaluation. */
   keywordNotes: z.array(z.string()).default([]),
   issues: z.array(validationIssueSchema),
+  /** How well Agy cited its lines (#515): for Agy during the run and for diagnosis, never shown to the user. */
+  paperwork: z.array(validationIssueSchema).default([]),
 });
 export type ApplicationValidationReport = z.infer<typeof applicationValidationReportSchema>;
 
