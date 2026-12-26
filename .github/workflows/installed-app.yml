@@ -126,7 +126,11 @@ jobs:
           open "$app" > /dev/null 2>&1 &
           sleep 20
           node scripts/screen.mjs out/install-2-first-open.png
-          pgrep -x JobSensei > /dev/null && echo "It opened with the mark still on." || echo "macOS did not open it."
+          # Where the README sends the user next. The app's process waits behind the warning, so only the pictures tell.
+          open "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security" || true
+          sleep 8
+          node scripts/screen.mjs out/install-2-privacy-and-security.png
+          osascript -e 'quit app "System Settings"' || true
           pkill -x JobSensei || true
           killall CoreServicesUIAgent || true
           kill %1 2> /dev/null || true
@@ -152,7 +156,8 @@ jobs:
             "add-posting tests/fixtures/installed-app/posting.txt" "click =Save job" "wait 2000" "screen after-first-job" \
             "put context examples/demo-workspace/context" "put resumes/Alex_Morgan_Resume.md examples/demo-workspace/resumes/Alex_Morgan_Resume.md" \
             "put $job examples/demo-workspace/$job" "wait 4000" "page Jobs" \
-            "open-job Parcelwren" "tab Letter" "tab Resume" "click Make the PDFs" "check-pdfs 2" "wait 1000" "read" "tab Files" "screen files" 2>&1 | tee out/setup.log
+            "open-job Parcelwren" "tab Letter" "tab Resume" "click Make the PDFs" "check-pdfs 2" "wait 1000" "read" "click =Undo" "wait 1500" "read" \
+            "summary More for this job" "click Make the PDFs again" "wait 15000" "read" "tab Files" "screen files" 2>&1 | tee out/setup.log
 
       # A second start of the same app, as on the next day.
       - name: An interview date
@@ -169,6 +174,12 @@ jobs:
           DRIVE_INSTALLED="$APP" npm run --silent drive -- --out out/calendar \
             "open-job Parcelwren" "tab Interview" "click Add to calendar" "wait 15000" "screen calendar" 2>&1 | tee out/calendar.log
           cp "$TMPDIR"/jobsensei-calendar/*.ics out/calendar/
+          # Accept the event, then show its day: only then is its date and time on the screen (#626).
+          osascript -e 'tell application "Calendar" to activate' -e 'delay 2' -e 'tell application "System Events" to key code 36' || true
+          sleep 5
+          osascript -e 'tell application "Calendar"' -e 'switch view to day view' -e 'view calendar at ((current date) + 7 * days)' -e 'end tell' || true
+          sleep 8
+          node scripts/screen.mjs out/calendar/calendar-day.png
 
       - name: Is there a calendar app on this Windows?
         if: runner.os == 'Windows'
