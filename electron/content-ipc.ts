@@ -69,7 +69,7 @@ export function registerContentIpc(ctx: FeatureContext): void {
   const scan = async (workspace: string) => {
     const jobs = await listJobFolders(workspace).catch(() => []);
     const self = (await readCandidateProfile(workspace).catch(() => null))?.identity.fullName ?? null;
-    const recordings = await scanRecordings(workspace, jobs.map((job) => ({ id: job.id, company: job.company, title: job.title, interviewing: effectiveStatus(job) === "interviewing" })), self);
+    const recordings = await scanRecordings(workspace, jobs.map((job) => ({ id: job.id, company: job.company, title: job.title, interviewing: effectiveStatus(job) === "interviewing", dates: (job.tracker?.interviews ?? []).flatMap((event) => event.date ?? []) })), self);
     return { jobs, recordings };
   };
   setTimeout(() => void sweep().catch((error) => console.error("Recording sweep failed:", error)), 15_000);
@@ -126,12 +126,12 @@ export function registerContentIpc(ctx: FeatureContext): void {
     return afterImport(await importRecordings(ctx.requireWorkspace(), paths as string[], kindOf(kind), jobOf(jobId)));
   });
   ipcMain.handle("content:import-recording-text", async (_event, text: unknown, kind: unknown, jobId: unknown, stage: unknown) => afterImport(await importRecordingText(ctx.requireWorkspace(), typeof text === "string" ? text : "", kindOf(kind), jobOf(jobId), new Date(), typeof stage === "string" ? stage.slice(0, 40) : null)));
-  // The user's yes to a suggested job, or another choice (#730). The file keeps its name.
+  // The user's yes to a suggested job, or another choice (#730); null is "none". The file keeps its name.
   ipcMain.handle("content:link-recording", async (_event, path: unknown, jobId: unknown) => {
     const workspace = ctx.requireWorkspace();
     const job = jobOf(jobId);
     if (typeof path !== "string" || (jobId !== null && !(job && (await listJobFolders(workspace)).some((entry) => entry.id === job)))) throw new Error("That job isn't there any more.");
-    await linkRecordings(workspace, [path], job);
+    await linkRecordings(workspace, [path], job, job === null);
     changed();
   });
   ipcMain.handle("content:skip", async (_event, paths: unknown) => skipRecordings(ctx.requireWorkspace(), Array.isArray(paths) ? paths.filter((path): path is string => typeof path === "string") : []));

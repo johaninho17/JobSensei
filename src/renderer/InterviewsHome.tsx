@@ -185,7 +185,14 @@ function YourContent({ jobs, onOpenFile }: { jobs: JobFolderSummary[]; onOpenFil
   useEffect(() => window.sensei.workspace.onChanged((paths) => { if (!paths.length || paths.some(isRecordingPath)) void load(); }), []);
   const reviews = useDebriefReviews();
   const jobName = (id: string | null) => { const job = id ? jobs.find((candidate) => candidate.id === id) : null; return job ? `${jobCompany(job)}${job.title ? `, ${job.title}` : ""}` : null; };
-  const link = (recording: RecordingInfo) => window.sensei.content.linkRecording(recording.path, recording.suggestedJobId).then(load).catch((caught) => setMessage(messageOf(caught, "Couldn't link that recording.")));
+  // The row whose chosen job is being changed.
+  const [changing, setChanging] = useState<string | null>(null);
+  const link = (recording: RecordingInfo, jobId: string | null) => window.sensei.content.linkRecording(recording.path, jobId).then(() => { setChanging(null); return load(); }).catch((caught) => setMessage(messageOf(caught, "Couldn't link that recording.")));
+  const picker = (recording: RecordingInfo, label: string) => <select aria-label={label} value="" onChange={(event) => void link(recording, event.target.value === "none" ? null : event.target.value)}>
+    <option value="" disabled>{label}</option>
+    <option value="none">No job</option>
+    {[...jobs].sort((a, b) => jobLabel(a).localeCompare(jobLabel(b))).map((job) => <option key={job.id} value={job.id}>{jobLabel(job)}</option>)}
+  </select>;
   const recordings = [...(data?.recordings ?? [])].filter((recording) => recording.state !== "duplicate").sort((a, b) => b.addedAt.localeCompare(a.addedAt));
   const flagged = (data?.recordings ?? []).filter((recording) => recording.state === "duplicate");
   const working = Object.values(reviews).filter((entry) => entry.state === "queued" || entry.state === "reviewing" || entry.state === "none").length;
@@ -201,7 +208,9 @@ function YourContent({ jobs, onOpenFile }: { jobs: JobFolderSummary[]; onOpenFil
       {working > 0 && <p className="muted" role="status">Reading {plural(working, "recording")}, one at a time.</p>}
       {recordings.length ? <ul className="recording-list">{recordings.map((recording) => <li key={recording.path}>
         <span className="setup-state">{RECORDING_KIND[recording.kind]}</span>
-        <span><strong>{recording.path.split("/").pop()}</strong><small>{addedOn(recording.addedAt)} · {jobName(recording.jobId) ?? "Not linked to a job"}{jobName(recording.suggestedJobId) && <> · <button className="btn-link" onClick={() => void link(recording)}>Link to {jobName(recording.suggestedJobId)}</button></>}</small></span>
+        <span><strong>{recording.path.split("/").pop()}</strong><small>{addedOn(recording.addedAt)} · {changing === recording.path ? picker(recording, "Job for this recording")
+          : recording.chosen ? <button className="btn-link" title="Change the job" onClick={() => setChanging(recording.path)}>{jobName(recording.jobId) ?? "Not linked to a job"}</button>
+          : jobName(recording.jobId) ?? "Not linked to a job"}{changing !== recording.path && jobName(recording.suggestedJobId) && <> · <button className="btn-link" onClick={() => void link(recording, recording.suggestedJobId)}>Link to {jobName(recording.suggestedJobId)}</button> · {picker(recording, "Another job or none")}</>}</small></span>
         <button className="btn-link" onClick={() => onOpenFile(recording.path)}>Open</button>
         <div className="recording-review">{why(recording) ? <span className="muted debrief-review-state">{why(recording)}</span> : <RecordingStatus path={recording.path} entry={reviews[recording.path]} />}</div>
       </li>)}</ul> : <p className="muted">No recordings yet.</p>}

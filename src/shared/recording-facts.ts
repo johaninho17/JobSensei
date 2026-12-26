@@ -3,8 +3,9 @@
 // facts: the recordings list, the reading that files dates into Get better and the career record, and the correction of
 // older dates all use it. A date that can be read two ways (03/04/2026) is never guessed: the added day stands in, and
 // `dateFrom` and `dateAsWritten` say so.
+import { COMMON_WORDS } from "./common-words";
 import { localDay } from "./dates";
-import { isPracticeRecording, recordingSpeakers } from "./recordings";
+import { isPracticeRecording, recordingSpeakers, stageOf } from "./recordings";
 
 export type RecordingDateSource = "file" | "name" | "added";
 export type RecordingFacts = {
@@ -165,16 +166,38 @@ export function recordingFacts(input: { path: string; text: string; added: Date;
 }
 
 // ---- A job to suggest --------------------------------------------------------------------------------------
-export type RecordingJob = { id: string; company: string | null; title: string | null; interviewing?: boolean };
+export type RecordingJob = { id: string; company: string | null; title: string | null; interviewing?: boolean; /** Its interview days (YYYY-MM-DD). */ dates?: string[] };
 /** Company names that are also words in most interview titles; alone they say nothing. */
 const ROLE_WORDS = new Set("account ai analyst associate business call career client customer data deployed design developer engineer engineering field forward founding interview job lead manager marketing meeting operations opportunity partner product program project recruiter role sales search senior software solutions specialist success support team technical with".split(" "));
 const companyWords = (company: string) => { const all = words(company); const short = all.filter((word) => !["inc", "llc", "ltd", "corp", "gmbh", "co"].includes(word)); return short.length ? short : all; };
 
+/** A company of one everyday word: the word alone doesn't say the company. */
+export const isOrdinaryName = (company: string): boolean => { const all = companyWords(company); return all.length === 1 && COMMON_WORDS.has(all[0]!); };
+
+/** Whether a title writes a word as a name: with a capital, somewhere other than the start of a sentence. */
+function writtenAsName(title: string, word: string): boolean {
+  return [...title.matchAll(/[\p{L}\p{N}]+/gu)].some((match) => match[0].toLowerCase() === word && /^\p{Lu}/u.test(match[0]) && /[^.?!\s"'“(#*]\s*["'“(]?$|[^.?!]\s+["'“(]?$/.test(title.slice(0, match.index)));
+}
+
+/** Something besides an everyday word that points at the job: a word of its title, a named round, or a day near one of its interviews. */
+function secondSign(recording: Said, job: RecordingJob, company: string): boolean {
+  const title = recording.title ?? "";
+  const said = new Set(words(title));
+  if (words(job.title ?? "").some((word) => word !== company && word.length > 1 && !GENERIC.has(word) && !/^(?:at|for|in|of|on|or|to)$/.test(word) && said.has(word))) return true;
+  const stage = stageOf(title);
+  if (stage && !stage.startsWith("interview")) return true;
+  if (!recording.date || recording.dateFrom === "added") return false;
+  return (job.dates ?? []).some((day) => Math.abs(Date.parse(day) - Date.parse(recording.date!)) <= 2 * 86_400_000);
+}
+
+type Said = { path: string; title: string | null; company?: string | null; date?: string; dateFrom?: RecordingDateSource };
+
 /**
  * The job a recording names, to suggest and never to link (#730): the one whose company its title, company line, or file
- * name says. With several jobs at that company, the one whose role it says, or the only one interviewing; else none.
+ * name says. An everyday word counts only when the company line says it, or the title writes it as a name and there is a
+ * second sign. With several jobs at that company, the one whose role it says, or the only one interviewing; else none.
  */
-export function suggestJob(recording: { path: string; title: string | null; company?: string | null }, jobs: RecordingJob[]): string | null {
+export function suggestJob(recording: Said, jobs: RecordingJob[]): string | null {
   if (isPracticeRecording(recording.path)) return null;
   const said = [recording.title, recording.company ?? null, (recording.path.split("/").pop() ?? "").replace(/\.[a-z0-9]+$/i, "")].map((value) => words(value ?? ""));
   // "product-board" and "Productboard" are one company, so words are compared joined.
@@ -185,6 +208,7 @@ export function suggestJob(recording: { path: string; title: string | null; comp
     const company = companyWords(job.company ?? "");
     const key = company.join("");
     if (key.length < 2 || company.every((word) => ROLE_WORDS.has(word)) || key.length < best || !said.some((text) => names(text, key))) continue;
+    if (isOrdinaryName(job.company!) && !names(said[1]!, key) && !(writtenAsName(recording.title ?? "", key) && secondSign(recording, job, key))) continue;
     if (key.length > best) { best = key.length; found = []; }
     found.push(job);
   }

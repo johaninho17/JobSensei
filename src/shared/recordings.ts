@@ -1,6 +1,9 @@
 // What a recording is (interview, practice, notes), how long, and where an added one goes. The app reads every recording
 // on its own (U203: electron/debrief-review.ts).
 
+/** What the app knows about each recording, and the job chosen for it (electron/content-refresh.ts). */
+export const RECORDINGS_LEDGER = ".sensei/content-sources.json";
+
 export type RecordingState = "new" | "changed" | "imported" | "duplicate" | "skipped";
 
 export type RecordingType = "interview" | "practice" | "notes";

@@ -1,8 +1,8 @@
 // The recordings in debrief/: what each file is, which job it matches, and the copies and skipped files the app leaves
 // alone. Recordings are read and filed by electron/debrief-review.ts (U203); this file also keeps dated backups of the
 // interview content files before the app changes them.
-import { RECORDING_TEXT, jobAtCompany, recordingKind, settledKind, wordCount, type RecordingType, type UsedIn } from "../src/shared/recordings";
-import { recordingFacts, suggestJob, type RecordingFacts, type RecordingJob } from "../src/shared/recording-facts";
+import { RECORDINGS_LEDGER, RECORDING_TEXT, jobAtCompany, recordingKind, settledKind, wordCount, type RecordingType, type UsedIn } from "../src/shared/recordings";
+import { isOrdinaryName, recordingFacts, suggestJob, type RecordingFacts, type RecordingJob } from "../src/shared/recording-facts";
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, readFile, readdir, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
@@ -13,7 +13,7 @@ import { withWriteLock } from "./write-lock";
 import { toLogical } from "../src/shared/workspace-layout";
 import { assertInsideWorkspace, workspaceFile } from "./workspace";
 
-export const LEDGER_FILE = ".sensei/content-sources.json";
+export const LEDGER_FILE = RECORDINGS_LEDGER;
 const BACKUP_ROOT = ".sensei/content-backups";
 const KEEP_BACKUPS = 10;
 export const MEMORY_DIR = "debrief/interview-memory";
@@ -34,6 +34,8 @@ const ledgerSchema = z.object({
   /** The job the user linked a recording to (#730), or null for one added with no job whose name only seems to say one.
    * A recording that isn't here is linked by its name (`matchJob`). */
   links: z.record(z.string(), z.string().nullable()).default({}),
+  /** Recordings the user said belong to no job: none is suggested for them again. */
+  declined: z.array(z.string()).default([]),
 });
 type Ledger = z.infer<typeof ledgerSchema>;
 
@@ -47,6 +49,8 @@ export type Recording = {
   jobId: string | null;
   /** With no job linked: the job its title, company line, or name says. Shown to the user, never linked without a yes (#730). */
   suggestedJobId: string | null;
+  /** The user (or whoever added it) chose its job or said none, so the choice can be changed. */
+  chosen: boolean;
   /** For imported recordings: what the update took from it, and when (#17). */
   usedIn?: UsedIn[];
   usedInShared?: boolean;
@@ -81,7 +85,7 @@ export function importedFromList(interviewStories: string): string[] {
 
 async function readLedger(workspace: string): Promise<Ledger> {
   const parsed = ledgerSchema.safeParse(await readJson<unknown>(workspaceFile(workspace, LEDGER_FILE)));
-  return parsed.success ? parsed.data : { files: {}, seenAt: null, links: {} };
+  return parsed.success ? parsed.data : { files: {}, seenAt: null, links: {}, declined: [] };
 }
 
 /** Changes the ledger, one change at a time, so a link and a skip made together are both kept. */
@@ -95,12 +99,15 @@ async function changeLedger(workspacePath: string, change: (ledger: Ledger, root
   });
 }
 
-/** Links recordings to a job the user chose, or to none (#730); undefined forgets the choice, so the name says it. The
- * files keep their names. */
-export async function linkRecordings(workspacePath: string, paths: string[], jobId: string | null | undefined): Promise<void> {
+/** Links recordings to a job the user chose, or to none (#730); undefined forgets the choice, so the name says it.
+ * `declined`: the user said none, so no job is suggested for them again. The files keep their names. */
+export async function linkRecordings(workspacePath: string, paths: string[], jobId: string | null | undefined, declined = false): Promise<void> {
   const own = paths.filter((path) => path.startsWith("debrief/") && !path.split("/").includes(".."));
-  if (jobId === undefined) { const { links } = await readLedger(assertInsideWorkspace(workspacePath, workspacePath)); if (!own.some((path) => links[path] !== undefined)) return; }
-  if (own.length) await changeLedger(workspacePath, (ledger) => { for (const path of own) if (jobId === undefined) delete ledger.links[path]; else ledger.links[path] = jobId; });
+  if (jobId === undefined) { const ledger = await readLedger(assertInsideWorkspace(workspacePath, workspacePath)); if (!own.some((path) => ledger.links[path] !== undefined || ledger.declined.includes(path))) return; }
+  if (own.length) await changeLedger(workspacePath, (ledger) => {
+    for (const path of own) if (jobId === undefined) delete ledger.links[path]; else ledger.links[path] = jobId;
+    ledger.declined = [...ledger.declined.filter((path) => !own.includes(path)), ...(declined && jobId === null ? own : [])];
+  });
 }
 
 const linkedJob = (ledger: Ledger, path: string, jobIds: string[]): string | null => {
@@ -122,6 +129,12 @@ export async function scanRecordings(workspacePath: string, jobs: Array<string |
   // "Payroll call with Northwind" names a company, not a person.
   const companies = new Set(jobList.map((job) => (job.company ?? "").trim().toLowerCase()));
   const root = assertInsideWorkspace(workspacePath, workspacePath);
+  // Interview days prepared for a job count as a second sign; only jobs that need one are read.
+  await Promise.all(jobList.map(async (job, at) => {
+    if (!job.company || !isOrdinaryName(job.company)) return;
+    const saved = await readJson<{ rounds?: Array<{ scheduledDate?: string | null }> }>(workspaceFile(root, `jobs/${job.id}/interviews/interview.json`)).catch(() => null);
+    jobList[at] = { ...job, dates: [...(job.dates ?? []), ...(saved?.rounds ?? []).flatMap((round) => round.scheduledDate ?? [])] };
+  }));
   const ledger = await readLedger(root);
   const paths = (await walk(root, "debrief")).sort();
   const now = new Date().toISOString();
@@ -161,7 +174,12 @@ export async function scanRecordings(workspacePath: string, jobs: Array<string |
     const old = (await reviewsOfGoneFiles()).get(hash);
     if (!old) continue;
     await moveDebriefReview(root, old, path);
-    if (ledger.links[old] !== undefined && ledger.links[path] === undefined) { ledger.links[path] = ledger.links[old]!; await linkRecordings(root, [path], ledger.links[old]!); }
+    if (ledger.links[old] !== undefined && ledger.links[path] === undefined) {
+      const said = ledger.declined.includes(old);
+      ledger.links[path] = ledger.links[old]!;
+      if (said) ledger.declined.push(path);
+      await linkRecordings(root, [path], ledger.links[old]!, said);
+    }
     owner.set(hash, path);
   }
   const recordings: Recording[] = [];
@@ -175,10 +193,11 @@ export async function scanRecordings(workspacePath: string, jobs: Array<string |
     if (!owner.has(hash)) owner.set(hash, path);
     const review = await debriefReviewStamp(root, path);
     const jobId = linkedJob(ledger, path, jobIds);
+    const declined = ledger.declined.includes(path);
     recordings.push({
       path, size, addedAt, words, kind: settledKind(guess, review?.hash === hash ? review.kind : null), state, duplicateOf: state === "duplicate" ? first! : null,
       ...facts, who: facts.who && companies.has(facts.who.toLowerCase()) ? null : facts.who,
-      jobId, suggestedJobId: jobId ? null : suggestJob({ path, title: facts.title, company }, jobList),
+      jobId, chosen: declined || Boolean(ledger.links[path]), suggestedJobId: jobId || declined ? null : suggestJob({ path, title: facts.title, company, date: facts.date, dateFrom: facts.dateFrom }, jobList),
       ...(state === "imported" && known ? { usedIn: known.usedIn, usedInShared: known.usedInShared, importedAt: known.importedAt } : {}),
     });
   }
