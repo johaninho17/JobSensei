@@ -53,7 +53,7 @@ Please read every draft before you send it. An AI wrote it, and JobSensei can't 
 
 ## What else it does
 
-- **Job Search** looks through companies' public job lists for your titles and places, and ranks what it finds by fit. It can run on its own.
+- **Job search** on the Jobs page looks through companies' public job lists for your titles and places, and ranks what it finds by fit. It can run on its own.
 - **Jobs** keeps track of what you applied to and what came back.
 - **Mock interviews** out loud, with your own free Gemini key from Google, and a review afterwards.
 - **Application questions** get a draft answer from your own records.

@@ -36,7 +36,6 @@
 //   clear-jobs              remove every job from the scratch workspace
 //   drag <card text> -> <status>  drag a board card with the mouse to a column (or Rejected, Withdrawn), e.g. "drag Nurse -> Applied"
 //   lift <card text>        start dragging a board card and hold it, to look at the drop targets; "release" lets go
-//   double-click-row <n> <percent>  double-click the nth list row this far across its width; fails when the job doesn't open
 //   brass                   list what is brass on screen; fails when more than one thing is
 //   focused                 print the element that has the focus
 //   theme <light|dark>      the app's theme (reloads the window)
@@ -208,9 +207,14 @@ try {
     queue: async () => { await page.getByRole("button", { name: /Save (and draft with Agy|\d+ jobs and draft with Agy)/ }).click(); await settle(800); },
     "open-job": async (which) => {
       await openPage("Jobs");
-      const rows = page.locator(".job-row, .job-card");
+      const rows = page.locator(".grouped-list [data-row], .job-card");
       const target = /^\d+$/.test(which) ? rows.nth(Number(which) - 1) : rows.filter({ hasText: which }).first();
-      await target.dblclick({ position: { x: 24, y: 12 } }); await settle(800);
+      if (await target.locator(".list-open").count()) {
+        // One click opens a job, or its row when something in it waits for a decision.
+        await target.locator(".list-open").click(); await settle(500);
+        if (await page.locator(".job-page").count() === 0) await target.getByRole("button", { name: "Open the job" }).click();
+      } else await target.dblclick({ position: { x: 24, y: 12 } });
+      await settle(800);
     },
     tab: async (name) => {
       const direct = page.getByRole("tab", { name, exact: true });
@@ -289,21 +293,6 @@ try {
       const y = Math.min(Math.max(box.y + 20, 0) + 10, box.y + box.height - 5);
       await page.mouse.move(box.x + box.width / 2, y, { steps: 8 }); await settle(200);
       await page.mouse.up(); await settle(700);
-    },
-    "double-click-row": async (what) => {
-      const [n, percent, down = 50] = what.split(/\s+/).map(Number);
-      const row = page.locator(".job-row").nth(n - 1);
-      const role = (await row.locator(".job-row-role").innerText()).trim();
-      const box = await row.boundingBox();
-      const at = [box.x + (box.width * percent) / 100, box.y + (box.height * down) / 100];
-      // A hand leaves time between the presses, in which the preview opens and the rows may move.
-      await page.mouse.click(...at); await settle(150);
-      await page.mouse.move(...at); await page.mouse.down({ clickCount: 2 }); await page.mouse.up({ clickCount: 2 }); await settle(800);
-      const opened = await page.locator(".job-page").count() > 0;
-      console.log(`  ${opened ? "opened the job" : "the job did not open"}`);
-      if (!opened) throw new Error("the double-click did not open the job");
-      const title = (await page.locator(".job-page h1").first().innerText()).trim();
-      if (!title.includes(role)) throw new Error(`the double-click was on "${role}" but opened "${title}"`);
     },
     // The shell's parts and anything that makes the page scroll sideways (#585).
     widths: async () => {

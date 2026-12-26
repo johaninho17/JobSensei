@@ -33,7 +33,7 @@ try {
     for (const place of await page.locator(".place-link").all()) { await place.click(); await page.waitForTimeout(300); if (await inRow.count()) break; }
     await inRow.first().click();
     await page.waitForTimeout(700);
-    if (name === "Job" || name === "Job posting" || name === "Job resume" || name === "Job checks") { await page.locator(".job-row, .job-card").first().dblclick({ position: { x: 24, y: 12 } }); await page.waitForTimeout(800); }
+    if (name === "Job" || name === "Job posting" || name === "Job resume" || name === "Job checks") { await page.locator(".grouped-list .list-open").first().click(); await page.waitForTimeout(500); if (await page.locator(".job-page").count() === 0) await page.getByRole("button", { name: "Open the job" }).first().click(); await page.waitForTimeout(800); }
     // A job tab by name; pages you look up sit in the More menu (#550, U199), like drive-app's tab step.
     const pickDoc = async (label) => { const direct = page.getByRole("tab", { name: label, exact: true }); if (await direct.count()) { await direct.first().click(); await page.waitForTimeout(800); return; } await page.locator("#job-tab-more").click(); await page.waitForTimeout(300); await page.locator(".tab-more-item").filter({ has: page.locator("strong", { hasText: new RegExp(`^${label}`) }) }).first().click(); await page.waitForTimeout(800); };
     if (name === "Job posting") await pickDoc("Posting");

@@ -46,7 +46,6 @@ The app runs hidden (`scripts/quiet-window.cjs`), so a run never covers the user
 | `drop <file>` / `pick <file>` | drop a file on the drop area / answer the next file pickers with it |
 | `clear-jobs` | remove every job from the scratch workspace (then `put jobs <folder>` for a fictional set) |
 | `drag <card text> -> <status>` | a real mouse drag of a board card; `lift <card text>` holds it, `release` lets go |
-| `double-click-row <n> <percent> [down]` | double-click a list row that far across (and down, 50 if left out); fails unless that row's job opens |
 | `mark-as <status>` | in select mode, set the status of the selected jobs |
 | `spills` | text drawn wider than its board card |
 | `widths` | the width of the page and the Agy panel, and whether the page scrolls sideways |
