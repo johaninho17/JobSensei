@@ -13,7 +13,6 @@ const LEFT: Record<string, number> = {
   "jobs.css": 26,
   "layout.css": 188,
   "parts.css": 19,
-  "record.css": 31,
   "styles.css": 401,
 };
 
