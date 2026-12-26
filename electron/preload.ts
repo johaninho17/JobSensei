@@ -200,6 +200,7 @@ const api: SenseiApi = {
     resumeChanges: (jobId) => ipcRenderer.invoke("jobs:resume-changes", jobId),
     letterChanges: (jobId) => ipcRenderer.invoke("jobs:letter-changes", jobId),
     updateTracker: (jobId, update) => ipcRenderer.invoke("jobs:update-tracker", jobId, update),
+    restoreTracker: (jobId, before, changedAt) => ipcRenderer.invoke("jobs:restore-tracker", jobId, before, changedAt),
     getOverrides: (jobId) => ipcRenderer.invoke("jobs:get-overrides", jobId),
     getPosting: (jobId) => ipcRenderer.invoke("jobs:get-posting", jobId),
     saveOverrides: (jobId, input) => ipcRenderer.invoke("jobs:save-overrides", jobId, input),

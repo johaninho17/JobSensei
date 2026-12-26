@@ -181,8 +181,8 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
   const update = (jobId: string, change: JobTrackerUpdate) => onUpdateTracker(jobId, change);
   async function archiveJob(job: JobFolderSummary, archive: boolean) {
     const day = localDay();
-    await onUpdateTracker(job.id, { archivedAt: archive ? day : null }, { quiet: true });
-    onToast(`${jobCompany(job)}: ${archive ? "archived" : "back in Jobs"}`, () => void onUpdateTracker(job.id, { archivedAt: archive ? null : day }, { quiet: true }));
+    const undo = await onUpdateTracker(job.id, { archivedAt: archive ? day : null }, { quiet: true });
+    onToast(`${jobCompany(job)}: ${archive ? "archived" : "back in Jobs"}`, undo && (() => void undo()));
   }
   /** A job saved for later is the person's choice, so it stops being new. */
   async function keepForLater(job: JobFolderSummary) { await onUpdateTracker(job.id, { status: "saved" }, { quiet: true }); onToast(`${jobCompany(job)}: saved for later`); }
@@ -207,8 +207,9 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
   async function closeStale() {
     if (!(await askConfirm({ title: `Mark ${plural(stale.length, "application")} as rejected?`, body: `No reply after ${STALE_DAYS} days. You can change any of them back later.`, confirmLabel: "Mark as rejected", risk: "none" }))) return;
     const closed = [...stale];
-    for (const job of closed) await onUpdateTracker(job.id, { status: "rejected" }, { quiet: true });
-    onToast(`Marked ${plural(closed.length, "application")} as rejected`, () => void (async () => { for (const job of closed) await onUpdateTracker(job.id, { undo: true, status: "applied" }, { quiet: true, undoOf: "rejected" }); })());
+    const undos: Array<(() => Promise<void>) | undefined> = [];
+    for (const job of closed) undos.push(await onUpdateTracker(job.id, { status: "rejected" }, { quiet: true }));
+    onToast(`Marked ${plural(closed.length, "application")} as rejected`, () => void (async () => { for (const undo of undos) await undo?.(); })());
   }
 
   // ---- Selecting ----
@@ -247,8 +248,9 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
   async function unarchiveSelected() {
     const chosen = [...putAway];
     setBusy(true);
-    try { for (const job of chosen) await onUpdateTracker(job.id, { archivedAt: null }, { quiet: true }); } finally { setBusy(false); }
-    onToast(`${plural(chosen.length, "job")} back in Jobs`, () => void (async () => { for (const job of chosen) await onUpdateTracker(job.id, { archivedAt: job.tracker!.archivedAt }, { quiet: true }); })());
+    const undos: Array<(() => Promise<void>) | undefined> = [];
+    try { for (const job of chosen) undos.push(await onUpdateTracker(job.id, { archivedAt: null }, { quiet: true })); } finally { setBusy(false); }
+    onToast(`${plural(chosen.length, "job")} back in Jobs`, () => void (async () => { for (const undo of undos) await undo?.(); })());
     exitSelect();
   }
 

@@ -1774,6 +1774,8 @@ export interface SenseiApi {
     resumeChanges(jobId: string): Promise<import("./resume-changes").ResumeChanges | null>;
     letterChanges(jobId: string): Promise<import("./resume-changes").ResumeChanges | null>;
     updateTracker(jobId: string, update: JobTrackerUpdate): Promise<JobTracker>;
+    /** Undo: the record from before a change (null: none), only while the job still holds that change; undefined when it doesn't. */
+    restoreTracker(jobId: string, before: JobTracker | null, changedAt: string | null): Promise<JobTracker | null | undefined>;
     /** The user's corrections to the job's details (#114). */
     getOverrides(jobId: string): Promise<JobOverrides>;
     /** The posting as the app reads it (`.sensei/posting.json`, rebuilt when stale); null when the job has none (#501). */

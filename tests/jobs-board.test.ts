@@ -148,10 +148,11 @@ describe("The toast after a move (#586)", () => {
     expect(app).toContain("withoutMovesOf(current, jobId)");
     expect(app).toContain("showToast(`${movedLine({ ...job, tracker })}");
     expect(app).toMatch(/if \(!undoApplies\(now, options\.undoOf\)\) return;/);
-    expect(app).toContain("{ quiet: true, undoOf: tracker.status }");
+    expect(app).toContain("{ quiet: true, undoOf: update.status && tracker.status }");
+    expect(app).toContain("window.sensei.jobs.restoreTracker(jobId, job.tracker, tracker.updatedAt)");
     expect(home).toContain("onToast(bulkMovedLine(chosen, status)");
     expect(home).toContain("for (const undo of undos) await undo?.()");
-    expect(home).toContain('{ undo: true, status: "applied" }, { quiet: true, undoOf: "rejected" }');
+    expect(home).not.toContain("() => void onUpdateTracker(");
   });
 });
 

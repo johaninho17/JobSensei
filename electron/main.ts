@@ -23,7 +23,7 @@ import { currentEdition, prepareEditionFolder } from "./edition";
 import type { FeatureContext } from "./feature-context";
 import { activeCandidatePath, ensureRecruiterRoot, readRoster } from "./candidates";
 import { watch, type FSWatcher } from "node:fs";
-import { updateJobTracker } from "./tracker";
+import { restoreJobTracker, updateJobTracker } from "./tracker";
 import { archiveQuiet, noteJobChange, readAutoArchiveDays, saveAutoArchiveDays, undoArchive } from "./auto-archive";
 import { forgetApplication, listDeletedApplications, listJobs } from "./application-history";
 import { draftRunning, latestRun, stopRunningDraft } from "./run-status";
@@ -582,6 +582,14 @@ ipcMain.handle("runs:latest", async () => runWatcher.current());
 const agyHomes = createAgyHomeCache((workspace) => prepareAgyHome(app.getPath("userData"), workspace, [], { appRoot: terminalAppRoot(), runtimePath: process.execPath }, agyHomeName));
 /** Saves under way that quitting waits for: a box left by closing the window saves at that moment (#687). */
 const savesUnderWay = new Set<Promise<unknown>>();
+ipcMain.handle("jobs:restore-tracker", async (_event, jobId: unknown, before: unknown, changedAt: unknown) => {
+  const workspace = requireWorkspace();
+  const saving = restoreJobTracker(workspace, String(jobId), before, changedAt);
+  savesUnderWay.add(saving);
+  const tracker = await saving.finally(() => savesUnderWay.delete(saving));
+  if (tracker !== undefined) invalidateSearchIndex(workspace);
+  return tracker;
+});
 ipcMain.handle("jobs:update-tracker", async (_event, jobId: unknown, update: unknown) => {
   const workspace = requireWorkspace();
   const saving = updateJobTracker(workspace, String(jobId), update);

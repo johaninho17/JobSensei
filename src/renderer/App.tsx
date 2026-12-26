@@ -857,18 +857,25 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       const tracker = await window.sensei.jobs.updateTracker(jobId, seeded);
       setJobs((current) => current.map((job) => job.id === jobId ? { ...job, tracker } : job));
       if (now && tracker.status !== effectiveStatus(now)) setToasts((current) => withoutMovesOf(current, jobId));
-      if (!job || !update.status) return;
+      if (!job || (!update.status && update.archivedAt === undefined)) return;
       // An application already sent needs no draft: the job leaves the line, and Undo puts it back (#678).
       const line = queueRef.current;
-      const waiting = effectiveStatus(job) === "saved" && update.status !== "saved" ? queueItemFor(line, jobId) : null;
+      const waiting = update.status && effectiveStatus(job) === "saved" && update.status !== "saved" ? queueItemFor(line, jobId) : null;
       const left = waiting && waiting.status !== "running" ? waiting : null;
       if (left) await saveQueue(withoutJob(line, jobId));
       const undo = async () => {
         if (left && undoApplies(jobsRef.current.find((candidate) => candidate.id === jobId), tracker.status)) await saveQueue(withJobBack(queueRef.current, left, line));
+        // Exactly what the job had before, unless it changed since: then only this change is taken back.
+        const restored = await window.sensei.jobs.restoreTracker(jobId, job.tracker, tracker.updatedAt);
+        if (restored !== undefined) {
+          setJobs((current) => current.map((candidate) => candidate.id === jobId ? { ...candidate, tracker: restored } : candidate));
+          setToasts((current) => withoutMovesOf(current, jobId));
+          return;
+        }
         const current = jobsRef.current.find((candidate) => candidate.id === jobId)?.tracker ?? tracker;
-        await updateTracker(jobId, undoMove(job, tracker, current), { quiet: true, undoOf: tracker.status });
+        await updateTracker(jobId, update.status ? undoMove(job, tracker, current) : { archivedAt: job.tracker?.archivedAt ?? null }, { quiet: true, undoOf: update.status && tracker.status });
       };
-      if (!options.quiet && update.status !== effectiveStatus(job)) {
+      if (!options.quiet && update.status && update.status !== effectiveStatus(job)) {
         showToast(`${movedLine({ ...job, tracker })}${left ? ". It no longer waits for Agy." : ""}`, () => void undo(), undefined, jobId);
       }
       return undo;
