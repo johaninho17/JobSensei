@@ -11,11 +11,9 @@ import { Loading, Problem } from "./States";
 import { theirWords } from "../shared/whose";
 
 /** Plain titles for the checker's codes (U137): one group per kind, so nobody reads codes or the same line twice. */
-const MATCHED_SKILLS = "Skills Agy matched in other words";
 const ISSUE_KINDS: Array<[RegExp, string]> = [
-  [/GROUNDING|BEYOND_EVIDENCE|PAST_FRAMING/, "Lines your evidence doesn't clearly back"],
+  [/GROUNDING/, "Lines your evidence doesn't clearly back"],
   [/PLAN_MISMATCH|DENSITY/, "Resume length differs from your base resume"],
-  [/RESUME_TAILORING/, "Little changed from your base resume"],
   [/SINGLE_INSTANCE/, "Lines about one time"],
   [/CONFIDENTIAL_NAME/, "Private client or partner names"],
   [/RESUME_CONTENT_INVALID/, "Resume doesn't match your base resume"],
@@ -32,7 +30,6 @@ const ISSUE_KINDS: Array<[RegExp, string]> = [
   [/RUN_|SNAPSHOT_|INPUT_|JOB_ID_|EVIDENCE_MAP_MISMATCH|CANONICAL_BASELINE_(?!MISSING)/, "This draft's records are out of step. Draft it again"],
   // The evidence map is missing: the drafts stay reviewable, their lines just weren't machine-checked.
   [/EVIDENCE_MAP_INCOMPLETE/, "Lines weren't checked against your evidence"],
-  [/KEYWORD_REWORDED/, MATCHED_SKILLS],
   [/KEYWORDS_MISSING|SKILL_MISSING/, "Keywords the resume leaves out"],
   [/STALE|MISSING/, "Missing or out-of-date document"],
 ];
@@ -60,16 +57,12 @@ export function staleCopy(changed: string[]): string {
   return `${list} changed after this draft was written. Draft it again to use ${names.length === 1 ? "it" : "them"}.`;
 }
 
-const matchedSkills = (issues: ApplicationValidationReport["issues"]) => issues.filter((issue) => issueKind(issue.code) === MATCHED_SKILLS);
-
-/** A passed check's line. A skill that rests on Agy's reading alone is named first, so nobody sends it unseen (#574). */
+/** A passed check's line. */
 export function validatedCopy(issues: ApplicationValidationReport["issues"], sent = false): string {
   // Once applied there is nothing left to do before sending (U208): the findings stay, as notes.
   if (sent) return issues.length ? `Checked. ${plural(issues.filter((issue) => issue.severity !== "error").length || issues.length, "note")} from the last check.` : "Checked.";
-  const count = matchedSkills(issues).length;
   // The same count as the header and the findings below (#581).
-  if (issues.length > count) return `Checked, with ${checkCountLabel(0, issues.length)} before you send it${count ? `, first the ${plural(count, "skill")} Agy matched in other words` : ""}.`;
-  return count ? `Checked. Before you send it, look at the ${plural(count, "skill")} Agy matched in other words, below.` : "Checked. The check found nothing to look at.";
+  return issues.length ? `Checked, with ${checkCountLabel(0, issues.length)} before you send it.` : "Checked. The check found nothing to look at.";
 }
 
 /** What became of the posting's keywords: ones not counted, and skills taken off the resume (#574). */
@@ -90,13 +83,12 @@ export function CheckIssues({ issues, sent = false }: { issues: ApplicationValid
 
 function CheckGroups({ issues }: { issues: ApplicationValidationReport["issues"] }) {
   const groups = new Map<string, ApplicationValidationReport["issues"]>();
-  // Matched skills come first and open: the user decides on each one (#574).
-  for (const issue of [...matchedSkills(issues), ...issues.filter((item) => !matchedSkills(issues).includes(item))]) groups.set(issueKind(issue.code), [...(groups.get(issueKind(issue.code)) ?? []), issue]);
+  for (const issue of issues) groups.set(issueKind(issue.code), [...(groups.get(issueKind(issue.code)) ?? []), issue]);
   return <>
     {[...groups.entries()].map(([title, items]) => {
       const error = items.some((item) => item.severity === "error");
       const where = [...new Set(items.map((item) => issueWhere(item.artifact)).filter(Boolean))].join(" · ");
-      return <details key={title} className={`check-group ${error ? "is-error" : "is-warning"}${title === MATCHED_SKILLS ? " is-matched" : ""}`} open={title === MATCHED_SKILLS}>
+      return <details key={title} className={`check-group ${error ? "is-error" : "is-warning"}`}>
         <summary title={[...new Set(items.map((item) => item.code))].join(", ")}><span className="check-dot" aria-hidden="true" /><span className="check-title">{title}</span>{where && <span className="check-where">{where}</span>}<span className="check-count tabular">{items.length}</span></summary>
         <ul>{[...reasons(items).entries()].map(([message, lines]) => <li key={message}>
           <span className="check-reason">{message}</span>

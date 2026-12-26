@@ -1,6 +1,7 @@
 import { readFile, readdir, stat } from "node:fs/promises";
 import { missingKeywords, rewordedMatches } from "./keyword-check";
 import { singleInstanceBullets } from "./single-instance";
+import { LINES_DROPPED, shownToPerson } from "../src/shared/check-wording";
 import { STORY_LED_STYLES } from "../src/shared/letter-styles";
 import { FILE_PREFIX } from "../src/shared/file-prefix";
 import { postingRecordFor } from "./posting-record";
@@ -25,7 +26,6 @@ import {
   type ValidationIssue,
   FRAMING_CHOICES_FILE,
   framingChoicesSchema,
-  type FramingLine,
 } from "../src/shared/schemas";
 import {
   MIN_COVER_LETTER_PARAGRAPHS,
@@ -51,7 +51,7 @@ import { evaluationView, fitSettingsOf, normalizeEvidenceClassifications, scoreE
 import { agyEvaluationSchema } from "../src/shared/evaluation";
 import { FRAMING_LABELS, FRAMING_MAX_LEVEL, type FramingStop } from "../src/shared/agy-behavior";
 import type { RatedLine } from "./stretch-score";
-import { baseBulletInPlace, type CanonicalDrift } from "./canonical-resume";
+import { type CanonicalDrift } from "./canonical-resume";
 import { fingerprint, partKey, protectedDrifts, readDocumentState, type DocumentState } from "./document-state";
 import { plainLine } from "../src/shared/job-lines";
 import { findingSentence, lineText, type NoteDocument } from "../src/shared/line-notes";
@@ -251,9 +251,8 @@ export async function validateJobApplication(workspacePath: string, jobId: strin
   const stretch = validateEvidenceMap(loaded, found, paperwork);
   const issues = found.filter((finding) => stillOpen(loaded, finding));
   const framingStop = loaded.snapshot?.settingsScore?.behavior.framing ?? "framed";
-  // Lines edited or reverted since drafting are no longer in the documents, so they aren't flagged.
+  // Lines edited since drafting are no longer in the documents, so they aren't flagged.
   const currentLines = (stretch?.lines ?? []).filter((line) => inDocument(line.artifact === "resume" ? loaded.resumeMarkdown : loaded.coverMarkdown, line.text));
-  const framingLines = loaded.snapshot ? flaggedFramingLines(loaded, currentLines, framingStop) : [];
   if (stretch && loaded.snapshot) issues.push(...framingIssues(currentLines.filter((line) => !loaded.keptLines.has(lineKey(line.text))), framingStop));
   const ats = await inspectExportedResumePdf(loaded, issues);
 
@@ -266,14 +265,14 @@ export async function validateJobApplication(workspacePath: string, jobId: strin
     manifestHash: loaded.manifestHash,
     ats,
     stretch,
-    framingLines,
     putBack: loaded.evidence?.putBack ?? [],
     keywordNotes: loaded.evidence?.keywordNotes ?? [],
     keywordClasses: keywordClasses(loaded),
     coverLetterSkipped: loaded.snapshot?.coverLetterPlan?.write === false ? loaded.snapshot.coverLetterPlan.reason : null,
     settingsScore: loaded.snapshot?.settingsScore ?? null,
-    issues,
-    paperwork,
+    issues: issues.filter(shownToPerson),
+    // Agy still reads the rest, and the file keeps it (#515).
+    paperwork: [...issues.filter((finding) => !shownToPerson(finding)), ...paperwork],
   });
 
   if (persistRunState && loaded.run) {
@@ -655,8 +654,7 @@ function validateVisibleArtifacts(loaded: LoadedApplication, issues: ValidationI
         "warning",
       ));
     }
-    // Only Agy says these words mean the skill, so the user sees each row and decides (#574). One message for all of
-    // them: Checks and the evaluation say it once, then one line per skill.
+    // Only Agy says these words mean the skill, so it is told to look again (#574).
     for (const { term, claim, scope } of loaded.snapshot ? rewordedMatches(loaded.evidence?.keywords ?? [], loaded.snapshot, loaded.resumeMarkdown) : []) {
       issues.push(issue(
         "RESUME_KEYWORD_REWORDED",
@@ -692,7 +690,7 @@ function validateVisibleArtifacts(loaded: LoadedApplication, issues: ValidationI
       issues.push(issue(
         "RESUME_BULLET_PLAN_MISMATCH",
         loaded.resumeName,
-        "bulletCount",
+        stats.bulletCount < baseTotal ? LINES_DROPPED : "bulletCount",
         stats.bulletCount < baseTotal
           ? `The resume has ${stats.bulletCount} experience bullets; the base resume has ${baseTotal}, so lines were dropped.`
           : `The resume has ${stats.bulletCount} experience bullets; this run planned at most ${plannedMax}.`,
@@ -707,7 +705,7 @@ function validateVisibleArtifacts(loaded: LoadedApplication, issues: ValidationI
       issues.push(issue(
         "RESUME_EMPLOYER_PLAN_MISMATCH",
         loaded.resumeName,
-        "currentEmployerBulletCount",
+        stats.currentEmployerBulletCount < currentBase ? LINES_DROPPED : "currentEmployerBulletCount",
         `The resume has ${stats.currentEmployerBulletCount} current-employer bullets; the base resume has ${currentBase} and this run allows up to ${currentEmployerTarget.maxBullets}.`,
         "In the next explicit run, keep the current role's bullets from the base resume, replacing weaker ones with stronger supported bullets.",
         "warning",
@@ -892,28 +890,9 @@ function validateVisibleArtifacts(loaded: LoadedApplication, issues: ValidationI
 /** Validates the claim map; returns the stretch score for the drafts it covers (null when it can't be read). */
 /**
  * Lines that reach further than the candidate's framing setting allows (#36). Below the default, a line framed
- * stronger than the setting is a warning; at "beyond", unsupported lines are allowed but listed so each can be kept
- * or reverted. The grounding check's own warnings still apply at every setting.
+ * stronger than the setting is a warning for Agy; at "beyond", unsupported lines are allowed but listed. The grounding check's own warnings still apply at every setting.
  */
 const inDocument = (markdown: string | null, text: string) => Boolean(markdown) && lineKey(markdown!).includes(lineKey(text));
-
-/** The lines the framing setting flags: past the setting, or (at "beyond") past the evidence. */
-export function linesPastFraming(lines: RatedLine[], stop: FramingStop): RatedLine[] {
-  return stop === "beyond" ? lines.filter((line) => line.level === 3) : lines.filter((line) => line.level > FRAMING_MAX_LEVEL[stop]);
-}
-
-/** Flagged lines with what Revert would put back and whether the user kept them; kept lines raise no warning (#97). */
-function flaggedFramingLines(loaded: LoadedApplication, lines: RatedLine[], stop: FramingStop): FramingLine[] {
-  const baseline = loaded.snapshot?.canonicalResume ?? null;
-  return linesPastFraming(lines, stop).map((line) => ({
-    text: line.text,
-    artifact: line.artifact,
-    level: line.level,
-    reason: line.reason,
-    revertTo: line.artifact === "resume" && baseline && loaded.resumeMarkdown ? baseBulletInPlace(loaded.resumeMarkdown, baseline, line.text, lineKey) : null,
-    kept: loaded.keptLines.has(lineKey(line.text)),
-  }));
-}
 
 export function framingIssues(lines: RatedLine[], stop: FramingStop): ValidationIssue[] {
   const max = FRAMING_MAX_LEVEL[stop];
@@ -1145,7 +1124,7 @@ function collectClaimIssues(paperwork: ValidationIssue[], issues: ValidationIssu
   const claimFailures: ClaimFailure[] = [];
   collectError(paperwork, code, ".sensei/application_evidence.json", () => run(claimFailures), "warning");
   for (const failure of claimFailures.filter(({ explanation }) => explanation.claimType === "denylist")) {
-    issues.push(issue(code, ".sensei/application_evidence.json", null, failure.message, "Take out what the person asked to keep out of applications.", "warning"));
+    issues.push(issue(code, ".sensei/application_evidence.json", "denylist", failure.message, "Take out what the person asked to keep out of applications.", "warning"));
   }
   claimIssues(paperwork, code, claimFailures.filter((failure) => failure.explanation.claimType !== "denylist" && !untrue.has(lineKey(failure.explanation.sentence ?? ""))));
 }
@@ -1153,11 +1132,14 @@ function collectClaimIssues(paperwork: ValidationIssue[], issues: ValidationIssu
 /** Names every failing line with the rows it cited. A stale manifest is MANIFEST_STALE's job, so it is not repeated here. */
 function claimIssues(issues: ValidationIssue[], code: string, claimFailures: ClaimFailure[]): ClaimFailure[] {
   const hint = "Cite the evidence row that names or spells out the claim's terms, or reword the line to what the row says.";
-  for (const failure of claimFailures.slice(0, MAX_CLAIM_ISSUES)) {
-    issues.push(issue(code, ".sensei/application_evidence.json", null, failure.message, hint, "warning", failure.explanation));
-  }
-  if (claimFailures.length > MAX_CLAIM_ISSUES) {
-    issues.push(issue(code, ".sensei/application_evidence.json", null, `${claimFailures.length - MAX_CLAIM_ISSUES} more lines have the same kind of grounding problem.`, hint, "warning"));
+  const found = claimFailures.map((failure) => issue(code, ".sensei/application_evidence.json", failure.kind ?? null, failure.message, hint, "warning", failure.explanation));
+  // The limit keeps Agy's list short; it never drops a warning the person should see.
+  const shown = found.filter(shownToPerson);
+  const rest = found.filter((finding) => !shownToPerson(finding));
+  const listed = rest.slice(0, Math.max(0, MAX_CLAIM_ISSUES - shown.length));
+  issues.push(...shown, ...listed);
+  if (rest.length > listed.length) {
+    issues.push(issue(code, ".sensei/application_evidence.json", null, `${rest.length - listed.length} more lines have the same kind of grounding problem.`, hint, "warning"));
   }
   return claimFailures;
 }

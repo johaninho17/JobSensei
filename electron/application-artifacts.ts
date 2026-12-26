@@ -71,9 +71,12 @@ export interface MachineAuditValidationOptions {
   baseLetter?: string[];
 }
 
+export type TruthKind = "tool" | "number" | "title" | "lead" | "wording";
 export interface ClaimFailure {
   message: string;
   explanation: NonNullable<ValidationIssueExplanation>;
+  /** What a truth warning is about; `shownToPerson` (src/shared/check-wording.ts) decides by it who sees the warning. */
+  kind?: TruthKind;
 }
 
 type ClaimLine = { publicText: string; claimType: string; evidenceIds: string[] };

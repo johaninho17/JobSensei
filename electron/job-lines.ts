@@ -125,7 +125,7 @@ export async function jobLinesFor(workspacePath: string, jobId: string, /** Requ
       taken.add(lineKey(before));
       return before;
     };
-    const notes = documentNotes(report.issues, report.framingLines, document);
+    const notes = documentNotes(report.issues, document);
     const placed = new Set<(typeof notes)[number]>();
     const lines = new Map(read.places.map((place): [number, { place: Place; line: JobLine }] => {
       const text = plainLine(place.raw);
@@ -328,7 +328,7 @@ export async function chooseLine(workspacePath: string, jobId: string, input: Li
       const report = await validateJobApplication(workspacePath, jobId, false);
       const text = plainLine(place.raw);
       // A letter's paragraph is kept with the sentences the check named in it.
-      const named = [...documentNotes(report.issues, report.framingLines, input.document).map((note) => note.sentence), ...report.framingLines.map((line) => line.text)]
+      const named = documentNotes(report.issues, input.document).map((note) => note.sentence)
         .filter((sentence): sentence is string => Boolean(sentence) && lineText(text).includes(lineText(plainLine(sentence!))));
       const path = join(loaded.statePath, FRAMING_CHOICES_FILE);
       const choices = framingChoicesSchema.parse(await readJson<unknown>(path) ?? {});

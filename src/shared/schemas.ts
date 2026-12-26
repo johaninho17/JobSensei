@@ -401,18 +401,6 @@ export const stretchScoreSchema = z.object({
 });
 export type StretchScore = z.infer<typeof stretchScoreSchema>;
 
-/** A line that reaches further than the framing setting, with what Revert would put back (#97). */
-export const framingLineSchema = z.object({
-  text: z.string(),
-  artifact: z.enum(["resume", "cover-letter"]),
-  level: z.number().int().min(0).max(3),
-  reason: z.string(),
-  /** The base resume's bullet in the same place; null when there is none (a new bullet, a letter line). */
-  revertTo: z.string().nullable(),
-  /** The user chose Keep, so the line raises no warning. */
-  kept: z.boolean(),
-});
-export type FramingLine = z.infer<typeof framingLineSchema>;
 
 /** Lines the user chose to keep, per job (`jobs/<id>/.sensei/framing-choices.json`). A changed line is checked again. */
 export const FRAMING_CHOICES_FILE = "framing-choices.json";
@@ -1304,13 +1292,12 @@ export const applicationValidationReportSchema = z.object({
     evidenceIds: z.array(z.string()),
   })).default([]),
   stretch: stretchScoreSchema.nullable().default(null),
-  framingLines: z.array(framingLineSchema).default([]),
   /** What the finalizer put back on the resume (#574); for information, nothing to fix. */
   putBack: z.array(z.string()).default([]),
   /** Keywords it didn't count and skills it took off (#574); shown on Checks and in the evaluation. */
   keywordNotes: z.array(z.string()).default([]),
   issues: z.array(validationIssueSchema),
-  /** How well Agy cited its lines (#515): for Agy during the run and for diagnosis, never shown to the user. */
+  /** What `shownToPerson` keeps from the person, and how well Agy cited its lines (#515): for Agy during the run and for diagnosis. */
   paperwork: z.array(validationIssueSchema).default([]),
 });
 export type ApplicationValidationReport = z.infer<typeof applicationValidationReportSchema>;
