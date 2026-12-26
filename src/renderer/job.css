@@ -10,7 +10,7 @@
 .job-status-list { position: absolute; z-index: 20; top: calc(100% + 4px); right: 0; }
 .job-step:focus, .job-document:focus { outline: none; }
 .job-step:empty { display: none; }
-.job-document { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); scroll-margin-top: var(--space-5); }
+.job-document { display: grid; margin-top: var(--space-2); grid-template-columns: minmax(0, 1fr); gap: var(--space-3); scroll-margin-top: var(--space-5); }
 .job-document .subtabs-panel { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: var(--space-3); }
 .job-document .subtabs-panel > :not(button, p) { width: 100%; }
 .job-document p.muted { margin: 0; }
@@ -20,6 +20,8 @@
 .job-sheet h1 { margin: 0 0 2px; font: 600 var(--fs-22)/1.3 var(--font-ui); }
 .job-sheet h2 { margin: var(--space-5) 0 var(--space-2); padding-bottom: var(--space-1); border-bottom: 1px solid var(--line); font: 600 var(--fs-15)/1.4 var(--font-ui); }
 .job-sheet h3, .job-sheet h4 { margin: var(--space-4) 0 var(--space-1); font: 600 var(--fs-15)/1.4 var(--font-ui); }
+/* A web address in a resume is part of its text; it looks like one, not like a control. */
+.job-sheet a { color: inherit; }
 .job-sheet p { margin: 0 0 var(--space-1); }
 .job-sheet-text { padding-left: 3px; overflow-wrap: anywhere; }
 .job-sheet.is-letter .line-card { margin-block: var(--space-2); }
@@ -49,7 +51,8 @@
 .job-details > section { display: grid; align-content: start; gap: var(--space-4); }
 .job-details h2 { margin: 0; font-size: var(--fs-15); }
 
-/* The box for one line in the Agy panel. */
+/* The box for one line in the Agy panel. The chat stays mounted behind it, so what was typed there is kept. */
+.terminal-panel.is-line [hidden] { display: none; }
 .agy-line { display: grid; align-content: start; gap: var(--space-3); min-height: 0; padding: var(--space-4) var(--space-5); overflow: auto; }
 .agy-line p, .agy-line h3 { margin: 0; }
 .agy-line-quote { padding-bottom: var(--space-3); border-bottom: 1px solid var(--line); color: var(--muted); }

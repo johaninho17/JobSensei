@@ -163,6 +163,13 @@ describe("choices on a line", () => {
     expect(notOpened((await jobLinesFor(root, JOB)).resume)).toBe(changed.length);
   });
 
+  it("does not ask for a look at words the person wrote", async () => {
+    const line = linesOf((await jobLinesFor(root, JOB)).resume).find((candidate) => candidate.kind !== "same")!;
+    const before = notOpened((await jobLinesFor(root, JOB)).resume);
+    await chooseLine(root, JOB, { document: "resume", id: line.id, line: line.text, choice: "reword", text: "Built and ran integrations with carriers." });
+    expect(notOpened((await jobLinesFor(root, JOB)).resume)).toBe(before - 1);
+  });
+
   it("keeps bold, slanted and linked words where they still are", () => {
     expect(withMarks("**Tools:** Go, [Docs](https://example.test/a)", "Tools: Go, SQL, Docs")).toBe("**Tools:** Go, SQL, [Docs](https://example.test/a)");
     expect(withMarks("Ran *one* thing", "Ran two things")).toBe("Ran two things");

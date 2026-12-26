@@ -14,7 +14,7 @@ import { loadApplication, validateJobApplication, type LoadedApplication } from 
 import { readBaseCoverLetter } from "./base-cover-letter";
 import { isBaseResumeRow } from "./candidate-evidence";
 import { resumeBulletSections } from "./canonical-resume";
-import { changeDocumentState, changeStateLocked, fingerprint, noteOwnSaveLocked, partKey, protectedDrifts } from "./document-state";
+import { changeDocumentState, changeStateLocked, fingerprint, noteOwnSaveLocked, partKey, protectedDrifts, type DocumentState } from "./document-state";
 import { evaluationView, fitSettingsOf } from "./fit-scoring";
 import { missingKeywords, namesTerm } from "./keyword-check";
 import { readJson, writeJsonAtomic, writeTextAtomic } from "./persistence";
@@ -208,10 +208,13 @@ function noteworthy(issues: Awaited<ReturnType<typeof validateJobApplication>>["
 export async function linesOpened(workspacePath: string, jobId: string, texts: string[]): Promise<void> {
   const { run } = await loadApplication(workspacePath, jobId);
   await changeDocumentState(workspacePath, jobId, (state) => {
-    const runId = run?.runId ?? null;
-    if (state.opened.runId !== runId) state.opened = { runId, lines: [] };
-    state.opened.lines = [...new Set([...state.opened.lines, ...texts.map(lineKey)])];
+    openedIn(state, run?.runId ?? null, texts);
   });
+}
+
+function openedIn(state: DocumentState, runId: string | null, texts: string[]): void {
+  if (state.opened.runId !== runId) state.opened = { runId, lines: [] };
+  state.opened.lines = [...new Set([...state.opened.lines, ...texts.map(lineKey)])];
 }
 
 const GONE = "That line isn't in the document any more. The page shows it as it is now.";
@@ -249,8 +252,10 @@ export async function chooseLine(workspacePath: string, jobId: string, input: Li
     if (!read) throw new Error("The document could not be found.");
     const place = findPlace(read, input.line, input.id);
     const ask = loaded.documentState.agy.find((candidate) => candidate.state === "changed" && candidate.document === input.document && lineKey(candidate.line) === lineKey(input.line));
-    const settle = () => changeStateLocked(workspacePath, jobId, (state) => {
+    const settle = (written: string | null = null) => changeStateLocked(workspacePath, jobId, (state) => {
       if (ask) state.agy = state.agy.filter((candidate) => candidate.id !== ask.id);
+      // Words the person chose themselves need no second look.
+      if (written !== null) openedIn(state, loaded.run?.runId ?? null, [plainLine(written)]);
     });
     if (input.choice === "keep") {
       const report = await validateJobApplication(workspacePath, jobId, false);
@@ -267,7 +272,7 @@ export async function chooseLine(workspacePath: string, jobId: string, input: Li
     }
     const raw = nextLine(input, place, read, ask?.before ?? null);
     await writeLineLocked(workspacePath, jobId, loaded, input.document, read, place, raw);
-    await settle();
+    await settle(raw);
   });
 }
 

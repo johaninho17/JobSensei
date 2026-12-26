@@ -28,7 +28,10 @@ export function AgyLineBox({ about, onShow }: { about: LineRef; /** Brings the j
   useEffect(() => {
     if (ask && running) { asked.current = ask.id; return; }
     const changed = lines?.asks.find((candidate) => candidate.id === asked.current && candidate.state === "changed");
-    if (changed && changed.line !== about.line) askAbout({ ...about, line: changed.line });
+    if (!changed) return;
+    // Once only: after that the person may choose another line, or put this one back.
+    asked.current = null;
+    if (changed.line !== about.line) askAbout({ ...about, line: changed.line });
   }, [lines, ask?.id, running]);
 
   async function send(text = words) {
