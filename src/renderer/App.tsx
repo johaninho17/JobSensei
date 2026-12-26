@@ -672,11 +672,12 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       if (FEATURES.overview && summary.status === "ready" && summary.jobCount === 0) setDeletedJobs(await window.sensei.jobs.listDeleted().catch(() => []));
       setWorkspace(summary);
       if (summary.status === "ready") {
-        const [nextTree, nextBase, nextJobs, nextJobTree, nextSettings, nextProfile] = await Promise.all([window.sensei.files.listTree(), window.sensei.files.getBaseResume(), window.sensei.jobs.list(), window.sensei.jobs.listTree(), window.sensei.settings.get(), window.sensei.profile.get()]);
+        // The jobs show as soon as they are read, not after the file trees and settings (#729).
+        const jobsRead = window.sensei.jobs.list().then(setJobs);
+        const [nextTree, nextBase, , nextJobTree, nextSettings, nextProfile] = await Promise.all([window.sensei.files.listTree(), window.sensei.files.getBaseResume(), jobsRead, window.sensei.jobs.listTree(), window.sensei.settings.get(), window.sensei.profile.get()]);
         setTree(nextTree);
         setBaseResume(nextBase);
         setResumeSettings(nextSettings);
-        setJobs(nextJobs);
         setDeletedJobs(FEATURES.overview ? await window.sensei.jobs.listDeleted().catch(() => []) : []);
         setJobTree(nextJobTree);
         setCandidateProfile(nextProfile);

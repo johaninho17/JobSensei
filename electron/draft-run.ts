@@ -10,7 +10,7 @@ import { agyCompactEnv, prepareAgyHome, writeSenseiLauncher } from "./agy-home";
 import { syncWorkspaceAgentFiles } from "./workspace-init";
 
 /** Workspace `.sensei` folders a draft never reads: caches, backups, and other features' state. */
-const SKIPPED_STATE = new Set(["npm-cache", "backups", "content-backups", "redraft-backups", "regeneration-backups", "staged-jds", "job-search", "debrief-reviews"]);
+const SKIPPED_STATE = new Set(["npm-cache", "backups", "content-backups", "redraft-backups", "regeneration-backups", "staged-jds", "job-search", "debrief-reviews", "job-list-cache.json"]);
 /** What a job keeps in the copy: its posting and identity, so it drafts as a fresh, open job. */
 const KEPT_JOB_STATE = new Set(["job.json", "job_record.json", "posting.json", "job-overrides.json", "application_form.md"]);
 

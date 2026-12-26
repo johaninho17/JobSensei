@@ -1,5 +1,6 @@
 // What a job is, for the Overview's Role section: read from the saved posting and, when interview prep exists,
 // the company research. Pure, so it is tested without files; job-folders.ts calls it when it reads a job.
+import type { PostingRecord } from "../src/shared/posting";
 import { postingRecordFor } from "./posting-record";
 
 export interface RoleFacts {
@@ -60,9 +61,9 @@ const short = (line: string) => line.length > MAX_LINE ? `${line.slice(0, MAX_LI
 const bullets = (text: string) => text.split("\n").filter((line) => /^\s*(?:[-*•]|\d+[.)])\s+/.test(line)).map(clean).filter(Boolean);
 const firstSentence = (text: string) => short((/^(.+?[.!?])(?:\s|$)/.exec(text)?.[1] ?? text).trim());
 
-/** The Role section: the posting record (one reading of the posting) plus interview research when it exists. */
-export function roleFacts(posting: string, research = ""): RoleFacts {
-  const record = postingRecordFor(posting);
+/** The Role section: the posting record (one reading of the posting) plus interview research when it exists. Pass the saved record when there is one: reading the text again costs time (#729). */
+export function roleFacts(posting: string | PostingRecord, research = ""): RoleFacts {
+  const record = typeof posting === "string" ? postingRecordFor(posting) : posting;
   const decoded = bullets(section(research, /role decoded/i));
   const payResearch = bullets(section(research, /^##\s*pay/i)).concat(section(research, /^##\s*pay/i).split("\n").map(clean)).find((line) => /\$\s?\d/.test(line)) ?? null;
   const companyResearch = section(research, /what they sell/i).split("\n").map(clean).find((line) => line.length > 30) ?? null;

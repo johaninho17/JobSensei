@@ -1,5 +1,6 @@
 import { jobCompany } from "../src/shared/job-company";
 import { EARLIER_POSTING_FILE } from "./job-identity";
+import { createHash } from "node:crypto";
 import { readFile, readdir, stat } from "node:fs/promises";
 import { jobSettingsScore, settingsScoreSchema } from "../src/shared/agy-behavior";
 import { focusLocation, normalCompany, normalLocation, normalTitle, workSetupInLocation } from "../src/shared/posting-fields";
@@ -13,10 +14,13 @@ import { assertInsideWorkspace } from "./workspace";
 import { fitSettingsOf, normalizeEvidenceClassifications, parseFitRequirements, plainRequirement, parseMustHaves, scoreEvaluation } from "./fit-scoring";
 import { parseJobDescriptionMetadata } from "./job-description";
 import { readJobTracker } from "./tracker";
-import { readPostingRecord } from "./posting-record";
+import { POSTING_RECORD_FILE, readPostingRecord } from "./posting-record";
 import { readJobOverrides } from "./job-overrides";
 import { applyJobOverrides, JOB_OVERRIDES_FILE } from "../src/shared/job-overrides";
-import { buildJobRecord, saveJobRecord } from "./job-record";
+import { buildJobRecord, JOB_RECORD_FILE, saveJobRecord } from "./job-record";
+import { currentEdition } from "./edition";
+import { fileStamp, loadJobListCache, saveJobListCache, settled, type CachedJob, type FileStamp } from "./job-list-cache";
+import type { PostingRecord } from "../src/shared/posting";
 import { effectiveStatus } from "../src/shared/tracker";
 import { roleFacts } from "./role-facts";
 import { readTextFile } from "./persistence";
@@ -185,11 +189,8 @@ export async function readRating(jobPath: string, status: JsonRecord): Promise<n
   return null;
 }
 
-async function readRoleFacts(jobPath: string) {
-  const posting = await readFile(join(jobPath, "original_jd.md"), "utf8").catch(() => readFile(join(jobPath, "original_jd.txt"), "utf8")).catch(() => "");
-  if (!posting.trim()) return null;
-  // Saves .sensei/posting.json when it is missing or older than the posting or the parser (one-time for old jobs).
-  await readPostingRecord(jobPath);
+async function readRoleFacts(jobPath: string, posting: PostingRecord | null) {
+  if (!posting) return null;
   const research = await readFile(join(jobPath, "interviews", "company_research.md"), "utf8").catch(() => "");
   return roleFacts(posting, research);
 }
@@ -207,28 +208,95 @@ async function readCurrentInterviewLabel(jobPath: string): Promise<string | null
   return current ? stringValue(current.label, current.stage) : stringValue(interview.round, interview.stage);
 }
 
-// Per-job caches so a refresh rereads only the jobs that changed (159 jobs took ~250 ms per full scan).
-// Summaries are keyed by the mtimes of everything they read; .sensei writes never reach the
+// Per-job caches so a refresh rereads only the jobs that changed; the summaries are also saved between starts
+// (`job-list-cache.ts`). A summary is keyed by the stamps of every file it reads: .sensei writes never reach the
 // watcher, so they cannot rely on invalidation. Trees exclude .sensei, so the watcher clears them.
 const SUMMARY_INPUTS = [
-  "", ".sensei", "interviews", ".sensei/job.json", "job.json", ".sensei/status.json", "status.json", "evaluation.md",
+  "", "interviews", ".sensei/job.json", "job.json", ".sensei/status.json", "status.json", "evaluation.md",
   "original_jd.md", "original_jd.txt", ".sensei/application_run.json", ".sensei/evidence_snapshot.json", ".sensei/tracker.json",
   "interviews/interview.json", ".sensei/validation_report.json", "interviews/company_research.md", "pdfs", JOB_OVERRIDES_FILE, EARLIER_POSTING_FILE,
 ];
-const summaryCache = new Map<string, { key: string; summary: JobFolderSummary }>();
+/** Records the read itself writes when they are missing or old: part of the key, so a deleted one is written again. */
+const DERIVED_INPUTS = [POSTING_RECORD_FILE, JOB_RECORD_FILE];
+type JobStamps = { files: Array<{ path: string; stamp: FileStamp }>; sources: string; key: string };
+type SummaryCache = { jobs: Map<string, CachedJob>; reading: Map<string, { sources: string; job: Promise<JobFolderSummary> }>; saved: string };
+const summaryCaches = new Map<string, Promise<SummaryCache>>();
 const treeCache = new Map<string, { key: string; node: FileTreeNode | null }>();
 
-async function summaryKey(jobPath: string): Promise<string> {
-  const times = await Promise.all(SUMMARY_INPUTS.map((input) => stat(join(jobPath, input)).then((info) => info.mtimeMs, () => 0)));
-  return times.join(":");
+const cacheKeys = (jobs: Map<string, CachedJob>) => [...jobs].map(([id, job]) => `${id}:${job.key}`).sort().join("\n");
+
+/** This workspace's summaries, read from the saved cache once. */
+function summaryCacheFor(workspacePath: string): Promise<SummaryCache> {
+  const known = summaryCaches.get(workspacePath);
+  if (known) return known;
+  const loading = loadJobListCache(workspacePath).then((jobs) => ({ jobs, reading: new Map(), saved: cacheKeys(jobs) }));
+  summaryCaches.set(workspacePath, loading);
+  return loading;
 }
 
-/** Called by the workspace watcher with a workspace-relative path; clears that job's cached tree. */
+async function jobStamps(jobPath: string): Promise<JobStamps> {
+  const pdfs = (await readdir(join(jobPath, "pdfs")).catch(() => [] as string[])).filter((name) => /\.pdf$/i.test(name)).sort().map((name) => `pdfs/${name}`);
+  const inputs = [...SUMMARY_INPUTS, ...pdfs];
+  const [sources, derived] = await Promise.all([inputs, DERIVED_INPUTS].map((list) => Promise.all(list.map((input) => fileStamp(join(jobPath, input))))));
+  // The edition decides some of the health notes and what a PDF says about a job's status.
+  const text = [currentEdition(), ...inputs.map((input, index) => `${input}=${sources![index]!.text}`)].join("|");
+  return {
+    files: inputs.map((path, index) => ({ path, stamp: sources![index]! })),
+    sources: text,
+    key: createHash("sha256").update([text, ...derived!.map((stamp) => stamp.text)].join("|")).digest("hex"),
+  };
+}
+
+/** Every file that is there could be read. A summary read while one was locked is shown, but never kept. */
+async function allReadable(jobPath: string, stamps: JobStamps): Promise<boolean> {
+  const folders = new Set(["", "interviews", "pdfs"]);
+  const files = stamps.files.filter(({ path, stamp }) => stamp.changedNs && !folders.has(path) && !path.startsWith("pdfs/"));
+  return Promise.all([
+    ...files.map(({ path }) => readFile(join(jobPath, path))),
+    ...["interviews", "pdfs"].filter((path) => stamps.files.some((file) => file.path === path && file.stamp.changedNs)).map((path) => readdir(join(jobPath, path))),
+  ]).then(() => true, () => false);
+}
+
+/**
+ * One job's summary: the kept one while its files are unchanged, else read again. Calls that arrive while the same
+ * files are being read share that read; a call made after a change never gets the older one.
+ */
+async function cachedSummary(cache: SummaryCache, jobPath: string, id: string): Promise<JobFolderSummary> {
+  const before = await jobStamps(jobPath);
+  const kept = cache.jobs.get(id);
+  if (kept?.key === before.key) return kept.summary;
+  const isSettled = settled(before.files.map((file) => file.stamp), Date.now());
+  const running = cache.reading.get(id);
+  if (isSettled && running?.sources === before.sources) return running.job;
+  const job = (async () => {
+    const summary = await readJobSummary(jobPath, id);
+    const readable = isSettled && await allReadable(jobPath, before);
+    const after = await jobStamps(jobPath);
+    // Changed during the read, or too recently to be sure: this answer is shown once and the job is read again.
+    if (readable && after.sources === before.sources) cache.jobs.set(id, { key: after.key, summary });
+    else if (cache.jobs.get(id)?.key !== after.key) cache.jobs.delete(id);
+    return summary;
+  })();
+  const entry = { sources: before.sources, job };
+  cache.reading.set(id, entry);
+  try { return await job; }
+  finally { if (cache.reading.get(id) === entry) cache.reading.delete(id); }
+}
+
+/** Keeps the summaries for the next start when any changed. A cache that can't be written only costs that start time. */
+async function keepSummaries(workspacePath: string, cache: SummaryCache, ids: Set<string>): Promise<void> {
+  for (const id of cache.jobs.keys()) if (!ids.has(id)) cache.jobs.delete(id);
+  const keys = cacheKeys(cache.jobs);
+  if (!ids.size || keys === cache.saved) return;
+  cache.saved = keys;
+  await saveJobListCache(workspacePath, cache.jobs).catch(() => undefined);
+}
+
+/** Called by the workspace watcher with a workspace-relative path; clears that job's cached tree (its summary checks its files itself). */
 export function invalidateJobCache(workspacePath: string, changedPath: string): void {
   const match = /^jobs\/([^/]+)/.exec(changedPath.replaceAll("\\", "/"));
   if (!match) return;
   const path = join(workspacePath, "jobs", match[1]);
-  summaryCache.delete(path);
   treeCache.delete(path);
 }
 
@@ -248,16 +316,10 @@ async function searchPlaces(workspacePath: string): Promise<Map<string, string>>
 export async function listJobFolders(workspacePath: string): Promise<JobFolderSummary[]> {
   const root = assertInsideWorkspace(workspacePath, join(workspacePath, "jobs"));
   const entries = await readdir(root, { withFileTypes: true }).catch(() => []);
-  const summaries = await Promise.all(entries.filter((entry) => entry.isDirectory()).map(async (entry) => {
-    const path = join(root, entry.name);
-    const key = await summaryKey(path);
-    const cached = summaryCache.get(path);
-    if (cached?.key === key) return cached.summary;
-    const summary = await readJobSummary(path, entry.name);
-    // Reading a job may save its posting and job records in .sensei; key the cache after those writes.
-    summaryCache.set(path, { key: await summaryKey(path), summary });
-    return summary;
-  }));
+  const ids = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+  const cache = await summaryCacheFor(workspacePath);
+  const summaries = await Promise.all(ids.map((id) => cachedSummary(cache, join(root, id), id)));
+  await keepSummaries(workspacePath, cache, new Set(ids));
   // Many offices show as the user's area plus "Multiple locations" (#249); the posting keeps the full list.
   const [areas, found] = await Promise.all([userAreas(workspacePath), searchPlaces(workspacePath)]);
   return summaries.map((summary) => ({ ...summary, location: focusLocation(summary.location ?? normalLocation(found.get(summary.id)), areas) }))
@@ -290,6 +352,7 @@ async function readJobSummary(path: string, name: string): Promise<JobFolderSumm
   const createdAt = await creationDate(path, files, metadata.createdAt, info.birthtime.toISOString());
   const tracker = await readJobTracker(path);
   const interviewRoundCount = await countInterviewRounds(path);
+  // Saves .sensei/posting.json when it is missing or older than the posting or the parser (one-time for old jobs).
   const posting = await readPostingRecord(path);
   const pdfNames = await readdir(join(path, "pdfs")).then((names) => names.filter((file) => /\.pdf$/i.test(file)), () => [] as string[]);
   const pdfs = pdfNames.length;
@@ -328,7 +391,7 @@ async function readJobSummary(path: string, name: string): Promise<JobFolderSumm
     interviewRoundLabel,
     interviewRoundCount,
     role: await (async () => {
-      const role = await readRoleFacts(path);
+      const role = await readRoleFacts(path, posting);
       const noted = workSetupInLocation(stringValue(metadata.location, legacyStatus.location));
       return role && !role.workMode && noted ? { ...role, workMode: noted } : role;
     })(),
