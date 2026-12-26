@@ -16,10 +16,10 @@
 .job-document p.muted { margin: 0; }
 
 /* In one column the way to the list stands beside the tabs, so it costs no row of its own. */
-.job-page .two-texts.is-folded { display: block; }
-.job-page .is-folded > .two-texts-switch { float: left; margin-right: var(--space-4); }
-.job-page .is-folded > .two-texts-list { clear: left; padding-top: var(--space-3); }
-.job-page .is-folded .job-document { clear: left; padding-top: var(--space-2); }
+.job-page > .two-texts.is-folded { display: block; }
+.job-page > .is-folded > .two-texts-switch { float: left; margin-right: var(--space-4); }
+.job-page > .is-folded > .two-texts-list { clear: left; padding-top: var(--space-3); }
+.job-page > .is-folded .job-document { clear: left; padding-top: var(--space-2); }
 
 /* Agy open below in a narrow window: the header gives up its air, so the document is still in view. */
 .is-agy-drawer .viewer-panel:has(.job-page) { padding-top: var(--space-2); }
