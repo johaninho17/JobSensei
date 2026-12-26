@@ -15,6 +15,7 @@ import { profileBaseResume } from "./resume-footprint";
 import { readResumeAdditions, withTypedSections, type ResumeAdditions } from "./resume-additions";
 import { headingDates, jobBlocks, jobHeadingParts, type OtherPart } from "./resume-heading";
 import { displayText, mammothHtmlToMarkdown, resumeSections, type ResumeSection } from "./resume-sections";
+import { withBaseLanguages } from "./spoken-languages";
 import { assertInsideWorkspace } from "./workspace";
 
 export type CanonicalDriftCode =
@@ -315,10 +316,7 @@ export function composeCanonicalResume(
   if (draft.employers.length !== baseline.employers.length || draft.employers.some((employer) => !baselineNames.includes(normalized(employer.name)))) {
     throw new Error("The resume draft must provide bullets for exactly the employers in the canonical base resume.");
   }
-  const isLanguagesLine = (line: string) => /^languages\s*:/i.test(line.replace(/[*_`]/g, "").trim());
-  const canonicalLanguagesLine = baseline.originalSkillsLines.find(isLanguagesLine);
-  const tailoredSkillsLines = draft.skillsLines.filter((line) => !isLanguagesLine(line));
-  const composedSkillsLines = canonicalLanguagesLine ? [...tailoredSkillsLines, canonicalLanguagesLine] : tailoredSkillsLines;
+  const composedSkillsLines = withBaseLanguages(baseline, draft.skillsLines).lines.map((line) => line.text);
   const header = sanitizeHeaderLines(baseline.headerLines).join("\n");
   const summarySection = baseline.summaryHeadingLine
     ? [
