@@ -12,6 +12,8 @@ type Item = { text: string; x: number; y: number; width: number; size: number; b
 
 const BULLET = new RegExp(`${TYPED_BULLET_START.source}|^[*–-]\\s*`);
 const BOLD_FONT = /bold|black|heavy|semibold|demi/i;
+/** A line that opens with an email or web address is a contact line of its own, though it starts in lowercase (#715). */
+const CONTACT_START = /^(?:[\w.+-]+@[\w-]+\.\w|https?:\/\/|www\.|[\w-]+\.(?:com|io|dev|net|org|me)\/)/;
 
 /** Text items of each page with position, size, and whether the font is bold. */
 async function pdfItems(buffer: Buffer): Promise<Item[][]> {
@@ -153,7 +155,7 @@ export function pdfLinesToMarkdown(lines: PdfLine[]): string {
     // A wrapped paragraph or skills line: same indent and size, and the previous line runs on.
     const previous = paragraph ? out[paragraph.index] ?? "" : "";
     if (paragraph && out.length - 1 === paragraph.index && Math.abs(line.x - paragraph.x) < 1 && Math.abs(line.size - paragraph.size) < 0.5
-      && !allBold && !/^\*\*/.test(marked(line.segments)) && (/[,;&/–-]$/.test(previous) || /^[a-z]/.test(text)) && !/\t/.test(previous)) {
+      && !allBold && !/^\*\*/.test(marked(line.segments)) && !CONTACT_START.test(text) && (/[,;&/–-]$/.test(previous) || /^[a-z]/.test(text)) && !/\t/.test(previous)) {
       out[paragraph.index] = `${previous} ${marked(line.segments)}`;
       return;
     }

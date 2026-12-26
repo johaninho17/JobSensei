@@ -128,6 +128,17 @@ describe("PDF base resumes", { timeout: 30_000 }, () => {
     expect(note).not.toContain("Word");
   });
 
+  it("keeps two contact lines two lines, and one line as it is (#715)", async () => {
+    const rest = "\n\n**Skills**\nBudgeting, audit\n\n**Experience**\nController, Hollis Parts, 2011 - 2018\n\n**Education**\nBSc Accounting, Example College\n";
+    const header = async (file: string, contact: string) => {
+      await writeFile(join(folder, file), resumePdf(`Renata Sample\n${contact}${rest}`));
+      return (await loadCanonicalResumeBaseline(folder, file)).headerLines;
+    };
+    expect(await header("two.pdf", "(555) 010-2233\nrenata@example.com")).toEqual(["Renata Sample", "(555) 010-2233", "renata@example.com"]);
+    expect(await header("site.pdf", "renata@example.com\nlinkedin.com/in/renata-sample")).toEqual(["Renata Sample", "renata@example.com", "linkedin.com/in/renata-sample"]);
+    expect(await header("single.pdf", "(555) 010-2233 | renata@example.com")).toEqual(["Renata Sample", "(555) 010-2233 | renata@example.com"]);
+  });
+
   it("shows what was read from a PDF in the regular app's resume check", async () => {
     delete process.env.JOBSENSEI_EDITION;
     const markdown = await readFile(join(fixtures, "one-page-summary-sales.md"), "utf8");
