@@ -13,7 +13,7 @@ import { ashbyPay, leverPay } from "../electron/job-boards";
 import { MAX_WEB_SEARCHES, SEARCH_SCHEMA, buildSearchPrompt, findBoardByName, slugGuesses, parseSearchResult, readSearchSettings, runSearch, saveSearchSettings } from "../electron/job-search";
 import { cleanPosting } from "../electron/posting-clean";
 import { parsePay } from "../electron/posting-record";
-import { headlessAgy } from "../electron/question-agent";
+import { headlessAgy } from "../electron/headless-agy";
 
 describe("Agy's companies resolve to readable boards", () => {
   it("reads Ashby's app links like its jobs links", () => {
@@ -125,7 +125,7 @@ describe("headless Agy", () => {
     await chmod(fake, 0o755);
     let time = 0;
     // The clock jumps an hour on the first check: the computer slept through Agy's limit.
-    const runner = headlessAgy({ task: "search", agyPath: fake, agyHome: folder, cwd: folder, timeoutSeconds: 60, clock: () => (time += 3_600_000), checkMs: 50 });
+    const runner = headlessAgy({ task: "search", jsonSchema: "{}", agyPath: fake, agyHome: folder, cwd: folder, timeoutSeconds: 60, clock: () => (time += 3_600_000), checkMs: 50 });
     const started = Date.now();
     await expect(runner("prompt", { conversationId: null })).rejects.toThrow(/print_timeout/);
     expect(Date.now() - started).toBeLessThan(5_000);

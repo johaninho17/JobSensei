@@ -11,7 +11,7 @@ import { DEBRIEF_REVIEW_JSON_SCHEMA, reviewableDebrief, type DebriefReview } fro
 import { SHORT_RECORDING_WORDS, recordingLabel } from "../src/shared/recordings";
 import { listJobFolders } from "./job-folders";
 import { readDebriefReview, reviewIsCurrent, undoRecording } from "./debrief-review";
-import { headlessAgy } from "./question-agent";
+import { headlessAgy } from "./headless-agy";
 import { draftRunning } from "./run-status";
 import { createRecordingReader } from "./review-queue";
 import { getBetter } from "./get-better-read";

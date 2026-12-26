@@ -3,11 +3,29 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { loadStagedJobDescription, pruneStagedJobDescriptions, stagePastedJobDescription, stageSavedJob } from "../electron/jd-fetch";
+import { addPostingToJob, loadStagedJobDescription, pruneStagedJobDescriptions, stagePastedJobDescription, stageSavedJob } from "../electron/jd-fetch";
 import { stageFetchedJobDescription } from "../electron/evidence-snapshot";
 import { pastedJdPrompt } from "../src/shared/job-queue";
 
 const JD = `# Support Analyst\n\nCompany: Northstar Labs\nLocation: Remote\n\n## What you'll do\n${"- Help customers connect their data and fix sync issues.\n".repeat(12)}`;
+
+describe("a posting pasted into a job that has none (U229)", () => {
+  it("is saved in that job, leaves nothing staged, and never replaces a posting", async () => {
+    const root = await mkdtemp(join(tmpdir(), "sensei-add-posting-"));
+    const folder = join(root, "jobs", "northstar");
+    await mkdir(folder, { recursive: true });
+    await expect(addPostingToJob(root, "northstar", "  ")).rejects.toThrow();
+    expect(await readdir(folder)).toEqual([]);
+    await addPostingToJob(root, "northstar", JD);
+    const saved = await readFile(join(folder, "original_jd.md"), "utf8");
+    expect(saved).toContain("Help customers connect");
+    expect(await readdir(join(folder, ".sensei"))).toHaveLength(1);
+    expect((await readdir(join(root, ".sensei"), { recursive: true })).filter((name) => /paste-/.test(name))).toEqual([]);
+    await expect(addPostingToJob(root, "northstar", JD.replace("Support", "Data"))).rejects.toThrow("has a posting already");
+    expect(await readFile(join(folder, "original_jd.md"), "utf8")).toBe(saved);
+    await expect(addPostingToJob(root, "../x", JD)).rejects.toThrow("not a job");
+  });
+});
 
 describe("pasted JD staging", () => {
   it("keeps each paste in its own file and loads it into the snapshot slot only when Agy starts it", async () => {

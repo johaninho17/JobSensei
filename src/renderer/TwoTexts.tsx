@@ -85,6 +85,9 @@ export function useOutsideChanges(root: RefObject<HTMLElement | null>, document_
     if (lines.length) before.current = { document: document_, lines };
     if (!last || !lines.length || last.document !== document_) { mine.current.clear(); setChanged([]); return; }
     const found = changedLines(last.lines, lines, mine.current);
+    // A line the person has since written themselves is no longer news.
+    const theirs = new Set(lines.filter((line) => mine.current.has(line.text)).map((line) => line.id));
+    if (theirs.size) setChanged((now) => now.filter((id) => !theirs.has(id)));
     mine.current.clear();
     if (!found.length) return;
     setChanged(found);

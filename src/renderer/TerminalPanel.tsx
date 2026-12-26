@@ -1,3 +1,5 @@
+import { AgyLineBox } from "./AgyLine";
+import { leaveLine, useAgyLine, type LineRef } from "./agy-line";
 import { useEffect, useRef, useState } from "react";
 import { AGY_PRIVACY, GetAgy } from "./GetAgy";
 import { looksLikePastedPosting } from "../shared/paste-limits";
@@ -96,7 +98,10 @@ export const AGY_SCREEN_NOTE = "Agy, the AI that drafts your applications, needs
 /** Said on Chat while Agy still waits on its own screen (U207), so going back to Chat never hides that Agy is stuck. */
 export const AGY_WAITING_BANNER = "Agy needs you on its own screen before it can do anything.";
 
-export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, selectedCareerPaths, theme, visible, signIn = false, signInStarts = 0, agyMissing = false, agyInstalling = false, onClose, jobActions, promptRequest, onPromptHandled, onInsertPrompt, onOpenRun, onQueueJob, onAddJob, busyLabel }: { latestRun: RunStatus | null; onOpenRun: (run: RunStatus) => void; onQueueJob: QueueJob; /** Opens the add-job panel (#516); null in the Recruiter Edition, which queues from the chat. */ onAddJob: ((prefill: AddJobPrefill) => void) | null; busyLabel: string | null; cwd: string; /** The open workspace (or candidate) folder: one chat history each. */ historyKey: string; selectedJobFiles: string[]; selectedCareerPaths: string[]; theme: "dark" | "light"; visible: boolean; /** First setup (#576): Agy's own screen alone, without the chat, run card and panel controls. */ signIn?: boolean; /** Changes each time the sign-in starts, to give Agy's screen the keyboard. */ signInStarts?: number; /** Agy isn't on this computer: the panel offers to get it from Google (#646). */ agyMissing?: boolean; agyInstalling?: boolean; onClose: () => void; jobActions: JobAction[]; promptRequest: PromptRequest | null; onPromptHandled: (id: number) => void; onInsertPrompt: (action: JobAction) => void }) {
+export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, selectedCareerPaths, theme, visible, signIn = false, signInStarts = 0, agyMissing = false, agyInstalling = false, onClose, jobActions, promptRequest, onPromptHandled, onInsertPrompt, onOpenRun, onShowLine, onQueueJob, onAddJob, busyLabel }: { latestRun: RunStatus | null; onOpenRun: (run: RunStatus) => void; /** Brings the page of a line's job to the front. */ onShowLine: (about: LineRef) => void; onQueueJob: QueueJob; /** Opens the add-job panel (#516); null in the Recruiter Edition, which queues from the chat. */ onAddJob: ((prefill: AddJobPrefill) => void) | null; busyLabel: string | null; cwd: string; /** The open workspace (or candidate) folder: one chat history each. */ historyKey: string; selectedJobFiles: string[]; selectedCareerPaths: string[]; theme: "dark" | "light"; visible: boolean; /** First setup (#576): Agy's own screen alone, without the chat, run card and panel controls. */ signIn?: boolean; /** Changes each time the sign-in starts, to give Agy's screen the keyboard. */ signInStarts?: number; /** Agy isn't on this computer: the panel offers to get it from Google (#646). */ agyMissing?: boolean; agyInstalling?: boolean; onClose: () => void; jobActions: JobAction[]; promptRequest: PromptRequest | null; onPromptHandled: (id: number) => void; onInsertPrompt: (action: JobAction) => void }) {
+  // One line of a resume or letter takes the chat's place while the person asks about it (U229).
+  const { about } = useAgyLine();
+  const aboutLine = about && visible && !signIn && !agyMissing ? about : null;
   const hostRef = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<Terminal | null>(null);
   const fitRef = useRef<FitAddon | null>(null);
@@ -534,6 +539,7 @@ export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, se
 
   useEffect(() => {
     if (!visible || !terminalReady || !promptRequest || handledPromptId.current === promptRequest.id) return;
+    leaveLine();
     handledPromptId.current = promptRequest.id;
     if (viewMode === "chat" || agyMissing) {
       sendToAgy(promptRequest.text, promptRequest.label, undefined, promptRequest.task ?? "panel");
@@ -558,14 +564,14 @@ export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, se
   }, [cwd, selectedCareerPaths.join(","), selectedJobFiles.join(",")]);
 
   return (
-    <aside className={`terminal-panel ${visible ? "" : "is-collapsed"}${signIn ? " is-sign-in" : ""}`} aria-label={signIn ? "Agy's screen" : undefined}>
+    <aside className={`terminal-panel ${visible ? "" : "is-collapsed"}${signIn ? " is-sign-in" : ""}${aboutLine ? " is-line" : ""}`} aria-label={signIn ? "Agy's screen" : undefined}>
       {signIn && <h2 className="terminal-sign-in-title">Agy's screen <span>· it may call itself Antigravity</span></h2>}
       {!signIn && <div className="terminal-header">
         <div className="terminal-header-title-group">
           <div className="terminal-brand-badge">
-            <div className="terminal-title">Agy</div>
+            <div className="terminal-title">{aboutLine ? "Agy, the AI writer" : "Agy"}</div>
           </div>
-          <div className="terminal-header-view-toggle" role="group" aria-label="Command center view mode">
+          <div className="terminal-header-view-toggle" hidden={aboutLine !== null} role="group" aria-label="Command center view mode">
             <button
               className={`view-toggle-btn ${viewMode === "chat" ? "is-active" : ""}`}
               onClick={() => setViewMode("chat")}
@@ -588,9 +594,9 @@ export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, se
           </div>
         </div>
         <div className="terminal-header-actions">
-          <JobActionsMenu actions={jobActions} onInsert={onInsertPrompt} />
+          {!aboutLine && <JobActionsMenu actions={jobActions} onInsert={onInsertPrompt} />}
           {/* Clear and Restart are rare: one ⋯ menu, and Hide is an icon (U89). */}
-          <details className="jobs-more terminal-more">
+          <details className="jobs-more terminal-more" hidden={aboutLine !== null}>
             <summary className="terminal-action" aria-label="More Agy panel actions" title="More">⋯</summary>
             <div className="jobs-more-menu menu">
               <button className="menu-item" onClick={(event) => { (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); handleClear(); }} title="Clear conversation or console output">Clear</button>
@@ -603,11 +609,12 @@ export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, se
 
       {!signIn && agyMissing && <section className="get-agy" aria-label="Get Agy"><GetAgy installing={agyInstalling} /><p className="muted">{AGY_PRIVACY}</p></section>}
       {/* Above the run card and the chat history, so a returning user sees it too (U207). */}
-      {!signIn && <>
+      {aboutLine && <AgyLineBox about={aboutLine} onShow={onShowLine} />}
+      {!signIn && !aboutLine && <>
       {viewMode === "chat" && agyWaiting && <p className="console-note chat-agy-waiting" role="status">{AGY_WAITING_BANNER} <button className="btn-link" onClick={() => { setViewMode("console"); setConsoleNote(AGY_SCREEN_NOTE); window.setTimeout(() => fitRef.current?.fit(), 60); }}>Open Agy's screen</button></p>}
       {visible && <RunStatusBar run={latestRun} onOpen={onOpenRun} />}
       </>}
-      <div className="terminal-body">
+      <div className="terminal-body" hidden={aboutLine !== null}>
         {!showConsole ? (
           <div className="chat-container">
             <div className="chat-stream" ref={chatStreamRef}>
@@ -721,7 +728,7 @@ export function TerminalPanel({ latestRun, cwd, historyKey, selectedJobFiles, se
         />
       </div>
 
-      {(promptNotice || /fail|unavailable|stopped/i.test(status)) && <div className="terminal-status">
+      {!aboutLine && (promptNotice || /fail|unavailable|stopped/i.test(status)) && <div className="terminal-status">
         <span className={`status-dot ${terminalReady ? "is-ready" : ""}`} />
         <span>{promptNotice || status}</span>
       </div>}

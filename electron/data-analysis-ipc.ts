@@ -5,7 +5,7 @@ import { readCandidateProfile } from "./candidate-profile";
 import { decideFinding, readAnalysis, runAnalysis, type Decision } from "./data-analysis";
 import type { FeatureContext } from "./feature-context";
 import { listJobFolders } from "./job-folders";
-import { headlessAgy } from "./question-agent";
+import { headlessAgy } from "./headless-agy";
 import { resolveAgyExecutable } from "./terminal";
 
 const DECISIONS: Decision[] = ["accept", "edit", "ask", "refuse"];

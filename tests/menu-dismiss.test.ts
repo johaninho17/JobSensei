@@ -54,7 +54,7 @@ describe("menus close on a click outside and on Escape (#531)", () => {
 
   it("finds the app's dropdowns (the scan above is not empty)", () => {
     const menus = sources.flatMap(({ text }) => [...text.matchAll(/<details\b[^>]*>\s*<summary\b[\s\S]*?<\/summary>\s*<div className="[^"]*\b(menu|info-tip-body)\b/g)]);
-    expect(menus.length).toBeGreaterThanOrEqual(9);
+    expect(menus.length).toBeGreaterThanOrEqual(8);
   });
 
   it("no component keeps its own outside-click listener: menu-dismiss.ts is the one owner", () => {

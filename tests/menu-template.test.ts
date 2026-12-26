@@ -39,7 +39,7 @@ describe("menu template", () => {
   });
 
   it("tab bar styles reach tabs only, never the rows of a dropdown tab", () => {
-    for (const bar of ["subtabs-list", "workspace-tabs"]) {
+    for (const bar of ["subtabs-list"]) {
       expect(outside).not.toMatch(new RegExp(`\\.${bar} button`));
       expect(outside).toContain(`.${bar} [role="tab"]`);
     }

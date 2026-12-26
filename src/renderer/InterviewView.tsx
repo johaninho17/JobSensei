@@ -21,7 +21,7 @@ import { NextStep } from "./NextStep";
 import { MenuButton } from "./Menu";
 import { CallSheetView, CardFields, LiveMode } from "./LiveMode";
 import { SHORT_RECORDING_WORDS, wordCount } from "../shared/recordings";
-import { useUiState, writeSession } from "./ui-state";
+import { useUiState, writeSession, leaveRequest, takeRequest } from "./ui-state";
 import { MockInterviewView } from "./MockInterviewView";
 import { messageOf, plural, toast } from "./app-shared";
 import { singleKeysOn } from "./single-keys";
@@ -34,6 +34,10 @@ import { EmptyLine, Loading, Problem } from "./States";
 type RoundView = "prep" | "research" | "questions" | "mock" | "debrief";
 /** A job's round tab, kept for the session (#452). Another page opens a tab by writing it before it opens the round. */
 export function openRoundView(jobId: string, view: RoundView): void { writeSession(`job:${jobId}:round-view`, view); }
+type RoundStart = "live" | "mock";
+const startKey = (jobId: string) => `sensei-round-start:${jobId}`;
+/** The job page's next step does what the round's own button does: the round starts it once its questions are read. */
+export function startRound(jobId: string, act: RoundStart): void { openRoundView(jobId, act === "mock" ? "mock" : "questions"); leaveRequest(startKey(jobId), act); }
 /** The two items of the list that are not one question. */
 const POINTS = "points";
 const ASK = "ask";
@@ -167,6 +171,8 @@ export function InterviewView({ job, overview: loaded, loading, initialRoundId, 
   const [reload, setReload] = useState(0);
   /** The mock that starts as soon as its view opens: a whole round, or one question of it. */
   const [practice, setPractice] = useState<{ question: string | null } | null>(null);
+  /** Asked for on the job page (startRound); it ends with this visit, so it never starts later by itself. */
+  const [start, setStart] = useState(() => takeRequest(startKey(job.id)));
   // Kept per job for the session; another page can open a round on a given tab (openRoundView).
   const [view, setView] = useUiState<RoundView>(`job:${job.id}:round-view`, "questions");
   /** The same files as data (#307), when their Markdown is the app's own; the page draws these first. */
@@ -267,6 +273,12 @@ export function InterviewView({ job, overview: loaded, loading, initialRoundId, 
   // A recruiter round with prep opens on the call sheet (#643); every other round on its first question.
   const hasSheet = Boolean(round && recruiterCall(round) && (files.prep || data.prep || round.artifactPaths.prep));
   const firstLive = hasSheet ? -1 : 0;
+
+  const hasLiveCards = liveCards.length > 0;
+  useEffect(() => {
+    if (start === "mock") { setPractice({ question: null }); setView("mock"); setStart(null); }
+    if (start === "live" && hasLiveCards) { setLiveIndex(firstLive); setStart(null); }
+  }, [start, hasLiveCards, firstLive]);
 
   function selectRound(nextId: string) {
     setRoundId(nextId);
@@ -417,7 +429,7 @@ function KeyPoints({ points, stories }: { points: string[]; stories: Record<stri
 }
 
 /** The next step of a round in words: only facts the app has, its day and whether it is prepared. Null when its view is open. */
-export function roundStep(step: InterviewStep, action: RoundAction, has: { today: string; cards: boolean; view: RoundView; canPrepare: boolean; mock: boolean }): { sentence: string; label: string; act: "live" | "mock" | "prepare" | "debrief" } | null {
+export function roundStep(step: InterviewStep, action: RoundAction, has: { today: string; cards: boolean; /** Null outside the round. */ view: RoundView | null; canPrepare: boolean; mock: boolean }): { sentence: string; label: string; act: "live" | "mock" | "prepare" | "debrief" } | null {
   // "Recruiter screen" says what it is; "Hiring manager" and "Panel" need the word.
   const label = step.label.toLowerCase();
   const name = /interview|screen|evaluation|call|onsite/.test(label) ? label : `${label} interview`;

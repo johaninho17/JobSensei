@@ -6,7 +6,7 @@ import { FILING_SCHEMA, fileAnswers, migrateOldAnswersFile, readAnswerInbox } fr
 import { readCandidateProfile } from "./candidate-profile";
 import type { FeatureContext } from "./feature-context";
 import { listJobFolders } from "./job-folders";
-import { headlessAgy } from "./question-agent";
+import { headlessAgy } from "./headless-agy";
 import { draftRunning } from "./run-status";
 import { resolveAgyExecutable } from "./terminal";
 import { answerQuestion, askMoreQuestions, refreshQuestions, removeQuestion } from "./profile-questions";

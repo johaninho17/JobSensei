@@ -11,7 +11,7 @@ describe("formatted job details (#209)", () => {
   });
 
   it("Edit details shows pay formatted and currency as a choice", async () => {
-    const page = await readFile("src/renderer/JobWorkspace.tsx", "utf8");
+    const page = await readFile("src/renderer/JobDetails.tsx", "utf8");
     const form = page.slice(page.indexOf("function EditJobDetails"), page.indexOf("function FramingLines"));
     expect(form).toContain("value={money(form.min)}");
     expect(form).toContain('<label><span>Currency</span><select');

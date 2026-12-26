@@ -42,9 +42,10 @@ describe("unsaved edits are never dropped in silence (#450)", () => {
 
   it("the job page asks before its view changes, not only before its tab does", () => {
     const page = read("src/renderer/JobWorkspace.tsx");
-    const calls = page.split("\n").filter((line) => /setAppView\((?!"evaluation")/.test(line));
-    expect(calls.length).toBeGreaterThan(0);
-    for (const line of calls) expect(line).toMatch(/whenSaved\(\(\) => \{.*setAppView\(/);
+    // Every way to another view goes through go(), which asks; only an outside request for the checks opens them itself.
+    expect(page).toMatch(/function go\(next[^\n]*\n    whenSaved\(\(\) => \{/);
+    expect(page.match(/setChosen\((?!"checks"|next|first)/g)).toBeNull();
+    expect(page).toMatch(/onClick=\{\(\) => whenSaved\(\(\) => \{ setEditing\(null\)/);
   });
 
   it("Setup's Fill in forms hold their text, and opening another form asks first", () => {
