@@ -5,7 +5,7 @@ import type { CandidateTargets } from "./schemas";
 import { SENIORITY_LEVELS, type PostingRecord } from "./posting";
 
 export type PostingFacts = Pick<PostingRecord, "title" | "company" | "location" | "url" | "pay" | "workSetup" | "seniority" | "workAuthorization">;
-export type ExistingPosting = { jobId: string | null; url: string | null; company: string | null; title: string | null };
+export type ExistingPosting = { jobId: string | null; url: string | null; company: string | null; title: string | null; /** Proposed, not queued: the candidate hasn't answered yet (#719). */ waiting?: boolean };
 export type LibraryPosting = { id: string; title: string | null; company: string | null; location: string | null; url: string | null };
 /** Who a library posting went to (plan Q4): queued for tailoring, or proposed to a candidate who approves jobs first. */
 export type PostingSend = { candidateId: string; kind: "queued" | "proposed"; at: string; /** The proposal it became, when they approve first. */ proposalId?: string };
@@ -56,7 +56,7 @@ export function matchCandidate(posting: PostingFacts, targets: CandidateTargets,
 
   const duplicateOf = existing.find((item) => (posting.url && item.url && item.url.replace(/[?#].*$/, "").toLowerCase() === posting.url.replace(/[?#].*$/, "").toLowerCase())
     || (key(posting.company) && key(posting.title) && key(item.company) === key(posting.company) && key(item.title) === key(posting.title)));
-  const duplicate = duplicateOf ? (duplicateOf.jobId ? `Already has this job (${duplicateOf.jobId})` : "Already queued for this posting") : null;
+  const duplicate = duplicateOf ? (duplicateOf.jobId ? `Already has this job (${duplicateOf.jobId})` : duplicateOf.waiting ? "Waiting for their answer on this posting" : "Already queued for this posting") : null;
 
   if (targets.roles.length && title) {
     const titleWords = new Set(words(title));

@@ -110,6 +110,9 @@ button.list-open { cursor: pointer; }
 .request-list li.is-on { border-left-color: var(--accent); border-radius: 0 var(--radius-s) var(--radius-s) 0; background: var(--pick); }
 .request-list small { display: block; margin-top: 2px; color: var(--muted); font-size: var(--fs-13); }
 .request-list small.is-missing { color: var(--risk); }
+.request-list li > .tool-notes { display: grid; gap: var(--space-2); padding-top: 0; }
+.tool-choices { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-1); }
+.request-list .tool-notes .btn-link, .request-list .tool-notes .btn-link:hover { background: none; }
 .request-list small.goes-with { color: var(--ink); font-weight: var(--fw-strong); }
 
 /* One line of the document. */
