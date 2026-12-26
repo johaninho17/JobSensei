@@ -4,8 +4,9 @@
 import { boardOf } from "../src/shared/boards";
 import { normalCompany, normalEmploymentType, normalLocation, normalPostedDate, normalTitle, US_STATES } from "../src/shared/posting-fields";
 import { createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { readJson, writeJsonAtomic } from "./persistence";
 import { extractRequiredItems, extractResponsibilityItems, headingMeaning, isGroupHeading, isHeadingLike, isProse, isRequiredHeading, jobRequirements, means, NOT_REQUIRED_HEADING, postingBody, RESPONSIBILITY_HEADING, sectionHeadingText } from "./fit-scoring";
 import { locationHeadingLine, parseJobDescriptionMetadata } from "./job-description";
 import { postingReading } from "../src/shared/posting-reading";
@@ -574,7 +575,7 @@ export async function readPostingRecord(jobPath: string): Promise<PostingRecord 
   const posting = await readFile(join(jobPath, "original_jd.md"), "utf8").catch(() => readFile(join(jobPath, "original_jd.txt"), "utf8")).catch(() => "");
   if (!posting.trim()) return null;
   const hash = postingHash(posting);
-  const saved = postingRecordSchema.safeParse(JSON.parse(await readFile(join(jobPath, POSTING_RECORD_FILE), "utf8").catch(() => "null")));
+  const saved = postingRecordSchema.safeParse(await readJson<unknown>(join(jobPath, POSTING_RECORD_FILE)));
   if (saved.success && saved.data.sourceHash === hash && saved.data.parserVersion === POSTING_PARSER_VERSION) return saved.data;
   const record = postingRecordFor(posting);
   await writePostingRecord(jobPath, record).catch(() => undefined);
@@ -582,6 +583,5 @@ export async function readPostingRecord(jobPath: string): Promise<PostingRecord 
 }
 
 export async function writePostingRecord(jobPath: string, record: PostingRecord): Promise<void> {
-  await mkdir(join(jobPath, ".sensei"), { recursive: true });
-  await writeFile(join(jobPath, POSTING_RECORD_FILE), `${JSON.stringify(record, null, 2)}\n`, "utf8");
+  await writeJsonAtomic(join(jobPath, POSTING_RECORD_FILE), record);
 }

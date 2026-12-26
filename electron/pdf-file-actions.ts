@@ -1,6 +1,7 @@
 import { localDay } from "../src/shared/dates";
 import { stat } from "node:fs/promises";
 import { resolve } from "node:path";
+import { JOB_LIST_CACHE_FILE } from "./job-list-cache";
 import { assertInsideWorkspace } from "./workspace";
 
 /**
@@ -20,7 +21,7 @@ export async function jobPdfPath(workspacePath: string, relativePath: unknown): 
 /** Left out of a workspace backup: caches and copies the app rebuilds, never the user's own files. */
 export function skipInBackup(relativePath: string): boolean {
   const path = relativePath.split("\\").join("/");
-  return path.startsWith(".sensei/npm-cache/") || path.startsWith(".agents/.backups/") || path.split("/").includes("node_modules") || path.split("/").pop() === ".DS_Store";
+  return path.startsWith(".sensei/npm-cache/") || path.startsWith(JOB_LIST_CACHE_FILE) || path.startsWith(".agents/.backups/") || path.split("/").includes("node_modules") || path.split("/").pop() === ".DS_Store";
 }
 
 /** The backup's file name: `<prefix>_JobSensei_backup_<date>.zip`. */
