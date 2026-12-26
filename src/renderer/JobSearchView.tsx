@@ -7,6 +7,7 @@ import {
   SEARCH_BOARDS, SEARCH_LEVELS, SKIPPED_BOARDS, WORK_SETUPS, QUIET_DAYS, rankInbox, searchProgressText, shortDay,
   type InboxItem, type JobSearchSettings, type JobSearchState, type ScheduleInfo, type SearchRun, type SearchStatus, type WatchedSuggestion, quietCompanies, repeatsAgyFailure, joinPlaces, parsePlaces } from "../shared/job-search";
 import { useUiState } from "./ui-state";
+import { AppPage, ViewSwitch } from "./Templates";
 import { Section } from "./Section";
 import { draftFound, foundError } from "./found-actions";
 import { boardKey, boardName, boardRef } from "../shared/boards";
@@ -105,19 +106,16 @@ export function JobSearchView({ status, onBack, onQueueSaved, onOpenJob, onToast
   });
   const groups = [{ id: "sent", title: "Sent for drafts", rows: byStatus("queued").map(row), first: 8 }, { id: "saved", title: "Saved", rows: byStatus("saved").map(row), first: 8 }, { id: "dismissed", title: "Not for me", rows: dismissed.map(row), first: 8 }];
 
-  return <section className="search-page" aria-labelledby="search-title">
-    <header className="page-top">
+  return <AppPage title="Job search" titleId="search-title" className="search-page"
+    views={<ViewSwitch label="Job search" views={TABS.map((id) => ({ id, label: { settings: "What to look for", runs: "Runs", found: "Dealt with" }[id] }))} value={tab} onChange={setTab} />}
+    status={<span role="status">{running ? `${searchProgressText(status)} You can leave this page.`
+      : lastRun && lastRun.status !== "running" ? <span title={runSummary(lastRun, state?.runs)}>{`Last ${lastRun.source === "watched" ? "check" : "search"} ${new Date(lastRun.startedAt).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}: ${lastRun.status === "failed" ? "didn't finish" : `${lastRun.added} new`}. `}</span> : null}
+      {settings && <ScheduleStatus settings={settings} onTurnOn={() => void turnOnSchedule()} />}</span>}
+    actions={<>
       <button className="btn-link" onClick={onBack}>Back to Jobs</button>
-      <h1 id="search-title">Job search</h1>
-      <p className="muted" role="status">{running ? `${searchProgressText(status)} You can leave this page.`
-        : lastRun && lastRun.status !== "running" ? <span title={runSummary(lastRun, state?.runs)}>{`Last ${lastRun.source === "watched" ? "check" : "search"} ${new Date(lastRun.startedAt).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}: ${lastRun.status === "failed" ? "didn't finish" : `${lastRun.added} new`}`}</span> : null}
-        {settings && <ScheduleStatus settings={settings} onTurnOn={() => void turnOnSchedule()} />}</p>
-      <div className="page-top-actions">
-        <button className="btn-quiet" disabled={running || busy || !settings?.titles.length} title={settings?.titles.length ? undefined : "Add at least one job title below"} onClick={() => void runNow("search")}>{running ? "Searching…" : "Search now"}</button>
-        {(settings?.watched.length ?? 0) > 0 && <button className="btn-quiet" disabled={running || busy || !settings?.titles.length} onClick={() => void runNow("watched")}>Check watched companies</button>}
-      </div>
-    </header>
-    <div className="segmented" role="group" aria-label="Job search">{TABS.map((id) => <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>{{ settings: "What to look for", runs: "Runs", found: "Dealt with" }[id]}</button>)}</div>
+      {(settings?.watched.length ?? 0) > 0 && <button className="btn-quiet" disabled={running || busy || !settings?.titles.length} onClick={() => void runNow("watched")}>Check watched companies</button>}
+      <button className="btn-quiet" disabled={running || busy || !settings?.titles.length} title={settings?.titles.length ? undefined : "Add at least one job title below"} onClick={() => void runNow("search")}>{running ? "Searching…" : "Search now"}</button>
+    </>}>
     {error && <Problem>{error}</Problem>}
     {tab === "settings" && settings && <SearchSettingsForm settings={settings} items={state?.items ?? []} onSaved={(next) => { setSettings(next); onToast("Search settings saved."); }} />}
     {tab === "found" && (groups.some((group) => group.rows.length) ? <>
@@ -131,7 +129,7 @@ export function JobSearchView({ status, onBack, onQueueSaved, onOpenJob, onToast
         <LeftOutBreakdown run={run} />
       </li>)}
     </ul>)}
-  </section>;
+  </AppPage>;
 }
 
 const listText = (values: string[]) => values.join(", ");

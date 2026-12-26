@@ -297,9 +297,14 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
   const openEntry = openId ? shownEntries.find((entry) => entry.id === openId) : undefined;
   const step = headStep(groups, lines, rounds, now);
   const nothingYet = !jobs.length && !items.length;
-  const head = nothingYet ? null
-    : openEntry ? <NextStep headline sentence={stillWaits(openEntry, lines, now) ? entrySentence(openEntry, lines, now) : `${entryCompany(openEntry)}: ${lowerState(openEntry)}.`}>{viewSwitch()}</NextStep>
-    : <NextStep headline sentence={step?.sentence ?? null} action={step ? { label: onBoard && step.act === "show" && jobs.some((job) => job.id === step.id) ? "Open the job" : step.label, onClick: () => runStep(step) } : undefined}>{viewSwitch()}</NextStep>;
+  const addFirst = () => FEATURES.candidates ? setAddOpen(true) : onAddJob();
+  // One next step on the page: the first job to add, the row being decided, or what waits first.
+  const sentence = nothingYet ? "Add your first job"
+    : openEntry ? stillWaits(openEntry, lines, now) ? entrySentence(openEntry, lines, now) : `${entryCompany(openEntry)}: ${lowerState(openEntry)}.`
+    : step?.sentence ?? null;
+  const action = nothingYet ? FEATURES.candidates && addOpen ? undefined : { label: "Add a job", onClick: addFirst }
+    : openEntry || !step ? undefined
+    : { label: onBoard && step.act === "show" && jobs.some((job) => job.id === step.id) ? "Open the job" : step.label, onClick: () => runStep(step) };
   function lowerState(entry: Entry): string {
     const words = entry.kind === "match" ? entry.item.status === "dismissed" ? "Not for me" : entry.item.status === "saved" ? "Saved" : "Waiting to be written" : waiting.has(entry.id) ? "Waiting to be written" : stateWords(entry.job, lines, rounds, now);
     return words.charAt(0).toLowerCase() + words.slice(1);
@@ -343,7 +348,9 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
   </div>;
   return <div ref={root} className="jobs-page" onClickCapture={onBoard ? undefined : pickInstead} onContextMenu={onBoard ? undefined : openMenu}
     onKeyDown={(event) => { if (event.key !== "Escape" || !openId || event.defaultPrevented || (event.target as Element).closest("textarea, input, [role=menu]")) return; event.preventDefault(); foldRow(); }}>
-    {head}
+    <NextStep headline sentence={sentence} action={action}>
+      {!nothingYet ? viewSwitch() : onOpenSearch && <button className="btn-link" onClick={onOpenSearch}>{searching ? "Searching…" : "Search for jobs"}</button>}
+    </NextStep>
     {setup}
     <JobQueueBox open={FEATURES.candidates && addOpen} focus={FEATURES.candidates && addOpen} onClose={() => setAddOpen(false)} queue={queue} jobs={jobs} agyReady={agyReady} onOpenAgy={onOpenAgy} onSave={onSaveQueue} onQueueJob={onQueueJob} onOpenJob={onOpenJob} />
     {tools}
@@ -369,7 +376,7 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
     </div>}
     {healthOpen && <DataHealthPanel jobs={jobs} onOpenJob={onOpenJob} onClose={() => setHealthOpen(false)} />}
     {menu && <JobMenu job={menu.job} at={menu} handlers={handlersFor(menu.job)} onClose={() => { const id = menu.job.id; setMenu(null); rowElement(id)?.querySelector<HTMLElement>(".list-open")?.focus({ preventScroll: true }); }} />}
-    {nothingYet ? <NextStep headline sentence="Add your first job" action={FEATURES.candidates && addOpen ? undefined : { label: "Add a job", onClick: () => FEATURES.candidates ? setAddOpen(true) : onAddJob() }}>{onOpenSearch && <button className="btn-link" onClick={onOpenSearch}>{searching ? "Searching…" : "Search for jobs"}</button>}</NextStep>
+    {nothingYet ? null
       : typed && !results.length ? <EmptyLine action={<button className="btn-link" onClick={() => setQuery("")}>Clear the search</button>}>No job matches “{typed}”.</EmptyLine>
       : filtered && !kept.length ? <EmptyLine action={<button className="btn-link" onClick={clear}>Show all jobs</button>}>No jobs match these filters.</EmptyLine>
       : onBoard ? <JobsBoard jobs={boardJobs} handlersFor={handlersFor} selecting={selecting} selected={selected} onSelect={toggleSelected} onMove={(job, status) => void update(job.id, { status: statusOfGroup(status) })} />
