@@ -36,7 +36,7 @@
 /* The queue: what Agy is writing and what waits, with the Recruiter Edition's box for postings. */
 .add-job { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); }
 .add-job label { font-weight: var(--fw-strong); }
-.add-job textarea { min-height: var(--control-l); padding: var(--space-2) var(--space-3); resize: vertical; line-height: var(--lh-body); border: 1px solid var(--line-strong); border-radius: var(--radius-s); color: var(--ink); background: var(--canvas); font: inherit; }
+.add-job textarea { min-height: var(--control-l); padding: var(--space-2) var(--space-3); resize: vertical; line-height: var(--lh-body); border: 1px solid var(--line-control); border-radius: var(--radius-s); color: var(--ink); background: var(--canvas); font: inherit; }
 .add-job textarea:focus-visible { outline: none; box-shadow: var(--focus); }
 .add-job p { grid-column: 2 / -1; margin: 0; color: var(--muted); font-size: var(--fs-13); }
 @media (max-width: 900px) {

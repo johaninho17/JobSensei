@@ -1,6 +1,6 @@
 # JobSensei design system
 
-Values live in one place: `src/renderer/tokens.css`. This document explains them; it never restates hex codes. Component layout lives in `src/renderer/frame.css` (top bar, page row, Agy panel's place), `src/renderer/parts.css` (the shared parts), `src/renderer/layout.css` (pages, interview view) and `src/renderer/styles.css` (documents, terminal, Settings). None of them defines color or font of its own, and they name spacing, corners, control heights, weights and line heights from the tokens (#752, `tests/spacing-scale.test.ts`).
+Values live in one place: `src/renderer/tokens.css`. This document explains them; it never restates hex codes. Component layout lives in `src/renderer/frame.css` (top bar, page row, Agy panel's place), `src/renderer/parts.css` (the shared parts), `src/renderer/layout.css` (pages, interview view) and `src/renderer/styles.css` (documents, terminal, Settings). None of them defines color or font of its own, and new spacing, corners, control heights, weights and line heights are named from the tokens. What a stylesheet still types by hand is counted and may only fall (#752, `tests/spacing-scale.test.ts`); the job page's spacing is moved when that page changes.
 
 ## Who it is for
 A private, local workbench for a job seeker in any field. Two jobs matter most: knowing the next step for each application, and glancing at cues during a live interview.
@@ -12,6 +12,7 @@ A private, local workbench for a job seeker in any field. Two jobs matter most: 
 | `--pick` | The chosen line and the request it goes with |
 | `--ink`, `--muted` | Text, secondary text |
 | `--line`, `--line-strong`, `--hover` | Dividers and borders, hover fill (derived from `--ink`) |
+| `--line-control` | The edge of a field, which is known only by it: 3:1 against its background in both themes (#752, `tests/control-contrast.test.ts`). Dividing lines never use it. |
 | `--accent`, `--on-accent` | Pine green: primary buttons, links, current navigation item |
 | `--brass` | "Do this next": the next step, and nothing else. At most one brass element per screen (`npm run drive -- brass`). |
 | `--leaf` | Met, ready, done |

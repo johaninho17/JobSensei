@@ -13,13 +13,13 @@
 
 /* Form controls, one look everywhere. :where() keeps zero specificity, so any component's own class still wins. */
 :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([type="hidden"]), select, textarea) {
-  box-sizing: border-box; min-height: var(--control-m); padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-s);
+  box-sizing: border-box; min-height: var(--control-m); padding: 6px 10px; border: 1px solid var(--line-control); border-radius: var(--radius-s);
   color: var(--ink); background: var(--raised); font: inherit; font-size: var(--fs-13); line-height: var(--lh-body);
   transition: border-color .12s ease, box-shadow .12s ease;
 }
 :where(textarea) { min-height: 72px; resize: vertical; }
 :where(input, select, textarea)::placeholder { color: var(--muted); opacity: .85; }
-:where(input:not([type="checkbox"]):not([type="radio"]), select, textarea):hover:not(:disabled):not(:focus) { border-color: color-mix(in srgb, var(--ink) 38%, transparent); }
+:where(input:not([type="checkbox"]):not([type="radio"]), select, textarea):hover:not(:disabled):not(:focus) { border-color: var(--muted); }
 :where(input:not([type="checkbox"]):not([type="radio"]), select, textarea):focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
 :where(input, select, textarea):disabled { opacity: .55; cursor: not-allowed; }
 :where(select) {
@@ -239,14 +239,14 @@ a.src-link:hover { color: var(--accent); }
 .debrief-panel p { margin: 0; color: var(--muted); font-size: var(--fs-13); }
 .debrief-panel label { display: grid; gap: var(--space-1); max-width: 560px; font-size: var(--fs-13); }
 .debrief-panel label span { color: var(--muted); }
-.debrief-panel input { min-height: var(--control-m); padding: 0 var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-s); color: var(--ink); background: var(--raised); font: inherit; }
+.debrief-panel input { min-height: var(--control-m); padding: 0 var(--space-3); border: 1px solid var(--line-control); border-radius: var(--radius-s); color: var(--ink); background: var(--raised); font: inherit; }
 .debrief-panel .btn-link { justify-self: start; }
 .interview-events { display: grid; gap: var(--space-2); max-width: 560px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-13); }
 .interview-events li { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-s); }
 .interview-events li > .btn-link { margin-left: auto; }
 .interview-note { flex: 1 1 100%; min-height: var(--control-m); padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-s); color: var(--ink); background: var(--raised); font: inherit; resize: vertical; }
 .interview-add, .outcome-fields { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: end; }
-.debrief-panel select { max-width: 100%; min-height: var(--control-m); padding: 0 var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-s); color: var(--ink); background: var(--raised); font: inherit; }
+.debrief-panel select { max-width: 100%; min-height: var(--control-m); padding: 0 var(--space-2); border: 1px solid var(--line-control); border-radius: var(--radius-s); color: var(--ink); background: var(--raised); font: inherit; }
 .outcome-reason { flex: 1 1 280px; }
 
 /* Interviews home: Learnings. */
@@ -297,7 +297,7 @@ a.src-link:hover { color: var(--accent); }
 .question-issue { margin: 0; color: var(--risk); font-size: var(--fs-12); }
 .question-paste { display: grid; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--line); }
 .question-paste label { font: var(--fw-strong) var(--fs-13) var(--font-ui); }
-.question-paste textarea { width: 100%; box-sizing: border-box; padding: var(--space-2) var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-s); color: var(--ink); background: var(--raised); font: var(--fs-13)/var(--lh-body) var(--font-ui); resize: vertical; }
+.question-paste textarea { width: 100%; box-sizing: border-box; padding: var(--space-2) var(--space-3); border: 1px solid var(--line-control); border-radius: var(--radius-s); color: var(--ink); background: var(--raised); font: var(--fs-13)/var(--lh-body) var(--font-ui); resize: vertical; }
 .question-paste textarea:focus-visible { outline: none; box-shadow: var(--focus); }
 .question-paste-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); color: var(--muted); font-size: var(--fs-12); }
 
@@ -376,7 +376,7 @@ a.src-link:hover { color: var(--accent); }
 .candidate-menu .menu-item small { color: var(--muted); }
 .candidate-add { display: grid; gap: var(--space-3); padding: var(--space-2); }
 .candidate-add label { display: grid; gap: var(--space-1); font-size: var(--fs-13); }
-.candidate-add input { min-height: var(--control-m); padding: 0 var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-s); color: var(--ink); background: var(--canvas); font: var(--fs-15) var(--font-ui); }
+.candidate-add input { min-height: var(--control-m); padding: 0 var(--space-3); border: 1px solid var(--line-control); border-radius: var(--radius-s); color: var(--ink); background: var(--canvas); font: var(--fs-15) var(--font-ui); }
 .candidate-start { display: grid; gap: var(--space-5); align-content: start; max-width: var(--form-max); min-height: 100vh; margin: 0 auto; padding: var(--space-7) var(--space-5); background: var(--canvas); }
 .candidate-start header { display: grid; gap: var(--space-2); }
 .candidate-start h1 { margin: 0; font: var(--fw-strong) var(--fs-28)/var(--lh-tight) var(--font-display); }
@@ -389,7 +389,7 @@ a.src-link:hover { color: var(--accent); }
 
 /* Recruiter notes (recruiter plan R4) */
 .recruiter-notes p { max-width: var(--measure); color: var(--muted); }
-.recruiter-notes textarea { width: 100%; min-height: 240px; padding: var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-s); color: var(--ink); background: var(--canvas); font: var(--fw-normal) var(--fs-15)/var(--lh-body) var(--font-ui); resize: vertical; }
+.recruiter-notes textarea { width: 100%; min-height: 240px; padding: var(--space-3); border: 1px solid var(--line-control); border-radius: var(--radius-s); color: var(--ink); background: var(--canvas); font: var(--fw-normal) var(--fs-15)/var(--lh-body) var(--font-ui); resize: vertical; }
 .recruiter-notes textarea:focus-visible { outline: none; box-shadow: var(--focus); }
 
 /* Who is this for? (recruiter plan R5) */
@@ -407,7 +407,7 @@ a.src-link:hover { color: var(--accent); }
 /* Pipeline (recruiter plan R5) */
 .pipeline-toolbar { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: end; margin: var(--space-3) 0; }
 .pipeline-toolbar label:not(.setup-check) { display: grid; gap: var(--space-1); font-size: var(--fs-13); color: var(--muted); }
-.pipeline-toolbar select { padding: var(--space-1) var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-s); color: var(--ink); background: var(--canvas); font: inherit; font-size: var(--fs-15); }
+.pipeline-toolbar select { padding: var(--space-1) var(--space-2); border: 1px solid var(--line-control); border-radius: var(--radius-s); color: var(--ink); background: var(--canvas); font: inherit; font-size: var(--fs-15); }
 .pipeline-table { width: 100%; border-collapse: collapse; font-size: var(--fs-15); }
 .pipeline-table th, .pipeline-table td { text-align: left; padding: var(--space-2); border-bottom: 1px solid var(--line); }
 .pipeline-table thead th { font-size: var(--fs-13); color: var(--muted); font-weight: var(--fw-strong); }
@@ -422,7 +422,7 @@ a.src-link:hover { color: var(--accent); }
 /* A question is asked over the dialog it is about, wherever that one is drawn (#717). */
 .candidate-intake { display: grid; gap: var(--space-3); }
 .candidate-intake label small, .intake-label small { display: block; color: var(--muted); font-size: var(--fs-13); font-weight: var(--fw-normal); }
-.candidate-intake textarea { width: 100%; padding: var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-s); color: var(--ink); background: var(--canvas); font: inherit; resize: vertical; }
+.candidate-intake textarea { width: 100%; padding: var(--space-2); border: 1px solid var(--line-control); border-radius: var(--radius-s); color: var(--ink); background: var(--canvas); font: inherit; resize: vertical; }
 .intake-label { font-weight: var(--fw-strong); }
 .intake-file { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
 .intake-files { margin: 0; padding-left: var(--space-4); }
@@ -786,7 +786,7 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .edit-line-add { padding: 0; border: 0; color: var(--muted); background: none; font: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
 .edit-line-add:hover { color: var(--accent); }
 .edit-line.is-editing { display: grid; gap: var(--space-2); width: 100%; }
-.edit-line-input { width: 100%; padding: var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-s); color: var(--ink); background: var(--raised); font: inherit; }
+.edit-line-input { width: 100%; padding: var(--space-2); border: 1px solid var(--line-control); border-radius: var(--radius-s); color: var(--ink); background: var(--raised); font: inherit; }
 .edit-line-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 /* Privacy and Terms inside Settings (#320): the help-article style at the size of the settings around it. */
 .privacy-page.doc-article { font-size: var(--fs-13); }

@@ -53,7 +53,7 @@
 .round-date { color: var(--ink); }
 .round-date-change { margin-left: var(--space-2); color: var(--accent); }
 .round-date-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
-.round-date-form :is(input, select) { min-height: var(--control-m); padding: 0 var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-s); color: var(--ink); background: var(--raised); font: inherit; }
+.round-date-form :is(input, select) { min-height: var(--control-m); padding: 0 var(--space-2); border: 1px solid var(--line-control); border-radius: var(--radius-s); color: var(--ink); background: var(--raised); font: inherit; }
 .round-date-form .inline-error { flex-basis: 100%; margin: 0; }
 .round-date-time { display: flex; align-items: center; gap: var(--space-2); }
 
@@ -172,7 +172,7 @@
 .setup-choices { display: flex; flex-wrap: wrap; gap: var(--space-3); border: 0; padding: 0; margin: 0; }
 .setup-choices legend { width: 100%; padding: 0; margin-bottom: var(--space-1); }
 .setup-choices label, .setup-check { display: inline-flex; gap: var(--space-1); align-items: center; font-size: var(--fs-15); }
-.setup-field select { padding: var(--space-1) var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-s); color: var(--ink); background: var(--canvas); font: inherit; }
+.setup-field select { padding: var(--space-1) var(--space-2); border: 1px solid var(--line-control); border-radius: var(--radius-s); color: var(--ink); background: var(--canvas); font: inherit; }
 .base-resume-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .base-resume-tab .document-meta { display: none; }
 .base-resume-read { margin: var(--space-2) 0 var(--space-3); }

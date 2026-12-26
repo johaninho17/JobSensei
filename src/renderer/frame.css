@@ -35,7 +35,7 @@ button.wordmark { cursor: pointer; }
 .place-link:hover { color: var(--ink); }
 .place-link:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 .place-link[aria-current="page"] { border-bottom-color: var(--accent); color: var(--ink); font-weight: var(--fw-strong); }
-.search-trigger { display: inline-flex; flex: 1 1 0; max-width: 260px; align-items: center; justify-content: space-between; gap: var(--space-3); min-width: 88px; min-height: var(--control-l); margin-left: auto; padding: 0 var(--space-2) 0 var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-s); color: var(--muted); background: var(--canvas); font: inherit; cursor: text; }
+.search-trigger { display: inline-flex; flex: 1 1 0; max-width: 260px; align-items: center; justify-content: space-between; gap: var(--space-3); min-width: 88px; min-height: var(--control-l); margin-left: auto; padding: 0 var(--space-2) 0 var(--space-3); border: 1px solid var(--line-control); border-radius: var(--radius-s); color: var(--muted); background: var(--canvas); font: inherit; cursor: text; }
 .search-trigger > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .search-trigger kbd { color: var(--muted); font: var(--fs-12) var(--font-ui); }
 .search-trigger:hover { border-color: var(--ink); }

@@ -21,6 +21,8 @@
   --line: color-mix(in srgb, var(--ink) 12%, transparent);
   --line-strong: color-mix(in srgb, var(--ink) 26%, transparent);
   --hover: color-mix(in srgb, var(--ink) 6%, transparent);
+  /* The edge of a field, which is known only by it: 3:1 against its background (#752, tests/control-contrast.test.ts). */
+  --line-control: color-mix(in srgb, var(--ink) 38%, transparent);
   --accent: #8fd3a8;
   --on-accent: #10261a;
   --brass-tint: color-mix(in srgb, var(--brass) 15%, transparent);
@@ -123,6 +125,7 @@
   --risk: #a63d2c;
   --accent: #1d5c3f;
   --on-accent: #ffffff;
+  --line-control: color-mix(in srgb, var(--ink) 52%, transparent);
   --sunken: color-mix(in srgb, var(--canvas) 94%, var(--ink));
   --scrim: rgba(21, 39, 30, .32);
   --shadow: 0 1px 2px rgba(21, 39, 30, .08), 0 8px 24px rgba(21, 39, 30, .08);
