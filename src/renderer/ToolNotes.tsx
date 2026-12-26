@@ -6,6 +6,7 @@ import { messageOf, toast } from "./app-shared";
 import { Field } from "./Field";
 import { Problem } from "./States";
 import { useUiState } from "./ui-state";
+import { useUnsavedEdits } from "./unsaved";
 
 /** The notes of a job nothing is written for yet, read again after an answer and when a file changed. */
 export function useToolNotes(jobId: string | null, posting: unknown): { notes: ToolNote[]; reload: () => void } {
@@ -24,6 +25,9 @@ export function useToolNotes(jobId: string | null, posting: unknown): { notes: T
 
 export const enterAnswersNothing = (event: Pick<KeyboardEvent, "key" | "preventDefault">): void => { if (event.key === "Enter") event.preventDefault(); };
 
+/** The "where" box holds words that are neither empty nor the answer already saved (#761). */
+export const toolWordsUnsaved = (open: boolean, where: string, saved: string): boolean => open && Boolean(where.trim()) && where !== saved;
+
 export function ToolNotes({ jobId, notes, onAnswered }: { jobId: string; notes: ToolNote[]; onAnswered: () => void }) {
   return <div className="tool-notes">
     {notes.map((note) => <ToolRow key={note.name} jobId={jobId} note={note} onAnswered={onAnswered} />)}
@@ -41,6 +45,7 @@ function ToolRow({ jobId, note, onAnswered }: { jobId: string; note: ToolNote; o
   const asked = useRef(false);
   const box = useRef<HTMLInputElement>(null);
   useEffect(() => { if (saidYes && asked.current) box.current?.focus(); asked.current = false; }, [saidYes]);
+  useUnsavedEdits(toolWordsUnsaved(saidYes, where, note.state === "yes" ? note.where : ""), () => { setSaidYes(false); setWhere(""); });
   async function answer(next: ToolAnswer | null, words = "") {
     setBusy(true); setProblem(null);
     try {

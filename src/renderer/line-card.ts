@@ -50,3 +50,6 @@ export function lineChoices(line: CardLine): LineChoice[] {
 export function focusAfter(step: "open" | LineChoice | "saved" | "cancelled"): "text" | "box" {
   return step === "reword" ? "box" : "text";
 }
+
+/** "Change the words" holds typed words: asked about before they are left behind (#761). An untouched box keeps no draft. */
+export const lineWordsUnsaved = (from: string | null, draft: string): boolean => from !== null && draft !== "" && draft !== from;

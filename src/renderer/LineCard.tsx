@@ -1,9 +1,10 @@
 // One line of the document and, once chosen, everything the app knows about it (U229): why to check it, what they ask,
 // what the person's files say, and the line before. Missing facts leave their label out. The rules are in line-card.ts.
 import { useRef, useState } from "react";
-import { AGY_WROTE, CHOICE_WORDS, STOP_ASKING, focusAfter, lineChoices, lineLabel, sourceOf, type CardLine, type LineChoice } from "./line-card";
+import { AGY_WROTE, CHOICE_WORDS, STOP_ASKING, focusAfter, lineChoices, lineLabel, sourceOf, type CardLine, type LineChoice, lineWordsUnsaved } from "./line-card";
 import { Problem } from "./States";
 import { useTypedDraft, useUiState, writeSession } from "./ui-state";
+import { useUnsavedEdits } from "./unsaved";
 import { FILES_LABEL } from "./words";
 import { theirWords } from "../shared/whose";
 
@@ -34,6 +35,8 @@ export function LineCard({ line, on, changed = false, working, draftKey, onPick,
   const editing = from !== null;
   const rest = (step: Parameters<typeof focusAfter>[0]) => requestAnimationFrame(() => (focusAfter(step) === "box" ? box : why).current?.focus({ preventScroll: true }));
   const stop = () => { setDraft(""); writeSession(`${draftKey}:from`, null); setFrom(null); };
+
+  useUnsavedEdits(lineWordsUnsaved(from, draft), () => stop());
 
   async function choose(choice: LineChoice, wording?: string) {
     if (choice === "reword" && wording === undefined) { setText(line.text); setFrom(line.text); rest("reword"); return; }
