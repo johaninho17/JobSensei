@@ -56,6 +56,21 @@ describe("untrue lines warn (#515)", () => {
   ])("%s", (_, run, message) => { const found = run(); expect(found).toHaveLength(1); expect(found[0]).toMatch(message); });
 });
 
+describe("a warning says what it is about, so the person sees only what they can look up (#515)", () => {
+  const kind = (text: string, more: Partial<TruthLine> = {}) => truthFailures([{ text, kind: "sentence", evidenceIds: [], ...more }], { snapshot, baseLetter })[0]?.kind;
+  it.each([
+    ["number", "Led onboarding webinars for 90 new hospital customers.", { kind: "bullet", employer: "Larkfield Software" }],
+    ["tool", "**Tools:** Excel, Kubernetes", { kind: "skills" }],
+    ["title", "As Senior Learning Architect at Larkfield Software, I have taught hospital customers.", {}],
+    ["lead", "I moved to Larkfield Software to own needs assessment sessions, and to teach.", {}],
+    ["wording", "At Brightwater Clinic I spent my days building forecast models.", {}],
+    ["wording", "I maintain Moodle courses for ward staff.", {}],
+    ["wording", "I spent the spring shipping a chatbot prototype for patient questions.", {}],
+    ["wording", "Having followed Harborline's mission for years, I would be glad to join.", {}],
+    ["number", "Having followed Harborline's mission for years, I taught 90 hospital customers.", {}],
+  ] as Array<[string, string, Partial<TruthLine>]>)("%s: %s", (wanted, text, more) => expect(kind(text, more)).toBe(wanted));
+});
+
 describe("true lines stay quiet, however they are cited (#515)", () => {
   it.each([
     ["no row cited", () => bullet("Led onboarding webinars for hospital customers.")],

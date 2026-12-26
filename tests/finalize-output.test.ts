@@ -11,7 +11,7 @@ const report = (issues: ValidationIssue[]): ApplicationValidationReport => ({
   status: "failed", jobId: "northstar-labs-support-engineer", runId: "run-1", snapshotId: "snap-1", manifestHash: "m",
   fitScore: 3.9, fitConfidence: "medium", gateStatus: "accepted", coverLetterSkipped: null, settingsScore: null, ats: null,
   keywordClasses: Array.from({ length: 200 }, (_, index) => ({ term: `term ${index}`, classification: "supported" as const, evidenceIds: ["context:work:a"] })),
-  stretch: null, framingLines: [], putBack: [], keywordNotes: [], issues,
+  stretch: null, putBack: [], keywordNotes: [], issues,
 });
 
 describe("finalize output (#475)", () => {

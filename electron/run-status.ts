@@ -1,5 +1,6 @@
 import { readFile, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { shownToPerson } from "../src/shared/check-wording";
 import type { RunStatus } from "../src/shared/schemas";
 import { assertInsideWorkspace } from "./workspace";
 import { writeTextAtomic } from "./persistence";
@@ -43,13 +44,14 @@ export async function latestRun(workspacePath: string, now = Date.now(), only?: 
     if (timingAt) candidates.push({ at: timingAt, kind: "application", load: async () => {
       const [timing, report, job] = await Promise.all([
         json<{ startedAt?: string; finalizedAt?: string; stoppedAt?: string; durationSeconds?: number; model?: string | null }>(join(state, "run_timing.json")),
-        json<{ status?: string; fitScore?: number | null; gateStatus?: string | null; issues?: Array<{ severity?: string; code?: string; message?: string }> }>(join(state, "validation_report.json")),
+        json<{ status?: string; fitScore?: number | null; gateStatus?: string | null; issues?: Array<{ severity?: string; code?: string; field?: string | null; message?: string }> }>(join(state, "validation_report.json")),
         json<{ company?: string; title?: string }>(join(state, "job.json")),
       ]);
       const unfinished = !timing?.finalizedAt && Boolean(timing?.startedAt);
       const running = unfinished && !timing?.stoppedAt && now - Date.parse(timing!.startedAt!) < RUNNING_WINDOW_MS;
       const stopped = unfinished && !running;
-      const issues = stopped ? [STOPPED_ISSUE] : report?.issues ?? [];
+      // A report saved before #515 still lists what only Agy reads.
+      const issues = stopped ? [STOPPED_ISSUE] : (report?.issues ?? []).filter(shownToPerson);
       return { kind: "application", jobId, roundId: null, label: [job?.company, job?.title].filter(Boolean).join(", ") || jobId, at: timing?.finalizedAt ?? timing?.startedAt ?? new Date(timingAt).toISOString(), durationSeconds: timing?.durationSeconds ?? null, state: running ? "running" : stopped ? "failed" : issueState(report?.status, issues), fitScore: stopped ? null : report?.fitScore ?? null, gate: stopped ? null : report?.gateStatus ?? null, issues: running ? [] : topIssues(issues), model: timing?.model ?? null };
     } });
     const interviewState = join(jobsRoot, jobId, "interviews", ".sensei");
