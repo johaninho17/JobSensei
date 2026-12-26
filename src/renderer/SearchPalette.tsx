@@ -30,13 +30,14 @@ export type PaletteEntry =
 const same = (a: string | null, b: string) => a !== null && a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /**
- * What Enter opens (U229): the entry the person moved to with the arrow keys, else the one job whose company or title is
- * exactly what they typed. A similar name never opens by itself, nor do two jobs at one company. -1 opens nothing.
+ * What Enter opens, and what is marked: the entry the person moved to with the arrow keys, else the one job whose company
+ * or title is exactly what they typed (U229), else the first match (#718). -1, before anything is typed, opens nothing.
  */
 export function entryForEnter(query: string, entries: PaletteEntry[], moved: number): number {
   if (moved >= 0) return moved < entries.length ? moved : -1;
   const exact = entries.flatMap((entry, index) => entry.type === "result" && entry.result.kind === "job" && [entry.result.title, entry.result.company, entry.result.subtitle].some((name) => same(name, query)) ? [index] : []);
-  return exact.length === 1 ? exact[0]! : -1;
+  if (exact.length === 1) return exact[0]!;
+  return query.trim() ? entries.findIndex((entry) => entry.type === "action" || entry.result.kind === "job" || Boolean(entry.result.relativePath)) : -1;
 }
 
 const resultGroups: Array<[SearchResultKind, string]> = [
@@ -111,7 +112,8 @@ export function SearchPalette({ open, actions, onClose, onOpenResult }: { open: 
 
   // Results that arrive after an arrow key change what stands where, so the place is chosen again.
   useEffect(() => setMoved(-1), [entries]);
-  const activeIndex = entryForEnter(query, entries, moved);
+  // While the search is still out, only actions are listed; none of them is marked for Enter before the jobs arrive.
+  const activeIndex = loading && moved < 0 ? -1 : entryForEnter(query, entries, moved);
 
   if (!open) return null;
 

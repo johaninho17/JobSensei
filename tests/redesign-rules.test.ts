@@ -44,15 +44,17 @@ describe("no shortcut of one letter unless the person turned them on", () => {
   });
 });
 
-describe("Enter in the search opens only what was named or chosen", () => {
+describe("Enter in the search opens what is marked", () => {
   const job = (company: string, title = "Analyst"): PaletteEntry => ({ type: "result", result: { id: `${company}-${title}`, kind: "job", title: company, subtitle: title, company, relativePath: null, jobId: company, excerpt: null, score: 1 } }) as PaletteEntry;
   it("an exact company or title opens, in any case", () => {
     expect(entryForEnter("northwind ", [job("Harbor"), job("Northwind")], -1)).toBe(1);
     expect(entryForEnter("Data lead", [job("Harbor", "Data lead")], -1)).toBe(0);
   });
-  it("a similar name opens nothing, nor does a name two jobs share", () => {
-    expect(entryForEnter("north", [job("Northwind")], -1)).toBe(-1);
-    expect(entryForEnter("Northwind", [job("Northwind"), job("Northwind", "Lead")], -1)).toBe(-1);
+  it("with several matches the first one is marked and opens (#718); before typing, nothing", () => {
+    expect(entryForEnter("north", [job("Northwind"), job("Northgate")], -1)).toBe(0);
+    expect(entryForEnter("Northwind", [job("Northwind"), job("Northwind", "Lead")], -1)).toBe(0);
+    const unfiled = { type: "result", result: { id: "f", kind: "career", title: "north.md", relativePath: null } } as PaletteEntry;
+    expect(entryForEnter("north", [unfiled, job("Northwind")], -1)).toBe(1);
     expect(entryForEnter("", [job("Northwind")], -1)).toBe(-1);
   });
   it("what the arrow keys moved to opens", () => expect(entryForEnter("north", [job("Northwind"), job("Northgate")], 1)).toBe(1));
