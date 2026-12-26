@@ -1,6 +1,6 @@
 # JobSensei design system
 
-Values live in one place: `src/renderer/tokens.css`. This document explains them; it never restates hex codes. Component layout lives in `src/renderer/frame.css` (top bar, page row, Agy panel's place), `src/renderer/parts.css` (the shared parts), `src/renderer/layout.css` (pages, interview view) and `src/renderer/styles.css` (documents, terminal, Settings). None of them defines color, font, or spacing values of its own.
+Values live in one place: `src/renderer/tokens.css`. This document explains them; it never restates hex codes. Component layout lives in `src/renderer/frame.css` (top bar, page row, Agy panel's place), `src/renderer/parts.css` (the shared parts), `src/renderer/layout.css` (pages, interview view) and `src/renderer/styles.css` (documents, terminal, Settings). None of them defines color or font of its own, and new spacing, corners, control heights, weights and line heights are named from the tokens. What a stylesheet still types by hand is counted and may only fall (#752, `tests/spacing-scale.test.ts`); the job page's spacing is moved when that page changes.
 
 ## Who it is for
 A private, local workbench for a job seeker in any field. Two jobs matter most: knowing the next step for each application, and glancing at cues during a live interview.
@@ -12,6 +12,7 @@ A private, local workbench for a job seeker in any field. Two jobs matter most: 
 | `--pick` | The chosen line and the request it goes with |
 | `--ink`, `--muted` | Text, secondary text |
 | `--line`, `--line-strong`, `--hover` | Dividers and borders, hover fill (derived from `--ink`) |
+| `--line-control` | The edge of a field, which is known only by it: 3:1 against its background in both themes (#752, `tests/control-contrast.test.ts`). Dividing lines never use it. |
 | `--accent`, `--on-accent` | Pine green: primary buttons, links, current navigation item |
 | `--brass` | "Do this next": the next step, and nothing else. At most one brass element per screen (`npm run drive -- brass`). |
 | `--leaf` | Met, ready, done |
@@ -23,10 +24,19 @@ Light is the default theme. Dark is neutral graphite with green accents, not dar
 
 ## Type
 - UI and body: Atkinson Hyperlegible Next (bundled, OFL), chosen for legibility during live calls.
-- Titles use the same sans at weight 600 (#541, U193: no serif). h1 28px, h2 18px, h3 15px.
+- Titles use the same sans at `--fw-strong` (#541, U193: no serif). h1 22px, h2 18px, h3 15px; the next-step heading is 28px.
+- Two weights: `--fw-normal` (400) and `--fw-strong` (600).
+- Three line heights: `--lh-tight` (1.25) for headings and one-line controls, `--lh-body` (1.45) for the app's text, `--lh-read` (1.65) for long reading. A single glyph uses 1.
 - Monospace only for code, file contents, and the terminal.
 - Buttons: `.btn-primary` (one per area), `.btn-quiet`, `.btn-link`, `.btn-small` for compact rows; `.icon-button` and the document toolbar's `.editor-button` match them. No one-off button classes (tests/design-tokens.test.ts).
 - Scale: `--fs-12` to `--fs-35` (1.25 ratio, 15px base). Sentence case everywhere. No all-caps labels, tracked-out eyebrows, or "A · B · C" meta strings.
+
+## Spacing, corners and heights
+- One base: Apple's Human Interface Guidelines for principles and minimums (13px text, never under 10px; controls 28px, never under 20px; larger text up to 200%), and our own 4px scale for numbers.
+- Spacing: `--space-1` to `--space-7` (4, 8, 12, 16, 24, 32, 48px) and `--space-wide` (20px). Small inner gaps may also be typed as 2, 6 or 10px, and a hairline as 1px. A margin or padding above 48px is room kept for something placed there, not a step of the scale.
+- Corners: `--radius-s` (6px), `--radius-m` (10px), `--radius-pill`; circles are 50%.
+- Control heights: `--control-s` (28px: row actions, chips), `--control-m` (32px: most controls), `--control-l` (36px: fields and main actions). Heights under 28px, and marks and rows that are not sized as controls, are named one by one in `tests/spacing-scale.test.ts`.
+- The same test counts what each stylesheet still types by hand. A count may only fall.
 
 ## Layout
 ```
@@ -42,7 +52,7 @@ Light is the default theme. Dark is neutral graphite with green accents, not dar
 - First setup (new workspace; with jobs already there and the name or resume missing, in About you only): one page with three steps in one card (Your resume · Sign in to Agy · Add your first job). One step is open at a time with one primary button; a done step shows a tick and a one-line summary, a skipped one keeps its number. With no jobs yet the places, search, and Agy button are hidden; during the sign-in the right panel shows only Agy's own screen. About you → What is missing lists the extras afterwards.
 - Job page: company, title (h1), then one header line (status, fit ring, settings score, short location, "N to check", PDFs, ⋯), the brass Next bar, the progress strip (Drafted · Checked · PDF ready · Applied · Interview, #547), and **one** tab row (#550): plain tabs Overview · Resume · Cover letter · Questions · Interview · Files, then one **More** tab whose menu lists Checks and fit and Posting, each with a one-line description (the tab keeps its name and shows as selected while one is open). Checks and fit is one page: the check, then Fit. Resume and Cover letter have "Compare with base" at the right of the tab row. Files has a drop area to add files to the job (#548). The fit ring opens Checks and fit at Fit; the evaluation file keeps IDs (`req:N`, `must:N`) in an ID column so every requirement reads as plain text (#329). Files has subtabs Application · Interview · Other. Checks states the result in words, with pipeline diagnostics under "Pipeline details".
 - Interview tab: the job's rounds on the line at the top (`RoundLine`) and one next step on the title line (`roundStep`), then a view switch (Questions · Prep notes · Research · Practice · Afterwards) with who, when and the ⋯ menu at the right. Questions is two texts (`TwoTexts`): what they may ask at the left, the person's own points at the right, one question at a time. Questions, prep and research each say which job they were written for (`WrittenFor`). Live mode (`LiveMode.tsx`) shows one card at a time with a timer, in the main window or a pop-out window.
-- Content is left-aligned with a max width of about 1180px; reading columns (prep, research, documents) stay near 760–820px.
+- Pages fill the window. Reading text (a posting, resume, letter, prep notes) stops at `--measure` (75 characters) and a form at `--form-max`; no page sets a width of its own (#520).
 - **Flat panels.** Content sits in flat panels (see Page templates below): a hairline border on the raised surface, no shadow. One brass element per screen.
 - **Readable generated text:** prep and research render with `markdownHtml(…, { readable: true })`: tables, a small "source" link instead of URLs, IDs in a hover marker (ⓘ), and met/learnable/gap badges.
 - **Subtabs** (`SubTabs.tsx`) split a long page into views instead of stacking boxes: one component everywhere, underlined, arrow keys move between tabs, actions sit at the right of the row.

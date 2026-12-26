@@ -15,27 +15,27 @@
 .shell.is-agy-drawer .terminal-panel { grid-area: 3 / 1 / 4 / -1; border-top: 1px solid var(--line-strong); border-left: 0; border-radius: var(--radius-m) var(--radius-m) 0 0; box-shadow: var(--shadow); animation: drawer-in var(--move); }
 @keyframes drawer-in { from { transform: translateY(24px); opacity: 0; } }
 /* The panel's header stays on one row down to its smallest width. */
-.shell.is-agy-slim .terminal-header { flex-wrap: nowrap; gap: var(--space-2); padding-inline: 12px 10px; }
+.shell.is-agy-slim .terminal-header { flex-wrap: nowrap; gap: var(--space-2); padding-inline: var(--space-3) 10px; }
 .shell.is-agy-slim .terminal-header-title-group { gap: var(--space-2); }
 .shell.is-agy-slim .view-toggle-btn { padding-inline: 6px; }
-.shell.is-agy-slim .terminal-more > summary { padding-inline: 7px; }
+.shell.is-agy-slim .terminal-more > summary { padding-inline: 6px; }
 
 .topbar { display: flex; align-items: center; gap: var(--space-2); min-width: 0; min-height: var(--bar-h); padding: 0 var(--page-pad); border-bottom: 1px solid var(--line); background: var(--raised); }
-.wordmark { display: inline-flex; flex: none; align-items: center; gap: var(--space-2); padding: 0; border: 0; border-radius: var(--radius-s); color: var(--ink); background: none; font: 700 var(--fs-15)/1.2 var(--font-ui); }
+.wordmark { display: inline-flex; flex: none; align-items: center; gap: var(--space-2); padding: 0; border: 0; border-radius: var(--radius-s); color: var(--ink); background: none; font: var(--fw-strong) var(--fs-15)/var(--lh-tight) var(--font-ui); }
 button.wordmark { cursor: pointer; }
-.wordmark-mark { display: grid; place-items: center; width: 24px; height: 24px; border-radius: var(--radius-s); color: var(--on-accent); background: var(--accent); font: 700 var(--fs-15)/1 var(--font-ui); }
+.wordmark-mark { display: grid; place-items: center; width: 24px; height: 24px; border-radius: var(--radius-s); color: var(--on-accent); background: var(--accent); font: var(--fw-strong) var(--fs-15)/1 var(--font-ui); }
 /* Edition name in small print under the app name (src/shared/edition.ts). */
-.wordmark-name { display: inline-flex; flex-direction: column; line-height: 1.1; text-align: left; }
-.wordmark-edition { color: var(--muted); font: 600 var(--fs-12)/1.2 var(--font-ui); }
+.wordmark-name { display: inline-flex; flex-direction: column; line-height: var(--lh-tight); text-align: left; }
+.wordmark-edition { color: var(--muted); font: var(--fw-strong) var(--fs-12)/var(--lh-tight) var(--font-ui); }
 .places { display: flex; flex: 0 1 max-content; align-self: stretch; gap: var(--space-1); min-width: 0; margin-left: var(--space-3); }
 /* The search gives way first; of the places only a long candidate's name does, never the others. */
 .place { display: inline-flex; flex: none; align-items: center; min-width: 0; }
 .place:has(.candidate-switcher) { flex: 0 1 auto; }
-.place-link { align-self: stretch; min-width: 0; padding: 2px var(--space-3) 0; overflow: hidden; border: 0; border-bottom: 2px solid transparent; color: var(--muted); background: none; font: 500 var(--fs-14) var(--font-ui); text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.place-link { align-self: stretch; min-width: 0; padding: 2px var(--space-3) 0; overflow: hidden; border: 0; border-bottom: 2px solid transparent; color: var(--muted); background: none; font: var(--fw-normal) var(--fs-14) var(--font-ui); text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .place-link:hover { color: var(--ink); }
 .place-link:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
-.place-link[aria-current="page"] { border-bottom-color: var(--accent); color: var(--ink); font-weight: 600; }
-.search-trigger { display: inline-flex; flex: 1 1 0; max-width: 260px; align-items: center; justify-content: space-between; gap: var(--space-3); min-width: 88px; min-height: 36px; margin-left: auto; padding: 0 var(--space-2) 0 var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-s); color: var(--muted); background: var(--canvas); font: inherit; cursor: text; }
+.place-link[aria-current="page"] { border-bottom-color: var(--accent); color: var(--ink); font-weight: var(--fw-strong); }
+.search-trigger { display: inline-flex; flex: 1 1 0; max-width: 260px; align-items: center; justify-content: space-between; gap: var(--space-3); min-width: 88px; min-height: var(--control-l); margin-left: auto; padding: 0 var(--space-2) 0 var(--space-3); border: 1px solid var(--line-control); border-radius: var(--radius-s); color: var(--muted); background: var(--canvas); font: inherit; cursor: text; }
 .search-trigger > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .search-trigger kbd { color: var(--muted); font: var(--fs-12) var(--font-ui); }
 .search-trigger:hover { border-color: var(--ink); }
@@ -49,11 +49,11 @@ button.wordmark { cursor: pointer; }
 .topbar-menu-list { position: absolute; z-index: 60; top: calc(100% + 6px); right: 0; width: 240px; }
 
 .page-row { display: flex; flex-wrap: wrap; gap: 0 var(--space-5); padding: 0 var(--page-pad); border-bottom: 1px solid var(--line); background: var(--canvas); }
-.page-row button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0; border: 0; color: var(--muted); background: none; font: 500 var(--fs-13) var(--font-ui); cursor: pointer; }
+.page-row button { display: inline-flex; align-items: center; gap: 6px; min-height: var(--control-l); padding: 0; border: 0; color: var(--muted); background: none; font: var(--fw-normal) var(--fs-13) var(--font-ui); cursor: pointer; }
 .page-row button:focus-visible { border-radius: 0; box-shadow: inset 0 -2px 0 var(--accent); }
 .page-row button:hover { color: var(--ink); }
-.page-row button[aria-current="page"] { color: var(--ink); font-weight: 600; }
-.page-row button > span { color: var(--accent); font-weight: 600; }
+.page-row button[aria-current="page"] { color: var(--ink); font-weight: var(--fw-strong); }
+.page-row button > span { color: var(--accent); font-weight: var(--fw-strong); }
 
 /* Short of room, the words that say something the rest already says go first. */
 @container frame (max-width: 1000px) { .search-trigger kbd { display: none; } .update-pill { display: none; } .place-link { padding-inline: var(--space-2); } }
