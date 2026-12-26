@@ -1,5 +1,5 @@
 // Recruiter Edition (plan Q2): the recruiter's own settings: name and agency (for reports), the defaults every
-// candidate inherits unless their Profile → Settings says otherwise, and privacy. Opened from the top bar, ⌘, and
+// candidate inherits unless their own Settings say otherwise, and privacy. Opened from the top bar, ⌘, and
 // the Candidates page. Only rendered when FEATURES.candidates is on.
 import { agyBehaviorSchema, type AgyBehavior } from "../shared/agy-behavior";
 import { AgyBehaviorSettings } from "./AgyBehaviorSettings";
@@ -76,7 +76,7 @@ export function RecruiterSettingsDialog({ onClose, onSaved }: { onClose: () => v
         </section>
         <section>
           <h3>Defaults for every candidate</h3>
-          <p className="muted">A candidate follows these unless their Profile → Settings says otherwise.</p>
+          <p className="muted">A candidate follows these unless their own Settings say otherwise.</p>
           <label className="settings-toggle-row"><input type="checkbox" checked={defaults.tailorSummary} onChange={(event) => set({ tailorSummary: event.target.checked })} /><span><strong>Tailor the resume summary</strong><small>Only for resumes that already have a summary; otherwise it stays as written.</small></span></label>
           <label><span>Instructions for Agy <small>one per line; for every candidate. A candidate's own instructions win, and nothing here can override the truth rules (no invented facts).</small></span><textarea rows={4} value={instructions} placeholder={"Use US spelling.\nKeep each bullet to one line.\nNever mention salary or reasons for leaving."} onChange={(event) => { setInstructions(event.target.value); setState("ready"); }} /></label>
           <label><span>PDF text size</span><select value={defaults.pdfTextSize} onChange={(event) => set({ pdfTextSize: event.target.value as PdfTextSize })}>{(Object.keys(PDF_SIZE_LABEL) as PdfTextSize[]).map((size) => <option key={size} value={size}>{PDF_SIZE_LABEL[size]}</option>)}</select></label>

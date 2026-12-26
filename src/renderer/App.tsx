@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { OverviewView, describeApplication } from "./OverviewView";
 import { asJob } from "../shared/application-history";
-import { ContentNotice } from "./ContentNotice";
 import { ConfirmHost, askConfirm } from "./confirm";
 import { goTarget, neighborJob, statusKeyAction } from "../shared/shortcuts";
 import { createPortal } from "react-dom";
@@ -23,10 +22,6 @@ import { CandidateGate, CandidateResumeCard, CandidateSwitcher, RecruiterNotes }
 import { PipelineView } from "./Pipeline";
 import { type CandidatesState } from "../shared/candidates";
 import { JobSearchView } from "./JobSearchView";
-import { ProfileQuestions } from "./ProfileQuestions";
-import { DataAnalysis } from "./DataAnalysis";
-import { BulletBankPanel } from "./BulletBankPanel";
-import { SavedAnswers } from "./SavedAnswers";
 import { DocsView } from "./DocsView";
 import { AgyView } from "./AgyView";
 import { agyBehaviorSchema, clearBeforeJob, effectiveBehavior } from "../shared/agy-behavior";
@@ -53,7 +48,6 @@ import { PageRow, QuickMenu, TopBar, Wordmark } from "./TopBar";
 import { leaveRequest, OPEN_JOB_REQUEST, readSaved, takeRequest, useScrollMemory, writeSaved, writeSession } from "./ui-state";
 import { AGY_SLIM, GRIP, PAGE_MIN, shellLayout, useWindowWidth } from "./shell-layout";
 import { setSingleKeys, singleKeysOn } from "./single-keys";
-import { MockInterviewView } from "./MockInterviewView";
 import { UNNAMED_CLIENT } from "../shared/posting-company";
 import { movedLine, undoApplies, withToast, withoutMovesOf } from "./move-toasts";
 import type { MenuChoice } from "./Menu";
@@ -185,7 +179,6 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   const [readiness, setReadiness] = useState<Readiness | null>(null);
   /** Known to be signed out: a job sent to Agy waits for the user, not for Agy. */
   const needsSignIn = readiness !== null && !agySignedIn(readiness);
-  /** Counts requests for Profile's Sources tab; each one draws the page again on that tab. */
   // The first-run flow is finished once (per computer); existing workspaces with jobs never see it.
   const [onboardingDone, setOnboardingDone] = useState(() => { try { return readSaved("sensei-onboarding-done") === "1"; } catch { return false; } });
   function finishOnboarding() {
@@ -539,7 +532,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     window.addEventListener("paste", paste);
     return () => { window.removeEventListener("dragenter", enter); window.removeEventListener("dragleave", leave); window.removeEventListener("dragover", over); window.removeEventListener("drop", reset, true); window.removeEventListener("dragend", reset); window.removeEventListener("drop", drop); window.removeEventListener("paste", paste); };
   }, []);
-  // New career files since the user last reviewed Career context (first run: everything counts as seen).
+  // New career files since the user last reviewed them (first run: everything counts as seen).
   const [knownContext, setKnownContext] = useState<string[] | null>(() => { try { const raw = readSaved("sensei-known-context"); return raw ? JSON.parse(raw) as string[] : null; } catch { return null; } });
   const contextFiles = filePaths(tree).filter((path) => path.startsWith("context/"));
   const newContextFiles = knownContext ? contextFiles.filter((path) => !knownContext.includes(path)) : [];
@@ -1127,10 +1120,10 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       writeSaved("sensei-known-context", JSON.stringify(seen));
       const copied = result.added.length - result.skipped.filter((item) => item.reason.startsWith("already added")).length;
       const skipped = result.skipped.filter((item) => !item.reason.startsWith("already added"));
-      // New files are read into evidence rows to approve on Profile (U145); the check runs in the background.
+      // New files are read into evidence rows to approve in About you (U145); the check runs in the background.
       if (copied && FEATURES.dataAnalysis) void window.sensei.analysis.run().catch(() => undefined);
       const fresh = newlyAdded(result);
-      showToast([copied ? `Added ${plural(copied, "file")} to career files${FEATURES.dataAnalysis ? ". Rows to approve will appear on Profile" : ", checked for Agy"}` : "", skipped.length ? `Skipped ${skipped.map((item) => `${item.name} (${item.reason})`).join("; ")}` : ""].filter(Boolean).join(". ") || "Those files were already in context", fresh.length ? () => void undoAdded(fresh) : undefined);
+      showToast([copied ? `Added ${plural(copied, "file")} to career files${FEATURES.dataAnalysis ? ". Facts to approve will appear in About you" : ", checked for Agy"}` : "", skipped.length ? `Skipped ${skipped.map((item) => `${item.name} (${item.reason})`).join("; ")}` : ""].filter(Boolean).join(". ") || "Those files were already in context", fresh.length ? () => void undoAdded(fresh) : undefined);
       void loadReadiness();
     } catch (caught) { setError(messageOf(caught, "Unable to add those files.")); }
   }

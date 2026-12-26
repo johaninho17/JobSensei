@@ -1,5 +1,5 @@
 import { jobLabel } from "../shared/job-company";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { ContentNotice } from "./ContentNotice";
 import { isArchived } from "../shared/tracker";
 import { type InterviewOverview, type JobFolderSummary } from "../shared/schemas";

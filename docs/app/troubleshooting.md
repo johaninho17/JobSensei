@@ -21,10 +21,10 @@ Without a Google AI Pro subscription, Antigravity offers only Gemini 4 Hydrogen,
 ## A draft says something that isn't true, or misses something real
 
 <!-- feature:!candidates -->
-Drafts only use your work records. Add or fix the record (Profile → Sources), then run the job again from its ⋯ menu. Editing the draft by hand fixes only that one job.
+Drafts only use your work records. Add or fix the record (About you → Your files), then run the job again from its ⋯ menu. Editing the draft by hand fixes only that one job.
 <!-- /feature -->
 <!-- feature:candidates -->
-Drafts only use the candidate's files and your notes. Add a line to their notes or fix the file (Profile → Notes or Files), then run the job again from its ⋯ menu. Editing the draft by hand fixes only that one job. A rule for every job (wording, things never to write) goes in Instructions for Agy instead (Settings, or Profile → Settings for one candidate).
+Drafts only use the candidate's files and your notes. Add a line to their notes or fix the file (the candidate → Notes or Files), then run the job again from its ⋯ menu. Editing the draft by hand fixes only that one job. A rule for every job (wording, things never to write) goes in Instructions for Agy instead (Settings, or the candidate → Settings for one).
 <!-- /feature -->
 
 ## A posting can't be read

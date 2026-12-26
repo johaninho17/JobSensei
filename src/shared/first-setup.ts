@@ -12,7 +12,7 @@ export function setupSteps(state: { hasProfile: boolean; resumeDone: boolean; re
 /**
  * What the window shows while setup is needed. `firstRun`: no jobs yet, so the places and search, which lead nowhere,
  * are hidden. `page`: setup takes the page. Someone who has jobs (their resume went missing) keeps every page, and
- * finds setup on Profile. `panel`: the right panel; during sign-in it is Agy's own screen, and it always shows when it has width.
+ * finds setup in About you. `panel`: the right panel; during sign-in it is Agy's own screen, and it always shows when it has width.
  */
 export function setupShell(state: { needsSetup: boolean; candidates: boolean; jobCount: number; signingIn: boolean; panelOpen: boolean; onProfile: boolean }): { firstRun: boolean; page: boolean; signIn: boolean; panel: boolean } {
   const setup = state.needsSetup && !state.candidates;

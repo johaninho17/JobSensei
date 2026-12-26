@@ -2,7 +2,7 @@
 // may use as facts. src/shared/readiness.ts owns the steps.
 import { useEffect, useState, type ReactNode } from "react";
 import { LogisticsForm, PrivateNamesField, StoryFieldsForm, VoiceFileField } from "./ProfileFields";
-import { type CandidateProfile, type WorkspaceSummary, type InterviewLogistics, type SavedProfile } from "../shared/schemas";
+import { type CandidateProfile, type InterviewLogistics, type SavedProfile } from "../shared/schemas";
 import { type Readiness, type ReadinessItem } from "../shared/readiness";
 import { Section } from "./Section";
 import { WorkspaceFolders } from "./WorkspaceFolders";

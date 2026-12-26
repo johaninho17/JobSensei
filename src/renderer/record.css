@@ -161,9 +161,44 @@
 .recording-copies { margin: 0; padding: 0; list-style: none; font-size: var(--fs-13); }
 .add-recording-facts { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--space-3) var(--space-4); }
 
+/* Get better, the setup forms and the base resume. */
+.context-add { margin: var(--space-3) 0; }
+.context-add p { margin: 0; font-size: var(--fs-13); color: var(--muted); }
+.context-add .segmented { justify-self: start; }
+.setup-editor p { margin: 0; font-size: var(--fs-13); }
+.setup-field { display: grid; gap: 4px; font-size: var(--fs-13); }
+.setup-field span { color: var(--muted); }
+.setup-field input, .setup-field textarea { width: 100%; }
+.setup-choices { display: flex; flex-wrap: wrap; gap: var(--space-3); border: 0; padding: 0; margin: 0; }
+.setup-choices legend { width: 100%; padding: 0; margin-bottom: var(--space-1); }
+.setup-choices label, .setup-check { display: inline-flex; gap: var(--space-1); align-items: center; font-size: var(--fs-15); }
+.setup-field select { padding: 4px var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-s); color: var(--ink); background: var(--canvas); font: inherit; }
+.base-resume-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.base-resume-tab .document-meta { display: none; }
+.base-resume-read { margin: var(--space-2) 0 var(--space-3); }
+.base-resume-read ul { margin: var(--space-1) 0 0; padding-left: var(--space-4); color: var(--muted); font-size: var(--fs-13); }
+.better-work h2 { margin: 0; color: var(--muted); font: 600 var(--fs-13) var(--font-ui); }
+.better-work p { margin: var(--space-1) 0 0; font-size: var(--fs-13); }
+.better-first { display: grid; gap: var(--space-4); margin: var(--space-1) 0 0; padding: 0 0 0 1.4em; }
+.better-first > li::marker { color: var(--muted); font-size: var(--fs-18); font-weight: 600; }
+.better-work .better-first h3 { margin: 0; color: var(--ink); font: 600 var(--fs-18)/1.35 var(--font-ui); }
+.better-group { margin-top: var(--space-4); }
+.better-group > h2 { margin-bottom: var(--space-1); }
+.better-row { padding: var(--space-2) 0; border-top: 1px solid var(--line); }
+.better-row > summary { cursor: pointer; }
+.better-row > p { padding-left: var(--space-4); }
+.better-side { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; font-size: var(--fs-13); }
+.better-side li + li { padding-top: var(--space-2); border-top: 1px solid var(--line); }
+.better-side small { display: block; font-size: var(--fs-12); }
+.better-more > summary { cursor: pointer; color: var(--accent); font-size: var(--fs-13); }
+.better-more > ul { margin-top: var(--space-2); }
+.content-notice-actions { display: flex; gap: var(--space-2); }
+
 /* About you: what is missing, the person's facts, and what was added for them. */
 .section-page-main > * { min-width: 0; }
 .about-page .list-open { grid-template-columns: minmax(0, 4fr) minmax(0, 3fr) minmax(0, 2fr); }
+/* What to do better, and what a step holds, are read whole. */
+.about-page .list-title:has(small) { white-space: normal; }
 /* A setup step says what it holds under its name; nothing stands beside it but its state. */
 .setup-steps .list-open { grid-template-columns: minmax(0, 6fr) auto; }
 .setup-steps .list-place:empty { display: none; }
@@ -192,7 +227,6 @@
 .add-bullet { display: grid; gap: var(--space-3); max-width: var(--form-max); }
 .add-bullet > button { justify-self: start; }
 .saved-answer p { margin: 0 0 var(--space-3); max-width: var(--measure); white-space: pre-wrap; }
-.better-work { display: grid; gap: var(--space-4); padding: 0; border: 0; background: none; }
 @container app-page (max-width: 760px) {
   .about-group { display: block; }
   .about-group > h3 { padding: 0 0 var(--space-2); }

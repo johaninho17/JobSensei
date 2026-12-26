@@ -31,9 +31,9 @@ const resumeCache = new Map<string, { key: string; check: ResumeCheck }>();
 /** Whether the base resume's structure can be read, cached by path and modification time. */
 export async function checkBaseResume(workspacePath: string, relativePath: string): Promise<ResumeCheck> {
   const absolute = resolve(workspacePath, relativePath);
-  if (absolute !== resolve(workspacePath) && !absolute.startsWith(`${resolve(workspacePath)}${sep}`)) return { ok: false, read: null, message: "The base resume must be inside the workspace's resumes folder. Choose it again in Profile → Setup." };
+  if (absolute !== resolve(workspacePath) && !absolute.startsWith(`${resolve(workspacePath)}${sep}`)) return { ok: false, read: null, message: "The base resume must be inside the workspace's resumes folder. Choose it again." };
   const info = await stat(absolute).catch(() => null);
-  if (!info?.isFile()) return { ok: false, read: null, message: `The base resume file is missing (${relativePath}). Choose it again in Setup.` };
+  if (!info?.isFile()) return { ok: false, read: null, message: `The base resume file is missing (${relativePath}). Choose it again.` };
   // A PDF's structure comes from the .docx/.md with its name beside it, so those files are part of the cache key.
   const companions = extname(absolute).toLowerCase() === ".pdf"
     ? await Promise.all((await readdir(dirname(absolute)).catch(() => [] as string[])).filter((name) => /\.(?:md|docx)$/i.test(name)).sort().map(async (name) => `${name}@${(await stat(join(dirname(absolute), name)).catch(() => null))?.mtimeMs ?? 0}`))
@@ -222,7 +222,7 @@ export async function computeReadiness(input: ReadinessInput): Promise<Readiness
     const context = items.find((entry) => entry.id === "context");
     if (context) Object.assign(context, {
       title: "Candidate files and notes",
-      detail: careerPaths.length ? `${careerPaths.length} file${careerPaths.length === 1 ? "" : "s"} used for tailoring.` : "None yet. Add older resumes, a LinkedIn export, notes, or recruiter notes in Career context.",
+      detail: careerPaths.length ? `${careerPaths.length} file${careerPaths.length === 1 ? "" : "s"} used for tailoring.` : "None yet. Add older resumes, a LinkedIn export, notes, or recruiter notes.",
       improves: "Everything here counts as the candidate's evidence; with only a resume, drafts reword the resume's own lines.",
     });
   }
