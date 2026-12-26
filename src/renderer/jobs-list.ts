@@ -4,7 +4,7 @@
 import { localDay, parseDay } from "../shared/dates";
 import { capabilitiesIn } from "../shared/capabilities";
 import type { InboxItem } from "../shared/job-search";
-import { activeInterviews, dayWords, roundAction, roundDay, stepWhen, type InterviewStep } from "../shared/interview-progress";
+import { dayWords, roundAction, roundDay, stepWhen, type InterviewStep } from "../shared/interview-progress";
 import { normalPayText } from "../shared/pay";
 import type { JobFolderSummary, TrackerStatus } from "../shared/schemas";
 import { STATUS_GROUPS, TRACKER_LABELS, appliedToday, effectiveAppliedAt, effectiveStatus, isArchived, readyToSend, reachedInterview, staleApplications, statusGroupOf, type StatusGroup } from "../shared/tracker";
@@ -43,7 +43,7 @@ export function groupOf(job: JobFolderSummary, lines: OpenLines, now = new Date(
   if (needOf(job, lines, now)) return "need";
   const status = effectiveStatus(job);
   if (status === "interviewing" || status === "offer") return "interviews";
-  if (status === "applied") return FEATURES.interviews && activeInterviews([job]).length ? "interviews" : "applied";
+  if (status === "applied") return "applied";
   return fresh(job, now) ? "new" : "saved";
 }
 
@@ -238,7 +238,8 @@ const decide = (name: string, asks: string | null) => asks ? `Decide on ${name}.
 export function headStep(groups: ListedGroup[], lines: OpenLines, rounds: Record<string, NextRound> = {}, now = new Date()): HeadStep | null {
   const today = localDay(now), tomorrow = localDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
   const entries = (id: GroupId) => groups.find((group) => group.id === id)?.entries ?? [];
-  const interviews = entries("interviews").flatMap((entry) => {
+  // An applied job can have a round coming too: its reminder leads here, wherever its row stands.
+  const interviews = [...entries("interviews"), ...entries("applied")].flatMap((entry) => {
     const step = entry.kind === "job" ? rounds[entry.id] : null;
     return step ? [{ entry, step, day: step.state === "done" ? null : roundDay(step.date), action: roundAction(step, FEATURES.mockInterview, today) }] : [];
   });
