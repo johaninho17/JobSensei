@@ -121,3 +121,16 @@ describe("Postings takes what Add jobs takes", () => {
     expect(source).not.toMatch(/value\.length < \d+/);
   });
 });
+
+describe("Jobs says whose application it is (#756)", () => {
+  it("never calls the candidate's application, resume or interview the recruiter's", () => {
+    const said = ["Finish your application to Northstar.", "Send your application to Northstar.", "Check 2 lines before you apply to Northstar.", "Prepare for your interview with Northstar.", "In your resume", "In your letter, 1 of 2 to check"];
+    expect(said.map(theirWords)).toEqual(said);
+    setWritesForOthers(true);
+    try {
+      expect(said.map(theirWords)).toEqual(["Finish their application to Northstar.", "Send their application to Northstar.", "Check 2 lines before they apply to Northstar.", "Prepare for their interview with Northstar.", "In their resume", "In their letter, 1 of 2 to check"]);
+    } finally { setWritesForOthers(false); }
+    expect(readFileSync("src/renderer/jobs-list.ts", "utf8")).not.toMatch(/[^(]`(?:Check|Finish|Send|Prepare)[^`]*\byour?\b/);
+    expect(readFileSync("src/renderer/JobRowDetail.tsx", "utf8")).toContain("theirWords(first.document");
+  });
+});

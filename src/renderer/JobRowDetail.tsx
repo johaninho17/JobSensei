@@ -1,6 +1,7 @@
 // What a row says once it is open (U229): the line to check, the PDFs to make, or what a new job asks for, and the
 // decision under it. After a decision the row says what the job is now and offers the next one; it never moves on by
 // itself (lead-changes 17c). The page keeps the row in place (JobsHome.tsx).
+import { theirWords } from "../shared/whose";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { shortDay, type InboxItem } from "../shared/job-search";
 import { linesOf, needsLook, toCheck, type JobLines, type LineChoice } from "../shared/job-lines";
@@ -92,7 +93,7 @@ function CheckLines({ job, onLines, openJob }: { job: JobFolderSummary; onLines:
   if (problem) return <><Problem>{problem}</Problem><div className="row-choices">{openJob}</div></>;
   // The first text stays the same element while the lines are read, so the focus on it holds.
   return <div ref={lead}>
-    <Lead>{first ? `${first.document === "resume" ? "In your resume" : "In your letter"}${waiting.length > 1 ? `, 1 of ${waiting.length} to check` : ""}` : note ? `${note.what} ${note.todo}` : "Reading the lines to check…"}</Lead>
+    <Lead>{first ? `${theirWords(first.document === "resume" ? "In your resume" : "In your letter")}${waiting.length > 1 ? `, 1 of ${waiting.length} to check` : ""}` : note ? `${note.what} ${note.todo}` : "Reading the lines to check…"}</Lead>
     {first && <LineCard key={first.line.text} on draftKey={`jobs:line:${job.id}:${first.line.text}`} line={first.line} onPick={() => undefined} onChoose={choose} />}
     <div className="row-choices">{openJob}</div>
   </div>;
