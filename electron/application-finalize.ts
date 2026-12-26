@@ -31,8 +31,9 @@ import {
   roleOccurrence,
 } from "./canonical-resume";
 import { pruneUnsupportedSkills } from "./application-artifacts";
-import { checkKeywords } from "./keyword-check";
+import { checkKeywords, usableRows } from "./keyword-check";
 import { mendSkills, restoreSkillOrder } from "./resume-guards";
+import { withBaseLanguages } from "./spoken-languages";
 import { changedSnapshotSources } from "./evidence-snapshot";
 import { mergeEvaluationAudit } from "./evaluation-audit";
 import { evaluationMarkdownFromAgy } from "../src/shared/evaluation";
@@ -156,6 +157,21 @@ export function pruneBundleSkills(bundle: ExpandedApplicationBundle, snapshot: E
   });
   if (!removed.length) return bundle;
   return { ...bundle, warnings: [...bundle.warnings, `Removed skills your evidence and base resume don't name, or Agy marked as not backed: ${removed.join(", ")}.`], resume: { ...bundle.resume, skillsLines } };
+}
+
+/** Puts the base resume's spoken languages in place of the draft's and names what that leaves out (`withBaseLanguages` owns the rule, #738). */
+export function keepBaseLanguages(bundle: ExpandedApplicationBundle, snapshot: EvidenceSnapshot): ExpandedApplicationBundle {
+  if (!snapshot.canonicalResume) return bundle;
+  const drafted = bundle.resume.skillsLines;
+  const { lines, leftOut } = withBaseLanguages(snapshot.canonicalResume, drafted.map((line) => line.text));
+  const skillsLines = lines.map(({ text, from }) => {
+    if (from !== null) return { ...drafted[from]!, text };
+    // The base resume's own line cites its own row, so the evidence map points to what the resume says.
+    const row = `base:skills:${snapshot.canonicalResume!.originalSkillsLines.indexOf(text) + 1}`;
+    return { text, evidenceIds: usableRows(snapshot).some(({ evidenceId }) => evidenceId === row) ? [row] : [] };
+  });
+  const warnings = leftOut.length ? [`Left out of the skills, because your base resume doesn't say it: ${leftOut.join(", ")}.`] : [];
+  return { ...bundle, warnings: [...bundle.warnings, ...warnings], resume: { ...bundle.resume, skillsLines } };
 }
 
 /** Mends dropped base skills, studied skills and copied duties (`mendSkills` owns the rule, #612). */
@@ -388,7 +404,8 @@ async function finalizeApplicationUnchecked(workspacePath: string, jobId: string
     throw new Error(`${FIX_DRAFT} the job has no company name, so the resume can't be named. Run: sensei application:finalize ${jobId} --company "<employer name from the JD, or Unnamed client when it names none>"`);
   }
   const filled = bundle ? expandBundleBaselines(bundle, snapshot.canonicalResume, applicationContext) : null;
-  const pruned = filled ? pruneBundleSkills(filled, snapshot) : null;
+  // Languages first: one the base resume lists elsewhere is not an unproven skill.
+  const pruned = filled ? pruneBundleSkills(keepBaseLanguages(filled, snapshot), snapshot) : null;
   const mended = pruned ? mendBundleSkills(pruned, snapshot) : null;
   const expandedBundle = mended ? putBackSkillOrder(mended, snapshot) : null;
   // Every guard adds its own line after Agy's warnings.

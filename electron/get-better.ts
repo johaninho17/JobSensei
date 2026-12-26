@@ -5,8 +5,9 @@
 // app's writes from transcripts; the list rules are in src/shared/get-better.ts.
 import { localDay, parseDay } from "../src/shared/dates";
 import { createHash } from "node:crypto";
-import { rm, stat } from "node:fs/promises";
+import { readFile, rm, stat } from "node:fs/promises";
 import { applyCoaching, emptyGetBetter, GET_BETTER_PATH, mergeQuestions, seedGetBetter, updateSummary, type CoachingReply, type GetBetter } from "../src/shared/get-better";
+import { recordingFacts, type RecordingFacts } from "../src/shared/recording-facts";
 import { namedTerms, previousFocus, questionSimilarity, type StoryProposal } from "../src/shared/mock-review";
 import { parseInterviewVoice, parseStoryBank, type Story } from "../src/shared/story-bank";
 import { writeRecordRow } from "./answer-filing";
@@ -17,11 +18,11 @@ import { INTERVIEW_STORIES_RECORD, STORY_BANK_FILE, addCuesToStory, addStoryToBa
 import { CAREER_LOCK, withWriteLock } from "./write-lock";
 import { assertInsideWorkspace, workspaceFile } from "./workspace";
 
-const UPDATES = ".sensei/interview-updates.json";
+export const UPDATES = ".sensei/interview-updates.json";
 const KEEP_UPDATES = 40;
-const FILES_LOCK = "interview-files";
+export const FILES_LOCK = "interview-files";
 /** The files one transcript may change (and Undo puts back). */
-const FILES = [GET_BETTER_PATH, STORY_BANK_FILE, INTERVIEW_STORIES_RECORD] as const;
+export const FILES = [GET_BETTER_PATH, STORY_BANK_FILE, INTERVIEW_STORIES_RECORD] as const;
 /** Old interview files read once to start the list (never written again). */
 const OLD_VOICE = "profile/interview_voice.md";
 const OLD_MEMORY_INDEX = "debrief/interview-memory/role-index.json";
@@ -69,10 +70,15 @@ async function seedFromOldFiles(workspace: string, now: Date): Promise<GetBetter
   const { allDebriefReviews } = await import("./debrief-review.js");
   const { readReviews } = await import("./mock-review.js");
   // Only reviews from before Get better: a newer one already fed the list, and one undone must not come back.
-  const reviews = [...(await readReviews(workspace)).flatMap((review) => (review.update ? [] : [{ overall: review.overall, answers: review.answers, reviewedAt: review.reviewedAt }])), ...(await allDebriefReviews(workspace)).flatMap((review) => (review.overall && !review.update ? [{ overall: review.overall, answers: review.answers, reviewedAt: review.reviewedAt }] : []))];
+  const debriefs = (await allDebriefReviews(workspace)).flatMap((review) => (review.overall && !review.update ? [{ ...review, overall: review.overall }] : []));
+  const reviews = [
+    ...(await readReviews(workspace)).flatMap((review) => (review.update ? [] : [{ overall: review.overall, answers: review.answers, reviewedAt: review.reviewedAt, day: localDay(parseDay(review.reviewedAt)) }])),
+    // Asked on the day of the interview, not the day it was read (#730).
+    ...await Promise.all(debriefs.map(async (review) => ({ overall: review.overall, answers: review.answers, reviewedAt: review.reviewedAt, day: await recordingDate(workspace, review.path, review.reviewedAt) }))),
+  ];
   const asked = [
     ...memory.flatMap((text) => oldMemoryQuestions(text ?? "").map((entry) => ({ ...entry, lastAsked: null }))),
-    ...reviews.flatMap((review) => review.answers.map((answer) => ({ question: answer.question, times: 1, lastAsked: localDay(parseDay(review.reviewedAt)) }))),
+    ...reviews.flatMap((review) => review.answers.map((answer) => ({ question: answer.question, times: 1, lastAsked: review.day }))),
   ];
   if (!voice.phrases.length && !voice.deliveryFixes.length && !reviews.length && !asked.length) return emptyGetBetter(now);
   return seedGetBetter({ fixes: previousFocus(reviews), deliveryFixes: voice.deliveryFixes, phrases: voice.phrases, structure: voice.structure, questions: asked }, now);
@@ -117,13 +123,20 @@ export async function fileFacts(workspace: string, facts: Array<{ kind: string; 
   return { added, updated };
 }
 
-/** When a recording was made: a date in its name, else when the file was added, else the fallback. */
+/** What a recording says about itself, its day included (#730: src/shared/recording-facts.ts), with its text and the day
+ * the app gave it before it read that: the one in its name, else the day it was added. Null when the file is gone. */
+export async function factsOfRecording(workspace: string, path: string): Promise<(RecordingFacts & { text: string; dayBefore: string }) | null> {
+  const full = file(workspace, path);
+  const [text, info] = await Promise.all([readFile(full, "utf8").catch(() => null), stat(full).catch(() => null)]);
+  if (text === null || !info) return null;
+  const added = new Date(info.birthtimeMs > 0 ? Math.min(info.birthtimeMs, info.mtimeMs) : info.mtimeMs);
+  const { company: _company, ...facts } = recordingFacts({ path, text, added, latest: new Date(Math.max(info.birthtimeMs, info.mtimeMs)) });
+  const dayBefore = /\b(20\d{2}-\d{2}-\d{2})\b/.exec(path.split("/").pop() ?? "")?.[1] ?? localDay(info.birthtimeMs > 0 ? info.birthtime : info.mtime);
+  return { ...facts, text, dayBefore };
+}
+/** When a recording was made: the day its text or its name says, else when the file was added, else the fallback. */
 export async function recordingDate(workspace: string, path: string, fallback: string): Promise<string> {
-  const named = /\b(20\d{2}-\d{2}-\d{2})\b/.exec(path.split("/").pop() ?? "")?.[1];
-  if (named) return named;
-  const info = await stat(workspaceFile(workspace, path)).catch(() => null);
-  const added = info ? (info.birthtimeMs > 0 ? info.birthtime : info.mtime) : null;
-  return added ? localDay(added) : localDay(parseDay(fallback));
+  return (await factsOfRecording(workspace, path))?.date ?? recordingFacts({ path, text: "", added: parseDay(fallback) }).date;
 }
 
 export type TranscriptChanges = {
@@ -141,7 +154,7 @@ export type TranscriptChanges = {
   storyUpdates: Array<{ story: Pick<Story, "id">; proposal: StoryProposal }>;
 };
 
-async function readUpdates(workspace: string): Promise<InterviewUpdate[]> {
+export async function readUpdates(workspace: string): Promise<InterviewUpdate[]> {
   const value = await readJson<{ updates?: InterviewUpdate[] }>(file(workspace, UPDATES)).catch(() => null);
   return Array.isArray(value?.updates) ? value.updates : [];
 }
