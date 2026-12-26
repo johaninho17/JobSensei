@@ -5,14 +5,12 @@ import { artifactPrefixFor, candidateStatusSchema, type CandidateOverview, type 
 import { effectiveStatus, readyToSend } from "../src/shared/tracker";
 import { listJobFolders } from "./job-folders";
 import { readCandidateProfile } from "./candidate-profile";
-import { createCandidateProfile } from "./candidate-profile";
-import { addCandidate, candidatePath, clearActiveCandidate, deleteCandidate, readRecruiterNotes, saveRecruiterNotes, readRecruiterSettings, readRoster, saveRecruiterSettings, renameCandidate, setActiveCandidate, setCandidateStatus } from "./candidates";
-import { SettingsStore } from "./settings";
+import { candidatePath, clearActiveCandidate, deleteCandidate, readRecruiterNotes, saveRecruiterNotes, readRecruiterSettings, readRoster, saveRecruiterSettings, renameCandidate, setActiveCandidate, setCandidateStatus } from "./candidates";
 import { readJobQueue } from "./job-queue";
 import { listPipeline, setPipelineStatus } from "./pipeline";
 import { zipFolder } from "./zip-folder";
 import { skipInBackup } from "./pdf-file-actions";
-import { applyIntake, type CandidateIntake } from "./candidate-intake";
+import { addCandidateWithIntake, candidateSettingsStore, type CandidateIntake } from "./candidate-intake";
 import { savingContactChanges } from "./contact-changes";
 import { saveApplicationFacts, type FactsInput } from "./candidate-facts";
 import { attachConfirmation, readSubmission, recordSubmission, undoSubmission } from "./submission";
@@ -23,6 +21,8 @@ import { statusLabel } from "../src/shared/tracker";
 import { removeCandidateHistory } from "./agy-home";
 import { nextQueuedCandidate, sendPosting, setLibraryCompany, stageLibraryLink, stageLibraryPaste, suggestCandidates, listLibrary } from "./posting-library";
 import { join } from "node:path";
+
+export { candidateSettingsStore };
 
 export type CandidateContext = {
   /** The recruiter folder that holds `recruiter/` and `candidates/`. */
@@ -44,11 +44,6 @@ export type CandidateContext = {
   /** Asks for a resume (one file) or extra candidate files (several); empty when cancelled. */
   chooseFiles: (kind: "resume" | "files" | "image") => Promise<string[]>;
 };
-
-/** Settings for one candidate live in their own folder, never in the recruiter's app settings. */
-export function candidateSettingsStore(folder: string): SettingsStore {
-  return new SettingsStore(join(folder, ".sensei", "app"));
-}
 
 const text = (value: unknown, field: string) => {
   if (typeof value !== "string" || !value.trim() || value.length > 120) throw new Error(`Enter the ${field}.`);
@@ -117,13 +112,7 @@ export function registerCandidateIpc(ctx: CandidateContext): void {
     const files = Array.isArray(input.files) ? input.files.filter((path): path is string => typeof path === "string").slice(0, 50) : [];
     const resumePath = typeof input.resumePath === "string" && input.resumePath ? input.resumePath : null;
     const notes = typeof input.notes === "string" ? input.notes.slice(0, 50_000) : null;
-    const entry = await addCandidate(ctx.root(), displayName);
-    const folder = await candidatePath(ctx.root(), entry.id);
-    const store = candidateSettingsStore(folder);
-    await createCandidateProfile(folder, { fullName: displayName, artifactPrefix: artifactPrefixFor(displayName) }, await store.get());
-    const result = await applyIntake(folder, store, { resumePath, files, notes });
-    await open(entry.id);
-    return { entry, ...result };
+    return addCandidateWithIntake(ctx.root(), displayName, { resumePath, files, notes }, open);
   }));
   const activeFolder = async () => {
     const folder = ctx.openFolder();
