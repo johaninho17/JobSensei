@@ -78,7 +78,7 @@ export async function pickModel(task: AgyTask, context: { workspace: string; agy
 }
 
 export type UsageRow = {
-  at: string; task: AgyTask; model: string | null; source: ModelPick["source"]; status: "ok" | "failed" | "quota";
+  at: string; task: AgyTask; model: string | null; source: ModelPick["source"]; status: "ok" | "failed" | "quota" | "stopped";
   seconds: number | null; inputTokens: number | null; outputTokens: number | null; thinkingTokens: number | null; totalTokens: number | null;
 };
 
@@ -102,7 +102,7 @@ export async function usageSummary(workspace: string, days = 7, now = Date.now()
     const entry = byTask.get(row.task);
     if (!entry || Number.isNaN(Date.parse(row.at)) || Date.parse(row.at) < since) continue;
     entry.runs += 1;
-    if (row.status !== "ok") entry.failed += 1;
+    if (row.status !== "ok" && row.status !== "stopped") entry.failed += 1;
     if (row.source === "fallback" || row.source === "agy-default") entry.fallbacks += 1;
     entry.totalTokens += row.totalTokens ?? 0;
     if (row.seconds !== null && row.seconds !== undefined) times.set(row.task, [...times.get(row.task) ?? [], row.seconds]);

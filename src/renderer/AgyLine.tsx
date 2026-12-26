@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { askAbout, askOf, isRunning, leaveLine, lineNow, showLine, useJobLines, wordsKey, type LineRef } from "./agy-line";
 import { messageOf } from "./app-shared";
+import { STOP_ASKING } from "./line-card";
 import { Problem } from "./States";
 import { useTypedDraft } from "./ui-state";
 
@@ -61,7 +62,7 @@ export function AgyLineBox({ about, onShow }: { about: LineRef; /** Brings the j
       {ask && <><h3>You asked</h3><p>{ask.words}</p></>}
       {ask?.state === "waiting" && <p><strong>Waiting. Agy works on one thing at a time.</strong></p>}
       {ask?.state === "working" && <p><strong>Agy is working on this line. You can keep using the page.</strong></p>}
-      {running && link("Stop waiting", () => void stop())}
+      {running && link(STOP_ASKING, () => void stop())}
       {ask?.state === "changed" && <><p><strong>Agy changed the line. It is marked in your {DOCUMENT[about.document]} and waits for your choice.</strong></p>{link("Show the line", show)}</>}
       {ask?.state === "same" && <><p><strong>Agy changed nothing.</strong></p>{ask.reason && <p>{ask.reason}</p>}</>}
       {ask?.state === "failed" && <><p><strong>Agy gave no answer. Your line is as it was.</strong></p>{link("Ask again", () => void send(ask.words))} {link("Change the words myself", show)}</>}

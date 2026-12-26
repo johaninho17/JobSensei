@@ -23,8 +23,10 @@ export function askAbout(about: LineRef, typed = ""): void {
   if (typed) writeSession(wordsKey(about), typed);
   set({ about });
 }
-/** The box follows the line the person chooses while it is open. */
-export function followLine(about: LineRef): void { if (state.about) set({ about }); }
+/** The box follows the line the person chooses while it is open on that job. */
+export function followLine(about: LineRef): void { if (state.about?.jobId === about.jobId) set({ about }); }
+/** The line the panel is about: only while its own job is on screen, so it never speaks of a job the person left. */
+export const lineInView = (about: LineRef | null, jobId: string | null): LineRef | null => about && about.jobId === jobId ? about : null;
 export function leaveLine(): void { set({ about: null }); }
 export function showLine(line: LineRef): void { set({ show: { ...line } }); }
 export function lineShown(): void { set({ show: null }); }

@@ -21,6 +21,9 @@ export type LineChoice = "keep" | "back" | "undoAgy" | "takeOut" | "reword";
 export const AGY_WROTE = "Agy wrote this from what you asked for. Keep it only if it is true and you can explain it in an interview.";
 export const CHOICE_WORDS: Record<LineChoice, string> = { keep: "Keep it, it is true", back: "Put back your earlier line", undoAgy: "Put back the line from before Agy", takeOut: "Take it out", reword: "Change the words" };
 
+/** Ends Agy's work on this one line. */
+export const STOP_ASKING = "Stop this request";
+
 export function lineLabel(line: CardLine): string | null {
   if (line.beforeAgy) return "Agy changed this line. Check it";
   if (line.check) return "Check this line";

@@ -229,7 +229,9 @@ describe("a part the person changed themselves (#718)", () => {
 });
 
 describe("asking Agy to change one line", () => {
-  const writer = (reply: (prompt: string) => string | Promise<string>, changed: () => void = () => undefined) => new LineWriter(async () => async (prompt) => ({ response: await reply(prompt), conversationId: null }), changed);
+  const writer = (reply: (prompt: string) => string | Promise<string>, changed: () => void = () => undefined) => new LineWriter(async () => async (prompt, { signal }) => { if (signal) signals.push(signal); return { response: await reply(prompt), conversationId: null }; }, changed);
+  let signals: AbortSignal[] = [];
+  beforeEach(() => { signals = []; });
   const answer = (words: string | null, reason = "") => () => JSON.stringify({ line: words, reason });
   const asks = async (running?: ReadonlySet<string>) => (await jobLinesFor(root, JOB, running)).asks;
   const LINE = "Ran PostgreSQL diagnostic queries";
@@ -325,7 +327,7 @@ describe("asking Agy to change one line", () => {
     expect(() => parseLineReply("no JSON")).toThrow();
   });
 
-  it("ignores an answer after Stop waiting, gives the words back, and goes on with the next request", async () => {
+  it("ends its own run when the request is stopped, gives the words back, and goes on with the next request", async () => {
     const before = await resume();
     const { text } = await line(LINE);
     let finish: (value: string) => void = () => undefined;
@@ -337,6 +339,7 @@ describe("asking Agy to change one line", () => {
     expect(await agy.stop(root, JOB, id)).toBe("Shorter");
     finish(answer("Too late.")());
     await agy.idle();
+    expect(signals.map((signal) => signal.aborted)).toEqual([true, false]);
     expect(await resume()).toContain("- Mentored six engineers.");
     expect(await resume()).toContain(text);
     expect(before).not.toContain("Too late.");

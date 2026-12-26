@@ -39,9 +39,9 @@ export function parseLineReply(response: string): { line: string | null; reason:
 
 export class LineWriter {
   private tail: Promise<void> = Promise.resolve();
-  /** Requests waiting or being worked on now. One stopped is taken out, and its answer is ignored. */
+  /** Requests waiting or being worked on now. One stopped is taken out and its run is ended. */
   readonly running = new Set<string>();
-  private readonly stops = new Map<string, () => void>();
+  private readonly stops = new Map<string, AbortController>();
 
   constructor(private readonly runnerFor: (workspace: string) => Promise<AgyRunner>, private readonly changed: (jobId: string) => void) {}
 
@@ -65,7 +65,7 @@ export class LineWriter {
     return id;
   }
 
-  /** Stops waiting: the line stays as it is, whatever Agy still answers. Returns the words, so they can be sent again. */
+  /** Takes the request back and ends its own Agy run, no other: the line stays as it is, whatever Agy still answers. Returns the words, so they can be sent again. */
   async stop(workspace: string, jobId: string, id: string): Promise<string | null> {
     this.release(id);
     let words: string | null = null;
@@ -81,21 +81,24 @@ export class LineWriter {
   /** Everything asked so far is answered (tests). */
   async idle(): Promise<void> { await this.tail; }
 
-  private release(id: string): void { this.running.delete(id); this.stops.get(id)?.(); }
+  private release(id: string): void { this.running.delete(id); this.stops.get(id)?.abort(); }
 
   private async work(workspace: string, jobId: string, id: string): Promise<void> {
     if (!this.running.has(id)) return;
     const set = (state: "working" | "same" | "failed", reason: string | null = null) => changeDocumentState(workspace, jobId, (next) => {
       next.agy = next.agy.map((ask) => ask.id === id ? { ...ask, state, reason } : ask);
     }).then((next) => { this.changed(jobId); return next.agy.find((ask) => ask.id === id); });
-    const stopped = new Promise<null>((resolve) => this.stops.set(id, () => resolve(null)));
+    const stop = new AbortController();
+    this.stops.set(id, stop);
+    const stopped = new Promise<null>((resolve) => stop.signal.addEventListener("abort", () => resolve(null), { once: true }));
     try {
       const ask = await set("working");
       if (!ask) return;
       const { raw, around, facts } = await lineForAgy(workspace, jobId, ask.document, ask.line);
       const line = plainLine(raw);
       const run = await this.runnerFor(workspace);
-      const answer = await Promise.race([run(linePrompt({ document: ask.document, line, words: ask.words, around, facts }), { conversationId: null }), stopped]);
+      if (stop.signal.aborted) return;
+      const answer = await Promise.race([run(linePrompt({ document: ask.document, line, words: ask.words, around, facts }), { conversationId: null, signal: stop.signal }), stopped]);
       if (!answer || !this.running.has(id)) return;
       const reply = parseLineReply(answer.response);
       if (!reply.line || lineKey(plainLine(reply.line)) === lineKey(line)) await set("same", reply.reason || null);

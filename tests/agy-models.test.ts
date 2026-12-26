@@ -113,6 +113,30 @@ echo '{"status":"SUCCESS","conversation_id":"c-1","response":"{}","duration_seco
     expect((await calls())[0]).toContain(`--model ${TASK_DEFAULTS.answers.fallback}`);
   });
 
+  it("ends the process of a stopped run and of no other, and does not try again", async () => {
+    if (process.platform === "win32") return;
+    const { dir } = await fakeAgy();
+    const slow = join(dir, "slow-agy");
+    await writeFile(slow, `#!/bin/sh\ncase "$1" in models|usage) exit 1;; esac\necho "$$ $*" >> "${dir}/slow.txt"\nexec sleep 30\n`);
+    await chmod(slow, 0o755);
+    const run = (prompt: string, signal: AbortSignal) => headlessAgy({ task: "answers", jsonSchema: "{}", agyPath: slow, agyHome: dir, cwd: dir })(prompt, { conversationId: null, signal }).then(() => "answered", (error: Error) => error.message);
+    const [one, two] = [new AbortController(), new AbortController()];
+    const first = run("first", one.signal);
+    const second = run("second", two.signal);
+    const started = async () => (await readFile(join(dir, "slow.txt"), "utf8").catch(() => "")).trim().split("\n").filter(Boolean);
+    const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+    await expect.poll(async () => (await started()).length).toBe(2);
+    const pidOf = async (prompt: string) => Number((await started()).find((row) => row.includes(prompt))!.split(" ")[0]);
+    one.abort();
+    expect(await first).toBe("Agy was stopped.");
+    await expect.poll(async () => alive(await pidOf("first"))).toBe(false);
+    expect(alive(await pidOf("second"))).toBe(true);
+    two.abort();
+    await second;
+    expect(await started()).toHaveLength(2);
+    expect((await usageSummary(dir)).find((row) => row.task === "answers")).toMatchObject({ failed: 0 });
+  });
+
   it("retries once on the fallback when a run reports a spent pool, and logs both runs", async () => {
     if (process.platform === "win32") return;
     const { dir, fake, calls } = await fakeAgy(TASK_DEFAULTS.ratings.model);
