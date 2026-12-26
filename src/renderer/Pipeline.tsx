@@ -7,6 +7,7 @@ import type { PipelineRow } from "../shared/candidate-match";
 import { pipelineToCsv } from "../shared/jobs-csv";
 import { TRACKER_STATUSES, type TrackerStatus } from "../shared/schemas";
 import { TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, statusGroupLabel, statusGroupOf, statusLabel, type StatusGroup } from "../shared/tracker";
+import { dayWords } from "../shared/interview-progress";
 import { GroupedList, type ListGroup, type ListRow } from "./GroupedList";
 import { AppPage } from "./Templates";
 import { EmptyLine, Loading, Problem } from "./States";
@@ -77,7 +78,7 @@ export function PipelineView({ activeId, onOpenJob, onOpenCandidate, onToast }: 
     const day = effectiveAppliedAt(row);
     return {
       id: key, title: row.title ?? "Role not recorded", place: jobCompany(row), onOpen: () => onOpenJob(row.candidateId, row.id),
-      state: [statusLabel(row), day, row.submission ? `sent via ${row.submission.platform ?? "a recorded site"}` : null, beforeApplying(row) && row.rating !== null ? `Fit ${row.rating.toFixed(1)} of 5` : null].filter(Boolean).join(", "),
+      state: [grouped || !day ? statusLabel(row) : null, day && dayWords(day).replace(/^\w{3} /, ""), row.submission ? `sent via ${row.submission.platform ?? "a recorded site"}` : null, beforeApplying(row) && row.rating !== null ? `Fit ${row.rating.toFixed(1)} of 5` : null].filter(Boolean).join(", "),
       actions: <>
         <button className="btn-link" title={`Open ${row.candidateName}`} onClick={() => onOpenCandidate(row.candidateId)}>{row.candidateName}{row.candidateId === activeId ? " (open)" : ""}</button>
         <input type="checkbox" className="job-select" aria-label={`Select ${row.candidateName}: ${jobCompany(row)}`} checked={selected.has(key)} onChange={() => undefined} onClick={(event) => toggle(row, event.shiftKey)} />
