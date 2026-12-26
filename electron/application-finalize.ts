@@ -514,7 +514,6 @@ export async function finalizeApplication(workspacePath: string, jobId: string, 
       snapshotId: run?.snapshotId ?? null,
       manifestHash: run?.manifestHash ?? null,
       stretch: null,
-      framingLines: [],
       putBack: [],
       keywordNotes: [],
       fitScore: null,
@@ -567,7 +566,7 @@ export async function recordRunDuration(workspacePath: string, jobId: string, no
 export function finalizeOutput(report: ApplicationValidationReport, durationSeconds: number | null): string {
   const errors = report.issues.filter((issue) => issue.severity === "error");
   const warnings = report.issues.filter((issue) => issue.severity !== "error");
-  // How well the lines are cited is told to Agy here and nowhere else (#515).
+  // What the person isn't shown, and how well the lines are cited, is told to Agy here and nowhere else (#515).
   const summary = {
     status: report.status,
     mustFix: errors.map((issue) => ({ code: issue.code, field: issue.field, message: issue.message, repairHint: issue.repairHint })),

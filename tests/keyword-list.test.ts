@@ -63,17 +63,17 @@ describe("the keyword list in the bundle", () => {
     expect(page).toContain("Asked for in the posting, but not counted as yours: workflow experience, customer workflow experience. The evidence Agy pointed to doesn't use those words. If one is true, add it to your career files in the posting's words.");
   });
 
-  it("matches on the resume say why once, then one line each with the evidence", async () => {
+  it("matches on the resume are named to Agy, each with the evidence, and not to the person (#515)", async () => {
     const quote = "Configured and tested API integrations for customer workflows.";
     const match = (term: string) => ({ term, status: "reworded", evidenceIds: ["context:work:api"], inEvidence: quote });
     const { evaluation: page, report } = await finalize({ keywords: [match("customer workflow experience"), match("workflow experience"), match("experience")] }, "TypeScript, Customer workflow experience, Workflow experience");
-    const issues = report.issues.filter((issue) => issue.code === "RESUME_KEYWORD_REWORDED");
+    expect(report.issues.map((issue) => issue.code)).not.toContain("RESUME_KEYWORD_REWORDED");
+    const issues = report.paperwork.filter((issue) => issue.code === "RESUME_KEYWORD_REWORDED");
     const why = "Agy matched these skills to other words in your career files. If a line doesn't show the same thing, take that skill off the resume.";
     expect(issues.map((issue) => issue.message)).toEqual([why, why, why]);
     expect(issues[0]!.explanation!.sentence).toMatch(/^customer workflow experience: "Configured and tested API integrations for customer workflows\." Scope note: ".+"$/);
     expect(report.status).toBe("passed");
-    expect(page.split(why)).toHaveLength(2);
-    for (const issue of issues) expect(page).toContain(`  - ${issue.explanation!.sentence}`);
+    expect(page).not.toContain(why);
     // What finalize prints names each one too.
     expect(JSON.parse(finalizeOutput(report, null)).warnings.filter((warning: { message: string }) => warning.message.includes("customer workflow experience: "))).toHaveLength(1);
   });

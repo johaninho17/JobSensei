@@ -40,8 +40,8 @@ describe("a draft that rewrites no bullet", () => {
     }));
     const report = await finalizeApplication(root, "sample-role", false);
     expect(report.issues.map((issue) => issue.code)).not.toContain("INPUT_SCHEMA_INVALID");
-    // The user reads the resume's own line, not the app's note about base rows.
-    expect(report.issues.filter((issue) => issue.code === "RESUME_KEYWORD_REWORDED").map((issue) => issue.explanation?.sentence)).toEqual([
+    // Agy reads the resume's own line, not the app's note about base rows.
+    expect(report.paperwork.filter((issue) => issue.code === "RESUME_KEYWORD_REWORDED").map((issue) => issue.explanation?.sentence)).toEqual([
       `Cycle counting: "${current[2]}"`,
     ]);
     const resume = await readFile(join(root, "jobs", "sample-role", "Alex_Morgan_Sample_Resume.md"), "utf8");
