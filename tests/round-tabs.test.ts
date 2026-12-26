@@ -73,7 +73,7 @@ describe("interview round page", () => {
 
   it("Mock interview opens the mock page from other pages, where any current job and round can be practiced (#279)", () => {
     const app = readFileSync("src/renderer/App.tsx", "utf8");
-    expect(app).toContain('const openMockInterview = () => void showPage("mock-home");');
+    expect(app).toContain('const openMockInterview = () => void openAbout("mocks");');
     expect(app).toContain("onOpenMock={FEATURES.mockInterview ? openMockInterview : undefined}");
   });
 

@@ -1,18 +1,18 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-// #270: the Interviews home lists interview processes with their next action. Get better and Recordings are a page of their own (U229).
+// #270: the Interviews home lists interview processes with their next action. Get better and Recordings are sections of About you (U229).
 describe("Interviews home", () => {
   const home = readFileSync("src/renderer/InterviewsHome.tsx", "utf8");
-  const practice = readFileSync("src/renderer/PracticeHome.tsx", "utf8");
-  it("has Current and Past; what to work on and Recordings are the Get better page", () => {
+  const about = readFileSync("src/renderer/AboutYou.tsx", "utf8");
+  const recordings = readFileSync("src/renderer/Recordings.tsx", "utf8");
+  it("has Current and Past; Get better and Recordings stand in About you", () => {
     expect(home).toContain('label: "Current"');
     expect(home).toContain('label: "Past"');
-    expect(practice).toContain('label: "What to work on"');
-    expect(practice).toContain('label: "Recordings"');
-    expect(practice).toContain("<GetBetterView ");
+    expect(about).toContain("<GetBetterView ");
+    expect(about).toContain("<RecordingsList ");
     // No role memory or interview voice files: Get better replaced them.
-    for (const page of [home, practice]) expect(page).not.toMatch(/interview_voice|interview-memory|Role memory/);
+    for (const page of [home, about, recordings]) expect(page).not.toMatch(/interview_voice|interview-memory|Role memory/);
     expect(home).not.toMatch(/label: "Learnings"/);
   });
   it("shows each process's next round, mock scores, and one next action", () => {
@@ -34,15 +34,15 @@ describe("Interviews home", () => {
     const better = readFileSync("src/renderer/GetBetter.tsx", "utf8");
     expect(better).not.toContain("first recorded interview");
     // Both ways to fill it are buttons (U208).
-    expect(better).toMatch(/onClick=\{onTryMock\}>Try a mock interview/);
+    expect(better).toMatch(/onClick=\{onTryMock\}>Practice out loud/);
     expect(better).toMatch(/onClick=\{onAddRecording\}>Add a recording/);
-    expect(practice).toContain('onAddRecording={() => setView("recordings")}');
+    expect(about).toContain("onAddRecording={() => setAdding(true)}");
   });
-  it("Get better asks about each fact once, above the list, and folds all but the first three (U208)", () => {
+  it("each fact is asked about once, on What is missing, and Get better folds all but the first three (U208)", () => {
     const better = readFileSync("src/renderer/GetBetter.tsx", "utf8");
     expect(better).toContain("const FIRST = 3;");
-    expect(better.indexOf("<FactsToApprove />")).toBeLessThan(better.indexOf('className="better-first"'));
-    expect(practice).toContain('{view === "recordings" && <ContentNotice');
+    expect(better).not.toContain("<FactsToApprove />");
+    expect(about.match(/<FactsToApprove \/>/g)).toHaveLength(1);
   });
   it("says why career files can't be read, instead of doing nothing (#654)", () => {
     const notice = readFileSync("src/renderer/ContentNotice.tsx", "utf8");
@@ -54,8 +54,8 @@ describe("Interviews home", () => {
     expect(page).toMatch(/<InterviewNote round=.*latest\.current\.map/);
     // Add, Remove and the note all start from the last change, so a click that also saves a note loses neither.
     expect(page).not.toMatch(/interviews: interviews\.filter/);
-    expect(practice).toContain("Agy reads ${SHORT_RECORDING_WORDS} words or more.");
-    expect(practice).not.toContain("Too short to read");
+    expect(recordings).toContain("Agy reads {SHORT_RECORDING_WORDS} words or more.");
+    expect(recordings).not.toContain("Too short to read");
   });
   it("tells the interview window when files change, and it reads its rounds again (#587)", () => {
     const main = readFileSync("electron/main.ts", "utf8");

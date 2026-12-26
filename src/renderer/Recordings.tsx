@@ -150,7 +150,8 @@ export function AddRecording({ jobs, onClose }: { jobs: JobFolderSummary[]; onCl
       const result = paths ? await window.sensei.content.importRecordingPaths(paths, kind, jobId || null) : await window.sensei.content.addRecordings(kind, jobId || null);
       if (!result.added.length && !result.skipped.length) return;
       if (result.skipped.length) setProblem(result.skipped.map((item) => `${item.name}: ${item.reason}.`).join(" "));
-      if (result.added.length) toast(`Added ${plural(result.added.length, "recording")}.`);
+      // The next recording is of another interview: the job is not carried over.
+      if (result.added.length) { toast(`Added ${plural(result.added.length, "recording")}.`); setJobId(""); }
       if (result.added.length && !result.skipped.length) onClose();
     } catch (caught) { setProblem(messageOf(caught, "Couldn't add those files.")); }
   }
@@ -158,6 +159,7 @@ export function AddRecording({ jobs, onClose }: { jobs: JobFolderSummary[]; onCl
     try {
       await window.sensei.content.importRecordingText(pasted, kind, jobId || null);
       setPasted("");
+      setJobId("");
       toast("Added your notes.");
       onClose();
     } catch (caught) { setProblem(messageOf(caught, "Couldn't add those notes.")); }

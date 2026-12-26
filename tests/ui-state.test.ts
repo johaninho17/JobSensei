@@ -92,8 +92,8 @@ describe("one owner for remembered UI state", () => {
       ["JobSearchView.tsx", /useUiState<JobSearchState \| null>\("search:state"/],
       ["JobSearchView.tsx", /useUiState\("search:watch-link"/],
       ["InterviewsHome.tsx", /useUiState<InterviewsView>\("interviews:view"/],
-      ["PracticeHome.tsx", /useUiState<PracticeView>\(PRACTICE_VIEW_KEY/],
-      ["PracticeHome.tsx", /useUiState\("interviews:add-pasted"/],
+      ["App.tsx", /lastAbout\.current = section/],
+      ["Recordings.tsx", /useUiState\("interviews:add-pasted"/],
       ["InterviewsHome.tsx", /useUiState<Record<string, InterviewOverview \| null>>\("interviews:overviews"/],
       ["JobWorkspace.tsx", /useUiState<ApplicationView>\(`job:\$\{job\.id\}:app-view`/],
       ["JobWorkspace.tsx", /useUiState\(`job:\$\{jobId\}:question-draft`/],
@@ -102,7 +102,7 @@ describe("one owner for remembered UI state", () => {
       ["InterviewView.tsx", /`job:\$\{job\.id\}:round-view`/],
       ["InterviewView.tsx", /`round:\$\{job\.id\}:\$\{round\.id\}:debrief-text`/],
       ["Documents.tsx", /`doc:\$\{preview\.relativePath\}:question-filter`/],
-      ["SetupAndContext.tsx", /useUiState<ContextView>\("profile:view"/],
+      ["BulletBankPanel.tsx", /useUiState\("bullets:text"/],
       ["App.tsx", /useScrollMemory\(locationKey\(currentLocation\), viewerRef\)/],
     ];
     const missing = kept.filter(([file, pattern]) => !pattern.test(source(file))).map(([file, pattern]) => `${file}: ${pattern}`);

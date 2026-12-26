@@ -18,18 +18,13 @@ describe("job card status dot (U79)", () => {
   });
 });
 
-describe("Profile page (U78)", () => {
-  it("Setup and Career context are one page: Setup is its first tab, one page", async () => {
-    const [app, context] = await Promise.all(["src/renderer/App.tsx", "src/renderer/SetupAndContext.tsx"].map((path) => readFile(path, "utf8")));
-    expect(app).toContain('currentLocation.kind === "context-home" || currentLocation.kind === "setup-home" ? <ContextHome key={`${currentLocation.kind}:${profileVisit}`}');
-    expect(app).toContain("setup={setupHomeBlock}");
-    // Open Sources and Forward land on Sources, whichever Profile tab was shown last.
-    expect(app).toContain('startView={currentLocation.kind === "setup-home" ? "setup" : "sources"}');
-    // A half-typed answer outlives a switch to another tab.
+describe("About you (U229)", () => {
+  it("is one page: a section is part of the place, and leaving one asks about unsaved text", async () => {
+    const app = await readFile("src/renderer/App.tsx", "utf8");
+    expect(app).toContain('currentLocation.kind === "setup-home" ? aboutPage(currentLocation.section ?? "missing")');
+    expect(app).toContain('return `about:${location.section ?? "missing"}`');
+    // A half-typed answer outlives a switch to another section.
     expect(await readFile("src/renderer/ProfileQuestions.tsx", "utf8")).toContain("useUiState(`profile-question:${question.id}`");
-    expect(app).toContain("const setupHomeBlock = <SetupHome embedded ");
-    expect(context).toContain('...(setup ? [{ id: "setup" as const, label: "Setup" }] : [])');
-    expect(context).toContain('<AppPage className="context-home" title={setup ? "Profile" : "Career context"}');
   });
 });
 
@@ -103,7 +98,7 @@ describe("One page header (U82, #165)", () => {
     const { readdir } = await import("node:fs/promises");
     const files = (await readdir("src/renderer")).filter((file) => file.endsWith(".tsx"));
     for (const file of files) expect(await readFile(`src/renderer/${file}`, "utf8"), file).not.toContain('className="page-head');
-    for (const file of ["JobsHome", "JobSearchView", "InterviewsHome", "SetupAndContext", "AgyView", "DocsView", "OverviewView", "Pipeline", "Postings", "Reports", "Candidates", "CandidateProfile"]) expect(await readFile(`src/renderer/${file}.tsx`, "utf8"), file).toContain("<AppPage");
+    for (const file of ["JobsHome", "JobSearchView", "InterviewsHome", "AboutYou", "AgyView", "DocsView", "Pipeline", "Postings", "Reports", "Candidates"]) expect(await readFile(`src/renderer/${file}.tsx`, "utf8"), file).toContain("<AppPage");
     expect(await readFile("src/renderer/layout.css", "utf8")).not.toContain(".page-head p {");
   });
 
@@ -149,12 +144,6 @@ describe("Lists that repeat themselves (U82, #167)", () => {
     expect(agy).not.toContain('<button className="btn-quiet" disabled={Boolean(action.unavailable)} onClick={() => onRun(action)}>');
     expect(agy).toContain('action.where !== "Agy panel"');
     expect(agy).not.toContain("<p>{action.unavailable ?? action.what}</p>");
-  });
-
-  it("done setup steps are one line and a fully done group starts folded", async () => {
-    const setup = await readFile("src/renderer/SetupAndContext.tsx", "utf8");
-    expect(setup).toContain('item.state === "done" ? <details className="setup-text setup-done">');
-    expect(setup).toContain("defaultOpen={done < items.length}");
   });
 
   it("Job Search keeps the Quick fit note as a tip and has no notices or per-match explanations (#201)", async () => {
@@ -326,26 +315,22 @@ describe("Job page alignment (#235)", () => {
 });
 
 describe("Page tabs grouped into dropdowns (#239)", () => {
-  it("Job Search, Profile and Agy group related tabs, so each row has at most four", async () => {
+  it("Job Search and Agy group related tabs, so each row has at most four", async () => {
     const search = await readFile("src/renderer/JobSearchView.tsx", "utf8");
     expect(search.match(/group: "Matches"/g)).toHaveLength(4);
     expect(search.match(/group: "Search"/g)).toHaveLength(2);
-    const profile = await readFile("src/renderer/SetupAndContext.tsx", "utf8");
-    expect(profile).toContain('group: "Career files"');
-    expect(profile).toContain('group: "Interview"');
     const agy = await readFile("src/renderer/AgyView.tsx", "utf8");
     expect(agy.match(/group: "Behavior"/g)).toHaveLength(2);
     expect(agy).toContain('{ id: "conversations", label: "Conversations" }');
   });
 });
 
-describe("Profile setup says it once (#240)", () => {
-  it("folds done steps into one line, keeps to-dos to one line, and merges the two add buttons", async () => {
+describe("Setup says it once (#240)", () => {
+  it("folds the steps that are done, and two ways to add a resume share one menu", async () => {
     const setup = await readFile("src/renderer/SetupAndContext.tsx", "utf8");
-    expect(setup).toContain('<details className="setup-done-group"><summary>{done} done</summary>');
-    expect(setup).toContain('title={item.improves}');
-    expect(setup).not.toContain("<small>{item.improves}</small></div>");
-    expect(setup).toContain('<details className="jobs-more add-menu"><summary className="btn-quiet">Add ▾</summary>');
+    expect(setup).toContain('{ id: "done", title: "Filled in", first: 0,');
+    expect(setup).not.toContain("item.improves");
+    expect(setup).toContain('<MenuButton label="Add a resume"');
   });
 });
 

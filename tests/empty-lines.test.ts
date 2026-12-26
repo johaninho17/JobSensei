@@ -20,8 +20,9 @@ describe("one-line empty states", () => {
     expect(source("JobSearchView.tsx")).not.toMatch(/dashboard-empty"><h2>\{running/);
   });
 
-  it("Your data is one line until there are findings", () => {
-    expect(source("DataAnalysis.tsx")).toContain('className="empty-line data-analysis-line"');
+  it("the check of your files is one line until there are findings", () => {
+    expect(source("DataAnalysis.tsx")).toContain('{open.length > 0 && <ul');
+    expect(source("DataAnalysis.tsx")).toContain('<p className="da-check muted">');
   });
 
   it("empty states have no dashed box", () => {
