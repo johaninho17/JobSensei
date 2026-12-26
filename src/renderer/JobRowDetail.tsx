@@ -2,16 +2,14 @@
 // decision under it. After a decision the row says what the job is now and offers the next one; it never moves on by
 // itself (lead-changes 17c). The page keeps the row in place (JobsHome.tsx).
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { findingWords } from "../shared/check-wording";
 import { shortDay, type InboxItem } from "../shared/job-search";
-import { lineText } from "../shared/line-notes";
+import { linesOf, needsLook, toCheck, type JobLines, type LineChoice } from "../shared/job-lines";
 import { normalPayText } from "../shared/pay";
 import type { PostingRecord } from "../shared/posting";
-import { DEFAULT_PDF_TEXT_SIZE, type FramingLine, type JobFolderSummary, type PdfTextSize } from "../shared/schemas";
+import { DEFAULT_PDF_TEXT_SIZE, type JobFolderSummary, type PdfTextSize } from "../shared/schemas";
 import { messageOf, plural } from "./app-shared";
 import { documentsChanged, pdfsCreated, usePdfFreshness } from "./Documents";
 import { LineCard } from "./LineCard";
-import type { LineChoice } from "./line-card";
 import type { NeedKind } from "./jobs-list";
 import { mayMakePdfs } from "./pdf-question";
 import { Problem } from "./States";
@@ -21,34 +19,6 @@ export type AfterRow = { /** The next row that waits, named; null when none does
 
 /** The first text of an open row. The focus rests here, never on a button, so pressing Enter again decides nothing. */
 function Lead({ children, said = false }: { children: ReactNode; /** The row itself shows it already: for the focus and a screen reader only. */ said?: boolean }) { return <p className={`row-lead${said ? " sr-only" : ""}`} tabIndex={-1}>{children}</p>; }
-
-/** A line as it reads on paper, without its Markdown. */
-const onPaper = (line: string) => line.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\*+/g, "").replace(/\s+/g, " ").trim();
-/** New words keep the bold start of the old line, as in a line of skills. */
-function sameBold(old: string, next: string): string {
-  const bold = /^\*\*(.+?)\*\*/.exec(old)?.[1];
-  return bold && next.startsWith(bold) ? `**${bold}**${next.slice(bold.length)}` : next;
-}
-
-/** The words of one open line, saved into its document: replaced, or gone when `next` is null. */
-export function withLine(markdown: string, line: string, next: string | null): string | null {
-  const rows = markdown.split("\n"), wanted = lineText(line);
-  const at = rows.findIndex((row) => lineText(row.replace(/^\s*(?:[-*•]|\d+\.)\s+/, "")) === wanted);
-  if (at >= 0) { if (next === null) rows.splice(at, 1); else rows[at] = `${/^\s*(?:(?:[-*•]|\d+\.)\s+)?/.exec(rows[at]!)![0]}${sameBold(line.trim(), next)}`; return rows.join("\n"); }
-  // A sentence inside a longer paragraph, as in a letter.
-  return markdown.includes(line) ? markdown.replace(line, () => next ?? "").replace(/ {2,}/g, " ") : null;
-}
-
-async function changeLine(jobId: string, line: FramingLine, next: string | null): Promise<void> {
-  const source = (await window.sensei.files.pdfFreshness(jobId)).map((item) => item.source).find((path) => line.artifact === "cover-letter" ? /cover_letter\.md$/i.test(path) : /_Resume\.md$/i.test(path));
-  if (!source) throw new Error("The document of this line could not be found. Open the job to change it.");
-  const file = await window.sensei.files.preview(source);
-  if (file.content === null) throw new Error("The document of this line could not be read. Open the job to change it.");
-  const content = withLine(file.content, line.text, next);
-  if (content === null) throw new Error("This line changed in the meantime. Open the job to change it.");
-  await window.sensei.files.saveMarkdown({ relativePath: source, content, expectedContent: file.content, expectedModifiedAt: file.modifiedAt });
-  documentsChanged();
-}
 
 export function JobDetail({ job, need, state, onLines, onApplied, onNotSent, after }: {
   job: JobFolderSummary;
@@ -102,24 +72,28 @@ function ChangedLines({ jobId }: { jobId: string }) {
 }
 
 function CheckLines({ job, onLines, openJob }: { job: JobFolderSummary; onLines: (open: number) => void; openJob: ReactNode }) {
-  const [lines, setLines] = useState<FramingLine[] | null>(null);
+  const [lines, setLines] = useState<JobLines | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const lead = useRef<HTMLDivElement>(null);
-  const take = (next: FramingLine[]) => { const open = next.filter((line) => !line.kept); setLines(open); onLines(open.length); };
-  useEffect(() => { void window.sensei.jobs.framingLines(job.id).then(take, (caught) => setProblem(messageOf(caught, "The lines to check could not be read."))); }, [job.id]);
-  async function choose(line: FramingLine, choice: LineChoice, text?: string) {
-    if (choice === "keep" || choice === "back") { take(await window.sensei.jobs.framingChoice(job.id, line.text, choice === "keep" ? "keep" : "revert")); if (choice === "back") documentsChanged(); }
-    else { await changeLine(job.id, line, choice === "takeOut" ? null : text!); take(await window.sensei.jobs.framingLines(job.id)); }
+  const take = (next: JobLines) => { setLines(next); onLines(toCheck(next.resume) + toCheck(next.letter)); };
+  useEffect(() => { void window.sensei.jobs.lines(job.id).then(take, (caught) => setProblem(messageOf(caught, "The lines to check could not be read."))); }, [job.id]);
+  const waiting = (["resume", "letter"] as const).flatMap((document) => linesOf(lines?.[document] ?? null).filter(needsLook).map((line) => ({ document, line })));
+  const first = waiting[0];
+  // What is about a whole document has its own place on the job's page; the row names it and leads there.
+  const note = first ? null : [...lines?.resume?.notes ?? [], ...lines?.letter?.notes ?? []][0];
+  const shown = first && !first.line.opened ? first.line.text : null;
+  useEffect(() => { if (shown) void window.sensei.jobs.linesOpened(job.id, [shown]).catch(() => undefined); }, [job.id, shown]);
+  async function choose(choice: LineChoice, text?: string) {
+    if (!first) return;
+    take(await window.sensei.jobs.lineChoice(job.id, { document: first.document, id: first.line.id, line: first.line.text, choice, text }));
+    if (choice !== "keep") documentsChanged();
     requestAnimationFrame(() => lead.current?.querySelector<HTMLElement>(".row-lead")?.focus({ preventScroll: true }));
   }
   if (problem) return <><Problem>{problem}</Problem><div className="row-choices">{openJob}</div></>;
-  const line = lines?.[0];
   // The first text stays the same element while the lines are read, so the focus on it holds.
   return <div ref={lead}>
-    <Lead>{line ? `${line.artifact === "resume" ? "In your resume" : "In your letter"}${lines!.length > 1 ? `, 1 of ${lines!.length} to check` : ""}` : "Reading the lines to check…"}</Lead>
-    {line && <LineCard key={line.text} on draftKey={`jobs:line:${job.id}:${line.text}`} onPick={() => undefined}
-      line={{ id: line.text, text: onPaper(line.text), kind: line.revertTo ? "changed" : "new", before: line.revertTo && onPaper(line.revertTo), check: findingWords({ code: "LINE_PAST_FRAMING", message: line.reason, repairHint: "", severity: "warning" }).what }}
-      onChoose={(choice, text) => choose(line, choice, text)} />}
+    <Lead>{first ? `${first.document === "resume" ? "In your resume" : "In your letter"}${waiting.length > 1 ? `, 1 of ${waiting.length} to check` : ""}` : note ? `${note.what} ${note.todo}` : "Reading the lines to check…"}</Lead>
+    {first && <LineCard key={first.line.text} on draftKey={`jobs:line:${job.id}:${first.line.text}`} line={first.line} onPick={() => undefined} onChoose={choose} />}
     <div className="row-choices">{openJob}</div>
   </div>;
 }

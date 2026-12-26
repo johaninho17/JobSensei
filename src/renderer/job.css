@@ -1,1 +1,90 @@
 /* A job's page: the resume and letter beside the posting, questions, checks and files (U229). Values come from tokens.css; shared parts are styled in parts.css, never here. */
+.job-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.job-top { display: grid; justify-items: start; gap: var(--space-1); }
+.job-top > .btn-link { padding: 0; }
+.job-top > p { margin: 0; }
+.job-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); width: 100%; }
+.job-title-row h1 { min-width: 0; margin: 0; font: 600 var(--fs-22)/1.25 var(--font-ui); letter-spacing: -.012em; overflow-wrap: anywhere; }
+.job-top-actions { display: flex; flex: none; align-items: center; gap: var(--space-2); }
+.job-status { position: relative; }
+.job-status-list { position: absolute; z-index: 20; top: calc(100% + 4px); right: 0; }
+.job-step:focus, .job-document:focus, .job-title-row h1:focus { outline: none; }
+.job-step:empty { display: none; }
+.job-document { display: grid; margin-top: var(--space-2); grid-template-columns: minmax(0, 1fr); gap: var(--space-3); scroll-margin-top: var(--space-5); }
+.job-document .subtabs-panel { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: var(--space-3); }
+.job-document .subtabs-panel > :not(button, p) { width: 100%; }
+.job-document p.muted { margin: 0; }
+
+/* In one column the way to the list stands beside the tabs, so it costs no row of its own. */
+.job-page > .two-texts.is-folded { display: block; }
+.job-page > .is-folded > .two-texts-switch { float: left; margin-right: var(--space-4); }
+.job-page > .is-folded > .two-texts-list { clear: left; padding-top: var(--space-3); }
+.job-page > .is-folded .job-document { clear: left; padding-top: var(--space-2); }
+
+/* Agy open below in a narrow window: the header gives up its air, so the document is still in view. */
+.is-agy-drawer .viewer-panel:has(.job-page) { padding-top: var(--space-2); }
+.is-agy-drawer .job-page { gap: var(--space-2); }
+.is-agy-drawer .job-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-4); }
+.is-agy-drawer .job-top > .btn-link { min-height: 0; }
+.is-agy-drawer .job-title-row { order: 1; align-items: center; }
+.is-agy-drawer .job-title-row h1 { font-size: var(--fs-18); }
+.is-agy-drawer .job-step .next { flex-wrap: nowrap; padding-block: var(--space-1); }
+.is-agy-drawer .job-step .next button { flex: none; }
+.is-agy-drawer .job-step .next small { display: inline; margin-left: var(--space-2); }
+.is-agy-drawer .job-sheet { padding-top: var(--space-3); }
+
+/* The resume or letter. */
+.job-sheet { padding: var(--space-5) clamp(var(--space-3), 4%, var(--space-6)) var(--space-6); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); font-size: var(--fs-15); line-height: 1.5; }
+.job-sheet h1 { margin: 0 0 2px; font: 600 var(--fs-22)/1.3 var(--font-ui); }
+.job-sheet h2 { margin: var(--space-5) 0 var(--space-2); padding-bottom: var(--space-1); border-bottom: 1px solid var(--line); font: 600 var(--fs-15)/1.4 var(--font-ui); }
+.job-sheet h3, .job-sheet h4 { margin: var(--space-4) 0 var(--space-1); font: 600 var(--fs-15)/1.4 var(--font-ui); }
+/* A web address in a resume is part of its text; it looks like one, not like a control. */
+.job-sheet a { color: inherit; }
+.job-sheet p { margin: 0 0 var(--space-1); }
+.job-sheet-text { padding-left: 3px; overflow-wrap: anywhere; }
+.job-sheet.is-letter .line-card { margin-block: var(--space-2); }
+.job-left-out { font-size: var(--fs-14); }
+.job-left-out summary, .job-posting-fold > summary { padding: var(--space-2) 0; font-weight: 600; cursor: pointer; }
+.job-note { padding: var(--space-3) var(--space-4); border: 1px solid var(--line-strong); border-left: 3px solid var(--line-strong); border-radius: var(--radius-s); background: var(--raised); font-size: var(--fs-14); }
+.job-note.is-fix { border-left-color: var(--risk); }
+.job-note p { margin: 0 0 var(--space-2); }
+.job-note dl { display: grid; gap: 6px; margin: 0 0 var(--space-3); }
+.job-note dl > div { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; }
+.job-note dt { font-weight: 600; }
+.job-note dd { margin: 0; overflow-wrap: anywhere; }
+
+/* The posting. */
+.job-posting { font-size: var(--fs-14); overflow-wrap: anywhere; }
+.job-posting-fold { margin-top: var(--space-3); }
+.job-paste { display: grid; justify-items: start; gap: var(--space-3); }
+.job-paste .field { width: 100%; }
+
+/* Looking things up: checks and fit, files, details. */
+.job-look-up { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-4); }
+.job-look-up h2 { margin: 0; font-size: var(--fs-18); }
+.job-checks { display: grid; gap: var(--space-5); max-width: var(--form-max); }
+.job-checks-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.job-checks-head p { margin: 0; }
+.job-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--space-5) var(--space-7); max-width: var(--form-max); }
+.job-details > section { display: grid; align-content: start; gap: var(--space-4); }
+.job-details h2 { margin: 0; font-size: var(--fs-15); }
+
+/* The box for one line in the Agy panel. The chat stays mounted behind it, so what was typed there is kept. */
+.terminal-panel.is-line [hidden] { display: none; }
+.agy-line { display: grid; align-content: start; gap: var(--space-3); min-height: 0; padding: var(--space-4) var(--space-5); overflow: auto; }
+.agy-line p, .agy-line h3 { margin: 0; }
+.agy-line-quote { padding-bottom: var(--space-3); border-bottom: 1px solid var(--line); color: var(--muted); }
+.agy-line-said { display: grid; justify-items: start; gap: var(--space-1); }
+.agy-line-said:empty { display: none; }
+.agy-line-said:focus { outline: none; }
+.agy-line-said h3 { color: var(--muted); font: 600 var(--fs-13)/1.4 var(--font-ui); }
+.agy-line-said .btn-link, .agy-line-chat { padding-inline: 0; }
+.agy-line form { display: grid; gap: var(--space-2); }
+.agy-line label { font-weight: 600; }
+.agy-line textarea { width: 100%; }
+.agy-line form > div { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.agy-line small { color: var(--muted); font-size: var(--fs-13); }
+.agy-line-chat { justify-self: start; }
+/* In the drawer the words to write come first; the line itself is in view above. */
+.is-agy-drawer .agy-line { gap: var(--space-2); padding: var(--space-3) var(--space-5); }
+.is-agy-drawer .agy-line-quote { min-height: 1.7em; overflow: hidden; padding-bottom: var(--space-1); text-overflow: ellipsis; white-space: nowrap; }

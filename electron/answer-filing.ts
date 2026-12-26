@@ -7,7 +7,7 @@ import { CAREER_LOCK, withWriteLock } from "./write-lock";
 import { copyFile, mkdir, readFile, readdir, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { z } from "zod";
-import type { AgyRunner } from "./question-agent";
+import type { AgyRunner } from "./headless-agy";
 import { whenNoDraftRuns } from "./run-status";
 import { readJson, writeJsonAtomic, writeTextAtomic } from "./persistence";
 import { assertInsideWorkspace, workspaceFile } from "./workspace";

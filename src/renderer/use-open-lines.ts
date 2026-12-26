@@ -1,6 +1,7 @@
-// How many flagged lines wait on each drafted job. Reading them checks the whole application, so only drafts that are
+// How much waits for a look on each drafted job, counted as its page counts it. Reading them checks the whole application, so only drafts that are
 // not sent are read, three at a time, and once per version of the job; the numbers stay for the session.
 import { useEffect, useRef, type SetStateAction } from "react";
+import { toCheck } from "../shared/job-lines";
 import type { JobFolderSummary } from "../shared/schemas";
 import { isArchived, readyToSend } from "../shared/tracker";
 import type { OpenLines } from "./jobs-list";
@@ -24,7 +25,7 @@ export function useOpenLines(jobs: JobFolderSummary[]): [OpenLines, (next: SetSt
       // Left the page: the rest is read when it is opened again.
       if (!live.current) { forget([job, ...left.splice(0)]); return; }
       // A job the check can't read has no flagged lines to name; its page says what is wrong with it.
-      const open = await window.sensei.jobs.framingLines(job.id).then((found) => found.filter((line) => !line.kept).length, () => 0);
+      const open = await window.sensei.jobs.lines(job.id).then((found) => found.sent ? 0 : toCheck(found.resume) + toCheck(found.letter), () => 0);
       setLines((current) => current[job.id] === open ? current : { ...current, [job.id]: open });
       return next();
     };

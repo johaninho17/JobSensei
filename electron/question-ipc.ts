@@ -4,7 +4,8 @@ import { parsePastedQuestions } from "./application-questions";
 import { saveProfileFact } from "./candidate-facts";
 import { PROFILE_FACT_KEYS, type ProfileFactKey } from "../src/shared/profile-answers";
 import type { FeatureContext } from "./feature-context";
-import { QuestionAgent, headlessAgy } from "./question-agent";
+import { ANSWER_SCHEMA, QuestionAgent } from "./question-agent";
+import { headlessAgy } from "./headless-agy";
 import { resolveAgyExecutable } from "./terminal";
 import { deleteSavedAnswer, readAnswerBank } from "./answer-bank";
 
@@ -18,7 +19,7 @@ export function registerQuestionIpc(ctx: FeatureContext): void {
       const workspace = ctx.requireWorkspace();
       // The same app-owned Agy home (and sign-in) as the terminal; prepared here when the terminal hasn't started yet.
       const agyHome = await ctx.agyHomeFor(workspace);
-      return headlessAgy({ task: "answers", agyPath, agyHome, cwd: workspace });
+      return headlessAgy({ task: "answers", agyPath, agyHome, cwd: workspace, jsonSchema: ANSWER_SCHEMA });
     },
     onUpdate: (jobId, state) => ctx.mainWindow()?.webContents.send("questions:updated", jobId, state),
   });

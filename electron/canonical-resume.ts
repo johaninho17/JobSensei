@@ -405,6 +405,12 @@ export function resumeBulletSections(baseline: CanonicalResumeBaseline, markdown
   ];
 }
 
+/** The headings and jobs of a resume in a line, so a changed one can be seen beside the old. */
+function outline(resume: CanonicalResumeBaseline): string {
+  return [resume.summaryHeadingLine, resume.skillsHeadingLine, resume.professionalHeadingLine, ...resume.employers.map((employer) => employer.name), resume.educationHeadingLine, ...(resume.extraSections ?? []).flatMap((extra) => [extra.headingLine, ...extra.lines])]
+    .flatMap((line) => line ? [displayText(line)] : []).join(" | ");
+}
+
 export function canonicalResumeDrifts(markdown: string, baseline: CanonicalResumeBaseline): CanonicalDrift[] {
   let candidate: CanonicalResumeBaseline;
   try {
@@ -441,7 +447,7 @@ export function canonicalResumeDrifts(markdown: string, baseline: CanonicalResum
     || (baseline.sectionOrder && JSON.stringify(baseline.sectionOrder) !== JSON.stringify(candidate.sectionOrder))
     || JSON.stringify((baseline.extraSections ?? []).map((extra) => [displayText(extra.headingLine), ...extra.lines.map(displayText)])) !== JSON.stringify((candidate.extraSections ?? []).map((extra) => [displayText(extra.headingLine), ...extra.lines.map(displayText)]))
     || baseline.employers.length !== candidate.employers.length) {
-    drifts.push({ code: "SECTION_STRUCTURE_DRIFT", field: "sections", expected: "Canonical section and employer order", actual: "Changed section or employer structure" });
+    drifts.push({ code: "SECTION_STRUCTURE_DRIFT", field: "sections", expected: outline(baseline), actual: outline(candidate) });
   }
   baseline.employers.forEach((expected, index) => {
     const actual = candidate.employers[index];

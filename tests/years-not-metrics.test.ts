@@ -14,6 +14,6 @@ describe("years in draft lines", () => {
   it("still checks real numbers, including ones next to a year", () => {
     expect(() => validateMappedMetrics("In 2026 I onboarded 40 accounts.", ["context:work:onboarding"], snapshot)).not.toThrow();
     expect(() => validateMappedMetrics("In 2026 I onboarded 75 accounts.", ["context:work:onboarding"], snapshot)).toThrow(/public metric `75`/);
-    expect(() => validateMappedMetrics("Cut response time by 2026%.", ["context:work:onboarding"], snapshot)).toThrow(/public metric `2026`/);
+    expect(() => validateMappedMetrics("Cut response time by 2026%.", ["context:work:onboarding"], snapshot)).toThrow(/public metric `2026%`/);
   });
 });

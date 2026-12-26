@@ -7,7 +7,7 @@ import { BulletBankPanel } from "./BulletBankPanel";
 import { ContentNotice } from "./ContentNotice";
 import { DataAnalysis } from "./DataAnalysis";
 import { FactsToApprove, GetBetterView } from "./GetBetter";
-import { DocInline } from "./JobWorkspace";
+import { DocInline } from "./DocInline";
 import { MockInterviewView } from "./MockInterviewView";
 import { PastInterviews } from "./PastInterviews";
 import { ProfileQuestions } from "./ProfileQuestions";

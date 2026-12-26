@@ -2,7 +2,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { CheckIssues, validatedCopy } from "../src/renderer/JobWorkspace";
+import { CheckIssues, validatedCopy } from "../src/renderer/JobChecks";
 import type { ApplicationValidationReport } from "../src/shared/schemas";
 
 describe("checks after applying", () => {

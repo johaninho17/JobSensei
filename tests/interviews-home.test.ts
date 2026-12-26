@@ -23,8 +23,7 @@ describe("where interviews live", () => {
   it("lists the jobs the shared rule names, and the job page's round line shows recorded interviews (#590)", () => {
     expect(home).toContain("activeInterviews(jobs)");
     expect(readFileSync("src/renderer/PastInterviews.tsx", "utf8")).toContain("interviewJobs(jobs).filter(interviewIsPast)");
-    const jobPage = readFileSync("src/renderer/JobWorkspace.tsx", "utf8");
-    expect(jobPage).toMatch(/: steps\.length > 0 && \(trackerStatus === "applied" \|\| activeTab === "interview"\)/);
+    expect(readFileSync("src/renderer/JobWorkspace.tsx", "utf8")).toContain('(tracked !== "saved" || steps.length > 0 || view === "interview")');
   });
   it("says what fills Get better: a recording Agy reads or a mock it reviews (#590)", () => {
     const better = readFileSync("src/renderer/GetBetter.tsx", "utf8");

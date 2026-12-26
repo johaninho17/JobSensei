@@ -6,7 +6,6 @@ describe("formatting sweep", () => {
   it("closed popups take no space and page tab rows wrap", async () => {
     const css = await readFile("src/renderer/layout.css", "utf8");
     expect(css).toContain(".info-tip:not([open]) > .info-tip-body, .jobs-more:not([open]) > .jobs-more-menu { display: none; }");
-    expect(css).toContain(".workspace-tabs-row .workspace-tabs { flex-wrap: wrap;");
     expect(css).toContain(".subtabs-list { flex-wrap: wrap;");
   });
 

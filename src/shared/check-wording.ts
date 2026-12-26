@@ -1,5 +1,7 @@
 // The application check's findings in the user's words (#581): what is wrong, and what to do. The messages and hints the
 // check itself writes (electron/application-validation.ts, application-artifacts.ts) are for Agy and stay as they are.
+import { listed } from "./job-lines";
+
 type Finding = { code: string; message: string; repairHint: string; severity: "error" | "warning"; explanation?: { sentence?: string | null } | null };
 export type FindingWords = { what: string; todo: string };
 
@@ -11,13 +13,20 @@ const PAST_EVIDENCE = /^LINES_BEYOND_EVIDENCE|^LINE_PAST_FRAMING/;
 /** For a finding whose line wasn't kept: "Read the line" would point at nothing. */
 const READ_ALL = "The check didn't note which line. Read it through, and reword anything you can't back up.";
 
+/** Every name and number a finding lists as shown nowhere: "Names terms the cited rows don't mention: A, B. The public metrics `40%`, `12` do not …". */
+const unproven = (message: string) => [
+  ...(message.match(/^(?:Names terms the cited rows don't mention|Skills not found in any eligible evidence row or the base resume): (.+?)\.(?: The public|$)/)?.[1]?.split(", ") ?? []),
+  ...[...message.matchAll(/`([^`]+)`(?=,| do)/g)].map((match) => match[1]!),
+];
+
 /** Findings about one line and its evidence, told apart by the message. */
-const LINE_WORDS: Array<[RegExp, string]> = [
+const LINE_WORDS: Array<[RegExp, string | ((message: string) => string)]> = [
   [/ongoing evidence/i, "This says you do it now, but your career files show it only as past work."],
   [/upgrades ownership/i, "This claims a bigger part in the work than your career files show."],
-  [/public metric/i, "This has a number your career files don't show."],
+  [/public metrics? `/i, (message) => `Your career files don't show ${listed(unproven(message))}.`],
   [/only studied/i, "This names something you only studied as if you used it at work."],
-  [/^names terms|^skills not found/i, "This names something your career files don't mention."],
+  [/^names terms the cited|^skills not found/i, (message) => { const names = unproven(message); return names.length ? `Your career files don't show ${listed(names)}.` : "This names something your career files don't mention."; }],
+  [/^names terms/i, "This names something your career files don't mention."],
   [/share no wording|substantively overlap/i, "Your career files don't clearly show this."],
   [/more lines have/i, "More lines have the same problem."],
   [/denylist|violates/i, "This says something you asked to keep out of applications."],
@@ -40,6 +49,9 @@ const WORDS: Array<[RegExp, { what: string | ((message: string) => string); todo
   [/^RESUME_MISSING/, { what: "The tailored resume is missing.", todo: DRAFT_AGAIN }],
   [/^COVER_LETTER_MISSING/, { what: "The cover letter is missing.", todo: DRAFT_AGAIN }],
   [/^RESUME_CONTENT_INVALID/, { what: "The resume's sections, jobs or dates don't match your base resume.", todo: "Compare it with your base resume, or draft this job again." }],
+  // The user's own edit only waits for a look; the same difference from anywhere else has to be fixed (#718).
+  [/^(?:RESUME|COVER_LETTER)_EDITED_BY_USER/, { what: (message) => `You changed ${message.match(/^The user changed (.+) after the draft\.$/s)?.[1] ?? "a part"} after the draft.`, todo: "Keep it if it is right. Drafting again would replace your change." }],
+  [/^(?:HEADER|CONTACT|SECTION_STRUCTURE|EMPLOYMENT_[A-Z]+|EDUCATION)_DRIFT/, { what: (message) => { const [, document, part] = message.match(/^Protected (resume|letter) content changed: (.+)\.$/s) ?? []; return part ? `${part[0]!.toUpperCase()}${part.slice(1)} on the ${document} ${/^the (?:dates|contact|sections)/.test(part) ? "don't" : "doesn't"} match your base resume.` : "A part of the document doesn't match your base resume."; }, todo: "Put it back as on your base resume, or keep it if you changed it yourself." }],
   [/^COVER_LETTER_INVALID/, { what: (message) => { const [, words, limit] = message.match(/has (\d+) words; the hard limit is (\d+)/) ?? []; return words ? `The cover letter is too long: ${words} words, and the limit is ${limit}.` : "The cover letter isn't in a form that can be sent."; }, todo: "Read and edit it, or draft this job again." }],
   [/^RESUME_(?:EXPERIENCE_)?DENSITY_LOW/, { what: "The resume is shorter than your base resume.", todo: "Nothing is required unless the page looks empty." }],
   [/^RESUME_(?:EXPERIENCE_)?DENSITY_HIGH/, { what: "The resume is longer than your base resume.", todo: "Check that the PDF has the same number of pages as your base resume." }],
@@ -97,7 +109,8 @@ export function findingWords({ code, message, repairHint, severity, explanation 
   }
   if (/GROUNDING/.test(code)) {
     if (/documented transition|career[- ](?:arc|stage)/i.test(message)) return { what: "The letter doesn't clearly tell how your earlier work led to what you do now.", todo: "Add a sentence that says it, or leave the letter if you think it already does." };
-    const what = LINE_WORDS.find(([pattern]) => pattern.test(message))?.[1] ?? "The app couldn't match this to your career files.";
+    const words = LINE_WORDS.find(([pattern]) => pattern.test(message))?.[1];
+    const what = (typeof words === "function" ? words(message) : words) ?? "The app couldn't match this to your career files.";
     if (explanation?.sentence) return { what, todo: READ_LINE };
     const line = message.match(/`([^`]{12,})`/)?.[1];
     if (line) return { what: `${what.replace(/\.$/, "")}: “${line}”`, todo: READ_LINE };

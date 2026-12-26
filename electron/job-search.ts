@@ -21,7 +21,7 @@ export { boardOf, singlePosting };
 import { assertInsideWorkspace } from "./files";
 import { readJson, writeJsonAtomic, writeTextAtomic } from "./persistence";
 import { buildPostingRecord } from "./posting-record";
-import type { AgyRunner } from "./question-agent";
+import type { AgyRunner } from "./headless-agy";
 import { appFetch } from "./app-fetch";
 
 /**

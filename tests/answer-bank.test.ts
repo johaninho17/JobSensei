@@ -2,7 +2,8 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { QuestionAgent, type AgyRunner } from "../electron/question-agent";
+import { QuestionAgent } from "../electron/question-agent";
+import { type AgyRunner } from "../electron/headless-agy";
 import { readAnswerBank } from "../electron/answer-bank";
 import { emptyAnswerBank, findSaved, isFactual, isWhyUs, keepAnswer, questionSimilarity, tooClose, type SavedAnswer } from "../src/shared/answer-bank";
 

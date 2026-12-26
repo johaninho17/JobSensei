@@ -187,7 +187,7 @@ describe("pipeline commands run without Electron", () => {
   it("only main-process files import electron at the top level", async () => {
     const { readdir } = await import("node:fs/promises");
     // Feature IPC modules are loaded only by main.ts (src/shared/edition.ts); feature-context and candidate-pages import electron types only.
-    const allowed = new Set(["main.ts", "candidate-pages.ts", "preload.ts", "pdf-export.ts", "interview-ipc.ts", "question-ipc.ts", "base-letter-ipc.ts", "content-ipc.ts", "search-ipc.ts", "profile-questions-ipc.ts", "data-analysis-ipc.ts", "mock-interview-ipc.ts", "gemini-key.ts", "candidate-ipc.ts", "feature-context.ts", "page-render.ts"]);
+    const allowed = new Set(["main.ts", "candidate-pages.ts", "preload.ts", "pdf-export.ts", "interview-ipc.ts", "question-ipc.ts", "job-lines-ipc.ts", "base-letter-ipc.ts", "content-ipc.ts", "search-ipc.ts", "profile-questions-ipc.ts", "data-analysis-ipc.ts", "mock-interview-ipc.ts", "gemini-key.ts", "candidate-ipc.ts", "feature-context.ts", "page-render.ts"]);
     for (const file of (await readdir("electron", { recursive: true })).filter((name) => name.endsWith(".ts") && !allowed.has(basename(name)))) {
       expect(await readFile(join("electron", file), "utf8"), file).not.toMatch(/^import [^;]* from "electron";/m);
     }

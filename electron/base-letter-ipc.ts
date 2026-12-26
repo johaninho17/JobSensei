@@ -3,7 +3,7 @@
 import { ipcMain } from "electron";
 import { BASE_LETTER_SCHEMA, baseLetterStatus, writeBaseLetter } from "./base-letter-writer";
 import type { FeatureContext } from "./feature-context";
-import { headlessAgy } from "./question-agent";
+import { headlessAgy } from "./headless-agy";
 import { resolveAgyExecutable } from "./terminal";
 
 export function registerBaseLetterIpc(ctx: FeatureContext): void {

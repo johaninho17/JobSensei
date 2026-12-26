@@ -1,4 +1,5 @@
 import { EARLIER_POSTING_FILE, jobIdFor } from "./job-identity";
+import { randomUUID } from "node:crypto";
 import { mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { MIN_PASTED_POSTING_CHARS } from "../src/shared/paste-limits";
 import { normalCompany, normalTitle } from "../src/shared/posting-fields";
@@ -876,6 +877,24 @@ export async function saveStagedJob(workspacePath: string, id: string): Promise<
   // The folder is the original from here on: a draft that waited reads it, with any edit made meanwhile (#589, #578).
   await writeJsonAtomic(stagedPaths(workspacePath, id).meta, { ...meta, savedJobId: jobId });
   return { jobId, alreadySaved: false };
+}
+
+/** Gives a job that has no posting the one the person pasted (U229). A posting that is there is never replaced. */
+export async function addPostingToJob(workspacePath: string, jobId: string, text: unknown, html?: string): Promise<void> {
+  if (!/^[\w.-]+$/.test(jobId) || /^\.+$/.test(jobId)) throw new Error("That is not a job.");
+  const jobPath = join(resolve(workspacePath), "jobs", jobId);
+  const path = join(jobPath, "original_jd.md");
+  if ((await readFile(path, "utf8").catch(() => "")).trim()) throw new Error("This job has a posting already.");
+  const id = `paste-${randomUUID()}`;
+  await stagePastedJobDescription(workspacePath, text, id, new Date(), html);
+  const staged = stagedPaths(workspacePath, id);
+  const markdown = await readFile(staged.markdown, "utf8");
+  await mkdir(join(jobPath, ".sensei"), { recursive: true });
+  await writeTextAtomic(path, markdown);
+  await writePostingRecord(jobPath, postingRecordFor(markdown));
+  const form = await readFile(staged.form, "utf8").catch(() => null);
+  if (form) await writeTextAtomic(join(jobPath, APPLICATION_FORM_FILE), form);
+  await Promise.all(Object.values(staged).map((file) => rm(file, { force: true })));
 }
 
 /**

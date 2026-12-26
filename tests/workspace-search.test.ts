@@ -241,7 +241,7 @@ describe("design system (Phase 3)", () => {
 
   it("lets the user track status from the job page and the board", async () => {
     const app = await rendererPagesSource(process.cwd());
-    expect(app).toContain('className={`tracker-select is-${trackerStatus}`}');
+    expect(app).toContain("choices={TRACKER_STATUSES.map(");
     expect(app).toMatch(/function JobMenu[\s\S]*statusChoices\(job\)\.map[\s\S]*role="menuitemradio"[\s\S]*handlers\.onSetStatus\(status\)/);
     expect(app).toContain('useUiState<"list" | "board">("sensei-jobs-view", "list", { saved: oneOf(["list", "board"] as const) })');
   });

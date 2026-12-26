@@ -1519,8 +1519,6 @@ export interface SenseiApi {
     exportCandidate(candidateId: string): Promise<{ path: string; files: number } | null>;
     /** Deletes a candidate for good; the typed name must match. Returns what was removed. */
     deleteCandidate(candidateId: string, typedName: string): Promise<{ name: string; removed: string[] }>;
-    /** A drafted job's resume lines, what changed from the base, and the evidence behind each change (recruiter plan R8). */
-    review(jobId: string): Promise<import("./review").ApplicationReview>;
     /** Jobs waiting for a candidate's approval, and the weekly report (recruiter plan R8 P5). */
     proposals(candidateId: string): Promise<import("./recruiter-insight").Proposal[]>;
     approveProposal(candidateId: string, proposalId: string): Promise<void>;
@@ -1742,13 +1740,24 @@ export interface SenseiApi {
     validateApplication(jobId: string): Promise<ApplicationValidationReport>;
     /** The resume or letter that still shows a contact detail the user changed, as the files are now (#705). */
     oldContactDetails(jobId: string): Promise<ValidationIssue[]>;
-    /** Lines the framing setting flags, as the files are now (#97). */
-    framingLines(jobId: string): Promise<FramingLine[]>;
+    /** The resume and letter line by line, with what they ask (U229; electron/job-lines.ts). */
+    lines(jobId: string): Promise<import("./job-lines").JobLines>;
+    /** Saves one decision about a line and returns the lines after it. `id` and `line` are the line as shown. */
+    lineChoice(jobId: string, input: { document: "resume" | "letter"; id: string | null; line: string; choice: import("./job-lines").LineChoice; text?: string }): Promise<import("./job-lines").JobLines>;
+    /** Keeps a changed heading, job, date or school as the person's own (#718). */
+    keepPart(jobId: string, document: "resume" | "letter", part: string): Promise<import("./job-lines").JobLines>;
+    /** Remembers which changed lines the person has looked at, until the next draft. */
+    linesOpened(jobId: string, texts: string[]): Promise<void>;
+    /** Asks Agy to change one line in the background; its answer waits for a choice. */
+    askLine(jobId: string, document: "resume" | "letter", line: string, words: string): Promise<string>;
+    /** Stops waiting for that answer; returns the words that were asked. */
+    stopLine(jobId: string, id: string): Promise<string | null>;
+    /** Saves a pasted posting into a job that has none. */
+    addPosting(jobId: string, text: string, html?: string): Promise<void>;
+    onLinesChanged(callback: (jobId: string) => void): () => void;
     /** What changed (#351): the tailored resume against the base resume, bullet by bullet; null when there is nothing to compare. */
     resumeChanges(jobId: string): Promise<import("./resume-changes").ResumeChanges | null>;
     letterChanges(jobId: string): Promise<import("./resume-changes").ResumeChanges | null>;
-    /** Keep a flagged line, or revert it to the base resume's bullet in the same place; returns the lines after. */
-    framingChoice(jobId: string, text: string, choice: "keep" | "revert"): Promise<FramingLine[]>;
     updateTracker(jobId: string, update: JobTrackerUpdate): Promise<JobTracker>;
     /** The user's corrections to the job's details (#114). */
     getOverrides(jobId: string): Promise<JobOverrides>;

@@ -17,7 +17,7 @@
 //   add-posting <file>      Add a job (or the Recruiter Edition's Jobs page) → Paste the file's text → Read posting; prints the read fields and warnings
 //   queue                   after add-posting: press Save and draft with Agy (title and company must be filled)
 //   open-job <n|text>       open the nth job (1-based) or the first whose row contains the text
-//   tab <name>              a job tab or document: Overview, Interview, Files, Posting, Resume, Cover letter, Evaluation
+//   tab <name>              a job tab (Resume, Letter, Questions, Interview) or a page of the job's menu (Checks and fit, Files, Details and notes)
 //   click <name>            click the button, link, or tab with this accessible name
 //   fill <label> <file>    type a file's text into the field with this accessible name (e.g. a pasted transcript)
 //   read [selector]         print the visible text of the page (or of the selector), up to 3,000 characters
@@ -53,7 +53,7 @@ let out = resolve("drive-output");
 if (args[0] === "--out") { out = resolve(args[1]); args.splice(0, 2); }
 const empty = args[0] === "--empty";
 if (empty) args.shift();
-if (!args.length) { console.error("Give steps, e.g. npm run drive -- \"page Jobs\" \"open-job 1\" \"tab Posting\" \"read\""); process.exit(2); }
+if (!args.length) { console.error("Give steps, e.g. npm run drive -- \"page Jobs\" \"open-job 1\" \"tab Letter\" \"read\""); process.exit(2); }
 
 const root = process.cwd();
 const require = createRequire(import.meta.url);
@@ -227,9 +227,9 @@ try {
       // A tab with a count or a badge beside its name ("Interview 1", "Files 11", "Resume +3").
       const counted = page.getByRole("tab", { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\w)`) });
       if (await counted.count()) { await counted.first().click(); await settle(); return; }
-      // Pages you look up sit in the job page's More menu (#550, U199).
-      await page.locator("#job-tab-more").click(); await settle(300);
-      await page.locator(".tab-more-item").filter({ has: page.locator("strong", { hasText: new RegExp(`^${name}`) }) }).first().click(); await settle(800);
+      // Pages you look up sit in the job page's own menu (U229).
+      await page.getByLabel("More for this job").click(); await settle(300);
+      await page.locator(".job-top .menu-item").filter({ hasText: new RegExp(`^${name}`) }).first().click(); await settle(800);
     },
     // A button, link, tab, or a row of an open menu (view switch groups use menuitemradio, #551).
     click: async (label) => { const exact = label.startsWith("="); const name = exact ? new RegExp(`^${label.slice(1).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`) : label; await page.getByRole("button", { name }).or(page.getByRole("link", { name })).or(page.getByRole("tab", { name })).or(page.getByRole("menuitem", { name })).or(page.getByRole("menuitemradio", { name })).or(page.getByRole("checkbox", { name })).first().click(); await settle(); },

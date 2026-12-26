@@ -59,7 +59,7 @@ describe("field edits", () => {
 describe("pages use the shared edit control", () => {
   const read = (path: string) => readFileSync(join(__dirname, "..", path), "utf8");
   it("evaluation, research, and debrief lines are EditableLine", () => {
-    expect(read("src/renderer/JobWorkspace.tsx")).toMatch(/fieldKey={`evaluation\.\$\{key\}`}/);
+    expect(read("src/renderer/JobChecks.tsx")).toMatch(/fieldKey={`evaluation\.\$\{key\}`}/);
     const docs = read("src/renderer/InterviewDocs.tsx");
     expect(docs).toContain('fieldKey="research.competitors"');
     expect(docs).toContain('fieldKey="research.pay"');

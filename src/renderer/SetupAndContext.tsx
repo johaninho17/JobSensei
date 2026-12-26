@@ -8,6 +8,7 @@ import { Section } from "./Section";
 import { WorkspaceFolders } from "./WorkspaceFolders";
 import { keptOnResumeNote, logisticsUpdate, parseNames, readLogistics, readStoryFields, storyUpdate, type StoryFields } from "../shared/profile-fields";
 import { messageOf } from "./app-shared";
+import { DocInline } from "./DocInline";
 import { useUnsavedEdits, whenSaved } from "./unsaved";
 import { Field } from "./Field";
 import { GroupedList, type ListRow } from "./GroupedList";
