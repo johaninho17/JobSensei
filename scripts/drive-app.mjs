@@ -178,7 +178,7 @@ try {
     await page.locator(".place-link").nth(PLACE_OF[name] + (edition === "recruiter" ? 1 : 0)).click(); await settle(800);
     const inRow = page.locator(".page-row button", { hasText: name });
     if (await inRow.count()) { await inRow.first().click(); await settle(800); }
-    if (name === "Job search") { await page.locator(".jobs-tools").getByRole("button", { name }).click(); await settle(800); }
+    if (name === "Job search") { await page.locator(".jobs-page").getByRole("button", { name }).click(); await settle(800); }
     // A section of About you (src/renderer/about.ts).
     if (await section.count()) { await section.first().click(); await settle(800); }
   };

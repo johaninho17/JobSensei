@@ -1,4 +1,4 @@
-// The one thing to do next: the only brass on a screen, and at most once on it (U229). The sentence states a fact the
+// The one thing to do next, at most once on a screen (U229). The sentence states a fact the
 // app has; `next-step.ts` writes the ones about a resume. Without a next step the screen says so in plain grey.
 import type { ReactNode } from "react";
 import { NOTHING_NEXT } from "./words";

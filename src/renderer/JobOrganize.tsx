@@ -1,6 +1,6 @@
 // Jobs page organizing controls: filters, saved views, the company strip, and the tag editor.
 // The logic lives in src/shared/job-organize.ts; these only draw it.
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { SETTINGS_BANDS } from "../shared/agy-behavior";
 import { FIT_BANDS, JOB_SETTINGS_BANDS, WORK_MODES, companySummary, facetOptions, facetsActive, jobViewsSchema, normalizeTags, NO_FACETS, type JobFacets, type JobView } from "../shared/job-organize";
 import type { JobFolderSummary } from "../shared/schemas";
@@ -20,17 +20,21 @@ const SETTINGS_LABEL: Record<string, string> = { ...Object.fromEntries(SETTINGS_
 function toggle<T>(list: T[], value: T): T[] { return list.includes(value) ? list.filter((item) => item !== value) : [...list, value]; }
 
 /** The Filters menu: company, work setup, fit, interviews, and tags, each with how many jobs it has. */
-export function JobFilters({ jobs, query, onQuery, facets, onChange }: { jobs: JobFolderSummary[]; query: string; onQuery: (next: string) => void; facets: JobFacets; onChange: (next: JobFacets) => void }) {
+export function JobFilters({ jobs, query, onQuery, facets, onChange, only, children }: { jobs: JobFolderSummary[]; query: string; onQuery: (next: string) => void; facets: JobFacets; onChange: (next: JobFacets) => void; /** Favorites and other sets of jobs; its first choice is all of them. */ only: { value: string; choices: Array<{ value: string; label: string }>; onChange: (next: string) => void }; /** The saved views. */ children?: ReactNode }) {
   const options = facetOptions(jobs);
-  const active = facetsActive(facets) + (query.trim() ? 1 : 0);
+  const active = facetsActive(facets) + (query.trim() ? 1 : 0) + (only.value === only.choices[0]!.value ? 0 : 1);
   const words = useRef<HTMLInputElement>(null);
   // Opened to type at once: the words are its first field.
-  return <details className="jobs-filters" onToggle={(event) => { if (event.currentTarget.open) words.current?.focus(); }}>
-    <summary className="filter-toggle" aria-label={`Filters${active ? `, ${active} on` : ""}`}>Filters{active > 0 && <span>{active}</span>}</summary>
+  const focusWords = (event: SyntheticEvent<HTMLDetailsElement>) => { if (event.currentTarget.open) words.current?.focus(); };
+  return <details className="jobs-filters" onToggle={focusWords}>
+    <summary className="btn-quiet" aria-label={`Filters${active ? `, ${active} on` : ""}`}>Filters{active > 0 && <span>{active}</span>}</summary>
     <div className="jobs-filters-menu menu menu-panel">
       <label className="jobs-filter-row"><span>Words</span>
         <input ref={words} type="text" spellCheck={false} value={query} placeholder="Company, title, place or notes" onChange={(event) => onQuery(event.target.value)}
           onKeyDown={(event) => { if (event.key !== "Enter") return; const menu = event.currentTarget.closest("details")!; menu.open = false; menu.querySelector("summary")!.focus(); }} />
+      </label>
+      <label className="jobs-filter-row"><span>Only</span>
+        <select value={only.value} onChange={(event) => only.onChange(event.target.value)}>{only.choices.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}</select>
       </label>
       <label className="jobs-filter-row"><span>Company</span>
         <select value={facets.company ?? ""} onChange={(event) => onChange({ ...facets, company: event.target.value || null })}>
@@ -60,7 +64,8 @@ export function JobFilters({ jobs, query, onQuery, facets, onChange }: { jobs: J
       </label>}
       {(options.tags.length > 0 || facets.tags.length > 0) && <div className="jobs-filter-row"><span>Tags</span><div className="pill-group">{options.tags.map((tag) => <button key={tag.name} type="button" className="pill" aria-pressed={facets.tags.some((own) => own.toLowerCase() === tag.name.toLowerCase())} onClick={() => onChange({ ...facets, tags: facets.tags.some((own) => own.toLowerCase() === tag.name.toLowerCase()) ? facets.tags.filter((own) => own.toLowerCase() !== tag.name.toLowerCase()) : [...facets.tags, tag.name] })}>{tag.name} <small>{tag.count}</small></button>)}</div></div>}
       {options.tags.length === 0 && <p className="muted jobs-filter-hint">Add tags on a job's Overview (Tracking) to filter by them here.</p>}
-      {active > 0 && <button type="button" className="btn-link" onClick={() => { onChange(NO_FACETS); onQuery(""); }}>Clear filters</button>}
+      {active > 0 && <button type="button" className="btn-link" onClick={() => { onChange(NO_FACETS); onQuery(""); only.onChange(only.choices[0]!.value); }}>Clear filters</button>}
+      {children}
     </div>
   </details>;
 }

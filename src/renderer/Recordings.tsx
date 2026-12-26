@@ -49,6 +49,9 @@ export function recordingTitle(recording: Recording, job: JobFolderSummary | nul
 
 const WAITING: Partial<Record<string, string>> = { queued: "Waiting to be read", none: "Waiting to be read", reviewing: "Reading…", failed: "Not read" };
 
+const FIX_LABEL = "First thing to do better";
+const fixOf = (entry: DebriefReviewMap[string] | undefined) => entry?.review?.overall?.topFixes[0];
+
 function recordingRow(recording: Recording, { jobs, reviews, inJob = false, onOpenFile, onChanged }: { jobs: JobFolderSummary[]; reviews: DebriefReviewMap; /** On the job's own page its name is known: the row leads with the round. */ inJob?: boolean; onOpenFile: (path: string) => void; onChanged: () => void }): ListRow {
   const job = jobs.find((candidate) => candidate.id === recording.jobId) ?? null;
   const suggested = recording.jobId ? null : jobs.find((candidate) => candidate.id === recording.suggestedJobId) ?? null;
@@ -56,16 +59,18 @@ function recordingRow(recording: Recording, { jobs, reviews, inJob = false, onOp
   const short = recording.state !== "skipped" && recording.words < SHORT_RECORDING_WORDS;
   const said = stageOf((recording.path.split("/").pop() ?? "").replace(recording.jobId ?? "", ""))?.replace(/-/g, " ") ?? "";
   const stage = said === "interview" ? "" : sentence(said);
+  const fix = fixOf(entry);
   const link = async (jobId: string | null) => {
     try { await linkRecording()?.(recording.path, jobId); onChanged(); } catch (caught) { toast(messageOf(caught, "Couldn't link it.")); }
   };
   return {
     id: recording.path,
     title: inJob ? stage || recording.title || "Interview" : recordingTitle(recording, job),
-    more: entry?.review?.overall?.topFixes[0],
     // The round is said once: a recording with no job and no title is named after it.
-    place: [recording.who || (inJob || !(job || recording.title) ? null : stage), recordingDay(recording)].filter(Boolean).join(", "),
-    state: short ? "Short, not read" : recording.state === "skipped" ? "Skipped" : WAITING[entry?.state ?? ""] ?? (recording.kind === "practice" ? "Practice" : recording.kind === "notes" ? "Notes" : ""),
+    place: recording.who || (inJob || !(job || recording.title) ? null : stage) || (recording.kind === "practice" ? "Practice" : recording.kind === "notes" ? "Notes" : null),
+    facts: [recordingDay(recording)],
+    quiet: !fix,
+    state: fix ?? (short ? "Short, not read" : recording.state === "skipped" ? "Skipped" : WAITING[entry?.state ?? ""] ?? ""),
     actions: suggested && linkRecording() ? <button type="button" className="btn-quiet btn-small" title={jobName(suggested)} onClick={() => void link(suggested.id)}>Link to {jobCompany(suggested)}</button> : undefined,
     detail: <div className="recording-detail">
       {short ? <p className="muted">{plural(recording.words, "word")}, kept for you. Agy reads {SHORT_RECORDING_WORDS} words or more.</p> : <RecordingStatus path={recording.path} entry={entry} />}
@@ -102,8 +107,11 @@ export function RecordingsList({ jobs, onOpenFile }: { jobs: JobFolderSummary[];
   const copies = recordings.filter((recording) => recording.state === "duplicate");
   const own = recordings.filter((recording) => recording.state !== "duplicate").sort(newestFirst);
   if (!own.length) return <EmptyLine>No recordings yet.</EmptyLine>;
+  const months = byMonth(own, recordingDate);
+  // The column is named once, where its first entry stands.
+  const named = months.findIndex((month) => month.rows.some((recording) => fixOf(reviews[recording.path])));
   return <>
-    <GroupedList label="Recordings" storeKey="recordings" openId={openId} onOpenRow={setOpenId} groups={byMonth(own, recordingDate).map((month) => ({ ...month, rows: month.rows.map((recording) => recordingRow(recording, { jobs, reviews, onOpenFile, onChanged: load })) }))} />
+    <GroupedList label="Recordings" storeKey="recordings" columns="recordings" openId={openId} onOpenRow={setOpenId} groups={months.map((month, index) => ({ ...month, tone: "look" as const, label: index === named ? FIX_LABEL : undefined, rows: month.rows.map((recording) => recordingRow(recording, { jobs, reviews, onOpenFile, onChanged: load })) }))} />
     {copies.length > 0 && <ul className="recording-copies muted">{copies.map((recording) => <li key={recording.path}>{recording.path.split("/").pop()} is an exact copy of {recording.duplicateOf?.split("/").pop()}.</li>)}</ul>}
   </>;
 }
@@ -129,7 +137,7 @@ export function JobDebriefs({ job, round, onOpenFile }: { job: JobFolderSummary;
   const own = (recordings ?? []).filter((recording) => recording.jobId === job.id && recording.kind !== "practice" && recording.state !== "duplicate");
   if (!own.length) return null;
   const sorted = [...own].sort((a, b) => Number(isOfRound(b.path, round)) - Number(isOfRound(a.path, round)) || newestFirst(a, b));
-  return <GroupedList label="Recordings and notes of this job" storeKey={`job-recordings:${job.id}`} openId={openId} onOpenRow={setOpenId} groups={[{ id: "recordings", title: "This job", rows: sorted.map((recording) => recordingRow(recording, { jobs: [job], reviews, inJob: true, onOpenFile, onChanged: load })) }]} />;
+  return <GroupedList label="Recordings and notes of this job" storeKey={`job-recordings:${job.id}`} columns="recordings" openId={openId} onOpenRow={setOpenId} groups={[{ id: "recordings", title: "This job", tone: "look", label: sorted.some((recording) => fixOf(reviews[recording.path])) ? FIX_LABEL : undefined, rows: sorted.map((recording) => recordingRow(recording, { jobs: [job], reviews, inJob: true, onOpenFile, onChanged: load })) }]} />;
 }
 
 /** Adds recording files straight to one job, from its Interview tab: the picker opens at once. */

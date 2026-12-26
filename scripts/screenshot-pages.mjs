@@ -37,7 +37,7 @@ try {
       if (await inRow.count()) { await inRow.first().click(); break; }
       if (await section.count()) { await section.first().click(); break; }
     }
-    if (name === "Job search") await page.locator(".jobs-tools").getByRole("button", { name }).click();
+    if (name === "Job search") await page.locator(".jobs-page").getByRole("button", { name }).click();
     await page.waitForTimeout(700);
     if (name === "Job" || name === "Job posting" || name === "Job resume" || name === "Job checks") { await page.locator(".grouped-list .list-open").first().click(); await page.waitForTimeout(500); if (await page.locator(".job-page").count() === 0) await page.getByRole("button", { name: "Open the job" }).first().click(); await page.waitForTimeout(800); }
     // A job tab by name; pages you look up sit in the job's own menu (U229), like drive-app's tab step.

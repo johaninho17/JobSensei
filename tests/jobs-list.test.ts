@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canMoveTo, cardFact, decidingFact, entrySentence, groupOf, headStep, inOnly, listGroups, matchFact, nextWaiting, placeOfRow, searchEntries, stateWords, type GroupId, type ListedGroup } from "../src/renderer/jobs-list";
+import { canMoveTo, cardFact, entrySentence, groupHead, groupOf, headStep, inOnly, listGroups, matchAsk, matchFlag, nextWaiting, payWords, placeOfRow, placeWords, postingAsk, rowFact, searchEntries, stateWords, type GroupId, type ListedGroup } from "../src/renderer/jobs-list";
 import { inboxItemSchema, type InboxItem } from "../src/shared/job-search";
 import { jobFolderSummarySchema, jobTrackerSchema, roleFactsSchema, type JobFolderSummary, type TrackerStatus } from "../src/shared/schemas";
 import { liveApplicationCount } from "../src/shared/tracker";
@@ -79,23 +79,51 @@ describe("Working through Needs you (17c)", () => {
   });
 });
 
-describe("The fact on a new job", () => {
-  it("is the first of clearance, tools, experience, pay and place, in the posting's words", () => {
-    const all = { workAuthorization: "Active security clearance required.", tools: ["Rust", "Ansible", "Kafka"], experience: "5+ years of backend work", pay: "$120,000 - $140,000 a year" };
-    expect(decidingFact(job("a", null, role(all)))).toBe("Active security clearance required");
-    expect(decidingFact(job("a", null, role({ ...all, workAuthorization: "No security clearance is required." })))).toBe("Asks for Rust and Ansible");
-    expect(decidingFact(job("a", null, role({ ...all, workAuthorization: null, tools: [] })))).toBe("Asks for 5+ years of backend work");
-    expect(decidingFact(job("a", null, role({ pay: all.pay })))).toMatch(/Austin, TX$/);
-    expect(decidingFact(job("a", null, { location: null }))).toBe("New");
+describe("What a new job asks for", () => {
+  const all = { workAuthorization: "Active security clearance required.", tools: ["Orlando", "Rust", "Approach", "Ansible", "Python"], experience: "5+ years of backend work", pay: "$120,000 - $140,000 a year" };
+  it("is the first of clearance, tools and years, in the posting's words", () => {
+    expect(postingAsk(job("a", null, role(all)))).toBe("Active security clearance required");
+    expect(postingAsk(job("a", null, role({ ...all, workAuthorization: "No security clearance is required." })))).toBe("Rust and Ansible");
+    expect(postingAsk(job("a", null, role({ ...all, workAuthorization: null, tools: [] })))).toBe("5+ years of backend work");
+    expect(postingAsk(job("a", null, role({ experience: "3–5 years" })))).toBe("3–5 years of experience");
   });
-  it("shows no place or pay for a job without a posting (17f)", () => {
-    expect(decidingFact(job("a", null, { ...posting("missing"), ...role({ pay: "$1" }) }))).toBe("New");
+  it("stays empty when the reading marks only words that may be no requirement", () => {
+    expect(postingAsk(job("a", null, role({ tools: ["Orlando", "Approach", "Metrics", "YOE", "PhD"], pay: all.pay })))).toBeNull();
+    expect(postingAsk(job("a", null, { location: null }))).toBeNull();
   });
-  it("names a clash with the search settings on a match, and never what the files lack", () => {
+  it("shows no fact, place or pay for a job without a posting (17f)", () => {
+    const none = job("a", null, { ...posting("missing"), ...role(all) });
+    expect([postingAsk(none), placeWords(none)]).toEqual([null, null]);
+    expect([payWords("Competitive"), payWords(null)]).toEqual([null, null]);
+    expect(payWords(all.pay)).toBe("$120k to $140k");
+    expect(payWords("$45 - $60 an hour")).toMatch(/^\$45 to \$60.*(?:hour|hr)/);
+  });
+  it("keeps a clash with the search settings for the open match, and never says what the files lack", () => {
     const fit = { score: 3, why: "", covered: 1, total: 2, gaps: ["Rust", "Ansible"], blockers: ["Security clearance required"], flags: ["Work setup: onsite"] };
-    expect(matchFact(match("a", { fit }))).toBe("On-site, not a setup you search for");
-    expect(matchFact(match("a", { fit: { ...fit, flags: [] } }))).toBe("Asks for Rust and Ansible");
-    expect(matchFact(match("a"))).toBe("Remote (US)");
+    expect(matchFlag(match("a", { fit }))).toBe("On-site, not a setup you search for");
+    expect(matchAsk(match("a", { fit }))).toBe("Rust and Ansible");
+    expect([matchFlag(match("a")), matchAsk(match("a"))]).toEqual([null, null]);
+  });
+});
+
+describe("What is the same for a group is said once", () => {
+  const entries = (jobs: JobFolderSummary[]) => jobs.map((own) => ({ kind: "job" as const, id: own.id, job: own }));
+  it("the heading says to make the PDFs, and only another step stands on its row", () => {
+    const jobs = [drafted("a"), drafted("b"), drafted("c")], lines = { a: 2 };
+    const head = groupHead("need", entries(jobs), lines, NOW);
+    expect(head).toEqual({ note: "Written. Make the PDFs, unless the row says something else.", label: "Added" });
+    expect(jobs.map((own) => rowFact("need", own, head, lines, {}, NOW).text)).toEqual(["Check 2 lines", "Dec 20", "Dec 20"]);
+    expect(groupHead("need", entries(jobs), {}, NOW).note).toBe("Written. Make the PDFs.");
+    // One such job among others shares nothing: its row says the step.
+    const one = groupHead("need", entries(jobs.slice(0, 2)), lines, NOW);
+    expect(one).toEqual({});
+    expect(rowFact("need", jobs[1]!, one, lines, {}, NOW).text).toBe("Make the PDFs");
+  });
+  it("a row under Applied has its day, and a row held after its decision says what it is now", () => {
+    const sent = job("s", "applied", {}, { appliedAt: "2026-12-12" });
+    expect(rowFact("applied", sent, {}, {}, {}, NOW).text).toBe("Dec 12");
+    expect(rowFact("applied", appliedNow("t"), {}, {}, {}, NOW).text).toBe("Today");
+    expect(rowFact("need", appliedNow("t"), {}, {}, {}, NOW)).toEqual({ text: "Applied today", quiet: true });
   });
 });
 

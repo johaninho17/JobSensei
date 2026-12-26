@@ -20,7 +20,8 @@ describe("a recording's row", () => {
   });
   it("leads with what to do better, links a suggested job in one click, and never says what was updated", () => {
     const source = readFileSync("src/renderer/Recordings.tsx", "utf8");
-    expect(source).toContain("more: entry?.review?.overall?.topFixes[0]");
+    expect(source).toMatch(/state: fix \?\?/);
+    expect(source).toContain("fixOf(entry)");
     expect(source).toMatch(/onClick=\{\(\) => void link\(suggested\.id\)\}>Link to/);
     expect(source + readFileSync("src/renderer/DebriefReview.tsx", "utf8")).not.toMatch(/update\.summary/);
   });

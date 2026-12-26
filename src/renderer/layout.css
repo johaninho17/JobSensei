@@ -204,9 +204,6 @@
 a.src-link:hover { color: var(--accent); }
 .evid { color: var(--muted); font-size: var(--fs-12); cursor: help; }
 
-.filter-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-pill); color: var(--muted); background: none; font: 600 var(--fs-12) var(--font-ui); white-space: nowrap; cursor: pointer; }
-.filter-toggle span { font-weight: 400; font-variant-numeric: tabular-nums; }
-.filter-toggle[aria-pressed="true"] { border-color: var(--accent); color: var(--ink); background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .jobs-more { position: relative; }
 .jobs-more summary { display: grid; place-items: center; width: 34px; height: 34px; border-radius: var(--radius-s); color: var(--ink); list-style: none; cursor: pointer; font-size: var(--fs-18); }
 .jobs-more summary::-webkit-details-marker { display: none; }

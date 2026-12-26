@@ -7,7 +7,7 @@ import { useDismiss } from "./menu-dismiss";
 export type MenuChoice = {
   id: string;
   label: ReactNode;
-  /** The one that is on; a menu with one marked is a choice, not a list of actions. */
+  /** Whether this one is on. Set on some rows only, those are a choice and the rest are actions. */
   current?: boolean;
   danger?: boolean;
   disabled?: boolean;
@@ -47,7 +47,7 @@ export function MenuButton({ label, choices, children, className, listClassName,
   return <div className={className} ref={root} onKeyDown={onKeyDown}>
     <button ref={button} type="button" {...buttonProps} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>{children}</button>
     {open && <div className={`menu${listClassName ? ` ${listClassName}` : ""}`} role="menu" aria-label={label}>
-      {choices.map((item) => <button key={item.id} id={item.htmlId} type="button" role={choice ? "menuitemradio" : "menuitem"} aria-checked={choice ? Boolean(item.current) : undefined} className={`menu-item${item.danger ? " is-danger" : ""}`} disabled={item.disabled}
+      {choices.map((item) => <button key={item.id} id={item.htmlId} type="button" role={choice || item.current !== undefined ? "menuitemradio" : "menuitem"} aria-checked={choice || item.current !== undefined ? Boolean(item.current) : undefined} className={`menu-item${item.danger ? " is-danger" : ""}`} disabled={item.disabled}
         onClick={() => { setOpen(false); button.current?.focus(); item.run(); }}>{item.label}</button>)}
     </div>}
   </div>;

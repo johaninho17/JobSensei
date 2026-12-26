@@ -196,7 +196,7 @@
 
 /* About you: what is missing, the person's facts, and what was added for them. */
 .section-page-main > * { min-width: 0; }
-.about-page .list-open { grid-template-columns: minmax(0, 4fr) minmax(0, 3fr) minmax(0, 2fr); }
+.about-page .grouped-list:not([data-columns]) { --list-cols: minmax(0, 4fr) minmax(0, 3fr) minmax(0, 2fr); }
 /* What to do better, and what a step holds, are read whole. */
 .about-page .list-title:has(small) { white-space: normal; }
 /* A setup step says what it holds under its name; nothing stands beside it but its state. */

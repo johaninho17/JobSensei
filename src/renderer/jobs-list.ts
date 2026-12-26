@@ -2,6 +2,7 @@
 // top, and what comes after the row a person is on. Pure, so tests/jobs-list.test.ts checks it without a window.
 // JobsHome.tsx draws it; the statuses themselves are src/shared/tracker.ts.
 import { localDay, parseDay } from "../shared/dates";
+import { capabilitiesIn } from "../shared/capabilities";
 import type { InboxItem } from "../shared/job-search";
 import { activeInterviews, dayWords, roundAction, roundDay, stepWhen, type InterviewStep } from "../shared/interview-progress";
 import { normalPayText } from "../shared/pay";
@@ -15,7 +16,7 @@ export const GROUP_TITLES: Record<GroupId, string> = {
   applied: "Applied", saved: "Saved", archived: "Archived",
 };
 /** How many rows a group shows until the person asks for the rest. */
-export const GROUP_FIRST: Partial<Record<GroupId, number>> = { need: 5, new: 8, applied: 8, saved: 0, archived: 0 };
+export const GROUP_FIRST: Partial<Record<GroupId, number>> = { need: 6, new: 8, applied: 8, saved: 0, archived: 0 };
 /** An added job nobody decided about is new for this long; after that it stands under Saved. */
 export const NEW_DAYS = 14;
 export const RESULTS_FIRST = 60;
@@ -46,28 +47,42 @@ export function groupOf(job: JobFolderSummary, lines: OpenLines, now = new Date(
   return fresh(job, now) ? "new" : "saved";
 }
 
-// ---- The one fact on a row ----
+// ---- What a row says ----
 
 const list = (words: string[]) => words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
 const clean = (text: string) => text.trim().replace(/^[-•*]\s*/, "").replace(/\s+/g, " ").replace(/\.$/, "");
 const NO_CLEARANCE = /\b(?:no|not|without|isn't|aren't)\b[^.]*\bclearance\b|\bclearance\b[^.]*\b(?:not (?:be )?(?:required|needed|necessary)|optional|preferred|a plus)\b/i;
 /** The posting's own line, when it asks for a clearance or citizenship. */
 const mustHold = (line: string | null | undefined) => line && (/\bclearance\b/i.test(line) && !NO_CLEARANCE.test(line) || /\bmust be (?:a |an )?(?:u\.?s\.?|united states|\w+) citizens?\b/i.test(line)) ? clean(line) : null;
-const facts = (pay: string | null | undefined, place: string | null | undefined) => [normalPayText(pay ?? null) ?? pay, place].filter(Boolean).join(", ") || null;
-const asksFor = (tools: string[]) => tools.length ? `Asks for ${list(tools.slice(0, 2))}` : null;
+/** Kinds of work whose names are tools or skills. A capitalized word outside them may be a place or the start of a sentence. */
+const TOOL_KINDS = new Set(["integrations-apis", "automation-scripting", "data-analysis", "dashboards-bi", "data-engineering", "ai-llm", "ai-agents", "prompt-rag", "software-engineering", "backend-services", "frontend-web", "cloud-devops", "databases", "version-control", "testing-qa", "design-ux"]);
+const PLAIN_WORD = /^(?:agents?|apis?|analy\w*|automat\w*|benchmarks?|cloud|coding|containers?|databases?|debug\w*|infrastructure|ingestion|integrations?|metrics|programming|prompts?|prototyp\w*|quer(?:y|ies)|reporting|repositor\w*|rest|retrieval|schemas?|scripts?|scripting|servers?|services?|tests?|testing|usability|visual\w*|warehous\w*)$/i;
+/** Tools and skills by name that those kinds of work don't list, in any field. */
+const TOOL_NAMES = new Set("Angular Ansible AutoCAD CAD CRM Databricks Datadog Elasticsearch ERP Figma GAAP GCP Grafana HubSpot Illustrator InDesign Jenkins Jira Linux Marketo MATLAB NetSuite Oracle Photoshop Quickbooks Rails Redshift Revit Rust Salesforce SAP Scala SEO ServiceNow Snowflake SolidWorks Splunk SSIS Stata Terraform Unix VBA Vue Windows Workday Zendesk".split(" "));
+/** Whether a name the posting reader marked is surely a tool or skill; the reader also marks other capitalized words. */
+const surelyNamed = (name: string) => /^[A-Za-z][A-Za-z.+#]*$/.test(name) && name !== "PhD" && (TOOL_NAMES.has(name) || /[a-z][A-Z]/.test(name) || (name === "REST" || !PLAIN_WORD.test(name)) && capabilitiesIn(name).some((kind) => TOOL_KINDS.has(kind)));
+const namedTools = (tools: string[]) => list(tools.filter(surelyNamed).slice(0, 2)) || null;
 
-/**
- * The fact that helps decide about a new job: only the posting's own words, never a judgment about the person, and only
- * from what the app reads before a draft. The first there is wins (dev-notes/redesign/chosen.md).
- */
-export function decidingFact(job: Pick<JobFolderSummary, "role" | "location" | "health">): string {
-  if (job.health?.posting === "missing" || !job.role && !job.location) return "New";
-  const experience = job.role?.experience ? clean(job.role.experience) : null;
-  return mustHold(job.role?.workAuthorization)
-    ?? asksFor(job.role?.tools ?? [])
-    ?? (experience && experience.length <= 60 ? `Asks for ${experience.charAt(0).toLowerCase()}${experience.slice(1)}` : null)
-    ?? facts(job.role?.pay, job.location) ?? "New";
+type PostingFacts = Pick<JobFolderSummary, "role" | "location" | "health">;
+const toolsOrYears = (job: PostingFacts) => {
+  if (job.health?.posting === "missing") return null;
+  const experience = job.role?.experience ? clean(job.role.experience) : "";
+  return namedTools(job.role?.tools ?? []) ?? (/^[\d+–—-]+ years?$/.test(experience) ? `${experience} of experience` : experience && experience.length <= 60 ? experience : null);
+};
+/** What a new job's posting asks for, in its own words: a clearance, else tools, else years. Null when the reading isn't sure. */
+export const postingAsk = (job: PostingFacts): string | null => job.health?.posting === "missing" ? null : mustHold(job.role?.workAuthorization) ?? toolsOrYears(job);
+/** The same for a match of the job search, from the requirements it was matched on. */
+export const matchAsk = (item: Pick<InboxItem, "fit">): string | null => namedTools(item.fit.gaps);
+
+/** The pay column: the posting's amounts, short enough for one cell ("$128k to $156k"), or nothing. A year is not said. */
+export function payWords(pay: string | null | undefined): string | null {
+  const words = normalPayText(pay ?? null);
+  if (!words || !/\d/.test(words)) return null;
+  return words.replace(/\d{1,3}(?:,\d{3})+(?!\d)/g, (amount) => { const value = Number(amount.replace(/,/g, "")); return value >= 10_000 ? `${value / 1000}k` : amount; })
+    .replace(/\s*[–—-]\s*(?=[$£€\d])/g, " to ").replace(/(?:\s*\/\s*| an? )(?:year|yr)\b/g, "");
 }
+/** The place column: nothing for a job whose posting nobody could read. */
+export const placeWords = (job: Pick<JobFolderSummary, "location" | "health">): string | null => job.health?.posting === "missing" ? null : job.location;
 
 /** Clashes with what the person typed in the search settings, in words that name the posting's side. */
 const FLAG_WORDS: Array<[RegExp, (value: string) => string]> = [
@@ -76,15 +91,15 @@ const FLAG_WORDS: Array<[RegExp, (value: string) => string]> = [
   [/^Level: (.+)$/, (level) => `${level.charAt(0).toUpperCase() + level.slice(1)} level, not one you search for`],
   [/^(5 days in the office|Contract or temporary|Travel: .+)$/, (text) => text],
 ];
-export function matchFact(item: Pick<InboxItem, "fit" | "pay" | "location">): string {
+export function matchFlag(item: Pick<InboxItem, "fit">): string | null {
   for (const [pattern, words] of FLAG_WORDS) for (const flag of item.fit.flags) { const found = pattern.exec(flag); if (found) return words(found[1]!); }
-  return asksFor(item.fit.gaps) ?? facts(item.pay, item.location) ?? "New";
+  return null;
 }
 
 /** An interviewing job's next round, read by the page: the step, and the interview day when one is set. */
 export type NextRound = InterviewStep | null;
 
-/** The third column of a row, one fact in plain words. */
+/** Where a job stands, in plain words that need no heading: in search results and in an open row. */
 export function stateWords(job: JobFolderSummary, lines: OpenLines, rounds: Record<string, NextRound> = {}, now = new Date()): string {
   const today = localDay(now);
   if (job.tracker?.archivedAt && effectiveStatus(job) === "saved") return "Not for me";
@@ -100,12 +115,40 @@ export function stateWords(job: JobFolderSummary, lines: OpenLines, rounds: Reco
   if (status === "applied") {
     if (appliedToday(job, now)) return "Applied today";
     const at = effectiveAppliedAt(job);
-    return at ? `Applied ${at === today ? "today" : dayWords(at, today).replace(/^\w{3} /, "")}` : "Applied";
+    return at ? `Applied ${at === today ? "today" : dateWords(at, today)}` : "Applied";
   }
-  return fresh(job, now) ? decidingFact(job) : "Saved";
+  return fresh(job, now) ? "New" : "Saved";
 }
 /** "Not prepared" reads on after a colon; a weekday keeps its capital. */
 const lowerFirst = (text: string) => /^(?:Not prepared|Prep ready|Done|Closed|Debriefed|Today)/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text;
+
+const dateWords = (day: string, today: string) => dayWords(day, today).replace(/^\w{3} /, "");
+
+/**
+ * The last column of a row in its group: what is different about this job. What the whole group shares is said once in
+ * its heading (groupHead). `quiet` marks a plain fact among rows that ask for something.
+ */
+export function rowFact(group: GroupId, job: JobFolderSummary, head: GroupHead, lines: OpenLines, rounds: Record<string, NextRound> = {}, now = new Date()): { text: string; quiet?: boolean } {
+  const words = stateWords(job, lines, rounds, now), today = localDay(now);
+  // A row held where it was opened, after its decision, says what it is now.
+  if (groupOf(job, lines, now) !== group) return { text: words, quiet: true };
+  if (group === "need") return head.note && needOf(job, lines, now) === "pdfs" ? { text: dateWords(localDay(new Date(job.createdAt)), today), quiet: true } : { text: words };
+  if (group === "new") return { text: postingAsk(job) ?? "" };
+  if (group === "saved") return { text: dateWords(localDay(new Date(job.createdAt)), today) };
+  if (group === "applied") return { text: words === "Applied" ? "" : sentenceStart(words.replace(/^Applied /, "")) };
+  return { text: words };
+}
+const sentenceStart = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+export type GroupHead = { note?: string; label?: string };
+/** What a heading says for all its rows: the step most of them share, and what the last column holds. */
+export function groupHead(group: GroupId, entries: Entry[], lines: OpenLines, now = new Date()): GroupHead {
+  if (group === "need") {
+    const pdfs = entries.filter((entry) => entry.kind === "job" && needOf(entry.job, lines, now) === "pdfs").length;
+    return pdfs < 2 ? {} : { note: pdfs === entries.length ? "Written. Make the PDFs." : "Written. Make the PDFs, unless the row says something else.", label: "Added" };
+  }
+  return { label: { new: "What it asks for", interviews: "Where it stands", applied: "Applied", saved: "Added", archived: "How it ended" }[group] };
+}
 
 // ---- The groups ----
 
@@ -181,15 +224,15 @@ export type HeadStep = { id: string; sentence: string; /** "show" unfolds the ro
 
 export function entrySentence(entry: Entry, lines: OpenLines, now = new Date()): string {
   const name = entryCompany(entry);
-  if (entry.kind === "match") return decide(name, matchFact(entry.item));
+  if (entry.kind === "match") return decide(name, matchAsk(entry.item));
   const need = needOf(entry.job, lines, now);
   if (need === "check") return `Check ${plural(lines[entry.id]!, "line")} before you apply to ${name}.`;
   if (need === "pdfs") return `Finish your application to ${name}.`;
   if (need === "send") return `Send your application to ${name}.`;
   if (need === "posting") return `Add the posting for ${name}.`;
-  return decide(name, decidingFact(entry.job));
+  return decide(name, toolsOrYears(entry.job));
 }
-const decide = (name: string, fact: string) => fact.startsWith("Asks for ") ? `Decide on ${name}. It asks for ${fact.slice(9)}.` : `Decide on ${name}.`;
+const decide = (name: string, asks: string | null) => asks ? `Decide on ${name}. It asks for ${asks}.` : `Decide on ${name}.`;
 
 /** The one thing to do next, most urgent first; null when nothing needs the person. */
 export function headStep(groups: ListedGroup[], lines: OpenLines, rounds: Record<string, NextRound> = {}, now = new Date()): HeadStep | null {

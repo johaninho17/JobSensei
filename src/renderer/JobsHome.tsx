@@ -20,7 +20,7 @@ import { JobQueueBox } from "./JobQueueBox";
 import { JobDetail, MatchDetail, NewJobDetail, type AfterRow } from "./JobRowDetail";
 import { JobsBoard } from "./JobsBoard";
 import { DataHealthPanel } from "./JobsNotices";
-import { GROUP_FIRST, GROUP_TITLES, RESULTS_FIRST, SORTS, entryCompany, entrySentence, groupForStatus, headStep, inOnly, listGroups, matchFact, needOf, nextWaiting, placeOfRow, searchEntries, stateWords, statusOfGroup, stillWaits, type Entry, type GroupId, type HeldRow, type JobsSort, type NextRound, type Only } from "./jobs-list";
+import { GROUP_FIRST, GROUP_TITLES, RESULTS_FIRST, SORTS, entryCompany, entrySentence, groupForStatus, groupHead, headStep, inOnly, listGroups, matchAsk, needOf, nextWaiting, payWords, placeOfRow, placeWords, rowFact, searchEntries, stateWords, statusOfGroup, stillWaits, type Entry, type GroupHead, type GroupId, type HeldRow, type JobsSort, type NextRound, type Only } from "./jobs-list";
 import { MenuButton, type MenuChoice } from "./Menu";
 import { bulkMovedLine } from "./move-toasts";
 import { NextStep } from "./NextStep";
@@ -271,26 +271,37 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
     return <NewJobDetail job={job} busy={busy} decided={!stillWaits(entry, lines, now) || waiting.has(job.id)} state={waiting.has(job.id) ? "Waiting to be written" : stateWords(job, lines, rounds, now)} after={after}
       onDraft={() => void act(() => onDraftJob(job.id))} onLater={() => void keepForLater(job)} onNotForMe={() => void archiveJob(job, true)} />;
   }
-  function rowOf(entry: Entry): ListRow {
+  /** `group` with what its heading says; without it, a search result, which says where the job stands by itself. */
+  function rowOf(entry: Entry, group?: { id: GroupId; head: GroupHead }): ListRow {
     const mark = selecting && <span className="row-pick" role="img" aria-label={selected.has(entry.id) ? "Selected" : "Not selected"}>{selected.has(entry.id) ? "✓" : ""}</span>;
-    if (entry.kind === "match") return { id: entry.id, title: <>{mark}{entry.item.title ?? "Untitled role"}</>, place: entry.item.company ?? "Company not named", state: matchFact(entry.item), detail: openId === entry.id ? detailOf(entry) : null };
+    if (entry.kind === "match") return { id: entry.id, title: <>{mark}{entry.item.title ?? "Untitled role"}</>, place: entry.item.company ?? "Company not named", facts: [entry.item.location, payWords(entry.item.pay)], state: group ? matchAsk(entry.item) : "New", detail: openId === entry.id ? detailOf(entry) : null,
+      actions: entry.item.status === "new" ? <MenuButton className="jobs-menu" listClassName="is-right" label={`More for ${entry.item.company ?? "this job"}`} buttonProps={{ className: "job-more", "aria-label": `More actions for ${entry.item.company ?? "a company not named"}, ${entry.item.title ?? "role"}`, disabled: busy }} choices={[
+        { id: "write", label: "Write resume and letter", run: () => void draftMatches([entry.id]) },
+        { id: "later", label: "Save for later", run: () => void saveMatches([entry.id]) },
+        { id: "no", label: "Not for me", run: () => void dismissMatches([entry.id]) },
+        { id: "posting", label: "Open the posting", run: () => void window.sensei.jobSearch.openPosting(entry.id) },
+      ]}>⋯</MenuButton> : undefined };
     const { job } = entry;
     const need = needOf(job, lines, now);
     const opensHere = openId === job.id || need !== null && need !== "posting" || !need && stillWaits(entry, lines, now);
     const step = rounds[job.id];
     const unsent = openId !== job.id && notSentYet(job, now);
+    const queued = waiting.has(job.id) && effectiveStatus(job) === "saved";
+    const fact = queued ? { text: "Waiting to be written", quiet: true } : group ? rowFact(group.id, job, group.head, lines, rounds, now) : { text: stateWords(job, lines, rounds, now) };
     return {
       id: job.id, title: <>{mark}{job.title ?? "Role not recorded"}{favorites.has(job.id) && <span className="job-star" role="img" aria-label="Favorite"> ★</span>}</>,
-      place: jobCompany(job), state: waiting.has(job.id) && effectiveStatus(job) === "saved" ? "Waiting to be written" : stateWords(job, lines, rounds, now),
+      place: jobCompany(job), facts: [placeWords(job), payWords(job.role?.pay)], state: fact.text, quiet: fact.quiet,
       ...(opensHere ? { detail: openId === job.id ? detailOf(entry) : null } : { onOpen: () => step && !isArchived(job) ? onOpenJobView(job.id, "interview", step.round ? step.id : undefined) : onOpenJob(job.id) }),
       actions: <>{unsent && <button className="btn-quiet btn-small" onClick={() => void onUpdateTracker(job.id, unsent, { quiet: true })}>Not sent yet</button>}<JobMenuButton job={job} handlers={handlersFor(job)} /></>,
     };
   }
-  const listed = onBoard ? [] : typed ? [{ id: "results", title: "Results", rows: results.slice(0, RESULTS_FIRST).map(rowOf) }]
-    : groups.map((group) => ({ id: group.id, title: GROUP_TITLES[group.id], tone: group.id === "need" ? "needs" as const : group.id === "new" ? "look" as const : group.id === "interviews" ? "soon" as const : undefined,
+  const searchLink = onOpenSearch && <button className="btn-link" onClick={onOpenSearch}>{searching ? "Searching…" : "Job search"}</button>;
+  const listed = onBoard ? [] : typed ? [{ id: "results", title: "Results", rows: results.slice(0, RESULTS_FIRST).map((entry) => rowOf(entry)) }]
+    : groups.map((group) => { const head = groupHead(group.id, group.entries, lines, now); return { id: group.id, title: GROUP_TITLES[group.id], ...head, tone: group.id === "need" ? "needs" as const : group.id === "new" ? "look" as const : group.id === "interviews" ? "soon" as const : undefined,
       // A filter names the jobs the person wants to see, so none of them is folded away.
-      first: filtered ? undefined : GROUP_FIRST[group.id], rows: group.entries.map(rowOf),
-      none: leftOutWords(unfiltered?.get(group.id) ?? 0) ?? undefined }));
+      first: filtered ? undefined : GROUP_FIRST[group.id], rows: group.entries.map((entry) => rowOf(entry, { id: group.id, head })),
+      link: group.id === "new" && !filtered ? searchLink : undefined,
+      none: leftOutWords(unfiltered?.get(group.id) ?? 0) ?? (group.id === "new" && !filtered && onOpenSearch ? "Nothing new to decide on." : undefined) }; });
 
   /** Clicks and keys on a row while selecting, or with Cmd or Ctrl held, pick it instead of opening it. */
   function pickInstead(event: MouseEvent) {
@@ -331,9 +342,12 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
     openRow(next.id);
   }
   function viewSwitch() {
-    return <div className="segmented jobs-view" role="group" aria-label="Show jobs as">{(["list", "board"] as const).map((value) => <button key={value} aria-pressed={view === value} onClick={() => setView(value)}>{value === "list" ? "List" : "Board"}</button>)}</div>;
+    return <div className="jobs-view" role="group" aria-label="Show jobs as">{(["list", "board"] as const).map((value) => <button key={value} className="btn-quiet" aria-pressed={view === value} onClick={() => setView(value)}>{value === "list" ? "List" : "Board"}</button>)}</div>;
   }
   const choices: MenuChoice[] = [
+    ...SORTS.map((value) => ({ id: `sort-${value}`, label: SORT_LABELS[value], current: sort === value, run: () => setSort(value) })),
+    // Under New in the list; here while the list doesn't show that heading.
+    ...(onOpenSearch && (onBoard || filtered || typed) ? [{ id: "search", label: searching ? "Searching…" : "Job search", run: onOpenSearch }] : []),
     { id: "select", label: selecting ? "Done selecting" : "Select jobs", run: () => selecting ? exitSelect() : setSelecting(true) },
     ...(stale.length > 0 && onArchiveQuiet ? [{ id: "quiet", label: `Archive ${stale.length} with no reply for ${STALE_DAYS}+ days`, run: onArchiveQuiet }] : []),
     ...(stale.length > 0 && onArchiveQuiet === undefined ? [{ id: "quiet", label: `Mark ${stale.length} with no reply for ${STALE_DAYS}+ days as rejected`, run: () => void closeStale() }] : []),
@@ -343,28 +357,30 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
   const showing = (Object.keys(ONLY_LABELS) as Only[]).filter((value) => FEATURES.interviews || value !== "reached");
   const clear = () => { setQuery(""); setFacets(NO_FACETS); setOnly("all"); };
   const chips = facetChips(facets);
+  const savedViews = <SavedViews views={views} current={{ tab: only, query, facets, group: "none", sort }} onChange={(next) => { setViews(next); storeJobViews(next); }}
+    onApply={(saved) => { setQuery(saved.query); setFacets(saved.facets); setOnly((showing as string[]).includes(saved.tab) ? saved.tab as Only : "all"); if ((SORTS as readonly string[]).includes(saved.sort)) setSort(saved.sort as JobsSort); const group = groupForStatus(saved.tab); if (group) { setWhole((current) => ({ ...current, [group]: true })); setGoto(group); } }} />;
   const tools = !nothingYet && <div className="jobs-tools">
-    <JobFilters jobs={jobs} query={query} onQuery={setQuery} facets={facets} onChange={setFacets} />
-    <MenuButton className="jobs-menu" label="Show and sort" choice buttonProps={{ className: "btn-quiet" }} choices={[
-      ...showing.map((value) => ({ id: value, label: ONLY_LABELS[value], current: only === value, run: () => setOnly(value) })),
-      ...SORTS.map((value, index) => ({ id: `sort-${value}`, label: <span className={index ? undefined : "jobs-menu-break"}>{SORT_LABELS[value]}</span>, current: sort === value, run: () => setSort(value) })),
-    ]}>{only === "all" ? "Show" : ONLY_LABELS[only]}</MenuButton>
-    {(typed || filtered) && <div className="filter-chips" aria-label="Filters on">{typed && <button className="filter-chip" onClick={() => setQuery("")} aria-label={`Remove filter: ${typed}`}>“{typed}”<span aria-hidden="true"> ✕</span></button>}{chips.map((chip) => <button key={chip.key} className="filter-chip" onClick={() => setFacets(chip.without)} aria-label={`Remove filter: ${chip.label}`}>{chip.label}<span aria-hidden="true"> ✕</span></button>)}<button className="btn-link" onClick={clear}>Show all jobs</button></div>}
-    <SavedViews views={views} current={{ tab: only, query, facets, group: "none", sort }} onChange={(next) => { setViews(next); storeJobViews(next); }}
-      onApply={(saved) => { setQuery(saved.query); setFacets(saved.facets); setOnly((showing as string[]).includes(saved.tab) ? saved.tab as Only : "all"); if ((SORTS as readonly string[]).includes(saved.sort)) setSort(saved.sort as JobsSort); const group = groupForStatus(saved.tab); if (group) { setWhole((current) => ({ ...current, [group]: true })); setGoto(group); } }} />
-    <span className="toolbar-spacer" />
-    {onOpenSearch && <button className="btn-link" onClick={onOpenSearch}>{searching ? "Searching…" : "Job search"}</button>}
+    <JobFilters jobs={jobs} query={query} onQuery={setQuery} facets={facets} onChange={setFacets} only={{ value: only, choices: showing.map((value) => ({ value, label: ONLY_LABELS[value] })), onChange: (value) => setOnly(value as Only) }}>{savedViews}</JobFilters>
     {viewSwitch()}
-    <MenuButton className="jobs-menu" listClassName="is-right" label="More for these jobs" buttonProps={{ className: "btn-quiet", "aria-label": "More for these jobs" }} choices={choices}>⋯</MenuButton>
+    <MenuButton className="jobs-menu" listClassName="is-right" label="More for these jobs" buttonProps={{ className: "btn-quiet is-icon", "aria-label": "More for these jobs" }} choices={choices}>⋯</MenuButton>
+  </div>;
+  const filtersOn = (typed || filtered) && <div className="filter-chips" aria-label="Filters on">
+    {typed && <button className="filter-chip" onClick={() => setQuery("")} aria-label={`Remove filter: ${typed}`}>“{typed}”<span aria-hidden="true"> ✕</span></button>}
+    {only !== "all" && <button className="filter-chip" onClick={() => setOnly("all")} aria-label={`Remove filter: ${ONLY_LABELS[only]}`}>{ONLY_LABELS[only]}<span aria-hidden="true"> ✕</span></button>}
+    {chips.map((chip) => <button key={chip.key} className="filter-chip" onClick={() => setFacets(chip.without)} aria-label={`Remove filter: ${chip.label}`}>{chip.label}<span aria-hidden="true"> ✕</span></button>)}
+    <button className="btn-link" onClick={clear}>Show all jobs</button>
   </div>;
   return <div ref={root} className="jobs-page" onClickCapture={onBoard ? undefined : pickInstead} onContextMenu={onBoard ? undefined : openMenu}
     onKeyDown={(event) => { if (event.key !== "Escape" || !openId || event.defaultPrevented || (event.target as Element).closest("textarea, input, [role=menu]")) return; event.preventDefault(); foldRow(); }}>
-    <NextStep headline sentence={sentence} action={action}>
-      {nothingYet && onOpenSearch && <button className="btn-link" onClick={onOpenSearch}>{searching ? "Searching…" : "Search for jobs"}</button>}
-    </NextStep>
+    <div className="jobs-head">
+      <NextStep headline sentence={sentence} action={action}>
+        {nothingYet && onOpenSearch && <button className="btn-link" onClick={onOpenSearch}>{searching ? "Searching…" : "Search for jobs"}</button>}
+      </NextStep>
+      {tools}
+    </div>
     {setup}
     <JobQueueBox open={FEATURES.candidates && addOpen} focus={FEATURES.candidates && addOpen} onClose={() => setAddOpen(false)} queue={queue} jobs={jobs} agyReady={agyReady} onOpenAgy={onOpenAgy} onSave={onSaveQueue} onQueueJob={onQueueJob} onOpenJob={onOpenJob} />
-    {tools}
+    {filtersOn}
     {facets.company && <CompanyStrip jobs={jobs} company={facets.company} onOpenJob={(jobId, jobView) => jobView ? onOpenJobView(jobId, jobView) : onOpenJob(jobId)} onClear={() => setFacets({ ...facets, company: null })} />}
     {note && <p className="muted" role="status">{note}</p>}
     {problem && <Problem>{problem}</Problem>}
@@ -391,7 +407,7 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
       : typed && !results.length ? <EmptyLine >{filtered ? `No job matches “${typed}” with these filters.` : `No job matches “${typed}”.`}</EmptyLine>
       : filtered && !kept.length ? <EmptyLine>No jobs match these filters.</EmptyLine>
       : onBoard ? <JobsBoard jobs={boardJobs} leftOut={(status) => filtered ? leftOutWords(jobs.filter((job) => !isArchived(job) && statusGroupOf(job) === status).length) : null} handlersFor={handlersFor} selecting={selecting} selected={selected} onSelect={toggleSelected} onMove={(job, status) => void update(job.id, { status: statusOfGroup(status) })} />
-      : <GroupedList label="Jobs" storeKey={LIST_KEY} groups={listed} openId={openId} onOpenRow={(id) => id === null ? foldRow() : openRow(id)} />}
+      : <GroupedList label="Jobs" columns="jobs" storeKey={LIST_KEY} groups={listed} openId={openId} onOpenRow={(id) => id === null ? foldRow() : openRow(id)} />}
     {typed && results.length > RESULTS_FIRST && <p className="muted">The first {RESULTS_FIRST} of {results.length}. Type more to find the one you want.</p>}
   </div>;
 }

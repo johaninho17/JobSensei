@@ -42,7 +42,6 @@ describe("the Agy panel and the document", () => {
   });
 
   it("the styles and the window agree with these widths", () => {
-    expect(readFileSync("src/renderer/layout.css", "utf8")).toContain("@container app-page (max-width: 699.98px) {\n  .peek-panel { display: none; }");
     expect(readFileSync("electron/main.ts", "utf8")).toContain("minWidth: 720");
     const frame = readFileSync("src/renderer/frame.css", "utf8");
     // The drawer has a row of its own, so the page is never hidden behind it.

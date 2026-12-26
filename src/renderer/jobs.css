@@ -1,11 +1,27 @@
 /* The Jobs page: its list, board, new jobs and the queue (U229). Values come from tokens.css; shared parts are styled in parts.css, never here. */
 .jobs-page { container: jobs-page / inline-size; }
-.jobs-page .next-head { justify-content: flex-start; }
-.jobs-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-5); }
+/* The next step and the page's controls share one line. */
+.jobs-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--space-3) var(--space-5); padding: var(--space-1) 0 var(--space-4); }
+.jobs-head .next-head { flex: 1; min-width: min(100%, 440px); padding: 0; }
+.jobs-head .next-head h1 { max-width: none; }
+.jobs-tools { display: flex; flex: none; gap: var(--space-2); margin-left: auto; }
+.jobs-tools .is-icon { width: 36px; padding: 0; }
+.jobs-view { display: flex; }
+.jobs-view button { color: var(--muted); }
+.jobs-view button:first-child { border-radius: var(--radius-s) 0 0 var(--radius-s); }
+.jobs-view button:last-child { margin-left: -1px; border-radius: 0 var(--radius-s) var(--radius-s) 0; }
+.jobs-view button[aria-pressed="true"], .jobs-filters[open] > summary { position: relative; border-color: var(--accent); color: var(--ink); background: color-mix(in srgb, var(--accent) 9%, var(--raised)); }
+.jobs-tools .menu-item[aria-checked]::before { content: ""; flex: none; width: 14px; }
+.jobs-tools .menu-item[aria-checked="true"]::before { content: "✓"; color: var(--accent); }
+.jobs-tools .menu-item[aria-checked] + .menu-item:not([aria-checked]) { margin-top: var(--space-1); border-top: 1px solid var(--line); border-radius: 0 0 var(--radius-s) var(--radius-s); }
 .jobs-menu { position: relative; }
 .jobs-menu > .menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; }
 .jobs-menu > .menu.is-right { right: 0; left: auto; }
 .job-star { color: var(--accent); }
+
+@container jobs-page (max-width: 1000px) {
+  .jobs-head .next-head h1 { font-size: var(--fs-22); }
+}
 
 /* An open row: its first text holds the focus, so it needs no ring of its own. */
 .row-lead { margin: 0 0 var(--space-2); font-size: var(--fs-15); font-weight: 600; }
@@ -62,7 +78,7 @@
 .jobs-filters { position: relative; }
 .jobs-filters > summary { list-style: none; }
 .jobs-filters > summary::-webkit-details-marker { display: none; }
-.jobs-filters-menu { position: absolute; left: 0; top: calc(100% + 6px); z-index: 30; width: min(420px, 86vw); }
+.jobs-filters-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: min(420px, 86vw); max-height: calc(100vh - 220px); overflow: auto; }
 .jobs-filter-row { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: var(--space-3); font-size: var(--fs-13); }
 .jobs-filter-row > span { color: var(--muted); }
 .jobs-filter-hint { margin: 0; font-size: var(--fs-12); }
@@ -95,7 +111,7 @@
 .add-job-warnings { display: grid; gap: var(--space-1); margin: 0; padding: var(--space-2) var(--space-3) var(--space-2) var(--space-5); border-radius: var(--radius-s); background: var(--sunken); font-size: var(--fs-13); }
 .add-job-preview { max-height: 420px; overflow-y: auto; padding: var(--space-2) 0; }
 .add-job-preview h3 { margin: 0; }
-.filter-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.filter-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); }
 .filter-chip { display: inline-flex; align-items: center; min-height: 28px; padding: 0 var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-pill); color: var(--ink); background: var(--sunken); font: 600 var(--fs-12) var(--font-ui); cursor: pointer; }
 .filter-chip:hover { border-color: var(--line-strong); }
 /* Board (#586): the columns share the width, down to 132px each; names stay on screen while the page scrolls. Too narrow

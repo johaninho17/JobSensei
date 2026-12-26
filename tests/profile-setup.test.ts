@@ -55,7 +55,7 @@ describe("What is missing (U229)", () => {
     expect(html.indexOf("Base resume")).toBeLessThan(html.indexOf("Voice"));
     expect(html).toContain("Choose resume");
     expect(html).not.toContain("Your name");
-    expect(html).toContain("Show filled in (1)");
+    expect(html).toContain('aria-label="Show 1, Filled in"');
   });
   it("says nothing about readiness once nothing is needed, and never counts the steps", () => {
     const html = render([step("Your name", "required", "done", "profile"), step("Voice", "recommended", "missing", "none")], true);

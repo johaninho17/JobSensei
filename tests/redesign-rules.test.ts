@@ -18,10 +18,10 @@ const RENDERER = "src/renderer";
 const files = (extension: string) => readdirSync(RENDERER).filter((name) => name.endsWith(extension)).map((name) => ({ name, text: readFileSync(`${RENDERER}/${name}`, "utf8") }));
 
 // The rules of the redesign (U229), as checks instead of notes.
-describe("brass means: do this next", () => {
-  it("only the next step uses it", () => {
+describe("the next step is said in words, not in a colour", () => {
+  it("nothing uses brass", () => {
     const uses = files(".css").filter(({ name }) => name !== "tokens.css").flatMap(({ name, text }) => [...text.matchAll(/([^{}]*)\{([^{}]*var\(--brass[^{}]*)\}/g)].map((match) => `${name}: ${match[1]!.trim().split("\n").at(-1)}`));
-    expect(uses.filter((use) => !/: \.next[ -]/.test(use) && !use.endsWith(": .next"))).toEqual([]);
+    expect(uses).toEqual([]);
     expect(files(".tsx").filter(({ text }) => text.includes("--brass")).map(({ name }) => name)).toEqual([]);
   });
 });
