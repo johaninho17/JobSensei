@@ -121,12 +121,12 @@ export function registerSearchIpc(ctx: FeatureContext): void {
   ipcMain.handle("search:rate", async (_event, ids: unknown) => {
     if (searchStatus.running) throw new Error("A search is already running.");
     const chosen = foundIds(ids).slice(0, 10);
-    if (!chosen.length) return;
+    if (!chosen.length) return { waits: false };
     const agyPath = resolveAgyExecutable();
-    if (!agyPath) throw new Error("Agy isn't installed, so matches can't be rated.");
+    if (!agyPath) throw new Error("Agy isn't on this computer yet. Open the Agy panel to get it, then try again.");
     const workspace = ctx.requireWorkspace();
     // Out of quota: kept, and rated by the timer below when there is quota again (#750).
-    if (await quotaSpent("ratings", { workspace, agyPath, agyHome: await home(workspace) })) { await holdRatings(workspace, chosen); return; }
+    if (await quotaSpent("ratings", { workspace, agyPath, agyHome: await home(workspace) })) { await holdRatings(workspace, chosen); return { waits: true }; }
     const lock = await takeSearchLock(workspace, "app");
     if (!lock.ok) throw new Error("A search is running right now; rate these when it finishes.");
     setSearchStatus({ running: true, source: "rating", progress: { phase: "rating", checked: 0, total: chosen.length }, startedAt: new Date().toISOString() });
@@ -144,6 +144,7 @@ export function registerSearchIpc(ctx: FeatureContext): void {
         ctx.mainWindow()?.webContents.send("search:rated", message);
       }
     })();
+    return { waits: false };
   });
   const rateLater = async () => {
     if (searchStatus.running) return;

@@ -36,7 +36,7 @@ export function registerContentIpc(ctx: FeatureContext): void {
     draftRunning: (workspace) => draftRunning(workspace),
     runner: async (workspace) => {
       const agyPath = resolveAgyExecutable();
-      if (!agyPath) throw new Error("Agy isn't available, so it wasn't reviewed.");
+      if (!agyPath) throw new Error("Agy isn't on this computer yet. Open the Agy panel to get it.");
       return headlessAgy({ task: "reviews", agyPath, agyHome: await ctx.agyHomeFor(workspace), cwd: workspace, timeoutSeconds: 420, jsonSchema: DEBRIEF_REVIEW_JSON_SCHEMA });
     },
     quotaSpent: async (workspace) => {
@@ -46,8 +46,8 @@ export function registerContentIpc(ctx: FeatureContext): void {
     failure: (error) => {
       console.error("Debrief review failed:", error);
       const reason = error instanceof Error ? error.message : String(error);
-      if (/^Agy isn't available/.test(reason)) return reason;
-      return `The review didn't finish (${/print_timeout|didn't finish in time/i.test(reason) ? "Agy ran out of time" : /JSON|Unexpected token|invalid_type|ZodError|expected/i.test(reason) ? "Agy's reply wasn't in the review format" : reason.slice(0, 120)}). Try again.`;
+      if (/^Agy isn't on this computer/.test(reason)) return reason;
+      return `The review didn't finish (${/print_timeout|didn't finish in time/i.test(reason) ? "Agy ran out of time" : /JSON|Unexpected token|invalid_type|ZodError|expected/i.test(reason) ? "Agy's reply wasn't in the review format" : reason.slice(0, 120).replace(/\.$/, "")}).`;
     },
   });
   const queue = reader.queue;

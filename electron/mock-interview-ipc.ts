@@ -61,7 +61,7 @@ export function registerMockInterviewIpc(ctx: FeatureContext): void {
   const review = (file: string) => {
     if (reviewing.has(file)) return;
     const agyPath = resolveAgyExecutable();
-    if (!agyPath) { failed.set(file, "Agy isn't available, so the mock wasn't reviewed."); changed(); return; }
+    if (!agyPath) { failed.set(file, "Agy isn't on this computer yet, so the mock wasn't reviewed. Open the Agy panel to get it."); changed(); return; }
     reviewing.add(file);
     failed.delete(file);
     changed();

@@ -201,7 +201,7 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
     onToast(ids.length === 1 ? "Put away. It won't be offered again." : `Put away ${ids.length} jobs. They won't be offered again.`, () => void window.sensei.jobSearch.setStatus(ids, "new").then(setFound));
     exitSelect();
   });
-  const rateMatches = (ids: string[]) => act(async () => { await window.sensei.jobSearch.rate(ids.slice(0, 10)); onToast("Agy is rating them. You'll be told when it finishes."); exitSelect(); });
+  const rateMatches = (ids: string[]) => act(async () => { const { waits } = await window.sensei.jobSearch.rate(ids.slice(0, 10)); onToast(waits ? "Agy is out of quota. It rates them when it's back." : "Agy is rating them. You'll be told when it finishes."); exitSelect(); });
 
   const stale = staleApplications(jobs);
   async function closeStale() {
