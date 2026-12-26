@@ -177,7 +177,7 @@ export function SetupSteps({ readiness, profile, onProfileSaved, onRefresh, onAc
   const agyWaits = !FEATURES.candidates && open.some((item) => item.id === "agy");
   return <div className="setup-steps">
     {(!readiness.ready || agyWaits) && <p className="setup-status" role="status">{setupStatus(readiness, FEATURES.candidates)} <button className="btn-link" onClick={onRefresh}>Check again</button></p>}
-    <GroupedList label="Setup" storeKey="setup" openId={openId} onOpenRow={(id) => whenSaved(() => setOpenId(id))} groups={[
+    <GroupedList label="What is missing" storeKey="setup" openId={openId} onOpenRow={(id) => whenSaved(() => setOpenId(id))} groups={[
       { id: "required", title: "Needed first", tone: "needs", rows: open.filter((item) => item.level === "required").map(row) },
       { id: "recommended", title: "Makes drafts better", rows: open.filter((item) => item.level === "recommended").map(row) },
       { id: "done", title: "Filled in", first: 0, rows: readiness.items.filter((item) => item.state === "done").map(row) },

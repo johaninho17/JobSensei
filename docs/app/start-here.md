@@ -5,17 +5,17 @@ JobSensei tailors applications from your own files: your base resume, your caree
 
 ## The minimum
 
-1. **Your name**, read from your resume; correct it if needed. It goes on every document and starts every file name (Setup changes the file prefix).
+1. **Your name**, read from your resume; correct it if needed. It goes on every document and starts every file name (Settings changes the file prefix).
 2. **A base resume** as Word (.docx), Markdown (.md), or PDF. Every tailored resume keeps its layout, sections, and length. A PDF needs selectable text (not a scan). The file you choose is the one used, whatever other resumes are in the folder.
-3. **Agy, signed in** with a Google account. If Agy isn't on your computer, Setup's **Get Agy from Google** button runs Google's own installer. Setup then opens Agy's screen beside the directions. If you skipped it, open the Agy panel later and switch it to **Console** to sign in.
+3. **Agy, signed in** with a Google account. If Agy isn't on your computer, The first setup's **Get Agy from Google** button runs Google's own installer. The first setup then opens Agy's screen beside the directions. If you skipped it, open the Agy panel later and switch it to **Console** to sign in.
 
 ## What makes it much better
 
 - **Work records** (About you → Your files). Add what you have in any form: notes, an old resume, a PDF or Word file. Agy reads each new file and suggests short facts from it in About you → What is missing; the ones you accept are what drafts are built from.
 - **When things happened.** Say which work belongs to your current role and which was earlier (a role change inside the same company counts). Drafts and interview answers then tell your current work as "now" and the rest in order.
 - **Other resumes and your LinkedIn export** (About you → Your files). They confirm dates and older roles.
-- **A writing voice** (Setup). A few lines on how you write; letters and answers then sound like you.
-- **Names to keep private** (Setup). Clients and partners are described, never named, in anything you send.
+- **A writing voice** (Settings → Writing). A few lines on how you write; letters and answers then sound like you.
+- **Names to keep private** (Settings → Truth and privacy). Clients and partners are described, never named, in anything you send.
 <!-- /feature -->
 <!-- feature:candidates -->
 JobSensei Recruiter Edition tailors resumes for your candidates from their own files: their base resume, anything else you have for them, your notes, and the job posting. Agy, the AI that writes the drafts, only uses what you give it for that candidate. Each candidate's files and Agy history are kept apart, so nothing from one candidate reaches another's drafts.
@@ -54,5 +54,5 @@ JobSensei Recruiter Edition tailors resumes for your candidates from their own f
 4. Keep the status current. **Reports** turns it into a client update, and shows jobs waiting for a candidate's approval.
 <!-- /feature -->
 <!-- feature:profileQuestions -->
-4. When **Profile** shows **Questions for you**, answer them: each answer updates your career records.
+4. When **About you** shows **Questions for you**, answer them: each answer updates your career records.
 <!-- /feature -->

@@ -54,9 +54,9 @@ Each requirement from the posting is rated against your records: met, close, lea
 <!-- /feature -->
 <!-- feature:profileQuestions -->
 
-## Your answers to Profile questions
+## Your answers to Questions for you
 
-**When:** about a minute after you answer a question on **Profile**, and after the scheduled search.
+**When:** about a minute after you answer one of the **Questions for you** on **About you**, and after the scheduled search.
 **Agy reads:** your answers and your career record files with their rows.
 **It does:** updates the row that already covers the subject (adding what you said, or correcting what your answer contradicts), and adds a new row only when nothing covers it yet. It keeps your exact limits, and the app backs up each file first. Drafts then use it from there.
 <!-- /feature -->
@@ -84,7 +84,7 @@ These run without the Agy panel open, and keep going when you switch pages. The 
 | Light rating | After a search, up to 10 of the best new matches in one call; or Rate with Agy | Yes, one call |
 <!-- /feature -->
 <!-- feature:profileQuestions -->
-| Filing your answers | About a minute after you answer a Profile question, when the app opens with answers waiting, and after the scheduled search | Yes, one call for all waiting answers |
+| Filing your answers | About a minute after you answer a question under Questions for you, when the app opens with answers waiting, and after the scheduled search | Yes, one call for all waiting answers |
 <!-- /feature -->
 <!-- feature:contentRefresh -->
 | Interview content update | Only when you press Update from new recordings | Yes |

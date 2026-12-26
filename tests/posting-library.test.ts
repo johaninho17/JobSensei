@@ -153,7 +153,7 @@ describe("posting library (recruiter plan R5)", () => {
     const { root, jordan } = await recruiterRoot();
     await rm(join(await candidatePath(root, jordan.id), ".sensei", "app", "settings.json"));
     await stageLibraryPaste(root, JD, "paste-abc123");
-    expect((await suggestCandidates(root, "paste-abc123")).find((row) => row.id === jordan.id)).toMatchObject({ suggested: false, blocker: "No base resume yet (open them, then Setup)" });
+    expect((await suggestCandidates(root, "paste-abc123")).find((row) => row.id === jordan.id)).toMatchObject({ suggested: false, blocker: "No base resume yet (open them, then Base resume)" });
   });
 
   it("refuses posting IDs that could leave the library", async () => {

@@ -45,7 +45,7 @@ const skillsAsked = (message: string) => { const skills = message.match(/asks fo
 const WORDS: Array<[RegExp, { what: string | ((message: string) => string); todo: string }]> = [
   [/^EVIDENCE_MAP_INCOMPLETE/, { what: "The app couldn't compare the lines with your career files.", todo: "Read the drafts closely before you send them, or draft this job again." }],
   [/^MANIFEST_STALE|^CANONICAL_BASELINE_STALE/, { what: "Your resume or career files changed after this was drafted.", todo: `${DRAFT_AGAIN.slice(0, -1)} to use them.` }],
-  [/^CANONICAL_BASELINE_MISSING/, { what: "Your base resume couldn't be read.", todo: "Choose it again in Profile, then draft this job again." }],
+  [/^CANONICAL_BASELINE_MISSING/, { what: "Your base resume couldn't be read.", todo: theirWords("Choose your base resume again, then draft this job again.") }],
   [/^VALIDATION_BUDGET/, { what: "Agy already used its one check on this draft.", todo: "Press Run check to check it yourself." }],
   [/^(?:RUN_|SNAPSHOT_|CANONICAL_BASELINE|EVIDENCE_MAP_MISMATCH|JOB_ID_|INPUT_)/, { what: "This draft's records don't belong together.", todo: DRAFT_AGAIN }],
   [/^FIT_SCORING_UNVERIFIED/, { what: "This evaluation is in an older form, so its score couldn't be checked.", todo: "Nothing is required." }],

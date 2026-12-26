@@ -47,7 +47,7 @@ Postings marks why: no base resume yet, the company is on their skip list or is 
 
 ## The base resume isn't accepted
 
-Use Word (.docx), Markdown (.md), or a PDF with selectable text. A scanned PDF has no text to read: export the resume as a PDF again from Word or Google Docs, or use the Word file. Setup lists what JobSensei read so you can check it.
+Use Word (.docx), Markdown (.md), or a PDF with selectable text. A scanned PDF has no text to read: export the resume as a PDF again from Word or Google Docs, or use the Word file. **About you → What is missing** lists what JobSensei read so you can check it.
 <!-- feature:interviews -->
 
 ## Interview prep tells old facts

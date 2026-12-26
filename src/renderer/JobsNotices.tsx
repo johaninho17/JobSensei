@@ -3,6 +3,7 @@ import { useState } from "react";
 import { agySignedIn, type Readiness } from "../shared/readiness";
 import type { JobFolderSummary } from "../shared/schemas";
 import { TRACKER_LABELS, effectiveStatus } from "../shared/tracker";
+import { RECORD_PLACE } from "./words";
 import { jobCompany, plural } from "./app-shared";
 import { Dialog } from "./Dialog";
 import { readSaved, writeSaved } from "./ui-state";
@@ -45,7 +46,7 @@ export function SetupLine({ readiness, onOpen }: { readiness: Readiness | null; 
   if (readiness.ready && !agySignedIn(readiness)) return <section className="setup-banner is-blocking" aria-labelledby="setup-banner-title">
     <strong id="setup-banner-title">Sign in to Agy</strong>
     <span>You can add jobs now. Agy writes the drafts once you sign in.</span>
-    <button className="btn-link" onClick={onOpen}>Open Setup</button>
+    <button className="btn-link" onClick={onOpen}>{FEATURES.candidates ? "Open their page" : `Open ${RECORD_PLACE}`}</button>
   </section>;
   if (readiness.ready && !recommended) return null;
   const signature = missing.map((item) => item.id).join(",");
@@ -54,7 +55,7 @@ export function SetupLine({ readiness, onOpen }: { readiness: Readiness | null; 
   return <section className={`setup-banner${readiness.ready ? "" : " is-blocking"}`} aria-labelledby="setup-banner-title">
     <strong id="setup-banner-title">{readiness.ready ? "Make your drafts better" : "Finish setup to get drafts"}</strong>
     <span>{readiness.ready ? `${plural(recommended, "recommended step")} left: ${readiness.items.filter((item) => item.level === "recommended" && item.state === "missing").map((item) => item.title.charAt(0).toLowerCase() + item.title.slice(1)).slice(0, 3).join("; ")}${recommended > 3 ? ", …" : ""}.` : readiness.blocker}</span>
-    <button className="btn-link" onClick={onOpen}>Open Setup</button>
+    <button className="btn-link" onClick={onOpen}>{FEATURES.candidates ? "Open their page" : `Open ${RECORD_PLACE}`}</button>
     {readiness.ready && <button className="setup-banner-close" aria-label="Hide this until the missing steps change" title="Hide" onClick={dismiss}>×</button>}
   </section>;
 }

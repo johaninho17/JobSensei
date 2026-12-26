@@ -100,7 +100,7 @@ export async function suggestCandidates(root: string, id: string): Promise<Candi
     const match = matchCandidate(posting, targets, existing, newest.currentEmployer, newest.title);
     // A candidate without a base resume can't be tailored for yet; say so instead of queuing a run that would fail.
     if (!settings?.baseResumePath) {
-      const blocker = "No base resume yet (open them, then Setup)";
+      const blocker = "No base resume yet (open them, then Base resume)";
       return { id: candidate.id, name: candidate.displayName, status: candidate.status, ...match, suggested: false, blocker: match.blocker ?? blocker, reasons: [{ good: false, text: blocker }, ...match.reasons] };
     }
     return { id: candidate.id, name: candidate.displayName, status: candidate.status, ...match };
