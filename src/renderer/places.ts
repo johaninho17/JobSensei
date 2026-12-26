@@ -9,7 +9,7 @@ export type PageKind = "jobs-home" | "search-home" | "interviews-home" | "setup-
 export type PlaceId = "candidates" | "jobs" | "record" | "settings";
 
 /** What an edition has of the pages that not every edition has. */
-export type PlaceFeatures = { jobSearch: boolean; interviews: boolean; mockInterview: boolean; overview: boolean; agyPage: boolean; candidates: boolean };
+export type PlaceFeatures = { interviews: boolean; mockInterview: boolean; overview: boolean; agyPage: boolean; candidates: boolean };
 
 export type PlacePage = {
   kind: PageKind;
@@ -29,8 +29,7 @@ const TABLE: Place[] = [
     { kind: "reports-home", label: "Reports", finds: "numbers weekly", only: "candidates" },
   ] },
   { id: "jobs", label: "Jobs", pages: [
-    { kind: "jobs-home", label: "All jobs", finds: "home list board queue" },
-    { kind: "search-home", label: "Job Search", finds: "matches find companies watch", only: "jobSearch" },
+    { kind: "jobs-home", also: "search-home", label: "All jobs", finds: "home list board queue" },
     { kind: "interviews-home", label: "Interviews", finds: "rounds prep process", only: "interviews" },
   ] },
   { id: "record", label: RECORD_PLACE, pages: [
@@ -52,7 +51,7 @@ export function placesFor(features: PlaceFeatures): Place[] {
   return TABLE.filter(on).map((place) => ({ ...place, pages: place.pages.filter(on) }));
 }
 
-export const PLACES = placesFor({ jobSearch: FEATURES.jobSearch, interviews: FEATURES.interviews, mockInterview: FEATURES.mockInterview, overview: FEATURES.overview, agyPage: FEATURES.agyPage, candidates: FEATURES.candidates });
+export const PLACES = placesFor({ interviews: FEATURES.interviews, mockInterview: FEATURES.mockInterview, overview: FEATURES.overview, agyPage: FEATURES.agyPage, candidates: FEATURES.candidates });
 
 const holds = (page: PlacePage, kind: string) => page.kind === kind || page.also === kind;
 

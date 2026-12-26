@@ -12,7 +12,7 @@ import { Section } from "./Section";
 import { formatJobDate } from "./app-shared";
 import { AppPage, Panel, PanelGrid, Stat } from "./Templates";
 import { LearningsView } from "./InterviewsHome";
-import type { JobsFilter, JobsTab } from "./JobsHome";
+import type { Only } from "./jobs-list";
 
 const pct = (value: number | null) => value === null ? "—" : `${Math.round(value * 100)}%`;
 
@@ -23,7 +23,7 @@ export function describeApplication(job: JobFolderSummary): string {
   return `${[job.company, job.title].filter(Boolean).join(", ") || job.name} (${[!(applied && status === "applied") && TRACKER_LABELS[status].toLowerCase(), applied && `applied ${formatJobDate(applied)}`].filter(Boolean).join(", ")})`;
 }
 
-export function OverviewView({ jobs, deleted, onForget, onArchiveQuiet, onOpenJobs, onOpenList, onOpenInterviews }: { jobs: JobFolderSummary[]; /** Applications whose job was deleted: counted here, and listed at the end (#648). */ deleted: RememberedApplication[]; onForget: (application: RememberedApplication) => void; /** Archives applications with no reply, now and from then on (#650); null once that is on. */ onArchiveQuiet: (() => void) | null; onOpenJobs: () => void; /** Opens Jobs on exactly the jobs a line counts. */ onOpenList: (tab: JobsTab, filter?: JobsFilter) => void; onOpenInterviews: () => void }) {
+export function OverviewView({ jobs, deleted, onForget, onArchiveQuiet, onOpenJobs, onOpenList, onOpenInterviews }: { jobs: JobFolderSummary[]; /** Applications whose job was deleted: counted here, and listed at the end (#648). */ deleted: RememberedApplication[]; onForget: (application: RememberedApplication) => void; /** Archives applications with no reply, now and from then on (#650); null once that is on. */ onArchiveQuiet: (() => void) | null; onOpenJobs: () => void; /** Opens Jobs on exactly the jobs a line counts. */ onOpenList: (status: string, only?: Only) => void; onOpenInterviews: () => void }) {
   const view = useMemo(() => computeOverview(jobs, deleted.map(asJob)), [jobs, deleted]);
   const learn = useMemo(() => computeLearnings([...jobs, ...deleted.map(asJob)]), [jobs, deleted]);
   const layout = overviewLayout(view, learn);

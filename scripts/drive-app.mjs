@@ -325,6 +325,23 @@ try {
       console.log(`  brass: ${found.length ? found.join(" | ") : "none"}`);
       if (found.length > 1) throw new Error("brass shows more than once");
     },
+    // How long the window is busy: typing in a labelled box, letter by letter, or one press of a button.
+    "time-typing": async (arg) => {
+      const [label, text] = arg.split(" -> ");
+      await page.getByLabel(label).first().focus();
+      const times = [];
+      for (const letter of text) {
+        await page.evaluate(() => { window.driveTimed = new Promise((done) => document.addEventListener("keydown", () => { const from = performance.now(); requestAnimationFrame(() => requestAnimationFrame(() => done(performance.now() - from))); }, { once: true, capture: true })); });
+        await page.keyboard.press(letter);
+        times.push(Math.round(await page.evaluate(() => window.driveTimed)));
+      }
+      console.log(`  ms per letter: ${times.join(", ")}`);
+    },
+    "time-click": async (label) => {
+      const button = page.getByRole("button", { name: label }).first();
+      const ms = await button.evaluate((el) => new Promise((done) => { const from = performance.now(); el.click(); requestAnimationFrame(() => requestAnimationFrame(() => done(performance.now() - from))); }));
+      console.log(`  ${Math.round(ms)} ms`); await settle(300);
+    },
     focused: async () => { console.log(`  focus: ${await page.evaluate(() => { const el = document.activeElement; return el ? `${el.tagName.toLowerCase()} "${el.getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 80) ?? ""}"` : "none"; })}`); },
     // Text drawn wider than its card (#586).
     spills: async () => {
