@@ -61,7 +61,7 @@ async function existingPostings(folder: string): Promise<ExistingPosting[]> {
     const meta = await readFile(stagedFile(folder, item.id, ".json"), "utf8").then((raw) => JSON.parse(raw) as { url?: string; company?: string | null; title?: string | null }, () => null);
     return { jobId: null, url: item.url ?? (meta?.url && meta.url !== "pasted" ? meta.url : null), company: meta?.company ?? null, title: meta?.title ?? null };
   }));
-  const proposals = (await readProposals(folder)).map((proposal) => ({ jobId: null, url: proposal.url, company: proposal.company, title: proposal.title }));
+  const proposals = (await readProposals(folder)).map((proposal) => ({ jobId: null, url: proposal.url, company: proposal.company, title: proposal.title, waiting: true }));
   return [...fromJobs, ...waiting, ...proposals];
 }
 
