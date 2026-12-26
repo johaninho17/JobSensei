@@ -44,12 +44,9 @@ describe("evaluation reads as plain text (#329)", () => {
     }
     expect(evaluationView(old, DEFAULT_FIT_SETTINGS)!.score).toBe(evaluationView(written, DEFAULT_FIT_SETTINGS)!.score);
   });
-  it("is in the Application menu, the fit ring opens it, and the Jobs page opens it in the app", () => {
-    const page = readFileSync("src/renderer/JobWorkspace.tsx", "utf8");
-    // Checks and fit (#550): the evaluation is the Fit section of one page with the checks.
-    expect(page).toContain('{ id: "checks", label: "Checks and fit"');
-    expect(page).toContain('<section id="job-fit" className="checks-fit" aria-label="Fit">');
-    expect(page).toMatch(/<button className="job-head-fit"[^\n]*openAppView\("evaluation"\)/);
+  it("is one page with the checks, in the job's menu, and the Jobs page opens it in the app", () => {
+    expect(readFileSync("src/renderer/JobWorkspace.tsx", "utf8")).toContain('item("Checks and fit", () => go("checks"))');
+    expect(readFileSync("src/renderer/JobChecks.tsx", "utf8")).toContain('<section aria-label="Fit">');
     expect(readFileSync("src/renderer/App.tsx", "utf8")).not.toContain("selectFile(`jobs/${jobId}/evaluation.md`)");
   });
 });

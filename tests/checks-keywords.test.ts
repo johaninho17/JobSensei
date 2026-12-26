@@ -2,7 +2,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { CheckIssues, KeywordNotes, validatedCopy } from "../src/renderer/JobWorkspace";
+import { CheckIssues, KeywordNotes, validatedCopy } from "../src/renderer/JobChecks";
 import { validationIssueSchema, type ValidationIssue } from "../src/shared/schemas";
 
 const issue = (code: string, message: string, sentence?: string) => validationIssueSchema.parse({ code, artifact: "Alex_Resume.md", message, repairHint: "None.", severity: "warning", ...(sentence ? { explanation: { sentence } } : {}) });
@@ -20,7 +20,7 @@ describe("keywords on the Checks page", () => {
   });
 
   it("the card never says ready to send without naming the matches", () => {
-    expect(validatedCopy([])).toBe("Checked and ready to send.");
+    expect(validatedCopy([])).toBe("Checked. The check found nothing to look at.");
     expect(validatedCopy(matched(1))).toBe("Checked. Before you send it, look at the 1 skill Agy matched in other words, below.");
     expect(validatedCopy(matched(8))).toContain("the 8 skills Agy matched");
   });

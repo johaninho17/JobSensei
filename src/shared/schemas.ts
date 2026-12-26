@@ -1740,8 +1740,6 @@ export interface SenseiApi {
     validateApplication(jobId: string): Promise<ApplicationValidationReport>;
     /** The resume or letter that still shows a contact detail the user changed, as the files are now (#705). */
     oldContactDetails(jobId: string): Promise<ValidationIssue[]>;
-    /** Lines the framing setting flags, as the files are now (#97). */
-    framingLines(jobId: string): Promise<FramingLine[]>;
     /** The resume and letter line by line, with what they ask (U229; electron/job-lines.ts). */
     lines(jobId: string): Promise<import("./job-lines").JobLines>;
     /** Saves one decision about a line and returns the lines after it. `id` and `line` are the line as shown. */
@@ -1760,8 +1758,6 @@ export interface SenseiApi {
     /** What changed (#351): the tailored resume against the base resume, bullet by bullet; null when there is nothing to compare. */
     resumeChanges(jobId: string): Promise<import("./resume-changes").ResumeChanges | null>;
     letterChanges(jobId: string): Promise<import("./resume-changes").ResumeChanges | null>;
-    /** Keep a flagged line, or revert it to the base resume's bullet in the same place; returns the lines after. */
-    framingChoice(jobId: string, text: string, choice: "keep" | "revert"): Promise<FramingLine[]>;
     updateTracker(jobId: string, update: JobTrackerUpdate): Promise<JobTracker>;
     /** The user's corrections to the job's details (#114). */
     getOverrides(jobId: string): Promise<JobOverrides>;

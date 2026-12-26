@@ -31,13 +31,9 @@ describe("interview round page", () => {
   it("puts one main button on the title line, by the rule the Interviews page uses", () => {
     expect(view).toContain("roundAction(step!, FEATURES.mockInterview, today)");
     const job = readFileSync("src/renderer/JobWorkspace.tsx", "utf8");
-    expect(job).toContain('{openStep ? <span ref={setActionSlot} /> : queuePlace && queuePlace.state !== "stopped" ? null : main &&');
-    expect(job).toMatch(/showRounds \? interviewLoading \? .*<RoundLine steps=\{steps\}/);
-  });
-
-  it("shows the rounds, not the application steps, once sent, and wherever a round page is open", () => {
-    const job = readFileSync("src/renderer/JobWorkspace.tsx", "utf8");
-    expect(job).toContain('steps.length > 0 && (trackerStatus === "applied" || activeTab === "interview")');
+    // On the Interview tab the round's button stands where the next step stands elsewhere, so there is one.
+    expect(job).toContain("{openStep ? <span ref={setActionSlot} />");
+    expect(job).toMatch(/interviewLoading \? .*<RoundLine steps=\{steps\}/);
   });
 
   it("saves a typed date only on Save, never on each key", () => {
