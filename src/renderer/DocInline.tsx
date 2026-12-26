@@ -7,7 +7,7 @@ import { DocumentView } from "./Documents";
 import { markdownHtml } from "./markdown";
 import { EmptyLine, Loading } from "./States";
 
-export function DocInline({ path, label, missing, readOnly = false }: { /** Only its text, without the buttons above it. */ readOnly?: boolean; path: string | null; label: string; /** What to say while the file does not exist yet. */ missing?: string }) {
+export function DocInline({ path, label, missing, readOnly = false, onLeave }: { /** Opens ready to type; called when the person goes back. */ onLeave?: () => void; /** Only its text, without the buttons above it. */ readOnly?: boolean; path: string | null; label: string; /** What to say while the file does not exist yet. */ missing?: string }) {
   const [preview, setPreview] = useState<FilePreview | null>(null);
   const [failed, setFailed] = useState<false | "missing" | "unread">(false);
   useEffect(() => {
@@ -23,5 +23,5 @@ export function DocInline({ path, label, missing, readOnly = false }: { /** Only
   if (failed) return <EmptyLine>The {label} could not be read.</EmptyLine>;
   if (!preview || preview.relativePath !== path) return <Loading>Reading the {label}…</Loading>;
   if (readOnly && preview.contentType !== "data-url" && preview.content && /\.md$/i.test(preview.name)) return <article className="job-sheet" dangerouslySetInnerHTML={{ __html: markdownHtml(preview.content) }} />;
-  return <div className="doc-inline"><DocumentView key={`${preview.relativePath}:${preview.modifiedAt}`} preview={preview} isBaseResume={false} exportHere={false} onExported={() => undefined} onSaved={async (saved) => setPreview(saved)} /></div>;
+  return <div className="doc-inline"><DocumentView key={onLeave ? preview.relativePath : `${preview.relativePath}:${preview.modifiedAt}`} preview={preview} isBaseResume={false} exportHere={false} onLeave={onLeave} onExported={() => undefined} onSaved={async (saved) => setPreview(saved)} /></div>;
 }

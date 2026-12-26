@@ -1,7 +1,7 @@
 // One line of the document and, once chosen, everything the app knows about it (U229): why to check it, what they ask,
 // what the person's files say, and the line before. Missing facts leave their label out. The rules are in line-card.ts.
 import { useRef, useState } from "react";
-import { AGY_WROTE, CHOICE_WORDS, focusAfter, lineChoices, lineLabel, sourceOf, type CardLine, type LineChoice } from "./line-card";
+import { AGY_WROTE, CHOICE_WORDS, STOP_ASKING, focusAfter, lineChoices, lineLabel, sourceOf, type CardLine, type LineChoice } from "./line-card";
 import { Problem } from "./States";
 import { useTypedDraft, useUiState } from "./ui-state";
 import { FILES_LABEL } from "./words";
@@ -12,7 +12,7 @@ export function LineCard({ line, on, changed = false, working, draftKey, onPick,
   on: boolean;
   /** It just changed from outside, for example by Agy (`useOutsideChanges`). */
   changed?: boolean;
-  /** Agy has a request about this line: the choices wait for its answer, or for the person to stop waiting. */
+  /** Agy has a request about this line: the choices wait for its answer, or for the person to stop it. */
   working?: { says: string; onStop: () => void } | null;
   /** Names the text being typed (document and line), so it survives a reload of the page or a change of the file. */
   draftKey: string;
@@ -55,7 +55,7 @@ export function LineCard({ line, on, changed = false, working, draftKey, onPick,
   ];
   return <div className={["line-card", on && "is-on", (line.check || line.beforeAgy) && "is-check", line.kind !== "same" && "is-changed", changed && "is-fresh"].filter(Boolean).join(" ")} data-line={line.id}>
     <button type="button" className="line-text" aria-expanded={on} onClick={() => onPick(on ? null : line.id)}>
-      {(label || changed) && <em>{changed && !line.beforeAgy ? line.check ? "Just changed. Check it" : "Just changed" : label}</em>}{line.text}
+      {(label || changed) && <em>{changed && !line.beforeAgy ? line.check ? "Just changed. Check it" : "Just changed" : label}</em>}{line.bold && line.text.startsWith(line.bold) ? <><strong>{line.bold}</strong>{line.text.slice(line.bold.length)}</> : line.text}
     </button>
     {(on || editing) && <div className="line-why" ref={why} tabIndex={-1} role="group" aria-label="About this line">
       {facts.length > 0 && <dl>{facts.map(([name, says, kind], index) => <div key={index} className={kind}><dt>{name}</dt><dd>{says}</dd></div>)}</dl>}
@@ -67,7 +67,7 @@ export function LineCard({ line, on, changed = false, working, draftKey, onPick,
           <button type="button" className="btn-quiet" disabled={busy} onClick={() => { stop(); rest("cancelled"); }}>Leave it as it was</button>
           {onAskAgy && <button type="button" className="btn-link" disabled={busy} onClick={() => { const typed = text.trim() === line.text ? "" : text.trim(); stop(); onAskAgy(typed); }}>{line.beforeAgy ? "Ask Agy again" : "Ask Agy to change it"}</button>}
         </div>
-      </> : working ? <div className="line-choices"><button type="button" className="btn-quiet" onClick={() => { rest("cancelled"); working.onStop(); }}>Stop waiting</button></div>
+      </> : working ? <div className="line-choices"><button type="button" className="btn-quiet" onClick={() => { rest("cancelled"); working.onStop(); }}>{STOP_ASKING}</button></div>
         : <div className="line-choices">{lineChoices(line).map((choice) => <button key={choice} type="button" className="btn-quiet" disabled={busy} onClick={() => void choose(choice)}>{CHOICE_WORDS[choice]}</button>)}</div>}
       {problem && <Problem>{problem}</Problem>}
     </div>}

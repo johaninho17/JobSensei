@@ -1,7 +1,7 @@
 /* The shared parts every journey uses (U229): next step, list, two texts, line card, dialog, field, states. */
 
 /* Next step: the only brass (tests/redesign-rules.test.ts). */
-.next { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); max-width: 100%; padding: 10px var(--space-4); border: 1px solid color-mix(in srgb, var(--brass) 35%, transparent); border-radius: var(--radius-m); background: var(--brass-tint); }
+.next { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); max-width: 100%; padding: 10px var(--space-4); border: 1px solid var(--line-strong); border-radius: var(--radius-m); background: var(--raised); }
 .next p { margin: 0; font-size: var(--fs-15); }
 .next strong { font-weight: 600; }
 .next small { display: block; font-size: var(--fs-13); }

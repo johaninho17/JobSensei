@@ -127,6 +127,8 @@ export const FEATURE_MODULES: Record<string, keyof Features> = {
   "debrief-review": "contentRefresh",
   "get-better": "contentRefresh",
   "review-queue": "contentRefresh",
+  "recording-dates": "contentRefresh",
+  "recording-import": "contentRefresh",
   "search-ipc": "jobSearch",
   "job-search": "jobSearch",
   "job-search-runner": "jobSearch",

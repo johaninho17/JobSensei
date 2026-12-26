@@ -9,6 +9,8 @@ export type JobLine = {
   /** The document and the place of the line in its file. */
   id: string;
   text: string;
+  /** The words the line starts with in bold, such as the name of a group of skills. */
+  bold: string | null;
   kind: "same" | "changed" | "new";
   before: string | null;
   beforeAgy: string | null;
@@ -87,6 +89,8 @@ const inside = (match: RegExpMatchArray | unknown[]) => (match as unknown[]).sli
 export function plainLine(raw: string): string {
   return raw.replace(MARKS, (...match: unknown[]) => inside(match)).replace(/\\([\\().,+*_-])/g, "$1").replace(/\s+/g, " ").trim();
 }
+/** The bold words a line starts with, as people read them. */
+export const boldStart = (raw: string): string | null => { const match = /^\s*(\*\*|__)(?=\S)(.+?)\1/.exec(raw); return match ? plainLine(match[2]!) || null : null; };
 /** New words in the old line's formatting: what was bold, slanted or a link stays so where its words are still there. */
 export function withMarks(raw: string, words: string): string {
   let out = "";

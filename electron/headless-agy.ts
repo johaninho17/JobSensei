@@ -5,10 +5,13 @@ import { isQuotaError, modelFlag, type AgyTask, type ModelPick } from "../src/sh
 import { agyCompactEnv, recordHeadlessConversation } from "./agy-home";
 import { markSpent, pickModel, recordUsage, type UsageRow } from "./agy-usage";
 
-export type AgyRunner = (prompt: string, options: { conversationId: string | null }) => Promise<{ response: string; conversationId: string | null }>;
+export type AgyRunner = (prompt: string, options: { conversationId: string | null; /** Ends the run: the process is stopped, and nothing is tried again. */ signal?: AbortSignal }) => Promise<{ response: string; conversationId: string | null }>;
 
 /** How often the wall-clock deadline is checked. Timers pause while the computer sleeps; the clock doesn't. */
 const DEADLINE_CHECK_MS = 15_000;
+/** How long a stopped run may take to end by itself. */
+const STOP_GRACE_MS = 3_000;
+const STOPPED = "Agy was stopped.";
 
 /** Runs `agy -p` with the app's Agy home; stdin closed, no terminal. */
 export function headlessAgy(options: { agyPath: string; agyHome: string; cwd: string; task: AgyTask; timeoutSeconds?: number; jsonSchema: string; clock?: () => number; checkMs?: number }): AgyRunner {
@@ -19,6 +22,7 @@ export function headlessAgy(options: { agyPath: string; agyHome: string; cwd: st
     const context_ = { workspace: options.cwd, agyPath: options.agyPath, agyHome: options.agyHome };
     let pick = await pickModel(options.task, context_);
     for (let attempt = 0; ; attempt += 1) {
+      if (context.signal?.aborted) throw new Error(STOPPED);
       const started = clock();
       try {
         const result = await runHeadless(prompt, context, modelFlag(pick.model));
@@ -26,8 +30,9 @@ export function headlessAgy(options: { agyPath: string; agyHome: string; cwd: st
         return { response: result.response, conversationId: result.conversationId };
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        const quota = isQuotaError(message);
-        await recordUsage(options.cwd, usageRow(pick, quota ? "quota" : "failed", null, (clock() - started) / 1000)).catch(() => undefined);
+        const stopped = context.signal?.aborted === true;
+        const quota = !stopped && isQuotaError(message);
+        await recordUsage(options.cwd, usageRow(pick, stopped ? "stopped" : quota ? "quota" : "failed", null, (clock() - started) / 1000)).catch(() => undefined);
         if (!quota || attempt > 0 || !pick.model) throw error;
         markSpent(options.agyHome, pick.model);
         const next = await pickModel(options.task, context_);
@@ -42,7 +47,7 @@ export function headlessAgy(options: { agyPath: string; agyHome: string; cwd: st
       inputTokens: usage?.input_tokens ?? null, outputTokens: usage?.output_tokens ?? null, thinkingTokens: usage?.thinking_tokens ?? null, totalTokens: usage?.total_tokens ?? null,
     };
   }
-  function runHeadless(prompt: string, { conversationId }: { conversationId: string | null }, modelArgs: string[]): Promise<{ response: string; conversationId: string | null; usage: HeadlessUsage | null; seconds: number | null }> {
+  function runHeadless(prompt: string, { conversationId, signal }: Parameters<AgyRunner>[1], modelArgs: string[]): Promise<{ response: string; conversationId: string | null; usage: HeadlessUsage | null; seconds: number | null }> {
   return new Promise((resolve, reject) => {
     const args = ["--sandbox", "-p", prompt, ...modelArgs, "--output-format", "json", "--json-schema", options.jsonSchema, "--print-timeout", `${options.timeoutSeconds ?? 240}s`, ...(conversationId ? ["--conversation", conversationId] : [])];
     const child = spawn(options.agyPath, args, { cwd: options.cwd, env: { ...process.env, ...agyCompactEnv(), HOME: options.agyHome, ...(process.platform === "win32" ? { USERPROFILE: options.agyHome } : {}) }, stdio: ["ignore", "pipe", "pipe"] });
@@ -62,9 +67,22 @@ export function headlessAgy(options: { agyPath: string; agyHome: string; cwd: st
       // Settle now: a child process Agy started can keep the output open after Agy itself is gone.
       reject(new Error("print_timeout: Agy didn't finish in time (the computer may have slept or lost its connection)."));
     }, options.checkMs ?? DEADLINE_CHECK_MS);
-    child.on("error", (error) => { clearInterval(watch); reject(error); });
-    child.on("close", (code) => {
+    // Asked politely first, so Agy ends what it started itself; then for certain.
+    let ended = false;
+    let force: ReturnType<typeof setTimeout> | null = null;
+    const end = () => {
+      child.kill("SIGTERM");
+      force = setTimeout(() => { if (!ended) child.kill("SIGKILL"); }, STOP_GRACE_MS);
       clearInterval(watch);
+      reject(new Error(STOPPED));
+    };
+    signal?.addEventListener("abort", end, { once: true });
+    const over = () => { ended = true; clearInterval(watch); if (force) clearTimeout(force); signal?.removeEventListener("abort", end); };
+    child.on("exit", () => { ended = true; });
+    child.on("error", (error) => { over(); reject(error); });
+    child.on("close", (code) => {
+      over();
+      if (signal?.aborted) return;
       if (timedOut) return;
       let result: { status?: string; response?: string; conversation_id?: string; error?: string; usage?: HeadlessUsage; duration_seconds?: number };
       try { result = JSON.parse(stdout); } catch {

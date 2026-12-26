@@ -20,6 +20,8 @@ describe("a job's PDFs outside the app (#127)", () => {
 
   it("backs up the workspace without caches or rebuilt copies", async () => {
     expect(skipInBackup(".sensei/npm-cache/_cacache/index")).toBe(true);
+    expect(skipInBackup(".sensei/job-list-cache.json")).toBe(true);
+    expect(skipInBackup(".sensei/application-history.json")).toBe(false);
     expect(skipInBackup(".agents/.backups/2026-11-01/AGENTS.md")).toBe(true);
     expect(skipInBackup("jobs/a/.DS_Store")).toBe(true);
     expect(skipInBackup("jobs/a/.sensei/tracker.json")).toBe(false);

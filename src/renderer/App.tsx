@@ -646,11 +646,12 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       if (FEATURES.overview && summary.status === "ready" && summary.jobCount === 0) setDeletedJobs(await window.sensei.jobs.listDeleted().catch(() => []));
       setWorkspace(summary);
       if (summary.status === "ready") {
-        const [nextTree, nextBase, nextJobs, nextJobTree, nextSettings, nextProfile] = await Promise.all([window.sensei.files.listTree(), window.sensei.files.getBaseResume(), window.sensei.jobs.list(), window.sensei.jobs.listTree(), window.sensei.settings.get(), window.sensei.profile.get()]);
+        // The jobs show as soon as they are read, not after the file trees and settings (#729).
+        const jobsRead = window.sensei.jobs.list().then(setJobs);
+        const [nextTree, nextBase, , nextJobTree, nextSettings, nextProfile] = await Promise.all([window.sensei.files.listTree(), window.sensei.files.getBaseResume(), jobsRead, window.sensei.jobs.listTree(), window.sensei.settings.get(), window.sensei.profile.get()]);
         setTree(nextTree);
         setBaseResume(nextBase);
         setResumeSettings(nextSettings);
-        setJobs(nextJobs);
         setDeletedJobs(FEATURES.overview ? await window.sensei.jobs.listDeleted().catch(() => []) : []);
         setJobTree(nextJobTree);
         setCandidateProfile(nextProfile);
@@ -1013,7 +1014,11 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   }, []);
 
   useEffect(() => {
-    const onAnnounce = (event: Event) => showToast(String((event as CustomEvent).detail ?? ""));
+    const onAnnounce = (event: Event) => {
+      const detail = (event as CustomEvent<string | { message: string; undo: () => void } | null>).detail;
+      if (detail && typeof detail === "object") showToast(detail.message, detail.undo);
+      else showToast(detail ?? "");
+    };
     window.addEventListener("sensei-announce", onAnnounce);
     return () => window.removeEventListener("sensei-announce", onAnnounce);
   }, []);
@@ -1366,7 +1371,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
           onRefresh={loadReadiness} onAddJob={() => openAddJob(null)} /> : preview ? <>
           <div className="viewer-header"><div><h1>{preview.name}</h1>{preview.jobCompany && <p className="viewer-subtitle">{[preview.jobCompany, preview.jobTitle].filter(Boolean).join(", ")}</p>}</div><div className="viewer-header-actions"><span className={`label ${preview.canPreview ? "source" : "muted"}`}>{preview.fileType.toUpperCase()}</span><button className="btn-quiet" onClick={closeDocument}>Close</button></div></div>
           <DocumentView key={`${preview.relativePath}:${currentLocation.kind === "document" ? currentLocation.anchor ?? "" : ""}`} preview={preview} isBaseResume={preview.relativePath === baseResume} focusAnchor={currentLocation.kind === "document" ? currentLocation.anchor : undefined} onExported={() => void refresh()} onSaved={markdownSaved} />
-        </> : currentLocation.kind === "job" && viewedJob ? <JobWorkspaceDashboard evaluationRequest={evaluationRequest} onOpenJobs={() => void showPage("jobs-home")} job={viewedJob} status={applicationStatus} applicationLoading={applicationLoading} overview={interviewOverview} interviewLoading={interviewLoading} jobTree={jobTree} jobActions={jobActions} queuePlace={queuePlace(jobQueue, viewedJob.id, needsSignIn)} baseResume={baseResume} onAskAgy={() => setRightPanelOpen(true)} onStatus={setApplicationStatus} onSelect={selectFile} activeTab={currentLocation.tab} activeRoundId={currentLocation.roundId} onNavigate={openJobView} onInsertPrompt={insertJobPrompt} onUpdateTracker={async (update) => { await updateTracker(viewedJob.id, update); }} onJobChanged={(next) => { setJobs((current) => current.map((job) => job.id === next.id ? next : job)); showToast(`${jobCompany(next)}: details saved`); }} onJobRenamed={(oldId, next) => { setJobs((current) => current.map((job) => job.id === oldId ? next : job)); openJobView(next.id, currentLocation.tab); showToast(next.id === oldId ? "The folder already matches" : `Renamed to ${next.id}`); }} />
+        </> : currentLocation.kind === "job" && viewedJob ? <JobWorkspaceDashboard evaluationRequest={evaluationRequest} onOpenJobs={() => void showPage("jobs-home")} job={viewedJob} status={applicationStatus} applicationLoading={applicationLoading} overview={interviewOverview} interviewLoading={interviewLoading} jobTree={jobTree} jobActions={jobActions} queuePlace={queuePlace(jobQueue, viewedJob.id, needsSignIn)} baseResume={baseResume} onAddResume={() => void openAbout(FEATURES.candidates ? "resume" : "missing")} onAskAgy={() => setRightPanelOpen(true)} onStatus={setApplicationStatus} onSelect={selectFile} activeTab={currentLocation.tab} activeRoundId={currentLocation.roundId} onNavigate={openJobView} onInsertPrompt={insertJobPrompt} onUpdateTracker={async (update) => { await updateTracker(viewedJob.id, update); }} onJobChanged={(next) => { setJobs((current) => current.map((job) => job.id === next.id ? next : job)); showToast(`${jobCompany(next)}: details saved`); }} onJobRenamed={(oldId, next) => { setJobs((current) => current.map((job) => job.id === oldId ? next : job)); openJobView(next.id, currentLocation.tab); showToast(next.id === oldId ? "The folder already matches" : `Renamed to ${next.id}`); }} />
           // Until the first read is done this page would say "Nothing here"; the line below says it is reading.
           : loading && !jobs.length && currentLocation.kind === "jobs-home" ? null
           : FEATURES.jobSearch && currentLocation.kind === "search-home" ? <JobSearchView status={searchStatus} onBack={() => void showPage("jobs-home")} onQueueSaved={(jobId) => queueJob({ kind: "saved", jobId }, true)} onOpenJob={openJob} onToast={showToast} />
@@ -1412,7 +1417,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     <ToastRegion toasts={toasts} onDismiss={(id) => setToasts((current) => current.filter((toast) => toast.id !== id))} />
     {shortcutsOpen && <ShortcutsPanel onClose={() => setShortcutsOpen(false)} />}
     {companyAsk && <CompanyDialog title={companyAsk.title} via={companyAsk.via} onDone={(company) => { companyAsk.resolve(company); setCompanyAsk(null); }} />}
-    <TerminalPanel latestRun={latestRun} onQueueJob={queueJob} onAddJob={FEATURES.candidates ? null : openAddJob} busyLabel={busyJobLabel} cwd={workspace.repositoryRoot || workspace.path} historyKey={workspace.path} selectedJobFiles={selectedJobFiles} selectedCareerPaths={selectedCareerPaths} theme={theme} visible={setupView.panel} signIn={setupView.signIn} signInStarts={agySigningIn} agyMissing={readiness?.agyInstalled === false} agyInstalling={readiness?.agyInstalling === true} onClose={() => setRightPanelOpen(false)} jobActions={jobActions} promptRequest={promptRequest} onPromptHandled={(id) => setPromptRequest((request) => request?.id === id ? null : request)} onInsertPrompt={insertJobPrompt} onShowLine={openLine} onOpenRun={(run) => { if (run.jobId && jobs.some((job) => job.id === run.jobId)) openJobView(run.jobId, run.kind === "interview" ? "interview" : "application", run.roundId ?? undefined); }} />
+    <TerminalPanel jobOnScreen={viewedJob?.id ?? null} latestRun={latestRun} onQueueJob={queueJob} onAddJob={FEATURES.candidates ? null : openAddJob} busyLabel={busyJobLabel} cwd={workspace.repositoryRoot || workspace.path} historyKey={workspace.path} selectedJobFiles={selectedJobFiles} selectedCareerPaths={selectedCareerPaths} theme={theme} visible={setupView.panel} signIn={setupView.signIn} signInStarts={agySigningIn} agyMissing={readiness?.agyInstalled === false} agyInstalling={readiness?.agyInstalling === true} onClose={() => setRightPanelOpen(false)} jobActions={jobActions} promptRequest={promptRequest} onPromptHandled={(id) => setPromptRequest((request) => request?.id === id ? null : request)} onInsertPrompt={insertJobPrompt} onShowLine={openLine} onOpenRun={(run) => { if (run.jobId && jobs.some((job) => job.id === run.jobId)) openJobView(run.jobId, run.kind === "interview" ? "interview" : "application", run.roundId ?? undefined); }} />
   </main>;
 }
 

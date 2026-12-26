@@ -336,7 +336,7 @@ try {
       const ms = await button.evaluate((el) => new Promise((done) => { const from = performance.now(); el.click(); requestAnimationFrame(() => requestAnimationFrame(() => done(performance.now() - from))); }));
       console.log(`  ${Math.round(ms)} ms`); await settle(300);
     },
-    focused: async () => { console.log(`  focus: ${await page.evaluate(() => { const el = document.activeElement; return el ? `${el.tagName.toLowerCase()} "${el.getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 80) ?? ""}"` : "none"; })}`); },
+    focused: async () => { console.log(`  focus: ${await page.evaluate(() => { const el = document.activeElement; return el ? `${el.tagName.toLowerCase()} "${el.getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 80) ?? ""}"${el.matches(":focus-visible") && (getComputedStyle(el).boxShadow !== "none" || getComputedStyle(el).outlineStyle !== "none") ? ", ring" : ", no ring"}` : "none"; })}`); },
     // Text drawn wider than its card (#586).
     spills: async () => {
       const wide = await page.locator(".job-card").evaluateAll((cards) => cards.flatMap((card) => {

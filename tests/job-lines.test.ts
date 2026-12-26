@@ -10,7 +10,7 @@ import { saveMarkdownFile } from "../electron/files";
 import { chooseLine, jobLinesFor, keepPart, linesOpened } from "../electron/job-lines";
 import { LineWriter, parseLineReply } from "../electron/line-writer";
 import { resumeChangesFor } from "../electron/resume-changes";
-import { linesOf, notOpened, plainLine, requestState, toCheck, withMarks, type JobLine } from "../src/shared/job-lines";
+import { boldStart, linesOf, notOpened, plainLine, requestState, toCheck, withMarks, type JobLine } from "../src/shared/job-lines";
 
 const JOB = "parcelwren-carrier-integrations-engineer";
 const RESUME = `jobs/${JOB}/Alex_Morgan_Parcelwren_Resume.md`;
@@ -146,6 +146,30 @@ describe("choices on a line", () => {
     expect(await resume()).toContain("\n**Cloud & Infrastructure:** Docker, Datadog.\n");
   });
 
+  it("puts lines taken out back where they stood, letter for letter, in either order", async () => {
+    const before = await resume();
+    const added = linesOf((await jobLinesFor(root, JOB)).resume).filter((candidate) => candidate.kind === "new").slice(0, 2);
+    for (const order of [added, [...added].reverse()]) {
+      for (const one of added) await choose(one.text, "takeOut");
+      expect(await resume()).not.toContain(added[0]!.text);
+      for (const one of order) await chooseLine(root, JOB, { document: "resume", id: null, line: one.text, choice: "putIn" });
+      expect(await resume()).toBe(before);
+    }
+    await expect(chooseLine(root, JOB, { document: "resume", id: null, line: added[0]!.text, choice: "putIn" })).rejects.toThrow(/can't be put back/);
+  });
+
+  it("puts a letter's paragraph back with the empty line around it, the last one too", async () => {
+    const file = join(root, "jobs", JOB, "cover_letter.md");
+    const before = await readFile(file, "utf8");
+    const paragraphs = linesOf((await jobLinesFor(root, JOB)).letter);
+    for (const one of [paragraphs[0]!, paragraphs.at(-1)!]) {
+      await chooseLine(root, JOB, { document: "letter", id: one.id, line: one.text, choice: "takeOut" });
+      expect(await readFile(file, "utf8")).not.toBe(before);
+      await chooseLine(root, JOB, { document: "letter", id: null, line: one.text, choice: "putIn" });
+      expect(await readFile(file, "utf8")).toBe(before);
+    }
+  });
+
   it("refuses a line that is no longer there, and writes nothing", async () => {
     const before = await resume();
     await expect(chooseLine(root, JOB, { document: "resume", id: "resume-9", line: "Words that were there before.", choice: "takeOut" })).rejects.toThrow(/isn't in the document/);
@@ -229,7 +253,9 @@ describe("a part the person changed themselves (#718)", () => {
 });
 
 describe("asking Agy to change one line", () => {
-  const writer = (reply: (prompt: string) => string | Promise<string>, changed: () => void = () => undefined) => new LineWriter(async () => async (prompt) => ({ response: await reply(prompt), conversationId: null }), changed);
+  const writer = (reply: (prompt: string) => string | Promise<string>, changed: () => void = () => undefined) => new LineWriter(async () => async (prompt, { signal }) => { if (signal) signals.push(signal); return { response: await reply(prompt), conversationId: null }; }, changed);
+  let signals: AbortSignal[] = [];
+  beforeEach(() => { signals = []; });
   const answer = (words: string | null, reason = "") => () => JSON.stringify({ line: words, reason });
   const asks = async (running?: ReadonlySet<string>) => (await jobLinesFor(root, JOB, running)).asks;
   const LINE = "Ran PostgreSQL diagnostic queries";
@@ -259,6 +285,36 @@ describe("asking Agy to change one line", () => {
     expect((await line(LINE)).check).toBe("You didn't ask for 61% and GraphQL, and your files don't show them.");
     await choose(LINE, "keep");
     expect(await line(LINE)).toMatchObject({ check: null, beforeAgy: null });
+  });
+
+  it("names an ordinary-looking name Agy added: a tool, a company, a name of two words", async () => {
+    const { text } = await line(LINE);
+    for (const [added, says] of [
+      ["for 9,000 stores with Salesforce", "You didn't ask for 9,000 and Salesforce, and your files don't show them."],
+      ["with Oracle and Excel", "You didn't ask for Oracle and Excel, and your files don't show them."],
+      ["at Northwind", "You didn't ask for Northwind, and your files don't show it."],
+      ["for Acme Logistics", "You didn't ask for Acme Logistics, and your files don't show it."],
+    ] as const) {
+      const agy = writer(answer(`${text.replace(/\.$/, "")} ${added}.`));
+      await agy.ask(root, JOB, "resume", text, "Add detail"); await agy.idle();
+      expect((await line(LINE)).check).toBe(says);
+      await choose(LINE, "undoAgy");
+    }
+  });
+
+  it("stays quiet about names that were there, were asked for in any case, or stand in the files", async () => {
+    const { text } = await line(LINE);
+    for (const [words, asked] of [
+      ["Queried PostgreSQL during Partner Incidents.", "Shorter"],
+      ["Ran PostgreSQL diagnostic queries with Salesforce.", "say I used salesforce"],
+      ["Ran PostgreSQL diagnostic queries at Meridian Cloud Systems. Shared Datadog reports.", "Say where"],
+    ] as const) {
+      const agy = writer(answer(words));
+      await agy.ask(root, JOB, "resume", text, asked); await agy.idle();
+      const now = linesOf((await jobLinesFor(root, JOB)).resume).find((candidate) => candidate.beforeAgy)!;
+      expect(now).toMatchObject({ text: words, check: null });
+      await chooseLine(root, JOB, { document: "resume", id: now.id, line: now.text, choice: "undoAgy" });
+    }
   });
 
   it("does not question what the person asked for themselves", async () => {
@@ -295,7 +351,7 @@ describe("asking Agy to change one line", () => {
     expect(() => parseLineReply("no JSON")).toThrow();
   });
 
-  it("ignores an answer after Stop waiting, gives the words back, and goes on with the next request", async () => {
+  it("ends its own run when the request is stopped, gives the words back, and goes on with the next request", async () => {
     const before = await resume();
     const { text } = await line(LINE);
     let finish: (value: string) => void = () => undefined;
@@ -307,6 +363,7 @@ describe("asking Agy to change one line", () => {
     expect(await agy.stop(root, JOB, id)).toBe("Shorter");
     finish(answer("Too late.")());
     await agy.idle();
+    expect(signals.map((signal) => signal.aborted)).toEqual([true, false]);
     expect(await resume()).toContain("- Mentored six engineers.");
     expect(await resume()).toContain(text);
     expect(before).not.toContain("Too late.");
@@ -330,5 +387,14 @@ describe("asking Agy to change one line", () => {
     await agy.idle();
     expect(await resume()).toContain("Ran queries of my own wording.");
     expect((await asks())[0]).toMatchObject({ state: "same" });
+  });
+});
+
+describe("the bold words a line starts with", () => {
+  it("are read without their marks, and only at the start", () => {
+    expect(boldStart("**Cloud & Tools:** AWS, Docker")).toBe("Cloud & Tools:");
+    expect(boldStart("__Languages:__ English")).toBe("Languages:");
+    expect(boldStart("Led the **Cloud** team")).toBeNull();
+    expect(boldStart("**** odd")).toBeNull();
   });
 });

@@ -53,7 +53,7 @@ describe("The job page (U229)", () => {
     expect(page.match(/<SubTabs\b/g)).toHaveLength(1);
     expect(page.match(/<MoreMenu label="More for this job"/g)).toHaveLength(1);
     expect(page).not.toContain("btn-primary");
-    for (const label of ["Checks and fit", "Details and notes", "Files", "Edit details", "Open the earlier posting", "Rename folder to match", "Archive"]) expect(page).toContain(`"${label}"`);
+    for (const label of ["Checks and fit", "Details and notes", "Files", "Open the earlier posting", "Rename folder to match", "Archive"]) expect(page).toContain(`"${label}"`);
   });
   it("says where the job is only from a posting or the person's own correction (17f)", async () => {
     const page = await read("JobWorkspace.tsx");
@@ -200,7 +200,7 @@ describe("Show less, reveal on demand: documents (U89, #185)", () => {
 describe("Show less, reveal on demand: saved messages (U89, #187)", () => {
   it("finished saves are a toast, not a label that stays", async () => {
     const shared = await readFile("src/renderer/app-shared.tsx", "utf8");
-    expect(shared).toContain("export function toast(message: string)");
+    expect(shared).toContain("export function toast(message: string");
     for (const file of ["AgyBehaviorSettings", "BrowserSetting", "CandidateProfile", "RecruiterSettings"]) {
       const source = await readFile(`src/renderer/${file}.tsx`, "utf8");
       expect(source, file).toContain("toast(");

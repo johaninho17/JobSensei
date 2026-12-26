@@ -5,11 +5,12 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { baseLetterParagraphs } from "../src/shared/base-cover-letter";
 import { findingWords } from "../src/shared/check-wording";
-import { plainLine, requestState, unseenWords, withMarks, type DocumentNote, type JobBlock, type JobDocument, type JobLine, type JobLines, type JobRequest, type LineChoice } from "../src/shared/job-lines";
+import { boldStart, plainLine, requestState, unseenWords, withMarks, type DocumentNote, type JobBlock, type JobDocument, type JobLine, type JobLines, type JobRequest, type LineChoice } from "../src/shared/job-lines";
 import { documentNotes, lineText, type NoteDocument } from "../src/shared/line-notes";
 import { compareResume, type BulletChange } from "../src/shared/resume-changes";
 import { FRAMING_CHOICES_FILE, framingChoicesSchema } from "../src/shared/schemas";
 import { baseLineShowing, unseenIn } from "./application-artifacts";
+import { addedNames, filesText } from "./asked-names";
 import { loadApplication, validateJobApplication, type LoadedApplication } from "./application-validation";
 import { readBaseCoverLetter } from "./base-cover-letter";
 import { isBaseResumeRow } from "./candidate-evidence";
@@ -84,9 +85,14 @@ async function readDocuments(workspacePath: string, loaded: LoadedApplication): 
 const isKept = (loaded: LoadedApplication, text: string) => loaded.keptLines.has(lineKey(text));
 
 /** What the person did not ask for and nothing of theirs shows; null when the app can't tell. */
-export function unprovenAfterAsk(loaded: LoadedApplication, text: string, before: string, words: string): string | null {
+export function unprovenAfterAsk(loaded: LoadedApplication, document: NoteDocument, text: string, before: string, words: string): string | null {
   if (!loaded.snapshot) return null;
-  const names = unseenIn(text, [before, words], loaded.snapshot, loaded.evidence?.keywords ?? []);
+  const files = filesText(loaded.snapshot);
+  // A letter may name the job and the company it is written for.
+  if (document === "letter") files.push(...(loaded.jobDescriptionText ?? "").split("\n").filter((row) => /^# |^\W*(?:company|role|title)\b\W*:/i.test(row)).slice(0, 4));
+  const added = addedNames(text, [before, words], files);
+  const other = unseenIn(text, [before, words], loaded.snapshot, loaded.evidence?.keywords ?? []).filter((name) => /^[^\p{L}]*\d/u.test(name));
+  const names = [...other, ...added];
   return names.length ? unseenWords(names, true) : null;
 }
 
@@ -130,7 +136,7 @@ export async function jobLinesFor(workspacePath: string, jobId: string, /** Requ
         if (row.evidenceId && (ids.has(row.evidenceId) || (claim && lineKey(claim) === lineKey(text)))) requestLines[index]![document].push(id);
       });
       return [place.at, { place, line: {
-        id, text, kind,
+        id, text, kind, bold: boldStart(place.raw),
         before: place.change?.state === "reworded" ? place.change.before : null,
         beforeAgy: ask?.before ? plainLine(ask.before.replace(BULLET, "")) : null,
         check,
@@ -242,7 +248,33 @@ async function writeLineLocked(workspacePath: string, jobId: string, loaded: Loa
   await noteOwnSaveLocked(workspacePath, jobId, document, before, after);
 }
 
-export type LineChoiceInput = { document: NoteDocument; id: string | null; line: string; choice: LineChoice; text?: string };
+export type LineChoiceInput = { document: NoteDocument; id: string | null; line: string; choice: LineChoice | "putIn"; text?: string };
+
+/** Lines taken out since the app started, the last one first, so Undo can put them back where they stood. */
+type TakenOut = { path: string; line: string; rows: string[]; at: number; bullet: boolean; above: string | undefined; below: string | undefined; ask: DocumentState["agy"][number] | undefined };
+const takenOut: TakenOut[] = [];
+
+/** Puts a line that was taken out back between the lines it stood between; the rest of the file stays as it is now. */
+async function putBackLocked(workspacePath: string, jobId: string, loaded: LoadedApplication, input: LineChoiceInput): Promise<void> {
+  const path = documentPath(loaded, input.document);
+  const index = takenOut.findIndex((candidate) => candidate.path === path && candidate.line === lineKey(input.line));
+  const entry = takenOut[index];
+  if (!entry) throw new Error("That line can't be put back any more.");
+  const before = await readFile(path, "utf8");
+  const file = before.split("\n");
+  const nearest = (row: string | undefined) => row?.trim() ? file.flatMap((text, at) => text === row ? [at] : []).sort((a, b) => Math.abs(a - entry.at) - Math.abs(b - entry.at))[0] : undefined;
+  const below = nearest(entry.below);
+  const above = nearest(entry.above);
+  // A paragraph keeps the empty line between it and the one above.
+  const at = below ?? (above === undefined ? undefined : above + (entry.bullet || file[above + 1]?.trim() !== "" ? 1 : 2));
+  if (at === undefined) throw new Error("The lines around it changed, so the app can't tell where it stood.");
+  file.splice(at, 0, ...entry.rows);
+  const after = file.join("\n");
+  await writeTextAtomic(path, after);
+  await noteOwnSaveLocked(workspacePath, jobId, input.document, before, after);
+  if (entry.ask) await changeStateLocked(workspacePath, jobId, (state) => { state.agy.push(entry.ask!); });
+  takenOut.splice(index, 1);
+}
 
 /** Saves what the person decided about one line. */
 export async function chooseLine(workspacePath: string, jobId: string, input: LineChoiceInput): Promise<void> {
@@ -250,6 +282,7 @@ export async function chooseLine(workspacePath: string, jobId: string, input: Li
     const loaded = await loadApplication(workspacePath, jobId);
     const read = (await readDocuments(workspacePath, loaded))[input.document];
     if (!read) throw new Error("The document could not be found.");
+    if (input.choice === "putIn") { await putBackLocked(workspacePath, jobId, loaded, input); return; }
     const place = findPlace(read, input.line, input.id);
     const ask = loaded.documentState.agy.find((candidate) => candidate.state === "changed" && candidate.document === input.document && lineKey(candidate.line) === lineKey(input.line));
     const settle = (written: string | null = null) => changeStateLocked(workspacePath, jobId, (state) => {
@@ -273,6 +306,12 @@ export async function chooseLine(workspacePath: string, jobId: string, input: Li
     const raw = nextLine(input, place, read, ask?.before ?? null);
     await writeLineLocked(workspacePath, jobId, loaded, input.document, read, place, raw);
     await settle(raw);
+    if (raw === null) {
+      const extra = !place.bullet && !read.file[place.at + place.span]?.trim() ? 1 : 0;
+      const end = place.at + place.span + extra;
+      const near = (rows: string[]) => rows.find((row) => row.trim());
+      takenOut.unshift({ path: documentPath(loaded, input.document), line: lineKey(input.line), rows: read.file.slice(place.at, end), at: place.at, bullet: place.bullet, above: near(read.file.slice(0, place.at).reverse()), below: read.file[end]?.trim() ? read.file[end] : undefined, ask });
+    }
   });
 }
 
@@ -337,7 +376,7 @@ export async function writeAgyLine(workspacePath: string, jobId: string, askId: 
     const raw = withMarks(place.raw, words);
     await writeLineLocked(workspacePath, jobId, loaded, ask.document, read, place, raw);
     const text = plainLine(raw);
-    const check = unprovenAfterAsk(loaded, text, plainLine(before), `${earlier?.words ?? ""} ${ask.words}`);
+    const check = unprovenAfterAsk(loaded, ask.document, text, plainLine(before), `${earlier?.words ?? ""} ${ask.words}`);
     await changeStateLocked(workspacePath, jobId, (state) => {
       state.agy = state.agy.filter((candidate) => candidate.id !== earlier?.id).map((candidate) => candidate.id === askId ? { ...candidate, state: "changed" as const, line: text, before, check, reason: null } : candidate);
     });
