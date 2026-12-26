@@ -9,7 +9,7 @@ import { newQueueItem, joinQueue, queueItemFor, queuePlace, quotaWaitText, withJ
 import { createQueueRunner, type QueueRunnerParts } from "./queue-runner";
 import { taskForAction } from "../shared/agy-models";
 import { jobsToCsv } from "../shared/jobs-csv";
-import { TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, readyToSend, STALE_DAYS, staleApplications, undoMove } from "../shared/tracker";
+import { TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, readyToSend, STALE_DAYS, staleApplications, draftedAgain, undoMove } from "../shared/tracker";
 import { agySignedIn, needsOnlyAgy, type Readiness, type ReadinessItem } from "../shared/readiness";
 import { DRAFT_ACTION_ID, buildJobActions, type JobAction } from "./job-actions";
 import { SearchPalette, type PaletteAction } from "./SearchPalette";
@@ -871,6 +871,8 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       if (left) await saveQueue(withoutJob(line, jobId));
       const undo = async () => {
         if (left && undoApplies(jobsRef.current.find((candidate) => candidate.id === jobId), tracker.status)) await saveQueue(withJobBack(queueRef.current, left, line));
+        const drafted = draftedAgain(job, update);
+        if (drafted) { await updateTracker(jobId, drafted, { quiet: true, undoOf: tracker.status }); return; }
         // Exactly what the job had before, unless it changed since: then only this change is taken back.
         const restored = await window.sensei.jobs.restoreTracker(jobId, job.tracker, tracker.updatedAt);
         if (restored !== undefined) {

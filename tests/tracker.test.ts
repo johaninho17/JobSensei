@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { updateJobTracker } from "../electron/tracker";
 import { listJobFolders } from "../electron/job-folders";
-import { effectiveAppliedAt, effectiveStatus, readyToSend, staleApplications, statusLabel } from "../src/shared/tracker";
+import { draftedAgain, effectiveAppliedAt, effectiveStatus, readyToSend, staleApplications, statusLabel } from "../src/shared/tracker";
 
 async function workspace(): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "sensei-tracker-"));
@@ -73,6 +73,21 @@ describe("job tracker", () => {
     expect(statusLabel(base)).toBe("Saved");
     expect(effectiveStatus({ ...base, hasApplicationMaterials: true, interviewRoundLabel: "Recruiter screen" })).toBe("interviewing");
     expect(effectiveStatus({ ...base, hasApplicationMaterials: true, tracker: { status: "rejected", appliedAt: null } })).toBe("rejected");
+  });
+
+  it("goes back to Drafted, and stays there, when making the PDFs is undone (#773)", async () => {
+    const root = await workspace();
+    const drafted = { createdAt: "2026-10-20T10:00:00", tracker: null, hasApplicationMaterials: true, hasPdfs: false, interviewRoundLabel: null };
+    const applied = { status: "applied", appliedAt: "2026-10-23" } as const;
+    await updateJobTracker(root, "northstar-analyst", applied);
+    const undone = await updateJobTracker(root, "northstar-analyst", draftedAgain(drafted, applied)!);
+    // The PDFs exist now, so a job with nothing saved would read Applied.
+    expect(statusLabel({ ...drafted, hasPdfs: true, tracker: undone })).toBe("Drafted");
+    expect(undone.appliedAt).toBeNull();
+    // Undo of anything else still gives back exactly what was there (#718).
+    expect(draftedAgain(drafted, { status: "interviewing" })).toBeNull();
+    expect(draftedAgain({ ...drafted, tracker: { status: "saved", appliedAt: null } }, applied)).toBeNull();
+    expect(draftedAgain({ ...drafted, hasApplicationMaterials: false }, applied)).toBeNull();
   });
 
   it("finds applications with no reply after 30 days", () => {
