@@ -45,7 +45,9 @@ describe("unsaved edits are never dropped in silence (#450)", () => {
     // Every way to another view goes through go(), which asks; only an outside request for the checks opens them itself.
     expect(page).toMatch(/function go\(next[^\n]*\n    whenSaved\(\(\) => \{/);
     expect(page.match(/setChosen\((?!"checks"|next|first)/g)).toBeNull();
-    expect(page).toMatch(/onClick=\{\(\) => whenSaved\(\(\) => \{ setEditing\(null\)/);
+    // The one way out of editing the whole document asks where the text is held.
+    expect(page).toContain("onLeave={() => { setEditing(null);");
+    expect(read("src/renderer/Documents.tsx")).toContain("whenSaved(onLeave)");
   });
 
   it("Setup's Fill in forms hold their text, and opening another form asks first", () => {
