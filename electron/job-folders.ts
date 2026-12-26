@@ -24,6 +24,7 @@ import type { PostingRecord } from "../src/shared/posting";
 import { effectiveStatus } from "../src/shared/tracker";
 import { roleFacts } from "./role-facts";
 import { readTextFile } from "./persistence";
+import { finishedPdfs } from "./pdf-set";
 
 type JsonRecord = Record<string, unknown>;
 
@@ -354,7 +355,7 @@ async function readJobSummary(path: string, name: string): Promise<JobFolderSumm
   const interviewRoundCount = await countInterviewRounds(path);
   // Saves .sensei/posting.json when it is missing or older than the posting or the parser (one-time for old jobs).
   const posting = await readPostingRecord(path);
-  const pdfNames = await readdir(join(path, "pdfs")).then((names) => names.filter((file) => /\.pdf$/i.test(file)), () => [] as string[]);
+  const pdfNames = await readdir(join(path, "pdfs")).then(finishedPdfs, () => [] as string[]);
   const pdfs = pdfNames.length;
   const pdfTimes = await Promise.all(pdfNames.map((file) => stat(join(path, "pdfs", file)).then((entry) => entry.mtimeMs, () => 0)));
   const pdfsAt = pdfs ? new Date(Math.max(...pdfTimes)).toISOString() : null;

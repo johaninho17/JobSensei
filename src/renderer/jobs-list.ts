@@ -50,12 +50,12 @@ export function groupOf(job: JobFolderSummary, lines: OpenLines, now = new Date(
 
 // ---- What a row says ----
 
-const list = (words: string[]) => words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
 const clean = (text: string) => text.trim().replace(/^[-•*]\s*/, "").replace(/\s+/g, " ").replace(/\.$/, "");
 const NO_CLEARANCE = /\b(?:no|not|without|isn't|aren't)\b[^.]*\bclearance\b|\bclearance\b[^.]*\b(?:not (?:be )?(?:required|needed|necessary)|optional|preferred|a plus)\b/i;
 /** The posting's own line, when it asks for a clearance or citizenship. */
 const mustHold = (line: string | null | undefined) => line && (/\bclearance\b/i.test(line) && !NO_CLEARANCE.test(line) || /\bmust be (?:a |an )?(?:u\.?s\.?|united states|\w+) citizens?\b/i.test(line)) ? clean(line) : null;
-const namedTools = (tools: string[]) => list(tools.filter(surelyNamed).slice(0, 2)) || null;
+/** With a comma: the reading keeps the names, not whether the posting said "and" or "or" (#771). */
+const namedTools = (tools: string[]) => tools.filter(surelyNamed).slice(0, 2).join(", ") || null;
 
 type PostingFacts = Pick<JobFolderSummary, "role" | "location" | "health">;
 const toolsOrYears = (job: PostingFacts) => {

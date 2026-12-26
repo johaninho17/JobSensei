@@ -2,7 +2,7 @@
 // (next-step.ts); this adds the steps before a draft, at an interview, and for an offer.
 import type { JobFolderSummary } from "../shared/schemas";
 import { appliedToday, effectiveStatus, isArchived } from "../shared/tracker";
-import { resumeStep } from "./next-step";
+import { makePdfsLabel, resumeStep } from "./next-step";
 import { theirWords } from "../shared/whose";
 
 export type JobStepKind = "queued" | "resume" | "write" | "check" | "found" | "pdfs" | "mark" | "applied" | "offer" | "round" | "prepare";
@@ -60,7 +60,7 @@ export function jobStep(input: {
     if (pdf === null) return null;
     if (pdf === "current") return { kind: "mark", sentence: input.onePdf ? "The PDF is made" : "The PDFs are made", detail: drag, ...(input.link ? { action: OPEN_POSTING, quiet: "Mark applied" } : { action: "Mark applied" }) };
     const step = resumeStep({ ...documents, pdfs: false, job, now: input.now })!;
-    if (input.onePdf) return { ...step, sentence: pdf === "stale" ? "The PDF is older than your last change" : "The PDF isn't made yet", action: "Make the PDF" };
+    if (input.onePdf) return { ...step, sentence: pdf === "stale" ? "The PDF is older than your last change" : "The PDF isn't made yet", action: makePdfsLabel({ one: true }) };
     return pdf === "stale" ? { ...step, sentence: "The PDFs are older than your last change" } : step;
   }
   if (input.round) return { kind: "round", sentence: input.round.sentence, action: input.round.label };

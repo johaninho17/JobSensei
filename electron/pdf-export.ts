@@ -5,7 +5,8 @@ import { DEFAULT_PDF_TEXT_SIZE, exportedPdfSchema, type ExportedPdf, type PdfTex
 import { classifyApplicationArtifact, type ApplicationArtifactType } from "./application-artifacts";
 import { pdfOutputName } from "./pdf-freshness";
 import { assertInsideWorkspace } from "./workspace";
-import { writeBinaryAtomic } from "./persistence";
+import { savePdfSet, withinTime } from "./pdf-set";
+import { withWriteLock } from "./write-lock";
 import { readCandidateProfile } from "./candidate-profile";
 import { composeCanonicalResume, loadCanonicalResumeBaseline } from "./canonical-resume";
 
@@ -217,7 +218,23 @@ export function pdfValidationStatus(
   return "failed";
 }
 
+/** Longer than any page takes on a slow computer; a window that never answers ends in a message (#771). */
+const RENDER_LIMIT_MS = 30_000;
+
 export async function exportMarkdownPdf(workspacePath: string, relativePath: string, textSize: PdfTextSize = DEFAULT_PDF_TEXT_SIZE): Promise<ExportedPdf> {
+  return (await exportMarkdownPdfs(workspacePath, [relativePath], textSize))[0]!;
+}
+
+/** The PDFs of one press of the button: all are made first and then saved together, so a job never has only some. */
+export async function exportMarkdownPdfs(workspacePath: string, relativePaths: string[], textSize: PdfTextSize = DEFAULT_PDF_TEXT_SIZE): Promise<ExportedPdf[]> {
+  const made: Array<Awaited<ReturnType<typeof renderPdf>>> = [];
+  for (const path of relativePaths) made.push(await renderPdf(workspacePath, path, textSize));
+  const [root, jobId] = (relativePaths[0] ?? "").split("/");
+  await withWriteLock(root === "jobs" ? `pdfs:${jobId}` : "pdfs", () => savePdfSet(made));
+  return made.map((pdf) => pdf.exported);
+}
+
+async function renderPdf(workspacePath: string, relativePath: string, textSize: PdfTextSize): Promise<{ path: string; data: Uint8Array; readAt: Date; exported: ExportedPdf }> {
   const isResumeSource = relativePath.startsWith("resumes/");
   if ((!relativePath.startsWith("jobs/") && !isResumeSource) || extname(relativePath).toLowerCase() !== ".md") throw new Error("Only Markdown files inside a job workspace or resumes directory can be exported.");
   const sourcePath = assertInsideWorkspace(workspacePath, resolve(workspacePath, relativePath));
@@ -231,15 +248,14 @@ export async function exportMarkdownPdf(workspacePath: string, relativePath: str
   const outputPath = isResumeSource
     ? assertInsideWorkspace(workspacePath, join(dirname(sourcePath), `${basename(sourcePath, ".md")}.pdf`))
     : assertInsideWorkspace(workspacePath, join(workspacePath, "jobs", jobId, "pdfs", pdfOutputName(sourcePath, artifactType, profile?.identity.artifactPrefix)));
+  const readAt = new Date();
   const markdown = await readFile(sourcePath, "utf8");
   const textScale = PDF_TEXT_SCALE[textSize];
   // Export is the user's approval action; workflow audits do not block it here.
   const window = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });
-  let pageCount = 0;
-  let resumeFit: ResumeFit | null = null;
-  let validationStatus: ExportedPdf["validationStatus"] = "passed";
-  let basePages = 1;
-  try {
+  const render = async () => {
+    let resumeFit: ResumeFit | null = null;
+    let basePages = 1;
     // A tailored resume gets as many pages as the candidate's base resume needs; the base itself is measured as is.
     if (artifactType === "resume") {
       const base = isResumeSource ? markdown : await baseResumeMarkdown(workspacePath, profile?.sources.baseResumePath);
@@ -249,19 +265,22 @@ export async function exportMarkdownPdf(workspacePath: string, relativePath: str
     await window.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
     if (artifactType === "resume") resumeFit = await fitResume(window, textScale, basePages);
     const pdf = await window.webContents.printToPDF({ printBackground: true, pageSize: "Letter", margins: { top: 0, bottom: 0, left: 0, right: 0 } });
-    pageCount = await pdfPageCount(pdf);
-    validationStatus = pdfValidationStatus(artifactType, pageCount, resumeFit?.overflowRatio, basePages);
+    const pageCount = await pdfPageCount(pdf);
+    const validationStatus = pdfValidationStatus(artifactType, pageCount, resumeFit?.overflowRatio, basePages);
     if (validationStatus === "failed") {
-      throw new Error(`The ${artifactType === "resume" ? "resume" : "cover letter"} rendered to ${pageCount} pages${artifactType === "resume" ? `; the base resume uses ${basePages} page${basePages === 1 ? "" : "s"}` : ""}. The existing PDF was preserved; shorten the Markdown before exporting again.`);
+      throw new Error(`The ${artifactType === "resume" ? "resume" : "cover letter"} rendered to ${pageCount} pages${artifactType === "resume" ? `; the base resume uses ${basePages} page${basePages === 1 ? "" : "s"}` : ""}. No PDF was changed. Shorten it and try again.`);
     }
-    await writeBinaryAtomic(outputPath, pdf);
-  } finally { window.destroy(); }
-  return exportedPdfSchema.parse({
-    relativePath: relative(workspacePath, outputPath).replaceAll("\\", "/"),
-    name: basename(outputPath),
-    artifactType,
-    pageCount,
-    pageFillRatio: resumeFit?.pageFillRatio ?? null,
-    validationStatus,
-  });
+    const exported = exportedPdfSchema.parse({
+      relativePath: relative(workspacePath, outputPath).replaceAll("\\", "/"),
+      name: basename(outputPath),
+      artifactType,
+      pageCount,
+      pageFillRatio: resumeFit?.pageFillRatio ?? null,
+      validationStatus,
+    });
+    return { path: outputPath, data: pdf, readAt, exported };
+  };
+  const what = artifactType === "resume" ? "resume" : artifactType === "cover-letter" ? "cover letter" : "document";
+  try { return await withinTime(render(), RENDER_LIMIT_MS, `Making the PDF of the ${what} took too long. Try again.`); }
+  finally { window.destroy(); }
 }

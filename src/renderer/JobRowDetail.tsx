@@ -12,6 +12,7 @@ import { messageOf, plural } from "./app-shared";
 import { documentsChanged, pdfsCreated, usePdfFreshness } from "./Documents";
 import { LineCard } from "./LineCard";
 import { matchFlag, type NeedKind } from "./jobs-list";
+import { makePdfsLabel } from "./next-step";
 import { mayMakePdfs } from "./pdf-question";
 import { Problem } from "./States";
 import { readSession } from "./ui-state";
@@ -43,7 +44,7 @@ export function JobDetail({ job, need, state, onLines, onApplied, onNotSent, aft
       if (!sources.length) throw new Error("There is no resume to make a PDF of. Open the job to see its files.");
       if (!await mayMakePdfs(sources, after.onOpenJob)) return;
       const size = readSession<PdfTextSize>(`job:${job.id}:pdf-size`) ?? (FEATURES.candidates ? (await window.sensei.candidates.recruiterSettings()).defaults.pdfTextSize : DEFAULT_PDF_TEXT_SIZE);
-      for (const source of sources) await window.sensei.files.exportMarkdownPdf(source, size);
+      await window.sensei.files.exportJobPdfs(sources, size);
       pdfsCreated(sources[0]!);
       documentsChanged();
     } catch (caught) { setProblem(messageOf(caught, "The PDFs could not be made.")); }
@@ -54,7 +55,7 @@ export function JobDetail({ job, need, state, onLines, onApplied, onNotSent, aft
   if (need === "check") return <CheckLines job={job} onLines={onLines} openJob={openJob} />;
   if (need === "pdfs" || stale) return <>
     {stale ? <Lead>The text changed after the PDFs were made.</Lead> : <ChangedLines jobId={job.id} />}
-    <div className="row-choices"><button className="btn-quiet" disabled={busy} onClick={() => void makePdfs()}>{busy ? "Making the PDFs…" : FEATURES.pdfsMarkApplied ? "Make the PDFs and mark applied" : "Make the PDFs"}</button>{openJob}</div>
+    <div className="row-choices"><button className="btn-quiet" disabled={busy} onClick={() => void makePdfs()}>{busy ? "Making the PDFs…" : makePdfsLabel()}</button>{openJob}</div>
     {problem && <Problem>{problem}</Problem>}
   </>;
   if (need === "send") return <><Lead>The PDFs are made.</Lead><div className="row-choices"><button className="btn-quiet" onClick={onApplied}>I sent it, mark applied</button>{openJob}</div></>;

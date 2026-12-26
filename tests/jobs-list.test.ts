@@ -83,9 +83,14 @@ describe("What a new job asks for", () => {
   const all = { workAuthorization: "Active security clearance required.", tools: ["Orlando", "Rust", "Approach", "Ansible", "Python"], experience: "5+ years of backend work", pay: "$120,000 - $140,000 a year" };
   it("is the first of clearance, tools and years, in the posting's words", () => {
     expect(postingAsk(job("a", null, role(all)))).toBe("Active security clearance required");
-    expect(postingAsk(job("a", null, role({ ...all, workAuthorization: "No security clearance is required." })))).toBe("Rust and Ansible");
+    expect(postingAsk(job("a", null, role({ ...all, workAuthorization: "No security clearance is required." })))).toBe("Rust, Ansible");
     expect(postingAsk(job("a", null, role({ ...all, workAuthorization: null, tools: [] })))).toBe("5+ years of backend work");
     expect(postingAsk(job("a", null, role({ experience: "3–5 years" })))).toBe("3–5 years of experience");
+  });
+  it("never says and where the posting says or (#771)", () => {
+    const own = job("a", null, role({ tools: ["TypeScript", "Node.js"] }));
+    expect(postingAsk(own)).toBe("TypeScript, Node.js");
+    expect(entrySentence({ kind: "job", id: "a", job: own }, {}, NOW)).toMatch(/It asks for TypeScript, Node\.js\.$/);
   });
   it("stays empty when the reading marks only words that may be no requirement", () => {
     expect(postingAsk(job("a", null, role({ tools: ["Orlando", "Approach", "Metrics", "YOE", "PhD"], pay: all.pay })))).toBeNull();
@@ -101,7 +106,7 @@ describe("What a new job asks for", () => {
   it("keeps a clash with the search settings for the open match, and never says what the files lack", () => {
     const fit = { score: 3, why: "", covered: 1, total: 2, gaps: ["Rust", "Ansible"], blockers: ["Security clearance required"], flags: ["Work setup: onsite"] };
     expect(matchFlag(match("a", { fit }))).toBe("On-site, not a setup you search for");
-    expect(matchAsk(match("a", { fit }))).toBe("Rust and Ansible");
+    expect(matchAsk(match("a", { fit }))).toBe("Rust, Ansible");
     expect([matchFlag(match("a")), matchAsk(match("a"))]).toEqual([null, null]);
   });
 });

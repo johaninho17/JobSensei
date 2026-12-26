@@ -1,6 +1,6 @@
 // The line about setup above the jobs, and the window that lists what is missing in their data.
 import { useState } from "react";
-import { agySignedIn, type Readiness } from "../shared/readiness";
+import { agySignedIn, needsOnlyAgy, type Readiness } from "../shared/readiness";
 import type { JobFolderSummary } from "../shared/schemas";
 import { TRACKER_LABELS, effectiveStatus } from "../shared/tracker";
 import { RECORD_PLACE } from "./words";
@@ -35,7 +35,13 @@ export function DataHealthPanel({ jobs, onOpenJob, onClose }: { jobs: JobFolderS
 
 const SETUP_LINE_KEY = "sensei-setup-line-dismissed";
 /** One line on the Jobs page while setup isn't complete: what is missing, and a link to Setup. */
-export function SetupLine({ readiness, onOpen }: { readiness: Readiness | null; onOpen: () => void }) {
+export function SetupLine({ readiness, onOpen, agyOpen, onAgy }: {
+  readiness: Readiness | null;
+  onOpen: () => void;
+  /** The Agy panel is on screen: it holds the button for the missing step, so the line points there. */
+  agyOpen: boolean;
+  onAgy: () => void;
+}) {
   // Jobs can always be saved, so no line says they can't be added; what is missing only holds up the drafts (#597).
   // The "make your drafts better" line can be dismissed; it comes back when the missing steps change (U79). The
   // blocking line ("Finish setup") can't be dismissed.
@@ -43,10 +49,14 @@ export function SetupLine({ readiness, onOpen }: { readiness: Readiness | null; 
   if (!readiness) return null;
   const missing = readiness.items.filter((item) => item.level === "recommended" && item.state === "missing");
   const recommended = missing.length;
-  if (readiness.ready && !agySignedIn(readiness)) return <section className="setup-banner is-blocking" aria-labelledby="setup-banner-title">
-    <strong id="setup-banner-title">Sign in to Agy</strong>
-    <span>You can add jobs now. Agy writes the drafts once you sign in.</span>
-    <button className="btn-link" onClick={onOpen}>{FEATURES.candidates ? "Open their page" : `Open ${RECORD_PLACE}`}</button>
+  const agyStep = needsOnlyAgy(readiness) ? readiness.agyInstalling
+    ? { title: "Finish setup to get drafts", text: "Getting Agy from Google. This can take a few minutes." }
+    : { title: "Finish setup to get drafts", text: "Agy isn't on this computer yet.", inPanel: "Agy isn't on this computer yet. Get it in the Agy panel.", action: "Get Agy from Google" }
+    : readiness.ready && !agySignedIn(readiness) ? { title: "Sign in to Agy", text: "You can add jobs now. Agy writes the drafts once you sign in.", inPanel: "You can add jobs now. Agy writes the drafts once you sign in, in the Agy panel.", action: "Sign in to Agy" } : null;
+  if (agyStep) return <section className="setup-banner is-blocking" aria-labelledby="setup-banner-title">
+    <strong id="setup-banner-title">{agyStep.title}</strong>
+    <span>{agyOpen && agyStep.inPanel || agyStep.text}</span>
+    {agyStep.action && !agyOpen && <button className="btn-link" onClick={onAgy}>{agyStep.action}</button>}
   </section>;
   if (readiness.ready && !recommended) return null;
   const signature = missing.map((item) => item.id).join(",");

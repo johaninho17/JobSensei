@@ -46,6 +46,7 @@ import {
 import { currentManifestHash } from "./context-manifest-hash";
 import { changedSnapshotSources } from "./evidence-snapshot";
 import { writeJsonAtomic, readTextFile } from "./persistence";
+import { finishedPdfs } from "./pdf-set";
 import { assertInsideWorkspace } from "./workspace";
 import { evaluationView, fitSettingsOf, normalizeEvidenceClassifications, scoreEvaluation } from "./fit-scoring";
 import { agyEvaluationSchema } from "../src/shared/evaluation";
@@ -1045,7 +1046,7 @@ export async function loadApplication(workspacePath: string, jobId: string): Pro
   const applicationContext = await readOptionalJson(join(statePath, "application_context.json"), applicationContextSchema);
   const snapshot = await readStateWithLegacy(statePath, jobPath, "evidence_snapshot.json", evidenceSnapshotSchema);
   const tracker = await readJobTracker(jobPath).catch(() => null);
-  const pdfs = await readdir(join(jobPath, "pdfs")).catch(() => [] as string[]);
+  const pdfs = await readdir(join(jobPath, "pdfs")).then(finishedPdfs, () => [] as string[]);
   const loaded: LoadedApplication = {
     baseLetter: await baseLetterOf(workspace, statePath, applicationContext, candidateProfile),
     jobPath,
@@ -1066,7 +1067,7 @@ export async function loadApplication(workspacePath: string, jobId: string): Pro
     candidateProfile,
     jobDescriptionText: await readOptionalText(join(jobPath, "original_jd.md")) ?? await readOptionalText(join(jobPath, "original_jd.txt")),
     contactChanges: await readContactChanges(workspace),
-    sent: Boolean(tracker?.archivedAt) || effectiveStatus({ tracker, hasApplicationMaterials: Boolean(resumeName), interviewRoundLabel: null, hasPdfs: pdfs.some((name) => /\.pdf$/i.test(name)) }) !== "saved",
+    sent: Boolean(tracker?.archivedAt) || effectiveStatus({ tracker, hasApplicationMaterials: Boolean(resumeName), interviewRoundLabel: null, hasPdfs: pdfs.length > 0 }) !== "saved",
   };
   // A run that writes no letter (src/shared/cover-letter-policy.ts) ignores any cover_letter.md left from an older run.
   if (loaded.snapshot?.coverLetterPlan?.write === false) loaded.coverMarkdown = null;
