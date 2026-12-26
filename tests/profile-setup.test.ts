@@ -76,6 +76,6 @@ describe("the sections of About you (U229)", () => {
     expect(aboutSections(solo).map((entry) => entry.label)).toEqual(["What is missing", "Your files", "Story bank", "Answers and bullets", "Get better", "Recordings", "Mock interviews", "Past interviews", "Numbers"]);
   });
   it("the Recruiter Edition has the candidate's own, and nothing about interviews", () => {
-    expect(aboutSections(recruiter).map((entry) => entry.label)).toEqual(["What is missing", "Base resume", "Files", "Other resumes", "Notes", "Settings"]);
+    expect(aboutSections(recruiter).map((entry) => entry.label)).toEqual(["What is missing", "Base resume", "Files", "Other resumes", "Notes", "Their settings"]);
   });
 });

@@ -60,7 +60,7 @@ export function AboutYou({ name, section, onSection, loading, jobs, setup, newFi
     files,
     stories: <DocInline path="profile/story_bank.md" label="story bank" missing="No stories yet. They are written with your first interview prep." />,
     answers: <div className="about-answers">{FEATURES.applicationQuestions && <SavedAnswers onToast={toast} />}<BulletBankPanel onToast={toast} /></div>,
-    better: <GetBetterView onTryMock={has("mocks") ? startMock : undefined} onAddRecording={() => setAdding(true)} />,
+    better: <GetBetterView />,
     recordings: <RecordingsList jobs={jobs} onOpenFile={onOpenFile} />,
     mocks: <MockInterviewView jobs={current} practice={practice} onPracticeStarted={() => setPractice(null)} onToast={toast} onOpenFile={onOpenFile} />,
     past: <PastInterviews jobs={jobs} onOpen={onOpenInterview} />,

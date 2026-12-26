@@ -98,7 +98,7 @@ const FIRST = 3;
 const MOST_ASKED = 5;
 
 /** The list, read again whenever a recording or a mock finishes. */
-export function GetBetterView({ onTryMock, onAddRecording }: { onTryMock?: () => void; onAddRecording?: () => void }) {
+export function GetBetterView() {
   const [list, setList] = useState<GetBetter | null>(null);
   const [problem, setProblem] = useState("");
   const [titles, setTitles] = useState<Record<string, string>>({});
@@ -113,10 +113,7 @@ export function GetBetterView({ onTryMock, onAddRecording }: { onTryMock?: () =>
   }, []);
   if (problem) return <Problem>{problem}</Problem>;
   if (!list) return <Loading>Reading your list…</Loading>;
-  if (!list.items.length && !list.keepDoing.length && !list.questions.length) return <EmptyLine action={<>
-    {FEATURES.mockInterview && onTryMock && <button className="btn-primary" onClick={onTryMock}>Practice out loud</button>}
-    {onAddRecording && <button className="btn-quiet" onClick={onAddRecording}>Add a recording</button>}
-  </>}>Nothing here until your first interview or mock.</EmptyLine>;
+  if (!list.items.length && !list.keepDoing.length && !list.questions.length) return <EmptyLine>Nothing here until your first interview or mock.</EmptyLine>;
   const work = list.items.filter((item) => item.status === "new");
   const groups = [{ label: "Then these", items: work.slice(FIRST) }, { label: "Improving", items: list.items.filter((item) => item.status === "improving") }, { label: "Done", items: list.items.filter((item) => item.status === "done") }].filter((group) => group.items.length > 0);
   const question = (entry: GetBetter["questions"][number]) => <li key={entry.question}>{entry.question}<small className="muted">{[entry.times > 1 ? `${entry.times} times` : null, day(entry.lastAsked)].filter(Boolean).join(", ")}</small></li>;

@@ -155,7 +155,7 @@
 .review-answers dd { margin: 0; }
 .review-facts li { display: grid; gap: var(--space-2); }
 .review-etiquette > summary { cursor: pointer; }
-.recording-detail, .resume-files { display: grid; gap: var(--space-4); }
+.recording-detail, .resume-files, .base-resume-tab, .candidate-settings, .recruiter-notes { display: grid; gap: var(--space-4); }
 .recording-job { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; color: var(--muted); font-size: var(--fs-13); }
 .recording-job select { min-height: 32px; max-width: 280px; }
 .recording-copies { margin: 0; padding: 0; list-style: none; font-size: var(--fs-13); }
@@ -236,3 +236,4 @@
   .about-page .section-nav-group { display: none; }
 }
 .debrief-review { display: grid; gap: var(--space-3); }
+.candidate-settings :is(h3, h4, p, ul), .recruiter-notes p, .base-resume-tab p { margin-block: 0; }

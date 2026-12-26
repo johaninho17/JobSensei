@@ -618,7 +618,6 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 .recruiter-notes p { max-width: var(--measure); color: var(--muted); }
 .recruiter-notes textarea { width: 100%; min-height: 240px; padding: var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-s); color: var(--ink); background: var(--canvas); font: 400 var(--fs-15)/1.5 var(--font-ui); resize: vertical; }
 .recruiter-notes textarea:focus-visible { outline: none; box-shadow: var(--focus); }
-.recruiter-notes .onboarding-actions { margin-top: var(--space-2); align-items: center; }
 
 /* Who is this for? (recruiter plan R5) */
 .who-list { list-style: none; margin: var(--space-2) 0; padding: 0; display: grid; gap: var(--space-2); }
@@ -664,8 +663,8 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 .recruiter-settings-tabs { padding: 0; margin-bottom: var(--space-3); }
 .recruiter-settings-body section { display: grid; gap: var(--space-2); margin-bottom: var(--space-4); }
 .recruiter-settings-body h3, .candidate-settings h3 { margin: 0; font: 600 var(--fs-15) var(--font-ui); }
-.recruiter-settings-body label:not(.settings-toggle-row), .candidate-settings > label { display: grid; gap: var(--space-1); }
-.recruiter-settings-body label small, .candidate-settings label small { color: var(--muted); font-weight: 400; }
+.recruiter-settings-body label:not(.settings-toggle-row) { display: grid; gap: var(--space-1); }
+.recruiter-settings-body label small { color: var(--muted); font-weight: 400; }
 .candidate-settings { display: grid; gap: var(--space-3); max-width: var(--form-max); }
 .postings-add { display: grid; gap: var(--space-2); max-width: var(--form-max); margin-bottom: var(--space-4); }
 .postings-add label { font-weight: 600; }

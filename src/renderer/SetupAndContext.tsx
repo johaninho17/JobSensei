@@ -159,20 +159,21 @@ export function SetupSteps({ readiness, profile, onProfileSaved, onRefresh, onAc
       id: item.id,
       title: item.title,
       more: item.detail || undefined,
-      state: item.state === "problem" ? "Needs a fix" : item.state === "later" ? "Comes later" : undefined,
+      state: item.state === "problem" ? "Needs a fix" : undefined,
       detail: inline || item.lines.length > 0 || (done && openable) ? <div className="setup-detail">
         {item.lines.length > 0 && <ul>{item.lines.map((line) => <li key={line}>{line}</li>)}</ul>}
         {inline && <SetupEditor action={item.action} profile={profile} onSaved={(next) => { onProfileSaved(next); onRefresh(); }} onClose={() => setOpenId(null)} />}
         {openable && <div className="line-choices"><button className="btn-link" onClick={() => onReveal(item.path!)}>Open the file</button></div>}
       </div> : undefined,
-      actions: done || item.state === "later" || inline || !ACTION_LABEL[item.action] ? undefined
+      actions: done || inline || !ACTION_LABEL[item.action] ? undefined
         // Two ways to add other resumes share one menu (#240).
         : item.action === "other-resumes" ? <MenuButton label="Add a resume" buttonProps={{ className: "btn-quiet btn-small" }} choices={[{ id: "resume", label: "A resume", run: () => onAction(item.action) }, { id: "linkedin", label: "LinkedIn export", run: onAddLinkedin }]}>Add ▾</MenuButton>
         : <button className={`${item.level === "required" ? "btn-primary" : "btn-quiet"} btn-small`} onClick={() => onAction(item.action)}>{ACTION_LABEL[item.action]}</button>,
     };
   };
-  const open = readiness.items.filter((item) => item.state !== "done");
-  const agyWaits = open.some((item) => item.id === "agy");
+  // A step that comes by itself later asks nothing of the person now.
+  const open = readiness.items.filter((item) => item.state !== "done" && item.state !== "later");
+  const agyWaits = !FEATURES.candidates && open.some((item) => item.id === "agy");
   return <div className="setup-steps">
     {(!readiness.ready || agyWaits) && <p className="setup-status" role="status">{setupStatus(readiness, FEATURES.candidates)} <button className="btn-link" onClick={onRefresh}>Check again</button></p>}
     <GroupedList label="Setup" storeKey="setup" openId={openId} onOpenRow={(id) => whenSaved(() => setOpenId(id))} groups={[
@@ -225,7 +226,7 @@ export function ResumeFiles({ base, others, onOpen, onChoose, onRemove }: { base
 export function YourFiles({ resumes, career, jobFiles, jobFileCount, onClearJobFiles, onToast, onFoldersChanged }: { /** Its own section in the Recruiter Edition. */ resumes?: ReactNode; career: ReactNode; jobFiles: ReactNode; jobFileCount: number; onClearJobFiles: () => void; onToast: (message: string) => void; onFoldersChanged: () => void }) {
   return <div className="your-files">
     {resumes && <Section id="files-resumes" title="Resumes">{resumes}</Section>}
-    <Section id="files-career" title={FEATURES.candidates ? "Files" : "Career files"} note="Agy uses the checked ones as facts.">{career}</Section>
+    {FEATURES.candidates ? <><p className="muted">Agy uses the checked ones as facts.</p>{career}</> : <Section id="files-career" title="Career files" note="Agy uses the checked ones as facts.">{career}</Section>}
     {!FEATURES.candidates && <Section id="files-jobs" title="Job files" count={jobFileCount || null} defaultOpen={false} note="Agy reads the checked ones with every job.">
       {jobFileCount > 0 && <button className="btn-link" onClick={onClearJobFiles}>Clear job files ({jobFileCount})</button>}
       {jobFiles}

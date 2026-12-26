@@ -33,10 +33,9 @@ describe("Interviews home", () => {
   it("says what fills Get better: a recording Agy reads or a mock it reviews (#590)", () => {
     const better = readFileSync("src/renderer/GetBetter.tsx", "utf8");
     expect(better).not.toContain("first recorded interview");
-    // Both ways to fill it are buttons (U208).
-    expect(better).toMatch(/onClick=\{onTryMock\}>Practice out loud/);
-    expect(better).toMatch(/onClick=\{onAddRecording\}>Add a recording/);
-    expect(about).toContain("onAddRecording={() => setAdding(true)}");
+    // Both ways to fill it are buttons at the top of the page, on every section (U208, U229).
+    expect(about).toMatch(/onClick=\{startMock\}>Practice out loud/);
+    expect(about).toMatch(/onClick=\{\(\) => setAdding\(true\)\}>Add a recording/);
   });
   it("each fact is asked about once, on What is missing, and Get better folds all but the first three (U208)", () => {
     const better = readFileSync("src/renderer/GetBetter.tsx", "utf8");
