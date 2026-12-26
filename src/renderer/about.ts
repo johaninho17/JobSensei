@@ -16,7 +16,8 @@ const TABLE: Entry[] = [
   { id: "resumes", label: "Other resumes", finds: "linkedin resume", only: (on) => on.candidates },
   { id: "notes", label: "Notes", finds: "recruiter notes", only: (on) => on.candidates },
   { id: "settings", label: "Their settings", finds: "candidate settings instructions", only: (on) => on.candidates },
-  { id: "stories", label: "Story bank", group: FACTS, finds: "stories examples", only: (on) => on.interviewProfile && !on.candidates },
+  // The label is left out of a build without a story bank (tests/edition-bundle.test.ts).
+  { id: "stories", label: FEATURES.interviewProfile ? "Story bank" : "", group: FACTS, finds: "stories examples", only: (on) => on.interviewProfile && !on.candidates },
   { id: "answers", label: "Answers and bullets", group: FACTS, finds: "saved answers reusable bullets", only: (on) => !on.candidates },
   { id: "better", label: "Get better", group: INTERVIEWS, finds: "coach practice work on", only: (on) => on.interviews },
   { id: "recordings", label: "Recordings", group: INTERVIEWS, finds: "debrief transcript notes", only: (on) => on.interviews && on.contentRefresh },
