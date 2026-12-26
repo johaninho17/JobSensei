@@ -14,6 +14,8 @@ import { buildAgyInputs } from "./agy-inputs";
 import { knownLogistics, readStoryFields } from "../src/shared/profile-fields";
 import { STARTER_CATEGORY_LABEL, STARTER_QUESTIONS, pickStarterQuestions, starterCount, starterCoverage } from "../src/shared/starter-questions";
 import { localDay } from "../src/shared/dates";
+import { toolsIn } from "../src/shared/tool-names";
+import { readToolAnswers } from "./tool-statements";
 
 /**
  * Questions for you (shown in About you) and their answers. Questions are computed from the user's own files;
@@ -77,7 +79,9 @@ export async function refreshQuestions(workspace: string, input: { jobs: JobFold
     .map(({ id, subject, status, filedTo, note, answeredAt }) => ({ id, subject, status, filedTo, note, answeredAt }));
   const openStarter = questions.some((question) => question.kind === "starter" && question.status === "open");
   const askMore = openStarter ? 0 : (await starterBatch(workspace, input.profile, questions)).length;
-  return { questions: questions.filter((question) => question.status === "open"), answers, askMore };
+  // A tool answered on a job page is not asked about again here (#733).
+  const answered = new Set((await readToolAnswers(workspace)).map((answer) => answer.name));
+  return { questions: questions.filter((question) => question.status === "open" && !(question.kind === "skill" && toolsIn(question.subject).some((name) => answered.has(name)))), answers, askMore };
 }
 
 /** The starter questions to ask now: as many as the user's coverage calls for, never one asked before (#120). */
@@ -92,6 +96,9 @@ async function starterBatch(workspace: string, profile: CandidateProfile | null,
     why: "Getting to know you: your answer is added to your career records, so drafts and interview prep start fuller.",
   }));
 }
+
+/** Tools asked about here before: answered or removed, the job page doesn't ask again (#733). */
+export const settledSkills = async (workspace: string): Promise<string[]> => (await readQuestions(workspace)).filter((question) => question.kind === "skill" && question.status !== "open").map((question) => question.subject);
 
 /** "Ask me more": adds the next batch of starter questions (#120); returns how many were added. */
 export async function askMoreQuestions(workspace: string, profile: CandidateProfile | null, now = new Date()): Promise<number> {

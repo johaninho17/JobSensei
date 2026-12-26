@@ -59,7 +59,7 @@ export function TwoTexts({ listTitle, list, picked, requests, children }: {
 }
 
 /** The requests of a posting. One that goes with no line can't be chosen, so it is text. */
-export function RequestList({ requests, picked, lineWords, onPick }: { requests: Request[]; picked: Picked; /** The words of a line, to name the one the chosen request goes with. */ lineWords: (id: string) => string | undefined; onPick: (id: string | null) => void }) {
+export function RequestList({ requests, picked, lineWords, onPick, under }: { requests: Request[]; picked: Picked; /** The words of a line, to name the one the chosen request goes with. */ lineWords: (id: string) => string | undefined; onPick: (id: string | null) => void; /** What stands below a request, outside its button. */ under?: (id: string) => ReactNode }) {
   const marked = pairOf(picked, requests).requests;
   return <ul className="request-list">{inOrder(requests).map((request) => {
     const on = marked.includes(request.id);
@@ -68,6 +68,7 @@ export function RequestList({ requests, picked, lineWords, onPick }: { requests:
     const words = <>{request.text}{request.state && request.state !== "met" && <small className={request.state === "missing" ? "is-missing" : undefined}>{theirWords(REQUEST_WORDS[request.state])}</small>}{goesWith && <small className="goes-with">Goes with: {goesWith}</small>}</>;
     return <li key={request.id} data-request={request.id} className={on ? "is-on" : undefined}>
       {request.lines.length ? <button type="button" aria-pressed={on} onClick={() => onPick(on ? null : request.id)}>{words}</button> : <div>{words}</div>}
+      {under?.(request.id)}
     </li>;
   })}</ul>;
 }
