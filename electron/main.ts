@@ -290,7 +290,7 @@ ipcMain.handle("profile:preview", async () => {
   const baseline = basePath ? await loadCanonicalResumeBaseline(workspace, basePath).catch(() => null) : null;
   return {
     styleRules: compactStyleRules(voiceText, profile),
-    instructions: profileInstructionLines(profile, true, await recruiterInstructionsFor(workspace)),
+    instructions: profileInstructionLines(profile, features.coverLetters, await recruiterInstructionsFor(workspace)),
     baseResumeHasSummary: baseline ? Boolean(baseline.originalSummaryLines?.length) : null,
     interviewLogistics: Object.entries(profile ? knownLogistics(profile) : {})
       .map(([key, value]) => `${key}: ${value || "⚠ not set (prep will ask you to fill it in)"}`),

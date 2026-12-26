@@ -21,7 +21,7 @@ export type TaskDefault = { label: string; what: string; model: string; fallback
  */
 export const TASK_DEFAULTS: Record<AgyTask, TaskDefault> = {
   panel: { label: "Agy panel", what: "What you type to Agy", model: "gemini-4-hydrogen-medium", fallback: "claude-sonnet-5-5-medium", why: "Everyday questions: a quick, balanced answer." },
-  application: { label: "Applications", what: "Queued drafts: evaluation, resume, cover letter", model: "gemini-4-hydrogen-medium", fallback: "claude-sonnet-5-5-medium", why: "Benched on the demo job: the same fit and checker results as High and the larger models, and the fastest draft (about a minute)." },
+  application: { label: "Applications", what: "Queued drafts", model: "gemini-4-hydrogen-medium", fallback: "claude-sonnet-5-5-medium", why: "Benched on the demo job: the same fit and checker results as High and the larger models, and the fastest draft (about a minute)." },
   interviewPrep: { label: "Interview prep", what: "Prep rounds and the story bank", model: "gemini-4-hydrogen-high", fallback: "claude-sonnet-5-5-medium", why: "Runs rarely and must stay close to your evidence, so it gets more reasoning." },
   answers: { label: "Written answers", what: "Application questions", model: "gemini-4-hydrogen-high", fallback: "claude-sonnet-5-5-medium", why: "Short answers in your voice; more reasoning costs little time on short text." },
   reviews: { label: "Reviews", what: "Debrief and mock interview reviews", model: "gemini-4-hydrogen-medium", fallback: "claude-sonnet-5-5-medium", why: "Judgment on a transcript." },
