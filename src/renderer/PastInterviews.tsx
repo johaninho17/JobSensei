@@ -6,13 +6,15 @@ import type { InterviewOverview, JobFolderSummary } from "../shared/schemas";
 import { TRACKER_LABELS, effectiveStatus } from "../shared/tracker";
 import { GroupedList } from "./GroupedList";
 import { useToday } from "./InterviewView";
+import { byMonth } from "./Recordings";
 import { EmptyLine } from "./States";
 import { jobCompany } from "./app-shared";
 import { useUiState } from "./ui-state";
 
+const last = (job: JobFolderSummary) => (job.tracker?.interviews ?? []).map((event) => event.date ?? "").sort().at(-1) || job.modifiedAt;
+
 /** The jobs whose interviews are over, the latest one first: the last recorded day, else when the job last changed. */
 export function pastInterviews(jobs: JobFolderSummary[]): JobFolderSummary[] {
-  const last = (job: JobFolderSummary) => (job.tracker?.interviews ?? []).map((event) => event.date ?? "").sort().at(-1) || job.modifiedAt;
   return interviewJobs(jobs).filter(interviewIsPast).sort((a, b) => last(b).localeCompare(last(a)));
 }
 
@@ -27,7 +29,7 @@ export function PastInterviews({ jobs, onOpen }: { jobs: JobFolderSummary[]; onO
     return () => { cancelled = true; };
   }, [past]);
   if (!past.length) return <EmptyLine>No past interviews.</EmptyLine>;
-  return <GroupedList label="Past interviews" storeKey="past-interviews" groups={[{ id: "past", title: "Past interviews", first: 30, rows: past.map((job) => {
+  return <GroupedList label="Past interviews" storeKey="past-interviews" groups={byMonth(past, (job) => new Date(last(job).length === 10 ? `${last(job)}T12:00:00` : last(job))).map((month) => ({ ...month, rows: month.rows.map((job) => {
     const steps = interviewSteps(overviews[job.id] ?? null, job.tracker?.interviews ?? [], false, true);
     // What took place counts; prep for a round that never came does not.
     const step = steps.filter((candidate) => candidate.state === "done").at(-1) ?? null;
@@ -38,5 +40,5 @@ export function PastInterviews({ jobs, onOpen }: { jobs: JobFolderSummary[]; onO
       state: TRACKER_LABELS[effectiveStatus(job)],
       onOpen: () => onOpen(job.id, step?.round?.id),
     };
-  }) }]} />;
+  }) }))} />;
 }

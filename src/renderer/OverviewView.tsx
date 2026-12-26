@@ -1,5 +1,5 @@
-/** Overview (#490): how your search is going, from data the app already has. Not a Today page (U91): no tasks, only
- * what needs you when something does, your numbers, and Agy's quota. The app still opens on Jobs. */
+/** Numbers, in About you (#490): how your search is going, from data the app already has. Not a Today page (U91): only
+ * what needs you when something does, your numbers, and Agy's quota. */
 import { useEffect, useMemo, useState } from "react";
 import { TASK_DEFAULTS, poolLabel } from "../shared/agy-models";
 import { formatElapsed } from "../shared/duration";
@@ -10,7 +10,7 @@ import { TRACKER_LABELS, draftedLabel, effectiveAppliedAt, effectiveStatus } fro
 import type { AgyUsageView, JobFolderSummary, RememberedApplication } from "../shared/schemas";
 import { Section } from "./Section";
 import { formatJobDate } from "./app-shared";
-import { AppPage, Panel, PanelGrid, Stat } from "./Templates";
+import { Panel, PanelGrid, Stat } from "./Templates";
 import { LearningsView } from "./Learnings";
 import type { JobsFilter, JobsTab } from "./JobsHome";
 
@@ -37,7 +37,7 @@ export function OverviewView({ jobs, deleted, onForget, onArchiveQuiet, onOpenJo
   const peak = Math.max(1, ...view.months.map((month) => month.applied));
   const tasks = (usage?.tasks ?? []).filter((task) => task.runs > 0).sort((a, b) => b.runs - a.runs);
 
-  return <AppPage className="ov-page" title="Overview">
+  return <div className="ov-page">
     {needs.length > 0 && <div className="ov-needs" role="status" aria-label="Needs you">
       {needs.map((item) => <span key={item.text} className="ov-need">{item.text} <button className="btn-link" aria-label={`${item.action} ${item.text}`} onClick={item.go}>{item.action}</button>{item.also && <> <button className="btn-link" aria-label={`${item.also.action} ${item.text}`} onClick={item.also.go}>{item.also.action}</button></>}</span>)}
     </div>}
@@ -84,5 +84,5 @@ export function OverviewView({ jobs, deleted, onForget, onArchiveQuiet, onOpenJo
         </table>}
       </div>
     </Panel>}
-  </AppPage>;
+  </div>;
 }

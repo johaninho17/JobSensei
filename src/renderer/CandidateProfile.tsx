@@ -1,47 +1,12 @@
-// Recruiter Edition (plan Q1): one place for everything about the open candidate. Overview (what's ready and what
-// helps), their base resume as written, the files Agy may use, other resumes, and the recruiter's notes. Replaces the
-// separate Candidate and Career context pages of the regular app. Only rendered when FEATURES.candidates is on.
+// Recruiter Edition (plan Q1): the open candidate's own sections of About you, their base resume as written and their
+// settings. Only rendered when FEATURES.candidates is on.
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "./app-shared";
 import type { RecruiterDefaults } from "../shared/candidates";
 import { instructionLines, type CandidateProfile } from "../shared/schemas";
 import { instructionProblem } from "./RecruiterSettings";
-import { SubTabPanel, SubTabs } from "./SubTabs";
-import { AppPage } from "./Templates";
-import { useUnsavedEdits, whenSaved } from "./unsaved";
+import { useUnsavedEdits } from "./unsaved";
 import { Loading, Problem } from "./States";
-
-export type ProfileTab = "overview" | "resume" | "files" | "resumes" | "notes" | "settings";
-
-export function ProfilePage({ name, initial, overview, resume, files, resumes, notes, settings }: {
-  name: string;
-  initial: ProfileTab;
-  overview: ReactNode;
-  resume: ReactNode;
-  files: ReactNode;
-  resumes: ReactNode;
-  notes: ReactNode;
-  settings: ReactNode;
-}) {
-  const [tab, setTab] = useState<ProfileTab>(initial);
-  return <AppPage className="candidate-profile" title={name} tip="Their resume, files, and your notes: what Agy may use when tailoring for them. Files are only read, never changed.">
-    <SubTabs<ProfileTab>
-      idPrefix="profile"
-      label="Candidate profile sections"
-      value={tab}
-      onChange={(next) => whenSaved(() => setTab(next))}
-      tabs={[{ id: "overview", label: "Overview" }, { id: "resume", label: "Resume" }, { id: "files", label: "Files" }, { id: "resumes", label: "Other resumes" }, { id: "notes", label: "Notes" }, { id: "settings", label: "Settings" }]}
-    />
-    <SubTabPanel idPrefix="profile" value={tab}>
-      {tab === "overview" && overview}
-      {tab === "resume" && resume}
-      {tab === "files" && files}
-      {tab === "resumes" && resumes}
-      {tab === "notes" && notes}
-      {tab === "settings" && settings}
-    </SubTabPanel>
-  </AppPage>;
-}
 
 /** The base resume as written, with what JobSensei read from it and a way to replace it. */
 export function BaseResumeTab({ path, read, viewer, onReplace }: { path: string | null; read: string[]; viewer: ReactNode; onReplace: () => void }) {

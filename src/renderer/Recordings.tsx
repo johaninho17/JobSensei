@@ -31,6 +31,18 @@ const jobName = (job: JobFolderSummary) => [jobCompany(job), job.title].filter(B
 const sentence = (text: string) => text && text[0]!.toUpperCase() + text.slice(1);
 
 /** Which interview it was: the linked job, else the file's own title, else its name in words. */
+/** When it took place, or when it was added while nothing says more. */
+const recordingDate = (recording: Recording): Date => recording.date ? parseDay(recording.date) : new Date(recording.addedAt);
+/** Rows under the month they belong to, in the order given. */
+export function byMonth<T>(rows: T[], when: (row: T) => Date): Array<{ id: string; title: string; rows: T[] }> {
+  const months: Array<{ id: string; title: string; rows: T[] }> = [];
+  for (const row of rows) {
+    const title = when(row).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+    const month = months.find((candidate) => candidate.id === title);
+    if (month) month.rows.push(row); else months.push({ id: title, title, rows: [row] });
+  }
+  return months;
+}
 export function recordingTitle(recording: Recording, job: JobFolderSummary | null): string {
   return job ? jobName(job) : recording.title || recordingLabel(recording.path, null).replace(" · ", ", ");
 }
@@ -87,10 +99,10 @@ export function RecordingsList({ jobs, onOpenFile }: { jobs: JobFolderSummary[];
   if (problem) return <Problem>{problem}</Problem>;
   if (!recordings) return <Loading>Reading your recordings…</Loading>;
   const copies = recordings.filter((recording) => recording.state === "duplicate");
-  const rows = recordings.filter((recording) => recording.state !== "duplicate").sort(newestFirst).map((recording) => recordingRow(recording, { jobs, reviews, onOpenFile, onChanged: load }));
-  if (!rows.length) return <EmptyLine>No recordings yet.</EmptyLine>;
+  const own = recordings.filter((recording) => recording.state !== "duplicate").sort(newestFirst);
+  if (!own.length) return <EmptyLine>No recordings yet.</EmptyLine>;
   return <>
-    <GroupedList label="Recordings" storeKey="recordings" openId={openId} onOpenRow={setOpenId} groups={[{ id: "recordings", title: "Recordings", first: 30, rows }]} />
+    <GroupedList label="Recordings" storeKey="recordings" openId={openId} onOpenRow={setOpenId} groups={byMonth(own, recordingDate).map((month) => ({ ...month, rows: month.rows.map((recording) => recordingRow(recording, { jobs, reviews, onOpenFile, onChanged: load })) }))} />
     {copies.length > 0 && <ul className="recording-copies muted">{copies.map((recording) => <li key={recording.path}>{recording.path.split("/").pop()} is an exact copy of {recording.duplicateOf?.split("/").pop()}.</li>)}</ul>}
   </>;
 }
