@@ -23,9 +23,23 @@ describe("reading career files while signed out", () => {
     const signedIn = sensei("done");
     expect(await readCareerFiles(signedIn.api)).toBe("started");
     expect(signedIn.run).toHaveBeenCalledOnce();
-    const line = renderToStaticMarkup(createElement(SignInFirst, { onSignIn: () => undefined }));
+    const line = renderToStaticMarkup(createElement(SignInFirst, { state: "signed-out", onSignIn: () => undefined }));
     expect(line).toContain("Sign in to Agy first.");
     expect(line).toContain("<button");
+  });
+});
+
+describe("reading career files without Agy (#749)", () => {
+  it("says to get it, not to sign in", async () => {
+    const run = vi.fn();
+    const readiness = (agyInstalled: boolean) => ({ agyInstalled, items: [{ id: "agy", state: "missing" }] }) as never;
+    const api = (agyInstalled: boolean) => ({ setup: { readiness: async () => readiness(agyInstalled) }, analysis: { run } });
+    expect(await readCareerFiles(api(false))).toBe("not-installed");
+    expect(await readCareerFiles(api(true))).toBe("signed-out");
+    expect(run).not.toHaveBeenCalled();
+    const line = renderToStaticMarkup(createElement(SignInFirst, { state: "not-installed", onSignIn: () => undefined }));
+    expect(line).not.toContain("Sign in");
+    expect(line).toContain("Get Agy from Google</button>");
   });
 });
 
