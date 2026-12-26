@@ -12,7 +12,7 @@ import { candidatePath, readRoster } from "./candidates";
 import { STAGED_JDS_DIR, saveCopiedPosting, setStagedCompany, stageLinkJobDescription, stagePastedJobDescription } from "./jd-fetch";
 import { readJobQueue, saveJobQueue } from "./job-queue";
 import { postingRecordFor } from "./posting-record";
-import { addProposal, readDeclined, readProposals } from "./proposals";
+import { addProposal, readDeclined, readProposals, waitingProposal } from "./proposals";
 import { loadCanonicalResumeBaseline } from "./canonical-resume";
 import { jobReadBack } from "./resume-heading";
 import { appFetch } from "./app-fetch";
@@ -97,7 +97,10 @@ export async function suggestCandidates(root: string, id: string): Promise<Candi
     const folder = await candidatePath(root, candidate.id);
     const [targets, existing, settings] = await Promise.all([candidateTargets(folder), existingPostings(folder), readFile(join(folder, ".sensei", "app", "settings.json"), "utf8").then((raw) => JSON.parse(raw) as { baseResumePath?: string | null }, () => null)]);
     const newest = await newestJob(folder, settings?.baseResumePath ?? null);
-    const match = matchCandidate(posting, targets, existing, newest.currentEmployer, newest.title);
+    // The very posting already waiting for their answer can't be given to them again (#751).
+    const waiting = Boolean(await waitingProposal(folder, join(libraryPath(root), ...STAGED_JDS_DIR.split("/")), id, meta.url));
+    const same: ExistingPosting[] = waiting ? [{ jobId: null, url: null, company: null, title: null, waiting, same: true }] : [];
+    const match = { ...matchCandidate(posting, targets, [...same, ...existing], newest.currentEmployer, newest.title), waiting };
     // A candidate without a base resume can't be tailored for yet; say so instead of queuing a run that would fail.
     if (!settings?.baseResumePath) {
       const blocker = "No base resume yet (open them, then Base resume)";
@@ -129,6 +132,9 @@ export async function sendPosting(root: string, id: string, candidateIds: string
     const folder = await candidatePath(root, candidateId);
     // A candidate who approves jobs first gets a proposal, not a queue item (recruiter plan R8 P5).
     if ((await candidateTargets(folder)).approval) {
+      // Already waiting: they stay the one proposal, and this copy of the posting points at it (#751).
+      const earlier = await waitingProposal(folder, join(library, ...STAGED_JDS_DIR.split("/")), id, meta.url);
+      if (earlier) { proposed.push(candidateId); proposalIds.set(candidateId, earlier.id); continue; }
       suggestions ??= await suggestCandidates(root, id);
       const reasons = suggestions.find((row) => row.id === candidateId)?.reasons.filter((reason) => reason.good).map((reason) => reason.text) ?? [];
       const { id: proposalId } = await addProposal(folder, join(library, ...STAGED_JDS_DIR.split("/")), id, { company: meta.company, title: meta.title, url: meta.url, reasons }, now);

@@ -1652,7 +1652,8 @@ export interface SenseiApi {
     run(mode?: "search" | "watched"): Promise<void>;
     suggestWatched(): Promise<WatchedSuggestion[]>;
     /** Agy's light rating for up to 10 matches, in the background; the result message arrives through onRated. */
-    rate(ids: string[]): Promise<void>;
+    /** `waits`: no quota now, so they are rated when there is some again. */
+    rate(ids: string[]): Promise<{ waits: boolean }>;
     scheduleInfo(): Promise<ScheduleInfo>;
     clearPending(ids: string[]): Promise<JobSearchState>;
     onRated(callback: (message: string) => void): () => void;

@@ -53,7 +53,7 @@ describe("a chosen default model per task (#110)", () => {
     const expected: Record<string, string[]> = {
       "electron/content-ipc.ts": ["reviews"], "electron/mock-interview-ipc.ts": ["reviews"], "electron/data-analysis-ipc.ts": ["analysis"],
       "electron/profile-questions-ipc.ts": ["filing"], "electron/question-ipc.ts": ["answers"],
-      "electron/search-ipc.ts": ["search", "ratings", "ratings"], "electron/scheduled-search.ts": ["search", "ratings", "filing"],
+      "electron/search-ipc.ts": ["search", "ratings", "ratings", "ratings"], "electron/scheduled-search.ts": ["search", "ratings", "filing"],
     };
     for (const [file, tasks] of Object.entries(expected)) {
       const found = [...readFileSync(file, "utf8").matchAll(/headlessAgy\(\{ task: "(\w+)"/g)].map((match) => match[1]);

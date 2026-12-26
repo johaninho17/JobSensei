@@ -86,6 +86,18 @@ export async function pickModel(task: AgyTask, context: { workspace: string; agy
   return pick.noQuota ? { ...pick, quota: { backAt: quotaBackAt(limits, pick.noQuota.pools, context.now) } } : pick;
 }
 
+/** Whether a background task has no model with quota now: the same reading the queue waits on (#735, #750). */
+export const quotaSpent = async (task: AgyTask, context: Parameters<typeof pickModel>[1]): Promise<boolean> => Boolean((await pickModel(task, context)).quota);
+
+/** Runs background work once there is quota, and again when the quota ends in the middle of it. It waits quietly (#750). */
+export async function whenQuota<T>(spent: () => Promise<boolean>, run: () => Promise<T>, options: { waitMs?: number; waiting?: (on: boolean) => void } = {}): Promise<T> {
+  for (;;) {
+    while (await spent()) { options.waiting?.(true); await new Promise((resolve) => setTimeout(resolve, options.waitMs ?? 60_000)); }
+    options.waiting?.(false);
+    try { return await run(); } catch (error) { if (!await spent()) throw error; }
+  }
+}
+
 export type UsageRow = {
   at: string; task: AgyTask; model: string | null; source: ModelPick["source"]; status: "ok" | "failed" | "quota" | "stopped";
   seconds: number | null; inputTokens: number | null; outputTokens: number | null; thinkingTokens: number | null; totalTokens: number | null;

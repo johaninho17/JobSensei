@@ -1,7 +1,7 @@
 import { EARLIER_POSTING_FILE, jobIdFor } from "./job-identity";
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
-import { MIN_PASTED_POSTING_CHARS } from "../src/shared/paste-limits";
+import { MIN_PASTED_POSTING_CHARS, TOO_SHORT_PASTE } from "../src/shared/paste-limits";
 import { normalCompany, normalTitle } from "../src/shared/posting-fields";
 import { postingTemplate } from "./posting-template";
 import { formatPay, leverPay } from "../src/shared/pay";
@@ -742,7 +742,7 @@ export async function stagePastedJobDescription(workspacePath: string, input: un
   if (typeof input !== "string") throw new Error("The pasted job description must be text.");
   input = pastedHtmlText(html, input) ?? input;
   const text = (input as string).replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").trim();
-  if (text.length < MIN_PASTED_POSTING_CHARS) throw new Error("That paste is too short to be a job description.");
+  if (text.length < MIN_PASTED_POSTING_CHARS) throw new Error(TOO_SHORT_PASTE);
   if (text.length > MAX_PASTED_CHARS) throw new Error("That paste is too long for a job description.");
   const metadata = parseJobDescriptionMetadata(text);
   // The title as the panel shows it and the job keeps it: no company or page mark glued on (#527).

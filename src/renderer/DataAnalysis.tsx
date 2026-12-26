@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { readableQuote, type AnalysisView, type FixRow, type StoredFinding } from "../shared/data-analysis";
 import { Field } from "./Field";
-import { readCareerFiles, SignInFirst } from "./read-career-files";
+import { readCareerFiles, SignInFirst, type Waits } from "./read-career-files";
 import { Problem } from "./States";
 
 const KIND_LABEL: Record<StoredFinding["kind"], string> = { thin: "Thin", stale: "Out of date", conflict: "Conflict", duplicate: "Duplicate", import: "New file" };
@@ -20,18 +20,18 @@ function useAnalysis() {
 export function DataAnalysis({ onToast, onSignIn }: { onToast: (message: string) => void; onSignIn: () => void }) {
   const [view, load] = useAnalysis();
   const [problem, setProblem] = useState("");
-  const [signedOut, setSignedOut] = useState(false);
+  const [waits, setWaits] = useState<Waits | null>(null);
   if (!view) return null;
   const open = view.findings.filter((finding) => finding.status === "open");
   async function run() {
     setProblem("");
-    try { setSignedOut(await readCareerFiles(window.sensei) === "signed-out"); } catch (reason) { setProblem(errorText(reason)); }
+    try { const read = await readCareerFiles(window.sensei); setWaits(read === "started" ? null : read); } catch (reason) { setProblem(errorText(reason)); }
   }
   return <section className="about-group" aria-labelledby="data-analysis-title">
     <h3 id="data-analysis-title">To put right in your files</h3>
     <div>
       {view.error && !view.running && <Problem>The last check failed: {view.error}</Problem>}
-      {signedOut && <SignInFirst onSignIn={onSignIn} />}
+      {waits && <SignInFirst state={waits} onSignIn={onSignIn} />}
       {problem && <Problem>{problem}</Problem>}
       {open.length > 0 && <ul className="pq-list">{open.map((finding) => <FindingCard key={finding.key} finding={finding} onDone={(message) => { onToast(message); load(); }} />)}</ul>}
       <p className="da-check muted">{view.running ? "Agy is checking your files…" : open.length ? "" : view.ranAt ? `Nothing found on ${new Date(view.ranAt).toLocaleDateString([], { month: "short", day: "numeric" })}.` : "Not checked yet."} {!view.running && <button className="btn-quiet btn-small" onClick={() => void run()}>{view.ranAt ? "Check again" : "Check my files"}</button>}</p>

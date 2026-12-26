@@ -1,6 +1,7 @@
 // What the Jobs page says and in which order (U229): the group of a job, the one fact on its row, the sentence at the
 // top, and what comes after the row a person is on. Pure, so tests/jobs-list.test.ts checks it without a window.
 // JobsHome.tsx draws it; the statuses themselves are src/shared/tracker.ts.
+import { theirWords } from "../shared/whose";
 import { localDay, parseDay } from "../shared/dates";
 import { surelyNamed } from "../shared/tool-names";
 import type { InboxItem } from "../shared/job-search";
@@ -219,9 +220,9 @@ export function entrySentence(entry: Entry, lines: OpenLines, now = new Date()):
   const name = entryCompany(entry);
   if (entry.kind === "match") return decide(name, matchAsk(entry.item));
   const need = needOf(entry.job, lines, now);
-  if (need === "check") return `Check ${plural(lines[entry.id]!, "line")} before you apply to ${name}.`;
-  if (need === "pdfs") return `Finish your application to ${name}.`;
-  if (need === "send") return `Send your application to ${name}.`;
+  if (need === "check") return theirWords(`Check ${plural(lines[entry.id]!, "line")} before you apply to ${name}.`);
+  if (need === "pdfs") return theirWords(`Finish your application to ${name}.`);
+  if (need === "send") return theirWords(`Send your application to ${name}.`);
   if (need === "posting") return `Add the posting for ${name}.`;
   return decide(name, toolsOrYears(entry.job));
 }
@@ -247,7 +248,7 @@ export function headStep(groups: ListedGroup[], lines: OpenLines, rounds: Record
   const past = interviews.find(({ action, step }) => action === "debrief" && !step.over);
   if (past) return open(past.entry, `Write down how the ${entryCompany(past.entry)} interview went.`);
   const prepare = interviews.find(({ action }) => action === "prepare");
-  if (prepare) return open(prepare.entry, `Prepare for your interview with ${entryCompany(prepare.entry)}.`);
+  if (prepare) return open(prepare.entry, theirWords(`Prepare for your interview with ${entryCompany(prepare.entry)}.`));
   const fresh = entries("new").find((entry) => stillWaits(entry, lines, now));
   return fresh ? { id: fresh.id, sentence: entrySentence(fresh, lines, now), act: "show", label: "Show it" } : null;
 }

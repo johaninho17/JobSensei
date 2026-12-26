@@ -9,6 +9,7 @@ import { GENERAL_JOB_ID, MOCK_API_VERSION, MOCK_MODEL, buildSystemInstruction, m
 import { buildMockBrief, deleteMock, listMocks, mockPrep, mockRounds, saveMock } from "./mock-interview";
 import { decideEvidence, undoMock, MOCK_REVIEW_JSON_SCHEMA, readReview, reviewMock, unreviewedMocks } from "./mock-review";
 import { buildGeneralMockBrief, generalMockRoles, generalMockRounds } from "./general-mock";
+import { quotaSpent, whenQuota } from "./agy-usage";
 import { headlessAgy } from "./headless-agy";
 import { resolveAgyExecutable } from "./terminal";
 
@@ -53,19 +54,23 @@ type StartInput = { jobId?: unknown; roundId?: unknown; instructions?: unknown; 
 export function registerMockInterviewIpc(ctx: FeatureContext): void {
   const changed = () => ctx.mainWindow()?.webContents.send("mock:changed");
   const reviewing = new Set<string>();
+  // Held for quota: shown as not reviewed yet, with nothing new said (#750).
+  const resting = new Set<string>();
   const failed = new Map<string, string>();
   // Agy reviews a saved mock in the background (U44: leaving the page doesn't stop it).
   const review = (file: string) => {
     if (reviewing.has(file)) return;
     const agyPath = resolveAgyExecutable();
-    if (!agyPath) { failed.set(file, "Agy isn't available, so the mock wasn't reviewed."); changed(); return; }
+    if (!agyPath) { failed.set(file, "Agy isn't on this computer yet, so the mock wasn't reviewed. Open the Agy panel to get it."); changed(); return; }
     reviewing.add(file);
     failed.delete(file);
     changed();
     void (async () => {
       try {
         const workspace = ctx.requireWorkspace();
-        await reviewMock(workspace, file, headlessAgy({ task: "reviews", agyPath, agyHome: await ctx.agyHomeFor(workspace), cwd: workspace, timeoutSeconds: 300, jsonSchema: MOCK_REVIEW_JSON_SCHEMA }));
+        const agyHome = await ctx.agyHomeFor(workspace);
+        const runner = headlessAgy({ task: "reviews", agyPath, agyHome, cwd: workspace, timeoutSeconds: 300, jsonSchema: MOCK_REVIEW_JSON_SCHEMA });
+        await whenQuota(() => quotaSpent("reviews", { workspace, agyPath, agyHome }), () => reviewMock(workspace, file, runner), { waiting: (on) => { if (on === resting.has(file)) return; if (on) resting.add(file); else resting.delete(file); changed(); } });
       } catch (error) {
         console.error("Mock review failed:", error);
         // Say why (#284): a timeout, Agy's own error, or a reply the review couldn't read.
@@ -117,7 +122,7 @@ export function registerMockInterviewIpc(ctx: FeatureContext): void {
     const waiting = new Set(await unreviewedMocks(workspace));
     const out: Record<string, { review: Awaited<ReturnType<typeof readReview>>; state: "done" | "reviewing" | "failed" | "waiting"; message: string | null }> = {};
     for (const { file } of await listMocks(workspace)) {
-      out[file] = { review: waiting.has(file) ? null : await readReview(workspace, file), state: reviewing.has(file) ? "reviewing" : failed.has(file) ? "failed" : waiting.has(file) ? "waiting" : "done", message: failed.get(file) ?? null };
+      out[file] = { review: waiting.has(file) ? null : await readReview(workspace, file), state: reviewing.has(file) && !resting.has(file) ? "reviewing" : failed.has(file) ? "failed" : waiting.has(file) || resting.has(file) ? "waiting" : "done", message: failed.get(file) ?? null };
     }
     return out;
   });

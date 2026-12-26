@@ -2,7 +2,7 @@
 // jobs first, "Who is this for?" proposes the posting instead of queuing it: its saved copy goes to
 // `.sensei/proposals/` (outside the queue's saved postings, which the queue tidies) and a line to
 // `.sensei/proposals.json`. Approving moves it into the queue; declining removes it.
-import { copyFile, mkdir, readdir, rm } from "node:fs/promises";
+import { copyFile, mkdir, readdir, rm, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { newQueueItem } from "../src/shared/job-queue";
@@ -21,6 +21,19 @@ const listSchema = z.array(proposalSchema).max(200);
 export async function readProposals(folder: string): Promise<Proposal[]> {
   const parsed = listSchema.safeParse(await readJson<unknown>(join(folder, ...LIST)));
   return parsed.success ? parsed.data : [];
+}
+
+/**
+ * The proposal still waiting for this very posting: the same link, or the same words (#751). A title and company alone
+ * are not the posting (U175), and a pasted one may have neither.
+ */
+export async function waitingProposal(folder: string, stagedDir: string, sourceId: string, url: string | null): Promise<Proposal | null> {
+  const words = async (dir: string, id: string) => (await readFile(join(dir, `${id}.md`), "utf8").catch(() => "")).replace(/^[\s\S]*?\*\*Source:\*\*[^\n]*\n/, "").trim();
+  const posting = await words(stagedDir, sourceId);
+  for (const entry of await readProposals(folder)) {
+    if ((url && entry.url === url) || (posting && await words(join(folder, ...DIR), entry.id) === posting)) return entry;
+  }
+  return null;
 }
 
 /** Saves a proposal: the posting's staged files are copied from `stagedDir` under the proposal's ID. */

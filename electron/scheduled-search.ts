@@ -9,6 +9,7 @@ import { FILING_SCHEMA, fileAnswers, readAnswerInbox } from "./answer-filing";
 import { readCandidateProfile } from "./candidate-profile";
 import { listJobsAndDeleted } from "./application-history";
 import { RATING_SCHEMA, SEARCH_SCHEMA, SEARCH_TIMEOUT_SECONDS, jobsForSearch, readSearchSettings, readSearchState, releaseSearchLock, runSearch, saveSearchState, searchLearning, takeSearchLock } from "./job-search";
+import { quotaSpent } from "./agy-usage";
 import { headlessAgy } from "./headless-agy";
 import { resolveAgyExecutable } from "./terminal";
 
@@ -57,6 +58,7 @@ export async function runScheduledSearch(deps: {
       learned: searchLearning(allJobs),
       runner: agyPath && agyHome ? headlessAgy({ task: "search", agyPath, agyHome, cwd: workspace, timeoutSeconds: SEARCH_TIMEOUT_SECONDS, jsonSchema: SEARCH_SCHEMA }) : null,
       rater: agyPath && agyHome ? headlessAgy({ task: "ratings", agyPath, agyHome, cwd: workspace, timeoutSeconds: 240, jsonSchema: RATING_SCHEMA }) : null,
+      quotaSpent: agyPath && agyHome ? () => quotaSpent("ratings", { workspace, agyPath, agyHome }) : undefined,
       onUpdate: deps.onUpdate,
     });
     // Strong matches are marked for drafts; the app queues them (within the daily cap).

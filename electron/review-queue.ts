@@ -18,6 +18,8 @@ export function createReviewQueue(options: {
   review: (path: string) => Promise<void>;
   /** True while a draft runs; the queue waits and looks again after `waitMs`. */
   draftRunning: () => Promise<boolean>;
+  /** True while Agy has no quota for a review; the queue waits the same way (#750). */
+  quotaSpent?: () => Promise<boolean>;
   /** The message a failed review shows, from its error. */
   failure: (error: unknown) => string;
   changed?: () => void;
@@ -33,11 +35,13 @@ export function createReviewQueue(options: {
     reviewing = path;
     let waitForDraft = false;
     try {
-      if (await options.draftRunning()) { queue.unshift(path); waitForDraft = true; return; }
+      if (await options.draftRunning() || await options.quotaSpent?.()) { queue.unshift(path); waitForDraft = true; return; }
       changed();
       await options.review(path);
     } catch (error) {
-      failed.set(path, options.failure(error));
+      // The quota ended during the review: it waits for more rather than failing.
+      if (await options.quotaSpent?.().catch(() => false)) { queue.unshift(path); waitForDraft = true; }
+      else failed.set(path, options.failure(error));
     } finally {
       reviewing = null;
       changed();
@@ -62,6 +66,7 @@ export function createRecordingReader(options: {
   /** Agy for one review; throws when Agy isn't available. */
   runner: (workspace: string) => Promise<AgyRunner>;
   draftRunning: (workspace: string) => Promise<boolean>;
+  quotaSpent?: (workspace: string) => Promise<boolean>;
   failure: (error: unknown) => string;
   changed?: () => void;
   waitMs?: number;
@@ -71,6 +76,7 @@ export function createRecordingReader(options: {
     waitMs: options.waitMs,
     failure: options.failure,
     draftRunning: async () => { const workspace = options.workspace(); return workspace ? options.draftRunning(workspace) : true; },
+    quotaSpent: async () => { const workspace = options.workspace(); return Boolean(workspace && await options.quotaSpent?.(workspace)); },
     review: async (path) => {
       const workspace = options.workspace();
       if (!workspace) throw new Error("No workspace is open.");
