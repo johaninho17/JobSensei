@@ -116,13 +116,23 @@ export async function jobLinesFor(workspacePath: string, jobId: string, /** Requ
   const requestLines: Array<Record<NoteDocument, string[]>> = asked.map(() => ({ resume: [], letter: [] }));
 
   const draw = (document: NoteDocument, read: ReadDocument, name: string): JobDocument => {
+    const shownKeys = new Set(read.places.map((place) => lineKey(plainLine(place.raw))));
+    const taken = new Set<string>();
+    /** The base line a rewritten line stood for, when nothing else in the document shows it. */
+    const earlierOf = (text: string): string | null => {
+      const before = earlierLine(state, document, text);
+      if (before === null || shownKeys.has(lineKey(before)) || !read.base.some((line) => lineKey(plainLine(line)) === lineKey(before))) return null;
+      taken.add(lineKey(before));
+      return before;
+    };
     const notes = documentNotes(report.issues, report.framingLines, document);
     const placed = new Set<(typeof notes)[number]>();
     const lines = new Map(read.places.map((place): [number, { place: Place; line: JobLine }] => {
       const text = plainLine(place.raw);
       const id = `${document}-${place.at}`;
       const cited = citedBy(document, place.raw);
-      const kind = place.change?.state === "reworded" ? "changed" as const : place.change?.state === "added" ? "new" as const : "same" as const;
+      const earlier = place.change?.state === "added" ? earlierOf(text) : null;
+      const kind = place.change?.state === "reworded" || earlier ? "changed" as const : place.change?.state === "added" ? "new" as const : "same" as const;
       const own = notes.filter((note) => note.sentence && lineText(text).includes(lineText(plainLine(note.sentence))));
       own.forEach((note) => placed.add(note));
       const ask = state.agy.find((candidate) => candidate.state === "changed" && candidate.document === document && lineKey(candidate.line) === lineKey(text));
@@ -138,7 +148,7 @@ export async function jobLinesFor(workspacePath: string, jobId: string, /** Requ
       });
       return [place.at, { place, line: {
         id, text, kind, bold: boldStart(place.raw),
-        before: place.change?.state === "reworded" ? place.change.before : null,
+        before: place.change?.state === "reworded" ? place.change.before : earlier,
         beforeAgy: ask?.before ? plainLine(ask.before.replace(BULLET, "")) : null,
         check,
         asks: [],
@@ -158,7 +168,7 @@ export async function jobLinesFor(workspacePath: string, jobId: string, /** Requ
     }
     flush();
     return {
-      path: `jobs/${jobId}/${name}`, blocks, leftOut: read.leftOut, compared: read.compared,
+      path: `jobs/${jobId}/${name}`, blocks, leftOut: read.leftOut.filter((line) => !taken.has(lineKey(plainLine(line)))), compared: read.compared,
       notes: noteworthy(report.issues, document, loaded),
     };
   };
@@ -249,16 +259,42 @@ async function writeLineLocked(workspacePath: string, jobId: string, loaded: Loa
   await noteOwnSaveLocked(workspacePath, jobId, document, before, after);
 }
 
-export type LineChoiceInput = { document: NoteDocument; id: string | null; line: string; choice: LineChoice | "putIn"; text?: string };
+export type LineChoiceInput = { document: NoteDocument; id: string | null; line: string; choice: LineChoice | "putIn" | "oldWords"; text?: string };
 
-/** Lines taken out since the app started, the last one first, so Undo can put them back where they stood. */
-type TakenOut = { path: string; line: string; rows: string[]; at: number; bullet: boolean; above: string | undefined; below: string | undefined; ask: DocumentState["agy"][number] | undefined };
+const earlierLine = (state: DocumentState, document: NoteDocument, text: string): string | null => state.earlier.find((entry) => entry.document === document && entry.line === lineKey(text))?.before ?? null;
+
+/** Lines taken out or reworded since the app started, the last one first, so Undo can put the old rows back. `now` is what stands there instead. */
+type TakenOut = { path: string; line: string; rows: string[]; now: string[]; at: number; bullet: boolean; above: string | undefined; below: string | undefined; ask: DocumentState["agy"][number] | undefined };
 const takenOut: TakenOut[] = [];
+
+/** Puts the old words back where the new ones stand, if they still stand as they were written; the rest of the file stays. */
+async function oldWordsLocked(workspacePath: string, jobId: string, loaded: LoadedApplication, input: LineChoiceInput): Promise<void> {
+  const path = documentPath(loaded, input.document);
+  const index = takenOut.findIndex((candidate) => candidate.path === path && candidate.now.length > 0 && candidate.line === lineKey(input.line));
+  const entry = takenOut[index];
+  const before = await readFile(path, "utf8");
+  const file = before.split("\n");
+  const found = entry ? file.flatMap((_, start) => entry.now.every((row, offset) => file[start + offset] === row) ? [start] : []) : [];
+  const at = found.sort((a, b) => Math.abs(a - entry!.at) - Math.abs(b - entry!.at))[0];
+  if (!entry || at === undefined) throw new Error("That line has changed since, so it stays as it is.");
+  file.splice(at, entry.now.length, ...entry.rows);
+  await restoreLocked(workspacePath, jobId, input.document, path, before, file, index);
+}
+
+/** Writes the file with the old rows back, and brings back the request to Agy the choice had settled. */
+async function restoreLocked(workspacePath: string, jobId: string, document: NoteDocument, path: string, before: string, file: string[], index: number): Promise<void> {
+  const { ask } = takenOut[index]!;
+  const after = file.join("\n");
+  await writeTextAtomic(path, after);
+  await noteOwnSaveLocked(workspacePath, jobId, document, before, after);
+  if (ask) await changeStateLocked(workspacePath, jobId, (state) => { state.agy.push(ask); });
+  takenOut.splice(index, 1);
+}
 
 /** Puts a line that was taken out back between the lines it stood between; the rest of the file stays as it is now. */
 async function putBackLocked(workspacePath: string, jobId: string, loaded: LoadedApplication, input: LineChoiceInput): Promise<void> {
   const path = documentPath(loaded, input.document);
-  const index = takenOut.findIndex((candidate) => candidate.path === path && candidate.line === lineKey(input.line));
+  const index = takenOut.findIndex((candidate) => candidate.path === path && !candidate.now.length && candidate.line === lineKey(input.line));
   const entry = takenOut[index];
   if (!entry) throw new Error("That line can't be put back any more.");
   const before = await readFile(path, "utf8");
@@ -270,11 +306,7 @@ async function putBackLocked(workspacePath: string, jobId: string, loaded: Loade
   const at = below ?? (above === undefined ? undefined : above + (entry.bullet || file[above + 1]?.trim() !== "" ? 1 : 2));
   if (at === undefined) throw new Error("The lines around it changed, so the app can't tell where it stood.");
   file.splice(at, 0, ...entry.rows);
-  const after = file.join("\n");
-  await writeTextAtomic(path, after);
-  await noteOwnSaveLocked(workspacePath, jobId, input.document, before, after);
-  if (entry.ask) await changeStateLocked(workspacePath, jobId, (state) => { state.agy.push(entry.ask!); });
-  takenOut.splice(index, 1);
+  await restoreLocked(workspacePath, jobId, input.document, path, before, file, index);
 }
 
 /** Saves what the person decided about one line. */
@@ -284,6 +316,7 @@ export async function chooseLine(workspacePath: string, jobId: string, input: Li
     const read = (await readDocuments(workspacePath, loaded))[input.document];
     if (!read) throw new Error("The document could not be found.");
     if (input.choice === "putIn") { await putBackLocked(workspacePath, jobId, loaded, input); return; }
+    if (input.choice === "oldWords") { await oldWordsLocked(workspacePath, jobId, loaded, input); return; }
     const place = findPlace(read, input.line, input.id);
     const ask = loaded.documentState.agy.find((candidate) => candidate.state === "changed" && candidate.document === input.document && lineKey(candidate.line) === lineKey(input.line));
     const settle = (written: string | null = null) => changeStateLocked(workspacePath, jobId, (state) => {
@@ -304,26 +337,37 @@ export async function chooseLine(workspacePath: string, jobId: string, input: Li
       await settle();
       return;
     }
-    const raw = nextLine(input, place, read, ask?.before ?? null);
+    const raw = nextLine(input, place, read, ask?.before ?? null, earlierLine(loaded.documentState, input.document, plainLine(place.raw)));
     await writeLineLocked(workspacePath, jobId, loaded, input.document, read, place, raw);
     await settle(raw);
+    const path = documentPath(loaded, input.document);
+    if (input.choice === "reword" && raw !== null) {
+      const text = plainLine(place.raw);
+      const stoodFor = place.change?.state === "reworded" ? place.change.before : read.base.find((line) => lineKey(plainLine(line)) === lineKey(text)) ?? earlierLine(loaded.documentState, input.document, text);
+      const key = lineKey(plainLine(raw));
+      if (stoodFor) await changeStateLocked(workspacePath, jobId, (state) => {
+        state.earlier = [...state.earlier.filter((entry) => entry.document !== input.document || entry.line !== key), { document: input.document, line: key, before: plainLine(stoodFor) }];
+      });
+      const now = (await readFile(path, "utf8")).split("\n").slice(place.at, place.at + 1);
+      takenOut.unshift({ path, line: key, rows: read.file.slice(place.at, place.at + place.span), now, at: place.at, bullet: place.bullet, above: undefined, below: undefined, ask });
+    }
     if (raw === null) {
       const extra = !place.bullet && !read.file[place.at + place.span]?.trim() ? 1 : 0;
       const end = place.at + place.span + extra;
       const near = (rows: string[]) => rows.find((row) => row.trim());
-      takenOut.unshift({ path: documentPath(loaded, input.document), line: lineKey(input.line), rows: read.file.slice(place.at, end), at: place.at, bullet: place.bullet, above: near(read.file.slice(0, place.at).reverse()), below: read.file[end]?.trim() ? read.file[end] : undefined, ask });
+      takenOut.unshift({ path, line: lineKey(input.line), rows: read.file.slice(place.at, end), now: [], at: place.at, bullet: place.bullet, above: near(read.file.slice(0, place.at).reverse()), below: read.file[end]?.trim() ? read.file[end] : undefined, ask });
     }
   });
 }
 
-function nextLine({ choice, text }: LineChoiceInput, place: Place, read: ReadDocument, beforeAgy: string | null): string | null {
+function nextLine({ choice, text }: LineChoiceInput, place: Place, read: ReadDocument, beforeAgy: string | null, earlier: string | null): string | null {
   if (choice === "takeOut") return null;
   if (choice === "undoAgy") {
     if (beforeAgy === null) throw new Error("The line from before Agy isn't there any more.");
     return beforeAgy;
   }
   if (choice === "back") {
-    const before = place.change?.state === "reworded" ? place.change.before : null;
+    const before = place.change?.state === "reworded" ? place.change.before : place.change?.state === "added" ? earlier : null;
     const base = before === null ? undefined : read.base.find((line) => lineKey(plainLine(line)) === lineKey(before)) ?? read.base.find((line) => lineText(plainLine(line)) === lineText(before));
     if (!base) throw new Error(theirWords("Your base document has no earlier line for this one."));
     return base.trim().replace(BULLET, "");

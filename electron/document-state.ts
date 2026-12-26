@@ -35,6 +35,8 @@ const documentStateSchema = z.object({
   keptParts: z.array(z.string()).default([]),
   opened: z.object({ runId: z.string().nullable(), lines: z.array(z.string()) }).default({ runId: null, lines: [] }),
   agy: z.array(agyAskSchema).default([]),
+  /** Lines the person reworded, with the base document's line each one stood for: a big rewrite can't be matched by its words. */
+  earlier: z.array(z.object({ document: z.enum(["resume", "letter"]), line: z.string(), before: z.string() })).default([]),
 });
 export type DocumentState = z.infer<typeof documentStateSchema>;
 

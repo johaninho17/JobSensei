@@ -137,6 +137,31 @@ describe("choices on a line", () => {
     expect(skills.kind).toBe("changed");
   });
 
+  it("gives back the exact text a rewording replaced, unless that line has changed since", async () => {
+    const before = await resume();
+    const old = await line("Architected and scaled");
+    await choose("Architected and scaled", "reword", "Ran the night desk for a small clinic.");
+    await outside("Mentored a distributed squad", "Mentored a distributed team");
+    await chooseLine(root, JOB, { document: "resume", id: null, line: "Ran the night desk for a small clinic.", choice: "oldWords" });
+    expect(await resume()).toBe(before.replace("Mentored a distributed squad", "Mentored a distributed team"));
+    expect((await line("Architected and scaled")).text).toBe(old.text);
+    await choose("Architected and scaled", "reword", "Ran the day desk.");
+    await outside("Ran the day desk.", "Ran the day desk on weekends.");
+    const later = await resume();
+    await expect(chooseLine(root, JOB, { document: "resume", id: null, line: "Ran the day desk.", choice: "oldWords" })).rejects.toThrow(/changed since/);
+    expect(await resume()).toBe(later);
+  });
+
+  it("still offers the earlier line after a big rewrite", async () => {
+    const earlier = (await line("Architected and scaled")).before!;
+    await choose("Architected and scaled", "reword", "Ran the night desk.");
+    await choose("Ran the night desk.", "reword", "Kept a clinic open overnight.");
+    expect(await line("Kept a clinic open")).toMatchObject({ kind: "changed", before: earlier });
+    expect((await jobLinesFor(root, JOB)).resume!.leftOut).not.toContain(earlier);
+    await choose("Kept a clinic open", "back");
+    expect(await resume()).toContain(earlier);
+  });
+
   it("takes a new line out, and rewords one with its formatting", async () => {
     const before = await resume();
     const added = linesOf((await jobLinesFor(root, JOB)).resume).find((candidate) => candidate.kind === "new")!;

@@ -173,16 +173,18 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     put(next);
     const now = words ? linesOf(next[target]).find((candidate) => candidate.id === line.id) ?? null : null;
     if (now) followLine({ jobId: job.id, document: target, line: now.text });
+    const undo = (undone: "putIn" | "oldWords", shownAs: string) => () => {
+      sheet.current?.focus({ preventScroll: true });
+      own(line.text);
+      void window.sensei.jobs.lineChoice(job.id, { document: target, id: null, line: shownAs, choice: undone })
+        .then(documentsChanged, (caught: unknown) => toast(messageOf(caught, "The line could not be put back.")));
+    };
     if (choice === "takeOut") {
       setPicked(null);
       sheet.current?.focus({ preventScroll: true });
-      toast("Line taken out.", () => {
-        sheet.current?.focus({ preventScroll: true });
-        own(line.text);
-        void window.sensei.jobs.lineChoice(job.id, { document: target, id: null, line: line.text, choice: "putIn" })
-          .then(documentsChanged, (caught: unknown) => toast(messageOf(caught, "The line could not be put back.")));
-      });
+      toast("Line taken out.", undo("putIn", line.text));
     }
+    if (choice === "reword" && now && now.text !== line.text) toast("Words saved.", undo("oldWords", now.text));
     if (choice !== "keep") documentsChanged();
     void window.sensei.jobs.getApplicationStatus(job.id).then(onStatus).catch(() => undefined);
   }
