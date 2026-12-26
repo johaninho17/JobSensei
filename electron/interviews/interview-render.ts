@@ -4,14 +4,14 @@
 // new version waits in `interviews/.sensei/pending/<file>` until the user picks Replace or Keep mine on the round page.
 import { jobLock, withWriteLock } from "../write-lock";
 import { createHash } from "node:crypto";
-import { mkdir, readFile, readdir, rename, rm } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import type { z } from "zod";
 import { DEBRIEF_JSON, PREP_JSON, RESEARCH_JSON, debriefAnalysisSchema, prepSchema, renderDebrief, renderPrep, renderResearch, researchPostingProblems, researchSchema, type DebriefAnalysis, type InterviewDocData, type Prep, type Research } from "../../src/shared/interview-docs";
 import { QUESTION_BANK_JSON, questionBankProblems, questionBankSchema, renderQuestionBank, type QuestionBank } from "../../src/shared/question-bank";
 import { assertInsideWorkspace } from "../layout";
 import { postingRecordFor } from "../posting-record";
-import { readJson, writeJsonAtomic, writeTextAtomic } from "../persistence";
+import { readJson, replaceFile, writeJsonAtomic, writeTextAtomic } from "../persistence";
 
 const RENDERED_FILE = "interviews/.sensei/rendered.json";
 const PENDING_DIR = "interviews/.sensei/pending";
@@ -134,7 +134,7 @@ export async function resolvePendingInterviewDoc(workspacePath: string, jobId: s
     if (choice === "keep") { await rm(pending, { force: true }); return; }
     const markdown = await readFile(pending, "utf8").catch(() => null);
     if (markdown === null) throw new Error("There is no new version of this file waiting.");
-    await rename(pending, join(job, "interviews", key));
+    await replaceFile(pending, join(job, "interviews", key));
     await writeJsonAtomic(join(job, RENDERED_FILE), { ...await readRendered(job), [key]: sha(markdown) });
   });
 }

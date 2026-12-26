@@ -20,6 +20,7 @@ import { DocInline } from "./DocInline";
 import { PdfChip, PdfFileItems, PdfTextSizeSelect, documentsChanged, pdfsCreated, usePdfFreshness } from "./Documents";
 import { InterviewView, RoundLine, openRoundView, roundStep, startRound, useToday } from "./InterviewView";
 import { DRAFT_ACTION_ID, type JobAction } from "./job-actions";
+import { makePdfsLabel } from "./next-step";
 import { OPEN_POSTING, jobStep, type PdfState } from "./job-step";
 import { JobChecks, staleCopy } from "./JobChecks";
 import { DebriefPanel } from "./JobDebrief";
@@ -247,7 +248,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     setBusy(true); setProblem(null);
     try {
       if (!await leaveEdits() || !await mayMakePdfs(sources, go)) return;
-      for (const source of sources) await window.sensei.files.exportMarkdownPdf(source, textSize);
+      await window.sensei.files.exportJobPdfs(sources, textSize);
       // A drafted job's toast says it was marked applied, with Undo; one toast is enough.
       if (!(FEATURES.pdfsMarkApplied && ready)) toast(letterPath ? "PDFs saved." : "Resume PDF saved.");
       pdfsCreated(resumePath);
@@ -404,7 +405,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
               {item("Details and notes", () => go("details"))}
               {item("Files", () => go("files"))}
               {FEATURES.interviews && !hasInterview && item("Interview", () => go("interview"))}
-              {resumePath && item(`Make the PDF${sources.length > 1 ? "s" : ""}${pdf === "current" || pdf === "stale" ? " again" : ""}`, () => void makePdfs(), busy)}
+              {resumePath && item(makePdfsLabel({ one: sources.length === 1, again: pdf === "current" || pdf === "stale", marks: ready }), () => void makePdfs(), busy)}
               {resumePath && <PdfTextSizeSelect value={textSize} onChange={setTextSize} disabled={busy} />}
               {drafted && draftAction && !queuePlace && item("Write it again with Agy", () => onInsertPrompt(draftAction))}
               {/* A new posting of a role you had before gets its own job; this opens the earlier one (#456). */}
@@ -423,7 +424,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
             : step?.kind === "queued" ? <p className="nothing-next" role="status">{step.sentence}{queuePlace!.state !== "running" && <> <button className="btn-link" onClick={onOpenJobs}>{queuePlace!.link}</button></>}</p>
             : step || (drafted && lines) ? <NextStep key={kind} sentence={step?.sentence ?? null} detail={stale ? <>{step?.detail} {staleCopy(status!.changedSources ?? [])}</> : step?.detail}
                 files={pdfsInStep && sources.map((source) => <PdfChip key={source} source={source} brief />)}
-                action={step?.action ? { label: busy && kind === "pdfs" ? "Making…" : step.action, onClick: act, disabled: kind === "write" && !draftAction } : undefined}>
+                action={step?.action ? { label: busy && kind === "pdfs" ? `Making the PDF${sources.length > 1 ? "s" : ""}…` : step.action, onClick: act, disabled: kind === "write" && !draftAction } : undefined}>
                 {step?.quiet && <button className="btn-link" disabled={busy} onClick={actQuietly}>{step.quiet}</button>}
                 {kind === "offer" && <button className="btn-quiet" onClick={() => saveOutcome("declined")}>I declined it</button>}
                 {(kind === "write" || kind === "resume") && !drafted && <button className="btn-quiet" onClick={() => void onUpdateTracker({ archivedAt: localDay() }).then((undo) => { if (undo) toast("Archived. It is under Archived in Jobs.", () => void undo()); })}>Not for me</button>}

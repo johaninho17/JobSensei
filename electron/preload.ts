@@ -175,6 +175,7 @@ const api: SenseiApi = {
     reveal: (relativePath) => ipcRenderer.invoke("files:reveal", relativePath),
     pathForFile: (file) => webUtils.getPathForFile(file),
     getBaseResume: () => ipcRenderer.invoke("files:get-base-resume"),
+    exportJobPdfs: (relativePaths, textSize) => ipcRenderer.invoke("files:export-job-pdfs", { relativePaths, textSize }),
     exportMarkdownPdf: (relativePath, textSize) => ipcRenderer.invoke("files:export-markdown-pdf", { relativePath, textSize }),
   },
   jobs: {

@@ -1,13 +1,13 @@
 import { runModelFromEnv } from "../src/shared/agy-models";
 import { LETTER_STYLE_LABELS, letterStyleSetup } from "../src/shared/letter-styles";
 import { agencyName, isUnnamedClient, UNNAMED_CLIENT } from "../src/shared/posting-company";
-import { readTextFile, writeCompressedJsonAtomic } from "./persistence";
+import { readTextFile, writeCompressedJsonAtomic, writeJsonAtomic, writeTextAtomic } from "./persistence";
 import { PRACTICE_NOT_EVIDENCE_LINE, fromPracticeInterview, practiceCountsAsEvidence } from "../src/shared/practice-evidence";
 import { recruiterDefaultsFor, recruiterInstructionsFor } from "./recruiter-defaults";
 import { createHash } from "node:crypto";
 import { postingRecordFor, writePostingRecord } from "./posting-record";
 import { withIdentityOverrides } from "./job-overrides";
-import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, stat } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { extname } from "node:path";
 import { documentText } from "./document-text";
@@ -855,20 +855,6 @@ function sourceRole(path: string, manifest: ContextManifest): "structured" | "em
   if (path.startsWith("context/structured/company/") || path.startsWith("context/broad/company/")) return "employer-context";
   if (path.startsWith("context/structured/")) return "structured";
   return "broad";
-}
-
-async function writeJsonAtomic(path: string, value: unknown): Promise<void> {
-  await mkdir(dirname(path), { recursive: true });
-  const tempPath = `${path}.${process.pid}.tmp`;
-  await writeFile(tempPath, `${JSON.stringify(value, null, 2)}\n`, "utf8");
-  await rename(tempPath, path);
-}
-
-async function writeTextAtomic(path: string, value: string): Promise<void> {
-  await mkdir(dirname(path), { recursive: true });
-  const tempPath = `${path}.${process.pid}.tmp`;
-  await writeFile(tempPath, value, "utf8");
-  await rename(tempPath, path);
 }
 
 /**

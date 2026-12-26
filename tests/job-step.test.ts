@@ -40,7 +40,7 @@ describe("the next step of a job", () => {
     expect(step({ documents: { toCheck: 0, notOpened: 0, resume: false } })).toMatchObject({ kind: "write", action: "Write it again" });
   });
   it("speaks of one PDF where only a resume goes out", () => {
-    expect(step({ onePdf: true })).toMatchObject({ sentence: "The PDF isn't made yet", action: "Make the PDF" });
+    expect(step({ onePdf: true })).toMatchObject({ sentence: "The PDF isn't made yet", action: "Make the PDF and mark applied" });
     expect(step({ onePdf: true, pdf: "stale" })?.sentence).toBe("The PDF is older than your last change");
     expect(step({ onePdf: true, pdf: "current" })?.detail).toBe("Drag the PDF into the application.");
   });
