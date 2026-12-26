@@ -309,6 +309,9 @@ export const pdfExportRequestSchema = z.object({
   relativePath: z.string().min(1),
   textSize: pdfTextSizeSchema.default(DEFAULT_PDF_TEXT_SIZE),
 });
+/** All PDFs of one job: made and saved together. */
+export const jobPdfsRequestSchema = z.object({ relativePaths: z.array(z.string().min(1)).min(1).max(4), textSize: pdfTextSizeSchema.default(DEFAULT_PDF_TEXT_SIZE) })
+  .refine(({ relativePaths }) => new Set(relativePaths.map((path) => path.split("/").slice(0, 2).join("/"))).size === 1, "The PDFs must be of one job.");
 export type PdfExportRequest = z.infer<typeof pdfExportRequestSchema>;
 
 export const exportedPdfSchema = z.object({
@@ -1715,6 +1718,8 @@ export interface SenseiApi {
     /** The local path of a file dropped on the window (empty when it has none). */
     pathForFile(file: File): string;
     getBaseResume(): Promise<string | null>;
+    /** One job's PDFs, saved together: all of them or none. */
+    exportJobPdfs(relativePaths: string[], textSize?: PdfTextSize): Promise<ExportedPdf[]>;
     exportMarkdownPdf(relativePath: string, textSize?: PdfTextSize): Promise<ExportedPdf>;
     /** The job's resume and cover letter, each with whether its PDF is missing, current, or out of date. */
     pdfFreshness(jobId: string): Promise<PdfFreshness[]>;

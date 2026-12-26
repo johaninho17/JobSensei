@@ -77,7 +77,7 @@ it("one document's PDF and the chip's Update make nothing until the answer is ye
 it("no button makes a job's PDF without coming through the question", () => {
   const ways = readdirSync("src/renderer").filter((name) => /\.tsx?$/.test(name)).flatMap((name) => {
     const text = readFileSync(`src/renderer/${name}`, "utf8");
-    return [...text.matchAll(/files\.exportMarkdownPdf\(|candidates\.markApplied\(/g)].map((match) => {
+    return [...text.matchAll(/files\.export(?:MarkdownPdf|JobPdfs)\(|candidates\.markApplied\(/g)].map((match) => {
       const before = text.slice(0, match.index);
       return { name, asks: before.slice(before.lastIndexOf("function ")).includes("await mayMakePdfs(") };
     });

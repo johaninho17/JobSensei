@@ -5,6 +5,11 @@ import { appliedToday } from "../shared/tracker";
 
 export type ResumeStep = { kind: "check" | "pdfs" | "applied"; sentence: string; detail?: string; action: string };
 
+/** The words of every button that makes a job's PDFs; it says when that also marks the job applied (U62, #771). */
+export function makePdfsLabel({ one = false, again = false, marks = true }: { one?: boolean; again?: boolean; /** The job is drafted and not applied yet. */ marks?: boolean } = {}): string {
+  return `Make the PDF${one ? "" : "s"}${again ? " again" : ""}${marks && FEATURES.pdfsMarkApplied ? " and mark applied" : ""}`;
+}
+
 export function resumeStep({ toCheck, notOpened, pdfs, job, now }: {
   /** Lines the check flagged and the person has not kept, put back or reworded. */
   toCheck: number;
@@ -18,5 +23,5 @@ export function resumeStep({ toCheck, notOpened, pdfs, job, now }: {
   if (appliedToday(job, now)) return { kind: "applied", sentence: "Marked as applied today", action: "Not sent yet" };
   if (toCheck > 0) return { kind: "check", sentence: `${plural(toCheck, "line")} ${toCheck === 1 ? "needs" : "need"} your check`, action: toCheck === 1 ? "Show the line" : "Show the first one" };
   if (pdfs) return null;
-  return { kind: "pdfs", sentence: "The PDFs aren't made yet", ...(notOpened ? { detail: `You haven't opened ${plural(notOpened, "changed line")}.` } : {}), action: "Make the PDFs" };
+  return { kind: "pdfs", sentence: "The PDFs aren't made yet", ...(notOpened ? { detail: `You haven't opened ${plural(notOpened, "changed line")}.` } : {}), action: makePdfsLabel() };
 }

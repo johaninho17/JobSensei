@@ -37,7 +37,7 @@ import { reachedInterview } from "../src/shared/tracker";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import type { Settings } from "../src/shared/schemas";
-import { markdownSaveInputSchema, pdfExportRequestSchema } from "../src/shared/schemas";
+import { markdownSaveInputSchema, jobPdfsRequestSchema, pdfExportRequestSchema } from "../src/shared/schemas";
 import { SettingsStore } from "./settings";
 import { deleteWorkspacePath, getBaseResume, listFileTree, listResumePaths, previewFile, revealWorkspacePath, saveMarkdownFile } from "./files";
 import { invalidateJobCache, listJobArtifacts, listJobFolders, listJobTree } from "./job-folders";
@@ -56,7 +56,7 @@ import { capWorkspaceNpmCache, initializeWorkspace, syncWorkspaceAgentFiles, typ
 import { agyInstalling, installAgy } from "./agy-install";
 import { TerminalSession, appRoot as terminalAppRoot, resolveAgyExecutable } from "./terminal";
 import { buildContextManifest, contextSources, readActiveContextManifest, refreshActiveContextManifest } from "./context";
-import { exportMarkdownPdf } from "./pdf-export";
+import { exportMarkdownPdf, exportMarkdownPdfs } from "./pdf-export";
 import { invalidateSearchIndex, searchWorkspace } from "./search";
 import { getJobApplicationStatus, oldContactFindings, validateJobApplication } from "./application-validation";
 import { computeReadiness } from "./setup-readiness";
@@ -477,6 +477,10 @@ ipcMain.handle("workspace:export-backup", async () => {
 ipcMain.handle("files:export-markdown-pdf", async (_event, input) => {
   const request = pdfExportRequestSchema.parse(input);
   return exportMarkdownPdf(requireWorkspace(), request.relativePath, request.textSize);
+});
+ipcMain.handle("files:export-job-pdfs", async (_event, input) => {
+  const request = jobPdfsRequestSchema.parse(input);
+  return exportMarkdownPdfs(requireWorkspace(), request.relativePaths, request.textSize);
 });
 
 ipcMain.handle("jobs:list", async () => listJobs(requireWorkspace()));
