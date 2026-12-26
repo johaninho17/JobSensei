@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { draftFound, foundError, foundRowId, saveFound } from "../src/renderer/found-actions";
+import { draftFound, foundError, saveFound } from "../src/renderer/found-actions";
 
 describe("Job Search matches act the same on Today and Job Search", () => {
   it("saves each match and says how many", async () => {
@@ -16,8 +16,5 @@ describe("Job Search matches act the same on Today and Job Search", () => {
   });
   it("shows a queue refusal in plain words", () => {
     expect(foundError(new Error("Error invoking remote method 'search:stage': Error: Finish setup first."))).toBe("Finish setup first.");
-  });
-  it("gives each match row an id another page can open", () => {
-    expect(foundRowId("x1")).toBe("found-x1");
   });
 });

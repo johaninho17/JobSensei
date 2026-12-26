@@ -51,7 +51,7 @@ describe("Bento tokens (#125)", () => {
 
 describe("Shared surfaces (U78, #551)", () => {
   it("one shared surfaces block owns the card shadow tokens, and the old bento grid is gone", () => {
-    const users = [...`${layout}\n${renderer("styles.css")}`.matchAll(/([^{}]+)\{[^}]*var\(--(?:shadow-card|specular-edge)/g)].map((match) => match[1]!.trim());
+    const users = [...`${layout}\n${renderer("jobs.css")}\n${renderer("styles.css")}`.matchAll(/([^{}]+)\{[^}]*var\(--(?:shadow-card|specular-edge)/g)].map((match) => match[1]!.trim());
     expect(users).toHaveLength(2);
     for (const template of [".job-card", ".add-job", ".job-head", ".section", ".pipeline-table", ".document:not(.challenge-practice)"]) expect(users[0]).toContain(template);
     // Help articles sit on the canvas, not on a card (#316, U140 rule 3).

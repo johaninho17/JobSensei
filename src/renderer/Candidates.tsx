@@ -12,13 +12,14 @@ import { PostingsView } from "./Postings";
 import { ReportsView } from "./Reports";
 import { daysAgo, reportText, shortlistText, type Proposal, type ReportRow } from "../shared/recruiter-insight";
 import { AppPage } from "./Templates";
+import { GroupedList, type ListRow } from "./GroupedList";
 import { toast } from "./app-shared";
 import { leaveRequest, OPEN_JOB_REQUEST, readSaved, useUiState } from "./ui-state";
 import { DropArea } from "./DropArea";
 import { addCandidate, deleteCandidate, openCandidate, reloadCandidates, renameCandidate, setCandidateStatus, showAllCandidates } from "./switch-candidate";
 import { useUnsavedEdits, whenSaved } from "./unsaved";
 import { Dialog } from "./Dialog";
-import { Loading, Problem } from "./States";
+import { EmptyLine, Loading, Problem } from "./States";
 
 const message = (caught: unknown) => (caught instanceof Error ? caught.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") : "Something went wrong.");
 
@@ -103,6 +104,17 @@ function CandidatesHome({ state }: { state: CandidatesState }) {
   const archived = state.candidates.filter((candidate) => candidate.status === "archived");
   const open = (id: string) => void openCandidate(id).catch((caught) => setError(message(caught)));
   const openJob = (id: string, jobId: string) => { leaveRequest(OPEN_JOB_REQUEST, jobId); open(id); };
+  const infoOf = (candidate: CandidateEntry) => state.overview?.[candidate.id];
+  const waitsForRecruiter = (candidate: CandidateEntry) => candidate.status === "active" && Boolean(infoOf(candidate) && !infoOf(candidate)!.resume || infoOf(candidate)?.toApprove || infoOf(candidate)?.ready);
+  const row = (candidate: CandidateEntry): ListRow => {
+    const info = infoOf(candidate);
+    return {
+      id: candidate.id, title: candidate.displayName, more: candidateFacts(info, state.waiting?.[candidate.id] ?? 0, candidate.lastUsedAt),
+      place: STATUS_LABEL[candidate.status], onOpen: () => open(candidate.id),
+      state: info && !info.resume ? "Needs a resume" : [info?.toApprove ? `${info.toApprove} to approve` : null, info?.ready ? `${info.ready} ready to send` : null].filter(Boolean).join(", "),
+      actions: info?.toApprove ? <button className="btn-quiet btn-small" onClick={() => setApproving(candidate)}>Approve</button> : undefined,
+    };
+  };
   const go = (next: typeof view) => whenSaved(() => setView(next));
   return <main className="candidates-home" aria-labelledby="candidates-title">
     <header className="candidates-top">
@@ -119,27 +131,14 @@ function CandidatesHome({ state }: { state: CandidatesState }) {
     {view === "postings" && <section className="candidates-page"><PostingsView activeId={null} onToast={(text) => setToast(text)} />{toast && <p className="muted" role="status">{toast}</p>}</section>}
     {view === "reports" && <section className="candidates-page"><ReportsView initial={state} /></section>}
     {view === "pipeline" && <section className="candidates-page"><PipelineView activeId={null} onOpenJob={openJob} onOpenCandidate={open} onToast={(text) => setToast(text)} />{toast && <p className="muted" role="status">{toast}</p>}</section>}
-    {view === "candidates" && <AppPage className="candidates-page" title="Candidates" titleId="candidates-title" status={listed.length ? `${listed.length} candidate${listed.length === 1 ? "" : "s"}` : "No candidates yet"} tip="Open a candidate to add jobs and review tailored resumes." actions={<button className="btn-primary" onClick={() => setAdding(true)}>Add candidate</button>}>
+    {view === "candidates" && <AppPage className="candidates-page" title="Candidates" titleId="candidates-title" status={listed.length ? `${listed.length} candidate${listed.length === 1 ? "" : "s"}` : "No candidates yet"} actions={<button className="btn-primary" onClick={() => setAdding(true)}>Add candidate</button>}>
       {error && <Problem>{error}</Problem>}
-      <table className="pipeline-table candidates-table">
-        <thead><tr><th scope="col">Candidate</th><th scope="col">Status</th><th scope="col">Resume</th><th scope="col">Jobs</th><th scope="col">To approve</th><th scope="col">Ready to send</th><th scope="col">This week</th><th scope="col">Responses</th><th scope="col">Waiting</th><th scope="col">Last opened</th></tr></thead>
-        <tbody>
-          {listed.map((candidate) => { const info = state.overview?.[candidate.id]; return <tr key={candidate.id}>
-            <td><button className="btn-link" onClick={() => open(candidate.id)}>{candidate.displayName}</button></td>
-            <td>{STATUS_LABEL[candidate.status]}</td>
-            <td>{info?.resume ? "Ready" : <span className="side-due">Needs a resume</span>}</td>
-            <td>{info?.jobs ?? 0}</td>
-            <td>{info?.toApprove ? <button className="btn-link" onClick={() => setApproving(candidate)}>{info.toApprove}</button> : 0}</td>
-            <td>{info?.ready ?? 0}</td>
-            <td title="Applications sent in the last 7 days">{info?.insight?.appliedThisWeek ?? 0}{info?.weeklyTarget ? ` of ${info.weeklyTarget}` : ""}</td>
-            <td title={info?.insight ? `${info.insight.responses} of ${info.insight.applied} applications got a reply; ${info.insight.interviews} interview${info.insight.interviews === 1 ? "" : "s"}, ${info.insight.offers} offer${info.insight.offers === 1 ? "" : "s"}` : undefined}>{info?.insight?.responseRate === null || info?.insight?.responseRate === undefined ? "—" : `${Math.round(info.insight.responseRate * 100)}%`}{info?.insight?.interviews ? ` · ${info.insight.interviews} int.` : ""}</td>
-            <td>{state.waiting?.[candidate.id] ?? 0}</td>
-            <td>{candidate.lastUsedAt ? new Date(candidate.lastUsedAt).toLocaleDateString() : "Never"}</td>
-          </tr>; })}
-          {!listed.length && <tr><td colSpan={10} className="muted">Add a candidate with their resume and anything else you have for them.</td></tr>}
-        </tbody>
-      </table>
-      {archived.length > 0 && <ArchivedList candidates={archived} />}
+      {state.candidates.length ? <GroupedList label="Candidates" storeKey="candidates" groups={[
+        { id: "need", title: "Needs you", tone: "needs", rows: listed.filter(waitsForRecruiter).map(row) },
+        { id: "rest", title: "Working on", rows: listed.filter((candidate) => !waitsForRecruiter(candidate) && candidate.status === "active").map(row) },
+        { id: "later", title: "Paused and placed", rows: listed.filter((candidate) => !waitsForRecruiter(candidate) && candidate.status !== "active").map(row) },
+        { id: "archived", title: "Archived", first: 0, rows: archived.map((candidate): ListRow => ({ id: candidate.id, title: candidate.displayName, actions: <button className="btn-link" onClick={() => void setCandidateStatus(candidate.id, "active")}>Restore</button> })) },
+      ]} /> : <EmptyLine>Add a candidate with their resume and anything else you have for them.</EmptyLine>}
     </AppPage>}
     {adding && <AddCandidateDialog onClose={() => setAdding(false)} />}
     {privacy && <PrivacyDialog onClose={() => setPrivacy(false)} />}
@@ -156,6 +155,20 @@ function ArchivedList({ candidates }: { candidates: CandidateEntry[] }) {
   return <details className="candidate-archived"><summary>Archived ({candidates.length})</summary>
     <ul>{candidates.map((candidate) => <li key={candidate.id}><span>{candidate.displayName}</span><button className="btn-link" onClick={() => void setCandidateStatus(candidate.id, "active")}>Restore</button></li>)}</ul>
   </details>;
+}
+
+/** One candidate's numbers in a sentence, without the zeros. */
+export function candidateFacts(info: NonNullable<CandidatesState["overview"]>[string] | undefined, waiting: number, lastUsedAt: string | null | undefined): string {
+  const insight = info?.insight;
+  return [
+    info?.jobs ? `${info.jobs} job${info.jobs === 1 ? "" : "s"}` : "No jobs yet",
+    insight?.appliedThisWeek || info?.weeklyTarget ? `${insight?.appliedThisWeek ?? 0}${info?.weeklyTarget ? ` of ${info.weeklyTarget}` : ""} sent this week` : null,
+    insight?.applied ? `${insight.responses} of ${insight.applied} got a reply` : null,
+    insight?.interviews ? `${insight.interviews} interview${insight.interviews === 1 ? "" : "s"}` : null,
+    insight?.offers ? `${insight.offers} offer${insight.offers === 1 ? "" : "s"}` : null,
+    waiting ? `${waiting} waiting for Agy` : null,
+    lastUsedAt ? `opened ${new Date(lastUsedAt).toLocaleDateString()}` : null,
+  ].filter(Boolean).join(", ");
 }
 
 /** Beside the open candidate's name in the top bar: who else there is, and switching, adding, renaming, or archiving. */

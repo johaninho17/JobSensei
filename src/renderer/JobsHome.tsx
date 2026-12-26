@@ -3,7 +3,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { activeInterviews, interviewSteps, interviewsOpen, type InterviewStep } from "../shared/interview-progress";
 import { NO_FACETS, facetChips, facetsActive, matchesFacets, type JobFacets, type JobView } from "../shared/job-organize";
-import { DEFAULT_RANKING, rankInbox, type JobSearchState, type RankingWeights } from "../shared/job-search";
+import { focusLocation } from "../shared/posting-fields";
+import { DEFAULT_RANKING, areasFor, rankInbox, type JobSearchState, type RankingWeights } from "../shared/job-search";
 import { jobsToCsv } from "../shared/jobs-csv";
 import { localDay } from "../shared/dates";
 import { TRACKER_STATUSES, type InterviewOverview, type JobFolderSummary, type JobQueue, type JobTrackerUpdate, type TrackerStatus } from "../shared/schemas";
@@ -102,9 +103,10 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
 
   const [lines, setLines] = useOpenLines(jobs);
   const [found, setFound] = useUiState<JobSearchState | null>("search:state", null);
+  const [searchedPlaces, setSearchedPlaces] = useUiState<string[]>("jobs:searched-places", []);
   useEffect(() => {
     if (!FEATURES.jobSearch) return;
-    void window.sensei.jobSearch.get().then((result) => setFound(result.state), () => undefined);
+    void window.sensei.jobSearch.get().then((result) => { setFound(result.state); setSearchedPlaces(result.settings.locations); }, () => undefined);
     return window.sensei.jobSearch.onUpdated(setFound);
   }, []);
   const rounds = useNextRounds(jobs);
@@ -113,7 +115,9 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
   const waiting = useMemo(() => new Set(queue.items.flatMap((item) => item.jobId && item.status !== "done" ? [item.jobId] : [])), [queue]);
   const kept = useMemo(() => filtered ? jobs.filter((job) => matchesFacets(job, facets) && inOnly(job, only, favorites)) : jobs, [jobs, facets, only, favorites, filtered]);
   // Filters are about jobs; a match has neither a status nor tags, so it steps aside while one is on.
-  const items = useMemo(() => filtered ? [] : rankInbox((found?.items ?? []).filter((item) => item.status === "new" || item.id === held?.id), sort === "added" ? "fit" : sort === "role" ? "fit" : sort, ranking), [found, sort, ranking, filtered, held?.id]);
+  const items = useMemo(() => filtered ? [] : rankInbox((found?.items ?? []).filter((item) => item.status === "new" || item.id === held?.id), sort === "company" ? "company" : "fit", ranking)
+    // A posting with many offices names the person's own area.
+    .map((item) => ({ ...item, location: focusLocation(item.location, areasFor(searchedPlaces)) ?? item.location })), [found, searchedPlaces, sort, ranking, filtered, held?.id]);
   const groups = useMemo(() => listGroups({ jobs: kept, matches: items, lines, rounds, sort, held, waiting: filtered ? undefined : waiting, now }), [kept, items, lines, rounds, sort, held, waiting, filtered, now]);
   const typed = query.trim();
   // Search looks at everything, a job in the queue and an archived one included.
@@ -333,7 +337,7 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
   const clear = () => { setQuery(""); setFacets(NO_FACETS); setOnly("all"); };
   const chips = facetChips(facets);
   const tools = !nothingYet && <div className="jobs-tools">
-    <input type="search" className="jobs-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search these jobs" aria-label="Search jobs" />
+    <input type="search" spellCheck={false} className="jobs-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search these jobs" aria-label="Search jobs" />
     <JobFilters jobs={jobs} facets={facets} onChange={setFacets} />
     <MenuButton className="jobs-menu" label="Show and sort" choice buttonProps={{ className: "btn-quiet" }} choices={[
       ...showing.map((value) => ({ id: value, label: ONLY_LABELS[value], current: only === value, run: () => setOnly(value) })),
@@ -344,12 +348,13 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
       onApply={(saved) => { setQuery(saved.query); setFacets(saved.facets); setOnly((showing as string[]).includes(saved.tab) ? saved.tab as Only : "all"); if ((SORTS as readonly string[]).includes(saved.sort)) setSort(saved.sort as JobsSort); const group = groupForStatus(saved.tab); if (group) { setWhole((current) => ({ ...current, [group]: true })); setGoto(group); } }} />
     <span className="toolbar-spacer" />
     {onOpenSearch && <button className="btn-link" onClick={onOpenSearch}>{searching ? "Searching…" : "Job search"}</button>}
+    {viewSwitch()}
     <MenuButton className="jobs-menu" listClassName="is-right" label="More for these jobs" buttonProps={{ className: "btn-quiet", "aria-label": "More for these jobs" }} choices={choices}>⋯</MenuButton>
   </div>;
   return <div ref={root} className="jobs-page" onClickCapture={onBoard ? undefined : pickInstead} onContextMenu={onBoard ? undefined : openMenu}
     onKeyDown={(event) => { if (event.key !== "Escape" || !openId || event.defaultPrevented || (event.target as Element).closest("textarea, input, [role=menu]")) return; event.preventDefault(); foldRow(); }}>
     <NextStep headline sentence={sentence} action={action}>
-      {!nothingYet ? viewSwitch() : onOpenSearch && <button className="btn-link" onClick={onOpenSearch}>{searching ? "Searching…" : "Search for jobs"}</button>}
+      {nothingYet && onOpenSearch && <button className="btn-link" onClick={onOpenSearch}>{searching ? "Searching…" : "Search for jobs"}</button>}
     </NextStep>
     {setup}
     <JobQueueBox open={FEATURES.candidates && addOpen} focus={FEATURES.candidates && addOpen} onClose={() => setAddOpen(false)} queue={queue} jobs={jobs} agyReady={agyReady} onOpenAgy={onOpenAgy} onSave={onSaveQueue} onQueueJob={onQueueJob} onOpenJob={onOpenJob} />

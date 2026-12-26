@@ -54,10 +54,10 @@ describe("the top bar", () => {
     expect(html).not.toContain("About you");
   });
 
-  it("the row says how many matches are new beside Job Search", () => {
-    const html = renderToStaticMarkup(createElement(PageRow, { open: "jobs-home", onPage: nothing, notes: { "search-home": { text: "3 new", title: "3 new matches" } } }));
-    expect(html).toContain('aria-label="Pages in Jobs"');
-    expect(html).toMatch(/Job Search<span title="3 new matches">3 new<\/span>/);
+  it("the job search is part of Jobs, with no line of its own", () => {
+    const html = renderToStaticMarkup(createElement(PageRow, { open: "search-home", onPage: nothing }));
+    if (FEATURES.interviews) expect(html).toContain('aria-label="Pages in Jobs"');
+    expect(html).not.toContain("Job Search");
   });
 });
 

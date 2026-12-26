@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { SetupLine } from "../src/renderer/JobsHome";
+import { SetupLine } from "../src/renderer/JobsNotices";
 import { agySignedIn, readinessSchema } from "../src/shared/readiness";
 
 // #597: the app looked ready without Agy's sign-in, and said jobs could not be added after one was.

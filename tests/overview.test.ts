@@ -96,8 +96,9 @@ describe("Overview's Review buttons open the jobs they count (#563)", () => {
     expect(needs).not.toMatch(/go: onOpenJobs/);
   });
   it("the list opens without an old search or filter, and counts by Overview's own rule", () => {
-    const open = app.slice(app.indexOf("function showJobsList"), app.indexOf("function showJobsList") + 500);
-    for (const key of ["jobs:query", "jobs:facets", "jobs:filter"]) expect(open).toContain(`writeSession("${key}"`);
-    expect(home).toContain('value === "quiet" && staleApplications([job]).length > 0');
+    expect(app.slice(app.indexOf("function showJobsList"))).toMatch(/^[^}]*askForJobs\(status, only\);/);
+    const open = home.slice(home.indexOf("export function askForJobs"), home.indexOf("export function askForJobs") + 500);
+    for (const key of ["jobs:query", "jobs:facets", "jobs:only"]) expect(open).toContain(`writeSession("${key}"`);
+    expect(readFileSync("src/renderer/jobs-list.ts", "utf8")).toContain("staleApplications([job]).length > 0");
   });
 });

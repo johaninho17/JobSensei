@@ -34,22 +34,17 @@ describe("Profile page (U78)", () => {
 });
 
 describe("Jobs header views (U79, #156; U229)", () => {
-  it("the header switch has every status view, the rarer ones under More; Add jobs is a header button; Sort and Group sit in View", async () => {
-    const [jobs, app] = await Promise.all(["src/renderer/JobsHome.tsx", "src/renderer/App.tsx"].map((path) => readFile(path, "utf8")));
-    expect(jobs).not.toContain("<SubTabs");
-    expect(jobs).toContain('<AppPage className="jobs-home" title="Jobs"');
-    // Add job opens the add-job panel (#516); the Recruiter Edition keeps its Add jobs box.
-    expect(jobs).toContain('onClick={onAddJob}>Add job</button>');
-    expect(jobs).toContain('{addOpen ? "Close" : "Add jobs"}');
-    expect(jobs).toContain("if (!open && !visible.length) return null;");
-    expect(jobs).toMatch(/<summary>Display<\/summary>[\s\S]*Layout[\s\S]*Sort jobs[\s\S]*Group jobs/);
-    expect(jobs).toContain('group: "More"');
-    expect(jobs).toContain("jobsTabsWithCounts(jobs)");
+  it("the page's one filled button is its next step; adding a job is the top bar's, and the board and the sorts stay", async () => {
+    const [jobs, box, app] = await Promise.all(["src/renderer/JobsHome.tsx", "src/renderer/JobQueueBox.tsx", "src/renderer/App.tsx"].map((path) => readFile(path, "utf8")));
+    expect(jobs).not.toContain("btn-primary");
+    expect(jobs.match(/<NextStep/g)).toHaveLength(1);
+    expect(box).toContain("if (!open && !visible.length) return null;");
+    expect(jobs).toContain("SORTS.map(");
     expect(app).not.toMatch(/side-sub|app-sidebar/);
   });
 
   it("the setup line can be hidden until its missing steps change, but not while setup blocks adding jobs", async () => {
-    const jobs = await readFile("src/renderer/JobsHome.tsx", "utf8");
+    const jobs = await readFile("src/renderer/JobsNotices.tsx", "utf8");
     expect(jobs).toContain("if (readiness.ready && dismissed === signature) return null;");
     expect(jobs).toContain("{readiness.ready && <button className=\"setup-banner-close\"");
   });
@@ -103,7 +98,8 @@ describe("One page header (U82, #165)", () => {
     const { readdir } = await import("node:fs/promises");
     const files = (await readdir("src/renderer")).filter((file) => file.endsWith(".tsx"));
     for (const file of files) expect(await readFile(`src/renderer/${file}`, "utf8"), file).not.toContain('className="page-head');
-    for (const file of ["JobsHome", "JobSearchView", "InterviewsHome", "SetupAndContext", "AgyView", "DocsView", "OverviewView", "MockInterviewView", "Pipeline", "Postings", "Reports", "Candidates", "CandidateProfile"]) expect(await readFile(`src/renderer/${file}.tsx`, "utf8"), file).toContain("<AppPage");
+    // The Jobs page has the next step as its title (NextStep.tsx).
+    for (const file of ["JobSearchView", "InterviewsHome", "SetupAndContext", "AgyView", "DocsView", "OverviewView", "MockInterviewView", "Pipeline", "Postings", "Reports", "Candidates", "CandidateProfile"]) expect(await readFile(`src/renderer/${file}.tsx`, "utf8"), file).toContain("<AppPage");
     expect(await readFile("src/renderer/layout.css", "utf8")).not.toContain(".page-head p {");
   });
 
@@ -157,14 +153,12 @@ describe("Lists that repeat themselves (U82, #167)", () => {
     expect(setup).toContain("defaultOpen={done < items.length}");
   });
 
-  it("Job Search keeps the Quick fit note as a tip and has no notices or per-match explanations (#201)", async () => {
+  it("Job Search has no notices or per-match explanations (#201)", async () => {
     const search = await readFile("src/renderer/JobSearchView.tsx", "utf8");
     const css = await readFile("src/renderer/layout.css", "utf8");
-    expect(search).toContain('<InfoTip label="About fit scores">');
     expect(search).not.toContain("find-note");
     expect(css).not.toContain(".find-callout");
     for (const gone of ["find-callout", "find-why", "find-tab-note", "Quick check:", "Ranked by", "To learn:"]) expect(search, gone).not.toContain(gone);
-    expect(css.match(/\.find-actions \{[^}]*\}/)?.[0]).toContain("flex-wrap: nowrap");
   });
 
   it("Settings is a page: a section list, one section at a time, each setting a row (#561)", async () => {
@@ -292,17 +286,12 @@ describe("Overview and Checks say it once (#223)", () => {
   });
 });
 
-describe("Jobs page: one View menu, and counts that agree (#224)", () => {
-  it("layout sits in View, Select in the more menu, and the live applications are counted in one place", async () => {
+describe("Jobs page: rare tools stay in one menu (#224, U229)", () => {
+  it("select, export and data health sit in the page's menu, and selecting can be left", async () => {
     const jobs = await readFile("src/renderer/JobsHome.tsx", "utf8");
-    const toolbar = jobs.slice(jobs.indexOf("const toolbar = <>"), jobs.indexOf("{facets.company && <CompanyStrip"));
-    const view = toolbar.slice(toolbar.indexOf('jobs-view-menu'), toolbar.indexOf("</details>"));
-    expect(view).toContain('aria-label="Layout"');
-    expect(toolbar).not.toMatch(/className="filter-toggle" aria-pressed=\{selecting\}/);
-    expect(toolbar).toContain('"Select jobs"');
+    const menu = jobs.slice(jobs.indexOf("const choices: MenuChoice[]"), jobs.indexOf("const showing ="));
+    for (const label of ["Select jobs", "Export these jobs to CSV", "Data health"]) expect(menu).toContain(label);
     expect(jobs).toMatch(/<button className="btn-link" onClick=\{exitSelect\}>Done<\/button>/);
-    expect(jobs.match(/liveApplicationCount\(/g)).toHaveLength(1);
-    expect(await readFile("src/renderer/App.tsx", "utf8")).not.toContain("liveApplicationCount(");
   });
 });
 
@@ -319,7 +308,6 @@ describe("Job page alignment (#235)", () => {
   it("fills the width on data pages, holds reading text to the measure, and gives the header controls one height (#520)", async () => {
     const css = await readFile("src/renderer/layout.css", "utf8");
     expect(css).toMatch(/\.job-page \{ min-width: 0; \}/);
-    expect(css).toMatch(/\.jobs-home \{ min-width: 0; \}/);
     expect(css).toMatch(/\.doc-inline \{ padding-top: var\(--space-3\); \}/);
     expect(css).toMatch(/\.job-head-meta \.tracker-select select \{[^}]*height: 32px/);
   });
@@ -328,8 +316,7 @@ describe("Job page alignment (#235)", () => {
 describe("Page tabs grouped into dropdowns (#239)", () => {
   it("Job Search, Profile and Agy group related tabs, so each row has at most four", async () => {
     const search = await readFile("src/renderer/JobSearchView.tsx", "utf8");
-    expect(search.match(/group: "Matches"/g)).toHaveLength(4);
-    expect(search.match(/group: "Search"/g)).toHaveLength(2);
+    expect(search).toContain('const TABS = ["settings", "runs", "found"]');
     const profile = await readFile("src/renderer/SetupAndContext.tsx", "utf8");
     expect(profile).toContain('group: "Career files"');
     expect(profile).toContain('group: "Interview"');
@@ -368,18 +355,6 @@ describe("Settings says it once (#243)", () => {
   });
 });
 
-describe("Job Search match card (#345)", () => {
-  it("shows the found day on the right above one row of same-height buttons, Draft filled", async () => {
-    const search = await readFile("src/renderer/JobSearchView.tsx", "utf8");
-    const css = await readFile("src/renderer/layout.css", "utf8");
-    expect(search).toMatch(/<div className="find-side">\s*\{shortDay\(item\.foundAt\)[^\n]*find-found[^\n]*Found \{shortDay\(item\.foundAt\)\}/);
-    expect(search).toContain("`Posted ${shortDay(item.postedAt) ?? item.postedAt}`");
-    const actions = search.slice(search.indexOf('<div className="find-actions">'), search.indexOf("</div>\n      </div>}"));
-    expect(actions).toContain('<button className="btn-primary" title="Agy writes the resume and letter; nothing is sent" disabled={busy} onClick={() => void queue([item.id])}>Draft</button>');
-    expect(actions).not.toMatch(/btn-link|btn-small/);
-    expect(css).toMatch(/\.find-actions \.btn-primary, \.find-actions \.btn-quiet \{[^}]*min-height: 32px/);
-  });
-});
 
 describe("Fit card must-haves (U207)", () => {
   it("counts each must-have once, gaps first", async () => {

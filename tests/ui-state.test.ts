@@ -79,16 +79,17 @@ describe("one owner for remembered UI state", () => {
   it("Add jobs stays open across pages and restarts, and its text for the session", () => {
     const jobs = source("JobsHome.tsx");
     expect(jobs).toMatch(/const \[addOpen, setAddOpen\] = useUiState\("sensei-jobs-add-open", false, \{ saved: flag\(\) \}\)/);
-    expect(jobs).toMatch(/const \[input, setInput\] = useTypedDraft\("jobs:add-input"\)/);
-    expect(jobs).toMatch(/autoFocus=\{focus\}/);
+    const box = source("JobQueueBox.tsx");
+    expect(box).toMatch(/const \[input, setInput\] = useTypedDraft\("jobs:add-input"\)/);
+    expect(box).toMatch(/autoFocus=\{focus\}/);
   });
 
   it("the pages that lost state on every visit keep it now", () => {
     const kept: Array<[string, RegExp]> = [
       ["JobsHome.tsx", /useUiState\("jobs:query"/],
-      ["JobsHome.tsx", /useUiState<JobsFilter>\("jobs:filter"/],
+      ["JobsHome.tsx", /useUiState<Only>\("jobs:only"/],
       ["JobsHome.tsx", /useUiState<JobFacets>\("jobs:facets"/],
-      ["JobSearchView.tsx", /useUiState<Tab>\("search:tab"/],
+      ["JobSearchView.tsx", /useUiState<Tab>\("search:view"/],
       ["JobSearchView.tsx", /useUiState<JobSearchState \| null>\("search:state"/],
       ["JobSearchView.tsx", /useUiState\("search:watch-link"/],
       ["InterviewsHome.tsx", /useUiState<InterviewsView>\("interviews:view"/],

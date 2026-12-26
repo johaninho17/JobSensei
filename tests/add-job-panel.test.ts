@@ -142,7 +142,7 @@ describe("Queue from Add job", () => {
   });
 
   it("calls a waiting job Paused while the queue is paused", () => {
-    expect(readFileSync("src/renderer/JobsHome.tsx", "utf8")).toContain('item.status === "queued" && !queue.autoRun && !item.manual ? "Paused"');
+    expect(readFileSync("src/renderer/JobQueueBox.tsx", "utf8")).toContain('item.status === "queued" && !queue.autoRun && !item.manual ? "Paused"');
   });
 
   // The pause switch lived in the form, so a box left ticked while adding one job resumed the whole queue.
@@ -155,8 +155,7 @@ describe("Queue from Add job", () => {
 
   // The switch lived only in the Recruiter Edition's add form, so the regular app had no way to pause (U207).
   it("shows the queue's switch beside the queue in both editions, outside any form", () => {
-    const home = readFileSync("src/renderer/JobsHome.tsx", "utf8");
-    const box = home.slice(home.indexOf("function JobQueueBox"));
+    const box = readFileSync("src/renderer/JobQueueBox.tsx", "utf8");
     const form = box.slice(box.indexOf("{open && <form"), box.indexOf("</form>}"));
     expect(form).not.toContain("autoRun");
     expect(box).toContain('{!queue.autoRun ? "Queue paused" : waitsForAgy ? "Queue waiting" : "Queue running"}');

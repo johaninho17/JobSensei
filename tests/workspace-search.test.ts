@@ -242,12 +242,8 @@ describe("design system (Phase 3)", () => {
   it("lets the user track status from the job page and the board", async () => {
     const app = await rendererPagesSource(process.cwd());
     expect(app).toContain('className={`tracker-select is-${trackerStatus}`}');
-    // Status views (Active by default) as sidebar sub-items and the header menu (U79); Archived splits jobs that reached interviews.
-    expect(app).toMatch(/export const JOB_TABS[\s\S]*id: "active"[\s\S]*id: "archived"/);
-    expect(app).toContain('label="Jobs by status"');
-    expect(app).toContain("Reached interviews");
     expect(app).toMatch(/function JobMenu[\s\S]*statusChoices\(job\)\.map[\s\S]*role="menuitemradio"[\s\S]*handlers\.onSetStatus\(status\)/);
-    expect(app).toContain('useUiState<JobsView>("sensei-jobs-view", "list", { saved: oneOf(["list", "board"] as const) })');
+    expect(app).toContain('useUiState<"list" | "board">("sensei-jobs-view", "list", { saved: oneOf(["list", "board"] as const) })');
   });
 
   it("has toasts with undo, a shortcuts list, and a palette without all-caps tags", async () => {

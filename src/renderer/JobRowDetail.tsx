@@ -3,7 +3,7 @@
 // itself (lead-changes 17c). The page keeps the row in place (JobsHome.tsx).
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { findingWords } from "../shared/check-wording";
-import type { InboxItem } from "../shared/job-search";
+import { shortDay, type InboxItem } from "../shared/job-search";
 import { lineText } from "../shared/line-notes";
 import { normalPayText } from "../shared/pay";
 import type { PostingRecord } from "../shared/posting";
@@ -143,7 +143,7 @@ export function MatchDetail({ item, busy, onDraft, onLater, onNotForMe, after }:
   item: InboxItem; busy: boolean; onDraft: () => void; onLater: () => void; onNotForMe: () => void; after: AfterRow;
 }) {
   const posting = <button className="btn-link" onClick={() => void window.sensei.jobSearch.openPosting(item.id)}>Open the posting</button>;
-  const facts = [normalPayText(item.pay) ?? item.pay, item.location, item.fit.gaps.length ? `asks for ${item.fit.gaps.slice(0, 5).join(", ")}` : null].filter(Boolean).join(", ");
+  const facts = [normalPayText(item.pay) ?? item.pay, item.location, item.postedAt ? `posted ${shortDay(item.postedAt) ?? item.postedAt}` : null, item.fit.gaps.length ? `asks for ${item.fit.gaps.slice(0, 5).join(", ")}` : null].filter(Boolean).join(", ");
   if (item.status !== "new") return <><Lead>{item.status === "dismissed" ? "Not for me" : item.status === "saved" ? "Saved" : "Waiting to be written"}</Lead><div className="row-choices">{after.next && <button className="btn-quiet" onClick={after.next.open}>Next: {after.next.name}</button>}{posting}</div></>;
   return <>
     <Lead>{facts ? facts.charAt(0).toUpperCase() + facts.slice(1) : "The posting names no pay or place."}</Lead>

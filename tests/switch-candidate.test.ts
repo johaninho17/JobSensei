@@ -224,7 +224,7 @@ describe("the window asks before the main process is told", () => {
   });
 
   it("Add jobs keeps its text as a draft the switch can see", () => {
-    expect(readFileSync("src/renderer/JobsHome.tsx", "utf8")).toContain('useTypedDraft("jobs:add-input")');
+    expect(readFileSync("src/renderer/JobQueueBox.tsx", "utf8")).toContain('useTypedDraft("jobs:add-input")');
   });
 
   it("a running job is told before anything is asked", async () => {

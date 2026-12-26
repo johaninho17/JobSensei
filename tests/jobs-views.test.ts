@@ -31,24 +31,12 @@ describe("Jobs page views and filters (#518)", () => {
     expect(facetChips(NO_FACETS)).toEqual([]);
   });
 
-  it("defaults to the list, offers a board by status, and drops \"Not prepared\"", async () => {
+  it("defaults to the list, offers a board, and keeps what another page asked for", async () => {
     const page = await readFile(join(process.cwd(), "src/renderer/JobsHome.tsx"), "utf8");
-    expect(page).toContain('useUiState<JobsView>("sensei-jobs-view", "list"');
-    expect(page).toMatch(/renderBoard[\s\S]*jobs-board-column[\s\S]*statusGroupLabel\(status\)/);
-    expect(page).not.toContain("Not prepared");
-    // Interview prep shows in the peek on an interviewing job, never as a list column (#551, U202).
-    expect(page).toContain('effectiveStatus(peekJob) === "interviewing" && peekJob.interviewRoundLabel');
-    expect(page).not.toMatch(/columnheader"?[^>]*>Interview</);
+    expect(page).toContain('useUiState<"list" | "board">("sensei-jobs-view", "list"');
+    expect(page).toContain("<GroupedList");
+    expect(page).toContain("<JobsBoard");
     expect(page).toContain('className="filter-chips"');
-    // One count (U98): the header names the sidebar's live-application number.
-    expect(page).toMatch(/export function jobsHeadCount[\s\S]*liveApplicationCount\(jobs\)/);
-  });
-
-  it("lists Role and Company as their own columns, with no company initial standing in for the role (#551, U202)", async () => {
-    const page = await readFile(join(process.cwd(), "src/renderer/JobsHome.tsx"), "utf8");
-    expect(page).toMatch(/sortHead\("role", "Role"\)\}\{sortHead\("company", "Company"\)/);
-    expect(page).toContain('className="job-row-role"');
-    expect(page).toContain('className="job-row-company"><CompanyMark');
-    expect(page).not.toContain("job-initial");
+    expect(page).not.toMatch(/<table|job-row|company-mark/);
   });
 });
