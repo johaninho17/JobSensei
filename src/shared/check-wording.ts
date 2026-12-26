@@ -22,7 +22,11 @@ const unproven = (message: string) => [
 /** Findings about one line and its evidence, told apart by the message. */
 const LINE_WORDS: Array<[RegExp, string | ((message: string) => string)]> = [
   [/ongoing evidence/i, "This says you do it now, but your career files show it only as past work."],
-  [/upgrades ownership/i, "This claims a bigger part in the work than your career files show."],
+  [/upgrades ownership/i, (message) => { const work = message.match(/evidence: ([\s\S]+)\.$/)?.[1]; return `This claims a bigger part in ${work ? `“${work}”` : "the work"} than your career files show.`; }],
+  [/job title no record shows/i, (message) => `Your career files don't show the job title ${message.match(/shows: (.+)\.$/)?.[1] ?? "in this line"}.`],
+  [/as the start of the career/i, (message) => `This tells later work as the start of your career: ${listed(message.match(/career: (.+)\.$/)?.[1]?.split(", ") ?? [])}.`],
+  [/history with the company/i, "This says you already knew or followed this company, and your career files don't say so."],
+  [/work was shipped/i, "This says you shipped it, but your career files only show that you tried or tested it."],
   [/public metrics? `/i, (message) => `Your career files don't show ${listed(unproven(message))}.`],
   [/only studied/i, "This names something you only studied as if you used it at work."],
   [/^names terms the cited|^skills not found/i, (message) => { const names = unproven(message); return names.length ? `Your career files don't show ${listed(names)}.` : "This names something your career files don't mention."; }],
