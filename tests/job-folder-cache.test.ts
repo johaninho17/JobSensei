@@ -28,11 +28,13 @@ async function pinTimes(paths: string[]): Promise<void> {
 }
 
 describe("per-job refresh cache", () => {
-  it("does not reread a job whose inputs are unchanged, and rereads it when one changes", async () => {
+  // What is and isn't read again is counted in tests/job-list-cache.test.ts.
+  it("rereads a job when an input changes, even with its old date put back", async () => {
     const { root, job } = await workspaceWithJob();
     expect((await listJobFolders(root))[0].title).toBe("Solutions Engineer");
-    await rewriteKeepingMtime(join(job, ".sensei", "job.json"), JSON.stringify({ company: "Northstar Labs", title: "Changed" }));
-    expect((await listJobFolders(root))[0].title).toBe("Solutions Engineer");
+    await rewriteKeepingMtime(join(job, ".sensei", "job.json"), JSON.stringify({ company: "Northstar Labs", title: "Support Engineer" }));
+    expect((await listJobFolders(root))[0].title).toBe("Support Engineer");
+    await writeFile(join(job, ".sensei", "job.json"), JSON.stringify({ company: "Northstar Labs", title: "Changed" }));
     const later = new Date(Date.now() + 5_000);
     await utimes(join(job, ".sensei", "job.json"), later, later);
     expect((await listJobFolders(root))[0].title).toBe("Changed");
