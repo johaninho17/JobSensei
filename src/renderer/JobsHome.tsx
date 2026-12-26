@@ -8,7 +8,7 @@ import { DEFAULT_RANKING, areasFor, rankInbox, type JobSearchState, type Ranking
 import { jobsToCsv } from "../shared/jobs-csv";
 import { localDay } from "../shared/dates";
 import { TRACKER_STATUSES, type InterviewOverview, type JobFolderSummary, type JobQueue, type JobTrackerUpdate, type TrackerStatus } from "../shared/schemas";
-import { STALE_DAYS, TRACKER_LABELS, effectiveStatus, isArchived, notSentYet, readyToSend, staleApplications } from "../shared/tracker";
+import { STALE_DAYS, TRACKER_LABELS, effectiveStatus, isArchived, notSentYet, readyToSend, staleApplications, statusGroupOf } from "../shared/tracker";
 import { jobCompany, plural, saveFavoriteJobIds, storedFavoriteJobIds, type JobWorkspaceTab, type QueueJob } from "./app-shared";
 import { askConfirm } from "./confirm";
 import { draftFound, foundError, saveFound } from "./found-actions";

@@ -1,6 +1,6 @@
 // Jobs page organizing controls: filters, saved views, the company strip, and the tag editor.
 // The logic lives in src/shared/job-organize.ts; these only draw it.
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { SETTINGS_BANDS } from "../shared/agy-behavior";
 import { FIT_BANDS, JOB_SETTINGS_BANDS, WORK_MODES, companySummary, facetOptions, facetsActive, jobViewsSchema, normalizeTags, NO_FACETS, type JobFacets, type JobView } from "../shared/job-organize";
 import type { JobFolderSummary } from "../shared/schemas";
