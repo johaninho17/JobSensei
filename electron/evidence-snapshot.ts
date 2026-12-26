@@ -742,8 +742,8 @@ export function profileInstructionLines(profile?: CandidateProfile | null, write
     ...(boundaries.length ? [`The candidate's own truth boundaries (never cross them): ${boundaries.join(" ")}`] : []),
     ...(practiceCountsAsEvidence(profile) ? [] : [PRACTICE_NOT_EVIDENCE_LINE]),
     confidentialNames.length
-      ? `Never name these clients or partners in the resume or cover letter; describe them by industry instead (naming the industry is fine): ${confidentialNames.join(", ")}.`
-      : "Never name clients or partners in the resume or cover letter; describe them by industry instead (naming the industry is fine).",
+      ? `Never name these clients or partners in the ${writeLetter ? "resume or cover letter" : "resume"}; describe them by industry instead (naming the industry is fine): ${confidentialNames.join(", ")}.`
+      : `Never name clients or partners in the ${writeLetter ? "resume or cover letter" : "resume"}; describe them by industry instead (naming the industry is fine).`,
     // Always strict (#567): the "standard" filter setting was removed with the other voice knobs.
     "Avoid AI filler (delve, leverage, utilize, empower, enhance, showcase, facilitate, unlock, propel, pivotal, robust, tapestry, realm, synergy, beacon, intersection) unless styleRules list a phrase as the candidate's own.",
     // Recruiter Edition (plan Q3, owner of this rule): the recruiter's instructions, for every candidate and for this

@@ -3,7 +3,7 @@
 // only that line of the file. Read from what the draft saved; what it didn't save is left out, never guessed.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { baseLetterParagraphs } from "../src/shared/base-cover-letter";
+import { letterBody } from "../src/shared/base-cover-letter";
 import { findingWords } from "../src/shared/check-wording";
 import { boldStart, plainLine, requestState, unseenWords, withMarks, type DocumentNote, type JobBlock, type JobDocument, type JobLine, type JobLines, type JobRequest, type LineChoice } from "../src/shared/job-lines";
 import { documentNotes, lineText, type NoteDocument } from "../src/shared/line-notes";
@@ -71,7 +71,7 @@ function readResume(loaded: LoadedApplication): ReadDocument {
 
 function readLetter(markdown: string, base: string[] | null): ReadDocument {
   const file = markdown.split("\n");
-  const paragraphs = baseLetterParagraphs(markdown);
+  const paragraphs = letterBody(markdown);
   const changes = base ? compareResume([{ name: "Letter", lines: base }], [{ name: "Letter", lines: paragraphs }]).sections[0]!.changes : [];
   const kept = changes.filter((change) => change.state !== "removed");
   return { file, places: placesOf(file, paragraphs.map((text, index) => ({ text, change: kept[index] ?? null }))), base: base ?? [], leftOut: changes.filter((change) => change.state === "removed").map((change) => change.text), compared: Boolean(base) };
@@ -79,7 +79,7 @@ function readLetter(markdown: string, base: string[] | null): ReadDocument {
 
 async function readDocuments(workspacePath: string, loaded: LoadedApplication): Promise<Record<NoteDocument, ReadDocument | null>> {
   const base = loaded.coverMarkdown ? await readBaseCoverLetter(workspacePath, loaded.candidateProfile).catch(() => null) : null;
-  return { resume: loaded.resumeMarkdown ? readResume(loaded) : null, letter: loaded.coverMarkdown ? readLetter(loaded.coverMarkdown, base?.paragraphs ?? null) : null };
+  return { resume: loaded.resumeMarkdown ? readResume(loaded) : null, letter: loaded.coverMarkdown ? readLetter(loaded.coverMarkdown, base?.body ?? null) : null };
 }
 
 /** Whether the person kept these words as they are. */

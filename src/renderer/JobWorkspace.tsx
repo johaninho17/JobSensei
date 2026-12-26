@@ -69,7 +69,8 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
   onInsertPrompt: (action: Pick<JobAction, "prompt" | "label">) => void;
   /** Why the draft asked for here didn't start. */
   draftProblem: string | null;
-  onUpdateTracker: (update: JobTrackerUpdate) => Promise<void>;
+  /** Saves the change; gives back what Undo does, when there is something to undo. */
+  onUpdateTracker: (update: JobTrackerUpdate) => Promise<(() => Promise<void>) | undefined>;
   onJobChanged: (job: JobFolderSummary) => void;
   onJobRenamed?: (oldId: string, job: JobFolderSummary) => void;
 }) {
@@ -422,7 +423,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
                 action={step?.action ? { label: busy && kind === "pdfs" ? "Making…" : step.action, onClick: act, disabled: kind === "write" && !draftAction } : undefined}>
                 {step?.quiet && <button className="btn-link" disabled={busy} onClick={actQuietly}>{step.quiet}</button>}
                 {kind === "offer" && <button className="btn-quiet" onClick={() => saveOutcome("declined")}>I declined it</button>}
-                {(kind === "write" || kind === "resume") && !drafted && <button className="btn-quiet" onClick={() => void onUpdateTracker({ archivedAt: localDay() }).then(() => toast("Archived. It is under Archived in Jobs."))}>Not for me</button>}
+                {(kind === "write" || kind === "resume") && !drafted && <button className="btn-quiet" onClick={() => void onUpdateTracker({ archivedAt: localDay() }).then((undo) => { if (undo) toast("Archived. It is under Archived in Jobs.", () => void undo()); })}>Not for me</button>}
                 {stale && <button className="btn-quiet" onClick={() => onInsertPrompt(draftAction)}>Write it again</button>}
               </NextStep> : null}
           {draftProblem && <Problem>{draftProblem}</Problem>}

@@ -196,7 +196,7 @@ export function JobChecks({ job, status, loading, evaluationPath, onStatus }: { 
       {missing.length > 0 && <p>An application system may not find these in the PDF: {missing.join(", ")}.</p>}
     </section>
     {(status?.evaluation || evaluationPath) && <section aria-label="Fit">
-      <h2>How you fit</h2>
+      <h2>{FEATURES.candidates ? "How they fit" : "How you fit"}</h2>
       {status?.evaluation ? <EvaluationPanel jobId={job.id} view={status.evaluation} stretch={job.stretch} /> : <DocInline path={evaluationPath} label="evaluation" />}
     </section>}
   </div>;

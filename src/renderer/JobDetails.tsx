@@ -19,7 +19,7 @@ import { useUiState } from "./ui-state";
 import { useUnsavedEdits, whenSaved } from "./unsaved";
 
 /** The job's facts, and what the person notes about the application. */
-export function JobDetails({ job, posting, onUpdate, onEdit, children }: { job: JobFolderSummary; /** The job has a posting; without one it has no facts to miss. */ posting: boolean; onUpdate: (update: JobTrackerUpdate) => Promise<void>; /** Opens EditJobDetails. */ onEdit: () => void; children?: ReactNode }) {
+export function JobDetails({ job, posting, onUpdate, onEdit, children }: { job: JobFolderSummary; /** The job has a posting; without one it has no facts to miss. */ posting: boolean; onUpdate: (update: JobTrackerUpdate) => Promise<unknown>; /** Opens EditJobDetails. */ onEdit: () => void; children?: ReactNode }) {
   const tracker = job.tracker;
   // Unsaved notes stay for the session (#452); the key holds the saved text, so a save elsewhere starts over from it.
   const [notes, setNotes] = useUiState(`job:${job.id}:notes:${tracker?.notes ?? ""}`, tracker?.notes ?? "");

@@ -13,7 +13,7 @@ const RESULT_LABELS: Record<NonNullable<JobOutcome["result"]>, string> = { rejec
  * What happened with a job, for learning: the real interviews (prep alone never counts) and, once closed, how it ended
  * and why. Saved in the tracker (`interviews`, `outcome`); an older "Outcome: …" note is read once and moved over.
  */
-export function DebriefPanel({ job, prepared, closed, onUpdateTracker, onInsertPrompt }: { job: JobFolderSummary; /** Rounds with prep, from the same list the interview pages show. */ prepared: number; closed: boolean; onUpdateTracker: (update: JobTrackerUpdate) => Promise<void>; onInsertPrompt: (action: Pick<JobAction, "prompt" | "label">) => void }) {
+export function DebriefPanel({ job, prepared, closed, onUpdateTracker, onInsertPrompt }: { job: JobFolderSummary; /** Rounds with prep, from the same list the interview pages show. */ prepared: number; closed: boolean; onUpdateTracker: (update: JobTrackerUpdate) => Promise<unknown>; onInsertPrompt: (action: Pick<JobAction, "prompt" | "label">) => void }) {
   const notes = job.tracker?.notes ?? "";
   const interviews = job.tracker?.interviews ?? [];
   const legacyReason = /^Outcome: (.*)$/m.exec(notes)?.[1] ?? "";

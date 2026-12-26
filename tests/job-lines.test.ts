@@ -10,6 +10,7 @@ import { saveMarkdownFile } from "../electron/files";
 import { chooseLine, jobLinesFor, keepPart, linesOpened } from "../electron/job-lines";
 import { LineWriter, parseLineReply } from "../electron/line-writer";
 import { resumeChangesFor } from "../electron/resume-changes";
+import { letterBody } from "../src/shared/base-cover-letter";
 import { boldStart, linesOf, notOpened, plainLine, requestState, toCheck, withMarks, type JobLine } from "../src/shared/job-lines";
 
 const JOB = "parcelwren-carrier-integrations-engineer";
@@ -42,6 +43,27 @@ describe("reading the lines", () => {
     const text = read!.blocks.map((block) => block.kind === "line" ? block.line.text : plainLine(block.markdown)).join(" ");
     for (const words of ["ALEX MORGAN", "PROFESSIONAL EXPERIENCE", "Kinetics Data Platform", "EDUCATION", "Mentored a distributed squad"]) expect(text).toContain(words);
     expect(linesOf(letter)).toHaveLength(4);
+  });
+
+  it("keeps a letter paragraph cut to a few words as a line, with Undo (#718)", async () => {
+    const before = await readFile(join(root, "jobs", JOB, "cover_letter.md"), "utf8");
+    const last = linesOf((await jobLinesFor(root, JOB)).letter).at(-1)!;
+    for (const words of ["Thank you. I would be glad to talk.", "Glad to talk"]) {
+      await chooseLine(root, JOB, { document: "letter", id: last.id, line: last.text, choice: "reword", text: words });
+      const now = linesOf((await jobLinesFor(root, JOB)).letter);
+      expect(now.map((entry) => entry.text)).toContain(words);
+      expect(now).toHaveLength(4);
+      await chooseLine(root, JOB, { document: "letter", id: null, line: words, choice: "oldWords" });
+      expect(await readFile(join(root, "jobs", JOB, "cover_letter.md"), "utf8")).toBe(before);
+    }
+  });
+
+  it("takes no greeting, sign-off, name or address for a paragraph of the letter", () => {
+    const body = ["I like this work.", "Regards to the team are due, too.", "Talk soon."];
+    expect(letterBody(`Alex Morgan\n\n12 Pine Street\n\nDecember 1, 2026\n\nDear team,\n\n${body.join("\n\n")}\n\nBest regards,\nAlex Morgan`)).toEqual(body);
+    expect(letterBody("Hello,\n\nShort one.\n\nThank you,\n\nAlex Morgan")).toEqual(["Short one."]);
+    // Without a greeting and a sign-off only full paragraphs count, as before.
+    expect(letterBody("Alex Morgan\n\nShort one.")).toEqual([]);
   });
 
   it("says what changed, with the line before and what the files say, and nothing on a line as it was", async () => {
