@@ -231,3 +231,8 @@
   .about-group { display: block; }
   .about-group > h3 { padding: 0 0 var(--space-2); }
 }
+@container app-page (max-width: 720px) {
+  /* In a wrapping row the group names would sit between the sections. */
+  .about-page .section-nav-group { display: none; }
+}
+.debrief-review { display: grid; gap: var(--space-3); }

@@ -63,7 +63,8 @@ function recordingRow(recording: Recording, { jobs, reviews, inJob = false, onOp
     id: recording.path,
     title: inJob ? stage || recording.title || "Interview" : recordingTitle(recording, job),
     more: entry?.review?.overall?.topFixes[0],
-    place: [recording.who || (inJob ? null : stage), recordingDay(recording)].filter(Boolean).join(", "),
+    // The round is said once: a recording with no job and no title is named after it.
+    place: [recording.who || (inJob || !(job || recording.title) ? null : stage), recordingDay(recording)].filter(Boolean).join(", "),
     state: short ? "Short, not read" : recording.state === "skipped" ? "Skipped" : WAITING[entry?.state ?? ""] ?? (recording.kind === "practice" ? "Practice" : recording.kind === "notes" ? "Notes" : ""),
     actions: suggested && linkRecording() ? <button type="button" className="btn-quiet btn-small" title={jobName(suggested)} onClick={() => void link(suggested.id)}>Link to {jobCompany(suggested)}</button> : undefined,
     detail: <div className="recording-detail">
