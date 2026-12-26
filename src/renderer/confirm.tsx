@@ -2,6 +2,7 @@
 // browser's native window.confirm, which looks out of place and blocks the page. <ConfirmHost /> (mounted once in App)
 // draws the dialog in the app's own style; Escape or Cancel answers no, the confirm button yes.
 import { useEffect, useRef, useState } from "react";
+import { Dialog } from "./Dialog";
 
 export type ConfirmRequest = {
   title: string;
@@ -54,17 +55,13 @@ export function ConfirmHost() {
   const cancelFirst = Boolean(request && firstAnswer(request) === "cancel");
   useEffect(() => { if (request) focusRef.current?.focus(); }, [request]);
   if (!request) return null;
-  return <div className="search-overlay" role="presentation" onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); answer(false); } }} onMouseDown={(event) => { if (event.target === event.currentTarget) answer(false); }}>
-    <div className="company-dialog confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-dialog-title" aria-describedby={request.body ? "confirm-dialog-body" : undefined}>
-      <h2 id="confirm-dialog-title">{request.title}</h2>
-      {request.body && <p id="confirm-dialog-body">{request.body}</p>}
-      <div className="company-dialog-actions">
-        <button type="button" ref={cancelFirst ? focusRef : undefined} className={request.risk === "old" && cancelFirst ? "btn-primary" : "btn-quiet"} onClick={() => answer(false)}>{request.cancelLabel ?? "Cancel"}</button>
-        <button type="button" ref={request.instead || cancelFirst ? undefined : focusRef} className={request.risk === "loses" ? "btn-primary is-danger" : request.instead || cancelFirst ? "btn-quiet" : "btn-primary"} onClick={() => answer(true)}>{request.confirmLabel}</button>
-        {request.instead && <button type="button" ref={focusRef} className="btn-primary" onClick={() => { const { act } = request.instead!; answer(false); act(); }}>{request.instead.label}</button>}
-      </div>
-    </div>
-  </div>;
+  return <Dialog key={request.title} title={request.title} role="alertdialog" className="confirm-dialog" describedBy={request.body ? "confirm-dialog-body" : undefined} closeOnOutside onClose={() => answer(false)} actions={<>
+    <button type="button" ref={cancelFirst ? focusRef : undefined} className={request.risk === "old" && cancelFirst ? "btn-primary" : "btn-quiet"} onClick={() => answer(false)}>{request.cancelLabel ?? "Cancel"}</button>
+    <button type="button" ref={request.instead || cancelFirst ? undefined : focusRef} className={request.risk === "loses" ? "btn-primary is-danger" : request.instead || cancelFirst ? "btn-quiet" : "btn-primary"} onClick={() => answer(true)}>{request.confirmLabel}</button>
+    {request.instead && <button type="button" ref={focusRef} className="btn-primary" onClick={() => { const { act } = request.instead!; answer(false); act(); }}>{request.instead.label}</button>}
+  </>}>
+    {request.body && <p id="confirm-dialog-body">{request.body}</p>}
+  </Dialog>;
 }
 
 /** For tests: the requests waiting, and a way to answer the first. */

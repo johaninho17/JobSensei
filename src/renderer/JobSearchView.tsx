@@ -1,25 +1,21 @@
-// Job Search page: search settings, Run now, and the inbox of found postings ranked by quick fit.
+// The searching behind Jobs: settings, runs, and the matches already dealt with (U229). New matches are in JobsHome.tsx.
 // Agy only finds links; the app opened, saved, and rated every posting shown here (electron/job-search.ts).
-import { FitRing, InfoTip } from "./BentoPrimitives";
-import { AppPage, GroupHead, ViewSwitch } from "./Templates";
 import { askConfirm } from "./confirm";
-import { focusLocation, locationLine, workModeOf } from "../shared/posting-fields";
-import { normalPayText } from "../shared/pay";
+import { GroupedList, type ListRow } from "./GroupedList";
 import { useEffect, useMemo, useState } from "react";
 import {
-  DEFAULT_JOB_SEARCH_SETTINGS, SEARCH_BOARDS, SEARCH_LEVELS, SKIPPED_BOARDS, WORK_SETUPS, DEFAULT_RANKING, QUIET_DAYS, effectiveFit, rankInbox, searchProgressText, shortDay, type RankingWeights,
-  type InboxItem, type JobSearchSettings, type JobSearchState, type ScheduleInfo, type SearchRun, type SearchStatus, type WatchedSuggestion, areasFor, quietCompanies, repeatsAgyFailure, searchLooksFor, joinPlaces, parsePlaces } from "../shared/job-search";
-import { oneOf, useUiState } from "./ui-state";
+  SEARCH_BOARDS, SEARCH_LEVELS, SKIPPED_BOARDS, WORK_SETUPS, QUIET_DAYS, rankInbox, searchProgressText, shortDay,
+  type InboxItem, type JobSearchSettings, type JobSearchState, type ScheduleInfo, type SearchRun, type SearchStatus, type WatchedSuggestion, quietCompanies, repeatsAgyFailure, joinPlaces, parsePlaces } from "../shared/job-search";
+import { useUiState } from "./ui-state";
+import { AppPage, ViewSwitch } from "./Templates";
 import { Section } from "./Section";
-import { draftFound, foundError, foundRowId, saveFound } from "./found-actions";
+import { draftFound, foundError } from "./found-actions";
 import { boardKey, boardName, boardRef } from "../shared/boards";
+import { EmptyLine, Problem } from "./States";
 
-type Tab = "matches" | "drafting" | "saved" | "dismissed" | "settings" | "runs";
-type Sort = "fit" | "newest" | "company";
-const SORTS = ["fit", "newest", "company"] as const satisfies readonly Sort[];
+type Tab = "settings" | "runs" | "found";
+const TABS = ["settings", "runs", "found"] as const satisfies readonly Tab[];
 
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : /(?:ch|sh|s|x)$/.test(word) ? "es" : "s"}`;
-const capital = (text: string | null) => text ? text[0].toUpperCase() + text.slice(1) : null;
 const SETUP_LABEL: Record<(typeof WORK_SETUPS)[number], string> = { remote: "Remote", hybrid: "Hybrid", onsite: "On-site" };
 
 /** Why postings were left out of a run, one group per reason, largest first; each group opens to its examples (#121). */
@@ -56,249 +52,83 @@ export function runSummary(run: SearchRun, runs: SearchRun[] = []): string {
   return `${head}${notes ? ` (${notes})` : ""}.`;
 }
 
-export function JobSearchView({ ranking = DEFAULT_RANKING, status, focusId, onQueueFound, onQueueSaved, onOpenJob, onToast }: {
-  /** How matches are ordered (Agy page → Behavior → Job Search ranking). */
-  ranking?: RankingWeights;
-  /** A match to show and scroll to when the page opens (from Today). */
-  focusId?: string;
+/** The searching behind Jobs: what to look for, the runs, and the matches already dealt with. New ones stand in Jobs. */
+export function JobSearchView({ status, onBack, onQueueSaved, onOpenJob, onToast }: {
   /** The run's live status, kept by the app so it survives leaving this page. */
   status: SearchStatus;
-  /** Sends a found job to the application queue; returns how many jobs are ahead of it. */
-  onQueueFound: (id: string, auto: boolean) => Promise<number>;
+  onBack: () => void;
   /** Sends a saved match's job (already in Jobs) for drafts; resolves to how many jobs are ahead in the queue. */
   onQueueSaved: (jobId: string) => Promise<number>;
   onOpenJob: (jobId: string) => void;
   onToast: (message: string, undo?: () => void) => void;
 }) {
   // Tab and the last loaded search stay for the session, so a return visit shows them at once (#452).
-  const [tab, setTab] = useUiState<Tab>("search:tab", "matches");
+  const [tab, setTab] = useUiState<Tab>("search:view", "settings");
   const [settings, setSettings] = useUiState<JobSearchSettings | null>("search:settings", null);
   const [state, setState] = useUiState<JobSearchState | null>("search:state", null);
   const running = status.running;
   const [error, setError] = useState("");
-  const [sort, setSort] = useUiState<Sort>("sensei-search-sort", "fit", { saved: oneOf(SORTS) });
-  const [selecting, setSelecting] = useState(false);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    void window.sensei.jobSearch.get().then((result) => { setSettings(result.settings); setState(result.state); }).catch((reason) => setError(String(reason?.message ?? reason)));
+    void window.sensei.jobSearch.get().then((result) => { setSettings(result.settings); setState(result.state); }).catch((reason) => setError(foundError(reason)));
     return window.sensei.jobSearch.onUpdated(setState);
   }, []);
 
-  // Opened on one match (from Today): show its tab and scroll it into view once the list is loaded.
-  const focusItem = focusId ? state?.items.find((item) => item.id === focusId) ?? null : null;
-  useEffect(() => {
-    if (!focusItem) return;
-    setTab(focusItem.status === "queued" ? "drafting" : focusItem.status === "saved" ? "saved" : focusItem.status === "dismissed" ? "dismissed" : "matches");
-    window.requestAnimationFrame(() => document.getElementById(foundRowId(focusItem.id))?.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
-  }, [focusItem?.id]);
-
-  // Matches are only new finds; jobs sent for drafts, saved, or dismissed each get their own tab.
-  const live = useMemo(() => rankInbox((state?.items ?? []).filter((item) => item.status === "new"), sort, ranking), [state, sort, ranking]);
-  const byStatus = (status: InboxItem["status"]) => rankInbox((state?.items ?? []).filter((item) => item.status === status), "newest");
-  const drafting = byStatus("queued");
-  const savedItems = byStatus("saved");
-  const dismissedItems = byStatus("dismissed");
-  const bar = settings?.minFit ?? DEFAULT_JOB_SEARCH_SETTINGS.minFit;
-  const above = live.filter((item) => effectiveFit(item) >= bar && !item.fit.blockers.length);
-  const below = live.filter((item) => !above.includes(item));
-  const newCount = live.filter((item) => item.status === "new").length;
+  const byStatus = (wanted: InboxItem["status"]) => rankInbox((state?.items ?? []).filter((item) => item.status === wanted), "newest");
+  const dismissed = byStatus("dismissed");
   const lastRun = state?.runs.at(-1) ?? null;
-
-  async function runNow(mode: "search" | "watched") {
-    setError("");
-    try {
-      await window.sensei.jobSearch.run(mode);
-      setTab("matches");
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : String(reason));
-    }
-  }
-
-  async function turnOnSchedule() {
+  const act = async (run: () => Promise<void>) => { setError(""); setBusy(true); try { await run(); } catch (reason) { setError(foundError(reason)); } finally { setBusy(false); } };
+  const runNow = (mode: "search" | "watched") => act(() => window.sensei.jobSearch.run(mode));
+  const turnOnSchedule = () => act(async () => {
     if (!settings) return;
-    setError("");
-    try {
-      setSettings(await window.sensei.jobSearch.saveSettings({ ...settings, schedule: { ...settings.schedule, enabled: true } }));
-      onToast(settings.schedule.mode === "daily" ? `Scheduled search on: once a day, the first time your computer is on after ${settings.schedule.after}.` : "Scheduled search on.");
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : String(reason));
-    }
-  }
-
-  async function removeAllDismissed() {
-    if (!(await askConfirm({ title: `Remove ${dismissedItems.length} dismissed ${dismissedItems.length === 1 ? "match" : "matches"}?`, body: "They won't come back in a search.", confirmLabel: "Remove", risk: "loses" }))) return;
-    setState(await window.sensei.jobSearch.remove(dismissedItems.map((item) => item.id)));
+    setSettings(await window.sensei.jobSearch.saveSettings({ ...settings, schedule: { ...settings.schedule, enabled: true } }));
+    onToast(settings.schedule.mode === "daily" ? `Scheduled search on: once a day, the first time your computer is on after ${settings.schedule.after}.` : "Scheduled search on.");
+  });
+  const removeAllDismissed = () => act(async () => {
+    if (!(await askConfirm({ title: `Remove ${dismissed.length} dismissed ${dismissed.length === 1 ? "match" : "matches"}?`, body: "They won't come back in a search.", confirmLabel: "Remove", risk: "loses" }))) return;
+    setState(await window.sensei.jobSearch.remove(dismissed.map((item) => item.id)));
     onToast("Dismissed matches removed.");
-  }
-
-  function toggle(id: string) {
-    setSelected((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
-  }
-
-  async function rate(ids: string[]) {
-    setError("");
-    try {
-      await window.sensei.jobSearch.rate(ids.slice(0, 10));
-      setSelecting(false);
-      setSelected(new Set());
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : String(reason));
-    }
-  }
-
-  async function dismiss(ids: string[]) {
-    if (!ids.length) return;
-    setBusy(true);
-    try {
-      setState(await window.sensei.jobSearch.setStatus(ids, "dismissed"));
-      setSelected(new Set());
-      onToast(`Dismissed ${plural(ids.length, "job")}.`, () => void window.sensei.jobSearch.setStatus(ids, "new").then(setState));
-    } finally { setBusy(false); }
-  }
-
-  async function save(ids: string[]) {
-    setBusy(true);
-    try {
-      const message = await saveFound(ids);
-      setState((await window.sensei.jobSearch.get()).state);
-      setSelected(new Set());
-      onToast(message);
-    } catch (reason) {
-      setError(foundError(reason));
-    } finally { setBusy(false); }
-  }
-
-  async function queue(ids: string[]) {
-    setBusy(true);
-    try {
-      const message = await draftFound(ids, (id) => onQueueFound(id, false));
-      setState((await window.sensei.jobSearch.get()).state);
-      setSelected(new Set());
-      onToast(message);
-    } catch (reason) {
-      setError(foundError(reason));
-    } finally { setBusy(false); }
-  }
-
+  });
   /** A saved match already has its job in Jobs; its drafts go into that job. */
-  async function draftSaved(jobId: string) {
-    setBusy(true);
-    try {
-      const ahead = await onQueueSaved(jobId);
-      setState((await window.sensei.jobSearch.get()).state);
-      onToast(`Sent 1 job for drafts${ahead ? ` (${ahead} ahead in the queue)` : ""}.`);
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : String(reason));
-    } finally { setBusy(false); }
-  }
+  const draftSaved = (jobId: string) => act(async () => {
+    const message = await draftFound([jobId], onQueueSaved);
+    setState((await window.sensei.jobSearch.get()).state);
+    onToast(message);
+  });
+  const row = (item: InboxItem): ListRow => ({
+    id: item.id, title: item.title ?? "Untitled role", place: item.company ?? "Company not named",
+    state: item.status === "queued" ? `Sent${item.autoQueued ? " by itself" : ""}${item.queuedAt ? ` ${shortDay(item.queuedAt) ?? ""}` : ""}` : `Found ${shortDay(item.foundAt) ?? ""}`,
+    onOpen: item.jobId ? () => onOpenJob(item.jobId!) : () => void window.sensei.jobSearch.openPosting(item.id),
+    actions: item.status === "saved" && item.jobId ? <button className="btn-quiet btn-small" disabled={busy} onClick={() => void draftSaved(item.jobId!)}>Write resume and letter</button>
+      : item.status === "dismissed" ? <><button className="btn-quiet btn-small" disabled={busy} onClick={() => void act(async () => setState(await window.sensei.jobSearch.setStatus([item.id], "new")))}>Put back</button><button className="btn-link" disabled={busy} onClick={() => void act(async () => setState(await window.sensei.jobSearch.remove([item.id])))}>Remove</button></>
+      : undefined,
+  });
+  const groups = [{ id: "sent", title: "Sent for drafts", rows: byStatus("queued").map(row), first: 8 }, { id: "saved", title: "Saved", rows: byStatus("saved").map(row), first: 8 }, { id: "dismissed", title: "Not for me", rows: dismissed.map(row), first: 8 }];
 
-  function renderItem(item: InboxItem) {
-    const isSelected = selected.has(item.id);
-    // Every fact in one style (#210): place and setup on one line, pay through formatPay, no raw board text.
-    const facts = [locationLine(focusLocation(item.location, areasFor(settings?.locations ?? [])), workModeOf(item.workSetup) ?? workModeOf(item.location)), normalPayText(item.pay), capital(item.level), item.postedAt ? `Posted ${shortDay(item.postedAt) ?? item.postedAt}` : null, boardName(item.board)].filter(Boolean);
-    return <li key={item.id} id={foundRowId(item.id)} className={`find-row${isSelected ? " is-selected" : ""}${item.id === focusId ? " is-focused" : ""}`} onClick={selecting ? () => toggle(item.id) : undefined}>
-      {selecting && <input type="checkbox" checked={isSelected} onChange={() => toggle(item.id)} onClick={(event) => event.stopPropagation()} aria-label={`Select ${item.company ?? ""} ${item.title ?? ""}`} />}
-      <span className="find-fit" title={item.agyFit ? `Agy's light rating (quick fit ${item.fit.score.toFixed(1)}); the full rating runs when you draft` : "Quick fit: the app's own check of your files against the posting, not a full rating"}><FitRing rating={effectiveFit(item)} size={40} />{item.agyFit && <small className="fit-badge-source">Agy</small>}</span>
-      <div className="find-main">
-        {selecting ? <strong>{item.title ?? "Untitled role"}</strong> : <button className="find-title" title="Open the posting in your browser" onClick={() => void window.sensei.jobSearch.openPosting(item.id)}>{item.title ?? "Untitled role"} <span aria-hidden="true">↗</span></button>} <span className="find-company">{item.company ?? "Company not named"}</span>{item.watched && <span className="find-tag">Watched company</span>}{item.likeInterviewed && <span className="find-tag" title="Ranked a little higher: similar to a job where you got a real interview">{item.likeInterviewed}</span>}
-        {facts.length > 0 && <p className="find-facts">{/* The dot stays with the fact before it, so a wrapped line never starts with one. */ facts.join("\u00a0· ")}</p>}
-        {item.fit.blockers.length > 0 && <p className="find-tags">{item.fit.blockers.map((text) => <span key={text} className="find-tag is-blocker">{text}</span>)}</p>}
-      </div>
-      {/* Right side (#345): when the app found it, then one row of same-height buttons, the main action filled. */}
-      {!selecting && <div className="find-side">
-        {shortDay(item.foundAt) && <small className="find-found" title={new Date(item.foundAt).toLocaleString()}>Found {shortDay(item.foundAt)}</small>}
-        <div className="find-actions">
-          {item.status === "new" && <>
-            <button className="btn-primary" title="Agy writes the resume and letter; nothing is sent" disabled={busy} onClick={() => void queue([item.id])}>Draft</button>
-            <button className="btn-quiet" disabled={busy} onClick={() => void save([item.id])}>Save</button>
-            <button className="btn-quiet is-plain" disabled={busy} onClick={() => void dismiss([item.id])}>Dismiss</button>
-          </>}
-          {item.status === "saved" && item.jobId && <>
-            <button className="btn-primary" title="Agy writes the resume and letter; nothing is sent" disabled={busy} onClick={() => void draftSaved(item.jobId!)}>Draft</button>
-            <button className="btn-quiet" onClick={() => onOpenJob(item.jobId!)}>Open in Jobs</button>
-          </>}
-          {item.status === "queued" && <span className="muted">{item.autoQueued ? "Sent for drafts automatically" : "Sent for drafts"}{item.queuedAt ? ` ${shortDay(item.queuedAt) ?? ""}` : ""}</span>}
-          {item.status === "dismissed" && <>
-            <button className="btn-quiet" disabled={busy} onClick={() => void window.sensei.jobSearch.setStatus([item.id], "new").then(setState)}>Restore</button>
-            <button className="btn-quiet is-plain" disabled={busy} onClick={() => void window.sensei.jobSearch.remove([item.id]).then(setState)}>Remove</button>
-          </>}
-        </div>
-      </div>}
-    </li>;
-  }
-
-  const visibleNew = live.filter((item) => item.status === "new").map((item) => item.id);
-  return <AppPage className="job-search" title="Job Search"
-    views={<ViewSwitch<Tab> label="Job Search" value={tab} onChange={setTab} views={[
-      // Two grouped segments (#239): the found jobs, and the search itself.
-      { id: "matches", label: "Matches", count: newCount || null, group: "Matches" },
-      { id: "drafting", label: "Sent for drafts", count: drafting.length || null, group: "Matches" },
-      { id: "saved", label: "Saved", count: savedItems.length || null, group: "Matches" },
-      { id: "dismissed", label: "Dismissed", count: dismissedItems.length || null, group: "Matches" },
-      { id: "settings", label: "Search settings", group: "Search" },
-      { id: "runs", label: "Runs", count: state?.runs.length || null, group: "Search" },
-    ]} />}
-    status={<>{running ? <strong role="status">{searchProgressText(status)} You can leave this page.</strong>
-      : lastRun && lastRun.status !== "running" ? <span title={runSummary(lastRun, state?.runs)}>{`Last ${lastRun.source === "watched" ? "check" : "search"} ${new Date(lastRun.startedAt).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}: ${lastRun.status === "failed" ? "didn't finish" : `${lastRun.added} new`}`}</span> : null}
-      {settings && <ScheduleStatus settings={settings} onTurnOn={() => void turnOnSchedule()} />}</>}
-    tip={<><p>Agy searches the job boards with your settings; the app opens every link, drops closed and old postings, and rates each one against your files.</p><p>A search uses one Agy run; checking watched companies and rating postings use none.</p></>}
+  return <AppPage title="Job search" titleId="search-title" className="search-page"
+    views={<ViewSwitch label="Job search" views={TABS.map((id) => ({ id, label: { settings: "What to look for", runs: "Runs", found: "Dealt with" }[id] }))} value={tab} onChange={setTab} />}
+    status={<span role="status">{running ? `${searchProgressText(status)} You can leave this page.`
+      : lastRun && lastRun.status !== "running" ? <span title={runSummary(lastRun, state?.runs)}>{`Last ${lastRun.source === "watched" ? "check" : "search"} ${new Date(lastRun.startedAt).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}: ${lastRun.status === "failed" ? "didn't finish" : `${lastRun.added} new`}. `}</span> : null}
+      {settings && <ScheduleStatus settings={settings} onTurnOn={() => void turnOnSchedule()} />}</span>}
     actions={<>
-      {(settings?.watched.length ?? 0) > 0 && <button className="btn-quiet" disabled={running || !settings?.titles.length} onClick={() => void runNow("watched")}>Check watched companies</button>}
-      <button className="btn-primary" disabled={running || !settings?.titles.length} title={settings?.titles.length ? undefined : "Add at least one job title in Search settings"} onClick={() => void runNow("search")}>{running ? "Searching…" : "Run now"}</button>
-    </>}
-    toolbar={tab === "dismissed" && dismissedItems.length > 0 ? <><span className="toolbar-spacer" /><button className="btn-quiet" disabled={busy} onClick={() => void removeAllDismissed()}>Remove all</button></> : tab === "matches" && live.length > 0 ? <>
-      <label className="muted find-sort">Sort <select value={sort} onChange={(event) => setSort(event.target.value as Sort)}><option value="fit">Fit</option><option value="newest">Newest</option><option value="company">Company</option></select></label>
-      <span className="toolbar-spacer" />
-      <button className="btn-quiet" onClick={() => { setSelecting(!selecting); setSelected(new Set()); }}>{selecting ? "Done" : "Select"}</button>
-    </> : undefined}>
-    {error && <p className="inline-error" role="alert">{error}</p>}
-
-    {tab === "matches" && <div>
-      {selecting && <div className="select-bar" role="toolbar" aria-label="Selected matches">
-        <strong aria-live="polite">{selected.size ? `${plural(selected.size, "job")} selected` : "Click jobs to select them"}</strong>
-        <button className="btn-link" onClick={() => setSelected(new Set(visibleNew))}>Select all {visibleNew.length} new</button>
-        <button className="btn-link" onClick={() => setSelected(new Set(below.filter((item) => item.status === "new").map((item) => item.id)))}>Select all below your bar</button>
-        {selected.size > 0 && <button className="btn-link" onClick={() => setSelected(new Set())}>Clear</button>}
-        <span className="select-bar-actions">
-          <button className="btn-quiet" disabled={!selected.size || busy || running} title="One Agy call for up to 10 matches" onClick={() => void rate([...selected])}>Rate with Agy{selected.size > 10 ? " (first 10)" : ""}</button>
-          <button className="btn-quiet" disabled={!selected.size || busy} onClick={() => void queue([...selected])}>Draft applications</button>
-          <button className="btn-quiet" disabled={!selected.size || busy} onClick={() => void save([...selected])}>Save for later</button>
-          <button className="btn-quiet" disabled={!selected.size || busy} onClick={() => void dismiss([...selected])}>Dismiss</button>
-        </span>
-      </div>}
-      {/* No matches: say what the search looks for, next to the header's Run now (U191); with no titles, where to add them. */}
-      {!live.length ? running ? <p className="empty-line">Searching… matches appear here as each posting is checked.</p>
-        : <p className="empty-line">
-          {settings && searchLooksFor(settings) ? <>{searchLooksFor(settings)}{lastRun && lastRun.status !== "running" ? ` Last search: ${runSummary(lastRun, state?.runs)}` : ""}
-            <button className="btn-link" onClick={() => setTab("settings")}>Edit search</button></>
-          : <>No search set up yet. <button className="btn-quiet" onClick={() => setTab("settings")}>Add job titles</button></>}
-        </p> : <>
-        <div className="row-list">
-          <GroupHead label={`At or above your bar (${bar.toFixed(1)})`} count={above.length} action={<InfoTip label="About fit scores">Quick fit is the app's own check of your resume and checked work records against the posting's requirements (no quota). Scores marked Agy are its light rating of the requirements against a short card of your roles, skills, and story. The full rating runs when you draft an application.</InfoTip>} />
-          {above.length ? <ul className="find-list">{above.map(renderItem)}</ul> : <p className="list-row muted">Nothing above your bar in this search.</p>}
-          {below.length > 0 && <details className="find-below"><summary><GroupHead label="Below your bar" count={below.length} /></summary>
-            <ul className="find-list">{below.map(renderItem)}</ul></details>}
-        </div>
-      </>}
-    </div>}
-
-    {(tab === "drafting" || tab === "saved" || tab === "dismissed") && <div>
-      {(() => { const list = tab === "drafting" ? drafting : tab === "saved" ? savedItems : dismissedItems; return list.length ? <ul className="find-list row-list">{list.map(renderItem)}</ul> : <p className="empty-line">Nothing here yet.</p>; })()}
-    </div>}
-
+      <button className="btn-link" onClick={onBack}>Back to Jobs</button>
+      {(settings?.watched.length ?? 0) > 0 && <button className="btn-quiet" disabled={running || busy || !settings?.titles.length} onClick={() => void runNow("watched")}>Check watched companies</button>}
+      <button className="btn-quiet" disabled={running || busy || !settings?.titles.length} title={settings?.titles.length ? undefined : "Add at least one job title below"} onClick={() => void runNow("search")}>{running ? "Searching…" : "Search now"}</button>
+    </>}>
+    {error && <Problem>{error}</Problem>}
     {tab === "settings" && settings && <SearchSettingsForm settings={settings} items={state?.items ?? []} onSaved={(next) => { setSettings(next); onToast("Search settings saved."); }} />}
-
-    {tab === "runs" && <div>
-      {!state?.runs.length ? <p className="muted">No searches yet.</p> : <ul className="find-runs">
-        {[...state.runs].reverse().map((run) => <li key={run.id}>
-          <strong>{new Date(run.startedAt).toLocaleString()}</strong>{run.scheduled && " · scheduled"}{run.status === "running" && " · running"}
-          <span className="muted"> · {run.source === "watched" ? "watched companies" : "Agy search + watched companies"}: {runSummary(run, state.runs)}</span>
-          <LeftOutBreakdown run={run} />
-        </li>)}
-      </ul>}
-    </div>}
+    {tab === "found" && (groups.some((group) => group.rows.length) ? <>
+      <GroupedList label="Matches dealt with" storeKey="search-found" groups={groups} />
+      {dismissed.length > 0 && <button className="btn-link" disabled={busy} onClick={() => void removeAllDismissed()}>Remove everything under Not for me</button>}
+    </> : <EmptyLine>Nothing here yet.</EmptyLine>)}
+    {tab === "runs" && (!state?.runs.length ? <EmptyLine>No searches yet.</EmptyLine> : <ul className="find-runs">
+      {[...state.runs].reverse().map((run) => <li key={run.id}>
+        <strong>{new Date(run.startedAt).toLocaleString()}</strong>{run.scheduled && ", scheduled"}{run.status === "running" && ", running"}
+        <span className="muted">{run.source === "watched" ? " Watched companies" : " Agy and watched companies"}: {runSummary(run, state.runs)}</span>
+        <LeftOutBreakdown run={run} />
+      </li>)}
+    </ul>)}
   </AppPage>;
 }
 
@@ -377,7 +207,7 @@ function SearchSettingsForm({ settings, items, onSaved }: { settings: JobSearchS
       <label className="search-field"><span>Companies Agy looks for per search</span><input type="number" min={5} max={40} value={draft.resultsPerRun} onChange={(event) => set("resultsPerRun", Number(event.target.value) || 20)} /></label>
       <label className="search-field"><span>New matches per run, at most (newest first; the rest wait for the next run)</span><input type="number" min={5} max={300} value={draft.maxNewPerRun} onChange={(event) => set("maxNewPerRun", Number(event.target.value) || 60)} /></label>
     </Section>
-    {error && <p className="inline-error" role="alert">{error}</p>}
+    {error && <Problem>{error}</Problem>}
     <button className="btn-primary" type="submit" disabled={saving}>{saving ? "Saving…" : "Save search settings"}</button>
   </form>;
 }
@@ -421,7 +251,7 @@ function WatchedCompanies({ watched, items, onRemoveQuiet, onChange, autoWatch, 
       <label className="search-field"><span>Add by jobs link</span><input value={link} onChange={(event) => setLink(event.target.value)} placeholder="jobs.ashbyhq.com/acme" /></label>
       <button type="button" className="btn-quiet" disabled={!link.trim()} onClick={addLink}>Add</button>
     </div>
-    {problem && <p className="inline-error" role="alert">{problem}</p>}
+    {problem && <Problem>{problem}</Problem>}
     {suggestions === null ? <button type="button" className="btn-link" onClick={() => void window.sensei.jobSearch.suggestWatched().then(setSuggestions).catch(() => setSuggestions([]))}>Suggest companies from your jobs</button>
       : !fresh.length ? <p className="muted">No more companies from your jobs use a board the app reads directly.</p>
         : <div className="watched-suggestions"><span className="muted">From your jobs:</span>

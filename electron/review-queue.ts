@@ -4,7 +4,7 @@
 import { scanRecordings } from "./content-refresh";
 import { correctRecordingDates } from "./recording-dates";
 import { notYetReviewed, reviewDebrief } from "./debrief-review";
-import type { AgyRunner } from "./question-agent";
+import type { AgyRunner } from "./headless-agy";
 import { SHORT_RECORDING_WORDS } from "../src/shared/recordings";
 
 export interface ReviewQueue {

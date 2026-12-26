@@ -1,7 +1,7 @@
 // Tabs inside a page (Prep · Questions · Research · Files, Resume · Cover letter · …): one shared component so
 // every page's subtabs look and behave the same. Arrow keys move between tabs (WAI-ARIA tabs pattern).
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { useDismiss } from "./menu-dismiss";
+import { useRef, type KeyboardEvent, type ReactNode } from "react";
+import { MenuButton } from "./Menu";
 
 /** `group` puts related tabs into one dropdown tab named after the open one (#239). */
 export type SubTab<T extends string> = { id: T; label: string; count?: number | null; disabled?: boolean; group?: string };
@@ -64,24 +64,6 @@ type MenuItem = { id: string; label: string; count?: number | null };
  * outside closes it; arrow keys move through the list. Used by grouped SubTabs and the job page's Application tab.
  */
 export function TabMenu<T extends MenuItem>({ id, label, itemIdPrefix, items, open, onPick }: { id: string; label: string; itemIdPrefix: string; items: T[]; open: T | null; onPick: (item: T) => void }) {
-  const [shown, setShown] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!shown) return;
-    ref.current?.querySelector<HTMLButtonElement>('[role="menuitem"][aria-current="page"], [role="menuitem"]')?.focus();
-    const keys = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-      const list = [...(ref.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])];
-      const at = list.indexOf(document.activeElement as HTMLButtonElement);
-      list[(at + (event.key === "ArrowDown" ? 1 : list.length - 1)) % list.length]?.focus();
-      event.preventDefault();
-    };
-    document.addEventListener("keydown", keys);
-    return () => document.removeEventListener("keydown", keys);
-  }, [shown]);
-  useDismiss(ref, shown, () => { setShown(false); if (ref.current?.contains(document.activeElement)) ref.current.querySelector<HTMLButtonElement>('[role="tab"]')?.focus(); });
-  return <div className="tab-menu" ref={ref}>
-    <button role="tab" id={id} aria-selected={open !== null} aria-haspopup="menu" aria-expanded={shown} className={open ? "is-active" : ""} onClick={() => setShown((value) => !value)}>{open ? open.label : label}<span className="tab-menu-caret" aria-hidden="true">▾</span></button>
-    {shown && <div className="tab-menu-list jobs-more-menu menu" role="menu" aria-label={label}>{items.map((item) => <button key={item.id} role="menuitem" id={`${itemIdPrefix}${item.id}`} className="menu-item" aria-current={open?.id === item.id ? "page" : undefined} onClick={() => { setShown(false); onPick(item); }}>{item.label}{item.count ? <span className="subtabs-count"> {item.count}</span> : null}</button>)}</div>}
-  </div>;
+  return <MenuButton className="tab-menu" listClassName="tab-menu-list" label={label} choice buttonProps={{ role: "tab", id, "aria-selected": open !== null, className: open ? "is-active" : "" }}
+    choices={items.map((item) => ({ id: item.id, htmlId: `${itemIdPrefix}${item.id}`, label: <>{item.label}{item.count ? <span className="subtabs-count"> {item.count}</span> : null}</>, current: open?.id === item.id, run: () => onPick(item) }))}>{open ? open.label : label}<span className="tab-menu-caret" aria-hidden="true">▾</span></MenuButton>;
 }

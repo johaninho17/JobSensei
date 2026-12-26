@@ -4,6 +4,7 @@ import privacyMarkdown from "../../PRIVACY.md?raw";
 import termsMarkdown from "../../TERMS.md?raw";
 import { featureText, featuresFor } from "../shared/edition";
 import { markdownHtml } from "./markdown";
+import { Dialog } from "./Dialog";
 
 // The build replaces only `FEATURES.<name>`, never the bare object, so the whole list comes from the edition.
 const features = () => featuresFor(EDITION.edition);
@@ -20,10 +21,5 @@ export function PrivacyAndTerms() {
 
 /** The same page as a dialog, for screens shown before Settings exists (first run, the candidate list). */
 export function PrivacyDialog({ onClose }: { onClose: () => void }) {
-  return <div className="search-overlay" role="presentation" onKeyDown={(event) => { if (event.key === "Escape") onClose(); }}>
-    <div className="company-dialog privacy-dialog" role="dialog" aria-modal="true" aria-label="Privacy and terms">
-      <PrivacyAndTerms />
-      <div className="company-dialog-actions"><button className="btn-primary" autoFocus onClick={onClose}>Close</button></div>
-    </div>
-  </div>;
+  return <Dialog label="Privacy and terms" size="l" className="privacy-dialog" onClose={onClose} actions={<button className="btn-primary" onClick={onClose}>Close</button>}><PrivacyAndTerms /></Dialog>;
 }

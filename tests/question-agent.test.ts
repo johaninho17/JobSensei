@@ -2,7 +2,8 @@ import { chmod, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { QuestionAgent, SEND_BACK, answerStyle, answersInFirstSentence, buildQuestionPrompt, checkAnswers, headlessAgy, letterBody, offTopicSentences, parseAnswerReply, questionSets, sharedLine, voiceAllowed, type AgyRunner } from "../electron/question-agent";
+import { QuestionAgent, SEND_BACK, answerStyle, answersInFirstSentence, buildQuestionPrompt, checkAnswers, letterBody, offTopicSentences, parseAnswerReply, questionSets, sharedLine, voiceAllowed } from "../electron/question-agent";
+import { headlessAgy, type AgyRunner } from "../electron/headless-agy";
 import type { ApplicationQuestion } from "../electron/application-questions";
 import type { EvidenceSnapshot } from "../src/shared/schemas";
 
@@ -136,7 +137,7 @@ describe("background question answers", () => {
     const fake = join(dir, "agy");
     await writeFile(fake, `#!/bin/sh\necho "{\\"status\\":\\"SUCCESS\\",\\"conversation_id\\":\\"c-9\\",\\"response\\":\\"{\\\\\\"answers\\\\\\":[]}\\",\\"home\\":\\"$HOME\\"}"\n`);
     await chmod(fake, 0o755);
-    const reply = await headlessAgy({ task: "answers", agyPath: fake, agyHome: join(dir, "home"), cwd: dir })("prompt", { conversationId: null });
+    const reply = await headlessAgy({ task: "answers", jsonSchema: "{}", agyPath: fake, agyHome: join(dir, "home"), cwd: dir })("prompt", { conversationId: null });
     expect(reply).toEqual({ response: "{\"answers\":[]}", conversationId: "c-9" });
   });
 });

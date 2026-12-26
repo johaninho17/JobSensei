@@ -82,6 +82,18 @@ describe("a skills line called Languages", () => {
     expect(finalize(base, ["**Data:** Excel", "**Languages:** English, Portuguese (Fluent)"])).toMatchObject({ lines: ["**Data:** Excel"], notes: [] });
   });
 
+  it("languages the base resume states aren't repeated under another label (#741)", () => {
+    const base = baseline(["**Data:** Excel", "**Languages:** English (Native), Spanish (Professional)"]);
+    for (const label of ["Spoken Languages", "Language Skills", "Communication"]) {
+      const drafted = ["**Data:** Excel", `**${label}:** English (Native), Spanish (Professional)`];
+      expect(finalize(base, drafted)).toMatchObject({ lines: base.originalSkillsLines, notes: [] });
+    }
+    // The rest of such a line stays, and so does a mixed line or a section of its own in the base resume.
+    expect(finalize(base, ["**Data:** Excel", "**Communication:** Python, Spanish (Professional)"]).lines).toEqual(["**Data:** Excel", "**Communication:** Python", base.originalSkillsLines[1]]);
+    expect(finalize(baseline(["**Languages:** R, Spanish (Professional)"]), ["**Languages:** Python, R", "**Spoken Languages:** Spanish"]).lines).toEqual(["**Languages:** Python, R", "**Languages:** Spanish (Professional)"]);
+    expect(finalize(baseline(["**Data:** Excel"], [{ headingLine: "## Languages", lines: ["- Spanish (Professional)"] }]), ["**Data:** Excel", "**Spoken Languages:** Spanish"]).lines).toEqual(["**Data:** Excel"]);
+  });
+
   it("the base resume's own line cites its own row", () => {
     expect(finalize(baseline([SPOKEN]), ["**Languages:** Python"]).claims.at(-1)).toEqual({ text: SPOKEN, evidenceIds: ["base:skills:1"] });
   });

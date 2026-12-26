@@ -10,7 +10,7 @@ import { AppPage, Panel, PanelGrid, PropertyList, Stat, ViewSwitch } from "../sr
 
 const dir = join(__dirname, "..", "src", "renderer");
 const sources = readdirSync(dir).filter((file) => file.endsWith(".tsx")).map((file) => [file, readFileSync(join(dir, file), "utf8")] as const);
-const css = ["layout.css", "styles.css"].map((file) => readFileSync(join(dir, file), "utf8")).join("\n");
+const css = ["layout.css", "styles.css", "jobs.css", "job.css", "record.css"].map((file) => readFileSync(join(dir, file), "utf8")).join("\n");
 
 // `job-card` (the board card, U209) and `job-head` (the job header, U208) are decided designs of their own.
 describe("Page templates (#551, U202)", () => {

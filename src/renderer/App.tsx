@@ -1,23 +1,21 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { OverviewView, describeApplication } from "./OverviewView";
 import { asJob } from "../shared/application-history";
-import { ContentNotice } from "./ContentNotice";
 import { ConfirmHost, askConfirm } from "./confirm";
 import { goTarget, neighborJob, statusKeyAction } from "../shared/shortcuts";
-import { isRecordingPath } from "../shared/recordings";
-import { activeInterviews } from "../shared/interview-progress";
 import { createPortal } from "react-dom";
 import { TRACKER_STATUSES, type JobQueue, type JobTrackerUpdate, type TrackerStatus, type RunStatus, type ApplicationStatus, type CandidateProfile, type ContextManifest, type FilePreview, type FileTreeNode, type InterviewOverview, type AutoArchiveDays, type JobFolderSummary, type RememberedApplication, type SearchResult, type Settings, type WorkspaceSummary } from "../shared/schemas";
-import { advanceQueue, afterQuotaHit, agyReadiness, newQueueItem, promptForItem, quotaHitOnRunning, joinQueue, queueItemFor, queuePlace, withJobBack, withoutJob } from "../shared/job-queue";
+import { newQueueItem, joinQueue, queueItemFor, queuePlace, quotaWaitText, withJobBack, withoutJob } from "../shared/job-queue";
+import { createQueueRunner, type QueueRunnerParts } from "./queue-runner";
 import { taskForAction } from "../shared/agy-models";
 import { jobsToCsv } from "../shared/jobs-csv";
-import { TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, isArchived, liveApplicationCount, readyToSend, STALE_DAYS, staleApplications, undoMove } from "../shared/tracker";
+import { TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, readyToSend, STALE_DAYS, staleApplications, undoMove } from "../shared/tracker";
 import { agySignedIn, needsOnlyAgy, type Readiness, type ReadinessItem } from "../shared/readiness";
 import { DRAFT_ACTION_ID, buildJobActions, type JobAction } from "./job-actions";
 import { SearchPalette, type PaletteAction } from "./SearchPalette";
 import { SettingsView } from "./SettingsView";
 import { InterviewView } from "./InterviewView";
-import { BaseResumeTab, CandidateSettingsTab, ProfilePage } from "./CandidateProfile";
+import { BaseResumeTab, CandidateSettingsTab } from "./CandidateProfile";
 import { RecruiterSettingsDialog } from "./RecruiterSettings";
 import { PostingsView } from "./Postings";
 import { ReportsView } from "./Reports";
@@ -25,45 +23,48 @@ import { CandidateGate, CandidateResumeCard, CandidateSwitcher, RecruiterNotes }
 import { PipelineView } from "./Pipeline";
 import { type CandidatesState } from "../shared/candidates";
 import { JobSearchView } from "./JobSearchView";
-import { ProfileQuestions } from "./ProfileQuestions";
-import { DataAnalysis, DataAnalysisLine } from "./DataAnalysis";
-import { BulletBankPanel } from "./BulletBankPanel";
-import { SavedAnswers, SavedAnswersLine } from "./SavedAnswers";
 import { DocsView } from "./DocsView";
 import { AgyView } from "./AgyView";
 import { agyBehaviorSchema, clearBeforeJob, effectiveBehavior } from "../shared/agy-behavior";
 import type { AgyAction } from "../shared/agy-actions";
-import { findDuplicateJob, NO_FACETS } from "../shared/job-organize";
+import { findDuplicateJob } from "../shared/job-organize";
 import { isTypingTarget, routeFile, routePaste } from "../shared/drop-router";
 import { autoDraftPicks, searchProgressText, type SearchRun, type SearchStatus } from "../shared/job-search";
 import { IS_MAC, type JobWorkspaceTab, type PromptRequest, displayJobName, jobCompany, filePaths, findNode, messageOf, OPEN_SETTINGS_EVENT, onFavoritesChanged, plural, storedFavoriteJobIds, workspaceLabel, jobLabel } from "./app-shared";
 import { RUN_KIND_LABEL, RUN_STATE_LABEL, TerminalPanel } from "./TerminalPanel";
-import { CSV_COLUMNS, JobsHome, SetupLine, jobsTabsWithCounts, type JobsFilter, type JobsTab } from "./JobsHome";
-import { ContextAdder, ContextHome, SetupHome } from "./SetupAndContext";
+import { CSV_COLUMNS, JobsHome, askForJobs, openJobsAtTop } from "./JobsHome";
+import { SetupLine } from "./JobsNotices";
+import type { Only } from "./jobs-list";
+import { ContextAdder, NewFiles, ResumeFiles, SetupSteps, YourFiles } from "./SetupAndContext";
 import { FirstSetup } from "./FirstSetup";
 import { setupShell } from "../shared/first-setup";
 import { DocumentView } from "./Documents";
-import { DocInline, JobWorkspaceDashboard } from "./JobWorkspace";
+import { DocInline } from "./DocInline";
+import { JobWorkspaceDashboard } from "./JobWorkspace";
+import { showLine, useLineNews, type LineRef } from "./agy-line";
 import { moveToCandidate, openCandidate, showAllCandidates } from "./switch-candidate";
-import { leaveBoxOnClose, leaveEdits, whenSaved } from "./unsaved";
-import { INTERVIEWS_VIEW_KEY, InterviewsHome } from "./InterviewsHome";
+import { hasUnsavedEdits, leaveBoxOnClose, leaveEdits, whenSaved } from "./unsaved";
+import { AboutYou } from "./AboutYou";
+import { ABOUT_SECTIONS, type AboutSection } from "./about";
+import { PLACES, type PageKind, type PlaceId } from "./places";
+import { RECORD_PLACE } from "./words";
+import { PageRow, QuickMenu, TopBar, Wordmark } from "./TopBar";
 import { leaveRequest, OPEN_JOB_REQUEST, readSaved, takeRequest, useScrollMemory, writeSaved, writeSession } from "./ui-state";
-import { useDismiss } from "./menu-dismiss";
 import { AGY_SLIM, GRIP, PAGE_MIN, shellLayout, useWindowWidth } from "./shell-layout";
-import { MockInterviewView } from "./MockInterviewView";
+import { setSingleKeys, singleKeysOn } from "./single-keys";
 import { UNNAMED_CLIENT } from "../shared/posting-company";
 import { movedLine, undoApplies, withToast, withoutMovesOf } from "./move-toasts";
+import type { MenuChoice } from "./Menu";
 import { AddJobPanel, addedToast, type AddJobPrefill } from "./AddJobPanel";
+import { Dialog } from "./Dialog";
+import { EmptyLine, Loading, Problem } from "./States";
 
 const emptyWorkspace: WorkspaceSummary = { path: "", repositoryRoot: "", status: "unconfigured", contextFileCount: 0, jobCount: 0, hasIndex: false, hasCandidateProfile: false, hasBaseResume: false, agyAvailable: false, warnings: [] };
 const emptySettings: Settings = { schemaVersion: 1, workspacePath: null, baseResumePath: null, secondaryResumePaths: [], linkedinProfilePath: null, updatedAt: "" };
-const LEFT_PANEL_MIN = 190;
-const LEFT_PANEL_COLLAPSE_THRESHOLD = 120;
-const LEFT_PANEL_MAX = 560;
-const RIGHT_PANEL_MIN = 300;
-const RIGHT_PANEL_MAX = 900;
+const AGY_PANEL_MIN = 300;
+const AGY_PANEL_MAX = 900;
 type JobLocation = { kind: "job"; jobId: string; tab: JobWorkspaceTab; roundId?: string };
-type PageLocation = { kind: "overview-home" } | { kind: "jobs-home" } | { kind: "search-home"; focus?: string } | { kind: "interviews-home" } | { kind: "mock-home" } | { kind: "context-home" } | { kind: "setup-home" } | { kind: "pipeline-home" } | { kind: "docs-home" } | { kind: "settings-home" } | { kind: "agy-home" } | { kind: "postings-home" } | { kind: "reports-home" };
+type PageLocation = { kind: Exclude<PageKind, "setup-home"> } | { kind: "setup-home"; /** The open section of About you; what is missing without one. */ section?: AboutSection };
 type WorkspaceLocation =
   | PageLocation
   | JobLocation
@@ -73,6 +74,7 @@ type WorkspaceLocation =
 function locationKey(location: WorkspaceLocation): string {
   if (location.kind === "job") return `job:${location.jobId}:${location.tab}:${location.roundId ?? ""}`;
   if (location.kind === "document") return `document:${location.relativePath}`;
+  if (location.kind === "setup-home") return `about:${location.section ?? "missing"}`;
   return location.kind;
 }
 
@@ -119,15 +121,8 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   const [applicationLoading, setApplicationLoading] = useState(false);
   const [theme, setTheme] = useState<"dark" | "light">(() => readSaved("sensei-theme-v2") === "dark" ? "dark" : "light");
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
-  const [leftPanelWidth, setLeftPanelWidth] = useState(() => storedPanelNumber("sensei-left-panel-width", 236));
   const [rightPanelWidth, setRightPanelWidth] = useState(() => storedPanelNumber("sensei-right-panel-width", 430));
   const windowWidth = useWindowWidth();
-  /** The sidebar opened over the page, where there is no room beside it (#585). */
-  const [sidebarFloat, setSidebarFloat] = useState(false);
-  const sidebarRef = useRef<HTMLElement>(null);
-  const sidebarButton = useRef<HTMLButtonElement>(null);
-  const wasCovered = useRef(false);
-  const [leftPanelOpen, setLeftPanelOpen] = useState(() => storedPanelOpen("sensei-left-panel-state"));
   // The Recruiter Edition starts with the Agy chat hidden (it still runs); the queue and job pages show progress.
   const [rightPanelOpen, setRightPanelOpen] = useState(() => FEATURES.candidates ? readSaved("sensei-right-panel-state") === "open" : storedPanelOpen("sensei-right-panel-state"));
   const [searchOpen, setSearchOpen] = useState(false);
@@ -137,16 +132,8 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   const promptRequestId = useRef(0);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [jobsStatusGroup, setJobsStatusGroup] = useState<string | null>(null);
-  // Jobs status views as sidebar sub-items (U79), open by default; remembered per computer.
-  // Favorites fold like the Jobs views; a remembered choice wins, otherwise more than 3 starts folded (U89).
-  const [favoritesOpenPick, setFavoritesOpenPick] = useState<boolean | null>(() => { try { const value = readSaved("sensei-side-favorites"); return value === null ? null : value === "open"; } catch { return null; } });
-  const [sideJobsOpen, setSideJobsOpen] = useState(() => { try { return readSaved("sensei-side-jobs") !== "closed"; } catch { return true; } });
-  const [sideInterviewsOpen, setSideInterviewsOpen] = useState(() => { try { return readSaved("sensei-side-interviews") !== "closed"; } catch { return true; } });
-  const toggleSideInterviews = () => setSideInterviewsOpen((open) => { writeSaved("sensei-side-interviews", open ? "closed" : "open"); return !open; });
-  /** Interviews ▸ Mock Interview (#279): the mock page, where any current job and any round can be practiced. */
-  const openMockInterview = () => void showPage("mock-home");
-  const toggleSideJobs = () => setSideJobsOpen((open) => { writeSaved("sensei-side-jobs", open ? "closed" : "open"); return !open; });
+  /** The section of About you that was open last; its place in the top bar comes back to it. */
+  const lastAbout = useRef<AboutSection>("missing");
   const [update, setUpdate] = useState<{ version: string; url: string } | null>(null);
   const [notificationsOn, setNotificationsOn] = useState(() => { try { return readSaved("sensei-notifications") !== "off"; } catch { return true; } });
   useEffect(() => { writeSaved("sensei-notifications", notificationsOn ? "on" : "off"); }, [notificationsOn]);
@@ -157,7 +144,10 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   const [jobQueue, setJobQueue] = useState<JobQueue>({ autoRun: true, items: [] });
   // The add-job panel (#516): open with what to read first, or empty from the Jobs page's Add job button.
   const [addJob, setAddJob] = useState<{ prefill: AddJobPrefill | null; key: number } | null>(null);
-  const openAddJob = (prefill: AddJobPrefill | null) => { void showPage("jobs-home"); setAddJob({ prefill, key: Date.now() }); };
+  /** Opens over the page the person is on, so nothing they are typing there is left (U229). */
+  const openAddJob = (prefill: AddJobPrefill | null) => setAddJob({ prefill, key: Date.now() });
+  /** Counts Add a job presses in the Recruiter Edition; each draws the Jobs page again with its box open. */
+  const [jobsAsk, setJobsAsk] = useState(0);
   const [agyReady, setAgyReady] = useState(false);
   /** "Open evaluation" from the Jobs page: the job page opens on its evaluation (#329). */
   const [evaluationRequest, setEvaluationRequest] = useState<{ jobId: string; at: number } | null>(null);
@@ -172,7 +162,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   async function saveQueue(next: JobQueue) {
     queueRef.current = next;
     setJobQueue(next);
-    try { const saved = await window.sensei.queue.save(next); queueRef.current = saved; setJobQueue(saved); }
+    try { const saved = await window.sensei.queue.save(next); if (queueRef.current === next) { queueRef.current = saved; setJobQueue(saved); } }
     catch (caught) { setError(messageOf(caught, "Unable to save the job queue.")); }
   }
   const [companyAsk, setCompanyAsk] = useState<{ title: string | null; via: string | null; resolve: (company: string | null) => void } | null>(null);
@@ -190,8 +180,6 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   const [readiness, setReadiness] = useState<Readiness | null>(null);
   /** Known to be signed out: a job sent to Agy waits for the user, not for Agy. */
   const needsSignIn = readiness !== null && !agySignedIn(readiness);
-  /** Counts requests for Profile's Sources tab; each one draws the page again on that tab. */
-  const [profileVisit, setProfileVisit] = useState(0);
   // The first-run flow is finished once (per computer); existing workspaces with jobs never see it.
   const [onboardingDone, setOnboardingDone] = useState(() => { try { return readSaved("sensei-onboarding-done") === "1"; } catch { return false; } });
   function finishOnboarding() {
@@ -234,7 +222,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   async function queueJob(input: { kind: "link"; url: string; batch?: { index: number; size: number } } | { kind: "paste"; text: string; note?: string; html?: string } | { kind: "found"; id: string; auto?: boolean } | { kind: "saved"; jobId: string } | { kind: "staged"; id: string; url: string | null; company: string; title: string }, manual: boolean): Promise<number> {
     // The app says what setup is missing before a job reaches Agy (electron/setup-readiness.ts owns the rules).
     const ready = await loadReadiness();
-    if (ready && !ready.ready) throw new Error(needsOnlyAgy(ready) ? ready.blocker! : `${ready.blocker} Open Profile in the sidebar.`);
+    if (ready && !ready.ready) throw new Error(needsOnlyAgy(ready) ? ready.blocker! : `${ready.blocker} Open ${FEATURES.candidates ? "the candidate's name" : RECORD_PLACE} at the top.`);
     // Links are fetched here, by the app: Agy's sandbox has no network. The saved posting is queued like a paste,
     // and a page that can't be read is reported now instead of stalling the queue.
     const item = newQueueItem({ kind: "paste", label: null, note: input.kind === "paste" ? input.note : null }, new Date(), manual);
@@ -316,87 +304,68 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     if (jobQueue.items.some((item) => item.status === "done")) void saveQueue({ ...jobQueue, items: jobQueue.items.filter((item) => item.status !== "done") });
   }, [jobQueue]);
   // Queue runner: while links wait or run, check the latest run every 5 seconds; send the next link when Agy is idle.
-  const queueActivity = jobQueue.items.map((item) => item.status).join(",");
+  /** The job on screen, for the runner: it never starts a job whose documents are being edited (#735). */
+  const viewedJobIdRef = useRef<string | null>(null);
+  const queueParts = useRef<QueueRunnerParts | null>(null);
+  queueParts.current = {
+    queue: () => queueRef.current,
+    save: saveQueue,
+    latestRun: () => lastRunRef.current,
+    terminal: window.sensei.terminal,
+    onReady: setAgyReady,
+    notify,
+    stillNoQuota: () => showToast("Agy still has no quota left"),
+    beingEdited: (jobId) => jobId !== null && viewedJobIdRef.current === jobId && hasUnsavedEdits(),
+    prepared: async () => {
+      if (baseLetterGate.current === "unknown") {
+        const status = await window.sensei.baseLetter?.status().catch(() => "off" as const);
+        if (status === "needed") {
+          baseLetterGate.current = "writing";
+          notify("Writing your base cover letter", "Every letter starts from it. Edit it in Settings → Writing.");
+          void window.sensei.baseLetter.write().then((result) => {
+            baseLetterGate.current = "done";
+            if (result.error) notify("Couldn't write a base cover letter", result.error);
+          });
+        } else baseLetterGate.current = "done";
+      }
+      return baseLetterGate.current === "done";
+    },
+    // Recruiter Edition: move on to the next candidate with jobs waiting. Switching reloads the window, so their jobs run
+    // in their own folder with their own Agy.
+    lineEnded: async (queue) => {
+      if (!FEATURES.candidates || queue.items.some((item) => item.status === "needs_attention")) return false;
+      const next = await window.sensei.candidates.nextQueued().catch(() => null);
+      if (!next) return false;
+      await saveQueue(queue);
+      const waiting = `${next.name}: ${plural(next.waiting, "job")} waiting`;
+      // With unsaved text on screen it stays here; the recruiter opens the next candidate when ready.
+      if (await moveToCandidate(next.id).catch(() => false)) notify("Moving to the next candidate", waiting);
+      else notify("Open the next candidate when you're ready", waiting);
+      return true;
+    },
+    // Jobs continue one conversation, cleared every CONTINUE_LIMIT jobs, unless the user turned continuing off (#373); the
+    // Recruiter Edition keeps each candidate's conversation (its own --continue).
+    beforeSend: async () => {
+      if (!FEATURES.candidates && clearBeforeJob(effectiveBehavior(profileRef.current?.preferences.agy), jobsInConversation.current)) {
+        await window.sensei.terminal.write("/clear\r");
+        await new Promise((resolve) => window.setTimeout(resolve, 2500));
+        jobsInConversation.current = 0;
+      }
+      jobsInConversation.current += 1;
+    },
+    // A queued draft never opens the Agy panel (#247): it runs in the background; the job list shows its progress.
+    onSent: (text, item) => window.dispatchEvent(new CustomEvent("sensei-agy-sent", { detail: { text, label: item.label ?? item.url ?? "Queued job" } })),
+  };
+  // Kept for the life of the window, so two of its steps never overlap.
+  const runQueue = useRef<(() => Promise<void>) | null>(null);
+  if (!runQueue.current) runQueue.current = createQueueRunner(() => queueParts.current!);
+  const queueActivity = [...jobQueue.items.map((item) => item.status), jobQueue.quotaWait?.asked].join(",");
   useEffect(() => {
     if (!jobQueue.items.some((item) => item.status === "queued" || item.status === "running")) return;
-    let cancelled = false;
-    const tick = async () => {
-      const terminalState = await window.sensei.terminal.status().catch(() => null);
-      const latest = lastRunRef.current;
-      if (cancelled) return;
-      const before = queueRef.current;
-      const ready = terminalState ? agyReadiness(terminalState, Date.now()) : false;
-      setAgyReady(ready);
-      // Agy's quota ran out on the running job (#430): rest that pool, move to the fallback, and send the job once more
-      // there; with no fallback left it needs attention with the reason, never "running" with Agy idle.
-      if (quotaHitOnRunning(before, terminalState?.quotaAt)) {
-        const hit = await window.sensei.terminal.quotaHit?.("application").catch(() => null);
-        if (cancelled) return;
-        const next = afterQuotaHit(before, Boolean(hit?.switched), Date.now());
-        const item = next.items.find((candidate) => candidate.id === before.items.find((running) => running.status === "running")?.id);
-        notify(item?.status === "queued" ? "Agy's quota ran out; trying again" : "A queued job needs attention", item?.status === "queued" ? `${item.label ?? item.url ?? "Queued job"} on ${hit?.model ?? "the fallback model"}` : item?.reason ?? "");
-        await saveQueue(next);
-        return;
-      }
-      // Before the next queued job, the panel moves to the Applications model (#110). A restart means Agy is not
-      // ready yet, so the job goes on a later tick, once Agy is idle on the new model.
-      if (ready && before.items.some((item) => item.status === "queued") && !before.items.some((item) => item.status === "running")) {
-        if (baseLetterGate.current === "writing") return;
-        if (baseLetterGate.current === "unknown") {
-          const status = await window.sensei.baseLetter?.status().catch(() => "off" as const);
-          if (cancelled) return;
-          if (status === "needed") {
-            baseLetterGate.current = "writing";
-            notify("Writing your base cover letter", "Every letter starts from it. Edit it in Settings → Writing.");
-            void window.sensei.baseLetter.write().then((result) => {
-              baseLetterGate.current = "done";
-              if (result.error) notify("Couldn't write a base cover letter", result.error);
-            });
-            return;
-          }
-          baseLetterGate.current = "done";
-        }
-        const use = await window.sensei.terminal.useTask?.("application").catch(() => null);
-        if (cancelled || use?.switched) return;
-      }
-      const { queue, send } = advanceQueue(before, latest, Date.now(), ready);
-      for (const item of queue.items) {
-        const was = before.items.find((candidate) => candidate.id === item.id)?.status;
-        if (was === "running" && item.status === "done") notify("Application drafted", latest?.label ?? item.label ?? item.url ?? "");
-        if (was === "running" && item.status === "needs_attention") notify("A queued job needs attention", item.label ?? item.url ?? "");
-      }
-      if (before.items.some((item) => item.status === "running") && !queue.items.some((item) => item.status === "queued" || item.status === "running")) {
-        // Recruiter Edition: move on to the next candidate with jobs waiting. Switching reloads the window, so their
-        // jobs run in their own folder with their own Agy.
-        if (FEATURES.candidates && !queue.items.some((item) => item.status === "needs_attention")) {
-          const next = await window.sensei.candidates.nextQueued().catch(() => null);
-          if (next) {
-            await saveQueue(queue);
-            const waiting = `${next.name}: ${plural(next.waiting, "job")} waiting`;
-            // With unsaved text on screen it stays here; the recruiter opens the next candidate when ready.
-            if (await moveToCandidate(next.id).catch(() => false)) { notify("Moving to the next candidate", waiting); return; }
-            notify("Open the next candidate when you're ready", waiting);
-            return;
-          }
-        }
-        notify("Job queue finished", `${queue.items.filter((item) => item.status === "done").length} drafted, ${queue.items.filter((item) => item.status === "needs_attention").length} need attention`);
-      }
-      if (JSON.stringify(queue) !== JSON.stringify(queueRef.current)) await saveQueue(queue);
-      // A queued draft never opens the Agy panel (#247): it runs in the background; the job list shows its progress.
-      if (send) {
-        // Jobs continue one conversation, cleared every CONTINUE_LIMIT jobs, unless the user turned continuing off (#373); the Recruiter Edition keeps
-        // each candidate's conversation (its own --continue).
-        if (!FEATURES.candidates && clearBeforeJob(effectiveBehavior(profileRef.current?.preferences.agy), jobsInConversation.current)) {
-          await window.sensei.terminal.write("/clear\r");
-          await new Promise((resolve) => window.setTimeout(resolve, 2500));
-          jobsInConversation.current = 0;
-        }
-        jobsInConversation.current += 1;
-        const text = promptForItem(send); await window.sensei.terminal.write(`${text}\r`); window.dispatchEvent(new CustomEvent("sensei-agy-sent", { detail: { text, label: send.label ?? send.url ?? "Queued job" } })); }
-    };
-    void tick();
-    const timer = window.setInterval(() => void tick(), 5000);
-    return () => { cancelled = true; window.clearInterval(timer); };
+    const tick = () => void runQueue.current?.();
+    tick();
+    const timer = window.setInterval(tick, 5000);
+    return () => window.clearInterval(timer);
   }, [jobQueue.autoRun, queueActivity]);
   // Run watcher: the main process pushes the latest run when it changes (one watcher for the whole app). Here the app
   // notifies when a run finishes and starts written answers, even with the Agy panel closed.
@@ -432,17 +401,21 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
+      // The drawer closes on Escape, except from Agy's own screen, where Escape is Agy's key.
+      if (event.key === "Escape" && !event.defaultPrevented && drawer && !target?.closest(".terminal-host") && !document.querySelector("[aria-modal='true']")) { event.preventDefault(); closeAgy(); return; }
       if (event.defaultPrevented || target?.matches("input, textarea, select, [contenteditable='true']")) return;
       const mod = event.metaKey || event.ctrlKey;
       if (mod && event.key.toLowerCase() === "j") { event.preventDefault(); setRightPanelOpen((open) => !open); return; }
       if (mod && event.key === ",") { event.preventDefault(); openSettings(); return; }
       if (mod || event.altKey || document.querySelector("[aria-modal='true']")) return;
+      // Keys without ⌘ or Ctrl do nothing until the person turns them on (single-keys.ts).
+      if (!singleKeysOn()) return;
       if (event.key === "?") { event.preventDefault(); setShortcutsOpen(true); return; }
       if (event.key === "g") { goPrefix.current = Date.now(); return; }
       if (Date.now() - goPrefix.current < 1200) {
         goPrefix.current = 0;
         const page = goTarget(event.key, { jobSearch: FEATURES.jobSearch, interviews: FEATURES.interviews, agyPage: FEATURES.agyPage });
-        if (page) { event.preventDefault(); void showPage(page); }
+        if (page) { event.preventDefault(); void (page === "setup-home" ? openAbout("files") : page === "interviews" ? showJobsList("interviewing") : showPage(page)); }
         return;
       }
       const location = navigationHistory[navigationIndex];
@@ -484,7 +457,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     }
     for (const kind of ["structured", "broad"] as const) if (career[kind].length) await addContextFiles(kind, career[kind]);
     for (const kind of ["interview", "practice"] as const) if (recordings[kind].length) await addRecordingFiles(recordings[kind], kind);
-    if (unknown.length) showToast(`Not sure what ${unknown.length === 1 ? unknown[0] : `${unknown.length} files`} ${unknown.length === 1 ? "is" : "are"}. Add ${unknown.length === 1 ? "it" : "them"} from Profile or Interviews.`);
+    if (unknown.length) showToast(`Not sure what ${unknown.length === 1 ? unknown[0] : `${unknown.length} files`} ${unknown.length === 1 ? "is" : "are"}. Add ${unknown.length === 1 ? "it" : "them"} from ${FEATURES.candidates ? "the candidate's files" : RECORD_PLACE}.`);
   };
   filePasteRef.current = async (text, html) => {
     const route = routePaste(text, { interviews: FEATURES.interviews });
@@ -493,7 +466,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       if (route.to === "recording-text") {
         const result = await window.sensei.content.importRecordingText(text, "interview", null);
         const added = newlyAdded(result);
-        showToast("Added your notes to Interviews as a real interview", added.length ? () => void undoAdded(added) : undefined);
+        showToast("Added your notes to Get better as a real interview", added.length ? () => void undoAdded(added) : undefined);
         return;
       }
       // A posting or job links pasted on the window open the add-job panel to confirm their fields (#516, U183).
@@ -541,7 +514,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     window.addEventListener("paste", paste);
     return () => { window.removeEventListener("dragenter", enter); window.removeEventListener("dragleave", leave); window.removeEventListener("dragover", over); window.removeEventListener("drop", reset, true); window.removeEventListener("dragend", reset); window.removeEventListener("drop", drop); window.removeEventListener("paste", paste); };
   }, []);
-  // New career files since the user last reviewed Career context (first run: everything counts as seen).
+  // New career files since the user last reviewed them (first run: everything counts as seen).
   const [knownContext, setKnownContext] = useState<string[] | null>(() => { try { const raw = readSaved("sensei-known-context"); return raw ? JSON.parse(raw) as string[] : null; } catch { return null; } });
   const contextFiles = filePaths(tree).filter((path) => path.startsWith("context/"));
   const newContextFiles = knownContext ? contextFiles.filter((path) => !knownContext.includes(path)) : [];
@@ -554,7 +527,6 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   // The badge counts recordings added since the list was last opened; the tab counts all worth reading (U134).
   // Job Search runs in the main process; the app hears its progress and result on every page.
   const [searchStatus, setSearchStatus] = useState<SearchStatus>({ running: false, source: null, progress: null, startedAt: null });
-  const [searchNew, setSearchNew] = useState(0);
   const searchFinishedRef = useRef<(run: SearchRun | null) => void>(() => undefined);
   // Setup readiness follows the workspace, profile, settings, and files; while a required step is missing it is
   // checked again every 15 seconds (for example, Agy finishing its sign-in in the panel).
@@ -587,9 +559,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     writeSaved("sensei-theme", theme);
     writeSaved("sensei-theme-v2", theme);
   }, [theme]);
-  useEffect(() => { writeSaved("sensei-left-panel-width", String(leftPanelWidth)); }, [leftPanelWidth]);
   useEffect(() => { writeSaved("sensei-right-panel-width", String(rightPanelWidth)); }, [rightPanelWidth]);
-  useEffect(() => { writeSaved("sensei-left-panel-state", leftPanelOpen ? "open" : "closed"); }, [leftPanelOpen]);
   useEffect(() => { writeSaved("sensei-right-panel-state", rightPanelOpen ? "open" : "closed"); }, [rightPanelOpen]);
   useEffect(() => {
     const toggleSearch = (event: KeyboardEvent) => {
@@ -615,35 +585,16 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     return () => window.removeEventListener("keydown", navigateWithKeyboard);
   }, [navigationHistory, navigationIndex]);
 
-  function panelMaximum(side: "left" | "right"): number {
-    const oppositeWidth = side === "left"
-      ? (layout.agy ? rightPanelWidth + GRIP : 0)
-      : (layout.docked ? leftPanelWidth : 0) + GRIP;
-    const minimum = side === "left" ? LEFT_PANEL_MIN : RIGHT_PANEL_MIN;
-    const hardMaximum = side === "left" ? LEFT_PANEL_MAX : RIGHT_PANEL_MAX;
-    return Math.max(minimum, Math.min(hardMaximum, windowWidth - oppositeWidth - PAGE_MIN));
-  }
+  /** The widest the Agy panel can be: beside the page the document keeps its readable width. */
+  const agyMaximum = () => Math.max(AGY_PANEL_MIN, Math.min(AGY_PANEL_MAX, windowWidth - GRIP - PAGE_MIN));
+  const setAgyWidth = (width: number) => setRightPanelWidth(Math.round(Math.max(AGY_PANEL_MIN, Math.min(agyMaximum(), width))));
 
-  function setPanelWidth(side: "left" | "right", width: number) {
-    const minimum = side === "left" ? LEFT_PANEL_MIN : RIGHT_PANEL_MIN;
-    const next = Math.round(Math.max(minimum, Math.min(panelMaximum(side), width)));
-    if (side === "left") setLeftPanelWidth(next);
-    else setRightPanelWidth(next);
-  }
-
-  function beginPanelResize(side: "left" | "right", event: ReactPointerEvent<HTMLDivElement>) {
+  function beginPanelResize(event: ReactPointerEvent<HTMLDivElement>) {
     event.preventDefault();
     const startX = event.clientX;
     // From the width on screen: in a narrow window the panel is narrower than the user's own width.
-    const startWidth = side === "left" ? leftPanelWidth : layout.agy;
-    const move = (pointerEvent: PointerEvent) => {
-      const delta = pointerEvent.clientX - startX;
-      if (side === "left" && startWidth + delta <= LEFT_PANEL_COLLAPSE_THRESHOLD) {
-        setLeftPanelOpen(false);
-        return;
-      }
-      setPanelWidth(side, startWidth + (side === "left" ? delta : -delta));
-    };
+    const startWidth = layout.agy;
+    const move = (pointerEvent: PointerEvent) => setAgyWidth(startWidth - (pointerEvent.clientX - startX));
     const finish = () => {
       document.body.classList.remove("is-resizing-panels");
       window.removeEventListener("pointermove", move);
@@ -656,12 +607,17 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     window.addEventListener("pointercancel", finish);
   }
 
-  function resizePanelWithKeyboard(side: "left" | "right", event: ReactKeyboardEvent<HTMLDivElement>) {
+  function resizePanelWithKeyboard(event: ReactKeyboardEvent<HTMLDivElement>) {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     event.preventDefault();
-    const direction = event.key === "ArrowRight" ? 1 : -1;
-    const width = side === "left" ? leftPanelWidth : layout.agy;
-    setPanelWidth(side, width + direction * (side === "left" ? 20 : -20));
+    setAgyWidth(layout.agy + (event.key === "ArrowLeft" ? 20 : -20));
+  }
+
+  /** Closing the panel puts the keyboard back on its button, unless it was already somewhere on the page. */
+  function closeAgy() {
+    const inPanel = document.activeElement?.closest(".terminal-panel");
+    setRightPanelOpen(false);
+    if (inPanel) document.querySelector<HTMLElement>(".agy-toggle")?.focus();
   }
 
   async function refresh(silent = false, changedPaths: string[] = []) {
@@ -733,7 +689,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
 
   function currentReturnLocation(jobId: string | null): JobLocation | PageLocation {
     const current = navigationHistory[navigationIndex];
-    if (current?.kind === "job" || current?.kind === "search-home" || current?.kind === "interviews-home" || current?.kind === "mock-home" || current?.kind === "context-home" || current?.kind === "setup-home" || current?.kind === "pipeline-home" || current?.kind === "docs-home" || current?.kind === "settings-home" || current?.kind === "agy-home" || current?.kind === "postings-home" || current?.kind === "reports-home" || current?.kind === "overview-home") return current;
+    if (current && current.kind !== "document" && (current.kind !== "jobs-home" || !jobId)) return current;
     if (current?.kind === "document") return current.returnTo;
     return jobId ? { kind: "job", jobId, tab: "overview" } : { kind: "jobs-home" };
   }
@@ -787,17 +743,26 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     pushLocation({ kind: "job", jobId, tab: "overview" });
   }
 
-  /** Profile on its Sources tab, also when Profile is already open on another tab (it remembers the last one). */
-  async function openSources() {
+  /** About you on one section, from anywhere. */
+  async function openAbout(section: AboutSection) {
+    lastAbout.current = section;
+    if (currentLocation.kind === "setup-home" && (currentLocation.section ?? "missing") === section) return;
     if (!(await leaveEdits())) return;
-    setProfileVisit((visit) => visit + 1);
-    if (currentLocation.kind !== "context-home") pushLocation({ kind: "context-home" });
+    pushLocation({ kind: "setup-home", section });
   }
   async function showPage(kind: PageLocation["kind"]) {
+    if (kind === "setup-home") return openAbout("missing");
     // Already there: nothing is left, so nothing is asked or marked as saved.
     if (currentLocation.kind === kind) return;
     if (!(await leaveEdits())) return;
     pushLocation({ kind });
+  }
+  /** A place in the top bar opens its first page. */
+  function openPlace(place: PlaceId) {
+    if (place === "settings") openSettings();
+    else if (place === "jobs") showJobsHome();
+    else if (place === "record") void openAbout(lastAbout.current);
+    else void showPage(PLACES.find((candidate) => candidate.id === place)!.pages[0]!.kind);
   }
   /** Settings is a page (#561); the Recruiter Edition keeps its small dialog. */
   function openSettings() { if (FEATURES.candidates) setSettingsModalOpen(true); else void showPage("settings-home"); }
@@ -809,14 +774,20 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     window.addEventListener(OPEN_SETTINGS_EVENT, open);
     return () => window.removeEventListener(OPEN_SETTINGS_EVENT, open);
   }, []);
-  function showJobsHome() { showPage("jobs-home"); }
-  /** Opens Jobs on one status view with only the given quick filter on, so the list is the jobs a count named. */
-  function showJobsList(tab: JobsTab, filter: JobsFilter = "all") {
-    writeSession("jobs:query", "");
-    writeSession("jobs:facets", NO_FACETS);
-    writeSession("jobs:filter", filter);
-    setJobsStatusGroup(tab);
-    showPage("jobs-home");
+  /** Add a job from anywhere. The Recruiter Edition adds from its Jobs page, where a posting is sent to candidates. */
+  function startAddJob() {
+    if (!FEATURES.candidates) { openAddJob(null); return; }
+    writeSaved("sensei-jobs-add-open", "open");
+    writeSession("sensei-jobs-add-open", true);
+    setJobsAsk((count) => count + 1);
+    void showPage("jobs-home");
+  }
+  function showJobsHome() { openJobsAtTop(); setJobsAsk((count) => count + 1); void showPage("jobs-home"); }
+  /** Opens Jobs on one group with only the given filter on, so the list is the jobs a count named. */
+  function showJobsList(status: string, only: Only = "all") {
+    askForJobs(status, only);
+    setJobsAsk((count) => count + 1);
+    void showPage("jobs-home");
   }
 
   async function openJobView(jobId: string, tab: JobWorkspaceTab, roundId?: string) {
@@ -825,6 +796,13 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     if (!(await leaveEdits())) return;
     pushLocation({ kind: "job", jobId, tab, roundId });
   }
+
+  /** The page of a line's job; the page then shows the line (agy-line.ts). */
+  function openLine(about: LineRef) { void openJobView(about.jobId, "application"); }
+  useLineNews((about, ask) => {
+    const job = jobsRef.current.find((candidate) => candidate.id === about.jobId);
+    showToast(`${ask.state === "changed" ? "Agy changed a line" : ask.state === "same" ? "Agy changed nothing" : "Agy gave no answer about a line"} in the ${about.document} for ${job ? jobCompany(job) : "a job"}.`, undefined, () => { openLine(about); showLine(about); });
+  });
 
   function insertJobPrompt(action: Pick<JobAction, "prompt" | "label"> & Partial<Pick<JobAction, "id" | "jobId">>) {
     // Drafting a saved job is the app's own step: the job joins the queue (it never interrupts a running job).
@@ -846,20 +824,26 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       return;
     }
     if (run.call === "open-conversations") return;
-    if (run.call === "open-recordings") { writeSession(INTERVIEWS_VIEW_KEY, "learned"); showPage("interviews-home"); return; }
+    if (run.call === "open-recordings") { void openAbout("recordings"); return; }
     if (run.call === "open-job-search") { showPage("search-home"); return; }
     setError(null);
     void window.sensei.jobSearch.run(run.call === "search-watched" ? "watched" : "search").then(
-      () => showToast(run.call === "search-watched" ? "Checking watched companies. Matches appear in Job Search." : "Search started. You'll be told when it finishes."),
+      () => showToast(run.call === "search-watched" ? "Checking watched companies. New ones appear in Jobs." : "Search started. You'll be told when it finishes."),
       (caught) => setError(messageOf(caught, "Unable to start the search.")));
   }
 
+  /** Why a draft asked for on a job's page didn't start; that page says it at its button. */
+  const [draftProblem, setDraftProblem] = useState<{ jobId: string; message: string } | null>(null);
   async function draftSavedJob(jobId: string): Promise<void> {
-    setError(null);
+    setError(null); setDraftProblem(null);
     try {
       const ahead = await queueJob({ kind: "saved", jobId }, true);
       showToast(`Sent for drafts${ahead ? ` (${ahead} ahead in the queue)` : ""}.`);
-    } catch (caught) { setError(messageOf(caught, "Unable to send this job for drafts.")); }
+    } catch (caught) {
+      const message = messageOf(caught, "Unable to send this job for drafts.");
+      if (currentLocation.kind === "job" && viewedJob?.id === jobId) setDraftProblem({ jobId, message });
+      else setError(message);
+    }
   }
 
   // Read by Undo, which runs after later renders.
@@ -879,18 +863,25 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       const tracker = await window.sensei.jobs.updateTracker(jobId, seeded);
       setJobs((current) => current.map((job) => job.id === jobId ? { ...job, tracker } : job));
       if (now && tracker.status !== effectiveStatus(now)) setToasts((current) => withoutMovesOf(current, jobId));
-      if (!job || !update.status) return;
+      if (!job || (!update.status && update.archivedAt === undefined)) return;
       // An application already sent needs no draft: the job leaves the line, and Undo puts it back (#678).
       const line = queueRef.current;
-      const waiting = effectiveStatus(job) === "saved" && update.status !== "saved" ? queueItemFor(line, jobId) : null;
+      const waiting = update.status && effectiveStatus(job) === "saved" && update.status !== "saved" ? queueItemFor(line, jobId) : null;
       const left = waiting && waiting.status !== "running" ? waiting : null;
       if (left) await saveQueue(withoutJob(line, jobId));
       const undo = async () => {
         if (left && undoApplies(jobsRef.current.find((candidate) => candidate.id === jobId), tracker.status)) await saveQueue(withJobBack(queueRef.current, left, line));
+        // Exactly what the job had before, unless it changed since: then only this change is taken back.
+        const restored = await window.sensei.jobs.restoreTracker(jobId, job.tracker, tracker.updatedAt);
+        if (restored !== undefined) {
+          setJobs((current) => current.map((candidate) => candidate.id === jobId ? { ...candidate, tracker: restored } : candidate));
+          setToasts((current) => withoutMovesOf(current, jobId));
+          return;
+        }
         const current = jobsRef.current.find((candidate) => candidate.id === jobId)?.tracker ?? tracker;
-        await updateTracker(jobId, undoMove(job, tracker, current), { quiet: true, undoOf: tracker.status });
+        await updateTracker(jobId, update.status ? undoMove(job, tracker, current) : { archivedAt: job.tracker?.archivedAt ?? null }, { quiet: true, undoOf: update.status && tracker.status });
       };
-      if (!options.quiet && update.status !== effectiveStatus(job)) {
+      if (!options.quiet && update.status && update.status !== effectiveStatus(job)) {
         showToast(`${movedLine({ ...job, tracker })}${left ? ". It no longer waits for Agy." : ""}`, () => void undo(), undefined, jobId);
       }
       return undo;
@@ -958,8 +949,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       const picks = run.status === "done" ? autoDraftPicks(current.state, current.settings, new Date(), effectiveBehavior(candidateProfile?.preferences.agy).search) : [];
       let sent = 0;
       for (const item of picks) { try { await queueJob({ kind: "found", id: item.id, auto: true }, false); sent += 1; } catch { break; } }
-      setSearchNew(current.state.items.filter((item) => item.status === "new").length - sent);
-      notify(run.status === "failed" ? "Job search didn't finish" : "Job search finished", run.status === "failed" ? run.error ?? "" : `${run.added} new match${run.added === 1 ? "" : "es"}${sent ? `; ${sent} sent for drafts` : ""}. Open Job Search to see them.`);
+      notify(run.status === "failed" ? "Job search didn't finish" : "Job search finished", run.status === "failed" ? run.error ?? "" : `${run.added} new job${run.added === 1 ? "" : "s"}${sent ? `; ${sent} sent for drafts` : ""}. They are in Jobs, under New.`);
     })();
   };
   // A scheduled search (app closed or in the background) writes its matches to disk and marks strong ones for drafts.
@@ -970,7 +960,6 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     const current = await window.sensei.jobSearch.get().catch(() => null);
     if (!current) return;
     setSearchStatus((status) => status.running && !status.scheduled ? status : current.status);
-    setSearchNew(current.state.items.filter((item) => item.status === "new").length);
     if (!current.state.pendingDrafts.length || pendingBusy.current) return;
     pendingBusy.current = true;
     try {
@@ -999,9 +988,8 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     void pickUpScheduled();
     const offStatus = window.sensei.jobSearch.onStatus(setSearchStatus);
     const offFinished = window.sensei.jobSearch.onFinished((run) => searchFinishedRef.current(run));
-    const offUpdated = window.sensei.jobSearch.onUpdated((state) => setSearchNew(state.items.filter((item) => item.status === "new").length));
     const offRated = window.sensei.jobSearch.onRated((message) => notify("Light rating finished", message));
-    return () => { offStatus(); offFinished(); offUpdated(); offRated(); };
+    return () => { offStatus(); offFinished(); offRated(); };
   }, [workspace?.path]);
 
   // Making a job's PDFs marks a drafted job applied (regular app), with Undo back to Drafted.
@@ -1021,7 +1009,11 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   }, []);
 
   useEffect(() => {
-    const onAnnounce = (event: Event) => showToast(String((event as CustomEvent).detail ?? ""));
+    const onAnnounce = (event: Event) => {
+      const detail = (event as CustomEvent<string | { message: string; undo: () => void } | null>).detail;
+      if (detail && typeof detail === "object") showToast(detail.message, detail.undo);
+      else showToast(detail ?? "");
+    };
     window.addEventListener("sensei-announce", onAnnounce);
     return () => window.removeEventListener("sensei-announce", onAnnounce);
   }, []);
@@ -1101,7 +1093,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   function runSetupAction(action: ReadinessItem["action"]) {
     if (action === "resume" || action === "other-resumes") void chooseResume(action === "resume" ? "base" : "secondary").then(() => loadReadiness());
     else if (action === "agy") setRightPanelOpen(true);
-    else if (action === "context") void openSources();
+    else if (action === "context") void openAbout("files");
     else if (action === "folder") void window.sensei.files.reveal("").catch(() => undefined);
     else if (action !== "none") openSettings();
   }
@@ -1130,10 +1122,10 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       writeSaved("sensei-known-context", JSON.stringify(seen));
       const copied = result.added.length - result.skipped.filter((item) => item.reason.startsWith("already added")).length;
       const skipped = result.skipped.filter((item) => !item.reason.startsWith("already added"));
-      // New files are read into evidence rows to approve on Profile (U145); the check runs in the background.
+      // New files are read into evidence rows to approve in About you (U145); the check runs in the background.
       if (copied && FEATURES.dataAnalysis) void window.sensei.analysis.run().catch(() => undefined);
       const fresh = newlyAdded(result);
-      showToast([copied ? `Added ${plural(copied, "file")} to career files${FEATURES.dataAnalysis ? ". Rows to approve will appear on Profile" : ", checked for Agy"}` : "", skipped.length ? `Skipped ${skipped.map((item) => `${item.name} (${item.reason})`).join("; ")}` : ""].filter(Boolean).join(". ") || "Those files were already in context", fresh.length ? () => void undoAdded(fresh) : undefined);
+      showToast([copied ? `Added ${plural(copied, "file")} to career files${FEATURES.dataAnalysis ? ". Facts to approve will appear in About you" : ", checked for Agy"}` : "", skipped.length ? `Skipped ${skipped.map((item) => `${item.name} (${item.reason})`).join("; ")}` : ""].filter(Boolean).join(". ") || "Those files were already in context", fresh.length ? () => void undoAdded(fresh) : undefined);
       void loadReadiness();
     } catch (caught) { setError(messageOf(caught, "Unable to add those files.")); }
   }
@@ -1217,28 +1209,15 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   const jobsOnRecord = workspace.jobCount + deletedJobs.length;
   const needsSetup = configured && (FEATURES.candidates ? !resumeReady : !workspace.hasCandidateProfile || !resumeReady || (!onboardingDone && jobsOnRecord === 0));
   const setupView = setupShell({ needsSetup, candidates: FEATURES.candidates, jobCount: jobsOnRecord, signingIn: agySigningIn > 0, panelOpen: rightPanelOpen, onProfile: navigationHistory[navigationIndex]?.kind === "setup-home" });
-  // The sign-in screen keeps its own width beside the directions; only the sidebar steps aside for it.
+  // The sign-in screen keeps its own width beside the directions.
   const signInWidth = Math.min(520, windowWidth * 0.44);
-  const layout = shellLayout({ window: windowWidth, sidebarOpen: leftPanelOpen && !setupView.firstRun, sidebarWidth: leftPanelWidth, agyOpen: setupView.panel, agyWidth: setupView.signIn ? signInWidth : rightPanelWidth });
-  const agyCovers = layout.cover && !setupView.signIn;
-  const sidebarFloats = sidebarFloat && !layout.docked && !setupView.firstRun;
-  const sidebarShown = layout.docked || sidebarFloats;
-  /** With room, shows or hides the sidebar and remembers it. Without, opens it over the page and saves nothing. */
-  function toggleSidebar() {
-    if (layout.fits) setLeftPanelOpen((open) => !open);
-    else setSidebarFloat((open) => !open);
-  }
-  useDismiss(sidebarRef, sidebarFloats, () => { if (sidebarRef.current?.contains(document.activeElement)) sidebarButton.current?.focus(); setSidebarFloat(false); }, sidebarButton);
-  useEffect(() => { if (layout.fits) setSidebarFloat(false); }, [layout.fits]);
-  useEffect(() => { if (sidebarFloats) (sidebarRef.current?.querySelector<HTMLElement>('[aria-current="page"]') ?? sidebarRef.current?.querySelector<HTMLElement>(".side-nav button"))?.focus(); }, [sidebarFloats]);
-  // Going to a page while Agy fills the window shows that page. An Agy opened by the same step stays.
-  const shownLocation = navigationHistory[navigationIndex];
-  useEffect(() => { if (wasCovered.current) setRightPanelOpen(false); }, [shownLocation]);
-  useEffect(() => { wasCovered.current = agyCovers; });
+  const layout = shellLayout({ window: windowWidth, agyOpen: setupView.panel, agyWidth: setupView.signIn ? signInWidth : rightPanelWidth });
+  const drawer = layout.drawer && !setupView.signIn;
   const activeJobIds = contextManifest?.selectedJobIds ?? [];
   const activeJobs = activeJobIds.map((id) => jobs.find((job) => job.id === id)).filter((job): job is JobFolderSummary => Boolean(job));
   const viewedPath = preview?.relativePath ?? selectedPath;
   const viewedJobId = viewedPath?.match(/^jobs\/([^/]+)/)?.[1] ?? activeJobId;
+  viewedJobIdRef.current = viewedJobId;
   const viewedJob = viewedJobId ? jobs.find((job) => job.id === viewedJobId) ?? null : null;
   useEffect(() => {
     let cancelled = false;
@@ -1270,6 +1249,8 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     : "Open the local workspace to begin";
   const actionTargetJob = viewedJob ?? (activeJobs.length === 1 ? activeJobs[0] : null);
   const currentLocation = navigationHistory[navigationIndex] ?? { kind: "jobs-home" as const };
+  // The reason belongs to the visit it was asked on.
+  useEffect(() => setDraftProblem(null), [navigationIndex]);
   // Each page and job tab comes back scrolled where the user left it (#452).
   const viewerRef = useRef<HTMLElement>(null);
   useScrollMemory(locationKey(currentLocation), viewerRef);
@@ -1280,25 +1261,26 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     ["waiting", "running"].includes((actionTargetJob && queuePlace(jobQueue, actionTargetJob.id)?.state) ?? ""),
   );
   const recentForStatus = recentJobIds.slice(0, 3).map((id) => jobs.find((job) => job.id === id)).filter((job): job is JobFolderSummary => Boolean(job) && job!.id !== viewedJob?.id);
+  // Starred jobs are offered by the search before anything is typed (#13, U229).
+  const favoriteJobs = jobs.filter((job) => favoriteIds.has(job.id)).sort((a, b) => Date.parse(b.modifiedAt) - Date.parse(a.modifiedAt)).slice(0, 8);
+  const aboutName = FEATURES.candidates ? candidateProfile?.identity.fullName ?? candidates?.candidates.find((candidate) => candidate.id === candidates.activeId)?.displayName ?? "Candidate" : RECORD_PLACE;
   const paletteActions: PaletteAction[] = [
-    ...(FEATURES.agyPage ? [{ id: "go-agy", title: "Go to Agy", subtitle: "Everything Agy can do: actions for this job, interviews, job search, and Agy's own commands", keywords: "assistant actions commands model run", shortcut: "g a", run: () => showPage("agy-home") }] : []),
-    { id: "go-docs", title: "Go to Docs", subtitle: "How to get the best results, your data, how Agy uses it, Agy commands", keywords: "help guide documentation commands model theme", shortcut: "g d", run: () => showPage("docs-home") },
-    { id: "go-jobs", title: "Go to Jobs", subtitle: "All jobs, the queue, and the status strip", keywords: "home list cards", shortcut: "g j", run: () => showPage("jobs-home") },
-    ...(FEATURES.interviews ? [{ id: "go-interviews", title: "Go to Interviews", subtitle: "Every job with interview prep", keywords: "rounds prep", shortcut: "g i", run: () => showPage("interviews-home") }] : []),
-    { id: "go-context", title: FEATURES.candidates ? "Go to the candidate's files" : "Go to Profile: career sources", subtitle: FEATURES.candidates ? "Their resume, files, and your notes" : "Resumes and sources Agy reads", keywords: "files sources resume", shortcut: "g c", run: () => void openSources() },
-    ...[["interviewing", "Interviewing"], ["applied", "Applied"], ["offer", "Offer"], ["archived", "Archived"], ["saved", "Saved"]].map(([group, label]) => ({ id: `filter:${group}`, title: `Show ${label.toLowerCase()} jobs`, subtitle: "Filter the Jobs page by status", keywords: `status:${group} filter`, run: () => { setJobsStatusGroup(group!); showPage("jobs-home"); } })),
+    ...favoriteJobs.map((job) => ({ id: `favorite:${job.id}`, title: `${jobCompany(job)}, ${job.title ?? "Role not recorded"}`, subtitle: "Favorite", keywords: "favorite starred", run: () => void openJob(job.id) })),
+    ...PLACES.flatMap((place) => place.pages).filter((page) => page.kind !== "settings-home" && page.kind !== "setup-home").map((page) => ({ id: `go-${page.kind}`, title: `Go to ${page.label}`, subtitle: "", keywords: page.finds, run: () => void showPage(page.kind) })),
+    ...(FEATURES.jobSearch ? [{ id: "go-search", title: "Go to the job search", subtitle: "Settings, runs, and jobs dealt with", keywords: "matches find companies watch schedule dismissed saved", run: () => void showPage("search-home") }] : []),
+    ...ABOUT_SECTIONS.map((section) => ({ id: `go-about-${section.id}`, title: `Go to ${section.label}`, subtitle: aboutName, keywords: `${section.finds} about you`, run: () => void openAbout(section.id) })),
+    ...[["interviewing", "Interviewing"], ["applied", "Applied"], ["offer", "Offer"], ["archived", "Archived"], ["saved", "Saved"]].map(([group, label]) => ({ id: `filter:${group}`, title: `Show ${label.toLowerCase()} jobs`, subtitle: "Filter the Jobs page by status", keywords: `status:${group} filter`, run: () => showJobsList(group!) })),
     ...recentForStatus.flatMap((job) => TRACKER_STATUSES.filter((status) => status !== effectiveStatus(job)).map((status) => ({ id: `tracker:${job.id}:${status}`, title: `Mark ${jobCompany(job)} as ${TRACKER_LABELS[status].toLowerCase()}`, subtitle: job.title ?? "Recent job", keywords: `status ${status}`, run: () => void updateTracker(job.id, { status }) }))),
     { id: "export-csv", title: "Export all jobs to CSV", subtitle: "Save a spreadsheet of every job", keywords: "csv excel spreadsheet download", run: () => void window.sensei.jobs.exportCsv(jobsToCsv(jobs, CSV_COLUMNS)).then((path) => { if (path) showToast(`Saved ${jobs.length} jobs to ${path.split(/[\\/]/).pop()}`); }) },
     { id: "queue-toggle", title: jobQueue.autoRun ? "Pause the job queue" : "Resume the job queue", subtitle: `${jobQueue.items.filter((item) => item.status === "queued").length} waiting`, keywords: "queue links automatic", run: () => void saveQueue({ ...jobQueue, autoRun: !jobQueue.autoRun }) },
     { id: "add-job-shortcut", title: addJobShortcutOn ? "Turn the add-job shortcut off" : "Turn the add-job shortcut on", subtitle: `${IS_MAC ? "⌥⇧⌘J" : "Ctrl Alt Shift J"} from any app adds the copied job link`, keywords: "global hotkey clipboard link queue", run: () => setAddJobShortcutOn((on) => !on) },
     { id: "notifications", title: notificationsOn ? "Turn notifications off" : "Turn notifications on", subtitle: "Run finished, queue done", keywords: "alerts notify", run: () => setNotificationsOn((on) => !on) },
-    { id: "shortcuts", title: "Show keyboard shortcuts", subtitle: "Every shortcut in one list", keywords: "keys help", shortcut: "?", run: () => setShortcutsOpen(true) },
+    { id: "shortcuts", title: "Show keyboard shortcuts", subtitle: "Every shortcut in one list", keywords: "keys help", run: () => setShortcutsOpen(true) },
     ...(viewedJob ? TRACKER_STATUSES.filter((status) => status !== effectiveStatus(viewedJob)).map((status) => ({
       id: `tracker:${status}`,
       title: `Mark as ${TRACKER_LABELS[status].toLowerCase()}`,
       subtitle: `${jobCompany(viewedJob)}, ${viewedJob.title ?? "this job"}`,
       keywords: `status tracker ${status}`,
-      shortcut: String(TRACKER_STATUSES.indexOf(status) + 1),
       run: () => void updateTracker(viewedJob.id, { status }),
     })) : []),
     ...jobActions.map((action) => ({
@@ -1308,13 +1290,6 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       keywords: `${action.group} ${action.prompt}${action.id === "team-panel-interview" ? " final panel executive panel" : ""}`,
       run: () => insertJobPrompt(action),
     })),
-    {
-      id: "toggle-files",
-      title: sidebarShown ? "Collapse navigation" : "Expand navigation",
-      subtitle: "Adjust the integrated workspace navigator",
-      keywords: "files navigation context jobs",
-      run: toggleSidebar,
-    },
     {
       id: "toggle-terminal",
       shortcut: IS_MAC ? "⌘J" : "Ctrl J",
@@ -1339,86 +1314,52 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       run: () => openSettings(),
     },
   ];
-  // Sidebar: the jobs the user starred in Jobs (#13), newest first; recent jobs still feed the status bar and search.
-  // Sidebar job views (U79): Active and All always; the others when they have jobs or are open.
-  // Plain labels, no counts (#227): only the Jobs row keeps a number. Empty views stay hidden.
-  const sideJobViews = jobsTabsWithCounts(jobs).filter((view) => view.id === "active" || view.id === "all" || view.count > 0 || view.id === jobsStatusGroup);
-  const favoriteJobs = jobs.filter((job) => favoriteIds.has(job.id)).sort((a, b) => Date.parse(b.modifiedAt) - Date.parse(a.modifiedAt)).slice(0, 8);
-  const recentJobs = recentJobIds.map((id) => jobs.find((job) => job.id === id)).filter((job): job is JobFolderSummary => Boolean(job)).slice(0, 6);
-  const activeInterviewCount = activeInterviews(jobs).length;
   const activePage = currentLocation.kind === "document" ? currentLocation.returnTo.kind : currentLocation.kind;
   const shellStyle = {
-    "--right-panel-width": setupView.signIn ? "min(520px, 44vw)" : `${layout.agy}px`,
-    "--right-resizer-width": layout.agy && !setupView.signIn ? `${GRIP}px` : "0px",
-    // The sidebar's width, dragged by its edge and remembered (#12); closing it or a narrow window still wins in CSS.
-    "--sidebar-user-w": `${leftPanelWidth}px`,
+    "--right-panel-width": setupView.signIn ? "min(520px, 44vw)" : drawer ? "0px" : `${layout.agy}px`,
+    "--right-resizer-width": layout.agy && !drawer && !setupView.signIn ? `${GRIP}px` : "0px",
   } as CSSProperties;
-  const contextSourcesBlock = <section className="panel"><h2>{FEATURES.candidates ? "Candidate files" : "Career sources"}</h2><p>{FEATURES.candidates ? "Checked files are what Agy may use for this candidate." : "Checked files are what Agy reads as facts about you. Structured files are the strongest evidence."}</p><ContextAdder onAdd={(kind, paths) => void addContextFiles(kind, paths)} onReveal={() => undefined} /><div className="context-tree">{tree.length ? tree.map((node) => <TreeNode key={node.relativePath} node={node} selectedPath={selectedPath} baseResume={baseResume} onSelect={selectFile} selectedPaths={selectedCareerPaths} onTogglePath={togglePath} onDelete={deletePath} revealPath={treeRevealPath} />) : <p className="empty-small">No career context folders found.</p>}</div></section>;
-  const contextResumesBlock = <section className="panel"><h2>Resumes</h2><ResumeSources settings={resumeSettings} selectedPath={selectedPath} onSelect={selectFile} onChoose={chooseResume} onRemoveSecondary={removeSecondary} /></section>;
-  const recruiterNotesBlock = FEATURES.candidates ? <RecruiterNotes name={candidateProfile?.identity.fullName ?? null} onSaved={(path) => void checkContextPath(path)} /> : null;
-  // Setup is the Profile page's first tab (U78); the Recruiter Edition shows it in its own candidate profile.
-  const setupHomeBlock = <SetupHome embedded onToast={showToast} readiness={readiness} profile={candidateProfile} onProfileSaved={(next) => { if (next) setCandidateProfile(next); }} onRefresh={() => void loadReadiness()} onAction={runSetupAction} onReveal={(path) => void selectFile(path)} onAddLinkedin={() => void chooseResume("linkedin").then(() => loadReadiness())} />;
-  return <main className={`shell${layout.docked ? "" : " is-sidebar-closed"}${sidebarFloats ? " is-sidebar-floating" : ""}${agyCovers ? " is-agy-cover" : ""}${layout.agy && layout.agy < AGY_SLIM ? " is-agy-slim" : ""}`} style={shellStyle}>
-    {layout.docked && <div className="panel-resizer sidebar-resizer" role="separator" aria-label="Resize sidebar" aria-orientation="vertical" aria-valuemin={LEFT_PANEL_MIN} aria-valuemax={panelMaximum("left")} aria-valuenow={leftPanelWidth} tabIndex={0} onPointerDown={(event) => beginPanelResize("left", event)} onKeyDown={(event) => resizePanelWithKeyboard("left", event)} onDoubleClick={() => setLeftPanelWidth(236)} title="Drag to resize; double-click to reset" />}
-    <nav ref={sidebarRef} className="app-sidebar" aria-label="Main" aria-hidden={!sidebarShown} onClick={(event) => { if (sidebarFloats && (event.target as Element).closest("button:not([aria-expanded])")) setSidebarFloat(false); }}
-      onBlur={(event) => { const to = event.relatedTarget; if (sidebarFloats && to && !event.currentTarget.contains(to) && !sidebarButton.current?.contains(to)) setSidebarFloat(false); }}>
-      <button className="wordmark" aria-label={`${EDITION.productName}: all jobs`} onClick={showJobsHome}><span className="wordmark-mark" aria-hidden="true">S</span><span className="wordmark-name">Sensei{EDITION.subtitle && <small className="wordmark-edition">{EDITION.subtitle}</small>}</span></button>
-      {FEATURES.candidates && candidates && <>
-        {/* Recruiter Edition (plan Q1): the recruiter's own pages, then the open candidate's workspace. */}
-        <h2 className="side-group-title">Recruiter</h2>
-        <ul className="side-nav">
-          <li><button onClick={() => void showAllCandidates().catch((caught) => setError(messageOf(caught, "Couldn't close this candidate.")))}><NavIcon name="people" /><span className="side-label">Candidates</span><span className="side-count">{candidates.candidates.filter((candidate) => candidate.status !== "archived").length}</span></button></li>
-          <li><button aria-current={activePage === "pipeline-home" ? "page" : undefined} onClick={() => showPage("pipeline-home")}><NavIcon name="pipeline" /><span className="side-label">Pipeline</span></button></li>
-          <li><button aria-current={activePage === "postings-home" ? "page" : undefined} onClick={() => showPage("postings-home")}><NavIcon name="jobs" /><span className="side-label">Postings</span></button></li>
-          <li><button aria-current={activePage === "reports-home" ? "page" : undefined} onClick={() => showPage("reports-home")}><NavIcon name="reports" /><span className="side-label">Reports</span></button></li>
-        </ul>
-        <CandidateSwitcher state={candidates} />
+  const careerFiles = <><ContextAdder onAdd={(kind, paths) => void addContextFiles(kind, paths)} /><div className="context-tree">{tree.length ? tree.map((node) => <TreeNode key={node.relativePath} node={node} selectedPath={selectedPath} baseResume={baseResume} onSelect={selectFile} selectedPaths={selectedCareerPaths} onTogglePath={togglePath} onDelete={deletePath} revealPath={treeRevealPath} />) : <EmptyLine>No career files yet.</EmptyLine>}</div></>;
+  const resumeFiles = <ResumeFiles base={resumeSettings.baseResumePath} others={resumeSettings.secondaryResumePaths} onOpen={(path) => void selectFile(path)} onChoose={(role) => void chooseResume(role).then(() => loadReadiness())} onRemove={removeSecondary} />;
+  const jobFileTree = <div className="context-tree">{jobTree.length ? jobTree.map((node) => <TreeNode key={node.relativePath} node={node} selectedPath={selectedPath} baseResume={baseResume} onSelect={selectFile} selectedPaths={selectedJobFiles} onTogglePath={togglePath} onDelete={deletePath} revealPath={treeRevealPath} />) : <EmptyLine>No job folders yet.</EmptyLine>}</div>;
+  // About you carries the open candidate's name in the Recruiter Edition.
+  const aboutPage = (section: AboutSection) => <AboutYou onSignIn={() => runSetupAction("agy")} name={aboutName} section={section} onSection={(next) => void openAbout(next)} loading={loading && !jobs.length} jobs={jobs}
+    onOpenFile={(path) => void selectFile(path)} onOpenInterview={(jobId, roundId) => void openJobView(jobId, "interview", roundId)}
+    setup={<SetupSteps readiness={readiness} profile={candidateProfile} onProfileSaved={(next) => { if (next) setCandidateProfile(next); }} onRefresh={() => void loadReadiness()} onAction={runSetupAction} onReveal={(path) => void selectFile(path)} onAddLinkedin={() => void chooseResume("linkedin").then(() => loadReadiness())} />}
+    newFiles={<NewFiles paths={newContextFiles} used={selectedCareerPaths} onOpen={(path) => void selectFile(path)} onReviewed={markContextReviewed} />}
+    files={<YourFiles resumes={FEATURES.candidates ? undefined : resumeFiles} career={careerFiles} jobFiles={jobFileTree} jobFileCount={selectedJobFiles.length} onClearJobFiles={() => { setSelectedJobFiles([]); void updateContext(selectedCareerPaths, []); }} onToast={showToast} onFoldersChanged={() => void loadReadiness()} />}
+    numbers={FEATURES.overview ? <OverviewView jobs={jobs} onArchiveQuiet={archiveDays === null ? () => void startAutoArchive() : null} deleted={deletedJobs} onForget={(application) => void forgetApplication(application)} onOpenJobs={showJobsHome} onOpenList={showJobsList} onOpenInterviews={() => void openAbout("past")} /> : null}
+    candidate={FEATURES.candidates ? {
+      resume: <BaseResumeTab path={baseResume} read={readiness?.items.find((item) => item.id === "resume")?.lines ?? []} viewer={<DocInline path={baseResume} label="base resume" />} onReplace={() => void chooseResume("base").then(() => loadReadiness())} />,
+      resumes: resumeFiles,
+      notes: <RecruiterNotes name={candidateProfile?.identity.fullName ?? null} onSaved={(path) => void checkContextPath(path)} />,
+      settings: <CandidateSettingsTab key={candidateProfile ? "read" : "reading"} profile={candidateProfile} onSaved={(next) => { setCandidateProfile(next); void loadReadiness(); }} />,
+    } : undefined} />;
+  const quick: MenuChoice[] = [
+    ...(setupView.firstRun ? [] : [
+      { id: "back", label: "Back", disabled: navigationIndex === 0, run: () => void navigateHistory(-1) },
+      { id: "forward", label: "Forward", disabled: navigationIndex >= navigationHistory.length - 1, run: () => void navigateHistory(1) },
+    ]),
+    { id: "theme", label: theme === "dark" ? "Use light theme" : "Use dark theme", run: () => setTheme(theme === "dark" ? "light" : "dark") },
+    { id: "notifications", label: notificationsOn ? "Turn notifications off" : "Turn notifications on", run: () => setNotificationsOn((on) => { if (!on) void Notification.requestPermission?.(); return !on; }) },
+    { id: "shortcuts", label: "Keyboard shortcuts", run: () => setShortcutsOpen(true) },
+    ...(configured && !setupView.firstRun ? [{ id: "rescan", label: "Rescan workspace", run: () => void refresh() }] : []),
+    ...(FEATURES.candidates ? [{ id: "help", label: "Help", run: () => void showPage("docs-home") }] : []),
+  ];
+  return <main className={`shell${drawer ? " is-agy-drawer" : ""}${layout.agy && layout.agy < AGY_SLIM ? " is-agy-slim" : ""}`} style={shellStyle}>
+    <div className="frame-head">
+      {/* First setup (U210): only the name and quick settings; the places, search and Agy lead nowhere yet. */}
+      {setupView.firstRun ? <header className="topbar"><Wordmark /><span className="topbar-spacer" /><QuickMenu choices={quick} /></header> : <>
+        <TopBar open={activePage} onHome={showJobsHome} onPlace={openPlace} onSearch={() => setSearchOpen(true)} onAddJob={startAddJob}
+          recordName={candidates?.candidates.find((candidate) => candidate.id === candidates.activeId)?.displayName}
+          recordSwitch={FEATURES.candidates && candidates ? <CandidateSwitcher state={candidates} /> : undefined}
+          update={update?.version ?? null} onUpdate={() => { if (update) void window.sensei.app.openRelease(update.url); }}
+          agyOpen={rightPanelOpen} agyReady={agySignedIn(readiness)} agyTitle={`Agy. Context: ${activeContextDetail}`} onAgy={() => rightPanelOpen ? closeAgy() : setRightPanelOpen(true)}
+          quick={quick} />
+        {currentLocation.kind !== "document" && <PageRow open={currentLocation.kind} onPage={(kind) => kind === "settings-home" ? openSettings() : void showPage(kind)} />}
       </>}
-      <ul className="side-nav">
-        {FEATURES.overview && <li><button aria-current={activePage === "overview-home" ? "page" : undefined} onClick={() => showPage("overview-home")}><NavIcon name="reports" /><span className="side-label">Overview</span></button></li>}
-        <li className="side-has-sub"><button aria-current={activePage === "jobs-home" ? "page" : undefined} onClick={() => showPage("jobs-home")}><NavIcon name="jobs" /><span className="side-label">Jobs</span>{/* Hidden at 0, so "Jobs 0" never sits above "Active 1" (#224). */}{liveApplicationCount(jobs) > 0 && <span className="side-count" title={`${liveApplicationCount(jobs)} live applications: applied, interviewing, or offer`} aria-label={`${liveApplicationCount(jobs)} live applications`}>{liveApplicationCount(jobs)}</span>}</button><button className="side-sub-toggle" aria-label={sideJobsOpen ? "Hide job views" : "Show job views"} aria-expanded={sideJobsOpen} aria-controls="side-jobs-views" onClick={toggleSideJobs}><span aria-hidden="true">{sideJobsOpen ? "▾" : "▸"}</span></button>
-          {sideJobsOpen && <ul id="side-jobs-views" className="side-sub">{sideJobViews.map((view) => <li key={view.id}><button aria-current={activePage === "jobs-home" && (jobsStatusGroup ?? "active") === view.id ? "page" : undefined} onClick={() => { setJobsStatusGroup(view.id); void showPage("jobs-home"); }}><span className="side-label">{view.label}</span></button></li>)}</ul>}</li>
-        {FEATURES.jobSearch && <li><button aria-current={activePage === "search-home" ? "page" : undefined} onClick={() => showPage("search-home")}><NavIcon name="search" /><span className="side-label">Job Search</span>{searchStatus.running ? <span className="side-due" title={searchProgressText(searchStatus)}>Searching…</span> : searchNew > 0 && <span className="side-count" title={`${searchNew} new match${searchNew === 1 ? "" : "es"}`}>{searchNew}</span>}</button></li>}
-        {FEATURES.interviews && <li className={FEATURES.mockInterview ? "side-has-sub" : undefined}><button aria-current={activePage === "interviews-home" ? "page" : undefined} onClick={() => showPage("interviews-home")}><NavIcon name="interviews" /><span className="side-label">Interviews</span>{activeInterviewCount > 0 && <span className="side-count" title={`${activeInterviewCount} active interview process${activeInterviewCount === 1 ? "" : "es"}`}>{activeInterviewCount}</span>}</button>{FEATURES.mockInterview && <><button className="side-sub-toggle" aria-label={sideInterviewsOpen ? "Hide interview views" : "Show interview views"} aria-expanded={sideInterviewsOpen} aria-controls="side-interviews-views" onClick={toggleSideInterviews}><span aria-hidden="true">{sideInterviewsOpen ? "▾" : "▸"}</span></button>
-          {sideInterviewsOpen && <ul id="side-interviews-views" className="side-sub"><li><button aria-current={activePage === "mock-home" ? "page" : undefined} onClick={openMockInterview}><span className="side-label">Mock Interview</span></button></li></ul>}</>}</li>}
-        {/* One Profile item: Setup and Career context are one page with tabs (U78). */}
-        <li><button aria-current={activePage === "setup-home" || (!FEATURES.candidates && activePage === "context-home") ? "page" : undefined} onClick={() => showPage("setup-home")}><NavIcon name="setup" />{FEATURES.candidates ? "Profile" : <span className="side-label">Profile</span>}{!FEATURES.candidates && FEATURES.newFilesNotice && newContextFiles.length > 0 && <span className="side-due" title={`${newContextFiles.length} new career file${newContextFiles.length === 1 ? "" : "s"} to review`}>{newContextFiles.length} new</span>}{readiness && (FEATURES.candidates ? <span className={readiness.ready ? "side-count" : "side-due"}>{readiness.ready ? "Ready" : needsOnlyAgy(readiness) ? "Needs Agy" : "Needs a resume"}</span> : <span className={readiness.ready ? "side-count" : "side-due"} title={readiness.ready ? "Everything required is done" : "A required step is missing"}>{readiness.done} of {readiness.total}</span>)}</button></li>
-      </ul>
-      {/* Favorites shows once something is starred (U82); the star itself says what it does. */}
-      {!FEATURES.candidates && favoriteJobs.length > 0 && (() => { const favoritesOpen = favoritesOpenPick ?? favoriteJobs.length <= 3; return <section className="side-recent" aria-labelledby="side-recent-title">
-        <h2 id="side-recent-title"><button className="side-recent-toggle" aria-expanded={favoritesOpen} aria-controls="side-favorites" onClick={() => { const next = !favoritesOpen; setFavoritesOpenPick(next); writeSaved("sensei-side-favorites", next ? "open" : "closed"); }}>Favorites <span className="side-count">{favoriteJobs.length}</span><span aria-hidden="true">{favoritesOpen ? "▾" : "▸"}</span></button></h2>
-        {favoritesOpen && <ul id="side-favorites">{favoriteJobs.map((job) => <li key={job.id}><button aria-current={activePage === "job" && viewedJobId === job.id ? "page" : undefined} title={`${jobCompany(job)}, ${job.title ?? "Role not recorded"}`} onClick={() => openJob(job.id)}><strong>{jobCompany(job)}</strong> <small>{job.title ?? "Role not recorded"}</small></button></li>)}</ul>}
-      </section>; })()}
-      <div className="side-foot">
-        {FEATURES.agyPage && <button aria-current={activePage === "agy-home" ? "page" : undefined} onClick={() => showPage("agy-home")}><NavIcon name="agy" /><span className="side-label">Agy</span></button>}
-        <button aria-current={activePage === "docs-home" ? "page" : undefined} onClick={() => showPage("docs-home")}><NavIcon name="docs" /><span className="side-label">Docs</span></button>
-        <button aria-current={activePage === "settings-home" ? "page" : undefined} onClick={openSettings} disabled={!configured}><NavIcon name="settings" /><span className="side-label">Settings</span></button>
-      </div>
-    </nav>
+    </div>
     <div className="shell-main">
-      <header className="topbar">
-        {/* First setup (U210): only the name and quick settings; the sidebar, history, search and Agy lead nowhere yet. */}
-        {setupView.firstRun ? <><span className="wordmark"><span className="wordmark-mark" aria-hidden="true">S</span><span className="wordmark-name">Sensei</span></span><span className="topbar-spacer" /></> : <>
-        {!layout.docked && <button className="topbar-home" aria-label={`${EDITION.productName}: all jobs`} title="All jobs" onClick={showJobsHome}><span className="wordmark-mark" aria-hidden="true">S</span>{EDITION.badge && <span className="edition-badge" title={EDITION.productName}>{EDITION.badge}</span>}</button>}
-        <button ref={sidebarButton} className="topbar-icon" aria-label={sidebarShown ? "Hide sidebar" : "Show sidebar"} aria-pressed={sidebarShown} title={sidebarShown ? "Hide sidebar" : "Show sidebar"} onClick={toggleSidebar}><NavIcon name="sidebar" /></button>
-        <nav className="history-controls" aria-label="History">
-          <button aria-label="Go back" title="Back" disabled={navigationIndex === 0} onClick={() => navigateHistory(-1)}><span aria-hidden="true">‹</span></button>
-          <button aria-label="Go forward" title="Forward" disabled={navigationIndex >= navigationHistory.length - 1} onClick={() => navigateHistory(1)}><span aria-hidden="true">›</span></button>
-        </nav>
-        {configured && <button className="search-trigger" onClick={() => setSearchOpen(true)}><span>Search jobs, files, and actions</span><kbd>{IS_MAC ? "⌘K" : "Ctrl K"}</kbd></button>}
-        <span className="topbar-spacer" />
-        {update && <button className="update-pill" onClick={() => void window.sensei.app.openRelease(update.url)} title="Open the release page to download it">Version {update.version} is available</button>}
-        <button className="topbar-toggle" aria-pressed={rightPanelOpen} title={`Agy terminal. Context: ${activeContextDetail}`} onClick={() => setRightPanelOpen((open) => !open)}><span className={`status-dot ${agySignedIn(readiness) ? "is-ready" : ""}`} aria-hidden="true" />Agy</button>
-        </>}
-        <TopbarMenu
-          theme={theme}
-          onToggleTheme={() => setTheme(theme === "dark" ? "light" : "dark")}
-          onRescan={configured ? () => void refresh() : null}
-          notificationsOn={notificationsOn}
-          onToggleNotifications={() => setNotificationsOn((on) => { if (!on) void Notification.requestPermission?.(); return !on; })}
-          onShowShortcuts={() => setShortcutsOpen(true)}
-        />
-      </header>
       <SearchPalette open={searchOpen && !setupView.firstRun} actions={paletteActions} onClose={() => setSearchOpen(false)} onOpenResult={openSearchResult} />
       {FEATURES.candidates && settingsModalOpen && <RecruiterSettingsDialog onClose={() => setSettingsModalOpen(false)} />}
       <section className="viewer-panel" ref={viewerRef}>
@@ -1428,12 +1369,10 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
           onRefresh={loadReadiness} onAddJob={() => openAddJob(null)} /> : preview ? <>
           <div className="viewer-header"><div><h1>{preview.name}</h1>{preview.jobCompany && <p className="viewer-subtitle">{[preview.jobCompany, preview.jobTitle].filter(Boolean).join(", ")}</p>}</div><div className="viewer-header-actions"><span className={`label ${preview.canPreview ? "source" : "muted"}`}>{preview.fileType.toUpperCase()}</span><button className="btn-quiet" onClick={closeDocument}>Close</button></div></div>
           <DocumentView key={`${preview.relativePath}:${currentLocation.kind === "document" ? currentLocation.anchor ?? "" : ""}`} preview={preview} isBaseResume={preview.relativePath === baseResume} focusAnchor={currentLocation.kind === "document" ? currentLocation.anchor : undefined} onExported={() => void refresh()} onSaved={markdownSaved} />
-        </> : currentLocation.kind === "job" && viewedJob ? <JobWorkspaceDashboard evaluationRequest={evaluationRequest} onOpenJobs={() => void showPage("jobs-home")} job={viewedJob} status={applicationStatus} applicationLoading={applicationLoading} overview={interviewOverview} interviewLoading={interviewLoading} jobTree={jobTree} jobActions={jobActions} queuePlace={queuePlace(jobQueue, viewedJob.id, needsSignIn)} onStatus={setApplicationStatus} onSelect={selectFile} activeTab={currentLocation.tab} activeRoundId={currentLocation.roundId} onNavigate={openJobView} onInsertPrompt={insertJobPrompt} onUpdateTracker={async (update) => { await updateTracker(viewedJob.id, update); }} onJobChanged={(next) => { setJobs((current) => current.map((job) => job.id === next.id ? next : job)); showToast(`${jobCompany(next)}: details saved`); }} onJobRenamed={(oldId, next) => { setJobs((current) => current.map((job) => job.id === oldId ? next : job)); openJobView(next.id, currentLocation.tab); showToast(next.id === oldId ? "The folder already matches" : `Renamed to ${next.id}`); }} />
-          // Until the first read is done these pages would say "Nothing here"; the line below says it is reading.
-          : loading && !jobs.length && ["overview-home", "jobs-home", "interviews-home", "mock-home"].includes(currentLocation.kind) ? null
-          : FEATURES.jobSearch && currentLocation.kind === "search-home" ? <JobSearchView key={currentLocation.focus ?? ""} ranking={effectiveBehavior(candidateProfile?.preferences.agy).search} status={searchStatus} focusId={currentLocation.focus} onQueueFound={(id, auto) => queueJob({ kind: "found", id, auto }, !auto)} onQueueSaved={(jobId) => queueJob({ kind: "saved", jobId }, true)} onOpenJob={openJob} onToast={showToast} />
-          : FEATURES.mockInterview && currentLocation.kind === "mock-home" ? <MockInterviewView jobs={jobs.filter((job) => effectiveStatus(job) === "interviewing" && !isArchived(job)).sort((a, b) => Date.parse(b.modifiedAt) - Date.parse(a.modifiedAt))} onToast={showToast} onOpenFile={(path) => void selectFile(path)} />
-          : FEATURES.interviews && currentLocation.kind === "interviews-home" ? <InterviewsHome allJobs={jobs} onSendPrompt={insertJobPrompt} onOpenFile={(path) => void selectFile(path)} onOpen={(jobId, roundId) => openJobView(jobId, "interview", roundId)} onOpenMock={FEATURES.mockInterview ? openMockInterview : undefined} />
+        </> : currentLocation.kind === "job" && viewedJob ? <JobWorkspaceDashboard evaluationRequest={evaluationRequest} onOpenJobs={() => void showPage("jobs-home")} job={viewedJob} status={applicationStatus} applicationLoading={applicationLoading} overview={interviewOverview} interviewLoading={interviewLoading} jobTree={jobTree} jobActions={jobActions} queuePlace={queuePlace(jobQueue, viewedJob.id, needsSignIn)} baseResume={baseResume} onAddResume={() => void openAbout(FEATURES.candidates ? "resume" : "missing")} onAskAgy={() => setRightPanelOpen(true)} onStatus={setApplicationStatus} onSelect={selectFile} activeTab={currentLocation.tab} activeRoundId={currentLocation.roundId} onNavigate={openJobView} onInsertPrompt={insertJobPrompt} draftProblem={draftProblem?.jobId === viewedJob.id ? draftProblem.message : null} onUpdateTracker={(update) => updateTracker(viewedJob.id, update)} onJobChanged={(next) => { setJobs((current) => current.map((job) => job.id === next.id ? next : job)); showToast(`${jobCompany(next)}: details saved`); }} onJobRenamed={(oldId, next) => { setJobs((current) => current.map((job) => job.id === oldId ? next : job)); openJobView(next.id, currentLocation.tab); showToast(next.id === oldId ? "The folder already matches" : `Renamed to ${next.id}`); }} />
+          // Until the first read is done this page would say "Nothing here"; the line below says it is reading.
+          : loading && !jobs.length && currentLocation.kind === "jobs-home" ? null
+          : FEATURES.jobSearch && currentLocation.kind === "search-home" ? <JobSearchView status={searchStatus} onBack={() => void showPage("jobs-home")} onQueueSaved={(jobId) => queueJob({ kind: "saved", jobId }, true)} onOpenJob={openJob} onToast={showToast} />
           : FEATURES.candidates && currentLocation.kind === "postings-home" ? <PostingsView activeId={candidates?.activeId ?? null} onToast={showToast} onActive={async ({ pasteId, label, jobId }, url) => {
             const item = newQueueItem({ kind: "paste", label }, new Date(), false);
             item.id = pasteId;
@@ -1451,7 +1390,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
             if (candidateId === candidates?.activeId) { showPage("jobs-home"); return; }
             void openCandidate(candidateId).catch((caught) => setError(messageOf(caught, "Couldn't open that candidate.")));
           }} />
-          : FEATURES.overview && currentLocation.kind === "overview-home" ? <OverviewView jobs={jobs} onArchiveQuiet={archiveDays === null ? () => void startAutoArchive() : null} deleted={deletedJobs} onForget={(application) => void forgetApplication(application)} onOpenJobs={showJobsHome} onOpenList={showJobsList} onOpenInterviews={() => showPage("interviews-home")} />
+          : currentLocation.kind === "setup-home" ? aboutPage(currentLocation.section ?? "missing")
           : currentLocation.kind === "docs-home" ? <DocsView />
           : !FEATURES.candidates && currentLocation.kind === "settings-home" ? <SettingsView archiveDays={archiveDays ?? null} onArchiveDays={async (days) => { setArchiveDays(await window.sensei.jobs.setAutoArchiveDays(days)); if (days !== null) void sweepQuiet(); }} profile={candidateProfile} settings={resumeSettings}
             onProfileUpdated={(updated) => setCandidateProfile(updated)} onSettingsUpdated={(updated) => setResumeSettings(updated)}
@@ -1463,66 +1402,21 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
             features: { interviews: FEATURES.interviews, contentRefresh: FEATURES.contentRefresh, jobSearch: FEATURES.jobSearch },
             searchRunning: searchStatus.running, agyBusy: Boolean(busyJobLabel),
           }} />
-          : FEATURES.candidates && (currentLocation.kind === "setup-home" || currentLocation.kind === "context-home") ? <ProfilePage key={currentLocation.kind}
-            name={candidateProfile?.identity.fullName ?? candidates?.candidates.find((candidate) => candidate.id === candidates.activeId)?.displayName ?? "Candidate"}
-            initial={currentLocation.kind === "context-home" ? "files" : "overview"}
-            overview={<SetupHome onToast={showToast} readiness={readiness} profile={candidateProfile} onProfileSaved={(next) => { if (next) setCandidateProfile(next); }} onRefresh={() => void loadReadiness()} onAction={runSetupAction} onReveal={(path) => void selectFile(path)} onAddLinkedin={() => void chooseResume("linkedin").then(() => loadReadiness())} />}
-            resume={<BaseResumeTab path={baseResume} read={readiness?.items.find((item) => item.id === "resume")?.lines ?? []} viewer={<DocInline path={baseResume} label="base resume" />} onReplace={() => void chooseResume("base").then(() => loadReadiness())} />}
-            files={contextSourcesBlock}
-            resumes={contextResumesBlock}
-            notes={recruiterNotesBlock}
-            settings={<CandidateSettingsTab key={candidateProfile ? "read" : "reading"} profile={candidateProfile} onSaved={(next) => { setCandidateProfile(next); void loadReadiness(); }} />}
-          />
-          : currentLocation.kind === "context-home" || currentLocation.kind === "setup-home" ? <ContextHome key={`${currentLocation.kind}:${profileVisit}`}
-            setup={setupHomeBlock}
-            startView={currentLocation.kind === "setup-home" ? "setup" : "sources"}
-            onOpen={(path) => void selectFile(path)}
-            notes={recruiterNotesBlock}
-            notice={(show) => <>{FEATURES.profileQuestions && <ProfileQuestions onToast={showToast} />}<section className="panel list-lines" aria-label="Your lists">{FEATURES.contentRefresh && <ContentNotice onOpenFindings={FEATURES.mockInterview ? openMockInterview : undefined} />}{FEATURES.dataAnalysis && <DataAnalysisLine onOpen={() => show("findings")} />}{FEATURES.applicationQuestions && <SavedAnswersLine onOpen={() => show("answers")} />}</section>{FEATURES.newFilesNotice && newContextFiles.length > 0 && <section className="panel new-files" aria-labelledby="new-files-title">
-              <h2 id="new-files-title">New since you last looked</h2>
-              <ul>{newContextFiles.map((path) => <li key={path}><button className="btn-link" onClick={() => void selectFile(path)}>{path.replace(/^context\//, "")}</button>{selectedCareerPaths.includes(path) ? <span className="doc-state is-ready">Used by Agy</span> : <span className="doc-state">Not used yet</span>}</li>)}</ul>
-              <button className="btn-quiet" onClick={markContextReviewed}>Mark as reviewed</button>
-            </section>}</>}
-            resumes={contextResumesBlock}
-            sources={contextSourcesBlock}
-            findings={FEATURES.dataAnalysis ? <DataAnalysis onToast={showToast} /> : undefined}
-            savedAnswers={FEATURES.applicationQuestions ? <SavedAnswers onToast={showToast} /> : undefined}
-            bullets={FEATURES.candidates ? undefined : <BulletBankPanel onToast={showToast} />}
-            jobFiles={<section className="panel"><h2>Job files in context</h2><button className="btn-link" onClick={() => { setSelectedJobFiles([]); void updateContext(selectedCareerPaths, []); }} disabled={!selectedJobFiles.length}>Clear job files ({selectedJobFiles.length})</button><div className="context-tree">{jobTree.length ? jobTree.map((node) => <TreeNode key={node.relativePath} node={node} selectedPath={selectedPath} baseResume={baseResume} onSelect={selectFile} selectedPaths={selectedJobFiles} onTogglePath={togglePath} onDelete={deletePath} revealPath={treeRevealPath} />) : <p className="empty-small">No job folders yet.</p>}</div></section>}
-          />
-          : <JobsHome jobs={jobs} onArchiveQuiet={FEATURES.overview ? archiveDays === null ? () => void startAutoArchive() : null : undefined} onOrderChange={(ids) => { jobOrder.current = ids; }} onOpenJob={openJob} onOpenJobView={openJobView} onOpenEvaluation={(jobId) => { setEvaluationRequest({ jobId, at: Date.now() }); openJobView(jobId, "application"); }} onMoveToTrash={(jobId) => deletePath(`jobs/${jobId}`)} onUpdateTracker={updateTracker} onToast={showToast} statusGroup={jobsStatusGroup} onStatusGroup={setJobsStatusGroup} queue={jobQueue} agyReady={agyReady} onOpenAgy={() => setRightPanelOpen(true)} onSaveQueue={(next) => void saveQueue(next)} onQueueJob={queueJob} onAddJob={() => openAddJob(null)} setup={<SetupLine readiness={readiness} onOpen={() => showPage("setup-home")} />} />}
-        {loading && <div className="viewer-state">Reading local workspace…</div>}
-        {error && <p className="error-copy viewer-error">{error}</p>}
+          : <JobsHome key={jobsAsk} jobs={jobs} onArchiveQuiet={FEATURES.overview ? archiveDays === null ? () => void startAutoArchive() : null : undefined} onOrderChange={(ids) => { jobOrder.current = ids; }} onOpenJob={openJob} onOpenJobView={openJobView} onOpenEvaluation={(jobId) => { setEvaluationRequest({ jobId, at: Date.now() }); openJobView(jobId, "application"); }} onMoveToTrash={(jobId) => deletePath(`jobs/${jobId}`)} onUpdateTracker={updateTracker} onToast={showToast} ranking={effectiveBehavior(candidateProfile?.preferences.agy).search} searching={searchStatus.running ? searchProgressText(searchStatus) : null} onOpenSearch={FEATURES.jobSearch ? () => void showPage("search-home") : undefined} onQueueFound={(id) => queueJob({ kind: "found", id }, true)} onDraftJob={draftSavedJob} queue={jobQueue} agyReady={agyReady} onOpenAgy={() => setRightPanelOpen(true)} onSaveQueue={(next) => void saveQueue(next)} onQueueJob={queueJob} onAddJob={() => openAddJob(null)} setup={<SetupLine readiness={readiness} onOpen={() => showPage("setup-home")} />} />}
+        {loading && <Loading>Reading local workspace…</Loading>}
+        {error && <Problem>{error}</Problem>}
       </section>
     </div>
-    <div className={`panel-resizer is-right ${layout.agy && !setupView.signIn ? "" : "is-collapsed"}`} role="separator" aria-label="Resize terminal panel" aria-orientation="vertical" aria-valuemin={RIGHT_PANEL_MIN} aria-valuemax={panelMaximum("right")} aria-valuenow={layout.agy} tabIndex={rightPanelOpen ? 0 : -1} onPointerDown={(event) => beginPanelResize("right", event)} onKeyDown={(event) => resizePanelWithKeyboard("right", event)} />
+    {layout.agy > 0 && !drawer && !setupView.signIn && <div className="panel-resizer is-right" role="separator" aria-label="Resize the Agy panel" aria-orientation="vertical" aria-valuemin={AGY_PANEL_MIN} aria-valuemax={agyMaximum()} aria-valuenow={layout.agy} tabIndex={0} onPointerDown={beginPanelResize} onKeyDown={resizePanelWithKeyboard} onDoubleClick={() => setAgyWidth(430)} title="Drag to resize; double-click to reset" />}
     <ConfirmHost />
     {dropping && workspace.status === "ready" && <div className="drop-anywhere" aria-hidden="true"><span>Drop to add: job postings, career files, recordings</span></div>}
     {addJob && <AddJobPanel key={addJob.key} jobs={jobs} deletedJobs={deletedJobs} queue={jobQueue} prefill={addJob.prefill} onClose={() => setAddJob(null)} onQueueJob={queueJob} onConfirmNotApplied={confirmNotApplied}
-      onAdded={(count, ahead, how, existing) => { setAddJob(null); if (setupView.firstRun) finishOnboarding(); void refresh(true); showToast(addedToast(count, ahead, how, jobQueue.autoRun, existing, needsSignIn), undefined, existing.length === 1 ? () => void openJob(existing[0]!.jobId) : undefined); }} />}
+      onAdded={(count, ahead, how, existing) => { setAddJob(null); if (setupView.firstRun) finishOnboarding(); void refresh(true); showToast(addedToast(count, ahead, how, jobQueue.autoRun, existing, needsSignIn, quotaWaitText(jobQueue)), undefined, existing.length === 1 ? () => void openJob(existing[0]!.jobId) : undefined); }} />}
     <ToastRegion toasts={toasts} onDismiss={(id) => setToasts((current) => current.filter((toast) => toast.id !== id))} />
     {shortcutsOpen && <ShortcutsPanel onClose={() => setShortcutsOpen(false)} />}
     {companyAsk && <CompanyDialog title={companyAsk.title} via={companyAsk.via} onDone={(company) => { companyAsk.resolve(company); setCompanyAsk(null); }} />}
-    <TerminalPanel latestRun={latestRun} onQueueJob={queueJob} onAddJob={FEATURES.candidates ? null : openAddJob} busyLabel={busyJobLabel} cwd={workspace.repositoryRoot || workspace.path} historyKey={workspace.path} selectedJobFiles={selectedJobFiles} selectedCareerPaths={selectedCareerPaths} theme={theme} visible={setupView.panel} signIn={setupView.signIn} signInStarts={agySigningIn} agyMissing={readiness?.agyInstalled === false} agyInstalling={readiness?.agyInstalling === true} onClose={() => setRightPanelOpen(false)} jobActions={jobActions} promptRequest={promptRequest} onPromptHandled={(id) => setPromptRequest((request) => request?.id === id ? null : request)} onInsertPrompt={insertJobPrompt} onOpenRun={(run) => { if (run.jobId && jobs.some((job) => job.id === run.jobId)) openJobView(run.jobId, run.kind === "interview" ? "interview" : "application", run.roundId ?? undefined); }} />
+    <TerminalPanel jobOnScreen={viewedJob?.id ?? null} latestRun={latestRun} onQueueJob={queueJob} onAddJob={FEATURES.candidates ? null : openAddJob} busyLabel={busyJobLabel} cwd={workspace.repositoryRoot || workspace.path} historyKey={workspace.path} selectedJobFiles={selectedJobFiles} selectedCareerPaths={selectedCareerPaths} theme={theme} visible={setupView.panel} signIn={setupView.signIn} signInStarts={agySigningIn} agyMissing={readiness?.agyInstalled === false} agyInstalling={readiness?.agyInstalling === true} onClose={() => setRightPanelOpen(false)} jobActions={jobActions} promptRequest={promptRequest} onPromptHandled={(id) => setPromptRequest((request) => request?.id === id ? null : request)} onInsertPrompt={insertJobPrompt} onShowLine={openLine} onOpenRun={(run) => { if (run.jobId && jobs.some((job) => job.id === run.jobId)) openJobView(run.jobId, run.kind === "interview" ? "interview" : "application", run.roundId ?? undefined); }} />
   </main>;
-}
-
-function NavIcon({ name }: { name: "reports" | "jobs" | "search" | "interviews" | "context" | "settings" | "sidebar" | "setup" | "pipeline" | "docs" | "people" | "agy" }) {
-  const paths: Record<typeof name, string> = {
-    people: "M9 11a3 3 0 1 0 0-6a3 3 0 1 0 0 6z M3 19c0-3 2.7-5 6-5s6 2 6 5 M16 11a2.5 2.5 0 1 0 0-5 M17 14c2.2.4 4 2.2 4 5",
-    reports: "M5 6h14v14H5z M5 10h14 M9 4v4 M15 4v4 M9 14h2 M13 14h2 M9 17h2",
-    jobs: "M4 8h16v11H4zM9 8V5h6v3M4 13h16",
-    search: "M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13z M15.5 15.5L20 20",
-    interviews: "M5 5h14v10H9l-4 4z M8.5 9.5h7 M8.5 12h4",
-    context: "M5 4h10l4 4v12H5z M15 4v4h4 M8 12h8 M8 16h6",
-    docs: "M6 3h9l3 3v15H6z M15 3v3h3 M9 11h6 M9 15h6",
-    agy: "M4 5h16v14H4z M8 10l3 2.5L8 15 M13 15h4",
-    settings: "M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z M12 3v3 M12 18v3 M3 12h3 M18 12h3 M5.6 5.6l2.1 2.1 M16.3 16.3l2.1 2.1 M5.6 18.4l2.1-2.1 M16.3 7.7l2.1-2.1",
-    sidebar: "M4 5h16v14H4z M9 5v14",
-    setup: "M5 6h14 M5 12h14 M5 18h14 M8 4v4 M15 10v4 M10 16v4",
-    pipeline: "M4 6h16 M4 12h16 M4 18h16 M7 6v12",
-  };
-  return <svg className="nav-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d={paths[name]} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }
 
 type Toast = { id: number; message: string; undo?: () => void; /** Opens the one job the message names. */ open?: () => void; /** The open button's words when it isn't one job. */ openLabel?: string; /** Stays until the user closes it. */ keep?: boolean; /** The job whose status this toast's Undo takes back. */ movedJobId?: string };
@@ -1540,76 +1434,42 @@ function ToastRegion({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id: n
 }
 
 const SHORTCUTS: Array<[string, string]> = [
-  ["⌘K or Ctrl K", "Search jobs, files, and actions"],
-  ["g then j / s / i / c / a / d", "Go to Jobs, Job Search, Interviews, Profile (career sources), Agy, or Docs"],
-  ["[ and ]", "Previous or next job in the Jobs list you came from (on a job page)"],
-  ["1 – 4", "Set the open job to Saved, Applied, Interviewing, or Offer"],
-  ["5 5 / 6 6", "Mark the open job Rejected or Withdrawn (press twice; Undo in the toast)"],
+  ["⌘K or Ctrl K", "Find a job, a file, or something to do"],
   ["⌘J or Ctrl J", "Show or hide Agy"],
   ["⌥⇧⌘J or Ctrl Alt Shift J", "From any app: add the copied job link to the queue (turn it off from ⌘K)"],
   ["⌘, or Ctrl ,", "Settings"],
   ["Alt ← / Alt →", "Back or forward"],
-  ["/ and L", "Interview tab: search the round, start live mode"],
+];
+/** Off until the person turns them on (single-keys.ts). */
+const SINGLE_KEYS: Array<[string, string]> = [
+  ["g then j / s / i / c / a / d", "Go to Jobs, the job search, Interviews, your career files, Agy, or Help"],
+  ["[ and ]", "Previous or next job in the Jobs list you came from (on a job page)"],
+  ["1 – 4", "Set the open job to Saved, Applied, Interviewing, or Offer"],
+  ["5 5 / 6 6", "Mark the open job Rejected or Withdrawn (press twice; Undo in the toast)"],
+  ["/ , J, K, L and R", "Interview round: search, next, previous, live mode, reset the timer"],
   ["?", "This list"],
 ];
 
 function ShortcutsPanel({ onClose }: { onClose: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => { const opener = document.activeElement as HTMLElement | null; ref.current?.focus(); return () => opener?.focus?.(); }, []);
-  return <div className="search-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <div className="shortcuts-panel" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title" tabIndex={-1} ref={ref} onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); onClose(); } }}>
-      <header><h2 id="shortcuts-title">Keyboard shortcuts</h2><button className="btn-quiet" onClick={onClose}>Close</button></header>
-      <dl>{SHORTCUTS.map(([keys, action]) => <div key={keys}><dt><kbd>{keys}</kbd></dt><dd>{action}</dd></div>)}</dl>
-    </div>
-  </div>;
-}
-
-/** Quick settings in the top bar: theme, notifications, shortcuts, rescan (#242). Keyboard: arrows move, Escape closes. */
-function TopbarMenu({ theme, onToggleTheme, onRescan, notificationsOn, onToggleNotifications, onShowShortcuts }: { theme: "dark" | "light"; onToggleTheme: () => void; onRescan: (() => void) | null; notificationsOn: boolean; onToggleNotifications: () => void; onShowShortcuts: () => void }) {
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const items = [
-    { label: theme === "dark" ? "Use light theme" : "Use dark theme", run: onToggleTheme },
-    { label: notificationsOn ? "Turn notifications off" : "Turn notifications on", run: onToggleNotifications },
-    { label: "Keyboard shortcuts  ?", run: onShowShortcuts },
-    ...(onRescan ? [{ label: "Rescan workspace", run: onRescan }] : []),
-    // Settings and the sidebar toggle are one click away already (sidebar, top-left button): said once (#242).
-  ];
-  useEffect(() => { if (open) rootRef.current?.querySelector<HTMLButtonElement>("[role=menuitem]")?.focus(); }, [open]);
-  useDismiss(rootRef, open, () => setOpen(false));
-  function onKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
-    if (event.key === "Escape") { event.preventDefault(); setOpen(false); triggerRef.current?.focus(); return; }
-    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-    event.preventDefault();
-    const buttons = [...(rootRef.current?.querySelectorAll<HTMLButtonElement>("[role=menuitem]") ?? [])];
-    const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
-    buttons[(index + (event.key === "ArrowDown" ? 1 : buttons.length - 1)) % buttons.length]?.focus();
-  }
-  return <div className="topbar-menu" ref={rootRef} onKeyDown={onKeyDown}>
-    <button ref={triggerRef} className="topbar-menu-trigger" aria-haspopup="menu" aria-expanded={open} aria-label="Quick settings" title="Quick settings" onClick={() => setOpen((value) => !value)}><span aria-hidden="true">⚙</span></button>
-    {open && <div className="topbar-menu-list menu" role="menu" aria-label="Quick settings">
-      {items.map((item) => <button key={item.label} role="menuitem" className="menu-item" onClick={() => { setOpen(false); item.run(); }}>{item.label}</button>)}
-    </div>}
-  </div>;
+  const [single, setSingle] = useState(singleKeysOn);
+  return <Dialog title="Keyboard shortcuts" size="m" className="shortcuts-panel" closeOnOutside onClose={onClose} actions={<button className="btn-quiet" onClick={onClose}>Close</button>}>
+    <dl>{(single ? [...SHORTCUTS, ...SINGLE_KEYS] : SHORTCUTS).map(([keys, action]) => <div key={keys}><dt><kbd>{keys}</kbd></dt><dd>{action}</dd></div>)}</dl>
+    <label className="shortcuts-single"><input type="checkbox" checked={single} onChange={(event) => { setSingle(event.target.checked); setSingleKeys(event.target.checked); }} /> Also use single letters and numbers</label>
+  </Dialog>;
 }
 
 /** Asks which company a pasted posting is for, when the paste never names it. */
 function CompanyDialog({ title, via, onDone }: { title: string | null; via: string | null; onDone: (company: string | null) => void }) {
   const [value, setValue] = useState("");
-  return <div className="search-overlay" role="presentation" onKeyDown={(event) => { if (event.key === "Escape") onDone(null); }}>
-    <form className="company-dialog" role="dialog" aria-modal="true" aria-labelledby="company-dialog-title" onSubmit={(event) => { event.preventDefault(); onDone(value.trim() || null); }}>
-      <h2 id="company-dialog-title">Which company is this?</h2>
-      <p>The posting{title ? <> for <strong>{title}</strong></> : null} doesn't name the employer.{via ? <> {via} is a recruiting agency hiring for a client, so it isn't the company.</> : " A team, business unit, or job site isn't the company."}</p>
-      <input autoFocus value={value} placeholder="Company name" aria-label="Company name" onChange={(event) => setValue(event.target.value)} />
-      <div className="company-dialog-actions">
-        <button type="button" className="btn-quiet" onClick={() => onDone(null)}>Skip</button>
-        {/* Agy drafts without naming the agency or guessing the employer (#415). */}
-        <button type="button" className="btn-quiet" onClick={() => onDone(UNNAMED_CLIENT)}>Don't know: unnamed client</button>
-        <button className="btn-primary" disabled={!value.trim()}>Add job</button>
-      </div>
-    </form>
-  </div>;
+  return <Dialog title="Which company is this?" onClose={() => onDone(null)} onSubmit={() => onDone(value.trim() || null)} actions={<>
+    <button type="button" className="btn-quiet" onClick={() => onDone(null)}>Skip</button>
+    {/* Agy drafts without naming the agency or guessing the employer (#415). */}
+    <button type="button" className="btn-quiet" onClick={() => onDone(UNNAMED_CLIENT)}>Don't know: unnamed client</button>
+    <button className="btn-primary" disabled={!value.trim()}>Add job</button>
+  </>}>
+    <p>The posting{title ? <> for <strong>{title}</strong></> : null} doesn't name the employer.{via ? <> {via} is a recruiting agency hiring for a client, so it isn't the company.</> : " A team, business unit, or job site isn't the company."}</p>
+    <input autoFocus value={value} placeholder="Company name" aria-label="Company name" onChange={(event) => setValue(event.target.value)} />
+  </Dialog>;
 }
 
 
@@ -1656,16 +1516,8 @@ function InterviewWorkspaceStandalone({ jobId, roundId }: { jobId: string; round
   return <main className="standalone-shell">
     <ConfirmHost />
     <header className="topbar standalone-topbar"><div className="wordmark"><span className="wordmark-mark">S</span><span>Sensei</span></div><nav className="focus-navigation" aria-label="Interview window"><button className="btn-quiet" onClick={() => whenSaved(() => setPreview(null))} disabled={!preview}>Back to questions</button></nav><div className="standalone-title"><strong>{job ? jobCompany(job) : overview?.company ?? displayJobName(jobId)}</strong><small>{activeRound?.label ?? job?.title ?? "Interview preparation"}</small></div><button className="theme-toggle" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>{theme === "dark" ? "Day" : "Night"}</button></header>
-    <section className="standalone-workspace">{error && <p className="inline-error">{error}</p>}{job && overview && activeRound ? preview ? <section className="viewer-panel standalone-document"><div className="viewer-header"><div><h1>{preview.name}</h1></div><div className="viewer-header-actions"><span className="label source">{preview.fileType.toUpperCase()}</span><button className="viewer-close" onClick={() => whenSaved(() => setPreview(null))} aria-label="Return to interview dashboard">×</button></div></div><DocumentView preview={preview} isBaseResume={false} onExported={() => undefined} onSaved={async (saved) => setPreview(saved)} /></section> : <InterviewView job={job} overview={overview} loading={false} initialRoundId={activeRound.id} standalone onRoundChange={setActiveRoundId} onOpenFile={(path) => void selectDocument(path)} /> : !error && <p className="dashboard-loading">Loading interview workspace…</p>}</section>
+    <section className="standalone-workspace">{error && <Problem>{error}</Problem>}{job && overview && activeRound ? preview ? <section className="viewer-panel standalone-document"><div className="viewer-header"><div><h1>{preview.name}</h1></div><div className="viewer-header-actions"><span className="label source">{preview.fileType.toUpperCase()}</span><button className="viewer-close" onClick={() => whenSaved(() => setPreview(null))} aria-label="Return to interview dashboard">×</button></div></div><DocumentView preview={preview} isBaseResume={false} onExported={() => undefined} onSaved={async (saved) => setPreview(saved)} /></section> : <InterviewView job={job} overview={overview} loading={false} initialRoundId={activeRound.id} standalone onRoundChange={setActiveRoundId} onOpenFile={(path) => void selectDocument(path)} /> : !error && <p className="dashboard-loading">Loading interview workspace…</p>}</section>
   </main>;
-}
-
-
-
-
-function ResumeSources({ settings, selectedPath, onSelect, onChoose, onRemoveSecondary }: { settings: Settings; selectedPath: string | null; onSelect: (path: string) => void; onChoose: (role: "base" | "secondary") => void; onRemoveSecondary: (path: string) => void }) {
-  const secondary = settings.secondaryResumePaths;
-  return <section className="resume-sources"><div className="resume-heading"><span>Resume sources</span><span className="count">{(settings.baseResumePath ? 1 : 0) + secondary.length}</span></div><div className="resume-row-label"><span>Base resume</span><button className="btn-quiet btn-small" onClick={() => onChoose("base")}>Change</button></div>{settings.baseResumePath ? <button className={`resume-file ${selectedPath === settings.baseResumePath ? "is-selected" : ""}`} onClick={() => onSelect(settings.baseResumePath!)}><span className="file-icon">{settings.baseResumePath.endsWith("docx") ? "DOC" : "PDF"}</span><span className="tree-name">{settings.baseResumePath.split("/").pop()}</span><span className="base-mark">Base</span></button> : <p className="empty-small">No base resume selected.</p>}<div className="resume-row-label"><span>Secondary resumes</span><button className="btn-quiet btn-small" onClick={() => onChoose("secondary")}>Add</button></div>{secondary.length ? secondary.map((path) => <div className="resume-file-row" key={path}><button className={`resume-file ${selectedPath === path ? "is-selected" : ""}`} onClick={() => onSelect(path)}><span className="file-icon">{path.endsWith("docx") ? "DOC" : "PDF"}</span><span className="tree-name">{path.split("/").pop()}</span></button><button className="remove-button" aria-label={`Remove ${path.split("/").pop()}`} title="Remove secondary resume" onClick={() => onRemoveSecondary(path)}>×</button></div>) : <p className="empty-small">Older resumes add historical support.</p>}<div className="resume-row-label education-label"><span>LinkedIn profile</span></div><p className="resume-note">Education and additional career context</p></section>;
 }
 
 function TreeNode({ node, selectedPath, baseResume, onSelect, depth = 0, selectedPaths, onTogglePath, onDelete, revealPath: highlightedPath }: { node: FileTreeNode; selectedPath: string | null; baseResume: string | null; onSelect: (path: string) => void; depth?: number; selectedPaths: string[]; onTogglePath: (path: string, checked: boolean) => void; onDelete: (path: string) => void; revealPath: string | null }) {

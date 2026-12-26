@@ -94,7 +94,7 @@ export function interviewIsPast(job: JobFolderSummary): boolean {
 }
 
 /**
- * The jobs on the Interviews page, Current and Past together: one with interview prep, one with an interview the user
+ * The jobs with an interview process, current and past together: one with interview prep, one with an interview the user
  * recorded (#590), or one that is Interviewing with its first round still to prepare.
  */
 export function interviewJobs(jobs: JobFolderSummary[]): JobFolderSummary[] {
@@ -102,7 +102,7 @@ export function interviewJobs(jobs: JobFolderSummary[]): JobFolderSummary[] {
 }
 
 /**
- * The Interviews page's Current list; the sidebar's Interviews number counts exactly these (#7): the jobs above that
+ * The interviews on the Jobs page (#7): the jobs above that
  * are not finished.
  */
 export function activeInterviews(jobs: JobFolderSummary[]): JobFolderSummary[] {
@@ -131,7 +131,7 @@ export const PLANNED_ROUNDS: Record<number, { id: string; stage: InterviewStage;
 export type InterviewStep = { id: string; label: string; stage: InterviewStage; state: "done" | "now" | "later"; date: string | null; round: InterviewRound | null; /** Not done and the job is finished: nothing is coming. */ over?: boolean };
 
 /**
- * A job's interviews in order, the one source for the Interviews page, the job page, and the round page (#587): the
+ * A job's interviews in order, the one source for the Jobs page, About you, the job page, and the round page (#587): the
  * rounds on disk, the interviews the user recorded in "What happened?", and, while `open`, the next round to prepare.
  * Once the job is `over` (archived, rejected, or withdrawn), no round is next.
  */

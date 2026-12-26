@@ -1,5 +1,5 @@
-// Settings, a sidebar page (#561): a section list at the left, one section at a time, each setting one SettingsRow.
-// Settings hold preferences only (#567, ledger U206): career data is on Profile, What Agy sees is on the Agy page.
+// Settings, a page of its own (#561): a section list at the left, one section at a time, each setting one SettingsRow.
+// Settings hold preferences only (#567, ledger U206): career data is in About you, What Agy sees is on the Agy page.
 // The regular app only; the Recruiter Edition has its own small dialog (RecruiterSettings.tsx).
 import { useEffect, useRef, useState } from "react";
 import { keptOnResumeNote, logisticsUpdate, parseNames, readLogistics } from "../shared/profile-fields";
@@ -15,6 +15,8 @@ import { IdentityForm, LogisticsForm, PrivateNamesField, VoiceFileField } from "
 import { useUnsavedEdits } from "./unsaved";
 import { AppPage, Panel, SectionNav, SettingsRow } from "./Templates";
 import { readSaved, writeSaved } from "./ui-state";
+import { Problem } from "./States";
+import { theirWords } from "../shared/whose";
 
 type Section = "voice" | "truth" | "interview" | "resume" | "identity" | "privacy";
 const SECTIONS: Array<{ id: Section; label: string }> = [
@@ -162,7 +164,7 @@ export function SettingsView({ archiveDays, onArchiveDays, profile, settings, on
       <SectionNav label="Settings sections" items={SECTIONS} value={section} onChange={openSection} />
       <div className="section-page-main">
         <h2>{SECTIONS.find((item) => item.id === section)!.label}</h2>
-        {problem && <p className="inline-error" role="alert">{problem}</p>}
+        {problem && <Problem>{problem}</Problem>}
 
         {section === "voice" && <Panel>
           {draft.voice !== null && <SettingsRow wide title="Your writing voice" control={<VoiceFileField path={voicePath} value={draft.voice} onChange={(voice) => set({ voice })} />} />}
@@ -204,9 +206,9 @@ export function SettingsView({ archiveDays, onArchiveDays, profile, settings, on
 
         {section === "resume" && <>
           <Panel><SettingsRow title="Tailor the professional summary" htmlFor="settings-summary"
-            note={preview?.baseResumeHasSummary === false ? "Your base resume has no summary, so this has no effect" : "Off keeps your base resume's summary exactly as written"}
+            note={theirWords(preview?.baseResumeHasSummary === false ? "Your base resume has no summary, so this has no effect" : "Off keeps your base resume's summary exactly as written")}
             control={<input id="settings-summary" type="checkbox" checked={draft.includeSummary} onChange={(event) => set({ includeSummary: event.target.checked })} />} /></Panel>
-          <p className="muted">Length and bullets follow your base resume: each job keeps its number of bullets, and the resume keeps its number of pages.</p>
+          <p className="muted">{theirWords("Length and bullets follow your base resume: each job keeps its number of bullets, and the resume keeps its number of pages.")}</p>
         </>}
 
         {section === "identity" && <Panel>

@@ -1,17 +1,20 @@
-// Interviews → Mock Interview (#257): pick a job and round, add instructions if you want, and talk with a Gemini
+// Mock interviews, in About you and on a job's Interview tab (#257): pick a job and round, add instructions if you want, and talk with a Gemini
 // interviewer. The call lives on this page (src/renderer/mock/live-call.ts); every ending saves the session to
 // debrief/mocks, where Agy reviews it (#258).
-import { GetBetterView, UpdateLine } from "./GetBetter";
+import { UndoUpdate } from "./GetBetter";
 import { useEffect, useRef, useState } from "react";
 import type { JobFolderSummary } from "../shared/schemas";
 import { GENERAL_JOB_ID, MOCK_MODEL, type MockSession, type MockTurn } from "../shared/mock-interview";
 import { answerScore, weakQuestions, type MockReview } from "../shared/mock-review";
 import { LiveCall, MicSource, RecordedSource } from "./mock/live-call";
-import { AppPage, ViewSwitch } from "./Templates";
+import { GroupedList } from "./GroupedList";
+import { openSettingsAt } from "./app-shared";
 import { askConfirm } from "./confirm";
 import { markdownHtml, sanitizeHtml } from "./markdown";
 import { PrepFocus, PrepPanels, QuestionList, ResearchPanels } from "./InterviewDocs";
+import { Field } from "./Field";
 import { flag, useUiState } from "./ui-state";
+import { Problem } from "./States";
 
 const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason)).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
 const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor((ms % 60_000) / 1000)).padStart(2, "0")}`;
@@ -19,8 +22,8 @@ const ENDED: Record<MockSession["endedBy"], string> = { gemini: "Completed", use
 
 /** `fixed` embeds it in a round page (#268): that job and round only, no pickers, and only that round's past mocks. */
 export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice = null, onPracticeStarted, defaultRoundId }: { jobs: JobFolderSummary[]; onToast: (message: string) => void; onOpenFile: (path: string) => void; fixed?: { jobId: string; roundId?: string };
-  /** A card's "Practice this one" (#269): starts a one-question mock as soon as the round is ready. */
-  practice?: string | null; onPracticeStarted?: () => void;
+  /** "Practice out loud" and a question's "Practice this one" (#269): starts at once, the whole round or that question. */
+  practice?: { question: string | null } | null; onPracticeStarted?: () => void;
   /** The round picked first in a job's Mock tab (#279); the round picker stays, so any round can be practiced. */
   defaultRoundId?: string }) {
   const [jobId, setJobId] = useState(fixed?.jobId ?? jobs[0]?.id ?? GENERAL_JOB_ID);
@@ -33,8 +36,6 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
   const [roundId, setRoundId] = useState("");
   const [instructions, setInstructions] = useState("");
   const [phase, setPhase] = useState<"setup" | "connecting" | "live" | "saving">("setup");
-  /** The page's tabs (#358): Practice (a mock) and Get better (the coaching list from every interview and mock, U204). */
-  const [tab, setTab] = useUiState<"practice" | "general">("mock:tab", "practice");
   const [turns, setTurns] = useState<MockTurn[]>([]);
   const [draft, setDraft] = useState("");
   /** The mic level (0–1), so you can see the app hears you; Gemini's words for you arrive only after you pause. */
@@ -45,6 +46,9 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
   const [now, setNow] = useState(Date.now());
   const [muted, setMuted] = useState(false);
   const [problem, setProblem] = useState("");
+  /** No Gemini key yet: the line under Start leads to where it is added. */
+  const [needsKey, setNeedsKey] = useState(false);
+  const [openMock, setOpenMock] = useState<string | null>(null);
   const [mocks, setMocks] = useState<Array<{ file: string; session: MockSession }>>([]);
   const [reviews, setReviews] = useState<Awaited<ReturnType<typeof window.sensei.mock.reviews>>>({});
   const call = useRef<LiveCall | null>(null);
@@ -79,7 +83,7 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
   useEffect(() => {
     if (!practice || phase !== "setup" || !roundId || !jobId) return;
     onPracticeStarted?.();
-    void start({ jobId, roundId, instructions: practiceInstructions(practice) });
+    void start({ jobId, roundId, instructions: practice.question ? practiceInstructions(practice.question) : "" });
   }, [practice, roundId, jobId, phase]);
   // Leaving the page ends the call and still saves it.
   useEffect(() => () => call.current?.end(), []);
@@ -87,7 +91,6 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
   const job = jobs.find((candidate) => candidate.id === jobId);
   // Questions answered weakly in earlier mocks for this job and round, for a mock that starts with them.
   const weak = weakQuestions(mocks.filter((mock) => mock.session.jobId === jobId && mock.session.roundId === roundId).flatMap((mock) => reviews[mock.file]?.review ? [reviews[mock.file]!.review!] : []));
-  const scored = mocks.filter((mock) => mock.session.jobId === jobId && reviews[mock.file]?.review).map((mock) => reviews[mock.file]!.review!.score).reverse().slice(-6);
   const round = rounds.find((candidate) => candidate.id === roundId);
 
   async function removeMock(file: string) {
@@ -99,10 +102,11 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
   async function start(override?: { jobId: string; roundId: string; instructions: string; role?: string }) {
     const pick = override ?? { jobId, roundId, role: general ? role : undefined, instructions: [weakFirst && weak.length ? `Start with these questions the candidate answered weakly before, in this order, then continue normally: ${weak.map((question, index) => `${index + 1}. ${question}`).join(" ")}` : "", instructions].filter(Boolean).join("\n") };
     setProblem("");
+    setNeedsKey(false);
     setTurns([]);
     try {
       const key = await window.sensei.mock.keyStatus();
-      if (!key.usable) throw new Error("Add your Gemini API key in Settings → Interview prep first.");
+      if (!key.usable) { setNeedsKey(true); return; }
       // Development only: a recorded answer stands in for the mic (main returns none in a packaged app).
       const recorded = await window.sensei.mock.devAudio().catch(() => null);
       if (!recorded && !(await window.sensei.mock.prepareMic())) throw new Error("JobSensei can't use the microphone. Allow it in System Settings → Privacy & Security → Microphone.");
@@ -150,127 +154,112 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
   }
 
   const shownMocks = fixed ? mocks.filter((mock) => mock.session.jobId === fixed.jobId && (!fixed.roundId || mock.session.roundId === fixed.roundId)) : mocks;
-  const body = <>
-    {!fixed && tab === "general" && phase === "setup" ? <div className="mock-general">
-      <GetBetterView onTryMock={() => setTab("practice")} />
-    </div> : <>
-    {prepOpen && jobId && !general && roundId && <MockPrepPanel jobId={jobId} roundId={roundId} onClose={() => setPrepOpen(false)} />}
-    {phase === "setup" || phase === "saving" ? <section className="panel mock-setup" aria-label="Start a mock interview">
-      {!jobs.length && fixed ? <p className="muted">Jobs you are interviewing for appear here.</p> : <>
-        {!(fixed?.roundId) && <div className="mock-pickers">
-          {!fixed && <label className="search-field"><span>Job</span><select value={jobId} onChange={(event) => { pickedGeneral.current = event.target.value === GENERAL_JOB_ID; setJobId(event.target.value); }}>
-            {jobs.map((candidate) => <option key={candidate.id} value={candidate.id}>{[candidate.company, candidate.title].filter(Boolean).join(", ") || candidate.name}</option>)}
-            <option value={GENERAL_JOB_ID}>No company (general)</option>
-          </select></label>}
-          {general && <label className="search-field"><span>Role</span><input value={role} list="mock-role-suggestions" onChange={(event) => setRole(event.target.value)} placeholder="e.g. Solutions engineer" />
-            <datalist id="mock-role-suggestions">{roleSuggestions.map((name) => <option key={name} value={name} />)}</datalist></label>}
-          <label className="search-field"><span>Round</span><select value={roundId} onChange={(event) => setRoundId(event.target.value)} disabled={!rounds.length}>
-            {rounds.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.label}{candidate.prepared ? " · prep ready" : ""}</option>)}
-          </select></label>
-        </div>}
-        {round && !round.prepared && <p className="muted mock-note">{general ? "No questions seen in this round yet: the interviewer writes its own." : "The interviewer writes its own questions for this round."}</p>}
-        <label className="search-field mock-instructions"><span>Your instructions (optional)</span>
-          <textarea rows={3} value={instructions} onChange={(event) => setInstructions(event.target.value)} placeholder="e.g. Push me on SQL. Be a tough interviewer." />
-        </label>
-        {weak.length > 0 && <label className="search-check mock-weak"><input type="checkbox" checked={weakFirst} onChange={(event) => setWeakFirst(event.target.checked)} />Start with my {weak.length} weakest answer{weak.length === 1 ? "" : "s"} from earlier mocks</label>}
-        <div className="mock-actions">
-          <button className="btn-primary" disabled={!jobId || !roundId || phase === "saving"} onClick={() => void start()}>{phase === "saving" ? "Saving…" : "Start mock"}</button>
-          {!fixed && !general && <button className="btn-quiet" aria-pressed={prepOpen} disabled={!jobId || !roundId} onClick={() => setPrepOpen(!prepOpen)}>{prepOpen ? "Hide prep" : "Prep"}</button>}
+  /** One mock in the list: who it was with, when, and the first thing to do better; the row opens its review. */
+  const mockRow = ({ file, session }: { file: string; session: MockSession }) => {
+    const entry = reviews[file];
+    const review = entry?.review ?? null;
+    return {
+      id: file,
+      title: [session.company ?? session.title ?? "No company", session.roundLabel].filter(Boolean).join(", "),
+      more: review?.overall.topFixes[0],
+      place: `${new Date(session.startedAt).toLocaleDateString([], { month: "short", day: "numeric" })}, ${Math.max(1, Math.round((Date.parse(session.endedAt) - Date.parse(session.startedAt)) / 60_000))} min`,
+      state: entry?.state === "reviewing" ? "Agy is reading it…" : entry?.state === "failed" ? "Not reviewed" : session.endedBy === "gemini" || session.endedBy === "user" ? "" : ENDED[session.endedBy],
+      detail: <div className="mock-detail">
+        {entry?.state === "failed" && <Problem>{entry.message}</Problem>}
+        {review && <ReviewView review={review} onToast={onToast} onDecide={(id, accept) => window.sensei.mock.decideEvidence(file, id, accept)} onPractice={phase === "setup" ? (question) => { pickedGeneral.current = session.jobId === GENERAL_JOB_ID; setJobId(session.jobId); void start({ jobId: session.jobId, roundId: session.roundId, role: session.jobId === GENERAL_JOB_ID ? session.title ?? "" : undefined, instructions: practiceInstructions(question) }); } : null} />}
+        <div className="line-choices">
+          <button className="btn-quiet btn-small" onClick={() => onOpenFile(`debrief/mocks/${file.replace(/\.json$/, ".md")}`)}>Open the transcript</button>
+          {review?.update && <UndoUpdate update={review.update} onUndo={() => window.sensei.mock.undo(file)} />}
+          {entry?.state === "failed" && <button className="btn-quiet btn-small" onClick={() => void window.sensei.mock.review(file)}>Try again</button>}
+          <button className="btn-link" onClick={() => void removeMock(file)}>Delete</button>
         </div>
-      </>}
-      {problem && <p className="inline-error" role="alert">{problem}</p>}
-    </section>
-    : <section className="panel mock-live" aria-label="Mock interview in progress">
+      </div>,
+    };
+  };
+  return <section className={`mock-page${prepOpen ? " has-prep" : ""}`} aria-label="Mock interviews">
+    {prepOpen && jobId && !general && roundId && <MockPrepPanel jobId={jobId} roundId={roundId} onClose={() => setPrepOpen(false)} />}
+    {phase === "setup" || phase === "saving" ? <div className="mock-setup" role="group" aria-label="Start a mock interview">
+      <div className="mock-pickers">
+        {!fixed && <Field label="Job">{(props) => <select {...props} value={jobId} onChange={(event) => { pickedGeneral.current = event.target.value === GENERAL_JOB_ID; setJobId(event.target.value); }}>
+          {jobs.map((candidate) => <option key={candidate.id} value={candidate.id}>{[candidate.company, candidate.title].filter(Boolean).join(", ") || candidate.name}</option>)}
+          <option value={GENERAL_JOB_ID}>No company</option>
+        </select>}</Field>}
+        {general && <Field label="Role">{(props) => <input {...props} value={role} list="mock-role-suggestions" onChange={(event) => setRole(event.target.value)} placeholder="e.g. Solutions engineer" />}</Field>}
+        <datalist id="mock-role-suggestions">{roleSuggestions.map((name) => <option key={name} value={name} />)}</datalist>
+        {!fixed?.roundId && <Field label="Round">{(props) => <select {...props} value={roundId} onChange={(event) => setRoundId(event.target.value)} disabled={!rounds.length}>
+          {rounds.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.label}{candidate.prepared ? ", prepared" : ""}</option>)}
+        </select>}</Field>}
+        <Field label="What to practice (optional)">{(props) => <input {...props} value={instructions} onChange={(event) => setInstructions(event.target.value)} placeholder="e.g. Push me on SQL" />}</Field>
+      </div>
+      {weak.length > 0 && <label className="search-check"><input type="checkbox" checked={weakFirst} onChange={(event) => setWeakFirst(event.target.checked)} />Start with {weak.length === 1 ? "the question" : `the ${weak.length} questions`} to answer better</label>}
+      <div className="line-choices">
+        <button className="btn-primary" disabled={!jobId || !roundId || phase === "saving"} onClick={() => void start()}>{phase === "saving" ? "Saving…" : "Start mock"}</button>
+        {!fixed && !general && <button className="btn-quiet" aria-pressed={prepOpen} disabled={!jobId || !roundId} onClick={() => setPrepOpen(!prepOpen)}>{prepOpen ? "Hide prep" : "Show prep"}</button>}
+      </div>
+      {needsKey && <p className="mock-needs" role="status">A mock interview needs your own Gemini key. <button className="btn-quiet btn-small" onClick={() => openSettingsAt("interview")}>Add it in Settings</button></p>}
+      {problem && <Problem>{problem}</Problem>}
+    </div>
+    : <div className="mock-live" role="group" aria-label="Mock interview in progress">
       <div className="mock-live-head">
-        <strong>{[general ? role || "General" : job?.company, round?.label].filter(Boolean).join(" · ")}</strong>
+        <strong>{[general ? role || "No company" : job?.company, round?.label].filter(Boolean).join(", ")}</strong>
         {phase === "live" && <span className="mock-mic" role="status" aria-live="polite"><span className="mock-mic-bar" aria-hidden="true"><span style={{ transform: `scaleX(${muted ? 0 : Math.max(0.04, level)})` }} /></span>{muted ? "Muted" : level > 0.08 ? "Hearing you" : "Listening…"}</span>}
-        <span className="mock-timer" aria-label="Elapsed time">{phase === "live" ? clock(now - startedAt) : "Connecting…"}</span>
+        <span className="mock-timer tabular" aria-label="Elapsed time">{phase === "live" ? clock(now - startedAt) : "Connecting…"}</span>
         <button className="btn-quiet btn-small" aria-pressed={muted} disabled={phase !== "live"} onClick={() => { setMuted(!muted); call.current?.setMuted(!muted); }}>{muted ? "Unmute" : "Mute"}</button>
         <button className="btn-quiet btn-small" aria-pressed={showCaptions} onClick={() => setShowCaptions(!showCaptions)}>{showCaptions ? "Hide captions" : "Captions"}</button>
-        {!general && <button className="btn-quiet btn-small" aria-pressed={prepOpen} onClick={() => setPrepOpen(!prepOpen)}>{prepOpen ? "Hide prep" : "Prep"}</button>}
+        {!general && <button className="btn-quiet btn-small" aria-pressed={prepOpen} onClick={() => setPrepOpen(!prepOpen)}>{prepOpen ? "Hide prep" : "Show prep"}</button>}
         <button className="btn-quiet btn-small" onClick={() => call.current?.end()}>End</button>
       </div>
       {showCaptions && <div className="mock-captions" ref={captions} aria-live="polite">
         {turns.map((turn, index) => <p key={index} className={`mock-turn is-${turn.speaker}`}><span>{turn.speaker === "interviewer" ? "Interviewer" : "You"}</span>{turn.text}</p>)}
         {draft && <p className="mock-turn is-candidate is-draft"><span>You</span>{draft}</p>}
       </div>}
-    </section>}
-    {shownMocks.length > 0 && <section className="panel mock-history" aria-labelledby="mock-history-title">
-      <h2 id="mock-history-title">Past mocks</h2>
-      {scored.length > 1 && <p className="mock-trend" aria-label="Your scores for this job, oldest first">{scored.map((value, index) => <span key={index} className={`mock-score ${scoreClass(value)}`}>{value.toFixed(1)}</span>)}</p>}
-      <ul>{shownMocks.map(({ file, session }) => <li key={file}>
-        <button className="btn-link" onClick={() => onOpenFile(`debrief/mocks/${file.replace(/\.json$/, ".md")}`)}>{[session.company, session.roundLabel].filter(Boolean).join(" · ")}</button>
-        <span className="muted">{new Date(session.startedAt).toLocaleDateString([], { month: "short", day: "numeric" })} · {Math.max(1, Math.round((Date.parse(session.endedAt) - Date.parse(session.startedAt)) / 60_000))} min · {ENDED[session.endedBy]}</span>
-        <button className="btn-link mock-delete" onClick={() => void removeMock(file)}>Delete</button>
-        {reviews[file]?.state === "reviewing" && <span className="doc-state">Agy is reviewing…</span>}
-        {reviews[file]?.state === "failed" && <span className="inline-error">{reviews[file]!.message} <button className="btn-link" onClick={() => void window.sensei.mock.review(file)}>Try again</button></span>}
-        {reviews[file]?.review && <MockReviewView file={file} review={reviews[file]!.review!} onToast={onToast} onPractice={phase === "setup" ? (question) => { pickedGeneral.current = session.jobId === GENERAL_JOB_ID; setJobId(session.jobId); void start({ jobId: session.jobId, roundId: session.roundId, role: session.jobId === GENERAL_JOB_ID ? session.title ?? "" : undefined, instructions: practiceInstructions(question) }); } : null} />}
-      </li>)}</ul>
-    </section>}
-    </>}
-  </>;
-  const classes = `mock-page${prepOpen ? " has-prep" : ""}`;
-  return fixed ? <section className={`mock-embedded ${classes}`}>{body}</section>
-    : <AppPage className={classes} title="Mock interview"
-      views={<ViewSwitch<"practice" | "general"> label="Mock interview" value={tab} onChange={setTab} views={[{ id: "practice", label: "Practice" }, { id: "general", label: "Get better" }]} />}>{body}</AppPage>;
+    </div>}
+    {shownMocks.length > 0 && <div className="mock-history"><GroupedList label="Mocks you did" storeKey="mocks" openId={openMock} onOpenRow={setOpenMock} groups={[{ id: "mocks", title: "Done", first: 12, rows: shownMocks.map(mockRow) }]} /></div>}
+  </section>;
 }
 
 /** A one-question mock: ask it, push once if the answer is vague, then close. */
 export const practiceInstructions = (question: string) => `Ask exactly this question first: "${question}". Push once for specifics if the answer is vague, then close the interview without other questions.`;
 
-const scoreClass = (value: number) => value >= 4 ? "is-good" : value >= 3 ? "is-mid" : "is-low";
-const VERDICT: Record<MockReview["overall"]["verdict"], { label: string; tone: string }> = { "likely-pass": { label: "Likely pass", tone: "is-good" }, borderline: { label: "Borderline", tone: "is-mid" }, "not-yet": { label: "Not yet", tone: "is-low" } };
+const VERDICT: Record<MockReview["overall"]["verdict"], string> = { "likely-pass": "Likely pass", borderline: "Borderline", "not-yet": "Not yet" };
 
-/** Agy's review of one mock (#258, #264): what it changed in Get better (with Undo), then the review itself. */
-function MockReviewView({ file, review, onToast, onPractice }: { file: string; review: MockReview; onToast: (message: string) => void; onPractice: ((question: string) => void) | null }) {
-  return <>
-    {review.update && <UpdateLine update={review.update} onUndo={() => window.sensei.mock.undo(file)} />}
-    <ReviewView review={review} onToast={onToast} onPractice={onPractice} onDecide={(id, accept) => window.sensei.mock.decideEvidence(file, id, accept)} />
-  </>;
-}
-
-/** The same review view for a mock and a real debrief (U134): both have a score, an overall read, answers, and evidence. */
-export function ReviewView({ review, onToast, onPractice, onDecide, passTitle = "How to pass this round" }: { review: Pick<MockReview, "score" | "answers" | "evidence"> & { overall: MockReview["overall"] }; onToast: (message: string) => void; onPractice: ((question: string) => void) | null; onDecide: (id: string, accept: boolean) => Promise<unknown>; passTitle?: string }) {
+/**
+ * The same review for a mock and a real interview (U134), first what to do better, then the answers, each one line that
+ * opens (U137). Scored answers speak for themselves; only a review without any says its overall read in words, so the two
+ * never contradict each other (lead-changes 13).
+ */
+export function ReviewView({ review, onToast, onPractice, onDecide }: { review: Pick<MockReview, "score" | "answers" | "evidence"> & { overall: MockReview["overall"] }; onToast: (message: string) => void; onPractice: ((question: string) => void) | null; onDecide: (id: string, accept: boolean) => Promise<unknown> }) {
   const open = review.evidence.filter((item) => item.status === "open");
-  const verdict = VERDICT[review.overall.verdict];
   async function decide(id: string, accept: boolean) {
     try {
       await onDecide(id, accept);
       onToast(accept ? "Added. Agy will put it in the matching career record." : "Won't suggest that again.");
     } catch (reason) { onToast(errorText(reason)); }
   }
-  // Summary first (U137, #299): verdict, score, the three averages, and what to fix; every answer is one line that
-  // opens for its detail, so a long interview stays short on the page.
-  const averages = review.answers.length ? (["structure", "specifics", "relevance"] as const).map((key) => ({ key, value: review.answers.reduce((sum, answer) => sum + answer.scores[key], 0) / review.answers.length })) : [];
-  const weakest = review.answers.length ? Math.min(...review.answers.map((answer) => answerScore(answer))) : null;
-  return <details className="mock-review">
-    <summary><span className={`mock-verdict ${verdict.tone}`}>{verdict.label}</span>{review.answers.length > 0 && <span className={`mock-score ${scoreClass(review.score)}`}>{review.score.toFixed(1)} / 5</span>}{open.length > 0 && <span className="muted">{open.length} to approve</span>}</summary>
-    <section className="review-summary">
-      <p className="review-reason">{review.overall.verdictReason}</p>
-      {averages.length > 0 && <div className="review-meters" aria-label="Average scores">{averages.map(({ key, value }) => <span key={key} className="review-meter"><span className="review-meter-label">{key[0]!.toUpperCase() + key.slice(1)}</span><span className="review-meter-track"><span className={`review-meter-fill ${scoreClass(value)}`} style={{ width: `${(value / 5) * 100}%` }} /></span><span className="tabular">{value.toFixed(1)}</span></span>)}</div>}
-      <h3>{passTitle}</h3>
-      <ol className="review-fixes">{review.overall.topFixes.map((fix) => <li key={fix}>{fix}</li>)}</ol>
-    </section>
-    {review.answers.length > 0 && <section className="review-answers" aria-label="Answers">
-      <h3>Answers <span className="muted">{review.answers.length}</span></h3>
-      <ul>{review.answers.map((answer, index) => <li key={index}><details className="review-answer">
-        <summary><span className="review-answer-q">{answer.question}</span><span className={`mock-score ${scoreClass(answerScore(answer))}`}>{answerScore(answer).toFixed(1)}</span>{answerScore(answer) === weakest && review.answers.length > 1 && <span className="review-flag">Weakest</span>}</summary>
-        <dl className="review-answer-body">
+  return <div className="review">
+    <h3>Do better next time</h3>
+    <ol>{review.overall.topFixes.map((fix) => <li key={fix}>{fix}</li>)}</ol>
+    <p className="muted">{review.answers.length ? `Answers: ${review.score.toFixed(1)} of 5. ` : `${VERDICT[review.overall.verdict]}. `}{!review.answers.length && review.overall.verdictReason}</p>
+    {review.answers.length > 0 && <>
+      <h3>Your answers</h3>
+      <ul className="review-answers">{review.answers.map((answer, index) => <li key={index}><details>
+        <summary><span>{answer.question}</span><span className="tabular muted">{answerScore(answer).toFixed(1)}</span></summary>
+        <dl>
           <dt>Worked</dt><dd>{answer.worked}</dd>
           <dt>Improve</dt><dd>{answer.improve}</dd>
           {answer.didntSay.length > 0 && <><dt>Missed</dt><dd>{answer.didntSay.join("; ")}</dd></>}
           <dt>Next time</dt><dd>{answer.nextTime}</dd>
-          <dt>Scores</dt><dd className="muted">Structure {answer.scores.structure} · Specifics {answer.scores.specifics} · Relevance {answer.scores.relevance}{answer.bestStory ? ` · Best story ${answer.bestStory}` : ""}{answer.delivery ? ` · ${answer.delivery}` : ""}</dd>
+          <dt>Scores</dt><dd>Structure {answer.scores.structure}, specifics {answer.scores.specifics}, relevance {answer.scores.relevance}{answer.delivery ? `. ${answer.delivery}` : ""}</dd>
         </dl>
         {onPractice && <button className="btn-link" onClick={() => onPractice(answer.question)}>Practice this again</button>}
       </details></li>)}</ul>
-    </section>}
-    {open.length > 0 && <details className="review-more" open><summary>Add to your evidence? <span className="muted">{open.length}</span></summary><ul className="mock-evidence">{open.map((item) => <li key={item.id}>
-      <p>{item.fact}</p><q>{item.quote}</q>
-      <div className="mock-evidence-actions"><button className="btn-quiet btn-small" onClick={() => void decide(item.id, true)}>Accept</button><button className="btn-link" onClick={() => void decide(item.id, false)}>Decline</button></div>
-    </li>)}</ul></details>}
-    {review.overall.etiquette.length > 0 && <details className="review-more"><summary>Etiquette</summary><ul>{review.overall.etiquette.map((note) => <li key={note}>{note}</li>)}</ul></details>}
-  </details>;
+    </>}
+    {open.length > 0 && <><h3>Is this true?</h3><ul className="review-facts">{open.map((item) => <li key={item.id}>
+      <p>{item.fact}</p><q className="muted">{item.quote}</q>
+      <div className="line-choices"><button className="btn-quiet btn-small" onClick={() => void decide(item.id, true)}>Add</button><button className="btn-link" onClick={() => void decide(item.id, false)}>Not true</button></div>
+    </li>)}</ul></>}
+    {review.overall.etiquette.length > 0 && <details className="review-etiquette"><summary>Etiquette</summary><ul>{review.overall.etiquette.map((note) => <li key={note}>{note}</li>)}</ul></details>}
+  </div>;
 }
 
 /** The round's prep beside the mock (#263): prep, questions, and company research drawn from the round's JSON with the

@@ -8,6 +8,7 @@ import { messageOf, plural } from "./app-shared";
 import { DropArea } from "./DropArea";
 import { AGY_PRIVACY, GetAgy } from "./GetAgy";
 import { PrivacyDialog } from "./Privacy";
+import { Loading, Problem } from "./States";
 
 const AGY = "Agy is the AI that writes your resumes and letters.";
 const TYPED: Record<TypedSection, { ask: string; hint: string }> = {
@@ -114,7 +115,7 @@ export function FirstSetup({ profile, readiness, hasJobs, signingIn, onSigningIn
   }, "Agy didn't start. Try again.");
   const later = () => { setProblem(null); setAgyLater(true); onSigningIn(false); };
 
-  const error = (field: "name" | "typed" | "education") => problem?.field === field ? <p className="inline-error" id={`setup-${field}-error`} role="alert">{problem.text}</p> : null;
+  const error = (field: "name" | "typed" | "education") => problem?.field === field ? <Problem id={`setup-${field}-error`}>{problem.text}</Problem> : null;
   const valueOf = (section: TypedSection) => edited[section] === undefined ? read?.typed[section] : edited[section];
   const nameField = <div className="first-setup-field">
     <label htmlFor="setup-name">Your name</label>
@@ -124,7 +125,7 @@ export function FirstSetup({ profile, readiness, hasJobs, signingIn, onSigningIn
   const nothingToList = (checked: boolean, onChange: (checked: boolean) => void) => <label className="first-setup-none"><input type="checkbox" checked={checked} onChange={(event) => { setProblem(null); onChange(event.target.checked); }} />I have no education to list</label>;
   const another = <button type="button" className="btn-link" disabled={busy} onClick={() => setChoosing(true)}>Choose another resume</button>;
   const resumeBody = view === "choose" ? <>
-    {resume?.state === "problem" && !choosing && <p className="inline-error" role="alert">{resume.detail.replace(/ in (?:Profile → )?Setup\.$/, ".")}</p>}
+    {resume?.state === "problem" && !choosing && <Problem>{resume.detail}</Problem>}
     <DropArea className="first-setup-drop" label="Your resume" prompt="Drop your resume here" types="Word or PDF" chooseLabel="Choose your resume" busy={busy} onFiles={(paths) => void choose(paths[0])} onChoose={() => void choose()} />
     {choosing && <div className="first-setup-actions"><button type="button" className="btn-link" onClick={() => setChoosing(false)}>Keep this resume</button></div>}
   </> : read && <form className="first-setup-form" noValidate onSubmit={(event) => { event.preventDefault(); confirmResume(); }}>
@@ -168,13 +169,13 @@ export function FirstSetup({ profile, readiness, hasJobs, signingIn, onSigningIn
       <span className="first-setup-dot" aria-hidden="true">{options.done ? "✓" : number}</span>
       <div><h2 ref={open ? heading : undefined} tabIndex={-1}>{title}{options.done && <span className="sr-only"> (done)</span>}</h2>{!open && options.summary && <p className="muted">{options.summary}</p>}</div>
       {!open && options.side}
-      {open && <div className="first-setup-body">{readiness ? options.body : <p className="muted">Checking your setup…</p>}{problem?.field === "page" && <p className="inline-error" role="alert">{problem.text}</p>}</div>}
+      {open && <div className="first-setup-body">{readiness ? options.body : <Loading>Checking your setup…</Loading>}{problem?.field === "page" && <Problem>{problem.text}</Problem>}</div>}
     </li>;
   };
   const agySkipped = !agyDone && steps.open === "job";
   return <section className="onboarding first-setup" aria-labelledby="onboarding-title">
     <h1 id="onboarding-title">Get JobSensei ready</h1>
-    <p className="first-setup-lead">Your files stay on this computer. Only what Agy reads to write for you is sent out. <button className="btn-link" onClick={() => setPrivacyOpen(true)}>Privacy and terms</button></p>
+    <p className="first-setup-lead">Your files are kept on this computer. What Agy reads to write for you goes to Google, and a few features send something too, such as spoken practice interviews. <button className="btn-link" onClick={() => setPrivacyOpen(true)}>Privacy and terms</button></p>
     {privacyOpen && <PrivacyDialog onClose={() => setPrivacyOpen(false)} />}
     <ol className="first-setup-steps">
       {step("resume", 1, "Your resume", { done: steps.resumeDone, summary: steps.resumeDone && read ? `${profile?.identity.fullName ?? name} · ${plural(read.jobs.length, "job")}, skills${read.education ? ", education" : ""}` : undefined, side: steps.resumeDone && <button className="btn-link" onClick={() => { onSigningIn(false); setReviewing(true); }}>Change</button>, body: resumeBody })}

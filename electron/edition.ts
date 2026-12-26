@@ -4,6 +4,7 @@ import { mkdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { EDITION_MARKER, featuresFor, folderMismatchMessage, parseEdition, type Edition } from "../src/shared/edition";
 import { setPdfsMarkApplied } from "../src/shared/tracker";
+import { setWritesForOthers } from "../src/shared/whose";
 import { writeJsonAtomic } from "./persistence";
 
 let cached: Edition | null = null;
@@ -15,6 +16,7 @@ let cached: Edition | null = null;
 export function currentEdition(): Edition {
   const edition = readEdition();
   setPdfsMarkApplied(featuresFor(edition).pdfsMarkApplied);
+  setWritesForOthers(featuresFor(edition).candidates);
   return edition;
 }
 

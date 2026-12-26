@@ -1,60 +1,26 @@
-// Recruiter Edition (plan Q1): one place for everything about the open candidate. Overview (what's ready and what
-// helps), their base resume as written, the files Agy may use, other resumes, and the recruiter's notes. Replaces the
-// separate Candidate and Career context pages of the regular app. Only rendered when FEATURES.candidates is on.
+// Recruiter Edition (plan Q1): the open candidate's own sections of About you, their base resume as written and their
+// settings. Only rendered when FEATURES.candidates is on.
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "./app-shared";
 import type { RecruiterDefaults } from "../shared/candidates";
 import { instructionLines, type CandidateProfile } from "../shared/schemas";
 import { instructionProblem } from "./RecruiterSettings";
-import { SubTabPanel, SubTabs } from "./SubTabs";
-import { AppPage } from "./Templates";
-import { useUnsavedEdits, whenSaved } from "./unsaved";
-
-export type ProfileTab = "overview" | "resume" | "files" | "resumes" | "notes" | "settings";
-
-export function ProfilePage({ name, initial, overview, resume, files, resumes, notes, settings }: {
-  name: string;
-  initial: ProfileTab;
-  overview: ReactNode;
-  resume: ReactNode;
-  files: ReactNode;
-  resumes: ReactNode;
-  notes: ReactNode;
-  settings: ReactNode;
-}) {
-  const [tab, setTab] = useState<ProfileTab>(initial);
-  return <AppPage className="candidate-profile" title={name} tip="Their resume, files, and your notes: what Agy may use when tailoring for them. Files are only read, never changed.">
-    <SubTabs<ProfileTab>
-      idPrefix="profile"
-      label="Candidate profile sections"
-      value={tab}
-      onChange={(next) => whenSaved(() => setTab(next))}
-      tabs={[{ id: "overview", label: "Overview" }, { id: "resume", label: "Resume" }, { id: "files", label: "Files" }, { id: "resumes", label: "Other resumes" }, { id: "notes", label: "Notes" }, { id: "settings", label: "Settings" }]}
-    />
-    <SubTabPanel idPrefix="profile" value={tab}>
-      {tab === "overview" && overview}
-      {tab === "resume" && resume}
-      {tab === "files" && files}
-      {tab === "resumes" && resumes}
-      {tab === "notes" && notes}
-      {tab === "settings" && settings}
-    </SubTabPanel>
-  </AppPage>;
-}
+import { Field } from "./Field";
+import { useUnsavedEdits } from "./unsaved";
+import { Loading, Problem } from "./States";
 
 /** The base resume as written, with what JobSensei read from it and a way to replace it. */
 export function BaseResumeTab({ path, read, viewer, onReplace }: { path: string | null; read: string[]; viewer: ReactNode; onReplace: () => void }) {
-  return <section className="panel base-resume-tab">
+  return <div className="base-resume-tab">
     <div className="base-resume-head">
-      <h2>Base resume</h2>
+      <span>{path ? path.split("/").pop() : "No base resume yet."}</span>
       <button className="btn-quiet" onClick={onReplace}>{path ? "Replace resume" : "Choose resume"}</button>
     </div>
     {path ? <>
-      <p className="muted">{path.split("/").pop()}. Every tailored resume keeps this layout and length.</p>
       {read.length > 0 && <details className="base-resume-read" open={read.some((line) => /^Note: Read from /.test(line))}><summary>What JobSensei read</summary><ul>{read.map((line) => <li key={line}>{line}</li>)}</ul></details>}
       {viewer}
-    </> : <p className="muted">No base resume yet. Choose a Word, Markdown or PDF resume to start tailoring.</p>}
-  </section>;
+    </> : <p className="muted">Word, Markdown or PDF. Every tailored resume keeps its layout and length.</p>}
+  </div>;
 }
 
 type Choice = "default" | "on" | "off";
@@ -79,7 +45,7 @@ export function CandidateSettingsTab({ profile, onSaved }: { profile: CandidateP
   const savedSummary = choiceOf(profile?.preferences.resume.includeSummary);
   const savedInstructions = (profile?.preferences.agyInstructions ?? []).join("\n");
   useUnsavedEdits(summary !== savedSummary || instructionLines(instructions).join("\n") !== savedInstructions, () => { setSummary(savedSummary); setInstructions(savedInstructions); });
-  if (!profile) return <p className="muted">Reading the candidate's settings…</p>;
+  if (!profile) return <Loading>Reading the candidate's settings…</Loading>;
   const onOff = (value: boolean | undefined) => value === undefined ? "" : value ? " (on)" : " (off)";
   async function save() {
     if (!profile) return;
@@ -95,23 +61,21 @@ export function CandidateSettingsTab({ profile, onSaved }: { profile: CandidateP
       toast("Saved.");
     } catch (caught) { setError(caught instanceof Error ? caught.message : "Couldn't save."); setState("ready"); }
   }
-  return <section className="panel candidate-settings">
-    <h2>For {profile.identity.fullName || "this candidate"}</h2>
+  return <div className="candidate-settings">
     <p className="muted">Anything left on "Your default" follows Settings → Defaults for every candidate.</p>
-    <label><span>Tailor the resume summary {preview?.baseResumeHasSummary === false && <small>(their base resume has no summary, so this has no effect)</small>}</span><select value={summary} onChange={(event) => { setSummary(event.target.value as Choice); setState("ready"); }}>
+    <Field label={`Tailor the resume summary${preview?.baseResumeHasSummary === false ? " (their base resume has none)" : ""}`}>{(props) => <select {...props} value={summary} onChange={(event) => { setSummary(event.target.value as Choice); setState("ready"); }}>
       <option value="default">Your default{onOff(defaults?.tailorSummary)}</option><option value="on">On</option><option value="off">Off</option>
-    </select></label>
-    <label><span>Instructions for Agy <small>one per line; for this candidate only. They win over your instructions for every candidate, and can't override the truth rules.</small></span><textarea rows={4} value={instructions} placeholder={"Lead with their B2B SaaS work.\nKeep the 2019–2020 career break out of bullets."} onChange={(event) => { setInstructions(event.target.value); setState("ready"); }} /></label>
-    <div className="onboarding-actions">
+    </select>}</Field>
+    <Field label="Instructions for Agy, one per line" note="They win over your instructions for every candidate, and can't override the truth rules.">{(props) => <textarea {...props} rows={4} value={instructions} placeholder={"Lead with their B2B SaaS work.\nKeep the 2019–2020 career break out of bullets."} onChange={(event) => { setInstructions(event.target.value); setState("ready"); }} />}</Field>
+    <div className="line-choices">
       <button className="btn-primary" disabled={state === "saving"} onClick={() => void save()}>{state === "saving" ? "Saving…" : "Save"}</button>
-      
     </div>
-    {error && <p className="inline-error" role="alert">{error}</p>}
-    <h2>What Agy sees for them</h2>
+    {error && <Problem>{error}</Problem>}
+    <h3>What Agy sees for them</h3>
     {preview ? <>
-      {preview.styleRules.length > 0 && <><h3>Voice and story</h3><ul className="settings-preview-list">{preview.styleRules.map((rule) => <li key={rule}>{rule}</li>)}</ul></>}
-      <h3>Rules for every application</h3>
+      {preview.styleRules.length > 0 && <><h4>Voice and story</h4><ul className="settings-preview-list">{preview.styleRules.map((rule) => <li key={rule}>{rule}</li>)}</ul></>}
+      <h4>Rules for every application</h4>
       <ul className="settings-preview-list">{preview.instructions.map((rule) => <li key={rule}>{rule}</li>)}</ul>
     </> : <p className="muted">Preview unavailable.</p>}
-  </section>;
+  </div>;
 }

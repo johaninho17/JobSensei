@@ -23,7 +23,7 @@ export function storedFavoriteJobIds(): Set<string> {
 
 const FAVORITES_EVENT = "sensei-favorites-changed";
 
-/** Saves the starred jobs (Jobs ☆) and tells the rest of the window, so the sidebar's Favorites list follows at once. */
+/** Saves the starred jobs (Jobs ☆) and tells the rest of the window, so the search's favorites follow at once. */
 export function saveFavoriteJobIds(ids: Set<string>): void {
   writeSaved(JOB_FAVORITES_KEY, JSON.stringify([...ids]));
   window.dispatchEvent(new Event(FAVORITES_EVENT));
@@ -58,7 +58,7 @@ export function FitBadge({ rating, gate = FIT_GATE }: { rating: number | null; /
 }
 
 /** A pop-up for something that just finished ("Saved."): a toast, never a label that stays on the page (U89). */
-export function toast(message: string): void { window.dispatchEvent(new CustomEvent("sensei-announce", { detail: message })); }
+export function toast(message: string, /** Shows Undo beside it. */ undo?: () => void): void { window.dispatchEvent(new CustomEvent("sensei-announce", { detail: undo ? { message, undo } : message })); }
 export const OPEN_SETTINGS_EVENT = "sensei-open-settings";
 /** Opens the Settings page on one of its sections, from a place that has no way there of its own. */
 export function openSettingsAt(section: string): void {

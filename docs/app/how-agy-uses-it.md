@@ -13,7 +13,7 @@ Agy gets only what a task needs, not everything you have. Each skill below is a 
 - Your current role is written as current; earlier roles and earlier phases as past.
 <!-- /feature -->
 <!-- feature:candidates -->
-**Agy reads:** the posting, the lines from the open candidate's files and your notes that match it, their base resume's layout, and your instructions for Agy (Settings) with the candidate's own (Profile → Settings), which win over yours. Only that candidate's folder; never another candidate's.
+**Agy reads:** the posting, the lines from the open candidate's files and your notes that match it, their base resume's layout, and your instructions for Agy (Settings) with the candidate's own (the candidate → Their settings), which win over yours. Only that candidate's folder; never another candidate's.
 **It writes:** a tailored resume and a fit rating against the posting's own requirements.
 **What helps most:** notes with where and when ("at Northstar Labs since 2022…"); a base resume in the shape you want to send.
 - At the current job, three or four bullets are reworded for the posting and the rest kept; earlier jobs stay as written.
@@ -54,9 +54,9 @@ Each requirement from the posting is rated against your records: met, close, lea
 <!-- /feature -->
 <!-- feature:profileQuestions -->
 
-## Your answers to Profile questions
+## Your answers to Questions for you
 
-**When:** about a minute after you answer a question on **Profile**, and after the scheduled search.
+**When:** about a minute after you answer one of the **Questions for you** on **About you**, and after the scheduled search.
 **Agy reads:** your answers and your career record files with their rows.
 **It does:** updates the row that already covers the subject (adding what you said, or correcting what your answer contradicts), and adds a new row only when nothing covers it yet. It keeps your exact limits, and the app backs up each file first. Drafts then use it from there.
 <!-- /feature -->
@@ -84,7 +84,7 @@ These run without the Agy panel open, and keep going when you switch pages. The 
 | Light rating | After a search, up to 10 of the best new matches in one call; or Rate with Agy | Yes, one call |
 <!-- /feature -->
 <!-- feature:profileQuestions -->
-| Filing your answers | About a minute after you answer a Profile question, when the app opens with answers waiting, and after the scheduled search | Yes, one call for all waiting answers |
+| Filing your answers | About a minute after you answer a question under Questions for you, when the app opens with answers waiting, and after the scheduled search | Yes, one call for all waiting answers |
 <!-- /feature -->
 <!-- feature:contentRefresh -->
 | Interview content update | Only when you press Update from new recordings | Yes |

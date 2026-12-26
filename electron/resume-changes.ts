@@ -2,7 +2,7 @@
 // snapshot's canonical resume (the same one the canonical check uses); src/shared/resume-changes.ts owns the comparison.
 import { readdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { compareResume, type ResumeChanges } from "../src/shared/resume-changes";
+import { compareResume, wordDiff, type ResumeChanges } from "../src/shared/resume-changes";
 import { canonicalResumeBaselineSchema } from "../src/shared/schemas";
 import { resumeFileIn } from "./application-validation";
 import { readBaseCoverLetter } from "./base-cover-letter";
@@ -10,7 +10,9 @@ import { baseLetterParagraphs } from "../src/shared/base-cover-letter";
 import { readCandidateProfile } from "./candidate-profile";
 import { resumeBulletSections } from "./canonical-resume";
 import { assertInsideWorkspace } from "./layout";
+import { protectedDrifts } from "./document-state";
 import { readTextFile } from "./persistence";
+import { readContactChanges } from "./resume-additions";
 
 // Snapshots are saved gzipped (persistence.ts); reading them as plain text found nothing to compare (#550).
 const readJson = (path: string) => readTextFile(path).then((raw) => JSON.parse(raw) as unknown).catch(() => null);
@@ -28,7 +30,11 @@ export async function resumeChangesFor(workspacePath: string, jobId: string): Pr
   if (!name) return null;
   const markdown = await readFile(join(folder, name), "utf8");
   try {
-    return compareResume(resumeBulletSections(baseline), resumeBulletSections(baseline, markdown));
+    const { sections, changed } = compareResume(resumeBulletSections(baseline), resumeBulletSections(baseline, markdown));
+    // Headings, jobs, dates and schools too (#718): the list names every changed line, as the check does.
+    const other = protectedDrifts("resume", markdown, baseline, await readContactChanges(workspacePath))
+      .map((drift) => ({ state: "reworded" as const, text: drift.actual, before: drift.expected, words: wordDiff(drift.expected, drift.actual) }));
+    return { sections: [...(other.length ? [{ name: "Headings, jobs and contact details", changes: other }] : []), ...sections], changed: changed + other.length };
   } catch {
     // A resume whose sections can't be read the base resume's way has no line-by-line comparison; Checks says why.
     return null;

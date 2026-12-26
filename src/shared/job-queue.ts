@@ -1,3 +1,4 @@
+import { clockTime } from "./dates";
 import type { JobQueue, JobQueueItem, RunStatus } from "./schemas";
 
 /** Minutes a sent link may run without a finished application before it needs attention. */
@@ -57,8 +58,8 @@ export function advanceQueue(queue: JobQueue, latest: RunStatus | null, now: num
   const busy = items.some((item) => item.status === "running") || latest?.state === "running";
   const blocked = items.some((item) => item.status === "needs_attention");
   // Items wait (and keep queueing) until Agy is running, signed in, and idle; one runs at a time.
-  // Items sent from the chat run even while automatic running is paused.
-  const next = agyReady && !busy && !blocked ? items.find((item) => item.status === "queued" && (queue.autoRun || item.manual)) ?? null : null;
+  // Items sent from the chat run even while automatic running is paused. Without quota none is sent (#735).
+  const next = agyReady && !busy && !blocked && !queue.quotaWait ? items.find((item) => item.status === "queued" && (queue.autoRun || item.manual)) ?? null : null;
   if (next) Object.assign(next, { status: "running", sentAt: new Date(now).toISOString() });
   return { queue: { ...queue, items }, send: next };
 }
@@ -119,6 +120,8 @@ export function queuePlace(queue: JobQueue, jobId: string, /** Agy is not signed
   if (stopped) return { state: "waiting", text: `Waiting: ${stopped.label ?? stopped.url ?? "another job"} stopped the queue.`, link: "Try it again or remove it" };
   if (!queue.autoRun && !item.manual) return { state: "waiting", text: "Waiting: the queue is paused.", link: "Start the queue" };
   if (needsSignIn) return { state: "waiting", text: "Waiting for you to sign in to Agy.", link: "See the queue" };
+  const quota = quotaWaitText(queue);
+  if (quota) return { state: "waiting", text: `${quota}.`, link: "See the queue" };
   const ahead = queue.items.slice(0, queue.items.indexOf(item)).filter((candidate) => candidate.status === "queued" || candidate.status === "running").length;
   return { state: "waiting", text: ahead ? `Waiting for Agy, ${ahead} ahead` : "Waiting for Agy", link: "See the queue" };
 }
@@ -131,14 +134,56 @@ export function quotaHitOnRunning(queue: JobQueue, quotaAt: number | null | unde
 
 /**
  * Agy's quota ran out on the running item (#430): send it again once when the panel moved to a fallback model,
- * otherwise it needs attention with the reason. Never left "running" with Agy idle.
+ * otherwise it waits for the quota (#735). Never left "running" with Agy idle.
  */
-export function afterQuotaHit(queue: JobQueue, onFallback: boolean, now: number): JobQueue {
-  return { ...queue, items: queue.items.map((item) => {
-    if (item.status !== "running") return item;
-    if (onFallback && !item.quotaRetried) return { ...item, status: "queued" as const, sentAt: null, quotaRetried: true };
-    return { ...item, status: "needs_attention" as const, finishedAt: new Date(now).toISOString(), reason: onFallback ? "Agy's quota ran out again on the fallback model." : "Agy's quota ran out and no other model has quota left." };
-  }) };
+export function afterQuotaHit(queue: JobQueue, onFallback: boolean, now: number, backAt: string | null = null): JobQueue {
+  const running = queue.items.find((item) => item.status === "running");
+  if (!running) return queue;
+  if (!onFallback || running.quotaRetried) return waitForQuota(queue, backAt, now);
+  return { ...queue, items: queue.items.map((item) => item === running ? { ...item, status: "queued" as const, sentAt: null, quotaRetried: true } : item) };
+}
+
+/** Without a known time the app looks again this often; a job that waited before never waits shorter than this. */
+export const QUOTA_RECHECK_MS = 15 * 60_000;
+/** Agy's quota is read this long after its reset, so clocks a few seconds apart don't cost another wait. */
+const QUOTA_GRACE_MS = 30_000;
+
+/** No model has quota left (#735): the running item goes back in the line, and nothing is sent until Agy is back. */
+export function waitForQuota(queue: JobQueue, backAt: string | null, now: number): JobQueue {
+  const back = backAt ? Date.parse(backAt) : Number.NaN;
+  const known = back > now;
+  const again = queue.items.some((item) => item.quotaWaited);
+  const soonest = known && !again ? 0 : now + QUOTA_RECHECK_MS;
+  return {
+    ...queue,
+    items: queue.items.map((item) => item.status === "running" ? { ...item, status: "queued" as const, sentAt: null, quotaRetried: false } : item),
+    quotaWait: { since: new Date(now).toISOString(), until: new Date(Math.max(known ? back : 0, soonest)).toISOString(), known },
+  };
+}
+
+/** Whether to look at the quota again now: the time came, the user asked, or the computer's clock was set back. */
+export function quotaWaitOver(queue: JobQueue, now: number): boolean {
+  const wait = queue.quotaWait;
+  if (!wait) return false;
+  return wait.asked === true || !(now < Date.parse(wait.until) + (wait.known ? QUOTA_GRACE_MS : 0)) || now < Date.parse(wait.since);
+}
+
+/** The wait is over: the line may move again. Its items are marked, so quota that is still spent never makes a quick loop. */
+export function endQuotaWait(queue: JobQueue): JobQueue {
+  const asked = queue.quotaWait?.asked;
+  return { ...queue, quotaWait: null, items: asked ? queue.items : queue.items.map((item) => item.status === "queued" ? { ...item, quotaWaited: true } : item) };
+}
+
+/** Try now: the app looks at the quota at once and starts the job if there is some. */
+export function tryQuotaNow(queue: JobQueue): JobQueue {
+  return queue.quotaWait ? { ...queue, quotaWait: { ...queue.quotaWait, asked: true } } : queue;
+}
+
+/** "Waiting for Agy until 3:40 PM", or null when the quota is not what holds the line. */
+export function quotaWaitText(queue: JobQueue, now = Date.now()): string | null {
+  if (!queue.quotaWait || quotaWaitOver(queue, now) || stoppedItem(queue)) return null;
+  if (!queue.items.some((item) => item.status === "queued" && (queue.autoRun || item.manual))) return null;
+  return queue.quotaWait.known ? `Waiting for Agy until ${clockTime(queue.quotaWait.until, now)}` : "Waiting until Agy has quota again";
 }
 
 /** Screens where Agy cannot take a prompt: sign-in, folder trust, or a used-up quota. */
@@ -228,8 +273,10 @@ export function agyScreenStep(state: { waiting: boolean; told: boolean; view: "c
  */
 export function agyReadiness(state: { running: boolean; agy: boolean; startedAt: number | null; lastOutputAt?: number | null; recentOutput: string; screen?: "ready" | "blocked" | "unknown" }, now: number): boolean {
   if (!state.running || !state.agy || state.startedAt === null) return false;
-  if (now - state.startedAt < 4000) return false;
-  if (state.lastOutputAt && now - state.lastOutputAt < IDLE_MS) return false;
+  // A time still to come means the computer's clock was set back since; it says nothing about Agy (#735).
+  const within = (since: number, ms: number) => now >= since && now - since < ms;
+  if (within(state.startedAt, 4000)) return false;
+  if (state.lastOutputAt && within(state.lastOutputAt, IDLE_MS)) return false;
   return (state.screen ?? classifyAgyScreen(plainTerminalText(state.recentOutput))) === "ready";
 }
 

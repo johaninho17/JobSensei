@@ -1,10 +1,10 @@
 // A recording's reading on screen (U203, U204): the app reads every recording on its own. Each recording shows its state
-// while Agy works, then what it changed in one line with Undo, then how the interview went (the mock review view).
+// while Agy works, then what to do better and how the answers went, with one button that takes out what it added.
 // Data: electron/debrief-review.ts and electron/get-better.ts.
 import { useEffect, useState } from "react";
 import type { SenseiApi } from "../shared/schemas";
 import { toast } from "./app-shared";
-import { UpdateLine } from "./GetBetter";
+import { UndoUpdate } from "./GetBetter";
 import { ReviewView } from "./MockInterviewView";
 
 export type DebriefReviewMap = Awaited<ReturnType<SenseiApi["content"]["debriefReviews"]>>;
@@ -30,8 +30,8 @@ export function RecordingStatus({ path, entry }: { path: string; entry: DebriefR
   if (!review) return null;
   if (!review.overall && !review.update) return <span className="muted debrief-review-state" title={review.kindReason}>Not read: {review.kind === "not-interview" ? "not an interview" : review.kindReason}</span>;
   return <div className="debrief-review">
-    {review.update && <UpdateLine update={review.update} onUndo={() => window.sensei.content.undoRecording(path)} />}
     {review.kind === "assistant-log" && <p className="muted">An answer assistant's log: only the interviewer's questions were used, so the answers aren't scored.</p>}
-    {review.overall && <ReviewView review={{ ...review, evidence: [], overall: review.overall }} passTitle="Before your next interview" onToast={toast} onPractice={null} onDecide={async () => undefined} />}
+    {review.overall && <ReviewView review={{ ...review, evidence: [], overall: review.overall }} onToast={toast} onPractice={null} onDecide={async () => undefined} />}
+    {review.update && <div className="line-choices"><UndoUpdate update={review.update} onUndo={() => window.sensei.content.undoRecording(path)} /></div>}
   </div>;
 }

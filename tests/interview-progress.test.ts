@@ -140,7 +140,7 @@ describe("nothing is upcoming for a finished job (#563)", () => {
 
   it("every page that lists rounds says when the job is finished", async () => {
     const { readFileSync } = await import("node:fs");
-    for (const file of ["InterviewsHome.tsx", "InterviewView.tsx", "JobWorkspace.tsx"]) {
+    for (const file of ["JobsHome.tsx", "InterviewView.tsx", "JobWorkspace.tsx"]) {
       expect(readFileSync(`src/renderer/${file}`, "utf8")).toContain("interviewsOpen(job), isArchived(job))");
     }
   });

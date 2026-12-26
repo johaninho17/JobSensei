@@ -87,7 +87,7 @@ export function isArchived(job: StatusInputs & { tracker: (StatusInputs["tracker
   return Boolean(job.tracker?.archivedAt) || ["rejected", "withdrawn"].includes(effectiveStatus(job));
 }
 
-/** The sidebar's Jobs number (#211): live applications only (Applied, Interviewing, Offer), never archived ones. */
+/** How many live applications there are (#211): only those (Applied, Interviewing, Offer), never archived ones. */
 export function liveApplicationCount(jobs: Array<StatusInputs & { tracker: (StatusInputs["tracker"] & { archivedAt?: string | null }) | null }>): number {
   return jobs.filter((job) => !isArchived(job) && ["applied", "interviewing", "offer"].includes(effectiveStatus(job))).length;
 }
@@ -95,4 +95,23 @@ export function liveApplicationCount(jobs: Array<StatusInputs & { tracker: (Stat
 /** Undo of a status move: the earlier status and applied date (#577), and the move leaves the history (#651). A date changed after the move is the user's, so it stays. */
 export function undoMove(before: TrackedJob & { tracker: (TrackedJob["tracker"] & { archivedAt?: string | null }) | null }, moved: Pick<JobTracker, "appliedAt">, current: Pick<JobTracker, "appliedAt"> = moved): JobTrackerUpdate {
   return { undo: true, status: effectiveStatus(before), ...(current.appliedAt === moved.appliedAt ? { appliedAt: effectiveAppliedAt(before) } : {}), ...(before.tracker?.archivedAt ? { archivedAt: before.tracker.archivedAt } : {}) };
+}
+
+type MarkedJob = StatusInputs & { tracker: (StatusInputs["tracker"] & Partial<Pick<JobTracker, "history">>) | null };
+/**
+ * A saved or drafted job that was marked applied today, as making the PDFs does (U62), so the job page can offer "Not
+ * sent yet" (U229). Read from the saved history, so it is still there after the app was closed, until it is used, the
+ * status moves on, or the day is over. Not in the Recruiter Edition, where only Mark applied counts.
+ */
+export function appliedToday(job: MarkedJob, now = new Date()): boolean {
+  const history = job.tracker?.history ?? [];
+  const last = history.at(-1);
+  if (!pdfsMarkApplied || job.tracker?.status !== "applied" || last?.status !== "applied") return false;
+  return localDay(new Date(last.at)) === localDay(now) && (history.at(-2)?.status ?? "saved") === "saved";
+}
+
+/** "Not sent yet": the job goes back to what it was, and the move leaves the history, as Undo does. A date the user set stays. */
+export function notSentYet(job: MarkedJob, now = new Date()): JobTrackerUpdate | null {
+  if (!appliedToday(job, now)) return null;
+  return { undo: true, status: "saved", ...(job.tracker!.appliedAt === localDay(now) ? { appliedAt: null } : {}) };
 }

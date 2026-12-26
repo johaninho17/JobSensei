@@ -40,7 +40,7 @@ describe("where it shows", () => {
     expect(job?.location).toBe("Seattle, WA · Multiple locations");
   });
 
-  it("Job Search rows use the same rule", () => {
-    expect(readFileSync("src/renderer/JobSearchView.tsx", "utf8")).toContain("focusLocation(item.location, areasFor(settings?.locations ?? []))");
+  it("matches in Jobs use the same rule", () => {
+    expect(readFileSync("src/renderer/JobsHome.tsx", "utf8")).toContain("focusLocation(item.location, areasFor(searchedPlaces))");
   });
 });

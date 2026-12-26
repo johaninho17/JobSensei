@@ -163,14 +163,14 @@ describe("quota on a queued run (#430)", () => {
     expect(quotaHitOnRunning(queue, null)).toBeNull();
   });
 
-  it("sends the job again once on the fallback, then needs attention with the reason", () => {
+  it("sends the job again once on the fallback, then waits for the quota (#735)", () => {
     const now = Date.parse(sent) + 60_000;
     const retried = afterQuotaHit(queue, true, now);
     expect(retried.items[0]).toMatchObject({ status: "queued", sentAt: null, quotaRetried: true });
     expect(retried.items[1]!.status).toBe("queued");
     const again = afterQuotaHit({ ...retried, items: retried.items.map((entry, index) => index === 0 ? { ...entry, status: "running" as const, sentAt: sent } : entry) }, true, now);
-    expect(again.items[0]).toMatchObject({ status: "needs_attention", reason: expect.stringContaining("again") });
-    expect(afterQuotaHit(queue, false, now).items[0]).toMatchObject({ status: "needs_attention", reason: expect.stringContaining("no other model") });
+    expect(again).toMatchObject({ items: [{ status: "queued" }, { status: "queued" }], quotaWait: { known: false } });
+    expect(afterQuotaHit(queue, false, now)).toMatchObject({ items: [{ status: "queued", sentAt: null }, {}], quotaWait: { known: false } });
   });
 });
 

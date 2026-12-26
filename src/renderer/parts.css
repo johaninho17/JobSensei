@@ -1,0 +1,156 @@
+/* The shared parts every journey uses (U229): next step, list, two texts, line card, dialog, field, states. */
+
+/* Next step: the only brass (tests/redesign-rules.test.ts). */
+.next { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); max-width: 100%; padding: 10px var(--space-4); border: 1px solid var(--line-strong); border-radius: var(--radius-m); background: var(--raised); }
+.next p { margin: 0; font-size: var(--fs-15); }
+.next strong { font-weight: 600; }
+.next small { display: block; font-size: var(--fs-13); }
+.next-head { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3) var(--space-5); padding: var(--space-2) 0 var(--space-6); }
+.next-head h1 { max-width: 34ch; margin: 0; font: 600 var(--fs-28)/1.25 var(--font-ui); letter-spacing: -.018em; text-wrap: balance; }
+.next-head p { margin: 0; }
+.next-head .next-word { margin-bottom: 2px; color: var(--muted); font-weight: 600; }
+.nothing-next { margin: 0; color: var(--muted); }
+
+/* A list in groups. */
+.grouped-list { --list-cols: minmax(0, 6fr) minmax(0, 2.2fr) minmax(0, 3.2fr); container: grouped-list / inline-size; }
+.grouped-list[data-columns="jobs"] { --list-cols: minmax(0, 4.1fr) minmax(0, 1.7fr) minmax(0, 2fr) minmax(0, 1.6fr) minmax(0, 2.7fr); }
+.grouped-list[data-columns="recordings"] { --list-cols: minmax(0, 4.4fr) minmax(0, 2fr) minmax(0, 1fr) minmax(0, 5fr); }
+.grouped-list ul { margin: 0; padding: 0; list-style: none; }
+.list-group { padding-bottom: 18px; }
+/* The heading stands in the rows' own columns, so its label is above the last one, and stays in sight over a long group. */
+.list-head { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: var(--list-cols) 32px; align-items: baseline; gap: 0 var(--space-4); padding: var(--space-2) 0 6px; border-bottom: 1px solid var(--line-strong); background: var(--canvas); }
+.list-head > div { display: flex; grid-column: 1 / -3; align-items: baseline; gap: 14px; min-width: 0; }
+.list-head > div:only-child { grid-column: 1 / -1; }
+.list-head h2 { flex: none; margin: 0; color: var(--muted); font: 600 var(--fs-15)/1.3 var(--font-ui); }
+:is(.is-needs, .is-look, .is-soon) > .list-head h2 { color: var(--ink); }
+.list-head p { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list-head .btn-link { flex: none; padding: 0; }
+.list-label { overflow: hidden; color: var(--muted); font-size: var(--fs-13); text-overflow: ellipsis; white-space: nowrap; }
+.list-group .list-none { margin: 0; padding: 9px 0; color: var(--muted); }
+.list-group li { border-bottom: 1px solid var(--line); scroll-margin-top: 40px; }
+.list-group li:hover { background: var(--hover); }
+.list-group li.is-open { margin: var(--space-2) 0; padding-left: 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-m); background: var(--raised); }
+.group-row { position: relative; display: flex; align-items: center; gap: var(--space-4); }
+.list-open { display: grid; flex: 1; grid-template-columns: var(--list-cols); align-items: baseline; gap: 0 var(--space-4); min-width: 0; padding: 6px 0; border: 0; color: var(--ink); background: none; font: var(--fs-14)/1.45 var(--font-ui); text-align: left; }
+button.list-open { cursor: pointer; }
+.list-title, .list-place, .list-fact { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.is-open .list-title { white-space: normal; }
+.list-title small { display: block; overflow: hidden; color: var(--muted); font-size: var(--fs-13); font-weight: 400; letter-spacing: 0; text-overflow: ellipsis; }
+.list-fact { color: var(--muted); font-variant-numeric: tabular-nums; }
+.list-state { min-width: 0; color: var(--muted); }
+[data-columns="jobs"] .list-state { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(.is-needs, .is-look) .list-open { padding-block: 9px; }
+.is-soon .list-title { font-weight: 600; }
+:is(.is-needs, .is-look) .list-title { font-size: var(--fs-15); font-weight: 600; }
+:is(.is-needs, .is-look, .is-soon) .list-state { color: var(--ink); }
+.is-needs .list-state { font-weight: 600; }
+.list-group .list-state.is-quiet { color: var(--muted); font-weight: 400; }
+/* A row with more to say opens in place: the mark before its name shows it. */
+.is-needs .list-title, .can-open .list-title, [data-columns] .list-title { padding-left: 20px; }
+.can-open .list-title { position: relative; }
+.can-open .list-title::before { content: ""; position: absolute; top: .48em; left: 3px; width: 6px; height: 6px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+.can-open.is-open .list-title::before { top: .32em; transform: rotate(45deg); }
+.list-detail { margin-right: var(--space-3); padding: var(--space-3) 20px var(--space-4); border-top: 1px solid var(--line); }
+/* Every row of a list with columns ends in the same 32 px, so its cells stand under the heading's. */
+[data-columns] .group-row::after { content: ""; flex: none; width: 32px; }
+[data-columns] .group-row > :not(.list-open) { position: absolute; right: 0; }
+[data-columns] .group-row > .job-more, [data-columns] .group-row > .jobs-menu .job-more { width: 32px; }
+[data-columns] .group-row > .btn-small { right: 40px; }
+[data-columns="recordings"] .group-row:has(> .btn-small) .list-state { padding-right: 140px; }
+[data-columns="recordings"] .group-row > .btn-small { right: 0; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+/* Narrow: the role and its fact, then company, place and pay in one line under it. */
+@container grouped-list (max-width: 1000px) {
+  .list-head p { white-space: normal; }
+  [data-columns="jobs"] .list-open { display: flex; flex-wrap: wrap; gap: 0 14px; }
+  [data-columns="jobs"] :is(.is-needs, .is-look) .list-open { padding-block: 6px; }
+  [data-columns="jobs"] .list-open::after { content: ""; order: 1; flex-basis: 100%; height: 0; }
+  [data-columns="jobs"] :is(.list-place, .list-fact) { order: 2; font-size: var(--fs-13); }
+  [data-columns="jobs"] :is(.list-place, .list-fact):empty { display: none; }
+  [data-columns="jobs"] .list-place { margin-left: 20px; }
+  [data-columns="jobs"] .list-title { flex: 1 1 calc(100% - 270px); }
+  [data-columns="jobs"] .list-state { order: 1; flex: 0 0 250px; }
+  [data-columns="jobs"] .list-head:has(.list-label) { grid-template-columns: minmax(0, 1fr) 250px 32px; }
+  [data-columns="jobs"] .list-head:has(.list-label) > div { grid-column: 1; }
+}
+/* A recording's thing to do better is read whole, so narrow it gets the line under the name. */
+@container grouped-list (max-width: 760px) {
+  [data-columns="recordings"] .list-open { display: flex; flex-wrap: wrap; gap: 0 14px; }
+  [data-columns="recordings"] .list-title { flex: 1 1 40%; }
+  [data-columns="recordings"] :is(.list-place, .list-fact) { font-size: var(--fs-13); }
+  [data-columns="recordings"] .list-state { flex: 1 0 100%; padding-left: 20px; font-size: var(--fs-13); }
+  [data-columns="recordings"] .list-label { display: none; }
+  [data-columns="recordings"] .list-head > div { grid-column: 1 / -1; }
+  [data-columns="recordings"] .group-row { flex-wrap: wrap; row-gap: 0; }
+  [data-columns="recordings"] .group-row::after { display: none; }
+  [data-columns="recordings"] .group-row .list-open { flex-basis: 100%; }
+  [data-columns="recordings"] .group-row > .btn-small { position: static; margin: 0 0 var(--space-2) 20px; }
+  [data-columns="recordings"] .group-row:has(> .btn-small) .list-state { padding-right: 0; }
+}
+@container grouped-list (max-width: 620px) {
+  [data-columns="jobs"] .list-title { flex-basis: calc(100% - 180px); }
+  [data-columns="jobs"] .list-state { flex-basis: 160px; }
+  [data-columns="jobs"] .list-head:has(.list-label) { grid-template-columns: minmax(0, 1fr) 160px 32px; }
+  .list-head > div { flex-wrap: wrap; row-gap: 0; }
+  .list-head p { flex-basis: 100%; order: 1; }
+}
+
+/* Two texts. The widths are LIST_MIN and LIST_GAP in shell-layout.ts. */
+.two-texts { display: grid; grid-template-columns: minmax(300px, 2fr) minmax(0, 3fr); align-items: start; gap: 32px; }
+.two-texts.is-folded { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+.two-texts-switch { justify-self: start; }
+.two-texts h2 { margin: 0 0 var(--space-3); font-size: var(--fs-18); }
+.two-texts-list { min-width: 0; }
+.two-texts:not(.is-folded) > .two-texts-list { position: sticky; top: 0; max-height: calc(100vh - var(--bar-h) - var(--space-6)); overflow: auto; }
+.two-texts-doc { min-width: 0; }
+.request-list { margin: 0; padding: 0; list-style: none; }
+.request-list li { border-left: 3px solid transparent; border-bottom: 1px solid var(--line); }
+.request-list li > * { display: block; width: 100%; padding: 9px 12px; border: 0; color: var(--ink); background: none; font: var(--fs-14)/1.45 var(--font-ui); text-align: left; }
+.request-list button { cursor: pointer; }
+.request-list button:hover { background: var(--hover); }
+.request-list li.is-on { border-left-color: var(--accent); border-radius: 0 var(--radius-s) var(--radius-s) 0; background: var(--pick); }
+.request-list small { display: block; margin-top: 2px; color: var(--muted); font-size: var(--fs-13); }
+.request-list small.is-missing { color: var(--risk); }
+.request-list small.goes-with { color: var(--ink); font-weight: 600; }
+
+/* One line of the document. */
+.line-card { margin: 2px 0; border: 1px solid transparent; border-left-width: 3px; scroll-margin: var(--space-5) 0; font-size: var(--fs-15); line-height: 1.5; }
+.line-card.is-changed { border-left-color: var(--line-strong); }
+.line-card.is-check { border-left-color: var(--risk); }
+.line-card.is-on { margin: var(--space-2) 0; border-color: var(--accent); border-radius: var(--radius-s); background: var(--pick); }
+.line-card.is-fresh { border-left-color: var(--accent); }
+.line-text { display: block; width: 100%; padding: 5px 12px; border: 0; color: var(--ink); background: none; font: inherit; text-align: left; cursor: pointer; }
+.line-text:hover { background: var(--hover); }
+.is-on > .line-text { font-weight: 600; }
+.line-text em { display: block; color: var(--accent); font-size: var(--fs-12); font-style: normal; font-weight: 600; }
+.is-check > .line-text em { color: var(--risk); }
+.line-why { padding: var(--space-1) 12px 14px; font-size: var(--fs-14); }
+.line-why:focus { outline: none; }
+.line-why dl { display: grid; gap: 6px; margin: 0 0 var(--space-3); }
+.line-why dl > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; }
+.line-why dt { font-weight: 600; }
+.line-why dd { margin: 0; }
+.line-why .is-check dt { color: var(--risk); }
+.line-why .is-before dd { color: var(--muted); }
+.line-why textarea { width: 100%; margin-bottom: var(--space-2); font-size: var(--fs-15); }
+.line-choices { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+/* A labelled field. */
+.field { display: grid; justify-items: start; gap: var(--space-1); }
+.field > label { font-weight: 600; }
+.field > small { color: var(--muted); font-size: var(--fs-13); }
+.field > :is(input, select, textarea) { width: 100%; max-width: var(--form-max); min-height: 36px; }
+
+/* A window over the page. */
+.dialog-backdrop { position: fixed; z-index: 1800; inset: 0; display: grid; align-items: start; justify-items: center; padding: min(14vh, 140px) var(--space-5) var(--space-6); overflow: auto; background: var(--scrim); }
+.dialog { display: grid; gap: var(--space-3); width: min(440px, 100%); padding: var(--space-4) var(--space-5); border: 1px solid var(--line-strong); border-radius: var(--radius-m); color: var(--ink); background: var(--raised); box-shadow: var(--shadow); }
+.dialog.is-m { width: min(560px, 100%); }
+.dialog.is-l { width: min(760px, 100%); }
+.dialog:focus { outline: none; }
+.dialog > h2 { margin: 0; font: 600 var(--fs-18)/1.3 var(--font-ui); }
+.dialog p { margin: 0; }
+.dialog > p { color: var(--muted); }
+.dialog > input { min-height: 36px; }
+.dialog-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+/* A question can come up over another window. */
+.dialog-backdrop:has(> .confirm-dialog) { z-index: 1801; }
+.confirm-dialog button:focus { outline: none; box-shadow: var(--focus); }

@@ -11,7 +11,7 @@ import { coachingForAgy } from "../src/shared/get-better";
 import { questionBankSchema, QUESTION_BANK_JSON } from "../src/shared/question-bank";
 import { queueAnswer, recordFiles } from "./answer-filing";
 import { interviewContextData, normalizeInterviewStage, parseStoryBank, stageForRoundId, STORY_BANK_PATH } from "./interviews/interview-context";
-import type { AgyRunner } from "./question-agent";
+import type { AgyRunner } from "./headless-agy";
 import { whenNoDraftRuns } from "./run-status";
 import { readJson, readTextFile, writeJsonAtomic } from "./persistence";
 import { INTERVIEW_STORIES_RECORD } from "./story-bank-write";

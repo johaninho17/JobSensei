@@ -1,11 +1,11 @@
-// Data analysis IPC (Profile page, #200). Loaded only when the edition has `features.dataAnalysis` (src/shared/edition.ts).
+// Data analysis IPC (About you, #200). Loaded only when the edition has `features.dataAnalysis` (src/shared/edition.ts).
 import { ipcMain } from "electron";
 import { FINDINGS_JSON_SCHEMA } from "../src/shared/data-analysis";
 import { readCandidateProfile } from "./candidate-profile";
 import { decideFinding, readAnalysis, runAnalysis, type Decision } from "./data-analysis";
 import type { FeatureContext } from "./feature-context";
 import { listJobFolders } from "./job-folders";
-import { headlessAgy } from "./question-agent";
+import { headlessAgy } from "./headless-agy";
 import { resolveAgyExecutable } from "./terminal";
 
 const DECISIONS: Decision[] = ["accept", "edit", "ask", "refuse"];

@@ -74,6 +74,8 @@ export const evaluationViewSchema = z.object({
     weight: z.number(),
     classification: z.string(),
     hasEvidence: z.boolean(),
+    /** The record that answers it, so the job page can pair it with its lines (U229); null when the draft named none. */
+    evidenceId: z.string().nullable().default(null),
   })),
   mustHaves: z.array(z.object({ requirement: z.string(), status: z.enum(MUST_HAVE_STATUSES), note: z.string().nullable() })),
   /** Agy's three lines; null when Agy left one out or the run predates #306. */

@@ -1,4 +1,4 @@
-// Questions for you IPC (Profile page). Loaded only when the edition has `features.profileQuestions` (src/shared/edition.ts).
+// Questions for you IPC (About you). Loaded only when the edition has `features.profileQuestions` (src/shared/edition.ts).
 // Questions come from the user's own data (electron/profile-questions.ts); skill answers are filed into the career records by a
 // background Agy run (electron/answer-filing.ts).
 import { ipcMain } from "electron";
@@ -6,7 +6,7 @@ import { FILING_SCHEMA, fileAnswers, migrateOldAnswersFile, readAnswerInbox } fr
 import { readCandidateProfile } from "./candidate-profile";
 import type { FeatureContext } from "./feature-context";
 import { listJobFolders } from "./job-folders";
-import { headlessAgy } from "./question-agent";
+import { headlessAgy } from "./headless-agy";
 import { draftRunning } from "./run-status";
 import { resolveAgyExecutable } from "./terminal";
 import { answerQuestion, askMoreQuestions, refreshQuestions, removeQuestion } from "./profile-questions";

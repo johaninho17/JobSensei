@@ -11,6 +11,13 @@ export function parseDay(value: string): Date {
   return bare ? new Date(Number(bare[1]), Number(bare[2]) - 1, Number(bare[3])) : new Date(value);
 }
 
+/** When something happens, in the user's clock style: "3:40 PM" today, "Thu, Jan 1, 9:10 AM" on another day. */
+export function clockTime(at: string, now = Date.now()): string {
+  const date = new Date(at);
+  const time = { hour: "numeric", minute: "2-digit" } as const;
+  return localDay(date) === localDay(new Date(now)) ? date.toLocaleTimeString(undefined, time) : date.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", ...time });
+}
+
 /** A stored "HH:MM" start time in the user's own clock style. */
 export function clockWords(time: string): string {
   const [hours, minutes] = time.split(":").map(Number);

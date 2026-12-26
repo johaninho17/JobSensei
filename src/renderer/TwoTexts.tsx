@@ -1,0 +1,102 @@
+// Two texts side by side (U229): what they ask at the left, the document at the right. Choosing one side marks the other
+// and brings it into view. The focus moves only when a line is asked for from outside. Where both don't fit, the list folds to a button (shell-layout.ts).
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { listFolds, useWidthRule } from "./shell-layout";
+import { changedLines, inOrder, pairOf, type Picked, type Request } from "./two-texts";
+import { REQUEST_WORDS } from "./words";
+import { theirWords } from "../shared/whose";
+
+const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** Brings a request or a line into view. The focus stays where it is. */
+function show(root: HTMLElement | null, kind: "line" | "request", id: string | undefined): void {
+  if (id) root?.querySelector(`[data-${kind}="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest", behavior: calm() ? "auto" : "smooth" });
+}
+
+export function TwoTexts({ listTitle, list, picked, requests, children }: {
+  listTitle: string;
+  /** Usually a RequestList; it can be anything that stands beside the document, such as the full posting. */
+  list: ReactNode;
+  /** Kept in state by the page: a new object, even for the same line, brings it into view again. */
+  picked: Picked;
+  requests: Request[];
+  /** The document. Its lines carry `data-line` (LineCard does). */
+  children: ReactNode;
+}) {
+  const root = useRef<HTMLDivElement>(null);
+  const folded = useWidthRule(root, listFolds);
+  const [asked, setAsked] = useState(false);
+  const listOn = !folded || asked;
+  const pair = pairOf(picked, requests);
+  const first = useRef(true);
+  useEffect(() => {
+    const opening = first.current;
+    first.current = false;
+    if (!picked) return;
+    if (picked.side === "line") {
+      show(root.current, "request", pair.requests[0]);
+      if (root.current?.contains(document.activeElement)) return;
+      // Asked for from outside, by the next step or the Agy panel: the line comes into view and gets the focus, on its
+      // text, never on a choice.
+      setAsked(false);
+      const frame = requestAnimationFrame(() => {
+        show(root.current, "line", picked.id);
+        if (!opening) root.current?.querySelector<HTMLElement>(`[data-line="${CSS.escape(picked.id)}"] .line-why`)?.focus({ preventScroll: true });
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+    if (!pair.lines.length) return;
+    // In one column the document comes back, with the line marked.
+    setAsked(false);
+    const frame = requestAnimationFrame(() => show(root.current, "line", pair.lines[0]));
+    return () => cancelAnimationFrame(frame);
+  }, [picked]);
+  return <div className={folded ? "two-texts is-folded" : "two-texts"} ref={root}>
+    {folded && <button type="button" className="btn-quiet two-texts-switch" aria-expanded={asked} onClick={() => setAsked(!asked)}>{asked ? "Back to the document" : listTitle}</button>}
+    {listOn && <section className="two-texts-list" aria-label={listTitle}>{!folded && <h2>{listTitle}</h2>}{list}</section>}
+    {/* Hidden, not gone: words being typed in it stay. */}
+    <div className="two-texts-doc" hidden={folded && asked}>{children}</div>
+  </div>;
+}
+
+/** The requests of a posting. One that goes with no line can't be chosen, so it is text. */
+export function RequestList({ requests, picked, lineWords, onPick }: { requests: Request[]; picked: Picked; /** The words of a line, to name the one the chosen request goes with. */ lineWords: (id: string) => string | undefined; onPick: (id: string | null) => void }) {
+  const marked = pairOf(picked, requests).requests;
+  return <ul className="request-list">{inOrder(requests).map((request) => {
+    const on = marked.includes(request.id);
+    // The chosen line, when this request goes with it; else the first it goes with.
+    const goesWith = on && (picked?.side === "line" && request.lines.includes(picked.id) ? [picked.id] : request.lines).map(lineWords).find(Boolean);
+    const words = <>{request.text}{request.state && request.state !== "met" && <small className={request.state === "missing" ? "is-missing" : undefined}>{theirWords(REQUEST_WORDS[request.state])}</small>}{goesWith && <small className="goes-with">Goes with: {goesWith}</small>}</>;
+    return <li key={request.id} data-request={request.id} className={on ? "is-on" : undefined}>
+      {request.lines.length ? <button type="button" aria-pressed={on} onClick={() => onPick(on ? null : request.id)}>{words}</button> : <div>{words}</div>}
+    </li>;
+  })}</ul>;
+}
+
+/**
+ * The lines that changed since the page last read the file, by Agy or another program. The first one comes into view,
+ * unless the person is typing in the document: then it is only marked. `own` is called with the words of every line the
+ * page itself saves, so those are not marked. `document` names the file; another file starts afresh.
+ */
+export function useOutsideChanges(root: RefObject<HTMLElement | null>, document_: string, lines: Array<{ id: string; text: string }>): { changed: string[]; own: (text: string) => void } {
+  const before = useRef<{ document: string; lines: Array<{ id: string; text: string }> } | null>(null);
+  const mine = useRef(new Set<string>());
+  const [changed, setChanged] = useState<string[]>([]);
+  const words = lines.map((line) => line.text).join("\n");
+  useEffect(() => {
+    const last = before.current;
+    if (lines.length) before.current = { document: document_, lines };
+    if (!last || !lines.length || last.document !== document_) { mine.current.clear(); setChanged([]); return; }
+    const found = changedLines(last.lines, lines, mine.current);
+    // A line the person has since written themselves is no longer news.
+    const theirs = new Set(lines.filter((line) => mine.current.has(line.text)).map((line) => line.id));
+    if (theirs.size) setChanged((now) => now.filter((id) => !theirs.has(id)));
+    mine.current.clear();
+    if (!found.length) return;
+    setChanged(found);
+    const typing = root.current?.contains(document.activeElement) && document.activeElement?.matches("textarea, input");
+    if (typing) return;
+    const frame = requestAnimationFrame(() => show(root.current, "line", found[0]));
+    return () => cancelAnimationFrame(frame);
+  }, [document_, words]);
+  return { changed, own: (text) => { mine.current.add(text); } };
+}

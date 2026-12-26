@@ -77,11 +77,18 @@ export async function addCandidate(root: string, displayName: string, options: {
   while (roster.candidates.some((candidate) => candidate.id === id)) id = candidateIdFor(name, randomSuffix());
   const entry: CandidateEntry = { id, displayName: name, status: "active", createdAt: now(), lastUsedAt: null };
   const folder = join(root, candidateFolder(id));
-  if (options.seed === false) await mkdir(folder, { recursive: true });
-  else await initializeWorkspace(folder, featuresFor("recruiter"));
-  await saveRoster(root, { ...roster, candidates: [...roster.candidates, entry] });
-  // A new candidate starts with the recruiter's settings (defaults, instructions, how Agy drafts) before first opened.
-  await writeRecruiterCopy(folder, await readRecruiterSettings(root));
+  try {
+    if (options.seed === false) await mkdir(folder, { recursive: true });
+    else await initializeWorkspace(folder, featuresFor("recruiter"));
+    await saveRoster(root, { ...roster, candidates: [...roster.candidates, entry] });
+    // A new candidate starts with the recruiter's settings (defaults, instructions, how Agy drafts) before first opened.
+    await writeRecruiterCopy(folder, await readRecruiterSettings(root));
+  } catch (error) {
+    // Half a candidate is none: only what this call made is removed (#718).
+    await rm(folder, { recursive: true, force: true });
+    await saveRoster(root, roster);
+    throw error;
+  }
   return entry;
 }
 

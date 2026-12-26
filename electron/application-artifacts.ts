@@ -322,8 +322,7 @@ function validateClaimMapping(mapping: ResumeAuditJson["claimMappings"][number],
     return;
   }
   if (artifactType === "resume") validateWorkTools(mapping.publicText, options.snapshot, options.keywords);
-  validateNamedTermSupport(mapping.publicText, mapping.evidenceIds, options.snapshot, claimType, options.keywords);
-  validateMappedMetrics(mapping.publicText, mapping.evidenceIds, options.snapshot);
+  validateNumbersAndTerms(mapping.publicText, mapping.evidenceIds, options.snapshot, claimType, options.keywords);
   validateOwnership(mapping.publicText, mapping.evidenceIds, options.snapshot);
   if (mapping.timeline === "current") validateCurrentEvidence(mapping.evidenceIds, options.snapshot, mapping.publicText);
   if (artifactType === "cover-letter" && usesContinuingTense(mapping.publicText)) validateCurrentEvidence(mapping.evidenceIds, options.snapshot, mapping.publicText);
@@ -468,7 +467,7 @@ const GENERIC_TERM_WORDS = new Set([
   "troubleshooting", "verification",
 ]);
 
-function termTokens(value: string): string[] {
+export function termTokens(value: string): string[] {
   return normalizeResumeText(singularNames(value)).split(/[^a-z0-9+#.-]+/)
     .map((token) => token.replace(/^[.-]+|[.-]+$/g, ""))
     .filter(Boolean)
@@ -525,7 +524,7 @@ function skillTerms(line: string): string[][] {
  * words the job description uses: borrowing the posting's names is the invention risk, while
  * ordinary title case ("Customer Success") is not.
  */
-function namedTerms(publicText: string, jobDescription: string): string[] {
+export function namedTerms(publicText: string, jobDescription: string): string[] {
   const posting = ` ${normalizeResumeText(jobDescription).replace(/[^a-z0-9+#.]+/g, " ")} `;
   const terms = new Set<string>();
   for (const sentence of stripMarkdown(publicText).split(/(?<=[.!?:;—])\s+/)) {
@@ -581,25 +580,35 @@ export function pruneUnsupportedSkills(line: string, evidenceIds: string[], snap
   return { text: kept.length ? `${label}${kept.join(", ")}${period ? "." : ""}` : "", removed };
 }
 
+/** The skills of a line that nothing the person has shows. */
+export function missingSkills(publicText: string, evidenceIds: string[], snapshot: EvidenceSnapshot, keywords: PostingKeyword[] = []): string[] {
+  const supports = skillSupport(evidenceIds, snapshot, keywords);
+  return skillTerms(publicText).filter((forms) => !supports(forms)).map((forms) => forms.join(" / "));
+}
+
 /**
  * A skills line sums up the whole career, so each term may come from any eligible row or the base
  * resume, not only from the rows the line happens to cite (skillSupport owns what counts).
  */
 function validateSkillTerms(publicText: string, evidenceIds: string[], snapshot: EvidenceSnapshot, keywords: PostingKeyword[] = []): void {
-  const supports = skillSupport(evidenceIds, snapshot, keywords);
-  const missing = skillTerms(publicText).filter((forms) => !supports(forms)).map((forms) => forms.join(" / "));
+  const missing = missingSkills(publicText, evidenceIds, snapshot, keywords);
   if (missing.length) {
     throw new ClaimValidationError(`Skills not found in any eligible evidence row or the base resume: ${missing.join(", ")}.`, claimExplanation(publicText, "skills", evidenceIds, snapshot));
   }
 }
 
 /** A work bullet may not name a keyword Agy itself lists as only studied, only close, shown in other words, or not backed (#574). */
-export function validateWorkTools(publicText: string, snapshot: EvidenceSnapshot, keywords: PostingKeyword[] = []): void {
+export function wronglyListedKeyword(publicText: string, snapshot: EvidenceSnapshot, keywords: PostingKeyword[] = []): string | null {
   const base = baseText(snapshot);
   const wrong = keywords.find((keyword) => keyword.status !== "backed" && namesTerm(publicText, keyword.term) && !namesTerm(base, keyword.term));
-  if (!wrong) return;
+  if (!wrong) return null;
   const why = { studied: "only studied", adjacent: "only close to the evidence", reworded: "shown only in other words", not_backed: "not backed by the evidence" }[wrong.status as "studied" | "adjacent" | "reworded" | "not_backed"];
-  throw new ClaimValidationError(`Names terms Agy itself marked as ${why}: ${wrong.term}.`, claimExplanation(publicText, "candidate", [], snapshot));
+  return `Names terms Agy itself marked as ${why}: ${wrong.term}.`;
+}
+
+export function validateWorkTools(publicText: string, snapshot: EvidenceSnapshot, keywords: PostingKeyword[] = []): void {
+  const wrong = wronglyListedKeyword(publicText, snapshot, keywords);
+  if (wrong) throw new ClaimValidationError(wrong, claimExplanation(publicText, "candidate", [], snapshot));
 }
 
 /**
@@ -638,7 +647,7 @@ function validateSemanticSupport(publicText: string, evidenceIds: string[], snap
   }
 }
 
-function claimExplanation(publicText: string, claimType: string, evidenceIds: string[], snapshot: EvidenceSnapshot): NonNullable<ValidationIssueExplanation> {
+export function claimExplanation(publicText: string, claimType: string, evidenceIds: string[], snapshot: EvidenceSnapshot): NonNullable<ValidationIssueExplanation> {
   return {
     sentence: publicText || null,
     claimType,
@@ -690,20 +699,64 @@ function meaningfulTokens(value: string): Set<string> {
   return new Set(normalizeResumeText(value).split(/[^a-z0-9+#.]+/).filter((token) => token.length >= 4 && !stop.has(token)));
 }
 
-export function validateMappedMetrics(publicText: string, evidenceIds: string[], snapshot: EvidenceSnapshot): void {
-  // A plain year (19xx or 20xx, no unit) is a date, not a metric (#431): "Since January 2026" claims no number.
-  const metrics = [...publicText.matchAll(/\b\d+(?:\.\d+)?(?:%|x|k|m|b|\+)?\b/gi)]
+/** The numbers a line states. A plain year (19xx or 20xx, no unit) is a date, not a metric (#431): "Since January 2026" claims none. */
+const METRIC = /\b\d+(?:[.,]\d+)*(?:%|x|k|m|b|\+)?\b/gi;
+export function metricsIn(publicText: string): Array<{ value: string; shown: string }> {
+  return [...publicText.matchAll(METRIC)]
     .filter((match) => !(/^(?:19|20)\d{2}$/.test(match[0]) && !/^[%xkmb+]/i.test(publicText.slice(match.index! + match[0].length))))
-    .map((match) => match[0]);
-  if (metrics.length === 0) return;
-  const evidenceText = evidenceIds
-    .map((id) => snapshot.evidenceRows.find((row) => row.evidenceId === id)?.claim ?? "")
-    .join(" ");
-  for (const metric of metrics) {
-    if (!evidenceText.toLowerCase().includes(metric.toLowerCase())) {
-      throw new Error(`The public metric \`${metric}\` does not appear in its eligible evidence.`);
-    }
+    .map((match) => ({ value: match[0], shown: match[0] + (/^[%+]/.exec(publicText.slice(match.index! + match[0].length))?.[0] ?? "") }));
+}
+/** The number itself, not part of a longer one: "45%" doesn't show "5%". */
+export const hasMetric = (text: string, metric: string) => new RegExp(`(?<![\\d.])${metric.replaceAll(",", "").replace(/[.+]/g, "\\$&")}(?!\\d)`, "i").test(text.replace(/(?<=\d),(?=\d{3})/g, ""));
+
+/**
+ * The base resume's own line that shows a number of this one: it holds the number and tells about the same work (two
+ * words in common), so "45%" from another job proves nothing. The base resume is evidence too (ledger T8).
+ */
+export function baseLineShowing(publicText: string, metric: string, snapshot: Pick<EvidenceSnapshot, "canonicalResume">): string | null {
+  const words = meaningfulTokens(publicText);
+  return (snapshot.canonicalResume?.employers.flatMap((employer) => employer.originalBullets) ?? [])
+    .find((line) => hasMetric(line, metric) && [...meaningfulTokens(line)].filter((word) => words.has(word)).length >= 2) ?? null;
+}
+
+function missingMetrics(publicText: string, evidenceIds: string[], snapshot: EvidenceSnapshot): Array<{ value: string; shown: string }> {
+  const evidenceText = evidenceIds.map((id) => snapshot.evidenceRows.find((row) => row.evidenceId === id)?.claim ?? "").join(" ");
+  return metricsIn(publicText).filter(({ value }) => !hasMetric(evidenceText, value) && !baseLineShowing(publicText, value, snapshot));
+}
+
+/** Names every number the line's evidence lacks, not only the first (U229). */
+export function validateMappedMetrics(publicText: string, evidenceIds: string[], snapshot: EvidenceSnapshot): void {
+  const missing = missingMetrics(publicText, evidenceIds, snapshot);
+  if (missing.length) throw new Error(`${missing.length > 1 ? "The public metrics" : "The public metric"} ${missing.map(({ shown }) => `\`${shown}\``).join(", ")} ${missing.length > 1 ? "do" : "does"} not appear in its eligible evidence.`);
+}
+
+/** Terms and numbers together: a line that names an unknown tool and an unproven number says both. */
+function validateNumbersAndTerms(publicText: string, evidenceIds: string[], snapshot: EvidenceSnapshot, claimType: string, keywords: PostingKeyword[] = []): void {
+  const numbers = (() => { try { validateMappedMetrics(publicText, evidenceIds, snapshot); return null; } catch (error) { return error as Error; } })();
+  try { validateNamedTermSupport(publicText, evidenceIds, snapshot, claimType, keywords); }
+  catch (error) {
+    if (numbers && error instanceof ClaimValidationError && /^Names terms/.test(error.message)) throw new ClaimValidationError(`${error.message} ${numbers.message}`, error.explanation);
+    throw numbers ?? error;
   }
+  if (numbers) throw numbers;
+}
+
+/**
+ * Every number and named tool in a line that nothing the person has shows: no career file, not the base resume, not the
+ * words in `known` (the line before and what they asked for). For lines that cite no evidence: reworded by the person or
+ * by Agy on request (U229).
+ */
+export function unseenIn(publicText: string, known: string[], snapshot: EvidenceSnapshot, keywords: PostingKeyword[] = []): string[] {
+  const posting = `job:${snapshot.jobId}:original-jd`;
+  const rows = snapshot.evidenceRows.filter((row) => row.evidenceId !== posting);
+  const said = known.join(" \n ");
+  const seen = [...rows.map((row) => `${row.claim} ${row.scope}`), said, ...(snapshot.canonicalResume?.employers.flatMap((employer) => employer.originalBullets) ?? [])].join(" \n ");
+  const vocabulary = groundingVocabulary(rows.map((row) => row.evidenceId), snapshot, keywords);
+  const saidTokens = new Set(termTokens(said.replace(/[-/]/g, " ")));
+  const jobDescription = snapshot.evidenceRows.find((row) => row.evidenceId === posting)?.claim ?? "";
+  const numbers = metricsIn(publicText).filter(({ value }) => !hasMetric(seen, value)).map(({ shown }) => shown);
+  const terms = namedTerms(publicText, jobDescription).filter((term) => !/^\d/.test(term) && !termSupported(term, vocabulary) && !termTokens(term.replace(/[-/]/g, " ")).every((token) => saidTokens.has(token)));
+  return [...new Set([...numbers, ...terms])];
 }
 
 function validateOwnership(publicText: string, evidenceIds: string[], snapshot: EvidenceSnapshot): void {
@@ -734,7 +787,7 @@ function lexicalSimilarity(left: string, right: string): number {
 }
 
 /** One employer's bullets, read under Experience only: a school can also be an employer (#591). */
-function employerBullets(markdown: string, employer: string): string[] {
+export function employerBullets(markdown: string, employer: string): string[] {
   const lines = resumeSections(markdown).sections.find((section) => section.key === "experience")?.lines ?? [];
   const name = new RegExp(`(?<![A-Za-z0-9])${employer.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z0-9])`, "i");
   const start = lines.findIndex((line) => !/^\s*[-*+]\s+/.test(line) && name.test(stripMarkdown(line).replace(/[|]/g, " ").trim()));
@@ -811,7 +864,7 @@ function countSkillChanges(baseline: string, tailored: string): number {
   return changes;
 }
 
-function skillSectionLines(markdown: string): string[] {
+export function skillSectionLines(markdown: string): string[] {
   return (resumeSections(markdown).sections.find((section) => section.key === "skills")?.lines ?? [])
     .filter((line) => line.trim())
     .filter((line) => !/^\s*\*\*[^*]+:\*\*\s*$/.test(line))
@@ -819,7 +872,7 @@ function skillSectionLines(markdown: string): string[] {
     .map((line) => line.trim());
 }
 
-function normalizeResumeText(value: string): string {
+export function normalizeResumeText(value: string): string {
   return value.replaceAll("\\-", "-").replace(/[*_`#|]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
 }
 
@@ -832,11 +885,11 @@ function supportedRequirementCount(jobMatchMarkdown: string | null | undefined):
   return (jobMatchMarkdown.match(/\bsupported\b/gi)?.length ?? 0);
 }
 
-function splitSentences(value: string): string[] {
+export function splitSentences(value: string): string[] {
   return stripMarkdown(value).split(/(?<=[.!?])(?:["')\]]*)\s+/).filter((sentence) => /[\p{L}\p{N}]/u.test(sentence));
 }
 
-function stripMarkdown(value: string): string {
+export function stripMarkdown(value: string): string {
   return value
     .replace(/^\s*[-*+]\s+/gm, "")
     .replace(/[#>*_`|~]/g, "")

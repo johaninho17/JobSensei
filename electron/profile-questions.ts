@@ -16,7 +16,7 @@ import { STARTER_CATEGORY_LABEL, STARTER_QUESTIONS, pickStarterQuestions, starte
 import { localDay } from "../src/shared/dates";
 
 /**
- * Questions for you (shown on the Profile page) and their answers. Questions are computed from the user's own files;
+ * Questions for you (shown in About you) and their answers. Questions are computed from the user's own files;
  * a skill answer is filed into the matching career record by Agy in the background (electron/answer-filing.ts).
  * The file names predate the Profile move and are kept so existing workspaces keep their questions and answers.
  */

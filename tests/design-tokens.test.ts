@@ -21,7 +21,7 @@ describe("design tokens", () => {
     expect(css.filter((file) => /text-transform:\s*uppercase/.test(file.text)).map((file) => file.name)).toEqual([]);
   });
   it("overlays use the scrim token, not a hardcoded dark colour", () => {
-    const overlay = css.flatMap((file) => [...file.text.matchAll(/\.(?:search|settings)-overlay\s*\{[^}]*\}/g)].map((match) => match[0]));
+    const overlay = css.flatMap((file) => [...file.text.matchAll(/\.dialog-backdrop\s*\{[^}]*\}/g)].map((match) => match[0]));
     expect(overlay.length).toBeGreaterThan(0);
     for (const rule of overlay.filter((text) => /background/.test(text))) expect(rule).toContain("var(--scrim)");
   });

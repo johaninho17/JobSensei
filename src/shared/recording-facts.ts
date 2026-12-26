@@ -174,9 +174,10 @@ const companyWords = (company: string) => { const all = words(company); const sh
 /** A company of one everyday word: the word alone doesn't say the company. */
 export const isOrdinaryName = (company: string): boolean => { const all = companyWords(company); return all.length === 1 && COMMON_WORDS.has(all[0]!); };
 
-/** Whether a title writes a word as a name: with a capital, somewhere other than the start of a sentence. */
+/** Whether a title writes a word as a name: with a capital, somewhere other than the start of a sentence, and not
+ * after "a" or "an" ("Building a Bridge"). */
 function writtenAsName(title: string, word: string): boolean {
-  return [...title.matchAll(/[\p{L}\p{N}]+/gu)].some((match) => match[0].toLowerCase() === word && /^\p{Lu}/u.test(match[0]) && /[^.?!\s"'“(#*]\s*["'“(]?$|[^.?!]\s+["'“(]?$/.test(title.slice(0, match.index)));
+  return [...title.matchAll(/[\p{L}\p{N}]+/gu)].some((match) => match[0].toLowerCase() === word && /^\p{Lu}/u.test(match[0]) && /[^.?!\s"'“(#*]\s*["'“(]?$|[^.?!]\s+["'“(]?$/.test(title.slice(0, match.index)) && !/\ban?\s+["'“(]?$/i.test(title.slice(0, match.index)));
 }
 
 /** Something besides an everyday word that points at the job: a word of its title, a named round, or a day near one of its interviews. */
@@ -208,7 +209,10 @@ export function suggestJob(recording: Said, jobs: RecordingJob[]): string | null
     const company = companyWords(job.company ?? "");
     const key = company.join("");
     if (key.length < 2 || company.every((word) => ROLE_WORDS.has(word)) || key.length < best || !said.some((text) => names(text, key))) continue;
-    if (isOrdinaryName(job.company!) && !names(said[1]!, key) && !(writtenAsName(recording.title ?? "", key) && secondSign(recording, job, key))) continue;
+    // "Bridge Account Executive": the company's name with the job's title right after it can only mean the job.
+    const role = words(job.title ?? "").join("");
+    const followed = role !== "" && said.some((text) => names(text, key + role));
+    if (isOrdinaryName(job.company!) && !followed && !names(said[1]!, key) && !(writtenAsName(recording.title ?? "", key) && secondSign(recording, job, key))) continue;
     if (key.length > best) { best = key.length; found = []; }
     found.push(job);
   }

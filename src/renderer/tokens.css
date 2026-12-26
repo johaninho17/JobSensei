@@ -1,7 +1,8 @@
 /* Light is the default theme (App reads "sensei-theme-v2"); dark is neutral graphite with green accents.
    Design tokens: the single owner of color, type, spacing, radius, and elevation.
    Rationale and usage: UI_DESIGN_SYSTEM.md.
-   Brass means "do this next" (one per screen) and focus. Leaf means met/ready. Risk means blocked/error. */
+   Brass means "do this next" and nothing else, so it shows once per screen (NextStep.tsx; tests/redesign-rules.test.ts).
+   Focus, the open page and the chosen row are green. Leaf means met/ready. Risk means wrong, or for the person to check. */
 :root {
   /* Width (#520, U185): the one rule. Pages fill the window; reading text (a posting, resume, letter, prep notes) stops
      at about 75 characters; a form stops at --form-max. No page sets its own max-width (tests/design-tokens.test.ts). */
@@ -23,6 +24,8 @@
   --accent: #8fd3a8;
   --on-accent: #10261a;
   --brass-tint: color-mix(in srgb, var(--brass) 15%, transparent);
+  /* The chosen row, request or line. */
+  --pick: color-mix(in srgb, var(--accent) 9%, var(--raised));
   --leaf-tint: color-mix(in srgb, var(--leaf) 14%, transparent);
   --risk-tint: color-mix(in srgb, var(--risk) 14%, transparent);
   --scrim: rgba(4, 10, 7, .62);
@@ -85,10 +88,16 @@
   --rail-w: 340px;
   --nav-w: 220px;
 
+  /* The frame: the top bar's height and the page's side padding (narrow windows use --space-5). */
+  --bar-h: 56px;
+  --page-pad: var(--space-6);
+  /* Motion: only things that open, close or change place move, and only this long. */
+  --move: 160ms cubic-bezier(.2, .7, .3, 1);
+
   --radius-s: 6px;
   --radius-m: 10px;
   --radius-pill: 999px;
-  --focus: 0 0 0 2px var(--canvas), 0 0 0 4px var(--brass);
+  --focus: 0 0 0 2px var(--canvas), 0 0 0 4px var(--accent);
 }
 
 :root[data-theme="light"] {

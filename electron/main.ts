@@ -9,7 +9,7 @@ import { latestPanelTurn } from "./agy-transcript";
 import { agyActivity } from "./agy-activity";
 import { effectiveBehavior } from "../src/shared/agy-behavior";
 import { AGY_TASKS, PANEL_TASKS, agyPlanLabel, modelFlag, type AgyTask } from "../src/shared/agy-models";
-import { agyUsageView, listAgyModels, markSpent, pickModel } from "./agy-usage";
+import { agyUsageView, forgetSpent, listAgyModels, markSpent, pickModel } from "./agy-usage";
 import { handleLinks } from "./open-link";
 import { availableBrowsers, BROWSER_NAMES, browserOpener, readBrowserChoice, saveBrowserChoice } from "./browser-choice";
 import { pdfFreshness } from "./pdf-freshness";
@@ -23,7 +23,7 @@ import { currentEdition, prepareEditionFolder } from "./edition";
 import type { FeatureContext } from "./feature-context";
 import { activeCandidatePath, ensureRecruiterRoot, readRoster } from "./candidates";
 import { watch, type FSWatcher } from "node:fs";
-import { updateJobTracker } from "./tracker";
+import { restoreJobTracker, updateJobTracker } from "./tracker";
 import { archiveQuiet, noteJobChange, readAutoArchiveDays, saveAutoArchiveDays, undoArchive } from "./auto-archive";
 import { forgetApplication, listDeletedApplications, listJobs } from "./application-history";
 import { draftRunning, latestRun, stopRunningDraft } from "./run-status";
@@ -45,8 +45,8 @@ import { assertInsideWorkspace, indexContext, layoutVersion, summarizeWorkspace,
 import { toLogical } from "../src/shared/workspace-layout";
 import { applyMigration, healStrayPaths, planMigration, undoMigration } from "./layout-migration";
 import { applyWorkspaceTidy, canUndoWorkspaceTidy, planWorkspaceTidy, undoWorkspaceTidy } from "./tidy-files";
-import { framingLinesFor, keepFramingLine, revertFramingLine } from "./framing-choices";
 import { bankProvenLines } from "./proven-lines";
+import { registerJobLinesIpc } from "./job-lines-ipc";
 import { letterChangesFor, resumeChangesFor } from "./resume-changes";
 import { readFieldEdits, saveFieldEdit } from "./field-edits";
 import { readJobOverrides, saveJobOverrides } from "./job-overrides";
@@ -74,6 +74,8 @@ import { postingRecordFor, readPostingRecord } from "./posting-record";
 import { POSTING_FILE_EXTENSIONS, stagePostingFile } from "./posting-file";
 import { listLetterFiles } from "./base-cover-letter";
 import { readBulletBank, saveBulletBank } from "./bullet-bank";
+import { theirWords } from "../src/shared/whose";
+import { workSetupWord } from "../src/shared/posting-fields";
 
 // Tests and the new-user check run the app with a throwaway settings folder, so real settings are never touched.
 const edition = currentEdition();
@@ -290,7 +292,7 @@ ipcMain.handle("profile:preview", async () => {
   const baseline = basePath ? await loadCanonicalResumeBaseline(workspace, basePath).catch(() => null) : null;
   return {
     styleRules: compactStyleRules(voiceText, profile),
-    instructions: profileInstructionLines(profile, true, await recruiterInstructionsFor(workspace)),
+    instructions: profileInstructionLines(profile, features.coverLetters, await recruiterInstructionsFor(workspace)),
     baseResumeHasSummary: baseline ? Boolean(baseline.originalSummaryLines?.length) : null,
     interviewLogistics: Object.entries(profile ? knownLogistics(profile) : {})
       .map(([key, value]) => `${key}: ${value || "⚠ not set (prep will ask you to fill it in)"}`),
@@ -365,7 +367,7 @@ ipcMain.handle("first-setup:save-resume-section", async (_event, section: unknow
   if ((section !== "skills" && section !== "education") || (typeof text !== "string" && text !== null)) throw new Error("That section can't be saved.");
   const workspace = requireWorkspace();
   const resumePath = (await readCandidateProfile(workspace))?.sources.baseResumePath ?? (await settingsStore.get()).baseResumePath;
-  if (!resumePath) throw new Error("Choose your resume first.");
+  if (!resumePath) throw new Error(theirWords("Choose your resume first."));
   await saveResumeAddition(workspace, resumePath, section, text);
 });
 ipcMain.handle("agy:install", async () => {
@@ -402,7 +404,7 @@ ipcMain.handle("files:delete", async (_event, relativePath: string) => {
   });
 });
 ipcMain.handle("files:reveal", async (_event, relativePath: string) => revealWorkspacePath(requireWorkspace(), relativePath));
-// Career context files added from the app: a file dialog, or paths of files dropped on the Sources tab.
+// Career context files added from the app: a file dialog, or paths of files dropped on Your files.
 const contextKind = (kind: unknown): ContextKind => kind === "structured" ? "structured" : "broad";
 ipcMain.handle("context:add-files", async (_event, kind: unknown) => {
   if (!mainWindow) throw new Error("The Sensei window is not ready.");
@@ -505,7 +507,7 @@ ipcMain.handle("jobs:read-staged", async (_event, id: unknown) => {
     meta,
     reading: {
       title: record.title, company: record.company, location: record.location,
-      workSetup: record.workSetup?.text ?? null, pay: record.pay?.text ?? null,
+      workSetup: workSetupWord(record.workSetup?.mode), pay: record.pay?.text ?? null,
       requirements: record.requirements.length, duties: record.responsibilities.length, characters: markdown.length, sections: record.sections ?? [],
     },
   };
@@ -581,6 +583,14 @@ ipcMain.handle("runs:latest", async () => runWatcher.current());
 const agyHomes = createAgyHomeCache((workspace) => prepareAgyHome(app.getPath("userData"), workspace, [], { appRoot: terminalAppRoot(), runtimePath: process.execPath }, agyHomeName));
 /** Saves under way that quitting waits for: a box left by closing the window saves at that moment (#687). */
 const savesUnderWay = new Set<Promise<unknown>>();
+ipcMain.handle("jobs:restore-tracker", async (_event, jobId: unknown, before: unknown, changedAt: unknown) => {
+  const workspace = requireWorkspace();
+  const saving = restoreJobTracker(workspace, String(jobId), before, changedAt);
+  savesUnderWay.add(saving);
+  const tracker = await saving.finally(() => savesUnderWay.delete(saving));
+  if (tracker !== undefined) invalidateSearchIndex(workspace);
+  return tracker;
+});
 ipcMain.handle("jobs:update-tracker", async (_event, jobId: unknown, update: unknown) => {
   const workspace = requireWorkspace();
   const saving = updateJobTracker(workspace, String(jobId), update);
@@ -615,21 +625,9 @@ ipcMain.handle("jobs:rename-folder", async (_event, jobId: unknown) => {
 ipcMain.handle("jobs:field-edits", async (_event, jobId: unknown) => readFieldEdits(requireWorkspace(), String(jobId)));
 ipcMain.handle("jobs:save-field-edit", async (_event, jobId: unknown, key: unknown, text: unknown) => saveFieldEdit(requireWorkspace(), String(jobId), String(key), typeof text === "string" ? text : null));
 ipcMain.handle("jobs:validate-application", async (_event, jobId: string) => validateJobApplication(requireWorkspace(), jobId, false));
-// Keep or revert a line the framing setting flags (electron/framing-choices.ts, #97).
 ipcMain.handle("jobs:old-contact-details", async (_event, jobId: string) => oldContactFindings(requireWorkspace(), String(jobId)));
-ipcMain.handle("jobs:framing-lines", async (_event, jobId: string) => framingLinesFor(requireWorkspace(), String(jobId)));
 ipcMain.handle("jobs:resume-changes", async (_event, jobId: string) => resumeChangesFor(requireWorkspace(), String(jobId)));
 ipcMain.handle("jobs:letter-changes", async (_event, jobId: string) => letterChangesFor(requireWorkspace(), String(jobId)));
-ipcMain.handle("jobs:framing-choice", async (_event, input: { jobId?: unknown; text?: unknown; choice?: unknown }) => {
-  const workspace = requireWorkspace();
-  const jobId = String(input?.jobId ?? "");
-  const text = String(input?.text ?? "");
-  if (input?.choice === "keep") return keepFramingLine(workspace, jobId, text);
-  if (input?.choice !== "revert") throw new Error("Choose keep or revert.");
-  const lines = await revertFramingLine(workspace, jobId, text);
-  invalidateSearchIndex(workspace);
-  return lines;
-});
 
 ipcMain.handle("search:query", async (_event, input) => searchWorkspace(requireWorkspace(), input));
 
@@ -788,18 +786,22 @@ ipcMain.handle("agy:models", async () => {
 const QUOTA_BEFORE_RUN_MS = 60_000;
 // Before a queued draft, interview prep, or a chat message (#110): the panel moves to that task's model, restarting
 // Agy on it with the same conversation. Never while a draft runs or Agy is still writing.
-ipcMain.handle("terminal:use-task", async (_event, task: unknown) => {
+// For the job queue (`queued`), no quota anywhere means wait, not Agy's own default model (#735).
+ipcMain.handle("terminal:use-task", async (_event, task: unknown, queued?: { asked?: unknown; clearNotice?: unknown }) => {
   if (typeof task !== "string" || !(AGY_TASKS as readonly string[]).includes(task) || !PANEL_TASKS.has(task as AgyTask)) throw new Error("Unknown panel task.");
   const workspace = requireWorkspace();
   const agyPath = resolveAgyExecutable();
   if (!agyPath) return { switched: false, model: null, note: null };
   const agyHome = await agyHomes.get(workspace).catch(() => null) ?? null;
   // A draft can use up a pool, so the quota is read again when the last reading is over a minute old (#430).
-  const pick = await pickModel(task as AgyTask, { workspace, agyPath, agyHome, quotaMaxAgeMs: QUOTA_BEFORE_RUN_MS });
+  if (queued?.asked === true) forgetSpent(agyHome);
+  const pick = await pickModel(task as AgyTask, { workspace, agyPath, agyHome, quotaMaxAgeMs: queued?.asked === true ? 0 : QUOTA_BEFORE_RUN_MS });
+  if (queued && pick.quota) return { switched: false, model: terminal.currentModel(), note: pick.note, quota: pick.quota };
   const state = terminal.status();
   const busy = await draftRunning(workspace).catch(() => false) || (state.lastOutputAt !== null && Date.now() - state.lastOutputAt < 3000);
-  if (busy && state.running && terminal.currentModel() !== pick.model) return { switched: false, model: terminal.currentModel(), note: "Agy is busy; it keeps its current model for now." };
-  return { switched: await terminal.switchModel(modelFlag(pick.model), pick.source), model: pick.model, note: pick.note };
+  const clear = queued?.clearNotice === true && state.quotaAt !== null;
+  if (busy && state.running && (clear || terminal.currentModel() !== pick.model)) return { switched: false, model: terminal.currentModel(), note: "Agy is busy; it keeps its current model for now." };
+  return { switched: await terminal.switchModel(modelFlag(pick.model), pick.source, clear), model: pick.model, note: pick.note };
 });
 // Agy said its quota ran out (#430): rest the pool of the model it ran on, end the stopped draft's run, and move the
 // panel to the task's model now (the fallback when one has quota). Agy is idle after the notice, so no busy check.
@@ -815,7 +817,7 @@ ipcMain.handle("terminal:quota-hit", async (_event, task: unknown) => {
   const pick = await pickModel(task, { workspace, agyPath, agyHome, quotaMaxAgeMs: 0 });
   const onOther = pick.model !== null && pick.model !== spentModel;
   if (onOther) await terminal.switchModel(modelFlag(pick.model), pick.source);
-  return { switched: onOther, model: pick.model, note: pick.note };
+  return { switched: onOther, model: pick.model, note: pick.note, quota: pick.quota };
 });
 // Agy page → Actions (#110): quota per pool, runs per task, and the model each task would run on now.
 ipcMain.handle("agy:usage", async (_event, fresh: unknown) => {
@@ -869,6 +871,7 @@ const featureContext: FeatureContext = {
 };
 function featureWindows(): BrowserWindow[] { return interviewIpc?.interviewWindows() ?? []; }
 async function registerFeatureIpc(): Promise<void> {
+  registerJobLinesIpc(featureContext);
   if (features.interviews) { const module = await import("./interviews/interview-ipc.js"); module.registerInterviewIpc(featureContext); interviewIpc = module; }
   if (features.applicationQuestions) (await import("./question-ipc.js")).registerQuestionIpc(featureContext);
   // A base letter for a candidate who has none (#469): the regular app only, as the Recruiter Edition writes no letters.

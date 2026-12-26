@@ -25,9 +25,29 @@ const DATE_LINE = /^(?:[A-Z][a-z]+ \d{1,2}, \d{4}|\d{1,2}\/\d{1,2}\/\d{2,4}|\[da
  * is a block with at least one full sentence and more than a dozen words.
  */
 export function baseLetterParagraphs(text: string): string[] {
-  const blocks = text.replaceAll("\r\n", "\n").split(/\n\s*\n/)
+  return blocksOf(text).filter(isBodyBlock);
+}
+
+const GREETING = /^(dear\b|to whom|hello\b|hi\b)/i;
+/** A sign-off stands alone ("Best regards,", with or without the name under it), so a sentence such as "Regards to the team are due." isn't one. */
+const SIGN_OFF = /^(sincerely|best regards|regards|kind regards|warm regards|best|thank you|warmly|respectfully|yours( \w+)?)(,|$)(?!.*[.!?]$)/i;
+
+/**
+ * Every paragraph between the greeting and the sign-off, however short: a paragraph someone cut to a few words stays
+ * one they can change. A letter without both is read as `baseLetterParagraphs` does.
+ */
+export function letterBody(text: string): string[] {
+  const blocks = blocksOf(text);
+  const from = blocks.findIndex((block) => GREETING.test(block));
+  const to = blocks.map((block) => SIGN_OFF.test(block)).lastIndexOf(true);
+  return from >= 0 && to > from ? blocks.slice(from + 1, to) : blocks.filter(isBodyBlock);
+}
+
+function blocksOf(text: string): string[] {
+  return text.replaceAll("\r\n", "\n").split(/\n\s*\n/)
     .map((block) => block.split("\n").map((line) => line.replace(/^#+\s*/, "").replace(/[*_]{1,2}/g, "").trim()).filter(Boolean).join(" ").trim())
     .filter(Boolean);
-  return blocks.filter((block) => !HEADER_LINE.test(block) && !DATE_LINE.test(block)
-    && /[.!?]["”’)]?$/.test(block) && block.split(/\s+/).length > 12);
 }
+
+const isBodyBlock = (block: string) => !HEADER_LINE.test(block) && !DATE_LINE.test(block)
+  && /[.!?]["”’)]?$/.test(block) && block.split(/\s+/).length > 12;

@@ -1,5 +1,5 @@
-/** Overview (#490): how your search is going, from data the app already has. Not a Today page (U91): no tasks, only
- * what needs you when something does, your numbers, and Agy's quota. The app still opens on Jobs. */
+/** Numbers, in About you (#490): how your search is going, from data the app already has. Not a Today page (U91): only
+ * what needs you when something does, your numbers, and Agy's quota. */
 import { useEffect, useMemo, useState } from "react";
 import { TASK_DEFAULTS, poolLabel } from "../shared/agy-models";
 import { formatElapsed } from "../shared/duration";
@@ -10,9 +10,9 @@ import { TRACKER_LABELS, draftedLabel, effectiveAppliedAt, effectiveStatus } fro
 import type { AgyUsageView, JobFolderSummary, RememberedApplication } from "../shared/schemas";
 import { Section } from "./Section";
 import { formatJobDate } from "./app-shared";
-import { AppPage, Panel, PanelGrid, Stat } from "./Templates";
-import { LearningsView } from "./InterviewsHome";
-import type { JobsFilter, JobsTab } from "./JobsHome";
+import { Panel, PanelGrid, Stat } from "./Templates";
+import { LearningsView } from "./Learnings";
+import type { Only } from "./jobs-list";
 
 const pct = (value: number | null) => value === null ? "—" : `${Math.round(value * 100)}%`;
 
@@ -23,7 +23,7 @@ export function describeApplication(job: JobFolderSummary): string {
   return `${[job.company, job.title].filter(Boolean).join(", ") || job.name} (${[!(applied && status === "applied") && TRACKER_LABELS[status].toLowerCase(), applied && `applied ${formatJobDate(applied)}`].filter(Boolean).join(", ")})`;
 }
 
-export function OverviewView({ jobs, deleted, onForget, onArchiveQuiet, onOpenJobs, onOpenList, onOpenInterviews }: { jobs: JobFolderSummary[]; /** Applications whose job was deleted: counted here, and listed at the end (#648). */ deleted: RememberedApplication[]; onForget: (application: RememberedApplication) => void; /** Archives applications with no reply, now and from then on (#650); null once that is on. */ onArchiveQuiet: (() => void) | null; onOpenJobs: () => void; /** Opens Jobs on exactly the jobs a line counts. */ onOpenList: (tab: JobsTab, filter?: JobsFilter) => void; onOpenInterviews: () => void }) {
+export function OverviewView({ jobs, deleted, onForget, onArchiveQuiet, onOpenJobs, onOpenList, onOpenInterviews }: { jobs: JobFolderSummary[]; /** Applications whose job was deleted: counted here, and listed at the end (#648). */ deleted: RememberedApplication[]; onForget: (application: RememberedApplication) => void; /** Archives applications with no reply, now and from then on (#650); null once that is on. */ onArchiveQuiet: (() => void) | null; onOpenJobs: () => void; /** Opens Jobs on exactly the jobs a line counts. */ onOpenList: (status: string, only?: Only) => void; onOpenInterviews: () => void }) {
   const view = useMemo(() => computeOverview(jobs, deleted.map(asJob)), [jobs, deleted]);
   const learn = useMemo(() => computeLearnings([...jobs, ...deleted.map(asJob)]), [jobs, deleted]);
   const layout = overviewLayout(view, learn);
@@ -37,7 +37,7 @@ export function OverviewView({ jobs, deleted, onForget, onArchiveQuiet, onOpenJo
   const peak = Math.max(1, ...view.months.map((month) => month.applied));
   const tasks = (usage?.tasks ?? []).filter((task) => task.runs > 0).sort((a, b) => b.runs - a.runs);
 
-  return <AppPage className="ov-page" title="Overview">
+  return <div className="ov-page">
     {needs.length > 0 && <div className="ov-needs" role="status" aria-label="Needs you">
       {needs.map((item) => <span key={item.text} className="ov-need">{item.text} <button className="btn-link" aria-label={`${item.action} ${item.text}`} onClick={item.go}>{item.action}</button>{item.also && <> <button className="btn-link" aria-label={`${item.also.action} ${item.text}`} onClick={item.also.go}>{item.also.action}</button></>}</span>)}
     </div>}
@@ -84,5 +84,5 @@ export function OverviewView({ jobs, deleted, onForget, onArchiveQuiet, onOpenJo
         </table>}
       </div>
     </Panel>}
-  </AppPage>;
+  </div>;
 }

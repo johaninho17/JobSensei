@@ -1310,6 +1310,8 @@ export const applicationValidationReportSchema = z.object({
   /** Keywords it didn't count and skills it took off (#574); shown on Checks and in the evaluation. */
   keywordNotes: z.array(z.string()).default([]),
   issues: z.array(validationIssueSchema),
+  /** How well Agy cited its lines (#515): for Agy during the run and for diagnosis, never shown to the user. */
+  paperwork: z.array(validationIssueSchema).default([]),
 });
 export type ApplicationValidationReport = z.infer<typeof applicationValidationReportSchema>;
 
@@ -1392,11 +1394,22 @@ export const jobQueueItemSchema = z.object({
   jobId: z.string().nullable().default(null),
   /** Agy ran out of quota on this item once and it was sent again on the fallback model (#430). */
   quotaRetried: z.boolean().default(false),
+  /** The item already waited for Agy's quota once, so its next wait is never a short one (#735). */
+  quotaWaited: z.boolean().optional(),
   /** Why the item needs attention, when the app knows (e.g. Agy's quota ran out). */
   reason: z.string().max(200).nullable().default(null),
 }).refine((item) => item.kind === "paste" || item.url !== null, "A link item needs its link.");
 export type JobQueueItem = z.infer<typeof jobQueueItemSchema>;
-export const jobQueueSchema = z.object({ autoRun: z.boolean().default(true), items: z.array(jobQueueItemSchema).max(50).default([]) });
+/** No model has quota left (#735): nothing is sent before `until`. Saved with the queue, so a restart keeps it. */
+export const quotaWaitSchema = z.object({
+  since: z.string(),
+  until: z.string(),
+  /** `until` is when Agy says its quota is back; otherwise it is only when the app looks again. */
+  known: z.boolean(),
+  /** The user pressed Try now. */
+  asked: z.boolean().optional(),
+});
+export const jobQueueSchema = z.object({ autoRun: z.boolean().default(true), items: z.array(jobQueueItemSchema).max(50).default([]), quotaWait: quotaWaitSchema.nullable().optional().catch(null) });
 export type JobQueue = z.infer<typeof jobQueueSchema>;
 
 /** The latest pipeline run, shown above the terminal. Read from files the commands already write. */
@@ -1474,7 +1487,7 @@ export type AgyActivity = {
   detail: string | null;
   /** A draft's steps, from the times the run itself records; a finished step has its seconds when they are known (#562). */
   steps?: Array<{ label: string; state: "done" | "failed" | "now" | "next"; seconds: number | null }>;
-  open: { jobId?: string; tab?: "application" | "interview"; roundId?: string; page?: "search-home" | "setup-home" | "interviews-home" };
+  open: { jobId?: string; tab?: "application" | "interview"; roundId?: string; page?: "search-home" | "setup-home" };
 };
 
 export type RecordingInfo = { path: string; size: number; state: "new" | "changed" | "imported" | "duplicate" | "skipped"; duplicateOf: string | null; jobId: string | null; usedIn?: Array<{ area: "Story bank" | "Interview voice" | "Role memory" | "Interview stories"; count: number }>; usedInShared?: boolean; importedAt?: string | null; addedAt: string; words: number; kind: "interview" | "practice" | "notes"; /** The job its title seems to name, for the user to confirm (#730). */ suggestedJobId: string | null; /** Its job (or none) was chosen, so it can be changed. */ chosen: boolean } & import("./recording-facts").RecordingFacts;
@@ -1519,8 +1532,6 @@ export interface SenseiApi {
     exportCandidate(candidateId: string): Promise<{ path: string; files: number } | null>;
     /** Deletes a candidate for good; the typed name must match. Returns what was removed. */
     deleteCandidate(candidateId: string, typedName: string): Promise<{ name: string; removed: string[] }>;
-    /** A drafted job's resume lines, what changed from the base, and the evidence behind each change (recruiter plan R8). */
-    review(jobId: string): Promise<import("./review").ApplicationReview>;
     /** Jobs waiting for a candidate's approval, and the weekly report (recruiter plan R8 P5). */
     proposals(candidateId: string): Promise<import("./recruiter-insight").Proposal[]>;
     approveProposal(candidateId: string, proposalId: string): Promise<void>;
@@ -1592,7 +1603,7 @@ export interface SenseiApi {
     apply(): Promise<LayoutPlan>;
     undo(): Promise<{ restored: number; skipped: string[] }>;
   };
-  /** Questions for you on the Profile page (electron/profile-questions.ts). */
+  /** Questions for you in About you (electron/profile-questions.ts). */
   profileQuestions: {
     get(): Promise<QuestionsView>;
     answer(id: string, answer: string): Promise<{ queued: boolean }>;
@@ -1602,7 +1613,7 @@ export interface SenseiApi {
     askMore(): Promise<number>;
     onChanged(callback: () => void): () => void;
   };
-  /** Data analysis on the Profile page (#200, electron/data-analysis.ts). */
+  /** Data analysis in About you (#200, electron/data-analysis.ts). */
   analysis: {
     get(): Promise<import("./data-analysis").AnalysisView>;
     /** Starts the check in the background; the result arrives through onChanged. */
@@ -1744,14 +1755,27 @@ export interface SenseiApi {
     validateApplication(jobId: string): Promise<ApplicationValidationReport>;
     /** The resume or letter that still shows a contact detail the user changed, as the files are now (#705). */
     oldContactDetails(jobId: string): Promise<ValidationIssue[]>;
-    /** Lines the framing setting flags, as the files are now (#97). */
-    framingLines(jobId: string): Promise<FramingLine[]>;
+    /** The resume and letter line by line, with what they ask (U229; electron/job-lines.ts). */
+    lines(jobId: string): Promise<import("./job-lines").JobLines>;
+    /** Saves one decision about a line and returns the lines after it. `id` and `line` are the line as shown. */
+    lineChoice(jobId: string, input: { document: "resume" | "letter"; id: string | null; line: string; choice: import("./job-lines").LineChoice | /** Undoes "takeOut". */ "putIn" | /** Undoes "reword". */ "oldWords"; text?: string }): Promise<import("./job-lines").JobLines>;
+    /** Keeps a changed heading, job, date or school as the person's own (#718). */
+    keepPart(jobId: string, document: "resume" | "letter", part: string): Promise<import("./job-lines").JobLines>;
+    /** Remembers which changed lines the person has looked at, until the next draft. */
+    linesOpened(jobId: string, texts: string[]): Promise<void>;
+    /** Asks Agy to change one line in the background; its answer waits for a choice. */
+    askLine(jobId: string, document: "resume" | "letter", line: string, words: string): Promise<string>;
+    /** Stops waiting for that answer; returns the words that were asked. */
+    stopLine(jobId: string, id: string): Promise<string | null>;
+    /** Saves a pasted posting into a job that has none. */
+    addPosting(jobId: string, text: string, html?: string): Promise<void>;
+    onLinesChanged(callback: (jobId: string) => void): () => void;
     /** What changed (#351): the tailored resume against the base resume, bullet by bullet; null when there is nothing to compare. */
     resumeChanges(jobId: string): Promise<import("./resume-changes").ResumeChanges | null>;
     letterChanges(jobId: string): Promise<import("./resume-changes").ResumeChanges | null>;
-    /** Keep a flagged line, or revert it to the base resume's bullet in the same place; returns the lines after. */
-    framingChoice(jobId: string, text: string, choice: "keep" | "revert"): Promise<FramingLine[]>;
     updateTracker(jobId: string, update: JobTrackerUpdate): Promise<JobTracker>;
+    /** Undo: the record from before a change (null: none), only while the job still holds that change; undefined when it doesn't. */
+    restoreTracker(jobId: string, before: JobTracker | null, changedAt: string | null): Promise<JobTracker | null | undefined>;
     /** The user's corrections to the job's details (#114). */
     getOverrides(jobId: string): Promise<JobOverrides>;
     /** The posting as the app reads it (`.sensei/posting.json`, rebuilt when stale); null when the job has none (#501). */
@@ -1871,10 +1895,10 @@ export interface SenseiApi {
     /** Quota left per pool, runs per task over 7 days, and the model each task runs on now (#110). */
     usage(fresh?: boolean): Promise<AgyUsageView>;
     /** Moves the panel to a panel task's model before a run (restarting Agy with the same conversation when it differs). */
-    useTask(task: "panel" | "application" | "interviewPrep"): Promise<{ switched: boolean; model: string | null; note: string | null }>;
+    useTask(task: "panel" | "application" | "interviewPrep", /** For the job queue (#735): `quota` comes back when no model has any. `asked` reads the quota again and forgets what earlier runs reported, `clearNotice` restarts Agy when its quota notice is still on screen. */ queued?: { asked: boolean; clearNotice: boolean }): Promise<{ switched: boolean; model: string | null; note: string | null; quota?: { backAt: string | null } }>;
     /** Stops Agy, deletes the chosen memory items (or all), starts Agy again; returns the list after. */
     /** Agy said its quota ran out (#430): rest that pool, move the panel to the task's fallback; `switched` = it now runs on another model. */
-    quotaHit(task: "application" | "interviewPrep"): Promise<{ switched: boolean; model: string | null; note: string | null }>;
+    quotaHit(task: "application" | "interviewPrep"): Promise<{ switched: boolean; model: string | null; note: string | null; /** No model has quota: when Agy is back, null when it doesn't say (#735). */ quota?: { backAt: string | null } }>;
     deleteMemory(ids: string[] | "all"): Promise<Array<{ id: string; bytes: number; updatedAt: string }>>;
     /** Agy page → Conversations: this workspace's past conversations, newest first. */
     conversations(): Promise<AgyConversationSummary[]>;

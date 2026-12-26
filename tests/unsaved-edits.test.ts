@@ -42,21 +42,24 @@ describe("unsaved edits are never dropped in silence (#450)", () => {
 
   it("the job page asks before its view changes, not only before its tab does", () => {
     const page = read("src/renderer/JobWorkspace.tsx");
-    const calls = page.split("\n").filter((line) => /setAppView\((?!"evaluation")/.test(line));
-    expect(calls.length).toBeGreaterThan(0);
-    for (const line of calls) expect(line).toMatch(/whenSaved\(\(\) => \{.*setAppView\(/);
+    // Every way to another view goes through go(), which asks; only an outside request for the checks opens them itself.
+    expect(page).toMatch(/function go\(next[^\n]*\n    whenSaved\(\(\) => \{/);
+    expect(page.match(/setChosen\((?!"checks"|next|first)/g)).toBeNull();
+    // The one way out of editing the whole document asks where the text is held.
+    expect(page).toContain("onLeave={() => { setEditing(null);");
+    expect(read("src/renderer/Documents.tsx")).toContain("whenSaved(onLeave)");
   });
 
   it("Setup's Fill in forms hold their text, and opening another form asks first", () => {
     const setup = read("src/renderer/SetupAndContext.tsx");
     expect(setup).toContain('<div className="setup-editor" onChange={() => setEdited(true)}>');
     expect(setup).toContain("useUnsavedEdits(edited, onClose)");
-    expect(setup).toContain("whenSaved(() => setEditing(item.action))");
+    expect(setup).toContain("onOpenRow={(id) => whenSaved(() => setOpenId(id))}");
   });
 
   it("every way of moving in the app asks first, job tabs included", () => {
     const app = read("src/renderer/App.tsx");
-    for (const name of ["selectFile", "closeDocument", "navigateHistory", "openJob", "showPage", "openSources", "openJobView"]) {
+    for (const name of ["selectFile", "closeDocument", "navigateHistory", "openJob", "showPage", "openAbout", "openJobView"]) {
       const start = app.indexOf(`async function ${name}(`);
       expect(start, name).toBeGreaterThan(-1);
       expect(app.slice(start, app.indexOf("\n  }\n", start)), name).toContain("if (!(await leaveEdits())) return;");

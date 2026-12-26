@@ -4,7 +4,7 @@
 // candidate's jobs, files, or drafts. Nothing else calls these bridge functions (tests/switch-candidate.test.ts).
 import { agyChat } from "./agy-chat";
 import { askConfirm, confirmDiscard, confirmQueue } from "./confirm";
-import { dropTypedDrafts, hasTypedDraft } from "./ui-state";
+import { dropTypedDrafts, hasTypedDraft, typedDraftNames } from "./ui-state";
 import { dropEdits, hasUnsavedEdits, leaveBox, stopCloseWarnings } from "./unsaved";
 
 type Candidates = typeof window.sensei.candidates;
@@ -25,9 +25,11 @@ export async function changeCandidate(act: () => Promise<unknown>, options: { as
     const box = leaveBox();
     const stay = () => { box?.focus(); return false; };
     if (hasUnsavedEdits() || hasTypedDraft()) {
-      if (!ask || !(await (hasUnsavedEdits() ? confirmDiscard() : confirmDiscard("the text in Add jobs")))) return stay();
+      const typed = typedDraftNames();
+      // One kind of text is named; with an editor or two kinds it is "your unsaved changes".
+      if (!ask || !(await confirmDiscard(!hasUnsavedEdits() && typed.length === 1 ? typed[0] : undefined))) return stay();
     }
-    if (leaves && agyChat.answering) {
+    if (leaves && (agyChat.answering || agyChat.consoleSentAt !== null)) {
       if (!ask || !(await askConfirm({ title: "Stop Agy's answer?", body: "Agy is still working on what you sent in its panel. Leaving this candidate stops it.", confirmLabel: "Stop and leave", risk: "loses" }))) return stay();
     }
     // Nothing can be typed or clicked while the folder changes: it would belong to nobody.

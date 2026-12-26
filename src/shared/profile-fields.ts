@@ -1,5 +1,6 @@
 import type { CandidateProfile, ContactKind, InterviewLogistics } from "./schemas";
 import { EMPTY_INTERVIEW_LOGISTICS } from "./schemas";
+import { theirWords } from "./whose";
 
 /**
  * Profile fields edited in two places (Settings and the Setup page): one reading and one way of saving, so the two
@@ -33,9 +34,9 @@ export function storyUpdate(fields: StoryFields): { transitionSummary: string; n
  * base resume (it may show another, or none), or one that was cleared.
  */
 export function keptOnResumeNote(kinds: ContactKind[] | undefined, values: Partial<Record<ContactKind, string | null>>): string {
-  return (kinds ?? []).map((kind) => values[kind]?.trim()
+  return theirWords((kinds ?? []).map((kind) => values[kind]?.trim()
     ? `The ${kind} couldn't be matched on your base resume, so new resumes follow that file. Put the new ${kind} there.`
-    : `New resumes use the ${kind} in your resume file, if it has one.`).join(" ");
+    : `New resumes use the ${kind} in your resume file, if it has one.`).join(" "));
 }
 
 /** Names typed one per line or separated by commas: trimmed, blanks dropped, each name once. */

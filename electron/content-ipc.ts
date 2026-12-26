@@ -5,15 +5,14 @@ import type { RecordingKind } from "../src/shared/recordings";
 import { dialog, ipcMain } from "electron";
 import { watch, type FSWatcher } from "node:fs";
 import { assertInsideWorkspace, workspaceFile } from "./workspace";
-import { linkRecordings, markRecordingsSeen, scanRecordings, skipRecordings } from "./content-refresh";
+import { asRecordingJob, linkRecordings, markRecordingsSeen, scanRecordings, skipRecordings } from "./content-refresh";
 import type { FeatureContext } from "./feature-context";
 import { DEBRIEF_REVIEW_JSON_SCHEMA, reviewableDebrief, type DebriefReview } from "../src/shared/debrief-review";
 import { SHORT_RECORDING_WORDS, recordingLabel } from "../src/shared/recordings";
 import { listJobFolders } from "./job-folders";
 import { readDebriefReview, reviewIsCurrent, undoRecording } from "./debrief-review";
 import { readCandidateProfile } from "./candidate-profile";
-import { effectiveStatus } from "../src/shared/tracker";
-import { headlessAgy } from "./question-agent";
+import { headlessAgy } from "./headless-agy";
 import { draftRunning } from "./run-status";
 import { createRecordingReader } from "./review-queue";
 import { getBetter } from "./get-better-read";
@@ -69,7 +68,7 @@ export function registerContentIpc(ctx: FeatureContext): void {
   const scan = async (workspace: string) => {
     const jobs = await listJobFolders(workspace).catch(() => []);
     const self = (await readCandidateProfile(workspace).catch(() => null))?.identity.fullName ?? null;
-    const recordings = await scanRecordings(workspace, jobs.map((job) => ({ id: job.id, company: job.company, title: job.title, interviewing: effectiveStatus(job) === "interviewing", dates: (job.tracker?.interviews ?? []).flatMap((event) => event.date ?? []) })), self);
+    const recordings = await scanRecordings(workspace, jobs.map(asRecordingJob), self);
     return { jobs, recordings };
   };
   setTimeout(() => void sweep().catch((error) => console.error("Recording sweep failed:", error)), 15_000);
@@ -110,7 +109,7 @@ export function registerContentIpc(ctx: FeatureContext): void {
   ipcMain.handle("content:mark-seen", async () => markRecordingsSeen(ctx.requireWorkspace()));
   // What waits to be read or accepted, counted once for every page (#424).
   ipcMain.handle("content:waiting", async () => contentWaiting(ctx.requireWorkspace()));
-  // Recordings added from Interviews → Your content: a file dialog, or paths of dropped files (electron/recording-import.ts).
+  // Recordings added from About you → Recordings: a file dialog, or paths of dropped files (electron/recording-import.ts).
   const kindOf = (kind: unknown): RecordingKind => kind === "practice" ? "practice" : "interview";
   const afterImport = <T>(result: T): T => { void sweep().catch(() => undefined); return result; };
   const jobOf = (jobId: unknown): string | null => typeof jobId === "string" && /^[a-z0-9][a-z0-9-]*$/.test(jobId) ? jobId : null;

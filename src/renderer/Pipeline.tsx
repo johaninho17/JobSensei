@@ -6,9 +6,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { PipelineRow } from "../shared/candidate-match";
 import { pipelineToCsv } from "../shared/jobs-csv";
 import { TRACKER_STATUSES, type TrackerStatus } from "../shared/schemas";
-import { TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, statusLabel } from "../shared/tracker";
+import { TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, statusGroupLabel, statusGroupOf, statusLabel, type StatusGroup } from "../shared/tracker";
+import { dayWords } from "../shared/interview-progress";
+import { GroupedList, type ListGroup, type ListRow } from "./GroupedList";
 import { AppPage } from "./Templates";
+import { EmptyLine, Loading, Problem } from "./States";
 
+/** What waits for the recruiter first, what is closed last. */
+const ORDER: StatusGroup[] = ["drafted", "interviewing", "offer", "applied", "saved", "rejected", "withdrawn"];
+const PIPELINE_FIRST = 12;
+const beforeApplying = (row: PipelineRow) => ["saved", "drafted"].includes(statusGroupOf(row));
 const keyOf = (row: Pick<PipelineRow, "candidateId" | "id">) => `${row.candidateId}/${row.id}`;
 const postingKey = (row: PipelineRow) => `${jobCompany(row).toLowerCase()}|${(row.title ?? "").toLowerCase()}`;
 
@@ -66,40 +73,38 @@ export function PipelineView({ activeId, onOpenJob, onOpenCandidate, onToast }: 
     if (path) onToast(`Saved ${shown.length} job${shown.length === 1 ? "" : "s"} to ${path.split(/[\\/]/).pop()}`);
   }
 
-  let lastPosting = "";
-  return <AppPage className="pipeline-home" title="Pipeline" tip="Every candidate's jobs in one list. Each job stays in its candidate's own folder.">
+  const rowOf = (row: PipelineRow): ListRow => {
+    const key = keyOf(row);
+    const day = effectiveAppliedAt(row);
+    return {
+      id: key, title: row.title ?? "Role not recorded", place: jobCompany(row), onOpen: () => onOpenJob(row.candidateId, row.id),
+      state: [grouped || !day ? statusLabel(row) : null, day && dayWords(day).replace(/^\w{3} /, ""), row.submission ? `sent via ${row.submission.platform ?? "a recorded site"}` : null, beforeApplying(row) && row.rating !== null ? `Fit ${row.rating.toFixed(1)} of 5` : null].filter(Boolean).join(", "),
+      actions: <>
+        <button className="btn-link" title={`Open ${row.candidateName}`} onClick={() => onOpenCandidate(row.candidateId)}>{row.candidateName}{row.candidateId === activeId ? " (open)" : ""}</button>
+        <input type="checkbox" className="job-select" aria-label={`Select ${row.candidateName}: ${jobCompany(row)}`} checked={selected.has(key)} onChange={() => undefined} onClick={(event) => toggle(row, event.shiftKey)} />
+      </>,
+    };
+  };
+  const groups: ListGroup[] = grouped
+    ? [...new Map(shown.map((row) => [postingKey(row), row])).entries()].map(([key, first]) => ({ id: key, title: jobLabel(first), rows: shown.filter((row) => postingKey(row) === key).map(rowOf) }))
+    : ORDER.map((group) => ({ id: group, title: statusGroupLabel(group), first: PIPELINE_FIRST, rows: shown.filter((row) => statusGroupOf(row) === group).map(rowOf) }));
+
+  return <AppPage className="pipeline-home" title="Pipeline">
     <div className="pipeline-toolbar">
       <label><span>Candidate</span><select value={candidate} onChange={(event) => setCandidate(event.target.value)}><option value="all">All candidates</option>{candidates.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
       <label><span>Status</span><select value={status} onChange={(event) => setStatus(event.target.value as typeof status)}><option value="all">Any status</option>{TRACKER_STATUSES.map((value) => <option key={value} value={value}>{TRACKER_LABELS[value]}</option>)}</select></label>
       <label className="setup-check"><input type="checkbox" checked={grouped} onChange={(event) => setGrouped(event.target.checked)} /> Group by posting</label>
-      <span className="muted">{shown.length} job{shown.length === 1 ? "" : "s"}</span>
+      {shown.length > 0 && <button className="btn-link" onClick={() => setSelected(shown.every((row) => selected.has(keyOf(row))) ? new Set() : new Set(shown.map(keyOf)))}>{shown.every((row) => selected.has(keyOf(row))) ? "Select none" : `Select all ${shown.length}`}</button>}
       <button className="btn-quiet" disabled={!shown.length} onClick={() => void exportCsv()}>Export CSV</button>
     </div>
     {selected.size > 0 && <div className="select-bar" role="toolbar" aria-label="Change selected jobs">
       <strong>{selected.size} selected</strong>
-      {TRACKER_STATUSES.map((value) => <button key={value} className={value === "applied" ? "btn-primary" : "btn-quiet"} onClick={() => void setChosenStatus(value)}>Mark {TRACKER_LABELS[value].toLowerCase()}</button>)}
+      {TRACKER_STATUSES.map((value) => <button key={value} className="btn-quiet" onClick={() => void setChosenStatus(value)}>Mark {TRACKER_LABELS[value].toLowerCase()}</button>)}
       <button className="btn-link" onClick={() => setSelected(new Set())}>Clear</button>
     </div>}
-    {error && <p className="inline-error" role="alert">{error}</p>}
-    {!rows && !error && <p className="muted">Reading every candidate's jobs…</p>}
-    {rows && !shown.length && <p className="muted">No jobs match. Add a job and choose who it is for.</p>}
-    {shown.length > 0 && <table className="pipeline-table">
-      <thead><tr><th scope="col"><input type="checkbox" aria-label="Select all jobs shown" checked={shown.every((row) => selected.has(keyOf(row)))} onChange={(event) => setSelected(event.target.checked ? new Set(shown.map(keyOf)) : new Set())} /></th><th scope="col">Candidate</th><th scope="col">Company</th><th scope="col">Title</th><th scope="col">Fit</th><th scope="col">Status</th><th scope="col">Applied</th><th scope="col">Sent via</th></tr></thead>
-      <tbody>{shown.flatMap((row) => {
-        const header = grouped && postingKey(row) !== lastPosting ? <tr key={`g-${postingKey(row)}`} className="pipeline-group"><th colSpan={8} scope="rowgroup">{jobLabel(row)}</th></tr> : null;
-        lastPosting = postingKey(row);
-        const key = keyOf(row);
-        return [header, <tr key={key} className={selected.has(key) ? "is-selected" : undefined}>
-          <td><input type="checkbox" aria-label={`Select ${row.candidateName}: ${jobCompany(row)}`} checked={selected.has(key)} onChange={() => undefined} onClick={(event) => toggle(row, event.shiftKey)} /></td>
-          <td><button className="btn-link" title={`Open ${row.candidateName}`} onClick={() => onOpenCandidate(row.candidateId)}>{row.candidateName}</button>{row.candidateId === activeId && <small className="muted"> · open</small>}</td>
-          <td><button className="btn-link" onClick={() => onOpenJob(row.candidateId, row.id)}>{jobCompany(row)}</button></td>
-          <td>{row.title ?? ""}</td>
-          <td>{row.rating === null ? "—" : row.rating.toFixed(1)}</td>
-          <td>{statusLabel(row)}</td>
-          <td>{effectiveAppliedAt(row) ?? ""}</td>
-          <td>{row.submission ? <span title={`Resume version ${row.submission.resumeVersion}`}>{row.submission.platform ?? "Recorded"}</span> : ""}</td>
-        </tr>].filter(Boolean);
-      })}</tbody>
-    </table>}
+    {error && <Problem>{error}</Problem>}
+    {!rows && !error && <Loading>Reading every candidate's jobs…</Loading>}
+    {rows && !shown.length && <EmptyLine>No jobs match.</EmptyLine>}
+    {shown.length > 0 && <GroupedList label="Pipeline" storeKey={grouped ? "pipeline-postings" : "pipeline"} groups={groups} />}
   </AppPage>;
 }

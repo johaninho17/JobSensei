@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import type { CandidateEntry, CandidatesState } from "../shared/candidates";
 import { ApprovalDialog, ReportDialog } from "./Candidates";
 import { AppPage } from "./Templates";
+import { Loading, Problem } from "./States";
 
 const message = (caught: unknown) => (caught instanceof Error ? caught.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") : "Something went wrong.");
 
@@ -17,8 +18,8 @@ export function ReportsView({ initial }: { initial?: CandidatesState | null }) {
   useEffect(load, []);
   const listed = (state?.candidates ?? []).filter((candidate) => candidate.status !== "archived");
   return <AppPage className="reports-page" title="Reports" tip="What you've sent for each candidate, the replies, and jobs waiting for their approval. Reports are copied or saved by you; nothing is sent from the app.">
-    {error && <p className="inline-error" role="alert">{error}</p>}
-    {!state && !error && <p className="muted">Reading candidates…</p>}
+    {error && <Problem>{error}</Problem>}
+    {!state && !error && <Loading>Reading candidates…</Loading>}
     {state && <table className="pipeline-table reports-table">
       <thead><tr><th scope="col">Candidate</th><th scope="col">This week</th><th scope="col">Applied</th><th scope="col">Replies</th><th scope="col">Interviews</th><th scope="col">To approve</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
       <tbody>

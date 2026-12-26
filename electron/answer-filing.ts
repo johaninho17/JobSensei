@@ -7,7 +7,7 @@ import { CAREER_LOCK, withWriteLock } from "./write-lock";
 import { copyFile, mkdir, readFile, readdir, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { z } from "zod";
-import type { AgyRunner } from "./question-agent";
+import type { AgyRunner } from "./headless-agy";
 import { whenNoDraftRuns } from "./run-status";
 import { readJson, writeJsonAtomic, writeTextAtomic } from "./persistence";
 import { assertInsideWorkspace, workspaceFile } from "./workspace";
@@ -183,7 +183,7 @@ export async function fileAnswers(workspace: string, runner: AgyRunner, now = ne
     // Only an existing career record file; anything else waits for the next run.
     if (!known.has(filing.file)) continue;
     const action = filing.action === "update" || filing.action === "remove" ? filing.action : "add";
-    const evidenceId = await writeRecordRow(workspace, filing.file, action, { ...filing, locator: answer.source ?? `Profile question, answered ${localDay(new Date(answer.answeredAt))}` }, now);
+    const evidenceId = await writeRecordRow(workspace, filing.file, action, { ...filing, locator: answer.source ?? `Question for you, answered ${localDay(new Date(answer.answeredAt))}` }, now);
     // An update or remove of a row that isn't there writes nothing; the answer waits for the next run.
     if (!evidenceId) continue;
     updates.set(answer.id, { status: "filed", filedTo: filing.file, action, evidenceId, filedAt: now.toISOString() });

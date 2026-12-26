@@ -38,8 +38,8 @@ describe("switching the panel's model", () => {
   it("never restarts Agy under a running draft, and the queue moves the panel before the next job", () => {
     const main = readFileSync("electron/main.ts", "utf8");
     expect(main).toMatch(/ipcMain\.handle\("terminal:use-task"[\s\S]*draftRunning\(workspace\)[\s\S]*terminal\.switchModel\(/);
-    const app = readFileSync("src/renderer/App.tsx", "utf8");
-    expect(app).toMatch(/useTask\?\.\("application"\)[\s\S]{0,120}if \(cancelled \|\| use\?\.switched\) return;\s*\}\s*const \{ queue, send \} = advanceQueue/);
+    const runner = readFileSync("src/renderer/queue-runner.ts", "utf8");
+    expect(runner).toMatch(/useTask\?\.\("application"[\s\S]*if \(use\?\.switched\) \{[^}]*return; \}[\s\S]*const \{ queue, send \} = advanceQueue/);
     const panel = readFileSync("src/renderer/TerminalPanel.tsx", "utf8");
     expect(panel).toMatch(/useTask\?\.\(task\)[\s\S]{0,80}if \(use\?\.switched\) await waitForAgyReady\(\);/);
   });

@@ -1,11 +1,14 @@
 // Rename a job's folder and files to match its details (#115). Editing details (#114) changes what the app shows at
 // once without moving anything; this is the explicit "Rename folder to match" action. Everything that stores the job's
 // ID is rewritten first, the folder is moved last, and a job that is queued or running is never touched.
-import { appendFile, mkdir, readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { join } from "node:path";
 import { RECORDINGS_LEDGER } from "../src/shared/recordings";
+import { featuresFor } from "../src/shared/edition";
 import { suggestJobId } from "./jd-fetch";
+import { currentEdition } from "./edition";
+import { listJobFolders } from "./job-folders";
 import { readJobQueue } from "./job-queue";
 import { withIdentityOverrides } from "./job-overrides";
 import { latestRun } from "./run-status";
@@ -80,6 +83,23 @@ async function textFiles(root: string): Promise<string[]> {
 }
 
 /**
+ * The recordings linked to a job only through their file name (#740): nothing is stored for them, so the rename would
+ * lose them. A job that is only suggested is not stored: linking stays the user's click (U230). `saved`: the job as its posting named it, which an older title may still use.
+ */
+async function recordingsByName(workspace: string, jobId: string, saved: { company?: string | null; title?: string | null }, { asRecordingJob, scanRecordings }: typeof import("./content-refresh")): Promise<string[]> {
+  const jobs = (await listJobFolders(workspace)).map(asRecordingJob);
+  const before = jobs.map((job) => job.id === jobId ? { ...job, company: saved.company ?? job.company, title: saved.title ?? job.title } : job);
+  const self = (await readCandidateProfile(workspace).catch(() => null))?.identity.fullName ?? null;
+  const found = [...await scanRecordings(workspace, jobs, self), ...await scanRecordings(workspace, before, self)];
+  return [...new Set(found.filter((entry) => !entry.chosen && entry.jobId === jobId).map((entry) => entry.path))];
+}
+
+/** A system error ("EPERM: operation not permitted, rename …") says nothing about what to do. */
+const inPlainWords = (error: unknown) => (error as NodeJS.ErrnoException)?.code
+  ? new Error("The folder couldn't be renamed. Close any of this job's files that are open in another app, then try again.", { cause: error })
+  : error;
+
+/**
  * Renames `jobs/<old>` to the ID its details point to: renames the tailored resume and its PDF to the new company,
  * rewrites every stored reference (inside the job and in the workspace's shared stores), moves the folder, and logs a
  * `job_renamed` event. When a step fails, the steps done are taken back. Returns null when the folder already matches.
@@ -95,13 +115,24 @@ export async function renameJobFolder(workspace: string, oldId: string): Promise
   if (newId === oldId) return null;
 
   // A file named after a company (the tailored resume, and any PDF named the same way) follows the job's company.
-  const saved = JSON.parse(await readFile(join(oldPath, ".sensei", "job.json"), "utf8").catch(() => "{}")) as { company?: string | null };
+  const saved = JSON.parse(await readFile(join(oldPath, ".sensei", "job.json"), "utf8").catch(() => "{}")) as { company?: string | null; title?: string | null };
   const shown = await withIdentityOverrides(oldPath, saved);
   const prefix = (await readCandidateProfile(workspace).catch(() => null))?.identity.artifactPrefix ?? null;
   const renamedFiles: Array<{ from: string; to: string }> = [];
   const newToken = companyToken(shown.company);
   const undo: Undo = [];
   try {
+    // Stored first, under the old ID: the rewrite below then carries these links over like every other.
+    // An edition without recordings has none to keep, and its build leaves that module out.
+    const content = featuresFor(currentEdition()).contentRefresh ? await import("./content-refresh.js") : null;
+    const byName = content ? await recordingsByName(workspace, oldId, saved, content) : [];
+    if (content && byName.length) {
+      const ledger = workspaceFile(workspace, RECORDINGS_LEDGER);
+      const raw = await readFile(ledger).catch(() => null);
+      undo.push(() => raw ? writeFile(ledger, raw) : rm(ledger, { force: true }));
+      await content.linkRecordings(workspace, byName, oldId);
+    }
+
     if (prefix) {
       const named = new RegExp(`^${escape(prefix)}_(.+)_(Resume\\.(?:md|pdf))$`);
       for (const folder of ["", "pdfs"]) {
@@ -136,6 +167,7 @@ export async function renameJobFolder(workspace: string, oldId: string): Promise
   } catch (error) {
     // Newest first: the folder goes back before the files inside it do.
     for (const step of undo.reverse()) await step().catch((failed) => console.error("Couldn't take back a rename step:", failed));
-    throw error;
+    console.error("Rename failed:", error);
+    throw inPlainWords(error);
   }
 }

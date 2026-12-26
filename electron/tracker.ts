@@ -1,5 +1,5 @@
 import { jobLock, withWriteLock } from "./write-lock";
-import { stat } from "node:fs/promises";
+import { rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { jobTrackerSchema, jobTrackerUpdateSchema, type JobTracker } from "../src/shared/schemas";
 import { readJson, writeJsonAtomic } from "./persistence";
@@ -17,12 +17,32 @@ export async function readJobTracker(jobPath: string): Promise<JobTracker | null
   return parsed.success ? parsed.data : null;
 }
 
+async function jobFolderOf(workspacePath: string, jobId: string): Promise<string> {
+  if (!JOB_ID.test(jobId)) throw new Error("Job identifier is invalid.");
+  const jobPath = assertInsideWorkspace(workspacePath, join(workspacePath, "jobs", jobId));
+  if (!(await stat(jobPath).catch(() => null))?.isDirectory()) throw new Error(`No job folder found for "${jobId}".`);
+  return jobPath;
+}
+
+/**
+ * Undo (#718): the record the job had before a change, exactly; `before` null means it had none. Only while the job
+ * still holds that change (`changedAt` is its updatedAt); otherwise nothing is written and the answer is undefined.
+ */
+export async function restoreJobTracker(workspacePath: string, jobId: string, before: unknown, changedAt: unknown): Promise<JobTracker | null | undefined> {
+  return withWriteLock(jobLock(jobId), async () => {
+    const jobPath = await jobFolderOf(workspacePath, jobId);
+    if (!changedAt || (await readJobTracker(jobPath))?.updatedAt !== changedAt) return undefined;
+    const tracker = before === null ? null : jobTrackerSchema.parse(before);
+    if (tracker) await writeJsonAtomic(trackerPath(jobPath), tracker);
+    else await rm(trackerPath(jobPath), { force: true });
+    return tracker;
+  });
+}
+
 /** Applies a user change. A status change is added to history; moving to "applied" fills an empty applied date with today. */
 export async function updateJobTracker(workspacePath: string, jobId: string, input: unknown, now = new Date()): Promise<JobTracker> {
   return withWriteLock(jobLock(jobId), async () => {
-    if (!JOB_ID.test(jobId)) throw new Error("Job identifier is invalid.");
-    const jobPath = assertInsideWorkspace(workspacePath, join(workspacePath, "jobs", jobId));
-    if (!(await stat(jobPath).catch(() => null))?.isDirectory()) throw new Error(`No job folder found for "${jobId}".`);
+    const jobPath = await jobFolderOf(workspacePath, jobId);
     const { undo, ...update } = jobTrackerUpdateSchema.parse(input);
     const current = (await readJobTracker(jobPath)) ?? jobTrackerSchema.parse({});
     const statusChanged = update.status !== undefined && update.status !== current.status;

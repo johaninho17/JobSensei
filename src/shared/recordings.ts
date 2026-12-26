@@ -47,7 +47,7 @@ export const wordCount = (text: string): number => (text.match(/[\p{L}\p{N}][\p{
 /** Where an old Learn update put a recording's content (#17), kept in the recordings ledger for history. */
 export type UsedIn = { area: "Story bank" | "Interview voice" | "Role memory" | "Interview stories"; count: number };
 
-/** Kinds of recording a user adds in Interviews → Your content. Practice interviews go to their own folder, which the
+/** Kinds of recording a user adds in About you → Recordings. Practice interviews go to their own folder, which the
  * review treats as practice (.agents/workflows/jobsensei-debrief-review.md). */
 export type RecordingKind = "interview" | "practice";
 

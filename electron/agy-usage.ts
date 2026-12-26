@@ -5,7 +5,7 @@
 import { execFile } from "node:child_process";
 import { appendFile, mkdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { AGY_TASKS, MODEL_ID, chooseModel, parseAgyUsage, poolOf, spentPools, type AgyTask, type ModelPick, type QuotaLimit, type QuotaPool } from "../src/shared/agy-models";
+import { AGY_TASKS, MODEL_ID, chooseModel, parseAgyUsage, poolOf, quotaBackAt, spentPools, type AgyTask, type ModelPick, type QuotaLimit, type QuotaPool } from "../src/shared/agy-models";
 import { effectiveBehavior } from "../src/shared/agy-behavior";
 import { readCandidateProfile } from "./candidate-profile";
 
@@ -35,7 +35,12 @@ export function listAgyModels(agyPath: string, home: string | null = null, run: 
   return list;
 }
 
-const quotas = new Map<string, { at: number; limits: QuotaLimit[] }>();
+const quotas = new Map<string, { at: number; limits: QuotaLimit[]; /** Read again next time; kept in case that fails. */ old?: boolean }>();
+/** A saved reading without the windows that reset since it was read. */
+const stillTrue = (reading: { at: number; limits: QuotaLimit[] }, now: number) => reading.limits.filter((limit) => {
+  const reset = limit.resetsAt ? Date.parse(limit.resetsAt) : 0;
+  return !(reset > reading.at && reset <= now);
+});
 const reported = new Map<string, Partial<Record<QuotaPool, string>>>();
 
 /** The quota left in each pool, cached for a few minutes; `fresh` reads it again (the Agy page's Refresh). */
@@ -43,22 +48,25 @@ export async function readQuota(agyPath: string, home: string | null, options: {
   const key = home ?? "";
   const now = options.now ?? Date.now();
   const cached = quotas.get(key);
-  if (cached && !options.fresh && now - cached.at < (options.maxAgeMs ?? QUOTA_TTL_MS)) return cached.limits;
+  if (cached && !cached.old && !options.fresh && now >= cached.at && now - cached.at < (options.maxAgeMs ?? QUOTA_TTL_MS)) return stillTrue(cached, now);
   const limits = parseAgyUsage(await (options.run ?? runAgy)(agyPath, ["usage"], home));
   if (limits.length) quotas.set(key, { at: now, limits });
-  return limits.length ? limits : cached?.limits ?? [];
+  return limits.length ? limits : cached ? stillTrue(cached, now) : [];
 }
 
-/** A run said its pool is spent: rest it until the pool's next reset (or an hour) and read the quota again next time. */
+/** A run said its pool is spent: rest it until its spent limits have all reset (or an hour) and read the quota again next time. */
 export function markSpent(home: string | null, model: string, now = Date.now()): void {
   const pool = poolOf(model);
   if (!pool) return;
   const key = home ?? "";
-  const resets = (quotas.get(key)?.limits ?? []).filter((limit) => limit.pool === pool && limit.resetsAt).map((limit) => Date.parse(limit.resetsAt!)).filter((time) => time > now);
-  const until = new Date(resets.length ? Math.min(...resets) : now + SPENT_REST_MS).toISOString();
+  const reading = quotas.get(key);
+  const until = quotaBackAt(reading?.limits ?? [], [pool], now) ?? new Date(now + SPENT_REST_MS).toISOString();
   reported.set(key, { ...reported.get(key), [pool]: until });
-  quotas.delete(key);
+  if (reading) quotas.set(key, { ...reading, old: true });
 }
+
+/** The user asked to try now (#735): only a fresh reading decides, not what an earlier run reported. */
+export function forgetSpent(home: string | null): void { reported.delete(home ?? ""); }
 
 /** Pools a run reported spent and not reset yet. */
 export function reportedSpent(home: string | null): Partial<Record<QuotaPool, string>> { return reported.get(home ?? "") ?? {}; }
@@ -67,18 +75,19 @@ export function reportedSpent(home: string | null): Partial<Record<QuotaPool, st
 export function resetUsageState(): void { modelLists.clear(); quotas.clear(); reported.clear(); }
 
 /** The model a task runs on now: the user's pick or the default, moved to the fallback when it can't run. */
-export async function pickModel(task: AgyTask, context: { workspace: string; agyPath: string; agyHome: string | null; run?: Runner; now?: number; quotaMaxAgeMs?: number }): Promise<ModelPick> {
+export async function pickModel(task: AgyTask, context: { workspace: string; agyPath: string; agyHome: string | null; run?: Runner; now?: number; quotaMaxAgeMs?: number }): Promise<ModelPick & { /** Set when nothing has quota: when Agy is back, null when it doesn't say. */ quota?: { backAt: string | null } }> {
   const behavior = effectiveBehavior((await readCandidateProfile(context.workspace).catch(() => null))?.preferences.agy);
   const models = await listAgyModels(context.agyPath, context.agyHome, context.run).catch(() => []);
   const limits = await readQuota(context.agyPath, context.agyHome, { run: context.run, now: context.now, maxAgeMs: context.quotaMaxAgeMs }).catch(() => []);
-  return chooseModel(task, behavior.taskModels, {
+  const pick = chooseModel(task, behavior.taskModels, {
     available: models.length ? new Set(models.map((model) => model.id)) : null,
     spent: spentPools(limits, reportedSpent(context.agyHome), context.now),
   });
+  return pick.noQuota ? { ...pick, quota: { backAt: quotaBackAt(limits, pick.noQuota.pools, context.now) } } : pick;
 }
 
 export type UsageRow = {
-  at: string; task: AgyTask; model: string | null; source: ModelPick["source"]; status: "ok" | "failed" | "quota";
+  at: string; task: AgyTask; model: string | null; source: ModelPick["source"]; status: "ok" | "failed" | "quota" | "stopped";
   seconds: number | null; inputTokens: number | null; outputTokens: number | null; thinkingTokens: number | null; totalTokens: number | null;
 };
 
@@ -102,7 +111,7 @@ export async function usageSummary(workspace: string, days = 7, now = Date.now()
     const entry = byTask.get(row.task);
     if (!entry || Number.isNaN(Date.parse(row.at)) || Date.parse(row.at) < since) continue;
     entry.runs += 1;
-    if (row.status !== "ok") entry.failed += 1;
+    if (row.status !== "ok" && row.status !== "stopped") entry.failed += 1;
     if (row.source === "fallback" || row.source === "agy-default") entry.fallbacks += 1;
     entry.totalTokens += row.totalTokens ?? 0;
     if (row.seconds !== null && row.seconds !== undefined) times.set(row.task, [...times.get(row.task) ?? [], row.seconds]);

@@ -14,7 +14,7 @@ import { spokenPhrases } from "../src/shared/get-better";
 import { readGetBetter } from "./get-better-read";
 import { readBaseCoverLetter } from "./base-cover-letter";
 import { readCandidateProfile, updateCandidateProfilePreferences } from "./candidate-profile";
-import type { AgyRunner } from "./question-agent";
+import type { AgyRunner } from "./headless-agy";
 import { assertInsideWorkspace } from "./workspace";
 
 export const BASE_LETTER_PATH = `${COVER_LETTERS_DIR}/base_cover_letter.md`;

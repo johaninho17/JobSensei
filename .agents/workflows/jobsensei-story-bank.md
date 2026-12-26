@@ -2,7 +2,7 @@
 
 ## Description
 
-Edit the candidate's personal story bank at `profile/story_bank.md` (workspace-relative; your terminal starts in the workspace): the true work stories that every interview round and written answer picks from. New stories come from interviews through the in-app review (Interviews → What you've learned), which is their one owner and adds them with the next ID. Use this workflow when the user asks to edit or merge existing stories, or to start a bank when they have none.
+Edit the candidate's personal story bank at `profile/story_bank.md` (workspace-relative; your terminal starts in the workspace): the true work stories that every interview round and written answer picks from. New stories come from interviews through the in-app review (About you → Recordings), which is their one owner and adds them with the next ID. Use this workflow when the user asks to edit or merge existing stories, or to start a bank when they have none.
 
 ## Steps
 

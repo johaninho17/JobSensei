@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { SetupLine } from "../src/renderer/JobsHome";
+import { SetupLine } from "../src/renderer/JobsNotices";
 import { agySignedIn, readinessSchema } from "../src/shared/readiness";
 
 // #597: the app looked ready without Agy's sign-in, and said jobs could not be added after one was.
@@ -20,7 +20,8 @@ describe("Agy's sign-in on the Jobs page and the top bar", () => {
 
   it("the dot follows the sign-in, not the workspace", () => {
     const app = readFileSync("src/renderer/App.tsx", "utf8");
-    expect(app).toContain('status-dot ${agySignedIn(readiness) ? "is-ready" : ""}');
+    expect(app).toContain("agyReady={agySignedIn(readiness)}");
+    expect(readFileSync("src/renderer/TopBar.tsx", "utf8")).toContain('status-dot${agyReady ? " is-ready" : ""}');
   });
 
   it("says jobs can be added and what signing in adds, and goes once signed in", () => {

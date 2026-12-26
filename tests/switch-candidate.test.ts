@@ -193,12 +193,42 @@ describe("the window asks before the main process is told", () => {
     expect(r.document.body.inert).toBe(false);
   });
 
+  it("a request typed in Agy's Console is asked about while Agy works on it, and not when that can't be known", async () => {
+    const r = await renderer();
+    const { consoleInput, watchConsole } = await import("../src/renderer/agy-chat");
+    const at = (now: number, lastOutputAt: number, screen: "ready" | "blocked" | "unknown" = "ready", agy = true) => watchConsole({ running: true, agy, startedAt: 0, lastOutputAt, recentOutput: "", screen }, now);
+    const type = (text: string, now: number) => { for (const key of text) consoleInput(key, now); consoleInput("\r", now); };
+    at(10_000, 0);
+    type("draft a letter", 10_000);
+    at(20_000, 19_900);
+    const staying = r.openCandidate("blair");
+    await vi.waitFor(() => expect(r.queue.size()).toBe(1));
+    expect(r.queue.first()?.title).toBe("Stop Agy's answer?");
+    r.queue.answer(false);
+    expect(await staying).toBe(false);
+    // Agy finished: nothing to stop, and later output is not that request.
+    at(60_000, 30_000);
+    at(61_000, 60_900);
+    expect(r.chat.consoleSentAt).toBeNull();
+    // Not asked: keys that send nothing (Enter alone, arrows), a plain shell, and a screen that says nothing.
+    consoleInput("\r", 70_000);
+    consoleInput("\x1b[A", 70_000);
+    consoleInput("\r", 70_000);
+    expect(r.chat.consoleSentAt).toBeNull();
+    at(80_000, 0, "ready", false);
+    type("ls", 80_000);
+    at(90_000, 0, "unknown");
+    type("x", 90_000);
+    expect(r.chat.consoleSentAt).toBeNull();
+    expect(await r.openCandidate("blair")).toBe(true);
+  });
+
   it("text left in Add jobs is asked about from any page, and only while it is there (#717)", async () => {
     const r = await renderer();
     const state = await import("../src/renderer/ui-state");
     const { renderToStaticMarkup } = await import("react-dom/server");
     const { createElement } = await import("react");
-    renderToStaticMarkup(createElement(() => { state.useTypedDraft("jobs:add-input"); return null; }));
+    renderToStaticMarkup(createElement(() => { state.useTypedDraft("jobs:add-input", "the text in Add jobs"); return null; }));
     state.writeSession("jobs:add-input", "https://example.com/job");
     expect(await r.moveToCandidate("blair")).toBe(false);
     const staying = r.openCandidate("blair");
@@ -224,7 +254,7 @@ describe("the window asks before the main process is told", () => {
   });
 
   it("Add jobs keeps its text as a draft the switch can see", () => {
-    expect(readFileSync("src/renderer/JobsHome.tsx", "utf8")).toContain('useTypedDraft("jobs:add-input")');
+    expect(readFileSync("src/renderer/JobQueueBox.tsx", "utf8")).toContain('useTypedDraft("jobs:add-input", "the text in Add jobs")');
   });
 
   it("a running job is told before anything is asked", async () => {
@@ -288,8 +318,10 @@ describe("the window asks before the main process is told", () => {
   });
 
   it("every editor of this edition reports its unsaved text", () => {
-    const editors: Record<string, number> = { "Candidates.tsx": 2, "CandidateProfile.tsx": 1, "RecruiterSettings.tsx": 1, "Postings.tsx": 1, "AgyBehaviorSettings.tsx": 1, "EditableLine.tsx": 1, "AddJobPanel.tsx": 1, "JobWorkspace.tsx": 1 };
+    const editors: Record<string, number> = { "Candidates.tsx": 2, "CandidateProfile.tsx": 1, "RecruiterSettings.tsx": 1, "Postings.tsx": 1, "AgyBehaviorSettings.tsx": 1, "EditableLine.tsx": 1, "AddJobPanel.tsx": 1, "JobDetails.tsx": 1 };
     for (const [name, count] of Object.entries(editors)) expect(readFileSync(join("src/renderer", name), "utf8").split("useUnsavedEdits(").length - 1, name).toBeGreaterThanOrEqual(count);
-    expect(readFileSync("src/renderer/CandidateProfile.tsx", "utf8")).toContain("onChange={(next) => whenSaved(() => setTab(next))}");
+    const app = readFileSync("src/renderer/App.tsx", "utf8");
+    const open = app.slice(app.indexOf("async function openAbout("));
+    expect(open.slice(0, open.indexOf("\n  }\n"))).toContain("if (!(await leaveEdits())) return;");
   });
 });

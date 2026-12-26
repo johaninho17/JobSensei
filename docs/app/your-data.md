@@ -1,16 +1,16 @@
 # Your data
 
 <!-- feature:!candidates -->
-Everything lives in your workspace folder on this computer. Setup → Show in Finder (or Explorer) opens it. The names below are the original folder layout; with tidy folders (Setup → Your folders) the same files sit under plainer names.
+Everything lives in your workspace folder on this computer. **About you → What is missing** has a row that shows it in Finder (or Explorer). The names below are the original folder layout; with tidy folders (About you → Your files → Your folders) the same files sit under plainer names.
 
 | Folder or file | What it is | Who changes it |
 |---|---|---|
-| `profile/candidate.json` | Your name, contact details, preferences, and settings | You, in Setup and Settings |
+| `profile/candidate.json` | Your name, contact details, preferences, and settings | You, in Settings |
 | `resumes/` | Your base resume and other versions | You (Agy reads them but can never change them) |
 | `context/structured/` | **Work records**: the facts drafts are built from, one table row per fact, each with when it happened | You; Agy adds rows when it files your answers |
 | `context/broad/` | Notes and documents that add background (not used as facts on their own) | You |
-| `context/denylist.md` | Names to keep private and claims never to make | You, in Setup |
-| `context/application_voice_profile.md` | How you write | You, in Setup |
+| `context/denylist.md` | Names to keep private and claims never to make | You, in Settings |
+| `context/application_voice_profile.md` | How you write | You, in Settings |
 | `jobs/<job>/` | One folder per job: the posting, your tailored resume, cover letter, evaluation, and PDFs | Agy writes drafts; you edit them |
 <!-- /feature -->
 <!-- feature:candidates -->
@@ -22,7 +22,7 @@ Everything lives in your recruiter folder on this computer: one folder for your 
 | `recruiter/candidates.json` | Your candidate list and each one's status | You, on Candidates |
 | `recruiter/library/` | Every posting you added, saved once, with who it went to | The app, from Postings |
 | `candidates/<name>/` | One candidate's own folder, laid out as below | |
-| `…/profile/candidate.json` | Their name, brief, application facts, and their own settings | You, in Profile |
+| `…/profile/candidate.json` | Their name, brief, application facts, and their own settings | You, on their page |
 | `…/resumes/` | Their base resume and other versions | You |
 | `…/context/structured/` | Their files and your notes (`recruiter-notes.md`); every checked file is evidence | You |
 | `…/jobs/<job>/` | One folder per job: the posting, the tailored resume, a cover letter when on, the evaluation, and PDFs | Agy writes drafts; you edit them |

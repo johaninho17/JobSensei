@@ -9,11 +9,7 @@ import { readStoryFields } from "../src/shared/profile-fields";
 import { spokenPhrases } from "../src/shared/get-better";
 import { readGetBetter } from "./get-better-read";
 import { fencePosting, POSTING_DATA_RULE } from "../src/shared/prompt-fence";
-import { agyCompactEnv, recordHeadlessConversation } from "./agy-home";
 import { readCandidateProfile } from "./candidate-profile";
-import { isQuotaError, modelFlag, type AgyTask, type ModelPick } from "../src/shared/agy-models";
-import { markSpent, pickModel, recordUsage, type UsageRow } from "./agy-usage";
-import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
@@ -27,6 +23,7 @@ import { storyUsage } from "./story-usage";
 import { readAnswerBank, saveToAnswerBank } from "./answer-bank";
 
 export type { QuestionAnswer, QuestionsState };
+import type { AgyRunner } from "./headless-agy";
 import { countWords, validateNamedTermSupport } from "./application-artifacts";
 import { BANNED_PHRASES } from "./evidence-snapshot";
 import { postingBody } from "./fit-scoring";
@@ -53,7 +50,7 @@ const ROW_RESULT = /\b(?:so (?:the|that|they|their|our)|result\w*|led to|reduc\w
 type EvidenceRow = { evidenceId: string; claim: string; scope?: string; employer?: string | null; timeline?: string; eligibility?: string };
 export type PromptInput = { company: string | null; title: string | null; questions: ApplicationQuestion[]; evidenceRows: EvidenceRow[]; styleRules: string[]; stories: Story[]; phrases: string[]; /** What the candidate does outside work (#385); empty means personal questions get notes. */ interests?: string; /** The candidate's never-say rules (#403). */ denylist?: DenylistRule[]; posting?: string; coverLetter?: string; /** The candidate's base cover letter (#405): their own reasons and voice, for motivation questions. */ baseLetter?: string[]; /** How the candidate structures spoken answers (Get better keep-doing lines, U204). */ structure?: string[]; /** Which stories recent applications used (U174): a fact, not a ranking. */ storyUsage?: string | null; /** Questions with a saved answer from another job (#162, U173): question ID → that answer, a starting point. */ earlier?: Record<string, string> };
 
-const ANSWER_SCHEMA = JSON.stringify({
+export const ANSWER_SCHEMA = JSON.stringify({
   type: "object",
   required: ["answers"],
   properties: {
@@ -332,7 +329,7 @@ function postingTermsIn(text: string, terms: string[]): string[] {
 const denylistOf = (context: CheckContext): DenylistRule[] => context.snapshot?.denylistRules ?? [];
 
 /** What a personal question gets when the candidate hasn't said what they do outside work (#385). */
-export const PERSONAL_NOTES = ["Add a line or two about what you do outside work in Profile → Setup → Career story → Outside work, then answer again.", "A hobby, something you're learning, or what you do on a weekend is enough."];
+export const PERSONAL_NOTES = ["Add a line or two about what you do outside work in About you → What is missing → Career story, then answer again.", "A hobby, something you're learning, or what you do on a weekend is enough."];
 
 /** The checks every answer passes before it is shown; a failed check is a warning on that answer. */
 export function checkAnswers(questions: ApplicationQuestion[], answers: ReplyAnswer[], context: CheckContext): QuestionAnswer[] {
@@ -427,83 +424,6 @@ export function answersMarkdown(state: Pick<QuestionsState, "questions" | "answe
   return `# Application questions\n\n${blocks.join("\n\n")}\n`;
 }
 
-export type AgyRunner = (prompt: string, options: { conversationId: string | null }) => Promise<{ response: string; conversationId: string | null }>;
-
-/** Runs `agy -p` with the app's Agy home; stdin closed, no terminal. */
-/** How often the wall-clock deadline is checked. Timers pause while the computer sleeps; the clock doesn't. */
-const DEADLINE_CHECK_MS = 15_000;
-
-export function headlessAgy(options: { agyPath: string; agyHome: string; cwd: string; task: AgyTask; timeoutSeconds?: number; jsonSchema?: string; clock?: () => number; checkMs?: number }): AgyRunner {
-  const clock = options.clock ?? Date.now;
-  return async (prompt, context) => {
-    // Each task runs its own model (#110): the user's pick or the chosen default, moved to the fallback when the
-    // model isn't on the account or its quota pool is low. A run that reports a spent pool is retried once there.
-    const context_ = { workspace: options.cwd, agyPath: options.agyPath, agyHome: options.agyHome };
-    let pick = await pickModel(options.task, context_);
-    for (let attempt = 0; ; attempt += 1) {
-      const started = clock();
-      try {
-        const result = await runHeadless(prompt, context, modelFlag(pick.model));
-        await recordUsage(options.cwd, usageRow(pick, "ok", result.usage, result.seconds ?? (clock() - started) / 1000)).catch(() => undefined);
-        return { response: result.response, conversationId: result.conversationId };
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        const quota = isQuotaError(message);
-        await recordUsage(options.cwd, usageRow(pick, quota ? "quota" : "failed", null, (clock() - started) / 1000)).catch(() => undefined);
-        if (!quota || attempt > 0 || !pick.model) throw error;
-        markSpent(options.agyHome, pick.model);
-        const next = await pickModel(options.task, context_);
-        if (next.model === pick.model) throw error;
-        pick = next;
-      }
-    }
-  };
-  function usageRow(pick: ModelPick, status: UsageRow["status"], usage: HeadlessUsage | null, seconds: number): UsageRow {
-    return {
-      at: new Date(clock()).toISOString(), task: options.task, model: pick.model, source: pick.source, status, seconds: Math.round(seconds * 10) / 10,
-      inputTokens: usage?.input_tokens ?? null, outputTokens: usage?.output_tokens ?? null, thinkingTokens: usage?.thinking_tokens ?? null, totalTokens: usage?.total_tokens ?? null,
-    };
-  }
-  function runHeadless(prompt: string, { conversationId }: { conversationId: string | null }, modelArgs: string[]): Promise<{ response: string; conversationId: string | null; usage: HeadlessUsage | null; seconds: number | null }> {
-  return new Promise((resolve, reject) => {
-    const args = ["--sandbox", "-p", prompt, ...modelArgs, "--output-format", "json", "--json-schema", options.jsonSchema ?? ANSWER_SCHEMA, "--print-timeout", `${options.timeoutSeconds ?? 240}s`, ...(conversationId ? ["--conversation", conversationId] : [])];
-    const child = spawn(options.agyPath, args, { cwd: options.cwd, env: { ...process.env, ...agyCompactEnv(), HOME: options.agyHome, ...(process.platform === "win32" ? { USERPROFILE: options.agyHome } : {}) }, stdio: ["ignore", "pipe", "pipe"] });
-    let stdout = "";
-    let stderr = "";
-    child.stdout.on("data", (chunk: Buffer) => { stdout += chunk.toString(); });
-    child.stderr.on("data", (chunk: Buffer) => { stderr += chunk.toString(); });
-    // Agy's own --print-timeout counts time it is awake; after a sleep or a dropped network it can hang far longer.
-    // This deadline uses the wall clock (a minute past Agy's own limit) and ends the run.
-    const deadline = clock() + ((options.timeoutSeconds ?? 240) + 60) * 1000;
-    let timedOut = false;
-    const watch = setInterval(() => {
-      if (clock() < deadline) return;
-      timedOut = true;
-      clearInterval(watch);
-      child.kill("SIGKILL");
-      // Settle now: a child process Agy started can keep the output open after Agy itself is gone.
-      reject(new Error("print_timeout: Agy didn't finish in time (the computer may have slept or lost its connection)."));
-    }, options.checkMs ?? DEADLINE_CHECK_MS);
-    child.on("error", (error) => { clearInterval(watch); reject(error); });
-    child.on("close", (code) => {
-      clearInterval(watch);
-      if (timedOut) return;
-      let result: { status?: string; response?: string; conversation_id?: string; error?: string; usage?: HeadlessUsage; duration_seconds?: number };
-      try { result = JSON.parse(stdout); } catch {
-        reject(new Error((stderr.trim().split("\n").pop() || `Agy exited with code ${code}.`).slice(0, 300)));
-        return;
-      }
-      if (result.status && result.status !== "SUCCESS") { reject(new Error(result.error ?? `Agy finished with ${result.status}.`)); return; }
-      // Conversations the app starts are recorded so old ones can be cleaned up (never the terminal's own).
-      if (result.conversation_id) void recordHeadlessConversation(options.agyHome, result.conversation_id).catch(() => undefined);
-      resolve({ response: result.response ?? "", conversationId: result.conversation_id ?? null, usage: result.usage ?? null, seconds: typeof result.duration_seconds === "number" ? result.duration_seconds : null });
-    });
-  });
-}
-}
-
-/** Token counts in Agy's JSON reply. */
-type HeadlessUsage = { input_tokens?: number; output_tokens?: number; thinking_tokens?: number; cache_read_tokens?: number; total_tokens?: number };
 
 const read = (path: string) => readTextFile(path).catch(() => "");
 

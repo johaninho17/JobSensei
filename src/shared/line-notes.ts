@@ -1,5 +1,5 @@
 // What the last check found, placed on the resume and the letter (U208): which document a finding is about, the line it
-// names, and which block of the page holds that line. The words themselves are check-wording.ts.
+// names. The words themselves are check-wording.ts.
 import type { ApplicationValidationReport, FramingLine } from "./schemas";
 import { findingWords } from "./check-wording";
 
@@ -36,43 +36,23 @@ export function findingSentence(finding: Pick<Finding, "message" | "explanation"
   return finding.explanation?.sentence ?? /["“]([^"”]{12,})["”]/.exec(finding.message)?.[1] ?? null;
 }
 
-/** Findings still open: one about a line the user has since kept or put back is done. `framing` is null until it is read. */
-export function openFindings(findings: Finding[], framing: FramingLine[] | null): Finding[] {
-  if (!framing) return findings;
-  const open = framing.filter((line) => !line.kept).map((line) => lineText(line.text));
-  return findings.filter((finding) => {
-    if (!/PAST_FRAMING/.test(finding.code)) return true;
-    const sentence = findingSentence(finding);
-    return !sentence || open.some((line) => line.startsWith(lineText(sentence)));
-  });
-}
-
 /** Beside its own line a reason doesn't repeat the line or say "Read the line": the reader is looking at it. */
 const beside = ({ what, todo }: { what: string; todo: string }) => ({ what: what.replace(/^((?:This|The letter opens) [^“]*): “[\s\S]*”$/, "$1."), todo: /^Read the line/.test(todo) ? "" : todo });
 
 export function documentNotes(findings: Finding[], framing: FramingLine[], document: NoteDocument): LineNote[] {
   const open = framing.filter((line) => !line.kept && (line.artifact === "resume" ? "resume" : "letter") === document);
+  // One warning per line: what the check found names the problem, the framing choice adds Keep and Revert to it.
+  const groundingOf = (text: string) => findings.find((finding) => /GROUNDING/.test(finding.code) && findingDocument(finding) === document && lineText(findingSentence(finding) ?? "") === lineText(text));
+  const grounded = (text: string) => { const finding = groundingOf(text); return finding ? { ...beside(findingWords(finding)), says: finding.explanation?.sources[0]?.claim ?? null } : {}; };
   const past = open.map((line): LineNote => ({
     sentence: line.text, mustFix: false, says: null,
     ...beside(findingWords({ code: "LINE_PAST_FRAMING", message: line.reason, repairHint: "", severity: "warning" })),
     framing: { text: line.text, canRevert: Boolean(line.revertTo) },
+    ...grounded(line.text),
   }));
-  const rest = findings.filter((finding) => findingDocument(finding) === document && !(open.length && FRAMING_CODE.test(finding.code))).map((finding): LineNote => ({
+  const rest = findings.filter((finding) => findingDocument(finding) === document && !(open.length && FRAMING_CODE.test(finding.code)) && !open.some((line) => finding === groundingOf(line.text))).map((finding): LineNote => ({
     sentence: findingSentence(finding), mustFix: finding.severity === "error", ...beside(findingWords(finding)),
     says: /GROUNDING/.test(finding.code) ? finding.explanation?.sources[0]?.claim ?? null : null, framing: null,
   }));
   return [...rest.filter((note) => note.mustFix), ...past, ...rest.filter((note) => !note.mustFix)];
-}
-
-/** For each note, the block (a bullet or a paragraph, as text) that holds its line, or -1. */
-export function placeNotes(blocks: string[], notes: LineNote[]): number[] {
-  const texts = blocks.map(lineText);
-  return notes.map((note) => note.sentence ? texts.findIndex((text) => text.includes(lineText(note.sentence!))) : -1);
-}
-
-/** Notes about the whole document, one per reason. */
-export function wholeNotes(notes: LineNote[]): Array<LineNote & { count: number }> {
-  const out = new Map<string, LineNote & { count: number }>();
-  for (const note of notes) { const same = out.get(note.what); if (same) same.count += 1; else out.set(note.what, { ...note, count: 1 }); }
-  return [...out.values()];
 }

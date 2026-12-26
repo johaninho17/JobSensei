@@ -23,7 +23,7 @@ import { applyTranscript, factsOfRecording, interviewFacts, undoTranscript } fro
 import { getBetter } from "./get-better-read";
 import { interviewContextData, normalizeInterviewStage } from "./interviews/interview-context";
 import { readJson, readTextFile, writeJsonAtomic } from "./persistence";
-import type { AgyRunner } from "./question-agent";
+import type { AgyRunner } from "./headless-agy";
 import { whenNoDraftRuns } from "./run-status";
 import { INTERVIEW_STORIES_RECORD, STORY_BANK_FILE } from "./story-bank-write";
 import { DEBRIEF_REVIEWS_DIR, reviewName } from "./debrief-review-files";

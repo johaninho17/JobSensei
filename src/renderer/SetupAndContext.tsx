@@ -1,16 +1,20 @@
-import { useEffect, useState } from "react";
+// About you → What is missing and Your files (U229): the setup steps, each filled in where it stands, and the files Agy
+// may use as facts. src/shared/readiness.ts owns the steps.
+import { useEffect, useState, type ReactNode } from "react";
 import { LogisticsForm, PrivateNamesField, StoryFieldsForm, VoiceFileField } from "./ProfileFields";
-import { type CandidateProfile, type WorkspaceSummary, type InterviewLogistics, type SavedProfile } from "../shared/schemas";
+import { type CandidateProfile, type InterviewLogistics, type SavedProfile } from "../shared/schemas";
 import { type Readiness, type ReadinessItem } from "../shared/readiness";
 import { Section } from "./Section";
 import { WorkspaceFolders } from "./WorkspaceFolders";
 import { keptOnResumeNote, logisticsUpdate, parseNames, readLogistics, readStoryFields, storyUpdate, type StoryFields } from "../shared/profile-fields";
 import { messageOf } from "./app-shared";
-import { DocInline } from "./JobWorkspace";
+import { DocInline } from "./DocInline";
 import { useUnsavedEdits, whenSaved } from "./unsaved";
-import { AppPage, ViewSwitch } from "./Templates";
-import { useUiState } from "./ui-state";
+import { Field } from "./Field";
+import { GroupedList, type ListRow } from "./GroupedList";
+import { MenuButton } from "./Menu";
 import { DropArea } from "./DropArea";
+import { Loading, Problem } from "./States";
 
 /** Setup items that are filled in right in the row instead of in Settings. */
 const INLINE_SETUP: ReadonlySet<ReadinessItem["action"]> = new Set(["story", "logistics", "private-names", "voice", "targets", "facts"]);
@@ -96,9 +100,7 @@ function SetupEditor({ action, profile, onSaved, onClose }: { action: ReadinessI
       setProblem(messageOf(caught, "Couldn't save that."));
     } finally { setSaving(false); }
   }
-  const field = (key: string, label: string, hint: string, multiline = false) => <label key={key} className="setup-field"><span>{label}</span>
-    {multiline ? <textarea rows={2} value={values[key]} onChange={set(key)} placeholder={hint} /> : <input value={values[key]} onChange={set(key)} placeholder={hint} />}
-  </label>;
+  const field = (key: string, label: string, hint: string, rows = 0) => <Field key={key} label={label}>{(props) => rows ? <textarea {...props} rows={rows} value={values[key]} onChange={set(key)} placeholder={hint} /> : <input {...props} value={values[key]} onChange={set(key)} placeholder={hint} />}</Field>;
   return <div className="setup-editor" onChange={() => setEdited(true)}>
     {action === "story" && <StoryFieldsForm values={values as unknown as StoryFields} onChange={(next) => setValues((current) => ({ ...current, ...next }))} />}
     {action === "logistics" && <LogisticsForm values={values as unknown as InterviewLogistics} onChange={(next) => setValues((current) => ({ ...current, ...next }))} />}
@@ -108,36 +110,33 @@ function SetupEditor({ action, profile, onSaved, onClose }: { action: ReadinessI
       {field("email", "Email", "alex@example.com")}
       {field("phone", "Phone", "(555) 010-0000")}
       {field("factLocation", "Location", "Denver, CO")}
-      <label className="setup-field"><span>Links (one per line)</span><textarea rows={2} value={values.links} onChange={set("links")} placeholder={"https://linkedin.com/in/…\nhttps://portfolio.example.com"} /></label>
+      {field("links", "Links (one per line)", "https://linkedin.com/in/…\nhttps://portfolio.example.com", 2)}
       {field("workAuthorization", "Work authorization", "US citizen; no sponsorship needed")}
       {field("compensation", "Pay expectation", "$90,000–$105,000 base")}
       {field("noticePeriod", "Start date or notice", "Two weeks' notice")}
       {field("workArrangement", "Work setup", "Hybrid or remote")}
-      <label className="setup-field"><span>Other answers (one per line, "Question: answer")</span><textarea rows={3} value={values.extra} onChange={set("extra")} placeholder={"Willing to relocate: No\nHow did you hear about us: Recruiter"} /></label>
+      {field("extra", 'Other answers (one per line, "Question: answer")', "Willing to relocate: No\nHow did you hear about us: Recruiter", 3)}
     </>}
     {action === "targets" && <>
-      <p className="muted">Used by "Who is this for?" to suggest this candidate for a posting, with the reasons shown. Leave anything empty that doesn't matter; empty fields never count against a posting.</p>
-      <label className="setup-field"><span>Roles they want (one per line)</span><textarea rows={3} value={values.roles} onChange={set("roles")} placeholder={"Support Engineer\nCustomer Success Manager"} /></label>
+      {field("roles", "Roles they want (one per line)", "Support Engineer\nCustomer Success Manager", 3)}
       <fieldset className="setup-field setup-choices"><legend>Work setup they'd take</legend>{(["remote", "hybrid", "onsite"] as const).map((mode) => <label key={mode}><input type="checkbox" checked={modes.includes(mode)} onChange={() => setModes((current) => current.includes(mode) ? current.filter((value) => value !== mode) : [...current, mode])} /> {mode === "onsite" ? "On-site" : mode[0]!.toUpperCase() + mode.slice(1)}</label>)}</fieldset>
-      <label className="setup-field"><span>Places they can work (one per line; ignored for remote jobs)</span><textarea rows={2} value={values.locations} onChange={set("locations")} placeholder={"Denver\nColorado"} /></label>
-      <label className="setup-field"><span>Level</span><select value={values.level} onChange={(event) => setValues((current) => ({ ...current, level: event.target.value }))}><option value="">Any</option>{["intern", "junior", "mid", "senior", "staff", "lead", "manager", "director", "executive"].map((level) => <option key={level} value={level}>{level[0]!.toUpperCase() + level.slice(1)}</option>)}</select></label>
+      {field("locations", "Places they can work (one per line; ignored for remote jobs)", "Denver\nColorado", 2)}
+      <Field label="Level">{(props) => <select {...props} value={values.level} onChange={(event) => setValues((current) => ({ ...current, level: event.target.value }))}><option value="">Any</option>{["intern", "junior", "mid", "senior", "staff", "lead", "manager", "director", "executive"].map((level) => <option key={level} value={level}>{level[0]!.toUpperCase() + level.slice(1)}</option>)}</select>}</Field>
       {field("salaryFloor", "Lowest yearly pay (US dollars)", "e.g. 90000")}
       <label className="setup-check"><input type="checkbox" checked={sponsorship} onChange={(event) => setSponsorship(event.target.checked)} /> Needs visa sponsorship</label>
       {field("weeklyTarget", "Applications per week (their package; optional)", "e.g. 10")}
       <label className="setup-check"><input type="checkbox" checked={approval} onChange={(event) => setApproval(event.target.checked)} /> The candidate approves each job before it is tailored</label>
-      <label className="setup-field"><span>Companies to skip (one per line; the current employer on the resume is always skipped)</span><textarea rows={2} value={values.skip} onChange={set("skip")} placeholder={"A former employer\nA company they've already applied to"} /></label>
+      {field("skip", "Companies to skip (one per line; the current employer on the resume is always skipped)", "A former employer\nA company they've already applied to", 2)}
     </>}
-    {problem && <p className="inline-error" role="alert">{problem}</p>}
-    <div className="onboarding-actions"><button className="btn-primary" disabled={saving} onClick={() => void save()}>{saving ? "Saving…" : "Save"}</button><button className="btn-quiet" onClick={onClose}>Cancel</button></div>
+    {problem && <Problem>{problem}</Problem>}
+    <div className="line-choices"><button className="btn-primary" disabled={saving} onClick={() => void save()}>{saving ? "Saving…" : "Save"}</button><button className="btn-quiet" onClick={onClose}>Cancel</button></div>
   </div>;
 }
 
-const READINESS_STATE: Record<ReadinessItem["state"], string> = { done: "Done", missing: "To do", problem: "Needs a fix", later: "Comes later" };
-const ACTION_LABEL: Partial<Record<ReadinessItem["action"], string>> = { profile: "Open Settings", resume: "Choose resume", agy: "Open Agy", context: "Open Sources", story: "Open Settings", logistics: "Open Settings", "private-names": "Open Settings", "other-resumes": "Add a resume", voice: "Open Settings" };
+const ACTION_LABEL: Partial<Record<ReadinessItem["action"], string>> = { profile: "Open Settings", resume: "Choose resume", agy: "Open Agy", context: "Add files", "other-resumes": "Add a resume" };
 
-/** Setup: what JobSensei needs (required) and what makes it better (recommended), each with how to do it in the app. */
 /**
- * The one status line above the Setup checklist (#566). `ready` lets jobs be added while Agy is installed but not
+ * The one line above the setup steps while something is needed (#566). `ready` lets jobs be added while Agy is installed but not
  * signed in (the queue waits for it), so "Ready" alone would contradict an Agy row still to do: that case names it.
  */
 export function setupStatus(readiness: Readiness, recruiter: boolean): string {
@@ -148,81 +147,91 @@ export function setupStatus(readiness: Readiness, recruiter: boolean): string {
   return "Ready. The recommended steps make drafts and prep better.";
 }
 
-export function SetupHome({ readiness, profile, onProfileSaved, onRefresh, onAction, onReveal, onAddLinkedin, onToast, embedded = false }: { onToast: (message: string) => void; /** Shown as a tab of the Profile page (U78): no page title of its own. */ embedded?: boolean; readiness: Readiness | null; profile: CandidateProfile | null; onProfileSaved: (profile: CandidateProfile | null) => void; onRefresh: () => void; onAction: (action: ReadinessItem["action"]) => void; onReveal: (path: string) => void; onAddLinkedin: () => void }) {
+/** The setup steps: what the app needs, then what makes drafts better, then what is filled in. A step opens where it stands. */
+export function SetupSteps({ readiness, profile, onProfileSaved, onRefresh, onAction, onReveal, onAddLinkedin }: { readiness: Readiness | null; profile: CandidateProfile | null; onProfileSaved: (profile: CandidateProfile | null) => void; onRefresh: () => void; onAction: (action: ReadinessItem["action"]) => void; onReveal: (path: string) => void; onAddLinkedin: () => void }) {
   useEffect(() => { onRefresh(); }, []);
-  const [editing, setEditing] = useState<ReadinessItem["action"] | null>(null);
-  if (!readiness) return <section className="setup-home"><p className="muted">Checking your setup…</p></section>;
-  const row = (item: ReadinessItem) => <li key={item.id} className={`setup-row is-${item.state}`}>
-    <span className="setup-state">{READINESS_STATE[item.state]}</span>
-    {/* A done step is one line; what it read and what it improves open on request (U82). */}
-    {item.state === "done" ? <details className="setup-text setup-done"><summary><strong>{item.title}</strong> <span className="muted">{item.detail}</span></summary>{item.lines.length > 0 && <ul className="setup-lines">{item.lines.map((line) => <li key={line}>{line}</li>)}</ul>}<small>{item.improves}</small></details>
-      // A to-do is one line: what it is and what's missing; why it helps is the row's tooltip (#240).
-      : <div className="setup-text" title={item.improves}><strong>{item.title}</strong> <span className="muted">{item.detail}</span>{item.lines.length > 0 && <ul className="setup-lines">{item.lines.map((line) => <li key={line}>{line}</li>)}</ul>}</div>}
-    <span className="setup-actions">
-      {INLINE_SETUP.has(item.action) ? editing !== item.action && <button className={item.state === "done" ? "btn-link" : "btn-quiet"} onClick={() => whenSaved(() => setEditing(item.action))}>{item.state === "done" ? "Edit" : "Fill in"}</button>
-        // Two ways to add other resumes share one Add menu (#240).
-        : item.action === "other-resumes" && item.state !== "done" ? <details className="jobs-more add-menu"><summary className="btn-quiet">Add ▾</summary><div className="jobs-more-menu menu"><button className="menu-item" onClick={(event) => { (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); onAction(item.action); }}>A resume</button><button className="menu-item" onClick={(event) => { (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); onAddLinkedin(); }}>LinkedIn export</button></div></details>
-        : item.state !== "done" && item.action !== "none" && ACTION_LABEL[item.action] && <button className={item.level === "required" ? "btn-primary" : "btn-quiet"} onClick={() => onAction(item.action)}>{ACTION_LABEL[item.action]}</button>}
-      {item.path && /\.(?:md|txt|docx|pdf|json)$/i.test(item.path) && <button className="btn-link" onClick={() => onReveal(item.path!)}>Open</button>}
-    </span>
-    {editing === item.action && <div className="setup-row-editor"><SetupEditor action={item.action} profile={profile} onSaved={(next) => { onProfileSaved(next); onRefresh(); }} onClose={() => setEditing(null)} /></div>}
-  </li>;
-  const status = <>{setupStatus(readiness, FEATURES.candidates)} <button className="btn-link" onClick={onRefresh}>Check again</button></>;
-  const body = <>
-    {(["required", "recommended"] as const).map((level) => { const items = readiness.items.filter((item) => item.level === level); const done = items.filter((item) => item.state === "done").length; return <Section key={level} id={`setup-${level}`} title={level === "required" ? "Required" : "Recommended"} count={`${done} of ${items.length}`} defaultOpen={done < items.length}>
-      {/* To-dos first, one line each; done steps fold into one line (#240). */}
-      {items.some((item) => item.state !== "done") && <ol className="setup-list">{items.filter((item) => item.state !== "done").map(row)}</ol>}
-      {done > 0 && <details className="setup-done-group"><summary>{done} done</summary><ol className="setup-list">{items.filter((item) => item.state === "done").map(row)}</ol></details>}
-    </Section>; })}
-    <WorkspaceFolders onToast={onToast} onChanged={onRefresh} />
-  </>;
-  // Embedded in Profile this is a one-line status, not a second page header (U82).
-  return embedded || FEATURES.candidates ? <section className="setup-home"><p className="setup-status">{status}</p>{body}</section>
-    : <AppPage className="setup-home" title="Setup" status={status}>{body}</AppPage>;
+  const [openId, setOpenId] = useState<string | null>(null);
+  if (!readiness) return <Loading>Checking your setup…</Loading>;
+  const row = (item: ReadinessItem): ListRow => {
+    const done = item.state === "done";
+    const inline = INLINE_SETUP.has(item.action);
+    const openable = Boolean(item.path && /\.(?:md|txt|docx|pdf|json)$/i.test(item.path));
+    return {
+      id: item.id,
+      title: item.title,
+      more: item.detail || undefined,
+      state: item.state === "problem" ? "Needs a fix" : undefined,
+      detail: inline || item.lines.length > 0 || (done && openable) ? <div className="setup-detail">
+        {item.lines.length > 0 && <ul>{item.lines.map((line) => <li key={line}>{line}</li>)}</ul>}
+        {inline && <SetupEditor action={item.action} profile={profile} onSaved={(next) => { onProfileSaved(next); onRefresh(); }} onClose={() => setOpenId(null)} />}
+        {openable && <div className="line-choices"><button className="btn-link" onClick={() => onReveal(item.path!)}>Open the file</button></div>}
+      </div> : undefined,
+      actions: done || inline || !ACTION_LABEL[item.action] ? undefined
+        // Two ways to add other resumes share one menu (#240).
+        : item.action === "other-resumes" ? <MenuButton label="Add a resume" buttonProps={{ className: "btn-quiet btn-small" }} choices={[{ id: "resume", label: "A resume", run: () => onAction(item.action) }, { id: "linkedin", label: "LinkedIn export", run: onAddLinkedin }]}>Add ▾</MenuButton>
+        : <button className={`${item.level === "required" ? "btn-primary" : "btn-quiet"} btn-small`} onClick={() => onAction(item.action)}>{ACTION_LABEL[item.action]}</button>,
+    };
+  };
+  // A step that comes by itself later asks nothing of the person now.
+  const open = readiness.items.filter((item) => item.state !== "done" && item.state !== "later");
+  const agyWaits = !FEATURES.candidates && open.some((item) => item.id === "agy");
+  return <div className="setup-steps">
+    {(!readiness.ready || agyWaits) && <p className="setup-status" role="status">{setupStatus(readiness, FEATURES.candidates)} <button className="btn-link" onClick={onRefresh}>Check again</button></p>}
+    <GroupedList label="What is missing" storeKey="setup" openId={openId} onOpenRow={(id) => whenSaved(() => setOpenId(id))} groups={[
+      { id: "required", title: "Needed first", tone: "needs", rows: open.filter((item) => item.level === "required").map(row) },
+      { id: "recommended", title: "Makes drafts better", rows: open.filter((item) => item.level === "recommended").map(row) },
+      { id: "done", title: "Filled in", first: 0, rows: readiness.items.filter((item) => item.state === "done").map(row) },
+    ]} />
+  </div>;
 }
 
-export type ContextView = "setup" | "sources" | "findings" | "answers" | "bullets" | "notes" | "resumes" | "jobs" | "stories";
+/** Career files added since the person last looked, and whether Agy uses them. */
+export function NewFiles({ paths, used, onOpen, onReviewed }: { paths: string[]; used: string[]; onOpen: (path: string) => void; onReviewed: () => void }) {
+  if (!paths.length) return null;
+  return <div className="new-files">
+    <GroupedList label="New career files" storeKey="new-files" groups={[{ id: "new", title: "New files", first: 8, rows: paths.map((path) => ({ id: path, title: path.replace(/^context\//, ""), state: used.includes(path) ? "Used by Agy" : "Not used yet", onOpen: () => onOpen(path) })) }]} />
+    <button className="btn-link" onClick={onReviewed}>Mark as reviewed</button>
+  </div>;
+}
 
-/** Career context: subtabs for sources, resumes, job files, and the profile's story bank and interview voice. */
-/**
- * Add career files from the app: pick a kind, then Add files or drop files here. Copies go to context/structured
- * (work records: projects, results, reviews) or context/broad (notes, old letters, anything else) and are checked for Agy.
- */
-export function ContextAdder({ onAdd, onReveal }: { onAdd: (kind: "structured" | "broad", paths?: string[]) => void; onReveal: () => void }) {
+/** Adds career files: pick a kind, then choose or drop. Copies go to context/structured (work records) or context/broad (anything else). */
+export function ContextAdder({ onAdd }: { onAdd: (kind: "structured" | "broad", paths?: string[]) => void }) {
   const [kind, setKind] = useState<"structured" | "broad">("structured");
-  const help = { structured: "Work records: projects, results, performance reviews, a list of what you did at each job. The strongest evidence.", broad: "Notes and other documents: old cover letters, LinkedIn posts, project write-ups. Used for background and voice." } as const;
-  return <DropArea label="Add career files" className="context-add" types="Word, PDF, Markdown or text"
-    hint="Copies are added and checked for Agy; your originals stay where they are."
-    onFiles={(paths) => onAdd(kind, paths)} onChoose={() => onAdd(kind)}>
+  const hint = FEATURES.candidates ? "Older resumes, a LinkedIn export, notes, work samples" : kind === "structured" ? "Projects, results, reviews: the strongest evidence" : "Old letters, posts, write-ups";
+  return <DropArea label="Add career files" className="context-add" types="Word, PDF, Markdown or text" hint={hint} onFiles={(paths) => onAdd(kind, paths)} onChoose={() => onAdd(kind)}>
     {/* The Recruiter Edition has one kind of candidate file: every file counts as evidence (recruiter plan R4). */}
     {!FEATURES.candidates && <div className="segmented" role="group" aria-label="Kind of file">
       <button aria-pressed={kind === "structured"} onClick={() => setKind("structured")}>Work records</button>
       <button aria-pressed={kind === "broad"} onClick={() => setKind("broad")}>Notes and documents</button>
     </div>}
-    <p>{FEATURES.candidates ? "Older resumes, a LinkedIn export, notes, work samples: anything the candidate gave you. Every file counts as their evidence." : help[kind]}</p>
   </DropArea>;
 }
 
-export function ContextHome({ notice, setup, sources, findings, savedAnswers, bullets, notes, resumes, jobFiles, startView, onOpen }: { /** Questions and one line per list, shown under the Setup checklist only (#566); `show` opens another tab. */ notice: (show: (view: ContextView) => void) => React.ReactNode; /** Data findings and saved answers, each its own tab (#566): never listed in full on Setup. */ findings?: React.ReactNode; savedAnswers?: React.ReactNode; /** Reusable bullets (#567; was a Settings tab). */ bullets?: React.ReactNode; /** Setup as the Profile page's first tab (U78: Setup and Career context are one page). */ setup?: React.ReactNode; /** A tab to switch to when another page asks (Setup in the sidebar). */ startView?: "setup" | "sources" | null; sources: React.ReactNode; notes: React.ReactNode; resumes: React.ReactNode; jobFiles: React.ReactNode; onOpen: (path: string) => void }) {
-  const [view, setView] = useUiState<ContextView>("profile:view", startView === "setup" && setup ? "setup" : "sources");
-  useEffect(() => { if (startView && (startView !== "setup" || setup)) setView(startView); }, [startView, setup !== undefined]);
-  return <AppPage className="context-home" title={setup ? "Profile" : "Career context"} tip={FEATURES.candidates ? "The candidate's resume, files, and your notes: what Agy may use when tailoring. Files are only read, never changed." : setup ? "Your setup and the sources Agy treats as facts about you. Source files are only read, never changed." : "The sources Agy treats as facts about you. Source files are only read, never changed."}
-    views={<ViewSwitch<ContextView>
-      label="Career context sections"
-      value={view}
-      onChange={(next) => whenSaved(() => setView(next))}
-      views={[...(setup ? [{ id: "setup" as const, label: "Setup" }] : []), { id: "sources" as const, label: "Sources", group: "Career files" }, ...(findings ? [{ id: "findings" as const, label: "Findings", group: "Your data" }] : []), ...(savedAnswers ? [{ id: "answers" as const, label: "Saved answers", group: "Your data" }] : []), ...(bullets ? [{ id: "bullets" as const, label: "Reusable bullets", group: "Your data" }] : []), ...(notes ? [{ id: "notes" as const, label: "Recruiter notes", group: "Career files" }] : []), { id: "resumes" as const, label: "Resumes", group: "Career files" }, { id: "jobs" as const, label: "Job files", group: "Career files" }, ...(FEATURES.interviewProfile ? [{ id: "stories" as const, label: "Story bank", group: "Interview" }] : [])]}
-    />}>
-      {/* Setup is the checklist first, then questions and one line per list (#566). Without a Setup tab the lines lead every tab. */}
-      {view === "setup" && setup && <>{setup}{notice(setView)}</>}
-      {!setup && notice(setView)}
-      {view === "sources" && sources}
-      {view === "findings" && findings}
-      {view === "answers" && savedAnswers}
-      {view === "bullets" && bullets}
-      {view === "notes" && notes}
-      {view === "resumes" && resumes}
-      {view === "jobs" && jobFiles}
-      {FEATURES.interviewProfile && view === "stories" && <DocInline path="profile/story_bank.md" label="story bank" missing="No story bank yet. It is made on your first interview prep." />}
-  </AppPage>;
+/** The base resume every draft starts from, and older ones that add facts. */
+export function ResumeFiles({ base, others, onOpen, onChoose, onRemove }: { base: string | null; others: string[]; onOpen: (path: string) => void; onChoose: (role: "base" | "secondary" | "linkedin") => void; onRemove: (path: string) => void }) {
+  const name = (path: string) => path.split("/").pop() ?? path;
+  return <div className="resume-files">
+    <GroupedList label="Resumes" storeKey="resumes" groups={[
+      { id: "base", title: "Base resume", rows: base && !FEATURES.candidates ? [{ id: base, title: name(base), onOpen: () => onOpen(base), actions: <button className="btn-quiet btn-small" onClick={() => onChoose("base")}>Change</button> }] : [] },
+      { id: "others", title: "Other resumes", rows: others.map((path) => ({ id: path, title: name(path), onOpen: () => onOpen(path), actions: <button className="btn-link" aria-label={`Remove ${name(path)}`} onClick={() => onRemove(path)}>Remove</button> })) },
+    ]} />
+    <div className="line-choices">
+      {!base && !FEATURES.candidates && <button className="btn-primary" onClick={() => onChoose("base")}>Choose resume</button>}
+      <button className="btn-quiet" onClick={() => onChoose("secondary")}>Add a resume</button>
+      <button className="btn-quiet" onClick={() => onChoose("linkedin")}>Add a LinkedIn export</button>
+    </div>
+  </div>;
+}
+
+/** The files behind every draft: resumes, career files with the ones Agy may use checked, job files, and the folders. */
+export function YourFiles({ resumes, career, jobFiles, jobFileCount, onClearJobFiles, onToast, onFoldersChanged }: { /** Its own section in the Recruiter Edition. */ resumes?: ReactNode; career: ReactNode; jobFiles: ReactNode; jobFileCount: number; onClearJobFiles: () => void; onToast: (message: string) => void; onFoldersChanged: () => void }) {
+  return <div className="your-files">
+    {resumes && <Section id="files-resumes" title="Resumes">{resumes}</Section>}
+    {FEATURES.candidates ? <><p className="muted">Agy uses the checked ones as facts.</p>{career}</> : <Section id="files-career" title="Career files" note="Agy uses the checked ones as facts.">{career}</Section>}
+    {!FEATURES.candidates && <Section id="files-jobs" title="Job files" count={jobFileCount || null} defaultOpen={false} note="Agy reads the checked ones with every job.">
+      {jobFileCount > 0 && <button className="btn-link" onClick={onClearJobFiles}>Clear job files ({jobFileCount})</button>}
+      {jobFiles}
+    </Section>}
+    <WorkspaceFolders onToast={onToast} onChanged={onFoldersChanged} />
+  </div>;
 }

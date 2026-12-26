@@ -68,6 +68,9 @@ export function workSetupInLocation(value: string | null | undefined): "remote" 
 
 const WORK_LABEL = { remote: "Remote", hybrid: "Hybrid", onsite: "On-site" } as const;
 
+/** What a "Work setup" field shows: the setup in one word, or nothing when the posting states none (#718). */
+export function workSetupWord(mode: keyof typeof WORK_LABEL | null | undefined): string | null { return mode ? WORK_LABEL[mode] : null; }
+
 /** A work-setup phrase as a mode ("Work setup: On-site", "Our team works fully in-person…" → onsite), or null. */
 export function workModeOf(text: string | null | undefined): "remote" | "hybrid" | "onsite" | null {
   const value = text ?? "";

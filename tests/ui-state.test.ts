@@ -79,30 +79,31 @@ describe("one owner for remembered UI state", () => {
   it("Add jobs stays open across pages and restarts, and its text for the session", () => {
     const jobs = source("JobsHome.tsx");
     expect(jobs).toMatch(/const \[addOpen, setAddOpen\] = useUiState\("sensei-jobs-add-open", false, \{ saved: flag\(\) \}\)/);
-    expect(jobs).toMatch(/const \[input, setInput\] = useTypedDraft\("jobs:add-input"\)/);
-    expect(jobs).toMatch(/autoFocus=\{focus\}/);
+    const box = source("JobQueueBox.tsx");
+    expect(box).toMatch(/const \[input, setInput\] = useTypedDraft\("jobs:add-input", /);
+    expect(box).toMatch(/autoFocus=\{focus\}/);
   });
 
   it("the pages that lost state on every visit keep it now", () => {
     const kept: Array<[string, RegExp]> = [
       ["JobsHome.tsx", /useUiState\("jobs:query"/],
-      ["JobsHome.tsx", /useUiState<JobsFilter>\("jobs:filter"/],
+      ["JobsHome.tsx", /useUiState<Only>\("jobs:only"/],
       ["JobsHome.tsx", /useUiState<JobFacets>\("jobs:facets"/],
-      ["JobSearchView.tsx", /useUiState<Tab>\("search:tab"/],
+      ["JobSearchView.tsx", /useUiState<Tab>\("search:view"/],
       ["JobSearchView.tsx", /useUiState<JobSearchState \| null>\("search:state"/],
       ["JobSearchView.tsx", /useUiState\("search:watch-link"/],
-      ["InterviewsHome.tsx", /useUiState<InterviewsView>\(INTERVIEWS_VIEW_KEY/],
-      ["InterviewsHome.tsx", /useUiState\("interviews:add-pasted"/],
-      ["InterviewsHome.tsx", /useUiState<Record<string, InterviewOverview \| null>>\("interviews:overviews"/],
-      ["JobWorkspace.tsx", /useUiState<ApplicationView>\(`job:\$\{job\.id\}:app-view`/],
-      ["JobWorkspace.tsx", /useUiState\(`job:\$\{jobId\}:question-draft`/],
-      ["JobWorkspace.tsx", /`job:\$\{jobId\}:files-view`/],
-      ["JobWorkspace.tsx", /`job:\$\{job\.id\}:notes:/],
+      ["App.tsx", /lastAbout\.current = section/],
+      ["Recordings.tsx", /useUiState\("interviews:add-pasted"/],
+      ["JobWorkspace.tsx", /useUiState<View>\(`job:\$\{job\.id\}:view`/],
+      ["JobWorkspace.tsx", /useUiState<Picked>\(`job:\$\{job\.id\}:picked`/],
+      ["JobPosting.tsx", /useTypedDraft\(`job:\$\{jobId\}:posting-paste`/],
+      ["JobQuestions.tsx", /useUiState\(`job:\$\{jobId\}:question-draft`/],
+      ["JobDetails.tsx", /`job:\$\{jobId\}:files-view`/],
+      ["JobDetails.tsx", /`job:\$\{job\.id\}:notes:/],
       ["InterviewView.tsx", /`job:\$\{job\.id\}:round-view`/],
       ["InterviewView.tsx", /`round:\$\{job\.id\}:\$\{round\.id\}:debrief-text`/],
-      ["MockInterviewView.tsx", /useUiState<"practice" \| "general">\("mock:tab"/],
       ["Documents.tsx", /`doc:\$\{preview\.relativePath\}:question-filter`/],
-      ["SetupAndContext.tsx", /useUiState<ContextView>\("profile:view"/],
+      ["BulletBankPanel.tsx", /useUiState\("bullets:text"/],
       ["App.tsx", /useScrollMemory\(locationKey\(currentLocation\), viewerRef\)/],
     ];
     const missing = kept.filter(([file, pattern]) => !pattern.test(source(file))).map(([file, pattern]) => `${file}: ${pattern}`);

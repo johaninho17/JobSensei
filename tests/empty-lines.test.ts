@@ -9,19 +9,20 @@ const source = (name: string) => readFileSync(join(__dirname, "..", "src", "rend
 describe("one-line empty states", () => {
   it("the job Interview tab shows one line; the mock form opens on demand", () => {
     const view = source("InterviewView.tsx");
-    expect(view).toContain('<div className="empty-line"><span>{invited ? "No interview rounds yet." : "No interview rounds yet. Prepare once you\'re invited."}</span>');
+    expect(view).toContain('<div className="empty-line"><span>{invited ? "No likely questions yet." : "No interview yet."}</span>');
     // Before an invite, preparing is offered quietly, matching the strip's "Prep when invited" (U207).
     expect(view).toContain('className={invited ? "btn-primary" : "btn-quiet"}');
     expect(view).toMatch(/const invited = \["interviewing", "offer"\]\.includes\(effectiveStatus\(job\)\)/);
-    expect(view).toContain("mockOpen && <MockInterviewView");
+    expect(view).toContain("open === \"mock\" && <MockInterviewView");
   });
 
   it("Job Search with no matches is one line", () => {
     expect(source("JobSearchView.tsx")).not.toMatch(/dashboard-empty"><h2>\{running/);
   });
 
-  it("Your data is one line until there are findings", () => {
-    expect(source("DataAnalysis.tsx")).toContain('className="empty-line data-analysis-line"');
+  it("the check of your files is one line until there are findings", () => {
+    expect(source("DataAnalysis.tsx")).toContain('{open.length > 0 && <ul');
+    expect(source("DataAnalysis.tsx")).toContain('<p className="da-check muted">');
   });
 
   it("empty states have no dashed box", () => {
@@ -30,30 +31,19 @@ describe("one-line empty states", () => {
   });
 });
 
-// Check findings (U207): a job with no drafts shows no check counts; findings sit under the chip's own words; a stale
-// or undrafted job's checks page makes Draft the one primary button.
+// Check findings (U207): a job with no draft shows no check counts; findings sit under the count's own words.
 describe("check findings on the job page", () => {
-  it("hides counts on an undrafted job, groups findings by fix/check, and puts Draft first", () => {
-    const view = source("JobWorkspace.tsx");
-    expect(view).toContain("const allIssues = job.hasApplicationMaterials && !isArchived(job) ? status?.validation?.issues ?? [] : [];");
+  it("a job without a draft has none, and what must be fixed comes under its count", () => {
+    const view = source("JobChecks.tsx");
     expect(view).toContain("{issues.length > 0 && job.hasApplicationMaterials && <CheckIssues issues={issues} sent={sent} />}");
     expect(view).toContain('<h3 className="check-band">{checkCountLabel(errors.length, 0)}</h3>');
-    expect(view).toContain('{status.state === "stale" ? "Draft again" : "Draft application"}');
-    expect(view).toContain('className={onDraft ? "btn-quiet" : "btn-primary"}');
-  });
-});
-
-describe("one next step and an honest drafted count (U207)", () => {
-  it("hides the Next line when Draft is the primary button, and the Overview says drafted, not sent", () => {
-    const workspace = readFileSync("src/renderer/JobWorkspace.tsx", "utf8");
-    expect(workspace).toContain('{!onDraft && !sent && <p className="app-check-next">');
     expect(readFileSync("src/renderer/OverviewView.tsx", "utf8")).toContain('"drafted, not sent"');
   });
 });
 
 describe("Compare with base says what its number counts (U207)", () => {
-  it("labels the count as changes", () => {
-    expect(readFileSync("src/renderer/JobWorkspace.tsx", "utf8")).toContain('plural(compareChanges.changed, "change")');
+  it("names the line it counts", () => {
+    expect(source("JobDocument.tsx")).toContain('plural(document.leftOut.length, "line")');
   });
 });
 

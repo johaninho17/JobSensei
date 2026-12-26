@@ -21,7 +21,7 @@ export type TaskDefault = { label: string; what: string; model: string; fallback
  */
 export const TASK_DEFAULTS: Record<AgyTask, TaskDefault> = {
   panel: { label: "Agy panel", what: "What you type to Agy", model: "gemini-4-hydrogen-medium", fallback: "claude-sonnet-5-5-medium", why: "Everyday questions: a quick, balanced answer." },
-  application: { label: "Applications", what: "Queued drafts: evaluation, resume, cover letter", model: "gemini-4-hydrogen-medium", fallback: "claude-sonnet-5-5-medium", why: "Benched on the demo job: the same fit and checker results as High and the larger models, and the fastest draft (about a minute)." },
+  application: { label: "Applications", what: "Queued drafts", model: "gemini-4-hydrogen-medium", fallback: "claude-sonnet-5-5-medium", why: "Benched on the demo job: the same fit and checker results as High and the larger models, and the fastest draft (about a minute)." },
   interviewPrep: { label: "Interview prep", what: "Prep rounds and the story bank", model: "gemini-4-hydrogen-high", fallback: "claude-sonnet-5-5-medium", why: "Runs rarely and must stay close to your evidence, so it gets more reasoning." },
   answers: { label: "Written answers", what: "Application questions", model: "gemini-4-hydrogen-high", fallback: "claude-sonnet-5-5-medium", why: "Short answers in your voice; more reasoning costs little time on short text." },
   reviews: { label: "Reviews", what: "Debrief and mock interview reviews", model: "gemini-4-hydrogen-medium", fallback: "claude-sonnet-5-5-medium", why: "Judgment on a transcript." },
@@ -100,7 +100,19 @@ export function spentPools(limits: QuotaLimit[], reportedSpent: Partial<Record<Q
   return spent;
 }
 
-export type ModelPick = { model: string | null; source: "yours" | "default" | "fallback" | "agy-default"; note: string | null };
+/**
+ * When Agy can run again (#735): for each pool the latest reset among its spent windows, because a spent week outlasts
+ * a five-hour reset, and of the pools the first one back. Null when Agy doesn't say it for every pool: one of them may be back sooner.
+ */
+export function quotaBackAt(limits: QuotaLimit[], pools: QuotaPool[], now = Date.now()): string | null {
+  const backs = pools.map((pool) => {
+    const resets = limits.filter((limit) => limit.pool === pool && limit.remaining <= LOW_QUOTA).map((limit) => limit.resetsAt ? Date.parse(limit.resetsAt) : 0);
+    return resets.length && resets.every((time) => time > now) ? Math.max(...resets) : null;
+  });
+  return backs.length && backs.every((time) => time !== null) ? new Date(Math.min(...backs)).toISOString() : null;
+}
+
+export type ModelPick = { model: string | null; source: "yours" | "default" | "fallback" | "agy-default"; note: string | null; /** Every model the task could run on is on the account but out of quota (#735). */ noQuota?: { pools: QuotaPool[] } };
 
 /**
  * The model a task runs on now. The user's pick, else the chosen default; when that model is not on the account
@@ -112,10 +124,13 @@ export function chooseModel(task: AgyTask, saved: Partial<TaskModels> | null | u
   const first = chosen ?? defaults.model;
   const usable = (model: string) => (!state.available || state.available.has(model)) && !(state.spent && poolOf(model) && state.spent.has(poolOf(model)!));
   if (usable(first)) return { model: first, source: chosen ? "yours" : "default", note: null };
-  const fallback = defaults.fallback;
+  // An application waits when nothing has quota (#735), so its last choice is the default itself, for a user whose own
+  // pick shares the fallback's pool.
+  const fallback = task === "application" && !usable(defaults.fallback) && usable(defaults.model) ? defaults.model : defaults.fallback;
   const why = state.available && !state.available.has(first) ? `${first} isn't on this account` : `${poolLabel(poolOf(first)!)} quota is low`;
   if (fallback !== first && usable(fallback)) return { model: fallback, source: "fallback", note: `${why}; using ${fallback}.` };
-  return { model: null, source: "agy-default", note: `${why}; using Agy's default model.` };
+  const onAccount = [first, defaults.fallback, defaults.model].filter((model) => !state.available || state.available.has(model));
+  return { model: null, source: "agy-default", note: `${why}; using Agy's default model.`, ...(onAccount.length && !onAccount.some(usable) ? { noQuota: { pools: [...new Set(onAccount.map((model) => poolOf(model)!))] } } : {}) };
 }
 
 /** A readable name for a model ID when Agy's list isn't loaded: gemini-4-neon-medium → Gemini 4 Neon (Medium). */

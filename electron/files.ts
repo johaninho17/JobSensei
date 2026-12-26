@@ -1,3 +1,4 @@
+import { noteOwnSave } from "./document-state";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, realpath, stat } from "node:fs/promises";
 import { basename, extname, join, relative, resolve, sep } from "node:path";
@@ -138,6 +139,8 @@ export async function saveMarkdownFile(workspacePath: string, input: MarkdownSav
   }
 
   await writeTextAtomic(actualPath, parsed.content);
+  // Without the record the check only says to look closer; that never stops the save itself.
+  await noteOwnSave(workspaceRoot, safeRelativePath, currentContent, parsed.content).catch(() => undefined);
   return previewFile(workspaceRoot, safeRelativePath);
 }
 

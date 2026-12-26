@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { AGY_TASKS, agyPlanLabel, LOW_QUOTA, TASK_DEFAULTS, chooseModel, hydrogenOnly, isQuotaError, parseAgyUsage, poolOf, spentPools } from "../src/shared/agy-models";
 import { agyUsageView, resetUsageState, usageSummary } from "../electron/agy-usage";
-import { headlessAgy } from "../electron/question-agent";
+import { headlessAgy } from "../electron/headless-agy";
 
 // `agy usage` as Agy prints it (2026-12-09).
 const USAGE = [
@@ -88,7 +88,7 @@ echo '{"status":"SUCCESS","conversation_id":"c-1","response":"{}","duration_seco
   it("starts each run on its task's model and writes one usage row", async () => {
     if (process.platform === "win32") return;
     const { dir, fake, calls } = await fakeAgy();
-    await headlessAgy({ task: "ratings", agyPath: fake, agyHome: dir, cwd: dir })("prompt", { conversationId: null });
+    await headlessAgy({ task: "ratings", jsonSchema: "{}", agyPath: fake, agyHome: dir, cwd: dir })("prompt", { conversationId: null });
     expect((await calls())[0]).toContain(`--model ${TASK_DEFAULTS.ratings.model}`);
     const rows = (await readFile(join(dir, ".sensei", "usage.jsonl"), "utf8")).trim().split("\n").map((line) => JSON.parse(line));
     expect(rows).toEqual([expect.objectContaining({ task: "ratings", model: TASK_DEFAULTS.ratings.model, source: "default", status: "ok", seconds: 2.5, totalTokens: 125 })]);
@@ -109,14 +109,38 @@ echo '{"status":"SUCCESS","conversation_id":"c-1","response":"{}","duration_seco
     if (process.platform === "win32") return;
     const { dir, fake, calls } = await fakeAgy();
     // The answers default (Hydrogen High) isn't in the fake list; its fallback (Sonnet 5.5 Medium) is.
-    await headlessAgy({ task: "answers", agyPath: fake, agyHome: dir, cwd: dir })("prompt", { conversationId: null });
+    await headlessAgy({ task: "answers", jsonSchema: "{}", agyPath: fake, agyHome: dir, cwd: dir })("prompt", { conversationId: null });
     expect((await calls())[0]).toContain(`--model ${TASK_DEFAULTS.answers.fallback}`);
+  });
+
+  it("ends the process of a stopped run and of no other, and does not try again", async () => {
+    if (process.platform === "win32") return;
+    const { dir } = await fakeAgy();
+    const slow = join(dir, "slow-agy");
+    await writeFile(slow, `#!/bin/sh\ncase "$1" in models|usage) exit 1;; esac\necho "$$ $*" >> "${dir}/slow.txt"\nexec sleep 30\n`);
+    await chmod(slow, 0o755);
+    const run = (prompt: string, signal: AbortSignal) => headlessAgy({ task: "answers", jsonSchema: "{}", agyPath: slow, agyHome: dir, cwd: dir })(prompt, { conversationId: null, signal }).then(() => "answered", (error: Error) => error.message);
+    const [one, two] = [new AbortController(), new AbortController()];
+    const first = run("first", one.signal);
+    const second = run("second", two.signal);
+    const started = async () => (await readFile(join(dir, "slow.txt"), "utf8").catch(() => "")).trim().split("\n").filter(Boolean);
+    const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+    await expect.poll(async () => (await started()).length).toBe(2);
+    const pidOf = async (prompt: string) => Number((await started()).find((row) => row.includes(prompt))!.split(" ")[0]);
+    one.abort();
+    expect(await first).toBe("Agy was stopped.");
+    await expect.poll(async () => alive(await pidOf("first"))).toBe(false);
+    expect(alive(await pidOf("second"))).toBe(true);
+    two.abort();
+    await second;
+    expect(await started()).toHaveLength(2);
+    expect((await usageSummary(dir)).find((row) => row.task === "answers")).toMatchObject({ failed: 0 });
   });
 
   it("retries once on the fallback when a run reports a spent pool, and logs both runs", async () => {
     if (process.platform === "win32") return;
     const { dir, fake, calls } = await fakeAgy(TASK_DEFAULTS.ratings.model);
-    const reply = await headlessAgy({ task: "ratings", agyPath: fake, agyHome: dir, cwd: dir })("prompt", { conversationId: null });
+    const reply = await headlessAgy({ task: "ratings", jsonSchema: "{}", agyPath: fake, agyHome: dir, cwd: dir })("prompt", { conversationId: null });
     expect(reply.response).toBe("{}");
     const made = await calls();
     expect(made).toHaveLength(2);

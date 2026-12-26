@@ -38,6 +38,9 @@ import {
   validateCoverLetterAuditJson,
   validateResumeAuditJson,
   type ClaimFailure,
+  employerBullets,
+  skillSectionLines,
+  splitSentences,
   ClaimValidationError,
 } from "./application-artifacts";
 import { currentManifestHash } from "./context-manifest-hash";
@@ -48,15 +51,22 @@ import { evaluationView, fitSettingsOf, normalizeEvidenceClassifications, scoreE
 import { agyEvaluationSchema } from "../src/shared/evaluation";
 import { FRAMING_LABELS, FRAMING_MAX_LEVEL, type FramingStop } from "../src/shared/agy-behavior";
 import type { RatedLine } from "./stretch-score";
-import { baseBulletInPlace, canonicalCoverLetterDrifts, canonicalResumeDrifts } from "./canonical-resume";
+import { baseBulletInPlace, type CanonicalDrift } from "./canonical-resume";
+import { fingerprint, partKey, protectedDrifts, readDocumentState, type DocumentState } from "./document-state";
+import { plainLine } from "../src/shared/job-lines";
+import { findingSentence, lineText, type NoteDocument } from "../src/shared/line-notes";
 import { readCandidateProfile } from "./candidate-profile";
 import { readContactChanges } from "./resume-additions";
-import { applyContactChanges, contactHeader, oldContactDetails, withContactChanges, type ContactChanges } from "./contact-details";
+import { contactHeader, oldContactDetails, type ContactChanges } from "./contact-details";
+import { readBaseCoverLetter } from "./base-cover-letter";
+import { truthFailures, type TruthLine } from "./line-truth";
 import { readJobTracker } from "./tracker";
 import { effectiveStatus } from "../src/shared/tracker";
 import { lineKey, scoreStretch } from "./stretch-score";
 
-interface LoadedApplication {
+export interface LoadedApplication {
+  /** The candidate's base letter as the run saw it, or as it is now for drafts that kept none. */
+  baseLetter: string[];
   jobPath: string;
   statePath: string;
   run: ApplicationRun | null;
@@ -72,6 +82,8 @@ interface LoadedApplication {
   coverMarkdown: string | null;
   /** Keys (lineKey) of lines the user chose to keep despite the framing setting (#97). */
   keptLines: Set<string>;
+  /** The documents as the person last saved them here, and the changed parts they kept (#718). */
+  documentState: DocumentState;
   applicationContext: ApplicationContext | null;
   candidateProfile: CandidateProfile | null;
   jobDescriptionText: string | null;
@@ -232,10 +244,12 @@ export async function validateJobApplication(workspacePath: string, jobId: strin
     });
   }
 
-  const issues: ValidationIssue[] = [];
-  validateRunIntegrity(loaded, issues);
-  validateVisibleArtifacts(loaded, issues);
-  const stretch = validateEvidenceMap(loaded, issues);
+  const found: ValidationIssue[] = [];
+  validateRunIntegrity(loaded, found);
+  validateVisibleArtifacts(loaded, found);
+  const paperwork: ValidationIssue[] = [];
+  const stretch = validateEvidenceMap(loaded, found, paperwork);
+  const issues = found.filter((finding) => stillOpen(loaded, finding));
   const framingStop = loaded.snapshot?.settingsScore?.behavior.framing ?? "framed";
   // Lines edited or reverted since drafting are no longer in the documents, so they aren't flagged.
   const currentLines = (stretch?.lines ?? []).filter((line) => inDocument(line.artifact === "resume" ? loaded.resumeMarkdown : loaded.coverMarkdown, line.text));
@@ -259,6 +273,7 @@ export async function validateJobApplication(workspacePath: string, jobId: strin
     coverLetterSkipped: loaded.snapshot?.coverLetterPlan?.write === false ? loaded.snapshot.coverLetterPlan.reason : null,
     settingsScore: loaded.snapshot?.settingsScore ?? null,
     issues,
+    paperwork,
   });
 
   if (persistRunState && loaded.run) {
@@ -526,12 +541,43 @@ export function confidentialNameIssues(
   return found;
 }
 
+/** A protected part in words: "the education", "the dates at Northstar Labs". */
+function partName({ field, expected }: CanonicalDrift): string {
+  if (field === "candidateName") return "the name";
+  if (field === "contact" || field === "coverLetter.contact") return "the contact details";
+  if (field === "education") return "the education";
+  if (field === "sections") return "the sections or the list of jobs";
+  if (/^employers\[/.test(field)) return `the employer ${expected}`;
+  const dot = field.lastIndexOf(".");
+  const what = { title: "the job title", dateRange: "the dates", location: "the location" }[field.slice(dot + 1)] ?? "the heading";
+  return `${what} at ${field.slice(0, dot)}`;
+}
+
 /**
- * The header a draft is held to, with the contact details changed since (#705): a document corrected by hand is not
- * "changed", and one that still shows the old detail is OLD_CONTACT_DETAILS's to say.
+ * The base resume's own parts come through a draft unchanged. The person may change them: while the document is the one
+ * they last saved here, that only waits for a look, and once kept it is done. Any other text has to be fixed (#718).
  */
-function withChangedContact(baseline: CanonicalResumeBaseline, changes: ContactChanges): CanonicalResumeBaseline {
-  return { ...baseline, headerLines: applyContactChanges(baseline.headerLines, changes, "compare").lines };
+function protectedPartIssues(loaded: LoadedApplication, document: NoteDocument, artifact: string, markdown: string): ValidationIssue[] {
+  const own = loaded.documentState.saved[document] === fingerprint(markdown);
+  const drifts = protectedDrifts(document, markdown, loaded.snapshot!.canonicalResume!, loaded.contactChanges);
+  // A job added or taken out moves the ones below it; that is one change.
+  const once = (own && drifts.some((drift) => drift.field === "sections") ? drifts.filter((drift) => !/^employers\[/.test(drift.field)) : drifts)
+    .filter((drift) => !loaded.documentState.keptParts.includes(partKey(drift)));
+  return once.map((drift) => ({
+    ...(own
+      ? issue(document === "resume" ? "RESUME_EDITED_BY_USER" : "COVER_LETTER_EDITED_BY_USER", artifact, drift.field, `The user changed ${partName(drift)} after the draft.`, "Keep the user's own edit.", "warning")
+      : issue(drift.code, artifact, drift.field, `Protected ${document} content changed: ${partName(drift)}.`, "Regenerate through canonical composition; only skills and experience bullets may change.", "error")),
+    expected: drift.expected,
+    actual: drift.actual,
+  }));
+}
+
+/** Findings about a line the person kept, or one that is no longer in the document, are done (U229). */
+function stillOpen(loaded: LoadedApplication, finding: ValidationIssue): boolean {
+  if (!/_GROUNDING_/.test(finding.code) || finding.severity === "error") return true;
+  const sentence = findingSentence(finding);
+  if (!sentence || !finding.explanation?.sentence) return true;
+  return !loaded.keptLines.has(lineKey(sentence)) && inDocument(finding.code.startsWith("COVER") ? loaded.coverMarkdown : loaded.resumeMarkdown, sentence);
 }
 
 function oldContactIssues(loaded: LoadedApplication): ValidationIssue[] {
@@ -594,20 +640,7 @@ function validateVisibleArtifacts(loaded: LoadedApplication, issues: ValidationI
   } else {
     collectError(issues, "RESUME_CONTENT_INVALID", loaded.resumeName, () => validateApplicationArtifact(loaded.resumeMarkdown!, "resume", { baseHasSummary: Boolean(loaded.snapshot?.canonicalResume?.summaryHeadingLine), baseHasEducation: !loaded.snapshot?.canonicalResume || Boolean(loaded.snapshot.canonicalResume.educationHeadingLine) }));
     if (loaded.snapshot?.canonicalResume) {
-      for (const drift of canonicalResumeDrifts(withContactChanges(loaded.resumeMarkdown, loaded.contactChanges, "resume", "compare"), withChangedContact(loaded.snapshot.canonicalResume, loaded.contactChanges))) {
-        issues.push({
-          ...issue(
-            drift.code,
-            loaded.resumeName,
-            drift.field,
-            `Protected resume content changed in ${drift.field}.`,
-            "Regenerate through canonical composition; only skills and experience bullets may change.",
-            "error",
-          ),
-          expected: drift.expected,
-          actual: drift.actual,
-        });
-      }
+      issues.push(...protectedPartIssues(loaded, "resume", loaded.resumeName, loaded.resumeMarkdown));
     }
     // Keywords the evidence backs, not lines changed (#574, ledger R15): a suggestion, never forced, so it can't push
     // a draft to pile up keywords or invent one.
@@ -705,20 +738,7 @@ function validateVisibleArtifacts(loaded: LoadedApplication, issues: ValidationI
     try {
       result = validateApplicationArtifact(loaded.coverMarkdown, "cover-letter", { letterHardWordMax: loaded.applicationContext?.coverLetterBrief?.hardWordMax ?? null });
       if (loaded.snapshot?.canonicalResume) {
-        for (const drift of canonicalCoverLetterDrifts(withContactChanges(loaded.coverMarkdown, loaded.contactChanges, "letter", "compare"), withChangedContact(loaded.snapshot.canonicalResume, loaded.contactChanges))) {
-          issues.push({
-            ...issue(
-              drift.code,
-              "cover_letter.md",
-              drift.field,
-              "The cover-letter candidate contact block differs from the canonical base resume.",
-              "Regenerate the cover letter through canonical composition.",
-              "error",
-            ),
-            expected: drift.expected,
-            actual: drift.actual,
-          });
-        }
+        issues.push(...protectedPartIssues(loaded, "letter", "cover_letter.md", loaded.coverMarkdown));
       }
     } catch (error) {
       issues.push(issue("COVER_LETTER_INVALID", "cover_letter.md", null, error instanceof Error ? error.message : String(error), "Leave the draft pending review; do not enter an automatic repair loop.", "error"));
@@ -908,7 +928,7 @@ export function framingIssues(lines: RatedLine[], stop: FramingStop): Validation
     "Reword it closer to the cited evidence, or change the setting in Agy → Behavior.", "warning"));
 }
 
-function validateEvidenceMap(loaded: LoadedApplication, issues: ValidationIssue[]): (StretchScore & { lines: RatedLine[] }) | null {
+function validateEvidenceMap(loaded: LoadedApplication, issues: ValidationIssue[], paperwork: ValidationIssue[]): (StretchScore & { lines: RatedLine[] }) | null {
   if (loaded.evidenceUnreadable || !loaded.evidence) {
     issues.push(issue("EVIDENCE_MAP_INCOMPLETE", ".sensei/application_evidence.json", null, "The compact evidence map is missing or malformed.", "The drafts remain reviewable, but their claim grounding is not fully machine-verified.", "warning"));
     return null;
@@ -926,7 +946,12 @@ function validateEvidenceMap(loaded: LoadedApplication, issues: ValidationIssue[
   if (loaded.evidence.resume.publicArtifact !== loaded.resumeName) {
     issues.push(issue("EVIDENCE_MAP_MISMATCH", ".sensei/application_evidence.json", "resume.publicArtifact", "The evidence map identifies another resume.", "Stop and leave the drafts pending review.", "error"));
   }
-  const resumeFailures = collectClaimIssues(issues, "RESUME_GROUNDING_INVALID", (claimFailures) => validateResumeAuditJson(
+  const { resumeLines, letterLines } = truthLines(loaded);
+  const sources = { snapshot: loaded.snapshot, baseLetter: loaded.baseLetter, keywords: loaded.evidence.keywords };
+  const resumeFailures = claimIssues(issues, "RESUME_GROUNDING_INVALID", truthFailures(resumeLines, sources));
+  const coverFailures = claimIssues(issues, "COVER_GROUNDING_INVALID", truthFailures(letterLines, sources));
+  const untrue = new Set([...resumeFailures, ...coverFailures].map((failure) => lineKey(failure.explanation.sentence ?? "")));
+  collectClaimIssues(paperwork, issues, untrue, "RESUME_GROUNDING_INVALID", (claimFailures) => validateResumeAuditJson(
     resumeAuditFromEvidence(loaded.evidence!),
     {
       publicMarkdown: loaded.resumeMarkdown!,
@@ -938,7 +963,7 @@ function validateEvidenceMap(loaded: LoadedApplication, issues: ValidationIssue[
       claimFailures,
     },
   ));
-  const coverFailures = !letter ? [] : collectClaimIssues(issues, "COVER_GROUNDING_INVALID", (claimFailures) => validateCoverLetterAuditJson(
+  if (letter) collectClaimIssues(paperwork, issues, untrue, "COVER_GROUNDING_INVALID", (claimFailures) => validateCoverLetterAuditJson(
     coverAuditFromEvidence(loaded.evidence!, letter),
     {
       publicMarkdown: loaded.coverMarkdown!,
@@ -946,7 +971,7 @@ function validateEvidenceMap(loaded: LoadedApplication, issues: ValidationIssue[
       snapshot: loaded.snapshot!,
       applicationRunId: loaded.run!.runId,
       claimFailures,
-      baseLetter: loaded.applicationContext?.coverLetterBrief?.baseLetter,
+      baseLetter: loaded.baseLetter,
     },
   ));
   const snapshot = loaded.snapshot;
@@ -960,10 +985,8 @@ function validateEvidenceMap(loaded: LoadedApplication, issues: ValidationIssue[
       ...(snapshot.canonicalResume?.originalSkillsLines ?? []),
     ],
     rowText: new Map(snapshot.evidenceRows.map((row) => [row.evidenceId, `${row.claim} ${row.scope}`])),
-    // Only failures that mean the line says more than its evidence; evidence-rule failures (corroboration,
-    // routing, currency) are reported as warnings but are not inflation.
+    // Lines nothing the person has shows. How well Agy cited (corroboration, routing, labels) is paperwork, not inflation.
     unsupported: [...resumeFailures, ...coverFailures]
-      .filter((failure) => INFLATION_FAILURE.test(failure.message))
       .map((failure) => ({ text: failure.explanation.sentence ?? "", reason: failure.message }))
       .filter((line) => line.text),
   });
@@ -1029,7 +1052,7 @@ export async function citedEvidenceIds(statePath: string, evidence: unknown): Pr
   return ids.size ? ids : null;
 }
 
-async function loadApplication(workspacePath: string, jobId: string): Promise<LoadedApplication> {
+export async function loadApplication(workspacePath: string, jobId: string): Promise<LoadedApplication> {
   if (!/^[a-z0-9][a-z0-9-]*$/i.test(jobId)) throw new Error("The canonical job ID is invalid.");
   const workspace = resolve(workspacePath);
   const jobPath = assertInsideWorkspace(workspace, join(workspace, "jobs", jobId));
@@ -1045,6 +1068,7 @@ async function loadApplication(workspacePath: string, jobId: string): Promise<Lo
   const tracker = await readJobTracker(jobPath).catch(() => null);
   const pdfs = await readdir(join(jobPath, "pdfs")).catch(() => [] as string[]);
   const loaded: LoadedApplication = {
+    baseLetter: await baseLetterOf(workspace, statePath, applicationContext, candidateProfile),
     jobPath,
     statePath,
     run: await readStateWithLegacy(statePath, jobPath, "application_run.json", applicationRunSchema),
@@ -1058,6 +1082,7 @@ async function loadApplication(workspacePath: string, jobId: string): Promise<Lo
     resumeMarkdown: resumeName ? await readOptionalText(join(jobPath, resumeName)) : null,
     coverMarkdown: await readOptionalText(join(jobPath, "cover_letter.md")),
     keptLines: new Set((await readOptionalJson(join(statePath, FRAMING_CHOICES_FILE), framingChoicesSchema))?.kept.map(lineKey) ?? []),
+    documentState: await readDocumentState(workspace, jobId),
     applicationContext,
     candidateProfile,
     jobDescriptionText: await readOptionalText(join(jobPath, "original_jd.md")) ?? await readOptionalText(join(jobPath, "original_jd.txt")),
@@ -1067,6 +1092,16 @@ async function loadApplication(workspacePath: string, jobId: string): Promise<Lo
   // A run that writes no letter (src/shared/cover-letter-policy.ts) ignores any cover_letter.md left from an older run.
   if (loaded.snapshot?.coverLetterPlan?.write === false) loaded.coverMarkdown = null;
   return loaded;
+}
+
+async function baseLetterOf(workspace: string, statePath: string, context: ApplicationContext | null, profile: CandidateProfile | null): Promise<string[]> {
+  if (context) { if (context.coverLetterBrief?.baseLetter?.length) return context.coverLetterBrief.baseLetter; }
+  else {
+    // A run file in an older form still holds the letter.
+    const saved = await readOptionalJson(join(statePath, "application_context.json"), { parse: (value: unknown) => (value as { coverLetterBrief?: { baseLetter?: unknown } } | null)?.coverLetterBrief?.baseLetter });
+    if (Array.isArray(saved) && saved.length && saved.every((part) => typeof part === "string")) return saved;
+  }
+  return (await readBaseCoverLetter(workspace, profile).catch(() => null))?.paragraphs ?? [];
 }
 
 async function readStateWithLegacy<T>(statePath: string, jobPath: string, name: string, schema: { parse(value: unknown): T }): Promise<T | null> {
@@ -1084,16 +1119,39 @@ async function readJsonState<T>(path: string, schema: { parse(value: unknown): T
 }
 
 const MAX_CLAIM_ISSUES = 10;
-/** Grounding failures that mean a line claims more than its evidence (used by the stretch score). */
-const INFLATION_FAILURE = /names terms|skills not found|upgrades ownership|public metric|share no wording|denylist|deny:/i;
+/** Every line of the documents that is checked for truth, with the rows Agy cited for it, if any. */
+function truthLines(loaded: LoadedApplication): { resumeLines: TruthLine[]; letterLines: TruthLine[] } {
+  const cited = (mappings: Array<{ publicText: string; evidenceIds: string[] }> = []) => {
+    const ids = new Map(mappings.map((mapping) => [lineKey(mapping.publicText), mapping.evidenceIds]));
+    return (text: string) => ids.get(lineKey(text)) ?? [];
+  };
+  const resumeIds = cited(loaded.evidence?.resume.claimMappings), letterIds = cited(loaded.evidence?.coverLetter?.claimMappings);
+  const resume = loaded.resumeMarkdown ?? "";
+  const mapped = new Set([...(loaded.evidence?.resume.claimMappings ?? []), ...(loaded.evidence?.coverLetter?.claimMappings ?? [])].map((mapping) => lineKey(mapping.publicText)));
+  const saved = { resume: loaded.documentState.saved.resume === fingerprint(resume), letter: loaded.documentState.saved.letter === fingerprint(loaded.coverMarkdown ?? "") };
+  // The person's own words are asked about only for a tool or number nothing shows (U229).
+  const byHand = (document: "resume" | "letter", text: string) => saved[document] && !mapped.has(lineKey(text));
+  return {
+    resumeLines: [
+      ...(loaded.snapshot?.canonicalResume?.employers ?? []).flatMap(({ name }) => employerBullets(resume, name).map((text) => ({ text, kind: "bullet" as const, employer: name, evidenceIds: resumeIds(text), byHand: byHand("resume", text) }))),
+      ...skillSectionLines(resume).map((text) => ({ text, kind: "skills" as const, evidenceIds: resumeIds(text), byHand: byHand("resume", text) })),
+    ],
+    letterLines: loaded.coverMarkdown ? coverLetterBodyParagraphs(loaded.coverMarkdown).flatMap(splitSentences).map((text) => ({ text, kind: "sentence" as const, evidenceIds: letterIds(text), byHand: byHand("letter", text) })) : [],
+  };
+}
 
-/**
- * Grounding warnings name every failing line with the rows it cited. A stale manifest is
- * MANIFEST_STALE's job, so it is not repeated here.
- */
-function collectClaimIssues(issues: ValidationIssue[], code: string, run: (claimFailures: ClaimFailure[]) => unknown): ClaimFailure[] {
+/** How well Agy cited: for Agy and the diagnostics file, never shown to the person (#515). A line already found untrue is left out; the denylist is the person's own rule and stays a warning. */
+function collectClaimIssues(paperwork: ValidationIssue[], issues: ValidationIssue[], untrue: Set<string>, code: string, run: (claimFailures: ClaimFailure[]) => unknown): void {
   const claimFailures: ClaimFailure[] = [];
-  collectError(issues, code, ".sensei/application_evidence.json", () => run(claimFailures), "warning");
+  collectError(paperwork, code, ".sensei/application_evidence.json", () => run(claimFailures), "warning");
+  for (const failure of claimFailures.filter(({ explanation }) => explanation.claimType === "denylist")) {
+    issues.push(issue(code, ".sensei/application_evidence.json", null, failure.message, "Take out what the person asked to keep out of applications.", "warning"));
+  }
+  claimIssues(paperwork, code, claimFailures.filter((failure) => failure.explanation.claimType !== "denylist" && !untrue.has(lineKey(failure.explanation.sentence ?? ""))));
+}
+
+/** Names every failing line with the rows it cited. A stale manifest is MANIFEST_STALE's job, so it is not repeated here. */
+function claimIssues(issues: ValidationIssue[], code: string, claimFailures: ClaimFailure[]): ClaimFailure[] {
   const hint = "Cite the evidence row that names or spells out the claim's terms, or reword the line to what the row says.";
   for (const failure of claimFailures.slice(0, MAX_CLAIM_ISSUES)) {
     issues.push(issue(code, ".sensei/application_evidence.json", null, failure.message, hint, "warning", failure.explanation));

@@ -60,15 +60,28 @@ describe("rename a job folder to match its details (#115)", () => {
     expect(linked.map((recording) => recording.jobId)).toEqual(["northstar-labs-support-engineer", "northstar-labs-support-engineer"]);
   });
 
+  it("keeps a recording linked only by its file name, and never links one that was only suggested (#740, U230)", async () => {
+    const { root, write } = await workspace();
+    await write("debrief/acme-recruiter.md", "A call about the queue.");
+    await write("debrief/tuesday.md", "Meeting Title: Acme support engineer interview\n\nAcme asked about the queue.");
+    await write("debrief/lunch.md", "Lunch.");
+    await renameJobFolder(root, OLD);
+    const NEW = "northstar-labs-support-engineer";
+    const after = await scanRecordings(root, [{ id: NEW, company: "Northstar Labs", title: "Support Engineer" }]);
+    expect(Object.fromEntries(after.map((recording) => [recording.path, recording.jobId]))).toEqual({ "debrief/acme-recruiter.md": NEW, "debrief/lunch.md": null, "debrief/tuesday.md": null });
+  });
+
   it("puts every stored reference back when the folder can't be moved", async () => {
     const { root, write } = await workspace();
     await write("debrief/call.md", "A call.");
+    await write("debrief/acme-recruiter.md", "Another call.");
     await linkRecordings(root, ["debrief/call.md"], OLD);
     const read = () => Promise.all([".sensei/content-sources.json", "profile/answer_bank.json", `jobs/${OLD}/.sensei/application_draft.json`, `jobs/${OLD}/Alex_Morgan_Acme_Resume.md`].map((path) => readFile(join(root, path), "utf8")));
     const before = await read();
     // The log can't be written: its place is taken by a folder, so the last step fails after the move.
     await mkdir(join(root, ".sensei/activity.jsonl"), { recursive: true });
-    await expect(renameJobFolder(root, OLD)).rejects.toThrow();
+    // What to do, in plain words, never the system's own error.
+    await expect(renameJobFolder(root, OLD)).rejects.toThrow(/^The folder couldn't be renamed\. Close .* try again\.$/);
     expect(await read()).toEqual(before);
     expect(existsSync(join(root, "jobs/northstar-labs-support-engineer"))).toBe(false);
   });

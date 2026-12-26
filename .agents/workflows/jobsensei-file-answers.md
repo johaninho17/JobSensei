@@ -1,10 +1,10 @@
 ---
-description: File the candidate's answers to Profile questions into their career record files, updating the row that already covers each one (run by the app in the background).
+description: File the candidate's answers to Questions for you into their career record files, updating the row that already covers each one (run by the app in the background).
 ---
 
-# JobSensei: file Profile answers
+# JobSensei: file the answers to Questions for you
 
-The app runs this in the background with the candidate's new answers to Profile questions and their career record files, each with its rows. Each answer is the candidate's own first-hand statement. Decide what each answer changes; the app checks your choice and edits the file.
+The app runs this in the background with the candidate's new answers to Questions for you and their career record files, each with its rows. Each answer is the candidate's own first-hand statement. Decide what each answer changes; the app checks your choice and edits the file.
 
 ## Update first, add only when nothing covers it
 

@@ -1,5 +1,4 @@
-// What a found job (a Job Search match) can do, wherever it is shown: Job Search and Today use these, so Draft and
-// Save behave and read the same on both pages.
+// What a found job (a match of the job search) can do, in Jobs and behind it, and what the toast says.
 
 type FoundApi = { saveJob: (id: string) => Promise<unknown> };
 
@@ -22,6 +21,3 @@ export async function draftFound(ids: string[], queue: (id: string) => Promise<n
 export function foundError(reason: unknown): string {
   return reason instanceof Error ? reason.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : String(reason);
 }
-
-/** The DOM id of a match row, so another page can open Job Search on it. */
-export const foundRowId = (id: string) => `found-${id}`;

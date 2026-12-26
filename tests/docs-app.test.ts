@@ -26,11 +26,11 @@ describe("in-app docs", () => {
   it("speaks to the recruiter about their candidates in the Recruiter Edition (2026-11-11)", () => {
     const recruiter = DOCS.map((name) => featureText(featuresFor("recruiter"), read(name))).join("\n");
     for (const phrase of ["Career context", "(Setup)", "Setup →", "your work records", "Add jobs instead"]) expect(recruiter, phrase).not.toContain(phrase);
-    for (const phrase of ["Postings", "Profile → Notes", "Mark applied", "Instructions for Agy", "every checked file"]) expect(recruiter.toLowerCase(), phrase).toContain(phrase.toLowerCase());
+    for (const phrase of ["Postings", "the candidate → Notes", "Mark applied", "Instructions for Agy", "every checked file"]) expect(recruiter.toLowerCase(), phrase).toContain(phrase.toLowerCase());
     const solo = DOCS.map((name) => featureText(featuresFor("solo"), read(name))).join("\n");
-    for (const phrase of ["Postings", "Profile → Notes", "Mark applied"]) expect(solo, phrase).not.toContain(phrase);
-    // The regular app's page is Profile (U205); "Career context" and "Your content" are old names (U207 docs pass).
-    expect(solo).toContain("Profile → Sources");
+    for (const phrase of ["Postings", "the candidate → Notes", "Mark applied"]) expect(solo, phrase).not.toContain(phrase);
+    // The regular app's page is About you (U229); "Career context" and "Your content" are old names (U207 docs pass).
+    expect(solo).toContain("About you → Your files");
     for (const stale of ["Career context", "Your content", ", Closed)"]) expect(solo, stale).not.toContain(stale);
   });
 

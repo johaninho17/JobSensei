@@ -43,6 +43,7 @@ import { writeJsonAtomic, writeTextAtomic, readTextFile } from "./persistence";
 import { assertInsideWorkspace } from "./workspace";
 import { companyArgument, recordJobCompany } from "./job-company";
 import { readCandidateAreas, readCandidateProfile } from "./candidate-profile";
+import { theirWords } from "../src/shared/whose";
 
 /**
  * How a failed finalize tells Agy what to do next (#109). A "Fix" error is something Agy can correct in its own draft
@@ -156,7 +157,7 @@ export function pruneBundleSkills(bundle: ExpandedApplicationBundle, snapshot: E
     return pruned.text ? [{ ...line, text: pruned.text }] : [];
   });
   if (!removed.length) return bundle;
-  return { ...bundle, warnings: [...bundle.warnings, `Removed skills your evidence and base resume don't name, or Agy marked as not backed: ${removed.join(", ")}.`], resume: { ...bundle.resume, skillsLines } };
+  return { ...bundle, warnings: [...bundle.warnings, `${theirWords("Removed skills your evidence and base resume don't name, or Agy marked as not backed:")} ${removed.join(", ")}.`], resume: { ...bundle.resume, skillsLines } };
 }
 
 /** Puts the base resume's spoken languages in place of the draft's and names what that leaves out (`withBaseLanguages` owns the rule, #738). */
@@ -170,7 +171,7 @@ export function keepBaseLanguages(bundle: ExpandedApplicationBundle, snapshot: E
     const row = `base:skills:${snapshot.canonicalResume!.originalSkillsLines.indexOf(text) + 1}`;
     return { text, evidenceIds: usableRows(snapshot).some(({ evidenceId }) => evidenceId === row) ? [row] : [] };
   });
-  const warnings = leftOut.length ? [`Left out of the skills, because your base resume doesn't say it: ${leftOut.join(", ")}.`] : [];
+  const warnings = leftOut.length ? [`${theirWords("Left out of the skills, because your base resume doesn't say it:")} ${leftOut.join(", ")}.`] : [];
   return { ...bundle, warnings: [...bundle.warnings, ...warnings], resume: { ...bundle.resume, skillsLines } };
 }
 
@@ -523,6 +524,7 @@ export async function finalizeApplication(workspacePath: string, jobId: string, 
       settingsScore: null,
       ats: null,
       keywordClasses: [],
+      paperwork: [],
       issues: inputValidationIssues(error, mayRetry),
     };
     if (persistRunState) {
@@ -565,11 +567,12 @@ export async function recordRunDuration(workspacePath: string, jobId: string, no
 export function finalizeOutput(report: ApplicationValidationReport, durationSeconds: number | null): string {
   const errors = report.issues.filter((issue) => issue.severity === "error");
   const warnings = report.issues.filter((issue) => issue.severity !== "error");
+  // How well the lines are cited is told to Agy here and nowhere else (#515).
   const summary = {
     status: report.status,
     mustFix: errors.map((issue) => ({ code: issue.code, field: issue.field, message: issue.message, repairHint: issue.repairHint })),
     // Every match has the same message, so its line says which skill.
-    warnings: warnings.map((issue) => ({ code: issue.code, message: issue.code === "RESUME_KEYWORD_REWORDED" ? `${issue.message} ${issue.explanation?.sentence ?? ""}` : issue.message })),
+    warnings: [...warnings, ...(report.paperwork ?? [])].map((issue) => ({ code: issue.code, message: issue.code === "RESUME_KEYWORD_REWORDED" ? `${issue.message} ${issue.explanation?.sentence ?? ""}` : issue.message })),
     ...(report.putBack.length ? { putBack: report.putBack } : {}),
     ...(report.keywordNotes.length ? { keywordNotes: report.keywordNotes } : {}),
     fitScore: report.fitScore,

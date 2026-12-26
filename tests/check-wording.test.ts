@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { CheckIssues, issueKind, validatedCopy } from "../src/renderer/JobWorkspace";
+import { CheckIssues, issueKind, validatedCopy } from "../src/renderer/JobChecks";
 import { BUILDER_WORDS, findingWords, hasOwnWords } from "../src/shared/check-wording";
 import { validationIssueSchema } from "../src/shared/schemas";
 
@@ -56,7 +56,7 @@ describe("the application check in plain words", () => {
 
   it("the summary never says ready while something is open, and gives the same count", () => {
     const open = [issue("COVER_LETTER_CONCISE", "Short."), issue("ATS_PDF_STALE", "Old.")];
-    expect(validatedCopy([])).toBe("Checked and ready to send.");
+    expect(validatedCopy([])).toBe("Checked. The check found nothing to look at.");
     expect(validatedCopy(open)).toBe("Checked, with 2 to check before you send it.");
     expect(validatedCopy([...open, issue("RESUME_KEYWORD_REWORDED", "Matched.")])).toBe("Checked, with 3 to check before you send it, first the 1 skill Agy matched in other words.");
   });

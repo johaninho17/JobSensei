@@ -10,6 +10,6 @@ describe("Agy auto-compact", () => {
   });
   it("is passed by the panel terminal and by background runs", () => {
     expect(readFileSync("electron/terminal.ts", "utf8")).toContain("...(agy ? agyCompactEnv() : {})");
-    expect(readFileSync("electron/question-agent.ts", "utf8")).toContain("...agyCompactEnv()");
+    expect(readFileSync("electron/headless-agy.ts", "utf8")).toContain("...agyCompactEnv()");
   });
 });

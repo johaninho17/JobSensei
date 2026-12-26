@@ -133,7 +133,7 @@ describe("Profile answers go to their owners", () => {
     expect(prompt).toContain("context:northstar:looker | 2025 | Reporting | Built Looker dashboards. | Dashboards only.");
     expect(result.filed.map((answer) => answer.action)).toEqual(["update", "remove"]);
     const record = await readFile(join(root, file), "utf8");
-    expect(record).toContain("| context:northstar:looker | 2025 | Reporting | Built Looker dashboards and modeled their LookML. | Dashboards and their LookML. | Work email; updated: Profile question, answered 2026-11-10 | high | eligible |");
+    expect(record).toContain("| context:northstar:looker | 2025 | Reporting | Built Looker dashboards and modeled their LookML. | Dashboards and their LookML. | Work email; updated: Question for you, answered 2026-11-10 | high | eligible |");
     expect(record).not.toContain("Kotlin");
     expect(record.match(/\| context:/g)).toHaveLength(1);
     expect((await readAnswerInbox(root)).map((answer) => answer.status)).toEqual(["filed", "filed", "pending"]);
