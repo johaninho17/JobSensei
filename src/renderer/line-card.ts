@@ -4,6 +4,8 @@ import { lineText } from "../shared/line-notes";
 export type CardLine = {
   id: string;
   text: string;
+  /** The words it starts with in bold. */
+  bold?: string | null;
   kind: "same" | "changed" | "new";
   /** The line in the base document this one replaced; null for a new line. */
   before?: string | null;

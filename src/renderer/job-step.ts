@@ -5,8 +5,10 @@ import { appliedToday, effectiveStatus, isArchived } from "../shared/tracker";
 import { resumeStep } from "./next-step";
 
 export type JobStepKind = "queued" | "write" | "check" | "found" | "pdfs" | "mark" | "applied" | "offer" | "round" | "prepare";
-export type JobStep = { kind: JobStepKind; sentence: string; detail?: string; /** None while the job waits for Agy. */ action?: string };
+export type JobStep = { kind: JobStepKind; sentence: string; detail?: string; /** None while the job waits for Agy. */ action?: string; /** The quiet way, never the loudest button: taking "applied" back, or marking it once the posting is open. */ quiet?: string };
 export type PdfState = "none" | "stale" | "current";
+
+export const OPEN_POSTING = "Open the posting";
 
 export function jobStep(input: {
   job: JobFolderSummary;
@@ -19,6 +21,8 @@ export function jobStep(input: {
   otherErrors: number;
   /** Null until read. */
   pdf: PdfState | null;
+  /** The posting has a web address, where the application is sent. */
+  link: boolean;
   /** Only a resume goes out, so there is one PDF. */
   onePdf: boolean;
   /** The next step of the round itself, in its own words (roundStep), so both places say the same. */
@@ -30,7 +34,11 @@ export function jobStep(input: {
   const { job, queue, documents, pdf } = input;
   const status = effectiveStatus(job);
   if (isArchived(job)) return null;
-  if (appliedToday(job, input.now)) return resumeStep({ toCheck: 0, notOpened: 0, pdfs: true, job, now: input.now })!;
+  const drag = `Drag ${input.onePdf ? "the PDF" : "the PDFs"} into the application.`;
+  if (appliedToday(job, input.now)) {
+    const { sentence, action } = resumeStep({ toCheck: 0, notOpened: 0, pdfs: true, job, now: input.now })!;
+    return { kind: "applied", sentence, ...(pdf === "current" ? { detail: drag } : {}), ...(input.link ? { action: OPEN_POSTING } : {}), quiet: action };
+  }
   if (status === "offer") {
     const result = job.tracker?.outcome?.result;
     return result === "accepted" || result === "declined" ? null : { kind: "offer", sentence: "You have an offer. What did you answer?", action: "I accepted it" };
@@ -46,7 +54,7 @@ export function jobStep(input: {
     if (documents.toCheck) return resumeStep({ ...documents, pdfs: false, job, now: input.now });
     if (input.otherErrors) return { kind: "found", sentence: "The check found something to fix", action: "Show what it found" };
     if (pdf === null) return null;
-    if (pdf === "current") return { kind: "mark", sentence: input.onePdf ? "The PDF is made" : "The PDFs are made", detail: `Drag ${input.onePdf ? "it" : "them"} into the application. Then mark the job applied.`, action: "Mark applied" };
+    if (pdf === "current") return { kind: "mark", sentence: input.onePdf ? "The PDF is made" : "The PDFs are made", detail: drag, ...(input.link ? { action: OPEN_POSTING, quiet: "Mark applied" } : { action: "Mark applied" }) };
     const step = resumeStep({ ...documents, pdfs: false, job, now: input.now })!;
     if (input.onePdf) return { ...step, sentence: pdf === "stale" ? "The PDF is older than your last change" : "The PDF isn't made yet", action: "Make the PDF" };
     return pdf === "stale" ? { ...step, sentence: "The PDFs are older than your last change" } : step;

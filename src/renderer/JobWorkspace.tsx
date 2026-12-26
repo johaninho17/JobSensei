@@ -20,7 +20,7 @@ import { DocInline } from "./DocInline";
 import { PdfChip, PdfFileItems, PdfTextSizeSelect, documentsChanged, pdfsCreated, usePdfFreshness } from "./Documents";
 import { InterviewView, RoundLine, openRoundView, roundStep, startRound, useToday } from "./InterviewView";
 import { DRAFT_ACTION_ID, type JobAction } from "./job-actions";
-import { jobStep, type PdfState } from "./job-step";
+import { OPEN_POSTING, jobStep, type PdfState } from "./job-step";
 import { JobChecks, staleCopy } from "./JobChecks";
 import { DebriefPanel } from "./JobDebrief";
 import { EditJobDetails, JobDetails, JobFiles, SentFiles } from "./JobDetails";
@@ -272,12 +272,13 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
   const prepare = jobActions.find((action) => action.recommended && action.id !== DRAFT_ACTION_ID && action.id !== "start-current-mock");
   const issues = drafted ? status?.validation?.issues ?? [] : [];
   const today = useToday();
+  const postingLink = /^https?:\/\//i.test(job.role?.source ?? "") ? job.role!.source : null;
   const roundNext = FEATURES.interviews && nowRound ? roundStep(nowRound, roundAction(nowRound, FEATURES.mockInterview, today), { today, cards: Boolean(nowRound.round?.artifactPaths.questionBank), view: null, canPrepare: true, mock: FEATURES.mockInterview }) : null;
   const step = jobStep({
     job, posting: postingPath !== null, queue: queuePlace, letters: FEATURES.coverLetters,
     documents: lines ? { toCheck: toCheck(lines.resume) + toCheck(lines.letter), notOpened: notOpened(lines.resume) + notOpened(lines.letter), resume: lines.resume !== null } : null,
     otherErrors: issues.filter((issue) => issue.severity === "error" && findingDocument(issue) === null).length,
-    pdf: resumePath ? pdf : null, onePdf: sources.length === 1,
+    pdf: resumePath ? pdf : null, link: postingLink !== null, onePdf: sources.length === 1,
     round: roundNext,
     prepare: FEATURES.interviews && prepare ? prepare.label : null,
   });
@@ -296,12 +297,12 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     void onUpdateTracker({ outcome: { stageReached: "offer", reason: "", date: null, ...before, result } }).then(() => toast(result === "accepted" ? "Saved: you accepted the offer." : "Saved: you declined the offer."));
   };
   function act() {
-    if (kind === "write" && draftAction) onInsertPrompt(draftAction);
+    if (step?.action === OPEN_POSTING) window.open(postingLink!);
+    else if (kind === "write" && draftAction) onInsertPrompt(draftAction);
     else if (kind === "check") showFirst();
     else if (kind === "found") go("checks");
     else if (kind === "pdfs") void makePdfs();
     else if (kind === "mark") void markApplied();
-    else if (kind === "applied") { const update = notSentYet(job); if (update) void onUpdateTracker(update); }
     else if (kind === "offer") saveOutcome("accepted");
     else if (kind === "round" && nowRound) {
       if (roundNext?.act === "prepare") return onInsertPrompt({ prompt: `Prepare ${jobLabel(job, " ")} ${nowRound.label} interview (job: ${job.id})`.replace(/\s+/g, " "), label: `Prepare ${nowRound.label.toLowerCase()}` });
@@ -311,6 +312,13 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     }
     else if (kind === "prepare" && prepare) onInsertPrompt(prepare);
   }
+  function actQuietly() {
+    if (kind === "mark") { void markApplied(); return; }
+    const update = notSentYet(job);
+    if (update) void onUpdateTracker(update);
+  }
+  /** The next step box holds the PDFs to drag; they stand nowhere else then. */
+  const pdfsInStep = kind === "applied" || kind === "mark";
   const stale = ready && kind !== "write" && status?.state === "stale" && Boolean(status.changedSources?.length) && draftAction && !queuePlace;
 
   // ---- The page
@@ -331,7 +339,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
   const documentSide = <SubTabPanel idPrefix="job" value={openTab}>
     {view === "questions" ? <>{FEATURES.applicationQuestions && <QuestionsPanel jobId={job.id} />}{FEATURES.candidates && <FormAnswers />}</>
       : !document ? null
-      : editing && documentPath ? <><button className="btn-quiet" onClick={() => whenSaved(() => { setEditing(null); documentsChanged(); })}>Back to the lines</button><DocInline path={documentPath} label={document} /></>
+      : editing && documentPath ? <DocInline path={documentPath} label={document} onLeave={() => { setEditing(null); documentsChanged(); sheet.current?.focus({ preventScroll: true }); }} />
       : comparing ? <Compare jobId={job.id} document={comparing} onClose={() => setComparing(null)} />
       : document === "letter" && letterSkipped && !letterPath ? <EmptyLine>No letter: {letterSkipped}</EmptyLine>
       : !drafted ? <BaseResume path={baseResume} />
@@ -343,7 +351,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
           onStop={(line, id) => void window.sensei.jobs.stopLine(job.id, id).then((words) => { if (words) askAbout({ jobId: job.id, document, line: line.text }, words); }).catch((caught: unknown) => setProblem(messageOf(caught, "That didn't work.")))} />}
   </SubTabPanel>;
   const tabRow = <SubTabs idPrefix="job" label="This application" tabs={tabs} value={openTab} onChange={go} actions={documentPath && drafted && !editing && !comparing ? <>
-    <PdfChip source={documentPath} />
+    {!pdfsInStep && <PdfChip source={documentPath} />}
     <MoreMenu label={`More for the ${document}`}>{(close) => <>
       <button className="menu-item" onClick={() => { close(); setEditing(document); }}>Edit the whole {document}</button>
       <button className="menu-item" onClick={() => { close(); setComparing(document); }}>Compare with your base {document}</button>
@@ -363,9 +371,8 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
 
   return <section className="job-page" ref={page}>
     <header className="job-top">
-      <button className="btn-link" onClick={onOpenJobs}>Back to all jobs</button>
-      <div className="job-title-row">
-        <h1 ref={title} tabIndex={-1}>{job.title ?? "Role not recorded"}</h1>
+      <div className="job-top-row">
+        <button className="btn-link" onClick={onOpenJobs}>Back to all jobs</button>
         <div className="job-top-actions">
           <MenuButton className="job-status" listClassName="job-status-list" label="Status" choice buttonProps={{ className: "btn-quiet" }}
             choices={TRACKER_STATUSES.map((value) => ({ id: value, label: value === "saved" && drafted ? draftedLabel() : TRACKER_LABELS[value], current: value === tracked, run: () => setStatus(value) }))}>Status: {statusLabel(job)}{isArchived(job) && !/archived/i.test(statusLabel(job)) ? ", archived" : ""}</MenuButton>
@@ -376,7 +383,6 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
               {item("Details and notes", () => go("details"))}
               {item("Files", () => go("files"))}
               {FEATURES.interviews && !hasInterview && item("Interview", () => go("interview"))}
-              {item("Edit details", () => setEditingDetails(true))}
               {resumePath && item(`Make the PDF${sources.length > 1 ? "s" : ""}${pdf === "current" || pdf === "stale" ? " again" : ""}`, () => void makePdfs(), busy)}
               {resumePath && <PdfTextSizeSelect value={textSize} onChange={setTextSize} disabled={busy} />}
               {drafted && draftAction && !queuePlace && item("Write it again with Agy", () => onInsertPrompt(draftAction))}
@@ -389,25 +395,29 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
           }}</MoreMenu>
         </div>
       </div>
-      {under && <p className="muted">{under}</p>}
+      <div className="job-title-row">
+        <div className="job-title"><h1 ref={title} tabIndex={-1}>{job.title ?? "Role not recorded"}</h1>{under && <p className="muted">{under}</p>}</div>
+        <div className="job-step" ref={strip} tabIndex={-1}>
+          {openStep ? <span ref={setActionSlot} />
+            : step?.kind === "queued" ? <p className="nothing-next" role="status">{step.sentence}{queuePlace!.state !== "running" && <> <button className="btn-link" onClick={onOpenJobs}>{queuePlace!.link}</button></>}</p>
+            : step || (drafted && lines) ? <NextStep key={kind} sentence={step?.sentence ?? null} detail={stale ? <>{step?.detail} {staleCopy(status!.changedSources ?? [])}</> : step?.detail}
+                files={pdfsInStep && sources.map((source) => <PdfChip key={source} source={source} brief />)}
+                action={step?.action ? { label: busy && kind === "pdfs" ? "Making…" : step.action, onClick: act, disabled: kind === "write" && !draftAction } : undefined}>
+                {step?.quiet && <button className="btn-link" disabled={busy} onClick={actQuietly}>{step.quiet}</button>}
+                {kind === "offer" && <button className="btn-quiet" onClick={() => saveOutcome("declined")}>I declined it</button>}
+                {kind === "write" && !drafted && <button className="btn-quiet" onClick={() => void onUpdateTracker({ archivedAt: localDay() }).then(() => toast("Archived. It is under Archived in Jobs."))}>Not for me</button>}
+                {stale && <button className="btn-quiet" onClick={() => onInsertPrompt(draftAction)}>Write it again</button>}
+              </NextStep> : null}
+        </div>
+      </div>
     </header>
     {problem && <Problem>{problem}</Problem>}
     {editingDetails && <EditJobDetails job={job} onClose={() => setEditingDetails(false)} onSaved={(next) => { onJobChanged(next); setEditingDetails(false); }} />}
-    <div className="job-step" ref={strip} tabIndex={-1}>
-      {openStep ? <span ref={setActionSlot} />
-        : step?.kind === "queued" ? <p className="nothing-next" role="status">{step.sentence}{queuePlace!.state !== "running" && <> <button className="btn-link" onClick={onOpenJobs}>{queuePlace!.link}</button></>}</p>
-        : step || (drafted && lines) ? <NextStep key={kind} sentence={step?.sentence ?? null} detail={stale ? <>{step?.detail} {staleCopy(status!.changedSources ?? [])}</> : step?.detail}
-            action={step?.action ? { label: busy && kind === "pdfs" ? "Making…" : step.action, onClick: act, disabled: kind === "write" && !draftAction } : undefined}>
-            {kind === "offer" && <button className="btn-quiet" onClick={() => saveOutcome("declined")}>I declined it</button>}
-            {kind === "write" && !drafted && <button className="btn-quiet" onClick={() => void onUpdateTracker({ archivedAt: localDay() }).then(() => toast("Archived. It is under Archived in Jobs."))}>Not for me</button>}
-            {stale && <button className="btn-quiet" onClick={() => onInsertPrompt(draftAction)}>Write it again</button>}
-          </NextStep> : null}
-    </div>
     {lookUp ? <>
       <div className="job-look-up"><h2>{lookUp}</h2><button className="btn-link" onClick={() => go("resume")}>Back to the {drafted ? "resume" : "posting"}</button></div>
       {view === "checks" && <JobChecks job={job} status={status} loading={applicationLoading} evaluationPath={named("evaluation.md")} onStatus={onStatus} />}
       {view === "files" && <JobFiles jobId={job.id} files={files} onSelect={onSelect} />}
-      {view === "details" && <JobDetails job={job} posting={postingPath !== null} onUpdate={onUpdateTracker}>{submission && <SentFiles jobId={job.id} submission={submission} onChanged={readSubmission} />}</JobDetails>}
+      {view === "details" && <JobDetails job={job} posting={postingPath !== null} onUpdate={onUpdateTracker} onEdit={() => setEditingDetails(true)}>{submission && <SentFiles jobId={job.id} submission={submission} onChanged={readSubmission} />}</JobDetails>}
     </> : view === "interview" ? <>
       {tabRow}
       <SubTabPanel idPrefix="job" value="interview">

@@ -9,7 +9,7 @@ import { readSession, writeSession } from "../src/renderer/ui-state";
 const now = new Date(2026, 11, 20, 12);
 const job = (drafted: boolean, tracker: Partial<JobTracker> | null = null) => ({ id: "northwind", hasApplicationMaterials: drafted, tracker: tracker && { status: "saved", appliedAt: null, archivedAt: null, notes: "", history: [], ...tracker } }) as unknown as JobFolderSummary;
 type Input = Parameters<typeof jobStep>[0];
-const base = { posting: true, queue: null, letters: true, documents: { toCheck: 0, notOpened: 0, resume: true }, otherErrors: 0, pdf: "none", onePdf: false, round: null, prepare: null, now } satisfies Omit<Input, "job">;
+const base = { posting: true, queue: null, letters: true, documents: { toCheck: 0, notOpened: 0, resume: true }, otherErrors: 0, pdf: "none", link: true, onePdf: false, round: null, prepare: null, now } satisfies Omit<Input, "job">;
 const step = (over: Partial<Input>) => jobStep({ ...base, job: job(true), ...over });
 
 describe("the next step of a job", () => {
@@ -20,8 +20,14 @@ describe("the next step of a job", () => {
     expect(step({ otherErrors: 1 })).toMatchObject({ kind: "found" });
     expect(step({})).toMatchObject({ kind: "pdfs" });
     expect(step({ pdf: "stale" })).toMatchObject({ kind: "pdfs", sentence: "The PDFs are older than your last change" });
-    expect(step({ pdf: "current" })).toMatchObject({ kind: "mark", action: "Mark applied" });
+    expect(step({ pdf: "current" })).toMatchObject({ kind: "mark", detail: "Drag the PDFs into the application.", action: "Open the posting", quiet: "Mark applied" });
+    expect(step({ pdf: "current", link: false })).toMatchObject({ kind: "mark", action: "Mark applied" });
     expect(step({ job: job(true, { status: "applied", appliedAt: "2026-12-20", history: [{ status: "applied", at: "2026-12-20T09:00:00" }] as never }) })).toMatchObject({ kind: "applied", sentence: "Marked as applied today" });
+  });
+  it("on the day it is marked applied, the posting is the button and taking it back is quiet, with or without a link", () => {
+    const applied = job(true, { status: "applied", appliedAt: "2026-12-20", history: [{ status: "applied", at: "2026-12-20T09:00:00" }] as never });
+    expect(step({ job: applied, pdf: "current" })).toEqual({ kind: "applied", sentence: "Marked as applied today", detail: "Drag the PDFs into the application.", action: "Open the posting", quiet: "Not sent yet" });
+    expect(step({ job: applied, link: false })).toEqual({ kind: "applied", sentence: "Marked as applied today", quiet: "Not sent yet" });
   });
   it("a line to check comes before the PDFs, even when they are made", () => {
     expect(step({ documents: { toCheck: 1, notOpened: 0, resume: true }, pdf: "current" })?.kind).toBe("check");
@@ -32,7 +38,7 @@ describe("the next step of a job", () => {
   it("speaks of one PDF where only a resume goes out", () => {
     expect(step({ onePdf: true })).toMatchObject({ sentence: "The PDF isn't made yet", action: "Make the PDF" });
     expect(step({ onePdf: true, pdf: "stale" })?.sentence).toBe("The PDF is older than your last change");
-    expect(step({ onePdf: true, pdf: "current" })?.detail).toBe("Drag it into the application. Then mark the job applied.");
+    expect(step({ onePdf: true, pdf: "current" })?.detail).toBe("Drag the PDF into the application.");
   });
   it("says nothing while the documents are read, without a posting, or for an archived job", () => {
     expect(step({ documents: null })).toBeNull();

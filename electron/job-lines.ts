@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { baseLetterParagraphs } from "../src/shared/base-cover-letter";
 import { findingWords } from "../src/shared/check-wording";
-import { plainLine, requestState, unseenWords, withMarks, type DocumentNote, type JobBlock, type JobDocument, type JobLine, type JobLines, type JobRequest, type LineChoice } from "../src/shared/job-lines";
+import { boldStart, plainLine, requestState, unseenWords, withMarks, type DocumentNote, type JobBlock, type JobDocument, type JobLine, type JobLines, type JobRequest, type LineChoice } from "../src/shared/job-lines";
 import { documentNotes, lineText, type NoteDocument } from "../src/shared/line-notes";
 import { compareResume, type BulletChange } from "../src/shared/resume-changes";
 import { FRAMING_CHOICES_FILE, framingChoicesSchema } from "../src/shared/schemas";
@@ -136,7 +136,7 @@ export async function jobLinesFor(workspacePath: string, jobId: string, /** Requ
         if (row.evidenceId && (ids.has(row.evidenceId) || (claim && lineKey(claim) === lineKey(text)))) requestLines[index]![document].push(id);
       });
       return [place.at, { place, line: {
-        id, text, kind,
+        id, text, kind, bold: boldStart(place.raw),
         before: place.change?.state === "reworded" ? place.change.before : null,
         beforeAgy: ask?.before ? plainLine(ask.before.replace(BULLET, "")) : null,
         check,

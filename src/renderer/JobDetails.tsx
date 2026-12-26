@@ -19,7 +19,7 @@ import { useUiState } from "./ui-state";
 import { useUnsavedEdits, whenSaved } from "./unsaved";
 
 /** The job's facts, and what the person notes about the application. */
-export function JobDetails({ job, posting, onUpdate, children }: { job: JobFolderSummary; /** The job has a posting; without one it has no facts to miss. */ posting: boolean; onUpdate: (update: JobTrackerUpdate) => Promise<void>; children?: ReactNode }) {
+export function JobDetails({ job, posting, onUpdate, onEdit, children }: { job: JobFolderSummary; /** The job has a posting; without one it has no facts to miss. */ posting: boolean; onUpdate: (update: JobTrackerUpdate) => Promise<void>; /** Opens EditJobDetails. */ onEdit: () => void; children?: ReactNode }) {
   const tracker = job.tracker;
   // Unsaved notes stay for the session (#452); the key holds the saved text, so a save elsewhere starts over from it.
   const [notes, setNotes] = useUiState(`job:${job.id}:notes:${tracker?.notes ?? ""}`, tracker?.notes ?? "");
@@ -48,6 +48,7 @@ export function JobDetails({ job, posting, onUpdate, children }: { job: JobFolde
     </section>
     <section aria-label="Facts">
       <PropertyList rows={rows} />
+      <button className="btn-quiet" onClick={onEdit}>Edit details</button>
       {history.length > 0 && <><h2>What happened</h2><ol className="tracker-history">{history.map((event) => <li key={event.at}><TrackerPill status={event.status} /><span className="muted">{new Date(event.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span></li>)}</ol></>}
     </section>
   </div>;

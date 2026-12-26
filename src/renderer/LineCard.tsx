@@ -55,7 +55,7 @@ export function LineCard({ line, on, changed = false, working, draftKey, onPick,
   ];
   return <div className={["line-card", on && "is-on", (line.check || line.beforeAgy) && "is-check", line.kind !== "same" && "is-changed", changed && "is-fresh"].filter(Boolean).join(" ")} data-line={line.id}>
     <button type="button" className="line-text" aria-expanded={on} onClick={() => onPick(on ? null : line.id)}>
-      {(label || changed) && <em>{changed && !line.beforeAgy ? line.check ? "Just changed. Check it" : "Just changed" : label}</em>}{line.text}
+      {(label || changed) && <em>{changed && !line.beforeAgy ? line.check ? "Just changed. Check it" : "Just changed" : label}</em>}{line.bold && line.text.startsWith(line.bold) ? <><strong>{line.bold}</strong>{line.text.slice(line.bold.length)}</> : line.text}
     </button>
     {(on || editing) && <div className="line-why" ref={why} tabIndex={-1} role="group" aria-label="About this line">
       {facts.length > 0 && <dl>{facts.map(([name, says, kind], index) => <div key={index} className={kind}><dt>{name}</dt><dd>{says}</dd></div>)}</dl>}

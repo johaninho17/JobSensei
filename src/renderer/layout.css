@@ -789,6 +789,8 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 .document-meta .info-tip { margin-right: auto; }
 /* A document's actions (Edit, its PDF chip, ⋯) form a toolbar above its sheet, at the sheet's right edge (#534, #536). */
 .document-toolbar { justify-content: flex-end; padding: 0 0 var(--space-2); }
+/* Save and the way out stay in view while a long text is edited. */
+.document-toolbar.is-kept { position: sticky; z-index: 5; top: 0; padding-top: var(--space-2); background: var(--canvas); }
 
 /* Settings: tabs as a vertical list on the left, one line each (U82, #167). */
 

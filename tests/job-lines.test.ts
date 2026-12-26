@@ -10,7 +10,7 @@ import { saveMarkdownFile } from "../electron/files";
 import { chooseLine, jobLinesFor, keepPart, linesOpened } from "../electron/job-lines";
 import { LineWriter, parseLineReply } from "../electron/line-writer";
 import { resumeChangesFor } from "../electron/resume-changes";
-import { linesOf, notOpened, plainLine, requestState, toCheck, withMarks, type JobLine } from "../src/shared/job-lines";
+import { boldStart, linesOf, notOpened, plainLine, requestState, toCheck, withMarks, type JobLine } from "../src/shared/job-lines";
 
 const JOB = "parcelwren-carrier-integrations-engineer";
 const RESUME = `jobs/${JOB}/Alex_Morgan_Parcelwren_Resume.md`;
@@ -363,5 +363,14 @@ describe("asking Agy to change one line", () => {
     await agy.idle();
     expect(await resume()).toContain("Ran queries of my own wording.");
     expect((await asks())[0]).toMatchObject({ state: "same" });
+  });
+});
+
+describe("the bold words a line starts with", () => {
+  it("are read without their marks, and only at the start", () => {
+    expect(boldStart("**Cloud & Tools:** AWS, Docker")).toBe("Cloud & Tools:");
+    expect(boldStart("__Languages:__ English")).toBe("Languages:");
+    expect(boldStart("Led the **Cloud** team")).toBeNull();
+    expect(boldStart("**** odd")).toBeNull();
   });
 });

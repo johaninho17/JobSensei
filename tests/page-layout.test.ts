@@ -58,7 +58,7 @@ describe("The job page (U229)", () => {
     expect(page.match(/<SubTabs\b/g)).toHaveLength(1);
     expect(page.match(/<MoreMenu label="More for this job"/g)).toHaveLength(1);
     expect(page).not.toContain("btn-primary");
-    for (const label of ["Checks and fit", "Details and notes", "Files", "Edit details", "Open the earlier posting", "Rename folder to match", "Archive"]) expect(page).toContain(`"${label}"`);
+    for (const label of ["Checks and fit", "Details and notes", "Files", "Open the earlier posting", "Rename folder to match", "Archive"]) expect(page).toContain(`"${label}"`);
   });
   it("says where the job is only from a posting or the person's own correction (17f)", async () => {
     const page = await read("JobWorkspace.tsx");

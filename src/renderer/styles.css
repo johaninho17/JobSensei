@@ -267,6 +267,7 @@ html, body, #root { width: 100%; height: 100%; overflow: hidden}
 .jobs-table strong { color: var(--ink)}
 .export-message.is-stale { color: var(--risk); font-weight: 600}
 .pdf-text-size { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font: var(--fs-12) var(--font-ui)}
+.menu .pdf-text-size { justify-content: space-between; min-height: 34px; padding: 0 var(--space-3); color: var(--ink); font-size: var(--fs-13); }
 .pdf-text-size select { min-width: 92px; padding: 6px 24px 6px 8px; border: 1px solid var(--line-strong); border-radius: 5px; color: var(--ink); background: var(--raised); font: var(--fs-12) var(--font-ui)}
 .artifact-table { overflow: hidden; border: 1px solid var(--line); border-radius: 9px}
 .artifact-table-row { display: grid; grid-template-columns: minmax(240px, 1.6fr) 110px 120px 64px; align-items: center; width: 100%; min-height: 58px; padding: 9px 13px; border: 0; border-top: 1px solid var(--line); color: var(--ink); background: transparent; text-align: left; cursor: pointer; font-size: var(--fs-13)}
