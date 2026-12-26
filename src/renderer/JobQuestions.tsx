@@ -138,7 +138,7 @@ export function QuestionsPanel({ jobId }: { jobId: string }) {
   </div>;
   return <div className="questions-panel">
     {status && <p className={`questions-status is-${state!.status}`} role="status" aria-live="polite">{running && <span className="run-dot" aria-hidden="true" />}{status}</p>}
-    {!state && <EmptyLine>Written questions from the application form appear here during the application run (Greenhouse, Ashby, and Lever links). For other jobs, paste the questions below.</EmptyLine>}
+    {!state && <EmptyLine>No questions here yet. Paste them from the form.</EmptyLine>}
     {state && state.questions.length > 0 && <ol className="question-list">{state.questions.map((question) => {
       const answer = state.answers.find((candidate) => candidate.id === question.id);
       const skipped = answer?.decision === "skip";
@@ -179,7 +179,7 @@ export function QuestionsPanel({ jobId }: { jobId: string }) {
     <form className="question-paste" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
       <label htmlFor={`questions-${jobId}`}>Paste questions</label>
       <textarea id={`questions-${jobId}`} rows={3} value={draft} disabled={running} placeholder="One question per line (or separated by blank lines). Enter to answer, Shift+Enter for a new line." onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void submit(); } }} />
-      <div className="question-paste-row"><span>{problem || ""}</span><button className="btn-primary" disabled={running || !draft.trim()}>Answer</button></div>
+      <div className="question-paste-row"><span>{problem || ""}</span><button className="btn-quiet" disabled={running || !draft.trim()}>Answer</button></div>
     </form>
   </div>;
 }

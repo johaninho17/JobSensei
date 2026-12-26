@@ -17,12 +17,13 @@ export function jobStep(input: {
   queue: { state: "waiting" | "running" | "stopped"; text: string } | null;
   letters: boolean;
   /** The documents as read; null while they are being read or can't be. */
-  documents: { toCheck: number; notOpened: number } | null;
+  documents: { toCheck: number; notOpened: number; /** False when the job's resume is empty or gone. */ resume: boolean } | null;
   /** What the check says must be fixed and is in neither document. */
   otherErrors: number;
   /** Null until read. */
   pdf: PdfState | null;
-  marksApplied: boolean;
+  /** Only a resume goes out, so there is one PDF. */
+  onePdf: boolean;
   round: { label: string; when: string; action: RoundAction } | null;
   /** What Agy is asked for before the next interview, when it isn't prepared. */
   prepare: string | null;
@@ -43,11 +44,13 @@ export function jobStep(input: {
   } : null;
   if (status === "saved") {
     if (!documents) return null;
+    if (!documents.resume) return { kind: "write", sentence: "This job's resume is empty or missing", action: "Write it again" };
     if (documents.toCheck) return resumeStep({ ...documents, pdfs: false, job, now: input.now });
     if (input.otherErrors) return { kind: "found", sentence: "The check found something to fix", action: "Show what it found" };
     if (pdf === null) return null;
-    if (pdf === "current") return { kind: "mark", sentence: "The PDFs are made", detail: "Drag them into the application. Then mark the job applied.", action: "Mark applied" };
+    if (pdf === "current") return { kind: "mark", sentence: input.onePdf ? "The PDF is made" : "The PDFs are made", detail: `Drag ${input.onePdf ? "it" : "them"} into the application. Then mark the job applied.`, action: "Mark applied" };
     const step = resumeStep({ ...documents, pdfs: false, job, now: input.now })!;
+    if (input.onePdf) return { ...step, sentence: pdf === "stale" ? "The PDF is older than your last change" : "The PDF isn't made yet", action: "Make the PDF" };
     return pdf === "stale" ? { ...step, sentence: "The PDFs are older than your last change" } : step;
   }
   if (input.round && ROUND[input.round.action]) return { kind: "round", sentence: `${input.round.label}, ${input.round.when}`, action: ROUND[input.round.action]! };

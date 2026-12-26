@@ -9,14 +9,14 @@ import { readSession, writeSession } from "../src/renderer/ui-state";
 const now = new Date(2026, 11, 20, 12);
 const job = (drafted: boolean, tracker: Partial<JobTracker> | null = null) => ({ id: "northwind", hasApplicationMaterials: drafted, tracker: tracker && { status: "saved", appliedAt: null, archivedAt: null, notes: "", history: [], ...tracker } }) as unknown as JobFolderSummary;
 type Input = Parameters<typeof jobStep>[0];
-const base = { posting: true, queue: null, letters: true, documents: { toCheck: 0, notOpened: 0 }, otherErrors: 0, pdf: "none", marksApplied: true, round: null, prepare: null, now } satisfies Omit<Input, "job">;
+const base = { posting: true, queue: null, letters: true, documents: { toCheck: 0, notOpened: 0, resume: true }, otherErrors: 0, pdf: "none", onePdf: false, round: null, prepare: null, now } satisfies Omit<Input, "job">;
 const step = (over: Partial<Input>) => jobStep({ ...base, job: job(true), ...over });
 
 describe("the next step of a job", () => {
   it("goes from writing, to checking, to the PDFs, to applied", () => {
     expect(step({ job: job(false) })).toMatchObject({ kind: "write", sentence: "Write a resume and letter for this job", action: "Write them" });
     expect(step({ job: job(false), letters: false })).toMatchObject({ sentence: "Write a resume for this job", action: "Write it" });
-    expect(step({ documents: { toCheck: 2, notOpened: 0 } })).toMatchObject({ kind: "check" });
+    expect(step({ documents: { toCheck: 2, notOpened: 0, resume: true } })).toMatchObject({ kind: "check" });
     expect(step({ otherErrors: 1 })).toMatchObject({ kind: "found" });
     expect(step({})).toMatchObject({ kind: "pdfs" });
     expect(step({ pdf: "stale" })).toMatchObject({ kind: "pdfs", sentence: "The PDFs are older than your last change" });
@@ -24,7 +24,15 @@ describe("the next step of a job", () => {
     expect(step({ job: job(true, { status: "applied", appliedAt: "2026-12-20", history: [{ status: "applied", at: "2026-12-20T09:00:00" }] as never }) })).toMatchObject({ kind: "applied", sentence: "Marked as applied today" });
   });
   it("a line to check comes before the PDFs, even when they are made", () => {
-    expect(step({ documents: { toCheck: 1, notOpened: 0 }, pdf: "current" })?.kind).toBe("check");
+    expect(step({ documents: { toCheck: 1, notOpened: 0, resume: true }, pdf: "current" })?.kind).toBe("check");
+  });
+  it("never offers PDFs of a resume that is empty or gone", () => {
+    expect(step({ documents: { toCheck: 0, notOpened: 0, resume: false } })).toMatchObject({ kind: "write", action: "Write it again" });
+  });
+  it("speaks of one PDF where only a resume goes out", () => {
+    expect(step({ onePdf: true })).toMatchObject({ sentence: "The PDF isn't made yet", action: "Make the PDF" });
+    expect(step({ onePdf: true, pdf: "stale" })?.sentence).toBe("The PDF is older than your last change");
+    expect(step({ onePdf: true, pdf: "current" })?.detail).toBe("Drag it into the application. Then mark the job applied.");
   });
   it("says nothing while the documents are read, without a posting, or for an archived job", () => {
     expect(step({ documents: null })).toBeNull();
