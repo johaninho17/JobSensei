@@ -1,0 +1,21 @@
+Integration Support Engineer
+Tidewren Supply
+Portland, OR (Hybrid)
+$105,000 - $130,000 a year
+Full-time
+
+About Tidewren Supply
+Tidewren Supply sells packaging to small food makers. Our ordering system talks to warehouses, carriers and shops, and this role keeps those connections working.
+
+What you'll do
+- Find the cause of failed orders between our system and a customer's, and fix it.
+- Write small services in TypeScript that move order data between systems.
+- Explain an incident to a customer in plain words, and write down what changed.
+
+Requirements
+- 3+ years building or supporting API integrations.
+- TypeScript or Node.js, and SQL on a production database.
+- Clear writing for people who are not engineers.
+
+Nice to have
+- Experience with message queues such as RabbitMQ or Kafka.

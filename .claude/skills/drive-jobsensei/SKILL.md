@@ -19,6 +19,8 @@ First setup: `HOME=<scratch-home> npm run drive -- --out <dir> --empty "<step>" 
 
 The real Agy never starts: without a scratch `HOME` of your own, each run makes one with a stub `agy` (a fake on `PATH` is never reached), and the run stops if the app would start anything else.
 
+An installed release: the workflow `installed-app.yml` (`gh workflow run installed-app.yml -f tag=v0.9.1`) installs it on GitHub's Windows and Mac computers and drives it with `DRIVE_INSTALLED=<program>`, which refuses to run anywhere else because the app then uses its real folders. Its pictures are the run's artifacts.
+
 A step that takes over 60 s (a `wait`: its own time more) fails the run and closes the app; `DRIVE_STEP_MS` changes the limit.
 
 A layout change is judged on full data: `DRIVE_WORKSPACE=<folder>` copies that workspace into scratch instead of the demo (the original is only read, its search schedule is off in the copy). Start with `wait 6000` so it finishes loading, look at every tab of the page with `agy open` and `agy closed`, and keep pictures of a real workspace out of the repository. `theme` reloads the app, so set it first.
@@ -52,6 +54,8 @@ The app runs hidden (`scripts/quiet-window.cjs`), so a run never covers the user
 | `focused` | the element that has the focus, and whether a focus ring shows |
 | `theme <light\|dark>`, `agy <open\|closed>` | the theme, the Agy panel |
 | `shot <name>` | a screenshot in the out dir |
+| `screen <name>` | the whole screen, with system dialogs (GitHub's computers only) |
+| `check-pdfs <count>` | the PDFs in the job folders are real and have the candidate's name as text |
 
 Example: `npm run drive -- --out "$SCRATCH/drive" "add-posting $SCRATCH/posting.txt" "queue" "open-job 1" "tab Posting" "read .posting-view" "shot posting"`.
 
