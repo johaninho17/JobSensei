@@ -543,23 +543,23 @@ a.src-link:hover { color: var(--accent); }
 .run-card { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); }
 .run-card.is-running { border-color: var(--accent); }
 .run-card-head { display: flex; align-items: baseline; gap: var(--space-3); min-width: 0; }
-.run-card-head strong { flex: 1; min-width: 0; font: 600 var(--fs-14) var(--font-ui); color: var(--ink); overflow-wrap: anywhere; }
-.run-card-state { flex: none; font: 600 var(--fs-12) var(--font-ui); color: var(--leaf); }
+.run-card-head strong { flex: 1; min-width: 0; font: var(--fw-strong) var(--fs-14) var(--font-ui); color: var(--ink); overflow-wrap: anywhere; }
+.run-card-state { flex: none; font: var(--fw-strong) var(--fs-12) var(--font-ui); color: var(--leaf); }
 .run-card.is-running .run-card-state { color: var(--accent); }
 .run-card.is-part .run-card-state { color: var(--risk); }
 .run-card.is-failed .run-card-state { color: var(--risk); }
 .run-card-time { flex: none; color: var(--muted); font: var(--fs-13) var(--font-ui); }
-.run-card-foot { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); margin: 0; color: var(--muted); font: var(--fs-13)/1.45 var(--font-ui); }
+.run-card-foot { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); margin: 0; color: var(--muted); font: var(--fs-13)/var(--lh-body) var(--font-ui); }
 .run-steps { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: 0; padding: 0; list-style: none; font: var(--fs-13) var(--font-ui); color: var(--muted); }
 .run-steps li::before { content: "○ "; }
 .run-steps li.is-done { color: var(--ink); }
 .run-steps li.is-done::before { content: "✓ "; color: var(--leaf); }
 .run-steps li.is-failed { color: var(--risk); }
 .run-steps li.is-failed::before { content: "✕ "; }
-.run-steps li.is-now { color: var(--accent); font-weight: 600; }
+.run-steps li.is-now { color: var(--accent); font-weight: var(--fw-strong); }
 .run-steps li.is-now::before { content: "● "; }
 .run-steps li > .tabular { color: var(--muted); }
-.rail-queue, .rail-quota { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; font: var(--fs-13)/1.45 var(--font-ui); color: var(--ink); }
+.rail-queue, .rail-quota { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; font: var(--fs-13)/var(--lh-body) var(--font-ui); color: var(--ink); }
 .rail-queue li { display: flex; justify-content: space-between; gap: var(--space-3); }
 .rail-queue li > span { min-width: 0; overflow-wrap: anywhere; }
 .rail-queue small, .rail-quota small { color: var(--muted); font-size: var(--fs-12); white-space: nowrap; }
@@ -569,7 +569,7 @@ a.src-link:hover { color: var(--accent); }
 .rail-quota meter, .rail-quota small { grid-column: 1 / -1; width: 100%; }
 .rail-quota meter { height: 8px; }
 .behavior-weights { margin-top: var(--space-5); }
-.behavior-weights h2 { margin: 0 0 var(--space-1); font: 600 var(--fs-15) var(--font-ui); }
+.behavior-weights h2 { margin: 0 0 var(--space-1); font: var(--fw-strong) var(--fs-15) var(--font-ui); }
 .behavior-error { color: var(--risk); font: var(--fs-13) var(--font-ui); }
 /* Agy → Behavior → How Job Search ranks matches (#39). */
 .behavior-ranking { display: grid; gap: var(--space-2); margin-top: var(--space-5); }
