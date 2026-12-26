@@ -832,12 +832,18 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       (caught) => setError(messageOf(caught, "Unable to start the search.")));
   }
 
+  /** Why a draft asked for on a job's page didn't start; that page says it at its button. */
+  const [draftProblem, setDraftProblem] = useState<{ jobId: string; message: string } | null>(null);
   async function draftSavedJob(jobId: string): Promise<void> {
-    setError(null);
+    setError(null); setDraftProblem(null);
     try {
       const ahead = await queueJob({ kind: "saved", jobId }, true);
       showToast(`Sent for drafts${ahead ? ` (${ahead} ahead in the queue)` : ""}.`);
-    } catch (caught) { setError(messageOf(caught, "Unable to send this job for drafts.")); }
+    } catch (caught) {
+      const message = messageOf(caught, "Unable to send this job for drafts.");
+      if (currentLocation.kind === "job" && viewedJob?.id === jobId) setDraftProblem({ jobId, message });
+      else setError(message);
+    }
   }
 
   // Read by Undo, which runs after later renders.
@@ -1243,6 +1249,8 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     : "Open the local workspace to begin";
   const actionTargetJob = viewedJob ?? (activeJobs.length === 1 ? activeJobs[0] : null);
   const currentLocation = navigationHistory[navigationIndex] ?? { kind: "jobs-home" as const };
+  // The reason belongs to the visit it was asked on.
+  useEffect(() => setDraftProblem(null), [navigationIndex]);
   // Each page and job tab comes back scrolled where the user left it (#452).
   const viewerRef = useRef<HTMLElement>(null);
   useScrollMemory(locationKey(currentLocation), viewerRef);
@@ -1361,7 +1369,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
           onRefresh={loadReadiness} onAddJob={() => openAddJob(null)} /> : preview ? <>
           <div className="viewer-header"><div><h1>{preview.name}</h1>{preview.jobCompany && <p className="viewer-subtitle">{[preview.jobCompany, preview.jobTitle].filter(Boolean).join(", ")}</p>}</div><div className="viewer-header-actions"><span className={`label ${preview.canPreview ? "source" : "muted"}`}>{preview.fileType.toUpperCase()}</span><button className="btn-quiet" onClick={closeDocument}>Close</button></div></div>
           <DocumentView key={`${preview.relativePath}:${currentLocation.kind === "document" ? currentLocation.anchor ?? "" : ""}`} preview={preview} isBaseResume={preview.relativePath === baseResume} focusAnchor={currentLocation.kind === "document" ? currentLocation.anchor : undefined} onExported={() => void refresh()} onSaved={markdownSaved} />
-        </> : currentLocation.kind === "job" && viewedJob ? <JobWorkspaceDashboard evaluationRequest={evaluationRequest} onOpenJobs={() => void showPage("jobs-home")} job={viewedJob} status={applicationStatus} applicationLoading={applicationLoading} overview={interviewOverview} interviewLoading={interviewLoading} jobTree={jobTree} jobActions={jobActions} queuePlace={queuePlace(jobQueue, viewedJob.id, needsSignIn)} baseResume={baseResume} onAddResume={() => void openAbout(FEATURES.candidates ? "resume" : "missing")} onAskAgy={() => setRightPanelOpen(true)} onStatus={setApplicationStatus} onSelect={selectFile} activeTab={currentLocation.tab} activeRoundId={currentLocation.roundId} onNavigate={openJobView} onInsertPrompt={insertJobPrompt} onUpdateTracker={async (update) => { await updateTracker(viewedJob.id, update); }} onJobChanged={(next) => { setJobs((current) => current.map((job) => job.id === next.id ? next : job)); showToast(`${jobCompany(next)}: details saved`); }} onJobRenamed={(oldId, next) => { setJobs((current) => current.map((job) => job.id === oldId ? next : job)); openJobView(next.id, currentLocation.tab); showToast(next.id === oldId ? "The folder already matches" : `Renamed to ${next.id}`); }} />
+        </> : currentLocation.kind === "job" && viewedJob ? <JobWorkspaceDashboard evaluationRequest={evaluationRequest} onOpenJobs={() => void showPage("jobs-home")} job={viewedJob} status={applicationStatus} applicationLoading={applicationLoading} overview={interviewOverview} interviewLoading={interviewLoading} jobTree={jobTree} jobActions={jobActions} queuePlace={queuePlace(jobQueue, viewedJob.id, needsSignIn)} baseResume={baseResume} onAddResume={() => void openAbout(FEATURES.candidates ? "resume" : "missing")} onAskAgy={() => setRightPanelOpen(true)} onStatus={setApplicationStatus} onSelect={selectFile} activeTab={currentLocation.tab} activeRoundId={currentLocation.roundId} onNavigate={openJobView} onInsertPrompt={insertJobPrompt} draftProblem={draftProblem?.jobId === viewedJob.id ? draftProblem.message : null} onUpdateTracker={async (update) => { await updateTracker(viewedJob.id, update); }} onJobChanged={(next) => { setJobs((current) => current.map((job) => job.id === next.id ? next : job)); showToast(`${jobCompany(next)}: details saved`); }} onJobRenamed={(oldId, next) => { setJobs((current) => current.map((job) => job.id === oldId ? next : job)); openJobView(next.id, currentLocation.tab); showToast(next.id === oldId ? "The folder already matches" : `Renamed to ${next.id}`); }} />
           // Until the first read is done this page would say "Nothing here"; the line below says it is reading.
           : loading && !jobs.length && currentLocation.kind === "jobs-home" ? null
           : FEATURES.jobSearch && currentLocation.kind === "search-home" ? <JobSearchView status={searchStatus} onBack={() => void showPage("jobs-home")} onQueueSaved={(jobId) => queueJob({ kind: "saved", jobId }, true)} onOpenJob={openJob} onToast={showToast} />

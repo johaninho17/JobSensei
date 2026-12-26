@@ -44,7 +44,7 @@ type View = NoteDocument | "questions" | "checks" | "files" | "details";
 const NO_LINES: JobLine[] = [];
 const LOOK_UP: Partial<Record<View | "interview", string>> = { checks: "Checks and fit", files: "Files", details: "Details and notes" };
 
-export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, status, applicationLoading, overview: loadedOverview, interviewLoading: overviewLoading, jobTree, jobActions, queuePlace = null, baseResume, onAddResume, onAskAgy, onStatus, onSelect, activeTab, activeRoundId, onNavigate, onInsertPrompt, onUpdateTracker, onJobChanged, onJobRenamed }: {
+export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, status, applicationLoading, overview: loadedOverview, interviewLoading: overviewLoading, jobTree, jobActions, queuePlace = null, baseResume, onAddResume, onAskAgy, onStatus, onSelect, activeTab, activeRoundId, onNavigate, onInsertPrompt, draftProblem, onUpdateTracker, onJobChanged, onJobRenamed }: {
   evaluationRequest?: { jobId: string; at: number } | null;
   onOpenJobs: () => void;
   job: JobFolderSummary;
@@ -67,6 +67,8 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
   activeRoundId?: string;
   onNavigate: (jobId: string, tab: JobWorkspaceTab, roundId?: string) => void;
   onInsertPrompt: (action: Pick<JobAction, "prompt" | "label">) => void;
+  /** Why the draft asked for here didn't start. */
+  draftProblem: string | null;
   onUpdateTracker: (update: JobTrackerUpdate) => Promise<void>;
   onJobChanged: (job: JobFolderSummary) => void;
   onJobRenamed?: (oldId: string, job: JobFolderSummary) => void;
@@ -423,6 +425,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
                 {(kind === "write" || kind === "resume") && !drafted && <button className="btn-quiet" onClick={() => void onUpdateTracker({ archivedAt: localDay() }).then(() => toast("Archived. It is under Archived in Jobs."))}>Not for me</button>}
                 {stale && <button className="btn-quiet" onClick={() => onInsertPrompt(draftAction)}>Write it again</button>}
               </NextStep> : null}
+          {draftProblem && <Problem>{draftProblem}</Problem>}
         </div>
       </div>
     </header>
