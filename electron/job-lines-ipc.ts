@@ -2,6 +2,7 @@
 import { ipcMain } from "electron";
 import { z } from "zod";
 import type { FeatureContext } from "./feature-context";
+import { addPostingToJob } from "./jd-fetch";
 import { chooseLine, jobLinesFor, keepPart, linesOpened } from "./job-lines";
 import { LINE_SCHEMA, LineWriter } from "./line-writer";
 import { headlessAgy } from "./question-agent";
@@ -33,4 +34,9 @@ export function registerJobLinesIpc(ctx: FeatureContext): void {
   ipcMain.handle("jobs:lines-opened", async (_event, jobId: unknown, texts: unknown) => linesOpened(ctx.requireWorkspace(), String(jobId), z.array(z.string()).max(500).parse(texts)));
   ipcMain.handle("jobs:ask-line", async (_event, jobId: unknown, document: unknown, line: unknown, words: unknown) => writer.ask(ctx.requireWorkspace(), String(jobId), documentSchema.parse(document), String(line), String(words)));
   ipcMain.handle("jobs:stop-line", async (_event, jobId: unknown, id: unknown) => writer.stop(ctx.requireWorkspace(), String(jobId), String(id)));
+  ipcMain.handle("jobs:add-posting", async (_event, jobId: unknown, text: unknown, html: unknown) => {
+    const workspace = ctx.requireWorkspace();
+    await addPostingToJob(workspace, String(jobId), text, typeof html === "string" ? html : undefined);
+    invalidateSearchIndex(workspace);
+  });
 }

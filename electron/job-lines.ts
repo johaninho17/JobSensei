@@ -200,7 +200,7 @@ function noteworthy(issues: Awaited<ReturnType<typeof validateJobApplication>>["
   return issues.filter((finding) => finding.artifact === name && (finding.severity === "error" || /_EDITED_BY_USER$|^OLD_CONTACT/.test(finding.code)))
     .map((finding) => {
       const drift = drifts.find((candidate) => candidate.field === finding.field && candidate.actual === finding.actual);
-      return { ...findingWords(finding), mustFix: !/_EDITED_BY_USER$/.test(finding.code), before: drift ? drift.expected : null, now: drift ? drift.actual : null, keep: drift ? partKey(drift) : null };
+      return { ...findingWords(finding), mustFix: !/_EDITED_BY_USER$/.test(finding.code), contact: /^OLD_CONTACT/.test(finding.code), before: drift ? drift.expected : null, now: drift ? drift.actual : null, keep: drift ? partKey(drift) : null };
     });
 }
 

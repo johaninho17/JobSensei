@@ -24,6 +24,8 @@ export type DocumentNote = {
   todo: string;
   /** True for something to fix; false for the person's own change, which only waits for a look. */
   mustFix: boolean;
+  /** An old phone, email or location, which has its own question before the PDFs. */
+  contact: boolean;
   before: string | null;
   now: string | null;
   /** Names the changed part, so Keep can record it; null when there is nothing to keep. */

@@ -196,6 +196,7 @@ const api: SenseiApi = {
     linesOpened: (jobId, texts) => ipcRenderer.invoke("jobs:lines-opened", jobId, texts),
     askLine: (jobId, document, line, words) => ipcRenderer.invoke("jobs:ask-line", jobId, document, line, words),
     stopLine: (jobId, id) => ipcRenderer.invoke("jobs:stop-line", jobId, id),
+    addPosting: (jobId, text, html) => ipcRenderer.invoke("jobs:add-posting", jobId, text, html),
     onLinesChanged: (callback) => { const listener = (_event: unknown, jobId: string) => callback(jobId); ipcRenderer.on("jobs:lines-changed", listener); return () => ipcRenderer.removeListener("jobs:lines-changed", listener); },
     resumeChanges: (jobId) => ipcRenderer.invoke("jobs:resume-changes", jobId),
     letterChanges: (jobId) => ipcRenderer.invoke("jobs:letter-changes", jobId),

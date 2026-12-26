@@ -1756,6 +1756,8 @@ export interface SenseiApi {
     askLine(jobId: string, document: "resume" | "letter", line: string, words: string): Promise<string>;
     /** Stops waiting for that answer; returns the words that were asked. */
     stopLine(jobId: string, id: string): Promise<string | null>;
+    /** Saves a pasted posting into a job that has none. */
+    addPosting(jobId: string, text: string, html?: string): Promise<void>;
     onLinesChanged(callback: (jobId: string) => void): () => void;
     /** What changed (#351): the tailored resume against the base resume, bullet by bullet; null when there is nothing to compare. */
     resumeChanges(jobId: string): Promise<import("./resume-changes").ResumeChanges | null>;
