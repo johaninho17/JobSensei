@@ -45,6 +45,7 @@ import { FETCHED_FORM_PATH, FETCHED_JD_PATH, readFetchedJobDescription } from ".
 import { samePosting } from "../src/shared/posting-identity";
 import { EARLIER_POSTING_FILE } from "./job-identity";
 import { APPLICATION_FORM_FILE } from "./posting-clean";
+import { TOOL_ANSWERS_FILE, readToolAnswers, toolStatementRows } from "./tool-statements";
 import { BASE_ROW_PREFIX, FILE_ROW_PREFIX, baseEarnsFitCredit, baseResumeRows, candidateFileRows, noFitCredit, recency, withCurrentRole } from "./candidate-evidence";
 import { currentEdition } from "./edition";
 import { featuresFor } from "../src/shared/edition";
@@ -1017,13 +1018,16 @@ export async function createEvidenceSnapshot(workspacePath: string, jobId: strin
     if (relativePath === DENYLIST_PATH && text) denylistMarkdown = text;
   }
 
+  // A tool the person said they used, until a record carries it (#733).
+  if (featuresFor(currentEdition()).profileQuestions) rows.push(...toolStatementRows(await readToolAnswers(workspace), rows));
+
   const manifestHash = contextManifestHash(manifest);
   const canonicalEmployers = canonicalResult.canonicalResume?.employers.map((employer) => employer.name) ?? [];
   const currentEmployerStartYear = Number(/\b(?:19|20)\d{2}\b/.exec(canonicalResult.canonicalResume?.employers[0]?.dateRange ?? "")?.[0]) || null;
   const canonicalRoles = canonicalResult.canonicalResume?.employers ?? [];
   const normalizedRows = rows.map((row) => withCurrentRole({
     ...row,
-    employer: row.evidenceId.startsWith(BASE_ROW_PREFIX) || row.evidenceId.startsWith(FILE_ROW_PREFIX) ? row.employer ?? null : row.evidenceId.startsWith("job:") || noEmployerPaths.has(row.sourcePath) ? null : inferEmployer(row, canonicalEmployers, candidateProfile, currentEmployerStartYear),
+    employer: row.evidenceId.startsWith(BASE_ROW_PREFIX) || row.evidenceId.startsWith(FILE_ROW_PREFIX) ? row.employer ?? null : row.evidenceId.startsWith("job:") || row.sourcePath === TOOL_ANSWERS_FILE || noEmployerPaths.has(row.sourcePath) ? null : inferEmployer(row, canonicalEmployers, candidateProfile, currentEmployerStartYear),
   }, canonicalRoles)).sort((a, b) => a.evidenceId.localeCompare(b.evidenceId));
   // The best eligible row for each of the posting's requirements is always routed, so the run can cite
   // the closest real evidence even for a gap.

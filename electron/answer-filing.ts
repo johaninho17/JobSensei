@@ -62,6 +62,14 @@ export async function queueAnswer(workspace: string, input: { subject: string; q
   return entry;
 }
 
+/** Takes back an answer that still waits. False when it is no longer waiting: filing has read it, or never knew it. */
+export async function withdrawAnswer(workspace: string, id: string): Promise<boolean> {
+  const answers = await readAnswerInbox(workspace);
+  if (!answers.some((answer) => answer.id === id && answer.status === "pending")) return false;
+  await saveInbox(workspace, answers.filter((answer) => answer.id !== id));
+  return true;
+}
+
 /** Each career record file with its title and each row's ID, year, project, claim, and scope, so Agy can find the row an answer belongs to. */
 export async function recordFiles(workspace: string): Promise<Array<{ path: string; title: string; header: string; rows: string[] }>> {
   const folder = workspaceFile(workspace, RECORDS_DIR);
@@ -175,11 +183,13 @@ export async function fileAnswers(workspace: string, runner: AgyRunner, now = ne
   };
   // A draft may have started while Agy read; the answers stay pending until it is done (#575).
   await whenNoDraftRuns(workspace, holdCheckMs);
+  // An answer taken back meanwhile changes nothing (#733).
+  const waiting = new Set((await readAnswerInbox(workspace)).filter((answer) => answer.status === "pending").map((answer) => answer.id));
   const known = new Set(files.map((file) => file.path));
   const updates = new Map<string, Partial<FiledAnswer>>();
   for (const filing of reply.filings ?? []) {
     const answer = pending.find((candidate) => candidate.id === filing.answerId);
-    if (!answer || updates.has(answer.id)) continue;
+    if (!answer || !waiting.has(answer.id) || updates.has(answer.id)) continue;
     // Only an existing career record file; anything else waits for the next run.
     if (!known.has(filing.file)) continue;
     const action = filing.action === "update" || filing.action === "remove" ? filing.action : "add";
