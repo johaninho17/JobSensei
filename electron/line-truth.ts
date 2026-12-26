@@ -26,7 +26,7 @@ export interface TruthSources {
 
 type Row = EvidenceSnapshot["evidenceRows"][number];
 type Item = { id: string; claim: string; scope: string; employer: string | null; current: boolean; early: boolean; words: Set<string>; terms: Set<string> };
-type Known = { items: Item[]; weight: (word: string) => number; employers: Array<{ name: string; startYear: number | null }>; own: Set<string>; posting: string; titleWords: Set<string>; usable: string[] };
+type Known = { items: Item[]; weight: (word: string) => number; employers: Array<{ name: string; startYear: number | null }>; own: Set<string>; posting: string; /** Words the posting or a record writes small: no names. */ ordinary: Set<string>; titleWords: Set<string>; usable: string[] };
 
 const employerKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "").replace(/inc$/, "");
 const FILLER = new Set(("about across after again along alongside also and another any are around been before being between both but can could day directly each every first for from full had has have help helped helping high how into its just like made make making more most multiple new now onto other our out over own part real recent recently same several since some such than that the their them then there these they this those through throughout time towards under using various very was way well were what when where which while who will with within without work worked working would year years you your role team teams").split(" "));
@@ -69,6 +69,7 @@ function known({ snapshot, baseLetter = [] }: TruthSources): Known {
   return {
     usable: rows.map((row) => row.evidenceId),
     items, employers, posting: jd,
+    ordinary: new Set(`${jd} ${items.map((item) => `${item.claim} ${item.scope}`).join(" ")}`.replace(/\S*(?:https?:|www\.|@|\.com)\S*/g, " ").match(/(?<![\w-])[a-z]{3,}\b/g) ?? []),
     weight: (word) => Math.log(1 + items.length / (counts.get(word) ?? 0.5)),
     own: new Set([
       ...roles.flatMap((role) => role.originalBullets), ...(snapshot.canonicalResume?.originalSkillsLines ?? []), ...baseLetter.flatMap(splitSentences),
@@ -92,10 +93,10 @@ function sameWork(phrase: string, items: Item[], weight: Known["weight"], least 
   return rated.filter(({ score }) => score >= rated[0]!.score * 0.85).map(({ item }) => item);
 }
 
-const WISH = /\b(?:I(?:'m| am) (?:applying|writing|excited|eager|drawn|interested|looking|seeking|ready|confident|steering)|I (?:thrive|(?:have )?(?:learned|realized|recognized|found|discovered) (?:that|how)|valued|care|want|would|hope|look forward|aim|plan|wish|believe|enjoy|value|admire|love)|I'd|my goal|thank you|looking forward|I welcome)\b/i;
+const WISH = /\b(?:I(?:'m| am) (?:applying|writing|excited|eager|drawn|interested|looking|seeking|ready|confident|steering)|I (?:thrive|(?:have )?(?:learned|realized|recognized|found|discovered) (?:that|how)|valued|care|want|would|hope|look forward|aim|plan|wish|believe|enjoy|value|appreciate|admire|love)|I'd|my goal|thank you|looking forward|I welcome)\b/i;
 /** Where a sentence turns from the person's past to what it means for this job. */
 const FIT = /\b(?:enables? me|positions? me|prepares? me|equips? me|would (?:help|let)|can (?:help|contribute|support|accelerate)|aligns?|align(?:s|ed)? with|match(?:es)?|informs my|shapes my|reflects|because of your|your)\b/i;
-const MINE = /\bmy (?:own )?(?:current |recent |earlier |past |hands-on |technical |daily |day-to-day )*(?:work|experience|background|role|career|progression|time|track record|practice|projects?)\b|\bI(?:'ve| have|'m| am)?\s+(?!thrive|learned|realized|recognized|found|discovered|valued|care|want|would|hope|look|aim|plan|wish|believe|enjoy|value|admire|love|applying|writing|excited|eager|drawn|interested|seeking|ready|confident|steering)\w+/i;
+const MINE = /\bmy (?:own )?(?:current |recent |earlier |past |hands-on |technical |daily |day-to-day )*(?:work|experience|background|role|career|progression|time|track record|practice|projects?)\b|\bI(?:'ve| have|'m| am)?\s+(?!thrive|learned|realized|recognized|found|discovered|valued|care|want|would|hope|look|aim|plan|wish|believe|enjoy|value|appreciate|admire|love|applying|writing|excited|eager|drawn|interested|seeking|ready|confident|steering)\w+/i;
 
 /** The part of a letter sentence that says something about the person's work; null for a wish, thanks, or the company. */
 function claimPart(sentence: string, employers: Known["employers"]): string | null {
@@ -115,11 +116,13 @@ function claimPart(sentence: string, employers: Known["employers"]): string | nu
 }
 
 const LEAD = /(?<!-)\b(?:led|spearhead(?:ed|ing)?|directed|directing|architected|architecting|managed|managing(?! director))\b|(?:\b(?:I|to|and|who)\s+|^)(?:own|owned|lead|manage|direct|architect)\b(?! by| to the| my| their| our)|\b(?:owned|owning|leading)\b(?=\s+(?:the |all |end-to-end |technical |customer |client |product |project |discovery|delivery|implementation|onboarding))/gi;
-const LEAD_SHOWN = /\b(?:led|lead|leads|leading|own|owns|owned|owning|ran|runs|running|spearhead\w*|directed|directs|architect(?:ed|s|ing)?|manag(?:e|es|ed|ing)|main (?:point of )?contact|(?:primary|sole|only) \w+|in charge|head(?:ed|s)?|the one who|headed)\b/i;
+const LEAD_SHOWN = /\bend[- ]to[- ]end\b|\b(?:led|lead|leads|leading|own|owns|owned|owning|ran|runs|running|spearhead\w*|directed|directs|architect(?:ed|s|ing)?|manag(?:e|es|ed|ing)|main (?:point of )?contact|(?:primary|sole|only) \w+|in charge|head(?:ed|s)?|the one who|headed)\b/i;
 const JOINED = /\b(?:join(?:ed|s|ing)?|support(?:ed|s|ing)?|assist(?:ed|s|ing)?|alongside|participat\w+|contribut\w+|helped|took part|sat in)\b/i;
 const LEAD_NOTE = /\bdo not (?:infer|imply|claim|present|upgrade)\b[^.;]*\b(?:sole|ownership|owner|lead|led|leadership)\b|\bconfirm (?:authorship|ownership)\b|\b(?:contribution|participation|support) scope\b|\bnot (?:run|led|done|owned) alone\b|\buse supported\b/i;
 /** Leading people or a whole effort; "managed a database" is upkeep, warned about only when a record speaks against it. */
-const UPKEEP = /^manag/i;
+const UPKEEP = /^(?:manag|direct)/i;
+/** "I own the problem": how the person works, no claim to a piece of work. */
+const FIGURE = /^(?:the |a |any |every |my |each )?(?:problems?|issues?|outcomes?|results?|questions?|mistakes?|answers?)(?:\s+and\b.*)?$/i;
 const EFFORT = /\b(?:teams?|people|staff|accounts?|projects?|programs?|engagements?|relationships?|deliver(?:y|ies)|implementations?|onboardings?|discovery|partners?|partnerships?|customers?|clients?|stakeholders?|budgets?|rollouts?|sales|vendors?)\b/i;
 
 /** What a verb is about: the words after it, to the end of its part of the sentence. */
@@ -129,7 +132,7 @@ function leadFinding(text: string, items: Item[], weight: Known["weight"]): stri
   for (const match of text.matchAll(LEAD)) {
     const verb = match[0].trim().split(/\s+/).pop()!;
     const object = objectOf(text, match.index! + match[0].length);
-    if (!words(object).size || (UPKEEP.test(verb) && !EFFORT.test(object))) continue;
+    if (!words(object).size || FIGURE.test(object) || (UPKEEP.test(verb) && !EFFORT.test(object))) continue;
     const records = sameWork(object, items, weight);
     if (!records.length) {
       // Told in other words: a looser match with a record that does take the lead is enough.
@@ -154,9 +157,11 @@ function makes(claim: string, wanted: Set<string>, weight: Known["weight"]): boo
     return [...wanted].reduce((sum, word) => sum + (made.has(word) ? weight(word) : 0), 0) >= all * 0.5;
   });
 }
+/** Where what was made ends: the next thing done ("built services, integrating models"), or what it was made with or for. */
+const NEXT_DEED = /[;:.—]|,\s*(?:and\s+)?(?:\w+ly\s+)?\w{2,}(?:ing|ed)\b|\s(?:and|then|while|by)\s+(?:\w+ly\s+)?\w{2,}(?:ing|ed)\b|\s(?:integrating|connecting|combining|incorporating|using|with|for|to|that|which)\s/i;
 function madeFinding(text: string, items: Item[], weight: Known["weight"]): string | null {
   for (const match of text.matchAll(MADE)) {
-    const clause = text.slice(match.index! + match[0].length).split(/[;:.—]/)[0]!;
+    const clause = text.slice(match.index! + match[0].length).split(NEXT_DEED)[0]!;
     for (const part of clause.split(/,\s*(?:and\s+)?|\s+and\s+/)) {
       const wanted = words(part);
       const note = items.find((item) => {
@@ -208,29 +213,62 @@ function titleFinding(text: string, { snapshot }: TruthSources, items: Item[]): 
 /** "Having followed Acme's mission": a history with the company no record tells. */
 const FOLLOWED = /\b(?:having (?:long )?(?:followed|admired|used)|I(?:'ve| have) (?:long |closely |always )*(?:followed|admired|been (?:a|an) (?:\w+ )?(?:user|fan|customer|follower)))\b/i;
 
-/** Words that name an activity, not a thing known: "Issue Triage" is shown by work on issues. */
-const ACTIVITY = new Set([...words("concept resolution bespoke escalation triage coordination tracking scoping gathering management analysis orchestration engineering design prototyping evaluation testing mapping definition querying scripting demo communication enablement workflow integration specification handling building review validation discovery environment service application tool system process technique basic practice")]);
-/** A skill any record names, in any order and form, whether or not Agy may add it for this job (missingSkills owns that). */
+/** Words that name an activity or an everyday thing, not a tool: "Issue Triage" is shown by work on issues. */
+const ACTIVITY = new Set([...words("concept resolution bespoke escalation triage coordination tracking scoping gathering management analysis orchestration engineering design prototyping evaluation testing mapping definition querying scripting demo communication enablement workflow integration specification handling building review validation discovery environment service application tool system process technique basic practice elicitation verification investigation reproduction diagnosis qualification authoring maintenance adherence reporting monitoring planning curation walkthrough consulting onboarding session guidance support operation delivery documentation playbook runbook article root cause bug defect incident issue user story feedback requirement rapid modular client customer partner")]);
+/**
+ * A skill any record names, in any order and form, whether or not Agy may add it for this job (missingSkills owns that).
+ * The name of an activity is shown when a record tells of part of it; a name of a tool, product or certificate only by itself.
+ */
 function skillShown(skill: string, facts: Known, base: string): boolean {
   return skill.split(" / ").some((form) => {
     if (namesTerm(base, form) || facts.items.some((item) => namesTerm(`${item.claim} ${item.scope}`, form))) return true;
-    const all = words(form), named = [...all].filter((word) => !ACTIVITY.has(word));
     const seen = (word: string) => facts.items.some((item) => item.words.has(word));
-    return all.size > 0 && (named.length ? named : [...all]).every(seen);
+    const parts = form.split(/[\s/&,()-]+/).filter(Boolean).map((part) => ({ part, stems: [...words(part)] })).filter(({ stems }) => stems.length);
+    const isShown = ({ part, stems }: { part: string; stems: string[] }) => stems.every(seen) || facts.items.some((item) => spelledNearly(part, item.terms)) || seen(part.toLowerCase().replace(/\d+$/, ""));
+    const isName = ({ part, stems }: { part: string; stems: string[] }) => !stems.every((stem) => ACTIVITY.has(stem)) && !COMMON.has(part.toLowerCase())
+      && (/[A-Z].*[A-Z]|\d/.test(part) || !(facts.ordinary.has(part.toLowerCase()) || (parts.length > 1 && /(?:tion|ing|ment|ity|[ae]nce|al|ive|ized|ed)$/.test(part))));
+    return parts.length > 0 && (parts.some(isShown) || parts.every(({ stems }) => stems.every((stem) => ACTIVITY.has(stem)))) && parts.every((part) => isShown(part) || !isName(part));
   });
 }
+/** "LookML" for "LookerML": a long tool name written a letter or two off. */
+const spelledNearly = (name: string, terms: Set<string>) => {
+  const said = name.toLowerCase();
+  return said.length >= 6 && [...terms].some((term) => Math.abs(term.length - said.length) <= 2 && term.length >= 6 && term.slice(0, 4) === said.slice(0, 4) && term.slice(-2) === said.slice(-2));
+};
+/** "Retrieval Augmented Generation" where the records say RAG. */
+const spellsOut = (text: string, term: string, seen: Set<string>) => [...text.matchAll(/\b[A-Z][a-z]+(?:[ -][A-Z][a-z]+){1,4}/g)].some(([run]) => {
+  const letters = run.split(/[ -]/).map((word) => word[0]!.toLowerCase());
+  return run.includes(term) && letters.some((_, from) => letters.slice(from).length > 1 && seen.has(letters.slice(from).join("")));
+});
 
 /** Everyday business words in capitals: no tool, no fact. */
 const COMMON = new Set("ai it us usa uk eu nyc saas kpi roi qa b2b b2c smb ceo cto cro cfo coo vp hr faq poc pov mvp ok bs ms phd manager director engineering customer success sales product team".split(" "));
-const SHIPPED = /\bshipp(?:ed|ing)\b/i;
-/** Work said to be shipped when the records about it only show trying it out. */
-function shippedFinding(text: string, items: Item[], weight: Known["weight"]): string | null {
-  const match = SHIPPED.exec(text);
-  if (!match) return null;
-  const object = objectOf(text, match.index + match[0].length);
-  const records = sameWork(object, items, weight, 0.3);
-  const out = /\b(?:shipp\w+|production|live|released|launched|deploy\w+|rolled out|went out)\b/i;
-  return words(object).size && records.length && !records.some((item) => out.test(item.claim) && !/\bnot (?:in )?production\b|do not infer production/i.test(item.scope)) ? object : null;
+/** Work told as handed over: shipped or deployed, made for customers, or made as the daily job. */
+const RELEASED = /\b(?:shipp(?:ed|ing)|deploy(?:ed|ing)|launch(?:ed|ing)|roll(?:ed|ing) out|productioni[sz](?:ed|ing))\b|\bI (?:\w+ly )?(?:ship|deploy|launch|build|deliver)\b|\b(?:built|building|developed|developing|delivered|delivering|engineered|implemented)\b(?=[^;:.]*\b(?:for|with)\s+(?:\w+[ -]){0,3}(?:customers?|clients?|users)\b)/i;
+const SENT_OUT = /(?<!-|\b(?:newly|recently) )\b(?:shipp(?:ed|ing)|deploy(?:ed|ing)|launch(?:ed|ing))\b/i;
+const WENT_OUT = /\b(?:shipp\w+|production|live|released|launched|deploy\w*|rolled out|roll-?out|went out|onboard\w*)\b/i;
+const NOT_RELEASED = /\bnot (?:in |for )?production\b|\bdo not infer production\b|\b(?:exploration|learning) (?:only|work)\b|\bcoursework\b|\btesting (?:scope|contribution)\b/i;
+const TRYING = /\b(?:tested|tried|explored|experimented|evaluated|practi[cs]ed|prototyped)\b/i;
+const MADE_IT = /\b(?:built|developed|engineered|created|shipped|deployed|launched|delivered|implemented|released|rolled out)\b/i;
+/** The named tools a line says were handed over when every record of work with them only shows trying them out. */
+function triedFinding(text: string, tools: string[], items: Item[], weight: Known["weight"]): string[] {
+  const sent = SENT_OUT.exec(text);
+  if (sent) {
+    const object = objectOf(text, sent.index + sent[0].length).replace(/^and (?:\w+ed|\w+ing)\s+/i, "").replace(/\s*\(.*$/, "").split(/\s+and\s+/)[0]!.replace(/-(?:based|driven|powered|native)\b/gi, "");
+    // Words no record knows say nothing about which record is meant.
+    const told = object.split(/\s+/).filter((word) => [...words(word)].some((stem) => items.some((item) => item.words.has(stem)))).join(" ");
+    const records = words(told).size ? sameWork(told, items, weight, 0.3) : [];
+    if (records.some(({ claim, scope }) => TRYING.test(claim) || NOT_RELEASED.test(scope)) && !records.some((item) => WENT_OUT.test(item.claim) && !NOT_RELEASED.test(item.scope))) return [object];
+  }
+  const match = RELEASED.exec(text);
+  if (!match) return [];
+  const clause = text.slice(match.index).split(/[;:]|\s(?:while|after|before)\s/i)[0]!;
+  const work = items.filter((item) => !/^(?:base:[se]|letter:)/.test(item.id));
+  return tools.filter((tool) => {
+    if (!clause.includes(tool)) return false;
+    const records = work.filter((item) => namesTerm(item.claim, tool));
+    return records.length > 0 && records.every((item) => NOT_RELEASED.test(`${item.claim} ${item.scope}`) || (TRYING.test(item.claim) && !MADE_IT.test(item.claim)));
+  });
 }
 
 const list = (names: string[]) => names.join(", ");
@@ -257,7 +295,7 @@ export function truthFailures(lines: TruthLine[], sources: TruthSources): ClaimF
     const unknownTools = tools.filter((term) => {
       const parts = termTokens(term.replace(/[-/]/g, " "));
       if (parts.every((part) => facts.titleWords.has(part))) return false;
-      return !namesTerm(allText, term) && !parts.every((part) => seen.has(part));
+      return !namesTerm(allText, term) && !parts.every((part) => seen.has(part)) && !spelledNearly(term, seen) && !spellsOut(said, term, seen);
     });
     const cited = line.evidenceIds.flatMap((id) => facts.items.filter((item) => item.id === id));
     const lineWords = words(said);
@@ -277,8 +315,8 @@ export function truthFailures(lines: TruthLine[], sources: TruthSources): ClaimF
     if (led) return fail(`The public claim upgrades ownership beyond its selected evidence: ${led}.`);
     const made = madeFinding(said, items, facts.weight);
     if (made) return fail(`The public claim upgrades ownership beyond its selected evidence: ${made}.`);
-    const shipped = shippedFinding(said, items, facts.weight);
-    if (shipped) return fail(`Says work was shipped that the records only show as tried: ${shipped}.`);
+    const tried = triedFinding(said, tools, items, facts.weight);
+    if (tried.length) return fail(`Says work was shipped that the records only show as tried: ${list(tried)}.`);
     const later = startFinding(said, facts, tools);
     if (later.length) return fail(`Tells later work as the start of the career: ${list(later)}.`);
     const now = line.kind === "sentence" ? nowFinding(said, items, facts.weight) : null;
