@@ -6,7 +6,8 @@ import { readCandidateProfile } from "./candidate-profile";
 import type { FeatureContext } from "./feature-context";
 import { invalidateJobCache } from "./job-folders";
 import { listJobsAndDeleted } from "./application-history";
-import { RATING_SCHEMA, SEARCH_SCHEMA, clearPendingDrafts, jobsForSearch, searchLearning, rateItems, releaseSearchLock, searchLockHolder, takeSearchLock, readSearchSettings, readSearchState, runSearch, saveFoundJob, saveSearchSettings, setItemStatus, removeDismissed, stageFoundJob, SEARCH_TIMEOUT_SECONDS } from "./job-search";
+import { RATING_SCHEMA, SEARCH_SCHEMA, clearPendingDrafts, jobsForSearch, searchLearning,  heldRatings, holdRatings, rateHeld, rateItems, releaseSearchLock, searchLockHolder, takeSearchLock, readSearchSettings, readSearchState, runSearch, saveFoundJob, saveSearchSettings, setItemStatus, removeDismissed, stageFoundJob, SEARCH_TIMEOUT_SECONDS } from "./job-search";
+import { quotaSpent } from "./agy-usage";
 import { headlessAgy } from "./headless-agy";
 import { runScheduledSearch } from "./scheduled-search";
 import { ensureSchedule, scheduleInfo } from "./search-schedule";
@@ -102,6 +103,7 @@ export function registerSearchIpc(ctx: FeatureContext): void {
           profile: await readCandidateProfile(workspace).catch(() => null),
           runner: agyPath && agyHome ? headlessAgy({ task: "search", agyPath, agyHome, cwd: workspace, timeoutSeconds: SEARCH_TIMEOUT_SECONDS, jsonSchema: SEARCH_SCHEMA }) : null,
           rater: agyPath && agyHome ? headlessAgy({ task: "ratings", agyPath, agyHome, cwd: workspace, timeoutSeconds: 240, jsonSchema: RATING_SCHEMA }) : null,
+          quotaSpent: agyPath && agyHome ? () => quotaSpent("ratings", { workspace, agyPath, agyHome }) : undefined,
           existingKeys,
           onUpdate: (state) => ctx.mainWindow()?.webContents.send("search:updated", state),
           onProgress: (progress) => setSearchStatus({ ...searchStatus, progress }),
@@ -123,6 +125,8 @@ export function registerSearchIpc(ctx: FeatureContext): void {
     const agyPath = resolveAgyExecutable();
     if (!agyPath) throw new Error("Agy isn't installed, so matches can't be rated.");
     const workspace = ctx.requireWorkspace();
+    // Out of quota: kept, and rated by the timer below when there is quota again (#750).
+    if (await quotaSpent("ratings", { workspace, agyPath, agyHome: await home(workspace) })) { await holdRatings(workspace, chosen); return; }
     const lock = await takeSearchLock(workspace, "app");
     if (!lock.ok) throw new Error("A search is running right now; rate these when it finishes.");
     setSearchStatus({ running: true, source: "rating", progress: { phase: "rating", checked: 0, total: chosen.length }, startedAt: new Date().toISOString() });
@@ -141,6 +145,25 @@ export function registerSearchIpc(ctx: FeatureContext): void {
       }
     })();
   });
+  const rateLater = async () => {
+    if (searchStatus.running) return;
+    const workspace = ctx.requireWorkspace();
+    const ids = heldRatings(await readSearchState(workspace));
+    const agyPath = ids.length ? resolveAgyExecutable() : null;
+    if (!agyPath) return;
+    const agyHome = await home(workspace);
+    const spent = () => quotaSpent("ratings", { workspace, agyPath, agyHome });
+    if (await spent() || searchStatus.running || !(await takeSearchLock(workspace, "app")).ok) return;
+    setSearchStatus({ running: true, source: "rating", progress: { phase: "rating", checked: 0, total: Math.min(ids.length, 10) }, startedAt: new Date().toISOString() });
+    try {
+      await rateHeld({ workspace, profile: await readCandidateProfile(workspace).catch(() => null), rater: headlessAgy({ task: "ratings", agyPath, agyHome, cwd: workspace, timeoutSeconds: 240, jsonSchema: RATING_SCHEMA }), quotaSpent: spent, onUpdate: (state) => ctx.mainWindow()?.webContents.send("search:updated", state) });
+    } finally {
+      await releaseSearchLock(workspace).catch(() => undefined);
+      setSearchStatus({ running: false, source: null, progress: null, startedAt: null });
+    }
+  };
+  // With no workspace open there is nothing held to rate.
+  setInterval(() => void rateLater().catch((error) => console.error("A held rating failed:", error instanceof Error ? error.message : error)), 60_000).unref?.();
   /** Companies from your jobs whose postings are on Ashby, Greenhouse, or Lever, for the watched list. */
   ipcMain.handle("search:suggest-watched", async () => {
     const workspace = ctx.requireWorkspace();

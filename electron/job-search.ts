@@ -336,6 +336,8 @@ export type SearchDeps = {
   runner: AgyRunner | null;
   /** Agy runner for the light rating (with the rating schema); null skips it. */
   rater?: AgyRunner | null;
+  /** True while the light rating has no quota; its matches are then held for later (#750). */
+  quotaSpent?: () => Promise<boolean>;
   fetcher?: typeof fetch;
   now?: () => Date;
   /** Keys of jobs already in Jobs (canonical URLs and company|title keys). */
@@ -615,13 +617,15 @@ export async function runSearch(deps: SearchDeps): Promise<{ state: JobSearchSta
   let rated = 0;
   if (deps.runner && deps.rater && settings.lightRating && !agyFailure) {
     const picks = lightRatingPicks(state.items.filter((item) => item.runId === run.id), settings);
-    if (picks.length) {
+    if (picks.length && await deps.quotaSpent?.()) state = await holdRatings(deps.workspace, picks.map((item) => item.id));
+    else if (picks.length) {
       deps.onProgress?.({ phase: "rating", checked: 0, total: picks.length });
       try {
         rated = await rateItems({ workspace: deps.workspace, profile: deps.profile, rater: deps.rater, ids: picks.map((item) => item.id), now, onUpdate: deps.onUpdate });
         state = await readSearchState(deps.workspace);
       } catch (error) {
-        agyFailure = `The light rating didn't finish (${agyError(error instanceof Error ? error.message : String(error))}); quick fit is shown instead.`;
+        if (await deps.quotaSpent?.()) state = await holdRatings(deps.workspace, picks.map((item) => item.id));
+        else agyFailure = `The light rating didn't finish (${agyError(error instanceof Error ? error.message : String(error))}); quick fit is shown instead.`;
       }
     }
   }
@@ -826,6 +830,34 @@ export async function rateItems(deps: { workspace: string; profile: CandidatePro
   const next = await saveSearchState(deps.workspace, { ...latest, items: latest.items.map((item) => ratings.has(item.id) ? { ...item, agyFit: { ...ratings.get(item.id)!, ratedAt } } : item) });
   deps.onUpdate?.(next);
   return ratings.size;
+}
+
+/** Keeps matches to rate once Agy has quota again. */
+export async function holdRatings(workspace: string, ids: string[]): Promise<JobSearchState> {
+  const state = await readSearchState(workspace);
+  return saveSearchState(workspace, { ...state, ratingsWaiting: [...new Set([...state.ratingsWaiting, ...ids])] });
+}
+
+/** The held matches that still want a rating. */
+export const heldRatings = (state: JobSearchState): string[] => state.ratingsWaiting.filter((id) => state.items.some((item) => item.id === id && item.status !== "dismissed" && !item.agyFit));
+
+/** Rates up to 10 held matches when there is quota; 0 while they still wait. */
+export async function rateHeld(deps: Omit<Parameters<typeof rateItems>[0], "ids" | "rater"> & { rater: AgyRunner; quotaSpent: () => Promise<boolean> }): Promise<number> {
+  const ids = heldRatings(await readSearchState(deps.workspace)).slice(0, 10);
+  if (!ids.length || await deps.quotaSpent()) return 0;
+  const release = async () => {
+    const state = await readSearchState(deps.workspace);
+    await saveSearchState(deps.workspace, { ...state, ratingsWaiting: state.ratingsWaiting.filter((id) => !ids.includes(id)) });
+  };
+  try {
+    const rated = await rateItems({ ...deps, ids });
+    await release();
+    return rated;
+  } catch (error) {
+    // Still wanted when it was the quota; any other failure would only repeat every minute.
+    if (!await deps.quotaSpent()) await release();
+    throw error;
+  }
 }
 
 // ---------- Inbox actions ----------

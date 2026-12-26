@@ -12,6 +12,7 @@ import { SHORT_RECORDING_WORDS, recordingLabel } from "../src/shared/recordings"
 import { listJobFolders } from "./job-folders";
 import { readDebriefReview, reviewIsCurrent, undoRecording } from "./debrief-review";
 import { readCandidateProfile } from "./candidate-profile";
+import { quotaSpent } from "./agy-usage";
 import { headlessAgy } from "./headless-agy";
 import { draftRunning } from "./run-status";
 import { createRecordingReader } from "./review-queue";
@@ -37,6 +38,10 @@ export function registerContentIpc(ctx: FeatureContext): void {
       const agyPath = resolveAgyExecutable();
       if (!agyPath) throw new Error("Agy isn't available, so it wasn't reviewed.");
       return headlessAgy({ task: "reviews", agyPath, agyHome: await ctx.agyHomeFor(workspace), cwd: workspace, timeoutSeconds: 420, jsonSchema: DEBRIEF_REVIEW_JSON_SCHEMA });
+    },
+    quotaSpent: async (workspace) => {
+      const agyPath = resolveAgyExecutable();
+      return Boolean(agyPath) && quotaSpent("reviews", { workspace, agyPath: agyPath!, agyHome: await ctx.agyHomeFor(workspace) });
     },
     failure: (error) => {
       console.error("Debrief review failed:", error);

@@ -308,9 +308,11 @@ export const jobSearchStateSchema = z.object({
   seen: z.array(z.string()),
   /** Matches a scheduled search chose for auto-draft; the app queues them when it next runs (it owns the queue). */
   pendingDrafts: z.array(z.string()).default([]),
+  /** Matches whose light rating waits for Agy's quota (#750). */
+  ratingsWaiting: z.array(z.string()).default([]),
 });
 export type JobSearchState = z.infer<typeof jobSearchStateSchema>;
-export const EMPTY_JOB_SEARCH_STATE: JobSearchState = { schemaVersion: JOB_SEARCH_SCHEMA_VERSION, items: [], runs: [], seen: [], pendingDrafts: [] };
+export const EMPTY_JOB_SEARCH_STATE: JobSearchState = { schemaVersion: JOB_SEARCH_SCHEMA_VERSION, items: [], runs: [], seen: [], pendingDrafts: [], ratingsWaiting: [] };
 
 /** A posting link with its tracking query removed, so the same job found twice is one job. */
 export function canonicalUrl(url: string): string {
