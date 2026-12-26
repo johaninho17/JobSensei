@@ -1,4 +1,4 @@
-// Everyday English words, so a company called by one of them ("Notion", "Ramp") isn't read into every title that uses
+// Everyday English words, so a company called by one of them ("Harbor", "Beacon") isn't read into every title that uses
 // the word (#730, src/shared/recording-facts.ts). Words, not companies: nothing here belongs to one person's job list.
 export const COMMON_WORDS: ReadonlySet<string> = new Set(`
 able about above accent access account across act action active add advance after again against age agent ago agree ahead aid aim air alert alike
