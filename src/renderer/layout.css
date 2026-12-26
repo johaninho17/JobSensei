@@ -104,12 +104,10 @@
 .tracker-pill.is-rejected { color: var(--risk); background: var(--risk-tint); }
 .tracker-pill.is-withdrawn { color: var(--muted); border-color: var(--line-strong); border-style: dashed; }
 
-
 .suggestion { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); }
 .suggestion p { flex: 1 1 260px; margin: 0; }
 .tracker-history { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-13); }
 .tracker-history li { display: flex; align-items: center; justify-content: space-between; }
-
 
 /* Application check: plain-language status first, pipeline diagnostics folded away. */
 
@@ -137,7 +135,6 @@
 
 /* Overflow guards: long evidence IDs, URLs, and titles wrap instead of spilling out of panels and cards. */
 .setup-check, .run-status { min-width: 0; overflow-wrap: anywhere; }
-
 
 /* ---------- Phase B: toasts, shortcuts, update notice, palette ---------- */
 .toast-region { position: fixed; z-index: 90; bottom: var(--space-4); left: 50%; display: grid; gap: var(--space-2); transform: translateX(-50%); }
@@ -249,7 +246,7 @@ a.src-link:hover { color: var(--accent); }
 .interview-events li > .btn-link { margin-left: auto; }
 .interview-note { flex: 1 1 100%; min-height: 34px; padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-s); color: var(--ink); background: var(--raised); font: inherit; resize: vertical; }
 .interview-add, .outcome-fields { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: end; }
-.debrief-panel select, .recording-list select { max-width: 100%; min-height: 34px; padding: 0 var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-s); color: var(--ink); background: var(--raised); font: inherit; }
+.debrief-panel select { max-width: 100%; min-height: 34px; padding: 0 var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-s); color: var(--ink); background: var(--raised); font: inherit; }
 .outcome-reason { flex: 1 1 280px; }
 
 /* Interviews home: Learnings. */
@@ -384,7 +381,7 @@ a.src-link:hover { color: var(--accent); }
 .candidate-start header { display: grid; gap: var(--space-2); }
 .candidate-start h1 { margin: 0; font: 560 var(--fs-28)/1.2 var(--font-display); }
 .candidate-start header p { margin: 0; color: var(--muted); }
-.candidate-start .candidate-start-edition { color: var(--accent); font: 650 var(--fs-13)/1.2 var(--font-ui); }
+
 .candidate-start .candidate-add { padding: 0; }
 .candidate-archived summary { color: var(--muted); font-size: var(--fs-13); cursor: pointer; }
 .candidate-archived ul { display: grid; gap: var(--space-1); margin: var(--space-2) 0 0; padding: 0; list-style: none; }
@@ -615,7 +612,7 @@ a.src-link:hover { color: var(--accent); }
 /* Short page header (U79, #156). */
 /* Job page header card holds the next step and the check line (U79, #157). */
 /* Today (U79, #157): short KPI tiles stacked beside the hero, one tabbed card for the lists, one-line insights. */
-.activity-chips { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-bottom: var(--space-2); }
+
 /* One page header (U82, #165): status line and a "?" tip instead of a help paragraph. */
 .info-tip { position: relative; align-self: center; }
 .info-tip > summary { display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--line-strong); border-radius: 50%; color: var(--muted); font: 650 var(--fs-12) var(--font-ui); list-style: none; cursor: pointer; }
@@ -645,7 +642,7 @@ a.src-link:hover { color: var(--accent); }
 .pdf-chip-text strong { color: var(--ink); font-size: var(--fs-12); font-weight: 600; }
 .pdf-chip-text small { color: var(--muted); font-size: var(--fs-12); }
 .pdf-chip.is-stale .pdf-chip-file { border-color: var(--risk); background: var(--risk-tint); color: var(--risk); }
-.pdf-chip.is-stale .pdf-chip-text small { color: var(--ink); font-weight: 600; }.pdf-row .icon-button { width: 28px; height: 28px; border: 1px solid var(--line); border-radius: var(--radius-s); background: transparent; color: var(--muted); cursor: pointer; }
+.pdf-chip.is-stale .pdf-chip-text small { color: var(--ink); font-weight: 600; }
 
 /* Agy panel (U89, #186): a finished run is one line that opens; finished steps fold; Clear and Restart in ⋯. */
 summary.run-status-line { cursor: pointer; list-style: none; }
@@ -699,7 +696,6 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .subtabs-list:has(.tab-menu) { overflow: visible; }
 
 /* Profile setup: done steps fold into one line (#240). */
-.add-menu > summary { width: auto; height: auto; min-height: 34px; padding: 0 var(--space-3); font: 600 var(--fs-13) var(--font-ui); }
 
 /* Agy actions: the row is the button (#241). */
 .agy-action-row { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 40px; padding: var(--space-2) var(--space-2); border: 0; border-radius: var(--radius-s); color: var(--ink); background: none; text-align: left; cursor: pointer; }
@@ -712,7 +708,6 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .agy-action-row:disabled { color: var(--muted); cursor: default; }
 
 /* Settings: one preset dropdown and its one-line summary (#243). */
-.settings-preset-line { margin: var(--space-2) 0 0; color: var(--muted); font-size: var(--fs-13); }
 
 /* Settings → Mock interviews (#256): the key field and its button on one row. */
 .gemini-key-row { display: flex; gap: var(--space-2); align-items: center; }
@@ -722,7 +717,7 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 /* Interviews → Mock Interview (#257): setup, the live call's captions, and past mocks. */
 /* Get better (U204): each item is what to do better, how, and the moment that shows it. */
 /* Get better (U208): the first three stand out, every other item is one line. */
-.update-line { margin: 0 0 var(--space-2); }
+
 /* Mock interview (#263): live caption while speaking, the prep side panel, and Delete. */
 /* Prep panels inside the mock's prep card sit flat, divided by a rule, not as cards in a card (#320). */
 /* Mock review v2 (#264): verdict and scores in colour, one card per answer, coloured edges for worked / improve / didn't say. */
@@ -1015,7 +1010,7 @@ summary.run-status-line::-webkit-details-marker { display: none; }
   .app-page.has-aside .app-page-main { padding-right: 0; }
 }
 @container app-page (max-width: 980px) { .detail-columns.has-rail { grid-template-columns: minmax(0, 1fr); } }
-.toolbar-spacer { flex: 1; }
+
 .group-head { background: color-mix(in srgb, var(--sunken) 60%, var(--raised)); }
 /* templates end */
 

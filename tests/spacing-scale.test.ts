@@ -12,10 +12,10 @@ const LEFT: Record<string, number> = {
   "frame.css": 15,
   "job.css": 21,
   "jobs.css": 26,
-  "layout.css": 193,
+  "layout.css": 188,
   "parts.css": 43,
   "record.css": 31,
-  "styles.css": 406,
+  "styles.css": 401,
 };
 
 // The named exceptions. 0, percentages, em values and var() are never counted.
