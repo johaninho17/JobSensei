@@ -6,7 +6,7 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 
 | # | Issue | Features | Blocked |
 |---|---|---|---|
-| #763 | Release 0.9.1 | FEAT-011 |  |
+| #776 | Release 0.9.2: the fixes from the first install test, and an icon | FEAT-011 |  |
 
 ## P2
 
@@ -14,14 +14,15 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 |---|---|---|---|
 | #559 | Fewer Agy conversations without spending more quota | FEAT-006 |  |
 | #567 | Settings hold preferences only; the five early voice knobs are removed | FEAT-008 |  |
-| #572 | Agy's drafting rules contradict each other | FEAT-003 | yes |
+| #572 | Agy's drafting rules contradict each other | FEAT-003 |  |
 | #748 | A person has used the app on a Windows PC | FEAT-011 |  |
+| #767 | The installed app has its own icon | FEAT-011 |  |
+| #771 | Faults on the first run: Applied before the letter PDF exists, and three wrong texts | FEAT-001 |  |
 
 ## P3
 
 | # | Issue | Features | Blocked |
 |---|---|---|---|
 | #626 | Put an interview round in your calendar with a file, no sign-in | FEAT-005 |  |
-| #747 | A website where a visitor can paste a posting and see it read | FEAT-001 |  |
 
-7 open, 0 of them for later.
+8 open, 0 of them for later.
