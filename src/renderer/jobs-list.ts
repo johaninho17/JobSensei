@@ -2,6 +2,7 @@
 // top, and what comes after the row a person is on. Pure, so tests/jobs-list.test.ts checks it without a window.
 // JobsHome.tsx draws it; the statuses themselves are src/shared/tracker.ts.
 import { theirWords } from "../shared/whose";
+import { makePdfsLabel } from "./next-step";
 import { localDay, parseDay } from "../shared/dates";
 import { surelyNamed } from "../shared/tool-names";
 import type { InboxItem } from "../shared/job-search";
@@ -25,6 +26,8 @@ const FIRST: Partial<Record<GroupId, number>> = { interviews: 4, new: 5, applied
 const FIRST_READY = 3;
 /** Drafts nobody sent for weeks are counted in the heading and never take room by themselves. */
 export const firstRows = (group: GroupId, entries: Entry[], now = new Date()): number | undefined => group === "ready" ? Math.min(FIRST_READY, entries.filter((entry) => entry.kind === "job" && recent(entry.job, now)).length) : FIRST[group];
+/** The Recruiter Edition writes a resume only, so its job has one PDF. */
+const MAKE_PDFS = makePdfsLabel({ one: !FEATURES.coverLetters, marks: false });
 export const RESULTS_FIRST = 60;
 
 /** What waits on a job: "check" lines, "pdfs" to make, "send" once they are made, or a "posting" to add. */
@@ -106,7 +109,7 @@ export function stateWords(job: JobFolderSummary, lines: OpenLines, rounds: Reco
   if (job.tracker?.archivedAt && effectiveStatus(job) === "saved") return "Not for me";
   if (isArchived(job)) return job.tracker?.archivedAt && !["rejected", "withdrawn"].includes(effectiveStatus(job)) ? `${TRACKER_LABELS[effectiveStatus(job)]}, archived` : TRACKER_LABELS[effectiveStatus(job)];
   const need = needOf(job, lines, now);
-  if (need) return need === "check" ? `Check ${plural(lines[job.id]!, "line")}` : need === "pdfs" ? "Make the PDFs" : need === "send" ? "Not sent yet" : "Add the posting";
+  if (need) return need === "check" ? `Check ${plural(lines[job.id]!, "line")}` : need === "pdfs" ? MAKE_PDFS : need === "send" ? "Not sent yet" : "Add the posting";
   const status = effectiveStatus(job);
   if (status === "offer") return "Offer";
   if (groupOf(job, now) === "interviews") {
@@ -149,7 +152,7 @@ export type GroupHead = { note?: string; label?: string };
 export function groupHead(group: GroupId, entries: Entry[], lines: OpenLines, now = new Date()): GroupHead {
   if (group === "ready") {
     const pdfs = entries.filter((entry) => entry.kind === "job" && needOf(entry.job, lines, now) === "pdfs").length;
-    return pdfs < 2 ? {} : { note: pdfs === entries.length ? "Make the PDFs." : "Make the PDFs, unless the row says something else.", label: "Added" };
+    return pdfs < 2 ? {} : { note: `${MAKE_PDFS}${pdfs === entries.length ? "." : ", unless the row says something else."}`, label: "Added" };
   }
   return { label: { new: "Added, and what it asks for", interviews: "Where it stands", applied: undefined, saved: "Added", archived: "How it ended" }[group] };
 }

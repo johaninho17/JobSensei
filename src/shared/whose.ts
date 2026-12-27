@@ -6,7 +6,7 @@
 let others = false;
 export function setWritesForOthers(on: boolean): void { others = on; }
 
-const THEIRS = /\b([Yy])our(?= (?:(?:base|career) )?(?:resume|letter|document|files|evidence|application)\b| interview with\b| old | jobs than\b| regular work\b)/g;
+const THEIRS = /\b([Yy])our(?= (?:(?:base|career|own) )?(?:resume|letter|document|files|evidence|application)\b| interview with\b| old | jobs than\b| regular work\b)/g;
 
 /** A sentence about the applicant's things, for whoever is reading. Quoted lines (“…”) stay as written. */
 export function theirWords(text: string): string {

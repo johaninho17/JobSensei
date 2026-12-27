@@ -1,4 +1,5 @@
 // What one line of the resume or letter says about itself, and what can be done with it (U229). LineCard.tsx draws it.
+import { theirWords } from "../shared/whose";
 import { lineText } from "../shared/line-notes";
 
 export type CardLine = {
@@ -40,7 +41,7 @@ export function lineLabel(line: CardLine): string | null {
 export function sourceLine(lines: CardLine[], document: { compared: boolean; name: "resume" | "letter" }): { source: "agy" | "you"; says: string } | null {
   if (!lines.some((line) => line.by === "agy")) return null;
   if (!document.compared) return { source: "agy", says: `Agy wrote this ${document.name} from your files.` };
-  return lines.some((line) => line.kind === "same") ? { source: "you", says: `A line with no mark is in your own ${document.name}, word for word.` } : null;
+  return lines.some((line) => line.kind === "same") ? { source: "you", says: theirWords(`A line with no mark is in your own ${document.name}, word for word.`) } : null;
 }
 
 /** Whose mark and color a line carries (U233): something to check goes before who wrote it, and a line of the base carries none. */
