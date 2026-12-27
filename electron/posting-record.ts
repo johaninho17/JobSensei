@@ -7,14 +7,14 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { readJson, writeJsonAtomic } from "./persistence";
-import { extractRequiredItems, extractResponsibilityItems, headingMeaning, isGroupHeading, isHeadingLike, isProse, isRequiredHeading, jobRequirements, means, NOT_REQUIRED_HEADING, postingBody, RESPONSIBILITY_HEADING, sectionHeadingText } from "./fit-scoring";
+import { extractRequiredItems, extractResponsibilityItems, headingMeaning, isGroupHeading, isHeadingLike, isPreferredItem, isProse, isRequiredHeading, jobRequirements, means, NOT_REQUIRED_HEADING, postingBody, RESPONSIBILITY_HEADING, sectionHeadingText } from "./fit-scoring";
 import { locationHeadingLine, parseJobDescriptionMetadata } from "./job-description";
 import { postingReading } from "../src/shared/posting-reading";
 import { POSTING_BOARDS, POSTING_EXPECTED_FIELDS, type PostingBlock, type PostingSection, type PostingSectionKind, POSTING_SCHEMA_VERSION, postingRecordSchema, type PostingPay, type PostingRecord, type PostingWorkSetup } from "../src/shared/posting";
 import { mistypedAmount, salaryInThousands, sharedThousands } from "../src/shared/pay";
 
 /** Bump when any parsing rule changes: saved records with an older version are rebuilt. */
-export const POSTING_PARSER_VERSION = 26;
+export const POSTING_PARSER_VERSION = 27;
 export const POSTING_RECORD_FILE = ".sensei/posting.json";
 
 type SectionKind = PostingSectionKind;
@@ -266,7 +266,9 @@ function payScore(line: string): number {
   if (PAY_WORDS.test(line)) score += 3;
   // Company-money words count only next to the amount ("$0 to $30M in ARR"), not elsewhere in a long pay sentence.
   const start = match.index ?? 0;
-  if (NOT_PAY.test(line.slice(Math.max(0, start - 40), start + match[0].length + 40))) score -= 6;
+  // Only in the amount's own sentence: "Pay is $38 to $44 per hour. We offer a 401(k) match" still states the pay (#796).
+  const before = line.slice(Math.max(0, start - 40), start).split(/[.;!]\s+(?=\p{Lu})/u).at(-1)!;
+  if (NOT_PAY.test(before + match[0] + after.slice(0, 40).split(/[.;!]\s+(?=\p{Lu})/u)[0])) score -= 6;
   if (MILLIONS.test(after) || /[$£€]\s?\d[\d,.]*\s*(?:m|b|bn|million|billion)\b/i.test(line)) score -= 8;
   if (first === null) score -= 4;
   else if (first >= 15_000 && first <= 2_000_000) score += 2;
@@ -543,7 +545,8 @@ export function buildPostingRecord(posting: string): PostingRecord {
     requirements,
     requiredItems: required.map(clean),
     responsibilities,
-    preferred: all.filter((section) => section.kind === "preferred").flatMap((section) => section.items.length ? section.items : section.prose).map(short),
+    // Preferred sections, and the single preferred lines of a requirements list (#796).
+    preferred: all.flatMap((section) => section.kind === "preferred" ? section.items.length ? section.items : section.prose : section.kind === "requirements" ? section.items.filter(isPreferredItem) : []).map(short),
     benefits: all.filter((section) => section.kind === "benefits").flatMap((section) => section.items).map(short),
     pay: parsePay(body),
     // A setup stated only under a location heading ("LOCATION" / "- Hybrid: 3 days in the office…", #528).
