@@ -35,6 +35,14 @@ export function requestGroups(requests: Request[]): Array<{ title: string | null
   return [{ title: REQUEST_GROUPS.required, requests: inOrder(rest) }, { title: REQUEST_GROUPS.responsibility, requests: inOrder(duties) }];
 }
 
+/** How many requests stand open; the rest is behind one button, because few people read twelve of them (#789). */
+export const FIRST_REQUESTS = 5;
+/** The requests to read first: those that need a look, then the posting's own order, what the job requires before duties. */
+export function firstRequests(requests: Request[]): Set<string> {
+  const urgent = (request: Request) => request.state === "missing" || request.state === "unused" ? 0 : request.state === "close" ? 1 : request.kind === "responsibility" ? 3 : 2;
+  return new Set([...requests].sort((a, b) => urgent(a) - urgent(b)).slice(0, FIRST_REQUESTS).map((request) => request.id));
+}
+
 /** The lines whose words were not in the document before, except those the person wrote here just now. */
 export function changedLines(before: Array<{ text: string }>, after: Array<{ id: string; text: string }>, own: ReadonlySet<string> = new Set()): string[] {
   const left = new Map<string, number>();

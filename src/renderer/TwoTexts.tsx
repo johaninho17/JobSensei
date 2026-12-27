@@ -2,7 +2,7 @@
 // and brings it into view. The focus moves only when a line is asked for from outside. Where both don't fit, the list folds to a button (shell-layout.ts).
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { listFolds, useWidthRule } from "./shell-layout";
-import { changedLines, pairOf, requestGroups, type Picked, type Request } from "./two-texts";
+import { changedLines, firstRequests, pairOf, requestGroups, type Picked, type Request } from "./two-texts";
 import { MetMark, SourceMark } from "./StageMark";
 import { REQUEST_MET, REQUEST_WORDS } from "./words";
 import { theirWords } from "../shared/whose";
@@ -62,6 +62,10 @@ export function TwoTexts({ listTitle, list, picked, requests, children }: {
 /** The requests of a posting. One that goes with no line can't be chosen, so it is text. */
 export function RequestList({ requests, picked, lineWords, onPick, under }: { requests: Request[]; picked: Picked; /** The words of a line, to name the one the chosen request goes with. */ lineWords: (id: string) => string | undefined; onPick: (id: string | null) => void; /** What stands below a request, outside its button. */ under?: (id: string) => ReactNode }) {
   const marked = pairOf(picked, requests).requests;
+  const [all, setAll] = useState(false);
+  const first = firstRequests(requests);
+  // One more than the few is shown too: a button for a single request saves nothing. What the person chose is never hidden.
+  const open = all || requests.length <= first.size + 1 || marked.some((id) => !first.has(id));
   const row = (request: Request) => {
     const on = marked.includes(request.id);
     // Only for the request the person chose: a chosen line is already marked, and its words under every request it
@@ -74,10 +78,13 @@ export function RequestList({ requests, picked, lineWords, onPick, under }: { re
       {under?.(request.id)}
     </li>;
   };
-  return <>{requestGroups(requests).map((group) => <section key={group.title ?? "all"} aria-label={group.title ?? undefined}>
+  const groups = requestGroups(requests).map((group) => ({ ...group, requests: open ? group.requests : group.requests.filter((request) => first.has(request.id)) })).filter((group) => group.requests.length);
+  return <>{groups.map((group) => <section key={group.title ?? "all"} aria-label={group.title ?? undefined}>
     {group.title && <h3 className="request-group">{group.title}</h3>}
     <ul className="request-list">{group.requests.map(row)}</ul>
-  </section>)}</>;
+  </section>)}
+    {(!open || all) && requests.length > first.size + 1 && <button type="button" className="btn-link request-more" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${requests.length}`}</button>}
+  </>;
 }
 
 /**

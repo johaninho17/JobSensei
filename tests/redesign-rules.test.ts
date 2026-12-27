@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { singleKeysOn } from "../src/renderer/single-keys";
 import { firstAnswer } from "../src/renderer/confirm";
-import { changedLines, inOrder, pairOf, requestGroups, type Request } from "../src/renderer/two-texts";
+import { changedLines, inOrder, firstRequests, pairOf, requestGroups, type Request } from "../src/renderer/two-texts";
 import { rowAfter } from "../src/renderer/grouped-list";
 import { focusAfter, lineChoices, lineLabel, lineSource, sourceLine, sourceOf, type CardLine } from "../src/renderer/line-card";
 import { resumeStep } from "../src/renderer/next-step";
@@ -206,6 +206,16 @@ describe("what the job needs stands apart from what the person would do (#789)",
   it("each kind has its heading, and the ones that need a look come first in their own group", () => {
     const groups = requestGroups([ask("SQL", "required"), ask("Go", "required", "missing"), ask("Fix outages", "responsibility"), ask("Write guides", "responsibility", "unused")]);
     expect(groups.map((group) => [group.title, group.requests.map((request) => request.id)])).toEqual([["Requirements", ["Go", "SQL"]], ["Duties", ["Write guides", "Fix outages"]]]);
+  });
+  it("the few that need a look stand open, the rest is behind one button, and a chosen one is never hidden", () => {
+    const requests = [ask("r1", "required", "met"), ask("r2", "required", "met"), ask("r3", "required", "missing"), ask("r4", "required", "met"), ask("r5", "required", "met"), ask("d1", "responsibility", "close"), ask("d2", "responsibility", "met"), ask("d3", "responsibility", "unused")];
+    expect([...firstRequests(requests)]).toEqual(["r3", "d3", "d1", "r1", "r2"]);
+    const draw = (picked: string | null, few = requests) => renderToStaticMarkup(createElement(RequestList, { requests: few, picked: picked ? { side: "request", id: picked } : null, lineWords: () => undefined, onPick: () => undefined }));
+    expect(draw(null).match(/<li/g)).toHaveLength(5);
+    expect(draw(null)).toContain("Show all 8");
+    expect(draw("d2").match(/<li/g)).toHaveLength(8);
+    expect(draw(null, requests.slice(0, 6)).match(/<li/g)).toHaveLength(6);
+    expect(draw(null, requests.slice(0, 6))).not.toContain("Show all");
   });
   it("one kind, or none known, is one list without a heading", () => {
     for (const kind of ["required", "responsibility", null, undefined] as const) expect(requestGroups([ask("a", kind), ask("b", kind)]).map((group) => group.title)).toEqual([null]);

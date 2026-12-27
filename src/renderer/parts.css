@@ -145,6 +145,9 @@ button.list-open { cursor: pointer; }
 .request-list button:hover { background: var(--hover); }
 .request-list li.is-on { border-left-color: var(--posting); background: var(--posting-tint); }
 .request-list small { display: block; margin-top: 2px; color: var(--muted); font-size: var(--fs-14); }
+.request-more { margin: var(--space-2) var(--space-3); }
+.request-list li > button { position: relative; padding-right: var(--space-6); }
+.request-list li > button::after { content: "›"; position: absolute; top: 50%; right: var(--space-3); transform: translateY(-50%); color: var(--posting); }
 .request-met { margin-left: var(--space-1); color: var(--accent); white-space: nowrap; }
 .request-met .stage-mark { vertical-align: -2px; }
 .request-list small.is-missing { color: var(--risk); }
