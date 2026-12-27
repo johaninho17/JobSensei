@@ -767,10 +767,10 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   /** Settings is a page (#561); the Recruiter Edition keeps its small dialog. */
   function openSettings() { if (FEATURES.candidates) setSettingsModalOpen(true); else void showPage("settings-home"); }
   // Asked for from inside a page (the call sheet's blank answers, #643); leaving asks about unsaved edits as usual.
-  const openSettingsRef = useRef(openSettings);
-  openSettingsRef.current = openSettings;
+  const openSettingsRef = useRef<(what: unknown) => void>(() => undefined);
+  openSettingsRef.current = (what) => { if (what === "behavior" && FEATURES.agyPage) void showPage("agy-home"); else openSettings(); };
   useEffect(() => {
-    const open = () => openSettingsRef.current();
+    const open = (event: Event) => openSettingsRef.current((event as CustomEvent).detail);
     window.addEventListener(OPEN_SETTINGS_EVENT, open);
     return () => window.removeEventListener(OPEN_SETTINGS_EVENT, open);
   }, []);
@@ -1404,7 +1404,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
             features: { interviews: FEATURES.interviews, contentRefresh: FEATURES.contentRefresh, jobSearch: FEATURES.jobSearch },
             searchRunning: searchStatus.running, agyBusy: Boolean(busyJobLabel),
           }} />
-          : <JobsHome key={jobsAsk} jobs={jobs} onArchiveQuiet={FEATURES.overview ? archiveDays === null ? () => void startAutoArchive() : null : undefined} onOrderChange={(ids) => { jobOrder.current = ids; }} onOpenJob={openJob} onOpenJobView={openJobView} onOpenEvaluation={(jobId) => { setEvaluationRequest({ jobId, at: Date.now() }); openJobView(jobId, "application"); }} onMoveToTrash={(jobId) => deletePath(`jobs/${jobId}`)} onUpdateTracker={updateTracker} onToast={showToast} ranking={effectiveBehavior(candidateProfile?.preferences.agy).search} searching={searchStatus.running ? searchProgressText(searchStatus) : null} onOpenSearch={FEATURES.jobSearch ? () => void showPage("search-home") : undefined} onQueueFound={(id) => queueJob({ kind: "found", id }, true)} onDraftJob={draftSavedJob} queue={jobQueue} agyReady={agyReady} onOpenAgy={() => setRightPanelOpen(true)} onSaveQueue={(next) => void saveQueue(next)} onQueueJob={queueJob} onAddJob={() => openAddJob(null)} setup={<SetupLine readiness={readiness} onOpen={() => showPage("setup-home")} agyOpen={rightPanelOpen} onAgy={() => runSetupAction("agy")} />} />}
+          : <JobsHome key={jobsAsk} jobs={jobs} onArchiveQuiet={FEATURES.overview ? archiveDays === null ? () => void startAutoArchive() : null : undefined} onOrderChange={(ids) => { jobOrder.current = ids; }} onOpenJob={openJob} onOpenJobView={openJobView} onOpenEvaluation={(jobId) => { setEvaluationRequest({ jobId, at: Date.now() }); openJobView(jobId, "application"); }} onMoveToTrash={(jobId) => deletePath(`jobs/${jobId}`)} onUpdateTracker={updateTracker} onToast={showToast} ranking={effectiveBehavior(candidateProfile?.preferences.agy).search} searching={searchStatus.running ? searchProgressText(searchStatus) : null} onOpenSearch={FEATURES.jobSearch ? () => void showPage("search-home") : undefined} onQueueFound={(id) => queueJob({ kind: "found", id }, true)} queue={jobQueue} agyReady={agyReady} onOpenAgy={() => setRightPanelOpen(true)} onSaveQueue={(next) => void saveQueue(next)} onQueueJob={queueJob} onAddJob={() => openAddJob(null)} setup={<SetupLine readiness={readiness} onOpen={() => showPage("setup-home")} agyOpen={rightPanelOpen} onAgy={() => runSetupAction("agy")} />} />}
         {loading && <Loading>Reading local workspace…</Loading>}
         {error && <Problem>{error}</Problem>}
       </section>

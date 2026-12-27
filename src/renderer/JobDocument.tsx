@@ -5,7 +5,8 @@ import { linesOf, type DocumentNote, type JobBlock, type JobDocument as JobDocum
 import type { NoteDocument } from "../shared/line-notes";
 import { plural } from "./app-shared";
 import { LineCard } from "./LineCard";
-import type { LineChoice } from "./line-card";
+import { sourceLine, type LineChoice } from "./line-card";
+import { SourceMark } from "./StageMark";
 import { markdownHtml } from "./markdown";
 import { EmptyLine } from "./States";
 import { readSession, writeSession } from "./ui-state";
@@ -56,8 +57,10 @@ export function JobDocumentView({ jobId, name, document, epoch, marked, changed,
       working={agy ? { says: agy.says, onStop: () => onStop(line, agy.id) } : null}
       onPick={onPick} onChoose={(choice, text) => onChoose(line, choice, text)} onAskAgy={(typed) => onAskAgy(line, typed)} />;
   };
+  const source = sourceLine(linesOf(document), { compared: document.compared, name });
   return <>
     {document.notes.map((note, index) => <DocumentNoteRow key={`${index}-${note.what}`} note={note} onKeep={note.keep ? () => onKeepPart(note.keep!) : null} onEdit={onEdit} />)}
+    {source && <p className={`job-source by-${source.source}`}><SourceMark source={source.source} />{theirWords(source.says)}</p>}
     <article className={`job-sheet is-${name}`}>
       {document.blocks.map((block, index) => block.kind === "line" ? card(block) : <div key={`text-${index}`} className="job-sheet-text" dangerouslySetInnerHTML={{ __html: markdownHtml(block.markdown) }} />)}
     </article>

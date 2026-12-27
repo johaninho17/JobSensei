@@ -41,8 +41,8 @@ describe("Where a card can be dropped (#586)", () => {
 
 describe("The one fact on a card (#586)", () => {
   it("is the fit score before applying, in words", () => {
-    expect(cardFact(job("a", "saved", { rating: 2.6 }), NOW)?.text).toBe("Fit 2.6 of 5");
-    expect(cardFact(job("b", "saved", { rating: 2.6, hasApplicationMaterials: true }), NOW)?.text).toBe("Fit 2.6 of 5");
+    expect(cardFact(job("a", "saved", { rating: 2.6 }), NOW)).toEqual({ rating: 2.6, gate: 3.2 });
+    expect(cardFact(job("b", "saved", { rating: 2.6, hasApplicationMaterials: true }), NOW)).toEqual({ rating: 2.6, gate: 3.2 });
     expect(cardFact(job("c", "saved"), NOW)).toBeNull();
   });
   it("is the days since applying, then the round, then the days since the offer", () => {
@@ -72,7 +72,11 @@ describe("Board columns (#586, #578)", () => {
     const html = page([job("a", "saved", { rating: 4.4 })]);
     const card = html.slice(html.indexOf('<li class="job-card'), html.indexOf("</li>", html.indexOf('<li class="job-card')));
     expect(card).toContain('draggable="true"');
-    expect(card).toContain("Fit 4.4 of 5");
+    // The number and its color, never the word on screen (U209, #790); the tooltip and a screen reader hear what it is.
+    expect(card).toContain('<span class="fit-badge tabular is-high" role="img" aria-label="Fit 4.4 of 5, a strong match" title="Fit 4.4 of 5, a strong match">4.4</span>');
+    expect(card.replace(/<[^>]+>/g, " ")).not.toMatch(/\bfit\b/i);
+    const tones = [4, 3.5, 3.1].map((rating) => /fit-badge tabular is-(\w+)/.exec(page([job("a", "saved", { rating })]))?.[1]);
+    expect(tones).toEqual(["high", "mid", "low"]);
     expect(card).not.toMatch(/Austin|Added|☆|★|Saved/);
     expect(card.match(/<button/g)).toHaveLength(2);
   });
@@ -99,21 +103,25 @@ describe("The list (U229)", () => {
     expect(applied.indexOf('data-row="today"')).toBeGreaterThan(0);
     expect(applied.indexOf('data-row="today"')).toBeLessThan(applied.indexOf('data-row="older"'));
     expect(applied.slice(applied.indexOf('data-row="today"'), applied.indexOf('data-row="older"'))).toContain("Not sent yet</button>");
-    expect(html).not.toContain('aria-label="Needs you"');
+    expect(html).not.toContain('aria-label="Drafted"');
   });
-  // Lead decision 17c: deciding never opens another row; the page only opens one when the person asks.
-  it("a decided row stays open where it was, and the next one is a button", () => {
-    const first = job("first", "applied", { hasApplicationMaterials: true }, { appliedAt: "2026-12-20" }), second = job("second", "saved", { hasApplicationMaterials: true });
-    writeSession("jobs:held", { id: "first", group: "need", at: 0 });
-    const html = page([first, second], "list");
-    const need = html.slice(html.indexOf('aria-label="Needs you"'));
-    expect(need.indexOf('data-row="first"')).toBeLessThan(need.indexOf('data-row="second"'));
-    expect(html.match(/class="is-open|is-open can-open/g)).toHaveLength(1);
-    expect(html).toContain("Next: Juniper Hotels</button>");
-    // openRow is called from the list, the headline and that button, never after a choice.
+  // U233: opening a job is what a click on it does, at every stage.
+  it("a job's row opens its page and never unfolds", () => {
+    const html = page([job("new", "saved"), job("draft", "saved", { hasApplicationMaterials: true, modifiedAt: new Date().toISOString() }), job("sent", "applied", {}, { appliedAt: "2026-12-20" })], "list");
+    expect(html).toContain('data-row="draft"');
+    expect(html).not.toMatch(/can-open|aria-expanded="(?:true|false)"[^>]*class="list-open"|class="list-open"[^>]*aria-expanded/);
+  });
+  it("each stage has its icon, name and color", () => {
+    const html = page([job("draft", "saved", { hasApplicationMaterials: true, modifiedAt: new Date().toISOString() }), job("sent", "applied", {}, { appliedAt: "2026-12-20" })], "list");
+    expect(html).toMatch(/stage-applied"[^>]*aria-label="Applied"[\s\S]*?<h2><svg class="stage-mark"/);
+    expect(html).toMatch(/stage-ready"[^>]*aria-label="Drafted"[\s\S]*?<h2><svg class="stage-mark"/);
+  });
+  // Lead decision 17c: deciding on a match never opens another; the page only opens one when the person asks.
+  it("no decision opens the next row", () => {
     const source = readFileSync("src/renderer/JobsHome.tsx", "utf8");
-    for (const decided of ["archiveJob", "keepForLater", "dismissMatches", "saveMatches", "draftMatches"]) {
+    for (const decided of ["archiveJob", "dismissMatches", "saveMatches", "draftMatches"]) {
       const at = source.search(new RegExp(`(?:function|const) ${decided}\\b`));
+      expect(at, decided).toBeGreaterThan(0);
       expect(source.slice(at, source.indexOf("\n  }", at)), decided).not.toMatch(/openRow\(|setHeld\(/);
     }
   });

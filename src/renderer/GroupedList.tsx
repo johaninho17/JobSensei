@@ -4,6 +4,8 @@
 // that row itself leaves, the focus goes to the one after it. A row that leads nowhere is text, not a button.
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { rowAfter } from "./grouped-list";
+import { StageMark } from "./StageMark";
+import type { GroupId } from "./jobs-list";
 import { useUiState } from "./ui-state";
 
 export type ListRow = {
@@ -14,6 +16,10 @@ export type ListRow = {
   state?: ReactNode;
   /** The state is a plain fact among rows that ask for something. */
   quiet?: boolean;
+  /** The stage of a job where no heading says it, as in search results. */
+  stage?: GroupId;
+  /** The state is something to check. */
+  alert?: boolean;
   /** Columns between them, in a list with `columns`; an unknown fact is an empty cell. */
   facts?: ReactNode[];
   /** One line under the title, only when the app has the fact it states. */
@@ -29,8 +35,10 @@ export type ListGroup = {
   id: string;
   title: string;
   rows: ListRow[];
-  /** "needs": a decision waits. "look": worth a look, such as new jobs. "soon": something dated. Without it, a record. */
-  tone?: "needs" | "look" | "soon";
+  /** "needs": a decision waits. "look": worth a look, such as unread recordings. Without it, a record. */
+  tone?: "needs" | "look";
+  /** A group of jobs at one stage: its heading has that stage's color and icon. */
+  stage?: GroupId;
   /** Said once for all rows, beside the name. */
   note?: string;
   /** What the last column holds. */
@@ -67,9 +75,9 @@ export function GroupedList({ label, groups, storeKey, columns, openId = null, o
     {groups.filter((group) => group.rows.length > 0 || group.none).map((group) => {
       const rows = rowsOf(group);
       const whole = Boolean(opened[group.id]);
-      return <section key={group.id} className={`list-group${group.tone ? ` is-${group.tone}` : ""}`} aria-label={group.title}>
+      return <section key={group.id} className={`list-group${group.tone ? ` is-${group.tone}` : ""}${group.stage ? ` has-stage stage-${group.stage}` : ""}`} aria-label={group.title}>
         <div className="list-head">
-          <div><h2>{group.title}</h2>
+          <div><h2>{group.stage && <StageMark stage={group.stage} />}{group.title}</h2>
             {group.note && <p title={group.note}>{group.note}</p>}
             {group.first !== undefined && group.rows.length > group.first && <button type="button" className="btn-link list-more" aria-expanded={whole} aria-label={`${moreWords(group, whole)}, ${group.title}`} onClick={(event) => toggle(group.id, whole, event.currentTarget)}>{moreWords(group, whole)}</button>}
             {group.link}</div>
@@ -89,7 +97,7 @@ const moreWords = (group: ListGroup, whole: boolean) => whole ? group.first ? "S
 const tip = (text: ReactNode) => typeof text === "string" && text ? text : undefined;
 
 function Row({ row, open, onToggle }: { row: ListRow; open: boolean; onToggle: () => void }) {
-  const words = <><span className="list-title" title={tip(row.title)}>{row.title}{row.more && <small>{row.more}</small>}</span><span className="list-place" title={tip(row.place)}>{row.place}</span>{row.facts?.map((fact, at) => <span key={at} className="list-fact" title={tip(fact)}>{fact}</span>)}<span className={`list-state${row.quiet ? " is-quiet" : ""}`} title={tip(row.state)}>{row.state}</span></>;
+  const words = <><span className="list-title" title={tip(row.title)}>{row.title}{row.more && <small>{row.more}</small>}</span><span className="list-place" title={tip(row.place)}>{row.place}</span>{row.facts?.map((fact, at) => <span key={at} className="list-fact" title={tip(fact)}>{fact}</span>)}<span className={`list-state${row.quiet ? " is-quiet" : ""}${row.alert ? " is-alert" : ""}`} title={tip(row.state)}>{row.stage ? <span className={`list-stage stage-${row.stage}`}><StageMark stage={row.stage} />{row.state}</span> : row.state}</span></>;
   return <li data-row={row.id} className={[open && "is-open", row.detail !== undefined && "can-open"].filter(Boolean).join(" ") || undefined}>
     <div className="group-row">
       {row.detail !== undefined ? <button type="button" className="list-open" aria-expanded={open} onClick={onToggle}>{words}</button>

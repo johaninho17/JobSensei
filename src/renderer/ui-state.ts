@@ -3,7 +3,7 @@
 // App.tsx draws one page at a time, so leaving a page unmounts it; page-local useState is lost on every visit.
 //   "session": kept in memory until the app closes (half-typed text, tabs, filters, scroll, the last loaded data).
 //   saved codec: kept on this computer across restarts (layout choices), stored under the key as given.
-import { useCallback, useEffect, useState, type RefObject, type SetStateAction } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState, type RefObject, type SetStateAction } from "react";
 
 /** How a saved value is written as text. Old keys keep their old formats, so nothing the user set resets. */
 export type Codec<T> = { read: (raw: string) => T | undefined; write: (value: T) => string };
@@ -131,7 +131,8 @@ export const dropTypedDrafts = () => { for (const key of drafts.keys()) memory.d
 
 /** Brings a scrolling element back to where it was the last time this key was shown (top when never shown). */
 export function useScrollMemory(key: string, ref: RefObject<HTMLElement | null>): void {
-  useEffect(() => {
+  // In the same step as the new page: a shorter page moves the scroll by itself, and that is not where the person was.
+  useLayoutEffect(() => {
     const element = ref.current;
     if (!element) return;
     const slot = `scroll:${key}`;

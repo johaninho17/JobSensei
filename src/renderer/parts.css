@@ -18,11 +18,11 @@
 .grouped-list ul { margin: 0; padding: 0; list-style: none; }
 .list-group { padding-bottom: var(--space-4); }
 /* The heading stands in the rows' own columns, so its label is above the last one, and stays in sight over a long group. */
-.list-head { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: var(--list-cols) 32px; align-items: baseline; gap: 0 var(--space-4); padding: var(--space-2) 0 6px; border-bottom: 1px solid var(--line-strong); background: var(--canvas); }
+.list-head { position: sticky; top: calc(var(--space-5) * -1); z-index: 5; display: grid; grid-template-columns: var(--list-cols) 32px; align-items: baseline; gap: 0 var(--space-4); padding: var(--space-2) 0 6px; border-bottom: 1px solid var(--line-strong); background: var(--canvas); }
 .list-head > div { display: flex; grid-column: 1 / -3; align-items: baseline; gap: var(--space-3); min-width: 0; }
 .list-head > div:only-child { grid-column: 1 / -1; }
 .list-head h2 { flex: none; margin: 0; color: var(--muted); font: var(--fw-strong) var(--fs-15)/var(--lh-tight) var(--font-ui); }
-:is(.is-needs, .is-look, .is-soon) > .list-head h2 { color: var(--ink); }
+:is(.is-needs, .is-look) > .list-head h2 { color: var(--ink); }
 .list-head p { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .list-head .btn-link { flex: none; padding: 0; }
 .list-label { overflow: hidden; color: var(--muted); font-size: var(--fs-13); text-overflow: ellipsis; white-space: nowrap; }
@@ -40,9 +40,8 @@ button.list-open { cursor: pointer; }
 .list-state { min-width: 0; color: var(--muted); }
 [data-columns="jobs"] .list-state { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :is(.is-needs, .is-look) .list-open { padding-block: var(--space-2); }
-.is-soon .list-title { font-weight: var(--fw-strong); }
 :is(.is-needs, .is-look) .list-title { font-size: var(--fs-15); font-weight: var(--fw-strong); }
-:is(.is-needs, .is-look, .is-soon) .list-state { color: var(--ink); }
+:is(.is-needs, .is-look) .list-state { color: var(--ink); }
 .is-needs .list-state { font-weight: var(--fw-strong); }
 .list-group .list-state.is-quiet { color: var(--muted); font-weight: var(--fw-normal); }
 /* A row with more to say opens in place: the mark before its name shows it. */
@@ -50,6 +49,31 @@ button.list-open { cursor: pointer; }
 .can-open .list-title { position: relative; }
 .can-open .list-title::before { content: ""; position: absolute; top: .48em; left: 3px; width: 6px; height: 6px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
 .can-open.is-open .list-title::before { top: .32em; transform: rotate(45deg); }
+/* A group of jobs at one stage (U233): a card whose heading has the stage's color, icon and name. */
+.stage-new { --stage: var(--posting); --stage-tint: var(--posting-tint); }
+.stage-ready { --stage: var(--agy); --stage-tint: var(--agy-tint); }
+.stage-applied { --stage: var(--accent); --stage-tint: var(--own-tint); }
+.stage-interviews { --stage: var(--ink); --stage-tint: var(--own-strong); }
+.stage-saved, .stage-archived { --stage: var(--muted); --stage-tint: var(--hover); }
+.stage-mark { flex: none; }
+.list-group.has-stage { margin-bottom: var(--space-3); padding: 0; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); }
+.has-stage > .list-head, .has-stage > .list-head > div { align-items: center; }
+.has-stage > .list-head { padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-m) var(--radius-m) 0 0; color: var(--stage); background: linear-gradient(var(--stage-tint), var(--stage-tint)), var(--raised); }
+.has-stage > .list-head:last-child, .has-stage:not(:has(li, .list-none)) > .list-head { border-radius: var(--radius-m); }
+.list-group.has-stage > .list-head :is(h2, p, .list-label, .btn-link) { color: var(--stage); }
+.has-stage > .list-head h2 { display: flex; align-items: center; gap: var(--space-2); }
+.has-stage .list-none { padding-inline: var(--space-3); }
+.has-stage li { padding-inline: var(--space-3); }
+.has-stage li:last-child { border-bottom: 0; border-radius: 0 0 var(--radius-m) var(--radius-m); }
+.has-stage .list-open { padding-block: 6px; }
+.has-stage .list-title { padding-left: 0; font-weight: var(--fw-strong); }
+.has-stage .can-open .list-title::before { position: static; display: inline-block; margin: 0 var(--space-2) 2px 0; }
+.has-stage button.list-open:hover .list-title { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.stage-interviews .list-state { color: var(--ink); font-weight: var(--fw-strong); }
+.list-group .list-state.is-alert { color: var(--risk); font-weight: var(--fw-strong); }
+/* Where no heading says the stage: search results. */
+.list-stage { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 1px var(--space-2); border-radius: var(--radius-pill); color: var(--stage); background: var(--stage-tint); font-size: var(--fs-13); font-weight: var(--fw-strong); }
+.list-stage .stage-mark { width: 14px; height: 14px; }
 .list-detail { margin-right: var(--space-3); padding: var(--space-3) var(--space-wide) var(--space-4); border-top: 1px solid var(--line); }
 /* Every row of a list with columns ends in the same 32 px, so its cells stand under the heading's. */
 [data-columns] .group-row::after { content: ""; flex: none; width: 32px; }
@@ -62,11 +86,12 @@ button.list-open { cursor: pointer; }
 @container grouped-list (max-width: 1000px) {
   .list-head p { white-space: normal; }
   [data-columns="jobs"] .list-open { display: flex; flex-wrap: wrap; gap: 0 14px; }
-  [data-columns="jobs"] :is(.is-needs, .is-look) .list-open { padding-block: 6px; }
+  [data-columns="jobs"] .has-stage .list-open { padding-block: 6px; }
   [data-columns="jobs"] .list-open::after { content: ""; order: 1; flex-basis: 100%; height: 0; }
   [data-columns="jobs"] :is(.list-place, .list-fact) { order: 2; font-size: var(--fs-13); }
   [data-columns="jobs"] :is(.list-place, .list-fact):empty { display: none; }
   [data-columns="jobs"] .list-place { margin-left: 20px; }
+  [data-columns="jobs"] .has-stage .list-place { margin-left: 0; }
   [data-columns="jobs"] .list-title { flex: 1 1 calc(100% - 270px); }
   [data-columns="jobs"] .list-state { order: 1; flex: 0 0 250px; }
   [data-columns="jobs"] .list-head:has(.list-label) { grid-template-columns: minmax(0, 1fr) 250px 32px; }
@@ -99,7 +124,13 @@ button.list-open { cursor: pointer; }
 .two-texts.is-folded { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
 .two-texts-switch { justify-self: start; }
 .two-texts h2 { margin: 0 0 var(--space-3); font-size: var(--fs-18); }
-.two-texts-list { min-width: 0; }
+.two-texts-list { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); }
+.line-card { --source: var(--muted); --source-tint: transparent; }
+.by-posting { --source: var(--posting); --source-tint: var(--posting-tint); }
+.by-agy { --source: var(--agy); --source-tint: var(--agy-tint); }
+.by-you { --source: var(--accent); --source-tint: var(--own-tint); }
+.by-check { --source: var(--risk); --source-tint: transparent; }
+.two-texts .source-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: var(--space-2); margin: 0; padding: var(--space-2) var(--space-3); color: var(--source); background: linear-gradient(var(--source-tint), var(--source-tint)), var(--raised); font-size: var(--fs-15); }
 .two-texts:not(.is-folded) > .two-texts-list { position: sticky; top: 0; max-height: calc(100vh - var(--bar-h) - var(--space-6)); overflow: auto; }
 .two-texts-doc { min-width: 0; }
 .request-list { margin: 0; padding: 0; list-style: none; }
@@ -107,7 +138,7 @@ button.list-open { cursor: pointer; }
 .request-list li > * { display: block; width: 100%; padding: 9px 12px; border: 0; color: var(--ink); background: none; font: var(--fs-14)/1.45 var(--font-ui); text-align: left; }
 .request-list button { cursor: pointer; }
 .request-list button:hover { background: var(--hover); }
-.request-list li.is-on { border-left-color: var(--accent); border-radius: 0 var(--radius-s) var(--radius-s) 0; background: var(--pick); }
+.request-list li.is-on { border-left-color: var(--posting); background: var(--posting-tint); }
 .request-list small { display: block; margin-top: 2px; color: var(--muted); font-size: var(--fs-13); }
 .request-list small.is-missing { color: var(--risk); }
 .request-list li > .tool-notes { display: grid; gap: var(--space-2); padding-top: 0; }
@@ -118,14 +149,14 @@ button.list-open { cursor: pointer; }
 /* One line of the document. */
 .line-card { margin: 2px 0; border: 1px solid transparent; border-left-width: 3px; scroll-margin: var(--space-5) 0; font-size: var(--fs-15); line-height: 1.5; }
 .line-card.is-changed { border-left-color: var(--line-strong); }
-.line-card.is-check { border-left-color: var(--risk); }
-.line-card.is-on { margin: var(--space-2) 0; border-color: var(--accent); border-radius: var(--radius-s); background: var(--pick); }
+.line-card:is(.by-agy, .by-you, .by-check) { border-left-color: var(--source); background: var(--source-tint); }
+.line-card.is-on { margin: var(--space-2) 0; border-color: var(--source); border-radius: var(--radius-s); }
 .line-card.is-fresh { border-left-color: var(--accent); }
 .line-text { display: block; width: 100%; padding: 5px 12px; border: 0; color: var(--ink); background: none; font: inherit; text-align: left; cursor: pointer; }
 .line-text:hover { background: var(--hover); }
 .is-on > .line-text { font-weight: var(--fw-strong); }
-.line-text em { display: block; color: var(--accent); font-size: var(--fs-12); font-style: normal; font-weight: var(--fw-strong); }
-.is-check > .line-text em { color: var(--risk); }
+.line-text em { display: flex; align-items: center; gap: var(--space-1); color: var(--source); font-size: var(--fs-12); font-style: normal; font-weight: var(--fw-strong); }
+.line-text .stage-mark { width: 14px; height: 14px; }
 .line-why { padding: var(--space-1) 12px 14px; font-size: var(--fs-14); }
 .line-why:focus { outline: none; }
 .line-why dl { display: grid; gap: 6px; margin: 0 0 var(--space-3); }
@@ -133,6 +164,7 @@ button.list-open { cursor: pointer; }
 .line-why dt { font-weight: var(--fw-strong); }
 .line-why dd { margin: 0; }
 .line-why .is-check dt { color: var(--risk); }
+.line-why :is(.by-posting, .by-you) dt { color: var(--source); }
 .line-why .is-before dd { color: var(--muted); }
 .line-why textarea { width: 100%; margin-bottom: var(--space-2); font-size: var(--fs-15); }
 .line-choices { display: flex; flex-wrap: wrap; gap: var(--space-2); }

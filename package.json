@@ -1,6 +1,6 @@
 {
   "name": "jobsensei",
-  "version": "0.9.2",
+  "version": "0.10.0",
   "private": true,
   "description": "A local-first career workspace for grounded job applications.",
   "author": "JobSensei Team",
@@ -128,8 +128,16 @@
     "dmg": {
       "background": "build-config/disk-image/solo.png",
       "contents": [
-        { "x": 130, "y": 220 },
-        { "x": 410, "y": 220, "type": "link", "path": "/Applications" }
+        {
+          "x": 130,
+          "y": 220
+        },
+        {
+          "x": 410,
+          "y": 220,
+          "type": "link",
+          "path": "/Applications"
+        }
       ]
     },
     "nsis": {

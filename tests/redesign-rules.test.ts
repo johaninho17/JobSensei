@@ -4,7 +4,7 @@ import { singleKeysOn } from "../src/renderer/single-keys";
 import { firstAnswer } from "../src/renderer/confirm";
 import { changedLines, inOrder, pairOf, type Request } from "../src/renderer/two-texts";
 import { rowAfter } from "../src/renderer/grouped-list";
-import { focusAfter, lineChoices, lineLabel, sourceOf, type CardLine } from "../src/renderer/line-card";
+import { focusAfter, lineChoices, lineLabel, lineSource, sourceLine, sourceOf, type CardLine } from "../src/renderer/line-card";
 import { resumeStep } from "../src/renderer/next-step";
 import { appliedToday, notSentYet, statusLabel } from "../src/shared/tracker";
 import { jobTrackerSchema } from "../src/shared/schemas";
@@ -94,6 +94,25 @@ describe("a line says only what belongs to its words", () => {
     expect(lineChoices(line({ beforeAgy: "Cut updates.", check: null }))).toEqual(["keep", "undoAgy", "reword"]);
     expect(lineLabel(line({ beforeAgy: "Cut updates." }))).toBe("Agy changed this line. Check it");
     expect([lineLabel(line()), lineLabel(line({ check: null })), lineLabel(line({ check: null, kind: "same" }))]).toEqual(["Check this line", "Changed", null]);
+  });
+  it("names who wrote a line only when the app knows, and a line to check first (U233)", () => {
+    const by = (over: Partial<CardLine>) => { const shown = line({ check: null, ...over }); return [lineLabel(shown), lineSource(shown)]; };
+    expect(by({ by: "agy" })).toEqual(["Agy changed this", "agy"]);
+    expect(by({ by: "agy", kind: "new" })).toEqual(["Agy added this", "agy"]);
+    expect(by({ by: "you" })).toEqual(["You changed this", "you"]);
+    // A line Agy had added and the person reworded.
+    expect(by({ by: "you", kind: "new" })).toEqual(["You changed this", "you"]);
+    expect(by({ by: null })).toEqual(["Changed", null]);
+    expect(by({ by: "agy", kind: "same" })).toEqual([null, null]);
+    expect(by({ by: "agy", check: "No file shows this number." })).toEqual(["Check this line", "check"]);
+    // The label and the icon stand beside the color.
+    expect(readFileSync("src/renderer/LineCard.tsx", "utf8")).toMatch(/<em>\{lineSource\(line\) && <SourceMark/);
+  });
+  it("says over the document which words are whose", () => {
+    const [agys, own] = [line({ by: "agy", check: null }), line({ kind: "same", check: null })];
+    expect(sourceLine([agys, own], { compared: true, name: "resume" })?.source).toBe("you");
+    expect(sourceLine([line({ by: "agy", kind: "same", check: null })], { compared: false, name: "letter" })).toEqual({ source: "agy", says: "Agy wrote this letter from your files." });
+    expect(sourceLine([own], { compared: true, name: "resume" })).toBeNull();
   });
 });
 

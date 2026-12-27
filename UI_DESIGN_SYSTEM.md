@@ -14,6 +14,7 @@ A private, local workbench for a job seeker in any field. Two jobs matter most: 
 | `--line`, `--line-strong`, `--hover` | Dividers and borders, hover fill (derived from `--ink`) |
 | `--line-control` | The edge of a field, which is known only by it: 3:1 against its background in both themes (#752, `tests/control-contrast.test.ts`). Dividing lines never use it. |
 | `--accent`, `--on-accent` | Pine green: primary buttons, links, current navigation item |
+| `--posting`, `--agy`, `--accent` | Who a thing comes from, the same on the Jobs page, the board and a job's page (U233): blue is the employer's posting, purple is what Agy wrote, green is the person's own. Always beside an icon and a word (`StageMark`, `SourceMark`). `--posting-tint`, `--agy-tint`, `--own-tint` and `--own-strong` fill behind them; `tests/source-colors.test.ts` holds the contrast. |
 | `--brass` | "Do this next": the next step, and nothing else. At most one brass element per screen (`npm run drive -- brass`). |
 | `--leaf` | Met, ready, done |
 | `--risk` | Blocked, error, "careful" |
@@ -70,7 +71,7 @@ Light is the default theme. Dark is neutral graphite with green accents, not dar
 ## Shared parts (U229)
 One file each, styled only in `parts.css`. Their rules are tests (`tests/redesign-rules.test.ts`).
 - `NextStep`: the one next step of a screen, and the only brass. `headline` on Jobs; a strip as wide as its words on a job page. `next-step.ts` decides what it says for a resume; it never says more than the app knows.
-- `GroupedList`: groups with the name in the margin and one line per row; `tone` makes a group louder. A row can open in place and carry one more line. When a row leaves, the one after it takes its place.
+- `GroupedList`: groups with a heading and one line per row; `stage` gives a group its color and icon, `tone` makes one louder. A row can open in place and carry one more line. When a row leaves, the one after it takes its place.
 - `TwoTexts` with `RequestList`: what they ask at the left, the document at the right; choosing one marks the other. A request that goes with no line is text, not a button. `useOutsideChanges` marks lines another program changed.
 - `LineCard`: a line with why to check it, what they ask, the person's files, the line before, and the choices. No choice is the main button, and the focus rests on text, so repeated Enter never keeps a line. The source shows only while the words are the ones it was found for (`sourceOf`).
 - `Dialog` (every window over the page), `Field` (label, note, problem), `EmptyLine`, `Loading`, `Problem` (`States.tsx`), `MenuButton` (`Menu.tsx`).

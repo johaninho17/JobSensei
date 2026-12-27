@@ -52,7 +52,7 @@ export function SetupLine({ readiness, onOpen, agyOpen, onAgy }: {
   const agyStep = needsOnlyAgy(readiness) ? readiness.agyInstalling
     ? { title: "Finish setup to get drafts", text: "Getting Agy from Google. This can take a few minutes." }
     : { title: "Finish setup to get drafts", text: "Agy isn't on this computer yet.", inPanel: "Agy isn't on this computer yet. Get it in the Agy panel.", action: "Get Agy from Google" }
-    : readiness.ready && !agySignedIn(readiness) ? { title: "Sign in to Agy", text: "You can add jobs now. Agy writes the drafts once you sign in.", inPanel: "You can add jobs now. Agy writes the drafts once you sign in, in the Agy panel.", action: "Sign in to Agy" } : null;
+    : readiness.ready && !agySignedIn(readiness) ? { title: "Agy isn't signed in", text: "You can add jobs now. Agy writes the drafts once you sign in.", inPanel: "You can add jobs now. Agy writes the drafts once you sign in, in the Agy panel.", action: "Sign in to Agy" } : null;
   if (agyStep) return <section className="setup-banner is-blocking" aria-labelledby="setup-banner-title">
     <strong id="setup-banner-title">{agyStep.title}</strong>
     <span>{agyOpen && agyStep.inPanel || agyStep.text}</span>

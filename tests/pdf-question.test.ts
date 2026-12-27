@@ -82,7 +82,7 @@ it("no button makes a job's PDF without coming through the question", () => {
       return { name, asks: before.slice(before.lastIndexOf("function ")).includes("await mayMakePdfs(") };
     });
   });
-  expect(ways.map((way) => way.name).sort()).toEqual(["Documents.tsx", "Documents.tsx", "JobRowDetail.tsx", "JobWorkspace.tsx", "JobWorkspace.tsx"]);
+  expect(ways.map((way) => way.name).sort()).toEqual(["Documents.tsx", "Documents.tsx", "JobWorkspace.tsx", "JobWorkspace.tsx"]);
   expect(ways.filter((way) => !way.asks)).toEqual([]);
 });
 

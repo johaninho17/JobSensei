@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canMoveTo, cardFact, entrySentence, groupHead, groupOf, headStep, inOnly, listGroups, matchAsk, matchFlag, nextWaiting, payWords, placeOfRow, placeWords, postingAsk, rowFact, searchEntries, stateWords, type GroupId, type ListedGroup } from "../src/renderer/jobs-list";
+import { canMoveTo, cardFact, entrySentence, groupHead, groupOf, headStep, inOnly, listGroups, matchAsk, matchFlag, firstRows, nextMatch, payWords, placeOfRow, placeWords, postingAsk, rowFact, searchEntries, stateWords, type GroupId, type ListedGroup } from "../src/renderer/jobs-list";
 import { inboxItemSchema, type InboxItem } from "../src/shared/job-search";
 import { jobFolderSummarySchema, jobTrackerSchema, roleFactsSchema, type JobFolderSummary, type TrackerStatus } from "../src/shared/schemas";
 import { liveApplicationCount } from "../src/shared/tracker";
@@ -24,7 +24,7 @@ describe("The group of a job", () => {
     const jobs = [drafted("a"), job("b", null), job("c", "interviewing"), job("d", "offer"), job("e", "applied"), job("f", "saved"), job("g", "rejected"), job("h", "withdrawn"), job("i", "applied", {}, { archivedAt: "2026-12-20" }), job("j", null, { createdAt: at(1) })];
     const groups = listGroups({ jobs, lines: {}, now: NOW });
     expect(groups.flatMap((group) => group.entries).length).toBe(jobs.length);
-    expect(ids(groups, "need")).toEqual(["a"]);
+    expect(ids(groups, "ready")).toEqual(["a"]);
     expect(ids(groups, "new")).toEqual(["b"]);
     expect(ids(groups, "interviews")).toEqual(["d", "c"]);
     expect(ids(groups, "saved").sort()).toEqual(["f", "j"]);
@@ -32,8 +32,8 @@ describe("The group of a job", () => {
     expect(liveApplicationCount(jobs)).toBe(ids(groups, "interviews").length + ids(groups, "applied").length);
   });
   it("asks for a posting only on a new job that has none", () => {
-    expect(groupOf(job("a", null, posting("missing")), {}, NOW)).toBe("need");
-    expect(groupOf(job("a", "saved", posting("missing")), {}, NOW)).toBe("saved");
+    expect(groupOf(job("a", null, posting("missing")), NOW)).toBe("new");
+    expect(groupOf(job("a", "saved", posting("missing")), NOW)).toBe("saved");
     expect(stateWords(job("a", null, posting("missing")), {}, {}, NOW)).toBe("Add the posting");
   });
   it("leaves a job that waits for Agy to the queue, but never hides one already applied to", () => {
@@ -42,40 +42,67 @@ describe("The group of a job", () => {
     expect(ids(groups, "applied")).toEqual(["b"]);
   });
   it("an offer stands with the interviews: the app has no way to answer it (17d)", () => {
-    expect(groupOf(job("a", "offer"), {}, NOW)).toBe("interviews");
+    expect(groupOf(job("a", "offer"), NOW)).toBe("interviews");
   });
 });
 
 describe("Marked applied today (17a)", () => {
-  it("stands first under Applied for the rest of that day, not under Needs you, and not the day after", () => {
+  it("stands first under Applied for the rest of that day, not among the drafts, and not the day after", () => {
     const jobs = [job("old", "applied", {}, { appliedAt: "2026-12-23", history: [{ at: at(2), status: "applied" }] }), appliedNow("sent")];
     const groups = listGroups({ jobs, lines: { sent: 2 }, now: NOW });
     expect(ids(groups, "applied")).toEqual(["sent", "old"]);
-    expect(ids(groups, "need")).toEqual([]);
+    expect(ids(groups, "ready")).toEqual([]);
     expect(stateWords(jobs[1]!, {}, {}, NOW)).toBe("Applied today");
     expect(stateWords(jobs[1]!, {}, {}, new Date(2026, 11, 24, 8))).toBe("Applied Dec 23");
   });
 });
 
-describe("Working through Needs you (17c)", () => {
-  it("keeps the open row where it was after its line is decided, and after its PDFs are made", () => {
-    const jobs = [drafted("a"), drafted("b"), drafted("c")];
-    const lines = { a: 1, b: 1, c: 1 };
-    const held = placeOfRow(listGroups({ jobs, lines, now: NOW }), "a");
-    expect(ids(listGroups({ jobs, lines: { ...lines, a: 0 }, held, now: NOW }), "need")).toEqual(["a", "b", "c"]);
-    const sent = [appliedNow("a"), jobs[1]!, jobs[2]!];
-    expect(ids(listGroups({ jobs: sent, lines: { ...lines, a: 0 }, held, now: NOW }), "need")).toEqual(["a", "b", "c"]);
-    // Once the person goes on, the row is where it belongs.
-    expect(ids(listGroups({ jobs: sent, lines: { ...lines, a: 0 }, now: NOW }), "need")).toEqual(["b", "c"]);
+describe("What stands in sight (U233)", () => {
+  const old = { createdAt: new Date(2026, 9, 20).toISOString(), modifiedAt: new Date(2026, 9, 21).toISOString() };
+  it("goes from interviews to new to applied, and drafts come after them however many there are", () => {
+    const groups = listGroups({ jobs: [drafted("d"), drafted("o", old), job("a", "applied"), job("n", null), job("i", "interviewing")], lines: {}, now: NOW });
+    expect(groups.map((group) => group.id)).toEqual(["interviews", "new", "applied", "ready", "saved", "archived"]);
+    expect(ids(groups, "ready")).toEqual(["d", "o"]);
   });
-  it("goes on down the group, then from its top, then to the new jobs", () => {
-    const jobs = [drafted("a"), drafted("b"), job("n", null)];
-    const lines = { a: 1, b: 1 };
-    const groups = listGroups({ jobs, matches: [match("m")], lines, now: NOW });
-    expect(nextWaiting(groups, "a", lines, NOW)?.id).toBe("b");
-    expect(nextWaiting(groups, "b", lines, NOW)?.id).toBe("a");
-    expect(nextWaiting(listGroups({ jobs: [jobs[0]!, jobs[2]!], lines, now: NOW }), "a", lines, NOW)?.id).toBe("n");
-    expect(nextWaiting(listGroups({ jobs: [jobs[0]!], lines, now: NOW }), "a", lines, NOW)).toBeNull();
+  it("shows recent drafts only: old ones are counted and one click away", () => {
+    const rows = (jobs: JobFolderSummary[]) => firstRows("ready", listGroups({ jobs, lines: {}, now: NOW }).find((group) => group.id === "ready")!.entries, NOW);
+    const olds = Array.from({ length: 60 }, (_, at) => drafted(`o${at}`, old));
+    expect(rows(olds)).toBe(0);
+    expect(rows([...olds, drafted("a")])).toBe(1);
+    expect(rows([...olds, ...["a", "b", "c", "d", "e"].map((id) => drafted(id))])).toBe(3);
+    // Saved long ago, written yesterday.
+    expect(rows([drafted("late", { createdAt: old.createdAt })])).toBe(1);
+  });
+  it("puts the newest day first under New, whoever found the job, and keeps the best fit first within a day", () => {
+    const day = (date: number) => new Date(2026, 11, date, 12).toISOString();
+    const [older, first, second] = [match("older", { foundAt: day(18) }), match("first", { foundAt: day(22) }), match("second", { foundAt: day(22) })];
+    const groups = listGroups({ jobs: [job("mine", null, { createdAt: day(20) })], matches: [older, first, second], lines: {}, now: NOW });
+    expect(ids(groups, "new")).toEqual([first.id, second.id, "mine", older.id]);
+  });
+  it("puts a recent draft before an old one with a line to check", () => {
+    expect(ids(listGroups({ jobs: [drafted("o", old), drafted("a")], lines: { o: 3 }, now: NOW }), "ready")).toEqual(["a", "o"]);
+  });
+  it("never names an old draft as what comes next", () => {
+    const next = (jobs: JobFolderSummary[]) => headStep(listGroups({ jobs, lines: { o: 2 }, now: NOW }), { o: 2 }, {}, NOW);
+    expect(next([drafted("o", old)])).toBeNull();
+    expect(next([drafted("o", old), job("n", null)])).toMatchObject({ id: "n", act: "open" });
+  });
+});
+
+describe("Going through the matches (17c)", () => {
+  it("keeps the open match where it was after it is decided, until the person goes on", () => {
+    const matches = [match("a"), match("b")];
+    const held = placeOfRow(listGroups({ jobs: [], matches, lines: {}, now: NOW }), matches[0]!.id);
+    const decided = [match("a", { status: "saved" }), matches[1]!];
+    expect(ids(listGroups({ jobs: [], matches: decided, lines: {}, held, now: NOW }), "new")).toEqual(matches.map((item) => item.id));
+    expect(ids(listGroups({ jobs: [], matches: decided, lines: {}, now: NOW }), "new")).toEqual([matches[1]!.id]);
+  });
+  it("goes on to the next match, then from the top, and never to a job, which opens its page", () => {
+    const [a, b] = [match("a"), match("b")];
+    const groups = listGroups({ jobs: [drafted("d"), job("n", null)], matches: [a, b], lines: {}, now: NOW });
+    expect(nextMatch(groups, a.id)?.id).toBe(b.id);
+    expect(nextMatch(groups, b.id)?.id).toBe(a.id);
+    expect(nextMatch(listGroups({ jobs: [job("n", null)], matches: [a], lines: {}, now: NOW }), a.id)).toBeNull();
   });
 });
 
@@ -91,6 +118,11 @@ describe("What a new job asks for", () => {
     const own = job("a", null, role({ tools: ["TypeScript", "Node.js"] }));
     expect(postingAsk(own)).toBe("TypeScript, Node.js");
     expect(entrySentence({ kind: "job", id: "a", job: own }, {}, NOW)).toMatch(/It asks for TypeScript, Node\.js\.$/);
+  });
+  it("stands after the day the job was added, so the newest is told apart", () => {
+    const own = (over: Partial<JobFolderSummary>) => rowFact("new", job("a", null, over), {}, {}, {}, NOW).text;
+    expect(own({ ...role({ tools: ["Rust"] }), createdAt: NOW.toISOString() })).toBe("Today · Rust");
+    expect(own({})).toBe("Dec 20");
   });
   it("stays empty when the reading marks only words that may be no requirement", () => {
     expect(postingAsk(job("a", null, role({ tools: ["Orlando", "Approach", "Metrics", "YOE", "PhD"], pay: all.pay })))).toBeNull();
@@ -115,20 +147,19 @@ describe("What is the same for a group is said once", () => {
   const entries = (jobs: JobFolderSummary[]) => jobs.map((own) => ({ kind: "job" as const, id: own.id, job: own }));
   it("the heading says to make the PDFs, and only another step stands on its row", () => {
     const jobs = [drafted("a"), drafted("b"), drafted("c")], lines = { a: 2 };
-    const head = groupHead("need", entries(jobs), lines, NOW);
-    expect(head).toEqual({ note: "Written. Make the PDFs, unless the row says something else.", label: "Added" });
-    expect(jobs.map((own) => rowFact("need", own, head, lines, {}, NOW).text)).toEqual(["Check 2 lines", "Dec 20", "Dec 20"]);
-    expect(groupHead("need", entries(jobs), {}, NOW).note).toBe("Written. Make the PDFs.");
+    const head = groupHead("ready", entries(jobs), lines, NOW);
+    expect(head).toEqual({ note: "Make the PDFs, unless the row says something else.", label: "Added" });
+    expect(jobs.map((own) => rowFact("ready", own, head, lines, {}, NOW).text)).toEqual(["Check 2 lines", "Dec 20", "Dec 20"]);
+    expect(groupHead("ready", entries(jobs), {}, NOW).note).toBe("Make the PDFs.");
     // One such job among others shares nothing: its row says the step.
-    const one = groupHead("need", entries(jobs.slice(0, 2)), lines, NOW);
+    const one = groupHead("ready", entries(jobs.slice(0, 2)), lines, NOW);
     expect(one).toEqual({});
-    expect(rowFact("need", jobs[1]!, one, lines, {}, NOW).text).toBe("Make the PDFs");
+    expect(rowFact("ready", jobs[1]!, one, lines, {}, NOW).text).toBe("Make the PDFs");
   });
-  it("a row under Applied has its day, and a row held after its decision says what it is now", () => {
+  it("a row under Applied has its day, and today is said in a word", () => {
     const sent = job("s", "applied", {}, { appliedAt: "2026-12-12" });
     expect(rowFact("applied", sent, {}, {}, {}, NOW).text).toBe("Dec 12");
     expect(rowFact("applied", appliedNow("t"), {}, {}, {}, NOW).text).toBe("Today");
-    expect(rowFact("need", appliedNow("t"), {}, {}, {}, NOW)).toEqual({ text: "Applied today", quiet: true });
   });
 });
 
@@ -138,7 +169,7 @@ describe("The sentence at the top", () => {
   it("names an interview today or tomorrow before a line to check, then what waits, then a new job", () => {
     const jobs = [drafted("a"), job("i", "interviewing"), job("n", null, role({ tools: ["Rust"] }))];
     expect(head(jobs, { a: 1 }, { i: step({ date: "2026-12-24" }) })?.sentence).toBe("Practice for Company i: interview tomorrow.");
-    expect(head(jobs, { a: 1 })).toMatchObject({ id: "a", act: "show", sentence: "Check 1 line before you apply to Company a." });
+    expect(head(jobs, { a: 1 })).toMatchObject({ id: "a", act: "open", sentence: "Check 1 line before you apply to Company a." });
     expect(head(jobs)?.sentence).toBe("Finish your application to Company a.");
     expect(head([jobs[1]!, jobs[2]!], {}, { i: step({ date: "2026-12-20" }) })?.sentence).toBe("Write down how the Company i interview went.");
     expect(head([jobs[2]!])?.sentence).toBe("Decide on Company n. It asks for Rust.");
@@ -176,7 +207,7 @@ describe("The board", () => {
     expect(canMoveTo(drafted("a"), "saved")).toBe(false);
   });
   it("writes the fit before applying, and how long ago after", () => {
-    expect(cardFact(job("a", "saved", { rating: 4.31 }), NOW)).toEqual({ text: "Fit 4.3 of 5" });
+    expect(cardFact(job("a", "saved", { rating: 4.31 }), NOW)).toEqual({ rating: 4.31, gate: 3.2 });
     expect(cardFact(job("a", "saved"), NOW)).toBeNull();
     expect(cardFact(job("a", "applied", { rating: 4 }, { appliedAt: "2026-12-11" }), NOW)).toEqual({ text: "12 days ago", title: "Applied 12 days ago" });
     const history = [{ at: new Date(2026, 11, 13, 9).toISOString(), status: "offer" }, { at: new Date(2026, 11, 23, 9).toISOString(), status: "rejected" }, { at: new Date(2026, 11, 23, 9, 0, 4).toISOString(), status: "offer" }];
