@@ -73,6 +73,12 @@ describe("What stands in sight (U233)", () => {
     // Saved long ago, written yesterday.
     expect(rows([drafted("late", { createdAt: old.createdAt })])).toBe(1);
   });
+  it("puts the newest day first under New, whoever found the job, and keeps the best fit first within a day", () => {
+    const day = (date: number) => new Date(2026, 11, date, 12).toISOString();
+    const [older, first, second] = [match("older", { foundAt: day(18) }), match("first", { foundAt: day(22) }), match("second", { foundAt: day(22) })];
+    const groups = listGroups({ jobs: [job("mine", null, { createdAt: day(20) })], matches: [older, first, second], lines: {}, now: NOW });
+    expect(ids(groups, "new")).toEqual([first.id, second.id, "mine", older.id]);
+  });
   it("puts a recent draft before an old one with a line to check", () => {
     expect(ids(listGroups({ jobs: [drafted("o", old), drafted("a")], lines: { o: 3 }, now: NOW }), "ready")).toEqual(["a", "o"]);
   });

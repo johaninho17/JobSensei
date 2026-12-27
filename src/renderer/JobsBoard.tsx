@@ -65,7 +65,7 @@ export function JobsBoard({ jobs, leftOut, handlersFor, selecting, selected, onS
       const column = lead ? [lead, ...inColumn.filter((job) => job !== lead)] : inColumn;
       const open = opened.has(status);
       const drop = !dragJob || statusGroupOf(dragJob) === status ? "" : canMoveTo(dragJob, status) ? " can-drop" : " no-drop";
-      return <section key={status} data-group={status} className={`jobs-board-column stage-${status === "saved" ? "new" : groupForStatus(status)}${column.length ? "" : " is-empty"}${drop}${dropOn === status ? " is-over" : ""}`} aria-label={`${statusGroupLabel(status)}, ${plural(column.length, "job")}`}>
+      return <section key={status} data-group={status} className={`jobs-board-column stage-${groupForStatus(status) ?? "saved"}${column.length ? "" : " is-empty"}${drop}${dropOn === status ? " is-over" : ""}`} aria-label={`${statusGroupLabel(status)}, ${plural(column.length, "job")}`}>
         <h2 className="jobs-board-head" tabIndex={-1}><StageMark stage={groupForStatus(status) ?? "saved"} />{statusGroupLabel(status)}</h2>
         {!column.length && leftOut(status) && <p className="list-none">{leftOut(status)}</p>}
         {column.length > 0 && <ul className="jobs-board-cards">{(open ? column : column.slice(0, BOARD_FIRST)).map((job) => <JobCard key={job.id} job={job} handlers={{ ...handlersFor(job), onSetStatus: (next) => move(job, next, "menu") }} selecting={selecting} selected={selected.has(job.id)} dragged={dragJob === job} onSelect={(event) => onSelect(job.id, event)} onDrag={() => setDragging({ id: job.id, from: status })} onDragEnd={endDrag} />)}</ul>}

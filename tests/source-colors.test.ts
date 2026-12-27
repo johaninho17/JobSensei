@@ -18,5 +18,8 @@ describe.each([["light", light], ["dark", dark]])("source colors, %s theme (U233
     const text = hex(theme[color]!), share = Number(/(\d+)%/.exec(theme[tint]!)![1]) / 100;
     for (const under of ["--canvas", "--raised"].map((name) => hex(theme[name]!))) for (const back of [under, under.map((channel, at) => text[at]! * share + channel * (1 - share))]) expect(contrast(text, back)).toBeGreaterThanOrEqual(4.5);
   });
-  it("a filled heading is readable", () => expect(contrast(hex(theme["--on-accent"]!), hex(theme["--accent"]!))).toBeGreaterThanOrEqual(4.5));
+  it("the heading of Interviews is readable", () => {
+    const own = hex(theme["--accent"]!), share = Number(/(\d+)%/.exec(theme["--own-strong"]!)![1]) / 100;
+    expect(contrast(hex(theme["--ink"]!), hex(theme["--raised"]!).map((channel, at) => own[at]! * share + channel * (1 - share)))).toBeGreaterThanOrEqual(4.5);
+  });
 });

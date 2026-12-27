@@ -35,6 +35,7 @@
   --posting-tint: color-mix(in srgb, var(--posting) 13%, transparent);
   --agy-tint: color-mix(in srgb, var(--agy) 13%, transparent);
   --own-tint: color-mix(in srgb, var(--accent) 13%, transparent);
+  --own-strong: color-mix(in srgb, var(--accent) 34%, transparent);
   --leaf-tint: color-mix(in srgb, var(--leaf) 14%, transparent);
   --risk-tint: color-mix(in srgb, var(--risk) 14%, transparent);
   --scrim: rgba(4, 10, 7, .62);
