@@ -1178,7 +1178,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   async function deletePath(path: string) {
     const job = jobs.find((candidate) => candidate.relativePath === path);
     const applied = FEATURES.overview && job !== undefined && effectiveStatus(job) !== "saved";
-    if (!(await askConfirm({ title: `Move ${job ? jobLabel(job) : path} to Trash?`, body: `You can recover it from your system Trash or Recycle Bin.${applied ? " It still counts as an application on Overview." : ""}`, confirmLabel: "Move to Trash", risk: "loses" }))) return;
+    if (!(await askConfirm({ title: `Move ${job ? jobLabel(job) : path} to Trash?`, body: `You can recover it from your system Trash or Recycle Bin.${applied ? " It still counts as an application in Numbers." : ""}`, confirmLabel: "Move to Trash", risk: "loses" }))) return;
     setError(null);
     try {
       const deletedPrefix = `${path}/`;

@@ -14,7 +14,7 @@ import { POSTING_BOARDS, POSTING_EXPECTED_FIELDS, type PostingBlock, type Postin
 import { mistypedAmount, salaryInThousands, sharedThousands } from "../src/shared/pay";
 
 /** Bump when any parsing rule changes: saved records with an older version are rebuilt. */
-export const POSTING_PARSER_VERSION = 23;
+export const POSTING_PARSER_VERSION = 24;
 export const POSTING_RECORD_FILE = ".sensei/posting.json";
 
 type SectionKind = PostingSectionKind;
@@ -327,7 +327,10 @@ function basePay(originals: string[]): PostingPay | null {
   if (!match) {
     const single = new RegExp(AMOUNT).exec(line)?.[0];
     const at = new RegExp(AMOUNT).exec(line);
-    return single && at ? { text: single.trim().replace(/[,.]+$/, ""), min: amount(single), max: amount(single), currency: currencyOf(single), period: periodOf(sentenceAt(line, at.index, at[0].length), amount(single)), line: short(original) } : null;
+    if (!single || !at) return null;
+    // One amount keeps its period in the text, as a range does: "$38" alone doesn't say hour or year.
+    const period = periodOf(sentenceAt(line, at.index, at[0].length), amount(single));
+    return { text: `${single.trim().replace(/[,.]+$/, "")}${period ? `/${period}` : ""}`, min: amount(single), max: amount(single), currency: currencyOf(single), period, line: short(original) };
   }
   let min = amount(match[1]!);
   let max = amount(match[2]!.match(/^[$£€]/) ? match[2]! : `${match[1]!.trim()[0]}${match[2]}`);

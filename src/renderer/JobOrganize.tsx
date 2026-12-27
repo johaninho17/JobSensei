@@ -63,7 +63,7 @@ export function JobFilters({ jobs, query, onQuery, facets, onChange, only, child
         </select>
       </label>}
       {(options.tags.length > 0 || facets.tags.length > 0) && <div className="jobs-filter-row"><span>Tags</span><div className="pill-group">{options.tags.map((tag) => <button key={tag.name} type="button" className="pill" aria-pressed={facets.tags.some((own) => own.toLowerCase() === tag.name.toLowerCase())} onClick={() => onChange({ ...facets, tags: facets.tags.some((own) => own.toLowerCase() === tag.name.toLowerCase()) ? facets.tags.filter((own) => own.toLowerCase() !== tag.name.toLowerCase()) : [...facets.tags, tag.name] })}>{tag.name} <small>{tag.count}</small></button>)}</div></div>}
-      {options.tags.length === 0 && <p className="muted jobs-filter-hint">Add tags on a job's Overview (Tracking) to filter by them here.</p>}
+      {options.tags.length === 0 && <p className="muted jobs-filter-hint">Add tags in a job's ⋯ menu, Details and notes, to filter by them here.</p>}
       {active > 0 && <button type="button" className="btn-link" onClick={() => { onChange(NO_FACETS); onQuery(""); only.onChange(only.choices[0]!.value); }}>Clear filters</button>}
       {children}
     </div>
@@ -110,7 +110,7 @@ export function CompanyStrip({ jobs, company, onOpenJob, onClear }: { jobs: JobF
   </div>;
 }
 
-/** Tags on one job (Overview → Tracking). Enter or comma adds; × removes. */
+/** Tags on one job (Details and notes). Enter or comma adds; × removes. */
 export function TagEditor({ tags, suggestions, onChange }: { tags: string[]; suggestions: string[]; onChange: (tags: string[]) => void }) {
   const [text, setText] = useState("");
   const add = (value: string) => { const next = normalizeTags([...tags, ...value.split(",")]); if (next.length !== tags.length) onChange(next); setText(""); };
