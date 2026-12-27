@@ -62,7 +62,7 @@ function namedCompany(name: string, markdown: string): boolean {
 }
 
 /** Role words the opening block also accepts; a title without one leaves the company empty rather than guessed. */
-const MORE_ROLES = /\b(?:trainer|driver|clerk|partner|worker|supervisor|instructor|therapist|cashier|mechanic|electrician|welder|chef|cook|barista|foreman|planner)s?\b/i;
+const MORE_ROLES = /\b(?:trainer|driver|clerk|partner|worker|supervisor|instructor|therapist|cashier|mechanic|electrician|welder|chef|cook|barista|bartender|foreman|planner|bookkeeper|receptionist|paralegal|dispatcher|machinist|carpenter|plumber|caregiver|custodian|merchandiser)s?\b/i;
 const isRole = (text: string) => ROLE_WORD.test(text) || MORE_ROLES.test(text);
 const REGIONS = [...Object.keys(US_STATES), ...Object.values(US_STATES), "USA", "US", "United States", "UK", "United Kingdom", "Canada", "Ireland", "Germany", "France", "Spain", "Netherlands", "India", "Australia", "Mexico", "Brazil", "Japan", "Singapore", "Poland"].join("|");
 const CITY_LINE = new RegExp(`^[A-Z][\\p{L}.'’ -]{1,40},\\s*(?:${REGIONS})(?:,\\s*(?:${REGIONS}))?$`, "u");
@@ -95,7 +95,22 @@ function openingBlock(lines: string[]): { title: string | null; company: string 
   const below = placeLine(third);
   if (isRole(first) && below && companyLine(second)) return { title: first, company: second, location: below };
   if (below && companyLine(first) && isRole(second) && !LIST_LINE.test(second) && !/[.!?]$/.test(second)) return { title: second, company: first, location: below };
-  return { title: null, company: null, location: isRole(first) ? placeLine(second) ?? beside ?? below : null };
+  return { title: null, company: null, location: isRole(first.split(/\s+[-–—]\s+/)[0]!) ? placeLine(second) ?? placeLine(name) ?? beside ?? below : null };
+}
+
+/** An ending only a firm's name has. */
+const LEGAL_ENDING = /[\s,](?:LLP|LLC|PLLC|Inc|Ltd|Corp|GmbH|PLC)\.?$/i;
+
+/**
+ * "Senior Bookkeeper - Harrow & Pike LLP": what follows the dash is the company when its ending says so, or when the
+ * posting speaks of it as its employer. A team, a place or a schedule after the dash stays part of the title.
+ */
+function roleDashCompany(line: string, markdown: string): { title: string; company: string } | null {
+  const [, title = "", company = ""] = /^(.{3,80}?)\s+[-–—]\s+([^|]{2,60})$/.exec(line) ?? [];
+  if (LIST_LINE.test(line) || !isRole(title) || !companyLine(company) || new RegExp(`^(?:${REGIONS})$`).test(company)) return null;
+  const word = escape(company);
+  const employer = new RegExp(`^\\s*(?:#+\\s*)?(?:\\*\\*)?about ${word}\\s*:?(?:\\*\\*)?\\s*$|\\b${word} is (?:an?|the)\\b`, "im").test(markdown);
+  return LEGAL_ENDING.test(company) || employer ? { title: title.trim(), company: company.trim() } : null;
 }
 
 const openingLines = (markdown: string) => markdown.replace(/\r\n?/g, "\n").split("\n").map((value) => value.replace(/^#+\s*/, "").replace(/\*\*/g, "").trim()).filter(Boolean).slice(0, 5);
@@ -111,6 +126,8 @@ export function pastedIdentity(markdown: string): { title: string | null; compan
     const split = /^(.{3,80}?)\s*(?:,|\s+at\s+|\s*@\s*)\s*([^,|@]{2,40}?)\s*$/.exec(line);
     if (split && !LIST_LINE.test(line) && line.length <= 120 && ROLE_WORD.test(split[1]!) && namedCompany(split[2]!.trim(), markdown)) return { title: split[1]!.trim(), company: split[2]!.trim() };
   }
+  const dashed = roleDashCompany(lines[0] ?? "", markdown);
+  if (dashed) return dashed;
   const first = firstLineTitle(markdown);
   if (first && !ROLE_WORD.test(first) && namedCompany(first, markdown)) {
     const role = lines.slice(1).find((line) => line.length <= 90 && !LIST_LINE.test(line) && ROLE_WORD.test(line) && !/[.!?]$/.test(line) && !/^[^:]{1,30}:\s/.test(line));
