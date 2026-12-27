@@ -191,7 +191,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
       sheet.current?.focus({ preventScroll: true });
       toast("Line taken out.", undo("putIn", line.text));
     }
-    if (choice === "reword" && now && now.text !== line.text) toast("Words saved.", undo("oldWords", now.text));
+    if (choice !== "keep" && now && now.text !== line.text) toast(choice === "reword" ? "Words saved." : "The earlier line is back.", undo("oldWords", now.text));
     if (choice !== "keep") documentsChanged();
     void window.sensei.jobs.getApplicationStatus(job.id).then(onStatus).catch(() => undefined);
   }

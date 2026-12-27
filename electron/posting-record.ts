@@ -14,7 +14,7 @@ import { POSTING_BOARDS, POSTING_EXPECTED_FIELDS, type PostingBlock, type Postin
 import { mistypedAmount, salaryInThousands, sharedThousands } from "../src/shared/pay";
 
 /** Bump when any parsing rule changes: saved records with an older version are rebuilt. */
-export const POSTING_PARSER_VERSION = 24;
+export const POSTING_PARSER_VERSION = 25;
 export const POSTING_RECORD_FILE = ".sensei/posting.json";
 
 type SectionKind = PostingSectionKind;
@@ -225,7 +225,8 @@ const firstSentence = (text: string) => short((/^(.+?[.!?])(?:\s|$)/.exec(text)?
 
 // ---- Pay -------------------------------------------------------------------------------------------------
 const AMOUNT = String.raw`[$£€]\s?\d[\d,]*(?:\.\d+)?\s*[kK]?`;
-const RANGE = new RegExp(String.raw`(?:between\s+)?(${AMOUNT})\s*(?:USD|GBP|EUR)?\s*(?:[-–—]|to|and)\s*(${AMOUNT.replace("[$£€]\\s?", "[$£€]?\\s?")})(\s*(?:USD|GBP|EUR))?(\s*(?:\/|per|a|an)\s*(?:year|yr|annum|annually|hour|hr|month|mo)\b|\s*annually)?`, "i");
+// LinkedIn writes the period after both ends ("$58K/yr - $66K/yr").
+const RANGE = new RegExp(String.raw`(?:between\s+)?(${AMOUNT})\s*(?:USD|GBP|EUR)?(?:\s*\/\s*(?:year|yr|hour|hr|month|mo))?\s*(?:[-–—]|to|and)\s*(${AMOUNT.replace("[$£€]\\s?", "[$£€]?\\s?")})(\s*(?:USD|GBP|EUR))?(\s*(?:\/|per|a|an)\s*(?:year|yr|annum|annually|hour|hr|month|mo)\b|\s*annually)?`, "i");
 const amount = (value: string) => {
   if (mistypedAmount(value)) return null;
   const number = Number(value.replace(/[^\d.]/g, ""));
@@ -246,6 +247,8 @@ const MILLIONS = /^\s*(?:m|mm|b|bn|million|billion)\b/i;
 function withSigns(line: string): string {
   const sign: Record<string, string> = { USD: "$", GBP: "£", EUR: "€" };
   return line
+    // "48 000 €", "48.000 €": the sign last and a space or point between thousands.
+    .replace(/(^|[^\d.,€$£])(\d{1,3}(?:[ .\u00a0\u202f]\d{3})+|\d{4,6})\s?€/g, (_, before: string, value: string) => `${before}€${Number(value.replace(/\D/g, "")).toLocaleString("en-US")}`)
     .replace(/\b(USD|GBP|EUR)\s?(\d[\d,]*(?:\.\d+)?\s*[kK]?)/g, (_, code: string, value: string) => `${sign[code]}${value}`)
     .replace(/(^|[^$£€\d,.])(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{4,7}(?:\.\d+)?)\s?(USD|GBP|EUR)\b/g, (_, before: string, value: string, code: string) => `${before}${sign[code]}${value} ${code}`);
 }
@@ -355,7 +358,9 @@ function sentenceAt(line: string, start: number, length: number): string {
   return line.slice(from, stop < 0 ? line.length : start + length + stop);
 }
 const currencyOf = (value: string) => value.includes("$") ? "USD" : value.includes("£") ? "GBP" : value.includes("€") ? "EUR" : null;
-function periodOf(text: string, min: number | null): PostingPay["period"] {
+function periodOf(sentence: string, min: number | null): PostingPay["period"] {
+  // "(10-month contract)", "after 6 months": how long something lasts, never what the pay is counted by.
+  const text = sentence.replace(/\b(?:\d+|six|nine|ten|eleven|twelve)[- ](?:month|year|hour)s?\b/gi, " ");
   if (/\b(?:hour|hr|hourly)\b/i.test(text)) return "hour";
   if (/\b(?:month|mo)\b/i.test(text)) return "month";
   if (/\b(?:year|yr|annum|annual(?:ly)?)\b/i.test(text)) return "year";

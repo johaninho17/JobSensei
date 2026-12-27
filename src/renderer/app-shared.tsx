@@ -51,15 +51,22 @@ export function StatusPill({ value }: { value: string }) {
   return <span className={`status-pill is-${tone}`}>{normalized}</span>;
 }
 
+/** How well a job fits, as a number and its color, without the word "Fit" (U209, #790). The tooltip and a screen reader hear what it is. */
 export function FitBadge({ rating, gate = FIT_GATE }: { rating: number | null; /** The job's own gate (its stamped settings). */ gate?: number }) {
   if (rating === null) return <span className="fit-badge is-none">—</span>;
   const tone = rating >= 4 ? "high" : rating >= gate ? "mid" : "low";
-  return <span className={`fit-badge is-${tone}`} title={`${rating.toFixed(1)} of 5 fit`}><span className="tabular">{rating.toFixed(1)}</span></span>;
+  const words = `Fit ${rating.toFixed(1)} of 5, ${tone === "high" ? "a strong match" : tone === "mid" ? "above your bar" : "below your bar"}`;
+  return <span className={`fit-badge tabular is-${tone}`} role="img" aria-label={words} title={words}>{rating.toFixed(1)}</span>;
 }
 
 /** A pop-up for something that just finished ("Saved."): a toast, never a label that stays on the page (U89). */
 export function toast(message: string, /** Shows Undo beside it. */ undo?: () => void): void { window.dispatchEvent(new CustomEvent("sensei-announce", { detail: undo ? { message, undo } : message })); }
 export const OPEN_SETTINGS_EVENT = "sensei-open-settings";
+/** Opens how Agy behaves: the Agy page's Behavior tab, or the Recruiter Edition's settings. */
+export function openAgyBehavior(): void {
+  writeSaved("sensei-agy-tab", "behavior");
+  window.dispatchEvent(new CustomEvent(OPEN_SETTINGS_EVENT, { detail: "behavior" }));
+}
 /** Opens the Settings page on one of its sections, from a place that has no way there of its own. */
 export function openSettingsAt(section: string): void {
   writeSaved("sensei-settings-section", section);

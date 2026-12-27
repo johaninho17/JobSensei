@@ -41,8 +41,8 @@ describe("Where a card can be dropped (#586)", () => {
 
 describe("The one fact on a card (#586)", () => {
   it("is the fit score before applying, in words", () => {
-    expect(cardFact(job("a", "saved", { rating: 2.6 }), NOW)?.text).toBe("Fit 2.6 of 5");
-    expect(cardFact(job("b", "saved", { rating: 2.6, hasApplicationMaterials: true }), NOW)?.text).toBe("Fit 2.6 of 5");
+    expect(cardFact(job("a", "saved", { rating: 2.6 }), NOW)).toEqual({ rating: 2.6, gate: 3.2 });
+    expect(cardFact(job("b", "saved", { rating: 2.6, hasApplicationMaterials: true }), NOW)).toEqual({ rating: 2.6, gate: 3.2 });
     expect(cardFact(job("c", "saved"), NOW)).toBeNull();
   });
   it("is the days since applying, then the round, then the days since the offer", () => {
@@ -72,7 +72,11 @@ describe("Board columns (#586, #578)", () => {
     const html = page([job("a", "saved", { rating: 4.4 })]);
     const card = html.slice(html.indexOf('<li class="job-card'), html.indexOf("</li>", html.indexOf('<li class="job-card')));
     expect(card).toContain('draggable="true"');
-    expect(card).toContain("Fit 4.4 of 5");
+    // The number and its color, never the word on screen (U209, #790); the tooltip and a screen reader hear what it is.
+    expect(card).toContain('<span class="fit-badge tabular is-high" role="img" aria-label="Fit 4.4 of 5, a strong match" title="Fit 4.4 of 5, a strong match">4.4</span>');
+    expect(card.replace(/<[^>]+>/g, " ")).not.toMatch(/\bfit\b/i);
+    const tones = [4, 3.5, 3.1].map((rating) => /fit-badge tabular is-(\w+)/.exec(page([job("a", "saved", { rating })]))?.[1]);
+    expect(tones).toEqual(["high", "mid", "low"]);
     expect(card).not.toMatch(/Austin|Added|☆|★|Saved/);
     expect(card.match(/<button/g)).toHaveLength(2);
   });

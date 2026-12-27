@@ -3,8 +3,9 @@ import { useEffect, useState } from "react";
 import { findingWords } from "../shared/check-wording";
 import { CATEGORY_LABELS, CLASSIFICATION_LABELS, type EvaluationView } from "../shared/evaluation";
 import type { ApplicationStatus, ApplicationValidationReport, JobFolderSummary } from "../shared/schemas";
+import { jobSettingsScore, settingsScoreLabel, type SettingsScore } from "../shared/agy-behavior";
 import { effectiveStatus } from "../shared/tracker";
-import { checkCountLabel, messageOf, plural } from "./app-shared";
+import { checkCountLabel, messageOf, openAgyBehavior, plural } from "./app-shared";
 import { DocInline } from "./DocInline";
 import { EditableLine, useFieldEdits } from "./EditableLine";
 import { Loading, Problem } from "./States";
@@ -51,7 +52,7 @@ const plainLine = (text: string) => text.replace(/\*\*|__|`/g, "").replace(/\s+/
 
 /** The stale notice names the career files that changed (U207), so the user knows why a redraft is worth it. */
 export function staleCopy(changed: string[]): string {
-  const names = [...new Set(changed.map((path) => path.split("/").pop() ?? path))];
+  const names = [...new Set(changed.map((path) => /(^|\/)original_jd\.\w+$/i.test(path) ? "The posting" : path.split("/").pop() ?? path))];
   if (!names.length) return theirWords("Your career files changed after this draft was written. Draft it again to use them.");
   const list = names.length > 3 ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more` : names.join(", ");
   return `${list} changed after this draft was written. Draft it again to use ${names.length === 1 ? "it" : "them"}.`;
@@ -108,7 +109,7 @@ const gateLine = (gate: string) => gate.startsWith("manual review") ? "Has a blo
  * The fit evaluation drawn from data (#306): the score, Agy's three lines when it wrote them, and one row per
  * requirement and must-have. No document sheet (U140); evaluation.md is for export only.
  */
-export function EvaluationPanel({ jobId, view, stretch }: { jobId: string; view: EvaluationView; stretch: JobFolderSummary["stretch"] }) {
+export function EvaluationPanel({ jobId, view, stretch, settings }: { jobId: string; view: EvaluationView; stretch: JobFolderSummary["stretch"]; /** How Agy was set when it wrote the drafts (#793); null without drafts. */ settings: SettingsScore | null }) {
   // Agy leaves a line it can't support empty; the user fills or corrects it in place (#309).
   const { edits, save } = useFieldEdits(jobId);
   const lines = [["Strength", "topStrength", view.topStrength], ["Main gap", "mainGap", view.mainGap], ["Recommendation", "recommendation", view.recommendation]] as const;
@@ -116,6 +117,7 @@ export function EvaluationPanel({ jobId, view, stretch }: { jobId: string; view:
     <section className="panel eval-head">
       <p className="eval-score"><strong className="tabular">{view.score.toFixed(1)}</strong><span className="muted"> / 5</span></p>
       <p className="eval-meta">{view.confidence[0]!.toUpperCase()}{view.confidence.slice(1)} confidence · {gateLine(view.gateStatus)}{view.learnablePenalty > 0 ? ` · −${view.learnablePenalty.toFixed(2)} for things to learn` : ""}</p>
+      {settings && <p className="eval-meta">Written with Agy settings <strong>{settingsScoreLabel(settings)}</strong>, from 0 strict to 100 bold. <button type="button" className="btn-link" onClick={openAgyBehavior}>See the settings</button></p>}
       <dl className="eval-lines">{lines.map(([label, key, text]) => <div key={key}><dt>{label}</dt><dd><EditableLine label={label} fieldKey={`evaluation.${key}`} agy={text} edits={edits} onSave={save} multiline /></dd></div>)}</dl>
       {stretch && <StretchSummary stretch={stretch} />}
     </section>
@@ -189,7 +191,7 @@ export function JobChecks({ job, status, loading, evaluationPath, onStatus }: { 
     </section>
     {(status?.evaluation || evaluationPath) && <section aria-label="Fit">
       <h2>{FEATURES.candidates ? "How they fit" : "How you fit"}</h2>
-      {status?.evaluation ? <EvaluationPanel jobId={job.id} view={status.evaluation} stretch={job.stretch} /> : <DocInline path={evaluationPath} label="evaluation" />}
+      {status?.evaluation ? <EvaluationPanel jobId={job.id} view={status.evaluation} stretch={job.stretch} settings={job.hasApplicationMaterials ? jobSettingsScore(job.settingsScore) : null} /> : <DocInline path={evaluationPath} label="evaluation" />}
     </section>}
   </div>;
 }

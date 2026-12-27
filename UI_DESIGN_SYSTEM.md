@@ -30,7 +30,7 @@ Light is the default theme. Dark is neutral graphite with green accents, not dar
 - Three line heights: `--lh-tight` (1.25) for headings and one-line controls, `--lh-body` (1.45) for the app's text, `--lh-read` (1.65) for long reading. A single glyph uses 1.
 - Monospace only for code, file contents, and the terminal.
 - Buttons: `.btn-primary` (one per area), `.btn-quiet`, `.btn-link`, `.btn-small` for compact rows; `.icon-button` and the document toolbar's `.editor-button` match them. No one-off button classes (tests/design-tokens.test.ts).
-- Scale (#794, U234): `--fs-16` is what people read (the app's text, resumes, requests, a job's role), `--fs-14` what stands beside it (company, place, pay, dates, notes), `--fs-13` only marks and short labels. Titles are `--fs-20` and `--fs-24`. Nothing is smaller than 13px. Sentence case everywhere. No all-caps labels, tracked-out eyebrows, or "A · B · C" meta strings.
+- Scale (#791, U234): `--fs-16` is what people read (the app's text, resumes, requests, a job's role), `--fs-14` what stands beside it (company, place, pay, dates, notes), `--fs-13` only marks and short labels. Titles are `--fs-20` and `--fs-24`. Nothing is smaller than 13px. Sentence case everywhere. No all-caps labels, tracked-out eyebrows, or "A · B · C" meta strings.
 
 ## Spacing, corners and heights
 - One base: Apple's Human Interface Guidelines for principles and minimums (13px text, never under 10px; controls 28px, never under 20px; larger text up to 200%), and our own 4px scale for numbers.

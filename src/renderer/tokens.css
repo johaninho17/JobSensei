@@ -64,7 +64,7 @@
   --font-display: var(--font-ui);
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  /* Type scale (#794, U234): 16px is the text people read, 14px what stands beside it, 13px marks and labels. */
+  /* Type scale (#791, U234): 16px is the text people read, 14px what stands beside it, 13px marks and labels. */
   --fs-13: 13px;
   --fs-14: 14px;
   --fs-16: 16px;

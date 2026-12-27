@@ -95,7 +95,7 @@ describe("fit evaluation as data (#306)", () => {
     const skill = readFileSync(".agents/skills/jobsensei-application-pipeline/SKILL.md", "utf8");
     expect(skill).toContain('"evaluation": {');
     expect(skill).not.toContain("evaluationMarkdown");
-    expect(readFileSync("src/renderer/JobChecks.tsx", "utf8")).toContain("status?.evaluation ? <EvaluationPanel jobId={job.id} view={status.evaluation} stretch={job.stretch} />");
+    expect(readFileSync("src/renderer/JobChecks.tsx", "utf8")).toContain("status?.evaluation ? <EvaluationPanel jobId={job.id} view={status.evaluation} stretch={job.stretch} settings={job.hasApplicationMaterials ? jobSettingsScore(job.settingsScore) : null} />");
   });
 });
 

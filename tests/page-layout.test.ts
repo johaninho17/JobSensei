@@ -284,6 +284,7 @@ describe("the stale notice names what changed (U207)", () => {
   it("names the changed career files, and falls back when none are known", () => {
     expect(staleCopy(["context/structured/career-evidence.md"])).toBe("career-evidence.md changed after this draft was written. Draft it again to use it.");
     expect(staleCopy(["a/one.md", "b/two.md", "c/three.md", "d/four.md"])).toBe("one.md, two.md, three.md and 1 more changed after this draft was written. Draft it again to use them.");
+    expect(staleCopy(["jobs/a/original_jd.md"])).toBe("The posting changed after this draft was written. Draft it again to use it.");
     expect(staleCopy([])).toBe("Your career files changed after this draft was written. Draft it again to use them.");
   });
 });

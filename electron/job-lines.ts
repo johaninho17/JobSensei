@@ -352,8 +352,11 @@ export async function chooseLine(workspacePath: string, jobId: string, input: Li
         state.reworded = [...state.reworded.filter((entry) => entry.document !== input.document || entry.line !== key), { document: input.document, line: key }];
         if (stoodFor) state.earlier = [...state.earlier.filter((entry) => entry.document !== input.document || entry.line !== key), { document: input.document, line: key, before: plainLine(stoodFor) }];
       });
+    }
+    // Every choice that writes other words can be undone: the person's own, their earlier line, the words before Agy's.
+    if (raw !== null) {
       const now = (await readFile(path, "utf8")).split("\n").slice(place.at, place.at + 1);
-      takenOut.unshift({ path, line: key, rows: read.file.slice(place.at, place.at + place.span), now, at: place.at, bullet: place.bullet, above: undefined, below: undefined, ask });
+      takenOut.unshift({ path, line: lineKey(plainLine(raw)), rows: read.file.slice(place.at, place.at + place.span), now, at: place.at, bullet: place.bullet, above: undefined, below: undefined, ask });
     }
     if (raw === null) {
       const extra = !place.bullet && !read.file[place.at + place.span]?.trim() ? 1 : 0;

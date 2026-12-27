@@ -72,6 +72,7 @@ export function needsOnlyAgy(readiness: Pick<Readiness, "agyInstalled" | "items"
  * to choose. One owner for Setup, first setup, the job queue, and the snapshot Agy sees.
  */
 export const RESUME_PROBLEM = {
+  empty: "This file is empty. Choose the file with your resume in it.",
   jobs: "JobSensei found no jobs on this resume. Put the heading Work Experience above the jobs, save the file, and choose it again.",
   header: "This resume needs a name and a contact line, such as an email or phone, above its first heading. Add them, save the file, and choose it again.",
   skills: "This resume has no Skills section. Add the heading Skills with the skills under it, save the file, and choose it again.",

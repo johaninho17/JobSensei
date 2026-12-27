@@ -207,7 +207,7 @@ describe("The board", () => {
     expect(canMoveTo(drafted("a"), "saved")).toBe(false);
   });
   it("writes the fit before applying, and how long ago after", () => {
-    expect(cardFact(job("a", "saved", { rating: 4.31 }), NOW)).toEqual({ text: "Fit 4.3 of 5" });
+    expect(cardFact(job("a", "saved", { rating: 4.31 }), NOW)).toEqual({ rating: 4.31, gate: 3.2 });
     expect(cardFact(job("a", "saved"), NOW)).toBeNull();
     expect(cardFact(job("a", "applied", { rating: 4 }, { appliedAt: "2026-12-11" }), NOW)).toEqual({ text: "12 days ago", title: "Applied 12 days ago" });
     const history = [{ at: new Date(2026, 11, 13, 9).toISOString(), status: "offer" }, { at: new Date(2026, 11, 23, 9).toISOString(), status: "rejected" }, { at: new Date(2026, 11, 23, 9, 0, 4).toISOString(), status: "offer" }];

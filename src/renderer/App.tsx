@@ -767,10 +767,10 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   /** Settings is a page (#561); the Recruiter Edition keeps its small dialog. */
   function openSettings() { if (FEATURES.candidates) setSettingsModalOpen(true); else void showPage("settings-home"); }
   // Asked for from inside a page (the call sheet's blank answers, #643); leaving asks about unsaved edits as usual.
-  const openSettingsRef = useRef(openSettings);
-  openSettingsRef.current = openSettings;
+  const openSettingsRef = useRef<(what: unknown) => void>(() => undefined);
+  openSettingsRef.current = (what) => { if (what === "behavior" && FEATURES.agyPage) void showPage("agy-home"); else openSettings(); };
   useEffect(() => {
-    const open = () => openSettingsRef.current();
+    const open = (event: Event) => openSettingsRef.current((event as CustomEvent).detail);
     window.addEventListener(OPEN_SETTINGS_EVENT, open);
     return () => window.removeEventListener(OPEN_SETTINGS_EVENT, open);
   }, []);
@@ -1444,7 +1444,7 @@ const SHORTCUTS: Array<[string, string]> = [
 ];
 /** Off until the person turns them on (single-keys.ts). */
 const SINGLE_KEYS: Array<[string, string]> = [
-  ["g then j / s / i / c / a / d", "Go to Jobs, the job search, Interviews, your career files, Agy, or Help"],
+  ["g then j / s / i / c / a / d", `Go to Jobs, Job search, the interviews on Jobs, ${FEATURES.candidates ? "their files" : "Your files"}, Agy, or Help`],
   ["[ and ]", "Previous or next job in the Jobs list you came from (on a job page)"],
   ["1 – 4", "Set the open job to Saved, Applied, Interviewing, or Offer"],
   ["5 5 / 6 6", "Mark the open job Rejected or Withdrawn (press twice; Undo in the toast)"],
