@@ -303,3 +303,46 @@ describe("postings from other fields, second round", () => {
     expect(of("Warehouse Lead\nCompany: Rookfield\nWhere: our newest building").location).toBeNull();
   });
 });
+
+describe("facts that were left empty (#796)", () => {
+  const of = (text: string) => buildPostingRecord(text);
+  const hygienist = of(`Dental Hygienist - Sign-On Bonus!
+Pinecrest Smiles is a three-chair family practice in Bend, OR, looking for a full-time hygienist.
+
+What you'll do
+- Clean teeth and take X-rays for eight patients a day
+- Chart in Dentrix and explain home care in plain words
+
+What we need
+- Active Oregon dental hygiene license
+- Two years of chairside work
+- Spanish preferred
+
+Pay is $38 to $44 per hour. We offer a 401(k) match up to 4% and a $600 uniform allowance.`);
+  const librarian = of(`Youth Librarian
+Harbor Point Public Library
+Harbor Point, ME
+
+Responsibilities
+- Plan story times and a summer reading program
+- Order picture books within a yearly budget
+
+Requirements
+- Master's degree in library science
+- Experience with children in a public setting
+
+Salary: $52,400 per year`);
+  it("pay beside a benefits sentence, the practice in the first sentence, and a title without its bonus note", () => {
+    expect(hygienist).toMatchObject({ title: "Dental Hygienist", company: "Pinecrest Smiles", location: "Bend, OR", pay: { min: 38, max: 44, period: "hour" } });
+  });
+  it("a library that stands alone under the title", () => {
+    expect(librarian).toMatchObject({ title: "Youth Librarian", company: "Harbor Point Public Library", location: "Harbor Point, ME", pay: { min: 52400 } });
+  });
+  it("one preferred line is kept as preferred, never as a requirement", () => {
+    expect(hygienist.preferred).toEqual(["Spanish preferred"]);
+    expect(hygienist.requiredItems.join(" ")).not.toContain("Spanish");
+  });
+  it("a benefit's or the company's money is still not pay, also in a sentence after pay words", () => {
+    for (const line of ["We offer great pay. We give a $600 uniform allowance.", "Competitive salary. Our 401(k) match is up to $5,000 a year.", "We raised $40,000,000 last year. Pay is competitive."]) expect(of(`Dental Hygienist\nCompany: Rookfield\n\n${line}`).pay, line).toBeNull();
+  });
+});

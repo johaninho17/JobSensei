@@ -37,9 +37,12 @@ function openingTitleLabel(markdown: string): string | null {
 /** "Now Hiring: Certified Nursing Assistant": the role is what follows. */
 const HIRING_LEAD = /^(?:(?:we(?:'|’)re |we are )?(?:now |urgently )?hiring|job opening|vacancy)\s*[:!–—-]\s*(?=\S)/i;
 
-/** The line without that opening; "Now hiring: Line Cook!" also loses its exclamation mark when a role is left. */
+/** "Dental Hygienist - Sign-On Bonus!", "Line Cook ($500 hiring bonus)": what comes with the job is not its title (#796). */
+const BONUS_NOTE = /\s*[-–—|,(]\s*(?:up to\s+)?(?:[$£€]\s?[\d,]+[kK]?\s+)?(?:sign(?:ing)?[- ]?on|signing|hiring|retention)\s+bonus[^-–—|]*$/i;
+
+/** The line without that opening or note; "Now hiring: Line Cook!" also loses its exclamation mark when a role is left. */
 function withoutHiringLead(line: string): string {
-  const rest = line.replace(HIRING_LEAD, "");
+  const rest = line.replace(HIRING_LEAD, "").replace(BONUS_NOTE, "");
   return rest !== line && isRole(rest) ? rest.replace(/\s*!+$/, "") : rest;
 }
 
@@ -72,7 +75,7 @@ function namedCompany(name: string, markdown: string): boolean {
 }
 
 /** Role words the opening block also accepts; a title without one leaves the company empty rather than guessed. */
-const MORE_ROLES = /\b(?:trainer|driver|clerk|partner|worker|supervisor|instructor|therapist|cashier|mechanic|electrician|welder|chef|cook|barista|bartender|foreman|planner|bookkeeper|receptionist|paralegal|dispatcher|machinist|carpenter|plumber|caregiver|custodian|merchandiser)s?\b/i;
+const MORE_ROLES = /\b(?:trainer|driver|clerk|partner|worker|supervisor|instructor|therapist|cashier|mechanic|electrician|welder|chef|cook|barista|bartender|foreman|planner|bookkeeper|receptionist|paralegal|dispatcher|machinist|carpenter|plumber|caregiver|custodian|merchandiser|librarian|hygienist|dentist|pharmacist|veterinarian|housekeeper|janitor|landscaper|tutor)s?\b/i;
 const isRole = (text: string) => ROLE_WORD.test(text) || MORE_ROLES.test(text);
 const REGIONS = [...Object.keys(US_STATES), ...Object.values(US_STATES), "USA", "US", "United States", "UK", "United Kingdom", "Canada", "Ireland", "Germany", "France", "Spain", "Netherlands", "India", "Australia", "Mexico", "Brazil", "Japan", "Singapore", "Poland"].join("|");
 const CITY_LINE = new RegExp(`^[A-Z][\\p{L}.'’ -]{1,40},\\s*(?:${REGIONS})(?:,\\s*(?:${REGIONS}))?$`, "u");
@@ -148,7 +151,7 @@ function invitedRole(lines: string[]): { title: string; company: string | null }
 }
 
 /** A place people go to work ("a busy neighborhood kitchen"): its own town is where the job is, unlike a company's. */
-const PREMISES = "(?:kitchen|restaurant|caf[eé]|coffee shop|bakery|bar|brewery|shop|store|salon|spa|gym|hotel|inn|farm|clinic|hospital|school|library|museum|theat(?:er|re))";
+const PREMISES = "(?:kitchen|restaurant|caf[eé]|coffee shop|bakery|bar|brewery|shop|store|salon|spa|gym|hotel|inn|farm|clinic|hospital|school|library|(?:dental|medical|family|veterinary|law|therapy) practice|pharmacy|daycare|museum|theat(?:er|re))";
 /** "The Copper Ladle is a busy neighborhood kitchen on Fourth Street in Asheville, NC": the name, and the town when it is stated. */
 const EMPLOYER_SENTENCE = new RegExp(`^((?:The )?[A-Z0-9][\\w&'’.-]*(?: (?:(?:of|and|&) )?[A-Z0-9][\\w&'’.-]*){0,4}) is an? (?:${EMPLOYER_KIND}|(?:(?!(?:in|of|for|at|our|the|to|by|with|and)\\b)[\\w'-]+,? ){0,5}(${PREMISES}))(?=[,.;]| (?:on|in|at|with|that|which|serving|located|near)\\b)`, "u");
 

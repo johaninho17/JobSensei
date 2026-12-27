@@ -774,7 +774,7 @@ export function extractRequiredItems(jobDescription: string): string[] {
     .flatMap(splitSkillList)
     .filter((item) => !isSoftItem(item))
     // "…is preferred", "…advantageous" lines inside a requirements list are nice-to-haves, not must-haves.
-    .filter((item) => (!PREFERRED_ITEM.test(item) || YEARS_THEN_PREFERRED.test(item)) && !NOT_A_REQUIREMENT.test(item) && !BENEFIT_ITEM.test(item))
+    .filter((item) => !isPreferredItem(item) && !NOT_A_REQUIREMENT.test(item) && !BENEFIT_ITEM.test(item))
     // An intro line ("Must have:", "…skills in these areas:") opens items; it isn't one.
     .filter((item) => !(item.length < 80 && /:\s*$/.test(item)))
     // A posting that repeats a line (two copies of one section) lists it once.
@@ -888,6 +888,8 @@ const PREFERRED_ITEM = /\b(?:is|are) (?:preferred|a plus|desired|desirable|advan
 
 /** "One year in a front office, medical preferred": the years are asked for; only what follows the comma is preferred. */
 const YEARS_THEN_PREFERRED = /^(?:at least |minimum (?:of )?)?(?:\d+\+?|one|two|three|four|five|six|seven|eight|nine|ten)\+? years?\b[^,;]*[a-z][^,;]*,[^,;]*\bpreferred\.?$/i;
+/** One nice-to-have inside a requirements list ("Spanish preferred"). */
+export const isPreferredItem = (item: string) => PREFERRED_ITEM.test(item) && !YEARS_THEN_PREFERRED.test(item);
 
 export const RESPONSIBILITY_HEADING = /\b(?:responsibilit(?:y|ies)|activities|(?:your |key |main )?tasks|what you will (?:actually )?(?:do|own|tackle|work on|achieve)|what you will (?:actually )?be (?:doing|working on)|what you own|what you get to do|you will be responsible for|you will work on|looking for you to|the role|in this role|in this position|your role|your impact|impact you will (?:have|own|make)|how you will (?:make|drive) (?:an )?impact|your contribution|areas of ownership|key ownership areas|day[- ]to[- ]day|duties|your missions?|(?:essential|primary|principal|key|core|major|job) (?:job )?functions|the work|the job|what the job involves|you will$)\b/i;
 
