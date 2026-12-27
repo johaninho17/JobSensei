@@ -112,15 +112,18 @@ const ORGANISATION = /\b(?:schools?|university|college|academy|hospital|clinic|m
 /** An ending only a firm's name has. */
 const LEGAL_ENDING = /[\s,](?:LLP|LLC|PLLC|Inc|Ltd|Corp|GmbH|PLC)\.?$/i;
 
+/** What an employer calls itself ("a family-owned bakery"): not "a key market", and not "a team in our company". */
+const EMPLOYER_KIND = "(?:(?!(?:in|of|for|at|our|the|to|by|with|and)\\b)[\\w'-]+,? ){0,5}(?:company|firm|agency|startup|start-up|manufacturer|retailer|nonprofit|non-profit|charity|bakery|restaurant|clinic|hospital|school|university|bank|studio|consultancy|cooperative|co-op)\\b";
+
 /**
  * "Senior Bookkeeper - Harrow & Pike LLP": what follows the dash is the company when its ending says so, or when the
- * posting speaks of it as its employer. A team, a place or a schedule after the dash stays part of the title.
+ * posting calls it a company, a firm or the like. A team, a place or a schedule after the dash stays part of the title.
  */
 function roleDashCompany(line: string, markdown: string): { title: string; company: string } | null {
   const [, title = "", company = ""] = /^(.{3,80}?)\s+[-–—]\s+([^|]{2,60})$/.exec(line) ?? [];
   if (LIST_LINE.test(line) || !isRole(title) || !companyLine(company) || new RegExp(`^(?:${REGIONS})$`).test(company)) return null;
   const word = escape(company);
-  const employer = new RegExp(`^\\s*(?:#+\\s*)?(?:\\*\\*)?about ${word}\\s*:?(?:\\*\\*)?\\s*$|\\b${word} is (?:an?|the)\\b`, "im").test(markdown);
+  const employer = new RegExp(`^\\s*(?:#+\\s*)?(?:\\*\\*)?about ${word}\\s*:?(?:\\*\\*)?\\s*$|\\b${word} is an? ${EMPLOYER_KIND}`, "im").test(markdown);
   return LEGAL_ENDING.test(company) || employer ? { title: title.trim(), company: company.trim() } : null;
 }
 
