@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { singleKeysOn } from "../src/renderer/single-keys";
 import { firstAnswer } from "../src/renderer/confirm";
-import { changedLines, inOrder, pairOf, type Request } from "../src/renderer/two-texts";
+import { changedLines, inOrder, pairOf, requestGroups, type Request } from "../src/renderer/two-texts";
 import { rowAfter } from "../src/renderer/grouped-list";
 import { focusAfter, lineChoices, lineLabel, lineSource, sourceLine, sourceOf, type CardLine } from "../src/renderer/line-card";
 import { resumeStep } from "../src/renderer/next-step";
@@ -201,11 +201,25 @@ describe("one next step per screen", () => {
   });
 });
 
+describe("what the job needs stands apart from what the person would do (#789)", () => {
+  const ask = (id: string, kind: Request["kind"], state: Request["state"] = null): Request => ({ id, text: id, kind, state, lines: [] });
+  it("each kind has its heading, and the ones that need a look come first in their own group", () => {
+    const groups = requestGroups([ask("SQL", "required"), ask("Go", "required", "missing"), ask("Fix outages", "responsibility"), ask("Write guides", "responsibility", "unused")]);
+    expect(groups.map((group) => [group.title, group.requests.map((request) => request.id)])).toEqual([["Requirements", ["Go", "SQL"]], ["Duties", ["Write guides", "Fix outages"]]]);
+  });
+  it("one kind, or none known, is one list without a heading", () => {
+    for (const kind of ["required", "responsibility", null, undefined] as const) expect(requestGroups([ask("a", kind), ask("b", kind)]).map((group) => group.title)).toEqual([null]);
+  });
+});
+
 describe("what can't be chosen isn't a button", () => {
   it("a request without a line, and a row that opens nothing, are text", () => {
     const list = renderToStaticMarkup(createElement(RequestList, { requests: [{ id: "a", text: "Kubernetes", state: "missing", lines: [] }, { id: "b", text: "Go", state: "met", lines: ["l1"] }], picked: null, lineWords: () => undefined, onPick: () => undefined }));
     expect(list.match(/<button/g)).toHaveLength(1);
     expect(list).toMatch(/<div>Kubernetes/);
+    // Only the met one has the check mark, and words for a screen reader (#789).
+    expect(list.match(/request-met/g)).toHaveLength(1);
+    expect(list).toMatch(/Go<span class="request-met"[^>]*>.*Your resume or letter answers this/);
     const rows = renderToStaticMarkup(createElement(GroupedList, { label: "Jobs", storeKey: "t", groups: [{ id: "g", title: "New", rows: [{ id: "1", title: "Analyst", place: "Saltbeck", state: "Saved" }] }] }));
     expect(rows).not.toContain("<button");
   });

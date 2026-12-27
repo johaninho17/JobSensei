@@ -84,6 +84,9 @@ describe("reading the lines", () => {
     const ran = linesOf(read.resume).find((candidate) => candidate.text.startsWith("Ran PostgreSQL"))!;
     expect(sql.lines.resume).toContain(ran.id);
     expect(ran.asks).toContain(sql.text);
+    // What the job requires and what the person would do there are told apart (#789).
+    expect(sql.kind).toBe("required");
+    expect(read.requests.find((request) => request.text.startsWith("Track down"))!.kind).toBe("responsibility");
   });
 
   it("says nothing about requests when the draft saved no records", async () => {

@@ -5,12 +5,15 @@
 export const RECORD_PLACE = "About you";
 /** Where a line or a request is backed, in the line card. */
 export const FILES_LABEL = "Your files";
-/** How a request of the posting stands against the person's files. Only these get words; a met request needs none. */
+/** How a request of the posting stands against the person's files. Only these get words; a met one gets a check mark (#789). */
 export const REQUEST_WORDS = {
   close: "Close to something in your files",
   missing: "Not in your files",
   unused: "In your files, not on this resume",
 } as const;
+/** What a screen reader says for the check mark of a met request; also its tooltip. */
+export const REQUEST_MET = "Your resume or letter answers this";
+export const REQUEST_GROUPS = { required: "Requirements", responsibility: "Duties" } as const;
 export type RequestState = keyof typeof REQUEST_WORDS | "met";
 /** The screen's one line when there is nothing to do next. */
 export const NOTHING_NEXT = "Nothing needs you right now.";

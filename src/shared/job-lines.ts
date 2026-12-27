@@ -47,7 +47,8 @@ export type JobDocument = {
   compared: boolean;
 };
 export type RequestState = "met" | "close" | "missing" | "unused";
-export type JobRequest = { id: string; text: string; state: RequestState | null; lines: Record<NoteDocument, string[]> };
+/** `kind`: what the job requires, or what the person would do there; null when the draft kept no posting (#789). */
+export type JobRequest = { id: string; text: string; kind: "required" | "responsibility" | null; state: RequestState | null; lines: Record<NoteDocument, string[]> };
 
 export type AgyAskState = "waiting" | "working" | "changed" | "same" | "failed";
 /** One line the person asked Agy to change. At most one per line; a new request about the same line replaces it. */

@@ -10,7 +10,7 @@ const sheets = readdirSync(dir).filter((name) => name.endsWith(".css") && name !
 /** Still typed by hand, per stylesheet. Lower a number when a sheet improves; never raise one. */
 const LEFT: Record<string, number> = {
   "job.css": 10,
-  "parts.css": 14,
+  "parts.css": 13,
 };
 
 // The named exceptions. 0, percentages, em values and var() are never counted.

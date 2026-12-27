@@ -16,7 +16,7 @@ import { readBaseCoverLetter } from "./base-cover-letter";
 import { isBaseResumeRow } from "./candidate-evidence";
 import { resumeBulletSections } from "./canonical-resume";
 import { changeDocumentState, changeStateLocked, fingerprint, noteOwnSaveLocked, partKey, protectedDrifts, type DocumentState } from "./document-state";
-import { evaluationView, fitSettingsOf } from "./fit-scoring";
+import { evaluationView, fitSettingsOf, jobRequirements } from "./fit-scoring";
 import { missingKeywords, namesTerm } from "./keyword-check";
 import { readJson, writeJsonAtomic, writeTextAtomic } from "./persistence";
 import { lineKey } from "./stretch-score";
@@ -179,11 +179,12 @@ export async function jobLinesFor(workspacePath: string, jobId: string, /** Requ
   const resume = documents.resume ? draw("resume", documents.resume, loaded.resumeName!) : null;
   const letter = documents.letter ? draw("letter", documents.letter, "cover_letter.md") : null;
   const unused = missingKeywords(loaded.resumeMarkdown ?? "", loaded.evidence?.keywords ?? []);
+  const kinds = new Map((loaded.jobDescriptionText ? jobRequirements(loaded.jobDescriptionText) : []).map((row) => [lineKey(plainLine(row.text)), row.kind]));
   const requests: JobRequest[] = asked.map((row, index) => {
     const lines = requestLines[index]!;
     const known = (loaded.evidence?.keywords ?? []).filter((keyword) => namesTerm(row.requirement, keyword.term));
     return {
-      id: `ask-${index + 1}`, text: row.requirement, lines,
+      id: `ask-${index + 1}`, text: row.requirement, lines, kind: kinds.get(lineKey(plainLine(row.requirement))) ?? null,
       state: requestState(row, {
         paired, hasLines: lines.resume.length + lines.letter.length > 0,
         unusedSkill: Boolean(loaded.resumeMarkdown) && !lines.resume.length && known.some((keyword) => unused.includes(keyword.term)),

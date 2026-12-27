@@ -143,8 +143,8 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     if (last?.path === shownDocument.path && rehome(job.id, last.lines, shownLines)) setEpoch((now) => now + 1);
   }, [shownDocument, shownLines]);
   const requests: Request[] = useMemo(() => {
-    if (lines?.requests.length) return lines.requests.map((request) => ({ id: request.id, text: request.text, state: request.state, lines: document ? request.lines[document] : [] }));
-    return (posting?.requirements ?? []).map((item) => ({ id: item.id, text: item.text, state: null, lines: [] }));
+    if (lines?.requests.length) return lines.requests.map((request) => ({ id: request.id, text: request.text, kind: request.kind, state: request.state, lines: document ? request.lines[document] : [] }));
+    return (posting?.requirements ?? []).map((item) => ({ id: item.id, text: item.text, kind: item.kind, state: null, lines: [] }));
   }, [lines, posting, document]);
   const marked = pairOf(picked, requests).lines;
 

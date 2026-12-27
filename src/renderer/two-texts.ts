@@ -1,9 +1,11 @@
 // What they ask and what the resume says, and how the two belong together (U229). TwoTexts.tsx draws it.
-import type { RequestState } from "./words";
+import { REQUEST_GROUPS, type RequestState } from "./words";
 
 export type Request = {
   id: string;
   text: string;
+  /** A requirement or a duty of the job; absent where the list holds something else. */
+  kind?: "required" | "responsibility" | null;
   /** Null before a draft, or when the saved evaluation names no evidence: then nothing is said about it. */
   state: RequestState | null;
   /** The lines of the document it goes with. */
@@ -22,6 +24,14 @@ export function pairOf(picked: Picked, requests: Request[]): { requests: string[
 export function inOrder(requests: Request[]): Request[] {
   const needsLook = (request: Request) => request.state === "missing" || request.state === "unused";
   return [...requests.filter(needsLook), ...requests.filter((request) => !needsLook(request))];
+}
+
+/** Requirements and duties apart (#789), each with its heading; one list without headings when only one kind is known. */
+export function requestGroups(requests: Request[]): Array<{ title: string | null; requests: Request[] }> {
+  const duties = requests.filter((request) => request.kind === "responsibility");
+  const rest = requests.filter((request) => request.kind !== "responsibility");
+  if (!duties.length || !rest.some((request) => request.kind === "required")) return [{ title: null, requests: inOrder(requests) }];
+  return [{ title: REQUEST_GROUPS.required, requests: inOrder(rest) }, { title: REQUEST_GROUPS.responsibility, requests: inOrder(duties) }];
 }
 
 /** The lines whose words were not in the document before, except those the person wrote here just now. */
