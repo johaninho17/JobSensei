@@ -62,7 +62,6 @@
 .job-card-menu .job-menu-status { display: grid; }
 .job-card-menu .job-menu-status button { display: grid; grid-template-columns: 16px 1fr; gap: var(--space-1); }
 .job-card-menu .job-menu-status button span { color: var(--leaf); }
-.queue-wait { margin: 0; color: var(--muted); font-size: var(--fs-13); }
 .setup-banner { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-3); padding: var(--space-2) var(--space-3); border-left: 3px solid var(--muted); background: var(--sunken); font-size: var(--fs-13); }
 .setup-banner ul { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: 0; padding: 0; list-style: none; }
 .setup-banner li { display: inline-flex; gap: var(--space-2); }

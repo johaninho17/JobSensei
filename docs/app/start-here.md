@@ -7,7 +7,7 @@ JobSensei tailors applications from your own files: your base resume, your caree
 
 1. **Your name**, read from your resume; correct it if needed. It goes on every document and starts every file name (Settings changes the file prefix).
 2. **A base resume** as Word (.docx), Markdown (.md), or PDF. Every tailored resume keeps its layout, sections, and length. A PDF needs selectable text (not a scan). The file you choose is the one used, whatever other resumes are in the folder.
-3. **Agy, signed in** with a Google account. If Agy isn't on your computer, The first setup's **Get Agy from Google** button runs Google's own installer. The first setup then opens Agy's screen beside the directions. If you skipped it, open the Agy panel later and switch it to **Console** to sign in.
+3. **Agy, signed in** with a Google account. If Agy isn't on your computer, the first setup's **Get Agy from Google** button runs Google's own installer. The first setup then opens Agy's screen beside the directions. If you skipped it, open the Agy panel later and switch it to **Console** to sign in.
 
 ## What makes it much better
 
