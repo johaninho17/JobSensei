@@ -29,15 +29,16 @@ There is no version for Intel Macs.
 
 **Mac**
 1. Open the downloaded file and drag JobSensei to Applications.
-2. Open JobSensei. When macOS stops it, go to System Settings → Privacy & Security, scroll down, and click **Open Anyway**.
-3. Only if that button isn't there, or macOS says the app is damaged, open the Terminal app, paste this line, press Return, and open JobSensei again. It removes the mark that macOS puts on downloaded apps, for this app only:
+2. Open JobSensei. macOS shows a window that says "JobSensei" Not Opened. Click **Done**, not Move to Trash.
+3. Go to System Settings → Privacy & Security, scroll down, and click **Open Anyway**.
+4. Only if that button isn't there, or macOS says the app is damaged, open the Terminal app, paste this line, press Return, and open JobSensei again. It removes the mark that macOS puts on downloaded apps, for this app only:
 
    ```bash
    xattr -cr /Applications/JobSensei.app
    ```
 
 **Windows**
-1. Run the installer. If Windows shows "Windows protected your PC", click **More info** → **Run anyway**.
+1. Run the installer. If a blue window says "Windows protected your PC", click **More info**, then **Run anyway**. That button shows up only after **More info**.
 2. If Windows blocks the file, right-click it → Properties, tick **Unblock**, and run it again.
 
 ## Get started
