@@ -103,6 +103,7 @@
       }
     ],
     "mac": {
+      "icon": "build-config/icons/solo.icns",
       "target": [
         "dmg",
         "zip"
@@ -118,6 +119,7 @@
       }
     },
     "win": {
+      "icon": "build-config/icons/solo.ico",
       "target": [
         "nsis",
         "portable"

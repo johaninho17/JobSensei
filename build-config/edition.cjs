@@ -30,6 +30,8 @@ if (edition !== "solo") {
     appId: info.appId,
     productName: info.productName,
     artifactName: `${info.artifactName}-\${version}-\${os}-\${arch}.\${ext}`,
+    mac: { ...base.mac, icon: `build-config/icons/${edition}.icns` },
+    win: { ...base.win, icon: `build-config/icons/${edition}.ico` },
     extraMetadata: { jobsenseiEdition: edition },
     files: [...base.files, ...off(FEATURE_MODULES).map((name) => `!dist-electron/electron/${name}.js`)],
     dmg: { ...base.dmg, background: `build-config/disk-image/${edition}.png` },

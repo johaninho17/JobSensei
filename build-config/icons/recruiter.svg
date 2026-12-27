@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- The same mark turned around, so the two editions can be told apart: a green S on a white tile with a green edge. -->
+  <rect x="36" y="36" width="952" height="952" rx="200" fill="#ffffff" stroke="#1d5c3f" stroke-width="72"/>
+  <path transform="translate(512 512) scale(1.16) translate(-508 -513)" d="M700 356C664 290 596 254 512 254C402 254 326 308 326 388C326 470 398 494 512 514C632 535 704 562 704 646C704 724 624 772 512 772C416 772 344 734 310 664" fill="none" stroke="#1d5c3f" stroke-width="116" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
