@@ -64,8 +64,9 @@ export function RequestList({ requests, picked, lineWords, onPick, under }: { re
   const marked = pairOf(picked, requests).requests;
   return <ul className="request-list">{inOrder(requests).map((request) => {
     const on = marked.includes(request.id);
-    // The chosen line, when this request goes with it; else the first it goes with.
-    const goesWith = on && (picked?.side === "line" && request.lines.includes(picked.id) ? [picked.id] : request.lines).map(lineWords).find(Boolean);
+    // Only for the request the person chose: a chosen line is already marked, and its words under every request it
+    // answers would only push the list down.
+    const goesWith = on && picked?.side === "request" ? request.lines.map(lineWords).find(Boolean) : undefined;
     const words = <>{request.text}{request.state && request.state !== "met" && <small className={request.state === "missing" ? "is-missing" : undefined}>{theirWords(REQUEST_WORDS[request.state])}</small>}{goesWith && <small className="goes-with">Goes with: {goesWith}</small>}</>;
     return <li key={request.id} data-request={request.id} className={on ? "is-on" : undefined}>
       {request.lines.length ? <button type="button" aria-pressed={on} onClick={() => onPick(on ? null : request.id)}>{words}</button> : <div>{words}</div>}

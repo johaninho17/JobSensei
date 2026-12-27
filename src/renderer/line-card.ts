@@ -33,7 +33,7 @@ export function lineLabel(line: CardLine): string | null {
   if (line.check) return "Check this line";
   if (line.kind === "same") return null;
   const changed = line.kind === "changed";
-  return line.by === "agy" ? changed ? "Agy changed this" : "Agy added this" : line.by === "you" ? changed ? "You changed this" : "You added this" : changed ? "Changed" : "New line";
+  return line.by === "agy" ? changed ? "Agy changed this" : "Agy added this" : line.by === "you" ? "You changed this" : changed ? "Changed" : "New line";
 }
 
 /** What stands over the document about who wrote it; null when no line names Agy. */

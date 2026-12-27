@@ -100,6 +100,8 @@ describe("a line says only what belongs to its words", () => {
     expect(by({ by: "agy" })).toEqual(["Agy changed this", "agy"]);
     expect(by({ by: "agy", kind: "new" })).toEqual(["Agy added this", "agy"]);
     expect(by({ by: "you" })).toEqual(["You changed this", "you"]);
+    // A line Agy had added and the person reworded.
+    expect(by({ by: "you", kind: "new" })).toEqual(["You changed this", "you"]);
     expect(by({ by: null })).toEqual(["Changed", null]);
     expect(by({ by: "agy", kind: "same" })).toEqual([null, null]);
     expect(by({ by: "agy", check: "No file shows this number." })).toEqual(["Check this line", "check"]);
