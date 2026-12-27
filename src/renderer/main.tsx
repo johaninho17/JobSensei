@@ -15,7 +15,7 @@ import "./job.css";
 import "./record.css";
 import { setWritesForOthers } from "../shared/whose";
 
-// The page title is the window title: name the edition so the user always knows which build this is.
+// Until a page is open (App names it), the window has the edition's name.
 document.title = EDITION.productName;
 // Every dropdown opens where there is room, never off the page (#482).
 installMenuPlacement();

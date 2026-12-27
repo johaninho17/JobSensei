@@ -4,13 +4,16 @@ import { singleKeysOn } from "../src/renderer/single-keys";
 import { firstAnswer } from "../src/renderer/confirm";
 import { changedLines, inOrder, pairOf, requestGroups, type Request } from "../src/renderer/two-texts";
 import { rowAfter } from "../src/renderer/grouped-list";
-import { focusAfter, lineChoices, lineLabel, lineSource, sourceLine, sourceOf, type CardLine } from "../src/renderer/line-card";
+import { focusAfter, lineChoices, lineLabel, lineSource, newWords, sourceLine, sourceOf, type CardLine } from "../src/renderer/line-card";
 import { resumeStep } from "../src/renderer/next-step";
 import { appliedToday, notSentYet, statusLabel } from "../src/shared/tracker";
 import { jobTrackerSchema } from "../src/shared/schemas";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { GroupedList } from "../src/renderer/GroupedList";
+import { sectionHeadings } from "../src/renderer/JobDocument";
+import { LineCard } from "../src/renderer/LineCard";
+import { windowTitle } from "../src/renderer/places";
 import { RequestList } from "../src/renderer/TwoTexts";
 import { entryForEnter, type PaletteEntry } from "../src/renderer/SearchPalette";
 
@@ -94,6 +97,21 @@ describe("a line says only what belongs to its words", () => {
     expect(lineChoices(line({ beforeAgy: "Cut updates.", check: null }))).toEqual(["keep", "undoAgy", "reword"]);
     expect(lineLabel(line({ beforeAgy: "Cut updates." }))).toBe("Agy changed this line. Check it");
     expect([lineLabel(line()), lineLabel(line({ check: null })), lineLabel(line({ check: null, kind: "same" }))]).toEqual(["Check this line", "Changed", null]);
+  });
+  it("offers Agy's words for as long as they are known (#792)", () => {
+    expect(lineChoices(line({ kind: "same", check: null, agysLine: "Cut missed updates by 35%." }))).toEqual(["useAgy", "reword"]);
+  });
+  it("underlines the words the line before had not, and none when most are new (#792)", () => {
+    const now = "Cut missed updates by 35% for two teams.";
+    expect(newWords(now, "Cut missed updates for teams.").map(([from, to]) => now.slice(from, to))).toEqual(["by 35%", "two"]);
+    expect(newWords(now, "Kept phones charged.")).toEqual([]);
+    expect(newWords(now, null)).toEqual([]);
+    const card = renderToStaticMarkup(createElement(LineCard, { line: line({ text: now, bold: "Cut missed updates by", before: "Cut missed updates for teams.", asks: ["Webhooks", "Uptime"] }), on: true, draftKey: "t", onPick: () => undefined, onChoose: async () => undefined }));
+    expect(card).toContain("<strong>Cut missed updates <ins>by</ins></strong><ins> 35%</ins> for <ins>two</ins> teams.");
+    // A button is read as plain text, so the new words are said once more; one label has all its requests.
+    expect(card).toContain("<dt>New words</dt><dd>by 35%; two</dd>");
+    expect(card).toContain("<dt>They ask</dt><dd>Webhooks</dd><dd>Uptime</dd>");
+    expect(card).not.toContain("<dt></dt>");
   });
   it("names who wrote a line only when the app knows, and a line to check first (U233)", () => {
     const by = (over: Partial<CardLine>) => { const shown = line({ check: null, ...over }); return [lineLabel(shown), lineSource(shown)]; };
@@ -209,6 +227,25 @@ describe("what the job needs stands apart from what the person would do (#789)",
   });
   it("one kind, or none known, is one list without a heading", () => {
     for (const kind of ["required", "responsibility", null, undefined] as const) expect(requestGroups([ask("a", kind), ask("b", kind)]).map((group) => group.title)).toEqual([null]);
+  });
+});
+
+describe("what a screen reader hears (#792)", () => {
+  it("a date in a row says what it is the day of; the eye has the heading", () => {
+    const rows = renderToStaticMarkup(createElement(GroupedList, { label: "Jobs", storeKey: "t", groups: [{ id: "g", title: "Applied", rows: [{ id: "1", title: "Analyst", state: "Dec 22", said: "Applied" }, { id: "2", title: "Clerk", state: "", said: "Applied" }] }] }));
+    expect(rows.match(/<span class="sr-only">Applied <\/span>Dec 22/g)).toHaveLength(1);
+    expect(rows.match(/sr-only/g)).toHaveLength(1);
+  });
+  it("the window is named by its page first, and an own page's name isn't said twice", () => {
+    expect(windowTitle("Analyst, Saltbeck", null, "JobSensei")).toBe("Analyst, Saltbeck · JobSensei");
+    expect(windowTitle(null, "Noor Example", "JobSensei: Recruiter Edition")).toBe("Noor Example · JobSensei: Recruiter Edition");
+  });
+  it("a section's title is a heading; the name at the top, an employer and a sentence are not", () => {
+    const html = ["<strong>ALEX MORGAN</strong>", "<strong>SKILLS &amp; Languages</strong>", "<strong>Saltbeck</strong> - Analyst", "<strong>Projects</strong>"].map((words) => `<p>${words}</p>`).join("\n");
+    expect(sectionHeadings(html, true).match(/<p role="heading" aria-level="2"><strong>[^<]*/g)?.map((found) => found.split("<strong>")[1])).toEqual(["SKILLS &amp; Languages", "Projects"]);
+  });
+  it("a message waits while the pointer or the focus is on it", () => {
+    expect(readFileSync(`${RENDERER}/App.tsx`, "utf8")).toMatch(/const waits = toast\.keep \|\| pointed \|\| focused;\s*useEffect\(\(\) => \{\s*if \(waits\) return;/);
   });
 });
 

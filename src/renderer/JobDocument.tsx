@@ -33,6 +33,11 @@ export function rehome(jobId: string, before: JobLine[], after: JobLine[]): bool
   return moves.length > 0;
 }
 
+/** A section's title is a bold line in the file ("SKILLS"); a screen reader hears it as a heading. The name at the top is none. */
+export function sectionHeadings(html: string, top: boolean): string {
+  return html.replace(/<p>(<strong>(?:[A-Z]{3,}\b|(?:Summary|Profile|Skills|Experience|Education|Projects|Certifications)\b)[^<]*<\/strong><\/p>)/g, (found, rest: string, at: number) => top && at === 0 ? found : `<p role="heading" aria-level="2">${rest}`);
+}
+
 export function JobDocumentView({ jobId, name, document, epoch, marked, changed, workingOn, onPick, onChoose, onKeepPart, onAskAgy, onStop, onEdit }: {
   jobId: string;
   name: NoteDocument;
@@ -62,7 +67,7 @@ export function JobDocumentView({ jobId, name, document, epoch, marked, changed,
     {document.notes.map((note, index) => <DocumentNoteRow key={`${index}-${note.what}`} note={note} onKeep={note.keep ? () => onKeepPart(note.keep!) : null} onEdit={onEdit} />)}
     {source && <p className={`job-source by-${source.source}`}><SourceMark source={source.source} />{theirWords(source.says)}</p>}
     <article className={`job-sheet is-${name}`}>
-      {document.blocks.map((block, index) => block.kind === "line" ? card(block) : <div key={`text-${index}`} className="job-sheet-text" dangerouslySetInnerHTML={{ __html: markdownHtml(block.markdown) }} />)}
+      {document.blocks.map((block, index) => block.kind === "line" ? card(block) : <div key={`text-${index}`} className="job-sheet-text" dangerouslySetInnerHTML={{ __html: sectionHeadings(markdownHtml(block.markdown), index === 0) }} />)}
     </article>
     {document.leftOut.length > 0 && <details className="job-left-out"><summary>{theirWords(`${plural(document.leftOut.length, "line")} of your base ${name === "resume" ? "resume" : "letter"} left out here`)}</summary><ul>{document.leftOut.map((line, index) => <li key={index}>{line}</li>)}</ul></details>}
   </>;

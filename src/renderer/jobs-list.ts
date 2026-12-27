@@ -131,14 +131,14 @@ const dateWords = (day: string, today: string) => dayWords(day, today).replace(/
 
 /**
  * The last column of a row in its group: what is different about this job. What the whole group shares is said once in
- * its heading (groupHead). `quiet` marks a plain fact among rows that ask for something.
+ * its heading (groupHead); `said` is what a screen reader hears before a bare date. `quiet` marks a plain fact among rows that ask for something.
  */
-export function rowFact(group: GroupId, job: JobFolderSummary, head: GroupHead, lines: OpenLines, rounds: Record<string, NextRound> = {}, now = new Date()): { text: string; quiet?: boolean } {
+export function rowFact(group: GroupId, job: JobFolderSummary, head: GroupHead, lines: OpenLines, rounds: Record<string, NextRound> = {}, now = new Date()): { text: string; quiet?: boolean; said?: "Added" | "Applied" } {
   const words = stateWords(job, lines, rounds, now), today = localDay(now);
-  if (group === "ready") return head.note && needOf(job, lines, now) === "pdfs" ? { text: dateWords(localDay(new Date(job.createdAt)), today), quiet: true } : { text: words };
-  if (group === "new") return { text: newFact(job.createdAt, needOf(job, lines, now) ? words : postingAsk(job), now) };
-  if (group === "saved") return { text: dateWords(localDay(new Date(job.createdAt)), today) };
-  if (group === "applied") return { text: words === "Applied" ? "" : sentenceStart(words.replace(/^Applied /, "")) };
+  if (group === "ready") return head.note && needOf(job, lines, now) === "pdfs" ? { text: dateWords(localDay(new Date(job.createdAt)), today), quiet: true, said: "Added" } : { text: words };
+  if (group === "new") return { text: newFact(job.createdAt, needOf(job, lines, now) ? words : postingAsk(job), now), said: "Added" };
+  if (group === "saved") return { text: dateWords(localDay(new Date(job.createdAt)), today), said: "Added" };
+  if (group === "applied") return { text: words === "Applied" ? "" : sentenceStart(words.replace(/^Applied /, "")), said: "Applied" };
   return { text: words };
 }
 /** A new row says when it came, then what it asks for: the newest is what people look for. */

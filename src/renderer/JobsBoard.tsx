@@ -94,7 +94,7 @@ function JobCard({ job, handlers, selecting, selected, dragged, onSelect, onDrag
     onDragEnd={onDragEnd}>
     <div className="job-card-title">
       {selecting && <input type="checkbox" className="job-select" checked={selected} aria-label={`Select ${name}, ${title}`} onClick={(event) => event.stopPropagation()} onChange={(event) => onSelect({ shiftKey: (event.nativeEvent as globalThis.MouseEvent).shiftKey })} />}
-      <h3><button ref={titleRef} title={title}><span>{title}</span></button></h3>
+      <h3><button ref={titleRef} title={title} aria-label={`${title}, ${name}`}><span>{title}</span></button></h3>
     </div>
     <p>{name}</p>
     <div className="job-card-fact">

@@ -162,8 +162,10 @@ describe("Show less, reveal on demand: job page (U89, #184)", () => {
     const docs = await readFile("src/renderer/Documents.tsx", "utf8");
     expect(page).not.toContain("function JobPdfExportButton");
     expect(page).toContain('toast(letterPath ? "PDFs saved." : "Resume PDF saved.")');
-    expect(docs.slice(docs.indexOf("export function PdfChip"), docs.indexOf("export function PdfFileItems"))).toContain("if (!pdf?.pdf) return null;");
-    expect(docs.slice(docs.indexOf("function PdfFileItems"))).toContain("copyPdfPath");
+    expect(docs.slice(docs.indexOf("export function PdfChip"), docs.indexOf("function pdfFileActions"))).toContain("if (!pdf?.pdf) return null;");
+    // The chip can only be dragged with a pointer, so it opens the same file actions as the menu (#792).
+    expect(docs.match(/pdfFileActions\(\{ \.\.\./g)).toHaveLength(2);
+    expect(docs.slice(docs.indexOf("function pdfFileActions"), docs.indexOf("export function PdfFileItems"))).toMatch(/revealPdf[\s\S]*copyPdfPath|copyPdfPath[\s\S]*revealPdf/);
   });
 });
 

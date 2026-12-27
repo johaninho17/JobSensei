@@ -14,6 +14,8 @@ export type ListRow = {
   /** The second and the last column. */
   place?: ReactNode;
   state?: ReactNode;
+  /** What the state is, for a screen reader, where only the heading shows it: "Applied" before a date. */
+  said?: string;
   /** The state is a plain fact among rows that ask for something. */
   quiet?: boolean;
   /** The stage of a job where no heading says it, as in search results. */
@@ -97,7 +99,7 @@ const moreWords = (group: ListGroup, whole: boolean) => whole ? group.first ? "S
 const tip = (text: ReactNode) => typeof text === "string" && text ? text : undefined;
 
 function Row({ row, open, onToggle }: { row: ListRow; open: boolean; onToggle: () => void }) {
-  const words = <><span className="list-title" title={tip(row.title)}>{row.title}{row.more && <small>{row.more}</small>}</span><span className="list-place" title={tip(row.place)}>{row.place}</span>{row.facts?.map((fact, at) => <span key={at} className="list-fact" title={tip(fact)}>{fact}</span>)}<span className={`list-state${row.quiet ? " is-quiet" : ""}${row.alert ? " is-alert" : ""}`} title={tip(row.state)}>{row.stage ? <span className={`list-stage stage-${row.stage}`}><StageMark stage={row.stage} />{row.state}</span> : row.state}</span></>;
+  const words = <><span className="list-title" title={tip(row.title)}>{row.title}{row.more && <small>{row.more}</small>}</span><span className="list-place" title={tip(row.place)}>{row.place}</span>{row.facts?.map((fact, at) => <span key={at} className="list-fact" title={tip(fact)}>{fact}</span>)}<span className={`list-state${row.quiet ? " is-quiet" : ""}${row.alert ? " is-alert" : ""}`} title={tip(row.state)}>{row.said && row.state && <span className="sr-only">{row.said} </span>}{row.stage ? <span className={`list-stage stage-${row.stage}`}><StageMark stage={row.stage} />{row.state}</span> : row.state}</span></>;
   return <li data-row={row.id} className={[open && "is-open", row.detail !== undefined && "can-open"].filter(Boolean).join(" ") || undefined}>
     <div className="group-row">
       {row.detail !== undefined ? <button type="button" className="list-open" aria-expanded={open} onClick={onToggle}>{words}</button>

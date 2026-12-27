@@ -3,7 +3,7 @@
  * entries. The row is scaffolding: a journey that takes a page into another one deletes its line here, and a place
  * left with one page shows no row. tests/places.test.ts checks that every page has exactly one place.
  */
-import { RECORD_PLACE } from "./words";
+import { JOB_SEARCH, RECORD_PLACE } from "./words";
 
 export type PageKind = "jobs-home" | "search-home" | "setup-home" | "settings-home" | "agy-home" | "docs-home" | "pipeline-home" | "postings-home" | "reports-home";
 export type PlaceId = "candidates" | "jobs" | "record" | "settings";
@@ -64,3 +64,10 @@ export function pageRow(kind: string, places: Place[] = PLACES): PlacePage[] {
 }
 
 export const isOpenPage = holds;
+
+/** What the window is called: the page or the job first, then whose it is, then the app with its edition. */
+export function windowTitle(page: string | null, person: string | null | undefined, product: string): string {
+  return [page, person === page ? null : person, product].filter(Boolean).join(" · ");
+}
+/** A page by its name; the job search has none in the table. */
+export const pageName = (kind: string): string | null => kind === "search-home" ? JOB_SEARCH : PLACES.flatMap((place) => place.pages).find((page) => page.kind === kind)?.label ?? null;

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { POPOVER_BODY, notBehind, popoverForEscape, popoversToClose } from "../src/renderer/menu-dismiss";
+import { POPOVER_BODY, leftByFocus, notBehind, popoverForEscape, popoversToClose } from "../src/renderer/menu-dismiss";
 
 const RENDERER = join(__dirname, "../src/renderer");
 const sources = readdirSync(RENDERER).filter((name) => /\.tsx?$/.test(name)).map((name) => ({ name, text: readFileSync(join(RENDERER, name), "utf8") }));
@@ -18,6 +18,11 @@ describe("menus close on a click outside and on Escape (#531)", () => {
   });
   it("keeps a menu open when the click is inside it", () => {
     expect(popoversToClose([pdfs, more], "pdf-row").map((menu) => menu.name)).toEqual(["more"]);
+  });
+  it("the focus leaving a menu closes it, but not for a question asked from it (#792)", () => {
+    expect(leftByFocus([pdfs, more], "more-item").map((menu) => menu.name)).toEqual(["pdfs"]);
+    const dialog = { contains: () => false };
+    expect(leftByFocus([pdfs], { closest: () => dialog })).toEqual([]);
   });
   it("Escape closes the innermost open menu", () => {
     expect(popoverForEscape([pdfs, more])?.name).toBe("more");

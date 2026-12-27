@@ -39,6 +39,8 @@ const documentStateSchema = z.object({
   earlier: z.array(z.object({ document: z.enum(["resume", "letter"]), line: z.string(), before: z.string() })).default([]),
   /** Every line the person reworded on the job's page, also one Agy had added, which stood for no line of the base. */
   reworded: z.array(z.object({ document: z.enum(["resume", "letter"]), line: z.string() })).default([]),
+  /** Agy's lines the person put an earlier line in place of, until the next draft: `line` stands there now, `rows` are Agy's in the file as they were, and `ask` is the request the choice settled. */
+  replaced: z.array(z.object({ document: z.enum(["resume", "letter"]), runId: z.string().nullable(), line: z.string(), rows: z.array(z.string()), ask: agyAskSchema.nullable() })).default([]),
 });
 export type DocumentState = z.infer<typeof documentStateSchema>;
 

@@ -4,7 +4,7 @@ import { theirWords } from "./whose";
 import { FIT_CLASSIFICATIONS } from "./evaluation";
 import type { NoteDocument } from "./line-notes";
 
-export type LineChoice = "keep" | "back" | "undoAgy" | "takeOut" | "reword";
+export type LineChoice = "keep" | "back" | "undoAgy" | "useAgy" | "takeOut" | "reword";
 
 export type JobLine = {
   /** The document and the place of the line in its file. */
@@ -17,6 +17,8 @@ export type JobLine = {
   by: "agy" | "you" | null;
   before: string | null;
   beforeAgy: string | null;
+  /** Agy's words, when the person put an earlier line in their place. */
+  agysLine: string | null;
   check: string | null;
   asks: string[];
   source: { says: string; of: string } | null;

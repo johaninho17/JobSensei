@@ -3,6 +3,8 @@
 
 /** The place with everything about the person. The Recruiter Edition shows the open candidate's name instead. */
 export const RECORD_PLACE = "About you";
+/** The page where the app looks for jobs. */
+export const JOB_SEARCH = "Job search";
 /** Where a line or a request is backed, in the line card. */
 export const FILES_LABEL = "Your files";
 /** How a request of the posting stands against the person's files. Only these get words; a met one gets a check mark (#789). */
