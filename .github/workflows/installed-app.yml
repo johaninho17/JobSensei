@@ -57,7 +57,7 @@ jobs:
           npm run build
           npx electron-builder --config build-config/edition.cjs --publish never
           mkdir -p out download
-          cp release/${{ runner.os == 'Windows' && 'JobSensei-Setup-*.exe' || 'JobSensei-*-arm64.dmg' }} download/
+          cp release/${{ runner.os == 'Windows' && 'JobSensei*Setup*.exe' || 'JobSensei-*-arm64.dmg' }} download/
           { echo "Built from $GITHUB_SHA"; ls -l download; } | tee out/install.log
 
       - name: Download the public installer
@@ -126,6 +126,27 @@ jobs:
           open "$app" > /dev/null 2>&1 &
           sleep 20
           node scripts/screen.mjs out/install-2-first-open.png
+          # "Done", as the README says; "Open Anyway" comes into the setting only after that.
+          # The warning may not give its buttons a name, so the second way clicks where Done is on this 1024 by 768 screen.
+          osascript <<'DONE' || osascript -l JavaScript <<'CLICK' || true
+          tell application "System Events" to tell process "CoreServicesUIAgent"
+            repeat with part in (entire contents of window 1 as list)
+              try
+                if (name of part) is "Done" or (title of part) is "Done" then
+                  click part
+                  return "Clicked Done."
+                end if
+              end try
+            end repeat
+          end tell
+          error "No Done button found by name."
+          DONE
+          ObjC.import("CoreGraphics");
+          for (const kind of [$.kCGEventLeftMouseDown, $.kCGEventLeftMouseUp]) { $.CGEventPost($.kCGHIDEventTap, $.CGEventCreateMouseEvent(null, kind, { x: 512, y: 384 }, $.kCGMouseButtonLeft)); delay(0.1); }
+          "Clicked where Done is.";
+          CLICK
+          sleep 3
+          node scripts/screen.mjs out/install-2-after-done.png
           # Where the README sends the user next. The app's process waits behind the warning, so only the pictures tell.
           open "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security" || true
           sleep 8
