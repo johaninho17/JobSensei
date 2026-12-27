@@ -17,6 +17,9 @@ describe("a pasted posting with one amount and a company after a dash", () => {
   it("leaves a team, a place or a schedule after the dash in the title", () => {
     expect(read("Software Engineer - Payments", "Join Payments. At Payments we move fast. Payments has six people.")).toMatchObject({ title: "Software Engineer - Payments", company: null });
     expect(read("Sales Manager - Texas", "Texas is a big market. Texas is the focus.")).toMatchObject({ title: "Sales Manager - Texas", company: null });
+    const stays: Array<[string, string]> = [["Sales Manager - Chicago", "Chicago is a key market for us."], ["Line Cook - Austin", "Austin is a great place to work."], ["Cashier - Weekends", "Working Weekends is a must."],
+      ["Product Manager - Payments", "Payments is the heart of our business."], ["Product Manager - Platform", "Our Platform is a set of services."], ["Software Engineer - Search", "Search is a small team in our company."]];
+    for (const [first, body] of stays) expect(read(first, body)).toMatchObject({ title: first, company: null });
     expect(read("Forklift Driver - Night Shift")).toMatchObject({ title: "Forklift Driver - Night Shift", company: null });
   });
 });
