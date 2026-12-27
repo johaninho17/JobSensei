@@ -53,7 +53,7 @@ button.list-open { cursor: pointer; }
 .stage-new { --stage: var(--posting); --stage-tint: var(--posting-tint); }
 .stage-ready { --stage: var(--agy); --stage-tint: var(--agy-tint); }
 .stage-applied { --stage: var(--accent); --stage-tint: var(--own-tint); }
-.stage-interviews { --stage: var(--on-accent); --stage-tint: var(--accent); }
+.stage-interviews { --stage: var(--ink); --stage-tint: var(--own-strong); }
 .stage-saved, .stage-archived { --stage: var(--muted); --stage-tint: var(--hover); }
 .stage-mark { flex: none; }
 .list-group.has-stage { margin-bottom: var(--space-3); padding: 0; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); }

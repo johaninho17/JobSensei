@@ -8,13 +8,14 @@ import type { InboxItem } from "../shared/job-search";
 import { dayWords, roundAction, roundDay, stepWhen, type InterviewStep } from "../shared/interview-progress";
 import { normalPayText } from "../shared/pay";
 import type { JobFolderSummary, TrackerStatus } from "../shared/schemas";
-import { STATUS_GROUPS, TRACKER_LABELS, appliedToday, effectiveAppliedAt, effectiveStatus, isArchived, readyToSend, reachedInterview, staleApplications, statusGroupOf, type StatusGroup } from "../shared/tracker";
+import { STATUS_GROUPS, TRACKER_LABELS, appliedToday, draftedLabel, effectiveAppliedAt, effectiveStatus, isArchived, readyToSend, reachedInterview, staleApplications, statusGroupOf, type StatusGroup } from "../shared/tracker";
 import { jobCompany, plural } from "./app-shared";
 
 /** In the order they stand on the page (U233): what is dated, what is new, what was sent, then drafts still to send. */
 export type GroupId = "interviews" | "new" | "applied" | "ready" | "saved" | "archived";
 export const GROUP_TITLES: Record<GroupId, string> = {
-  ready: "Ready to send", new: "New", interviews: FEATURES.interviews ? "Interviews and offers" : "Interviewing and offers",
+  // The same word as the status and the board: "Drafted", or "Ready to send" for a recruiter.
+  get ready() { return draftedLabel(); }, new: "New", interviews: FEATURES.interviews ? "Interviews and offers" : "Interviewing and offers",
   applied: "Applied", saved: "Saved", archived: "Archived",
 };
 /** An added job nobody decided about is new for this long; after that it stands under Saved. A draft is recent as long. */
@@ -192,6 +193,8 @@ export function listGroups({ jobs, matches = [], lines, rounds = {}, sort = "add
   for (const job of jobs) if (!waiting.has(job.id) || !beforeApplying(job)) groups[groupOf(job, now)].push({ kind: "job", id: job.id, job });
   for (const id of Object.keys(groups) as GroupId[]) groups[id].sort((a, b) => a.kind === "job" && b.kind === "job" ? order[id]?.(a.job, b.job) || chosen(a.job, b.job) || newest(a.job, b.job) : 0);
   groups.new.push(...matches.filter((item) => item.status === "new").map((item): Entry => ({ kind: "match", id: item.id, item })));
+  // The newest day first, whoever found the job; within a day the person's own, then the matches, best fit first.
+  if (sort === "added") { const came = (entry: Entry) => localDay(new Date(entry.kind === "job" ? entry.job.createdAt : entry.item.foundAt)); groups.new.sort((a, b) => came(b).localeCompare(came(a))); }
   if (held) keepPlace(groups, held, matches);
   return (Object.keys(groups) as GroupId[]).map((id) => ({ id, entries: groups[id] }));
 }

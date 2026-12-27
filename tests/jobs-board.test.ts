@@ -99,7 +99,7 @@ describe("The list (U229)", () => {
     expect(applied.indexOf('data-row="today"')).toBeGreaterThan(0);
     expect(applied.indexOf('data-row="today"')).toBeLessThan(applied.indexOf('data-row="older"'));
     expect(applied.slice(applied.indexOf('data-row="today"'), applied.indexOf('data-row="older"'))).toContain("Not sent yet</button>");
-    expect(html).not.toContain('aria-label="Ready to send"');
+    expect(html).not.toContain('aria-label="Drafted"');
   });
   // U233: opening a job is what a click on it does, at every stage.
   it("a job's row opens its page and never unfolds", () => {
@@ -110,7 +110,7 @@ describe("The list (U229)", () => {
   it("each stage has its icon, name and color", () => {
     const html = page([job("draft", "saved", { hasApplicationMaterials: true, modifiedAt: new Date().toISOString() }), job("sent", "applied", {}, { appliedAt: "2026-12-20" })], "list");
     expect(html).toMatch(/stage-applied"[^>]*aria-label="Applied"[\s\S]*?<h2><svg class="stage-mark"/);
-    expect(html).toMatch(/stage-ready"[^>]*aria-label="Ready to send"[\s\S]*?<h2><svg class="stage-mark"/);
+    expect(html).toMatch(/stage-ready"[^>]*aria-label="Drafted"[\s\S]*?<h2><svg class="stage-mark"/);
   });
   // Lead decision 17c: deciding on a match never opens another; the page only opens one when the person asks.
   it("no decision opens the next row", () => {

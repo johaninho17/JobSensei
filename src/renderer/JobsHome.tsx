@@ -9,7 +9,7 @@ import { DEFAULT_RANKING, areasFor, rankInbox, type JobSearchState, type Ranking
 import { jobsToCsv } from "../shared/jobs-csv";
 import { localDay } from "../shared/dates";
 import { TRACKER_STATUSES, type InterviewOverview, type JobFolderSummary, type JobQueue, type JobTrackerUpdate, type TrackerStatus } from "../shared/schemas";
-import { STALE_DAYS, TRACKER_LABELS, effectiveStatus, isArchived, notSentYet, readyToSend, staleApplications, statusGroupOf } from "../shared/tracker";
+import { STALE_DAYS, TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, isArchived, notSentYet, readyToSend, staleApplications, statusGroupOf } from "../shared/tracker";
 import { jobCompany, plural, saveFavoriteJobIds, storedFavoriteJobIds, type JobWorkspaceTab, type QueueJob } from "./app-shared";
 import { askConfirm } from "./confirm";
 import { draftFound, foundError, saveFound } from "./found-actions";
@@ -26,7 +26,7 @@ import { MenuButton, type MenuChoice } from "./Menu";
 import { bulkMovedLine } from "./move-toasts";
 import { NextStep } from "./NextStep";
 import { EmptyLine, Problem } from "./States";
-import { flag, oneOf, useUiState, writeSession } from "./ui-state";
+import { flag, oneOf, readSession, useUiState, writeSession } from "./ui-state";
 import { useOpenLines } from "./use-open-lines";
 
 /** CSV columns follow the edition: no interview column where interviews are left out. */
@@ -127,7 +127,13 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
   const results = useMemo(() => typed ? searchEntries(all, typed) : [], [all, typed]);
   const shownEntries = typed ? results : groups.flatMap((group) => group.entries);
   const onBoard = view === "board" && !typed;
-  const boardJobs = useMemo(() => kept.filter((job) => !isArchived(job)).sort((a, b) => sort === "company" ? jobCompany(a).localeCompare(jobCompany(b)) : sort === "role" ? (a.title ?? "").localeCompare(b.title ?? "") : sort === "fit" ? (b.rating ?? -1) - (a.rating ?? -1) : Date.parse(b.createdAt) - Date.parse(a.createdAt)), [kept, sort]);
+  const boardJobs = useMemo(() => kept.filter((job) => !isArchived(job)).sort((a, b) => sort === "company" ? jobCompany(a).localeCompare(jobCompany(b)) : sort === "role" ? (a.title ?? "").localeCompare(b.title ?? "") : sort === "fit" ? (b.rating ?? -1) - (a.rating ?? -1) : (effectiveAppliedAt(b) ?? "").localeCompare(effectiveAppliedAt(a) ?? "") || Date.parse(b.createdAt) - Date.parse(a.createdAt)), [kept, sort]);
+  // Back from a job, the focus is on its row again, where the keyboard left it.
+  useEffect(() => {
+    const id = readSession<string>("jobs:opened");
+    writeSession("jobs:opened", null);
+    if (id && (!document.activeElement || document.activeElement === document.body)) document.querySelector<HTMLElement>(`[data-row="${CSS.escape(id)}"] .list-open`)?.focus();
+  }, []);
   const listedJobs = onBoard ? boardJobs : shownEntries.flatMap((entry) => entry.kind === "job" ? [entry.job] : []);
   const order = onBoard ? boardJobs.map((job) => job.id) : shownEntries.map((entry) => entry.id);
   const orderKey = order.join("|");
@@ -280,7 +286,7 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
     return {
       id: job.id, title: <>{mark}{job.title ?? "Role not recorded"}{favorites.has(job.id) && <span className="job-star" role="img" aria-label="Favorite"> ★</span>}</>,
       place: jobCompany(job), facts: [placeWords(job), payWords(job.role?.pay)], state: fact.text, quiet: fact.quiet,
-      onOpen: () => step && !isArchived(job) ? onOpenJobView(job.id, "interview", step.round ? step.id : undefined) : onOpenJob(job.id),
+      onOpen: () => { writeSession("jobs:opened", job.id); return step && !isArchived(job) ? onOpenJobView(job.id, "interview", step.round ? step.id : undefined) : onOpenJob(job.id); },
       stage: group ? undefined : groupOf(job, now), alert: !queued && needOf(job, lines, now) === "check",
       actions: <>{unsent && <button className="btn-quiet btn-small" onClick={() => void onUpdateTracker(job.id, unsent, { quiet: true })}>Not sent yet</button>}<JobMenuButton job={job} handlers={handlersFor(job)} /></>,
     };
