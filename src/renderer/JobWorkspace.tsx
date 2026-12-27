@@ -5,7 +5,7 @@ import { resumeFile } from "../shared/call-sheet";
 import { localDay } from "../shared/dates";
 import { interviewSteps, interviewsOpen, openingStep, roundAction } from "../shared/interview-progress";
 import { jobLabel } from "../shared/job-company";
-import { linesOf, notOpened, toCheck, type JobDocument, type JobLine, type JobLines } from "../shared/job-lines";
+import { documentText, linesOf, notOpened, toCheck, type JobDocument, type JobLine, type JobLines } from "../shared/job-lines";
 import type { QueuePlace } from "../shared/job-queue";
 import { findingDocument, lineText, type NoteDocument } from "../shared/line-notes";
 import { normalPayText } from "../shared/pay";
@@ -17,7 +17,7 @@ import { TRACKER_LABELS, draftedLabel, effectiveStatus, isArchived, notSentYet, 
 import { askAbout, askOf, followLine, isRunning, lineShown, useAgyLine, useDocumentOnScreen, useJobLines } from "./agy-line";
 import { fileNodes, findNode, jobCompany, messageOf, toast, type JobWorkspaceTab } from "./app-shared";
 import { DocInline } from "./DocInline";
-import { PdfChip, PdfFileItems, PdfTextSizeSelect, documentsChanged, pdfsCreated, usePdfFreshness } from "./Documents";
+import { FinishedPage, PdfChip, PdfFileItems, PdfTextSizeSelect, documentsChanged, pdfsCreated, usePdfFreshness } from "./Documents";
 import { InterviewView, RoundLine, openRoundView, roundStep, startRound, useToday } from "./InterviewView";
 import { DRAFT_ACTION_ID, type JobAction } from "./job-actions";
 import { makePdfsLabel } from "./next-step";
@@ -108,6 +108,8 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
   const document: NoteDocument | null = view === "resume" || view === "letter" ? view : null;
   const [editing, setEditing] = useState<NoteDocument | null>(null);
   const [comparing, setComparing] = useState<NoteDocument | null>(null);
+  /** The document as its PDF will look, in place of its lines (#799). It stays on from the resume to the letter. */
+  const [asPage, setAsPage] = useState(false);
   useEffect(() => { setEditing(null); setComparing(null); }, [job.id]);
   function go(next: View | "interview") {
     whenSaved(() => {
@@ -165,6 +167,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
   }
   function pickRequest(id: string | null) {
     setPicked(id ? { side: "request", id } : null);
+    setAsPage(false);
     const goesWith = requests.find((request) => request.id === id)?.lines ?? [];
     looked(shownLines.filter((line) => goesWith.includes(line.id)));
   }
@@ -213,6 +216,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
   const { show } = useAgyLine();
   useEffect(() => {
     if (!show || show.jobId !== job.id || !lines) return;
+    setAsPage(false);
     if (view !== show.document || editing || comparing) { go(show.document); return; }
     const line = linesOf(lines[show.document]).find((candidate) => lineText(candidate.text) === lineText(show.line));
     lineShown();
@@ -222,6 +226,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
   function showFirst(unopened = false) {
     const first = (["resume", "letter"] as const).find((name) => (unopened ? notOpened : toCheck)(lines?.[name] ?? null) > 0);
     if (!first) return;
+    setAsPage(false);
     whenSaved(() => {
       setEditing(null); setComparing(null);
       if (view !== first) { setChosen(first); onNavigate(job.id, "application"); }
@@ -361,6 +366,10 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
   const documentPath = document === "resume" ? resumePath : document === "letter" ? letterPath : null;
 
   const documentSide = <SubTabPanel idPrefix="job" value={openTab}>
+    {document && documentPath && drafted && shownDocument && !unreadable && !editing && !comparing && <div className="segmented page-switch" role="group" aria-label={`How to show the ${document}`}>
+      <button type="button" aria-pressed={!asPage} onClick={() => setAsPage(false)}>What changed</button>
+      <button type="button" aria-pressed={asPage} onClick={() => setAsPage(true)}>Finished page</button>
+    </div>}
     {view === "questions" ? <>{FEATURES.applicationQuestions && <QuestionsPanel jobId={job.id} />}{FEATURES.candidates && <FormAnswers />}</>
       : !document ? null
       : editing && documentPath ? <DocInline path={documentPath} label={document} onLeave={() => { setEditing(null); documentsChanged(); sheet.current?.focus({ preventScroll: true }); }} />
@@ -370,6 +379,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
       : unreadable ? <><Problem>The {document} can't be shown line by line: {unreadable}</Problem>{documentPath && <DocInline path={documentPath} label={document} />}</>
       : !lines ? <Loading>Reading the {document}…</Loading>
       : !shownDocument ? <EmptyLine action={draftAction && document === "letter" ? <button className="btn-quiet" onClick={() => onInsertPrompt(draftAction)}>Write it</button> : undefined}>This job has no {document}.</EmptyLine>
+      : asPage && documentPath ? <FinishedPage key={documentPath} path={documentPath} name={document} text={documentText(shownDocument)} textSize={textSize} />
       : <JobDocumentView jobId={job.id} name={document} document={shownDocument} epoch={epoch} marked={marked} changed={changed} workingOn={workingOn}
           onPick={pickLine} onChoose={choose} onKeepPart={keepPart} onAskAgy={askAgy} onEdit={() => setEditing(document)}
           onStop={(line, id) => void window.sensei.jobs.stopLine(job.id, id).then((words) => { if (words) askAbout({ jobId: job.id, document, line: line.text }, words); }).catch((caught: unknown) => setProblem(messageOf(caught, "That didn't work.")))} />}

@@ -1,7 +1,7 @@
 import { BrowserWindow } from "electron";
 import { readFile, stat } from "node:fs/promises";
 import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
-import { DEFAULT_PDF_TEXT_SIZE, exportedPdfSchema, type ExportedPdf, type PdfTextSize } from "../src/shared/schemas";
+import { DEFAULT_PDF_TEXT_SIZE, exportedPdfSchema, type ExportedPdf, type PagePreview, type PdfTextSize } from "../src/shared/schemas";
 import { classifyApplicationArtifact, type ApplicationArtifactType } from "./application-artifacts";
 import { pdfOutputName } from "./pdf-freshness";
 import { assertInsideWorkspace } from "./workspace";
@@ -234,7 +234,16 @@ export async function exportMarkdownPdfs(workspacePath: string, relativePaths: s
   return made.map((pdf) => pdf.exported);
 }
 
-async function renderPdf(workspacePath: string, relativePath: string, textSize: PdfTextSize): Promise<{ path: string; data: Uint8Array; readAt: Date; exported: ExportedPdf }> {
+/**
+ * The page as its PDF will look (#799): the same rendering, given back instead of saved. Nothing is written and no
+ * status changes. A document that is too long is shown too, so the person sees what to shorten.
+ */
+export async function previewPdf(workspacePath: string, relativePath: string, textSize: PdfTextSize = DEFAULT_PDF_TEXT_SIZE): Promise<PagePreview> {
+  const { data, exported, basePages } = await renderPdf(workspacePath, relativePath, textSize, true);
+  return { dataUrl: `data:application/pdf;base64,${Buffer.from(data).toString("base64")}`, pages: exported.pageCount, tooLong: exported.validationStatus === "failed", allowedPages: exported.artifactType === "resume" ? basePages : 1 };
+}
+
+async function renderPdf(workspacePath: string, relativePath: string, textSize: PdfTextSize, preview = false): Promise<{ path: string; data: Uint8Array; readAt: Date; exported: ExportedPdf; basePages: number }> {
   const isResumeSource = relativePath.startsWith("resumes/");
   if ((!relativePath.startsWith("jobs/") && !isResumeSource) || extname(relativePath).toLowerCase() !== ".md") throw new Error("Only Markdown files inside a job workspace or resumes directory can be exported.");
   const sourcePath = assertInsideWorkspace(workspacePath, resolve(workspacePath, relativePath));
@@ -267,7 +276,7 @@ async function renderPdf(workspacePath: string, relativePath: string, textSize: 
     const pdf = await window.webContents.printToPDF({ printBackground: true, pageSize: "Letter", margins: { top: 0, bottom: 0, left: 0, right: 0 } });
     const pageCount = await pdfPageCount(pdf);
     const validationStatus = pdfValidationStatus(artifactType, pageCount, resumeFit?.overflowRatio, basePages);
-    if (validationStatus === "failed") {
+    if (validationStatus === "failed" && !preview) {
       throw new Error(`The ${artifactType === "resume" ? "resume" : "cover letter"} rendered to ${pageCount} pages${artifactType === "resume" ? `; the base resume uses ${basePages} page${basePages === 1 ? "" : "s"}` : ""}. No PDF was changed. Shorten it and try again.`);
     }
     const exported = exportedPdfSchema.parse({
@@ -278,7 +287,7 @@ async function renderPdf(workspacePath: string, relativePath: string, textSize: 
       pageFillRatio: resumeFit?.pageFillRatio ?? null,
       validationStatus,
     });
-    return { path: outputPath, data: pdf, readAt, exported };
+    return { path: outputPath, data: pdf, readAt, exported, basePages };
   };
   const what = artifactType === "resume" ? "resume" : artifactType === "cover-letter" ? "cover letter" : "document";
   try { return await withinTime(render(), RENDER_LIMIT_MS, `Making the PDF of the ${what} took too long. Try again.`); }

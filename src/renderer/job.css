@@ -109,3 +109,5 @@
 /* In the drawer the words to write come first; the line itself is in view above. */
 .is-agy-drawer .agy-line { gap: var(--space-2); padding: var(--space-3) var(--space-5); }
 .is-agy-drawer .agy-line-quote { min-height: 1.7em; overflow: hidden; padding-bottom: var(--space-1); text-overflow: ellipsis; white-space: nowrap; }
+.job-document .subtabs-panel > .page-switch { width: auto; }
+.job-document .pdf-document { min-height: 0; padding: 0; }

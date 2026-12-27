@@ -1,4 +1,5 @@
 // What they ask and what the resume says, and how the two belong together (U229). TwoTexts.tsx draws it.
+import type { PagePreview } from "../shared/schemas";
 import { REQUEST_GROUPS, type RequestState } from "./words";
 
 export type Request = {
@@ -44,3 +45,7 @@ export function changedLines(before: Array<{ text: string }>, after: Array<{ id:
     return !own.has(text);
   }).map(({ id }) => id);
 }
+
+/** Beside the finished page of a document that is longer than it may be (#799). */
+export const pagesTooLong = (name: string, page: Pick<PagePreview, "pages" | "allowedPages">) =>
+  `The ${name} takes ${page.pages} pages and may take ${page.allowedPages}. Shorten it before you make the PDF.`;

@@ -65,6 +65,8 @@ export type JobLines = {
   asks: AgyAsk[];
 };
 
+/** All the words of a document, in order; it changes when the file does, not when a line is opened. */
+export const documentText = (document: JobDocument): string => document.blocks.map((block) => block.kind === "line" ? block.line.text : block.markdown).join("\n");
 export const linesOf = (document: JobDocument | null): JobLine[] => document?.blocks.flatMap((block) => block.kind === "line" ? [block.line] : []) ?? [];
 export const needsLook = (line: JobLine): boolean => Boolean(line.check || line.beforeAgy);
 /** Everything in a document that waits for the person: its lines, then what is about the document. */
