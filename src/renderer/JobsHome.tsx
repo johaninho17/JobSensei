@@ -1,5 +1,6 @@
 // The Jobs page (U229): one sentence about what is next, then every job in groups, or the board. What a row says and
-// where it stands is jobs-list.ts; an open row is JobRowDetail.tsx. New matches of the job search stand under New.
+// where it stands is jobs-list.ts. A click on a job opens its page (U233); a match of the job search has none yet, so it
+// unfolds in place (JobRowDetail.tsx).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { activeInterviews, interviewSteps, interviewsOpen, type InterviewStep } from "../shared/interview-progress";
 import { NO_FACETS, facetChips, facetsActive, matchesFacets, type JobFacets, type JobView } from "../shared/job-organize";
@@ -17,10 +18,10 @@ import { useToday } from "./InterviewView";
 import { JobMenu, JobMenuButton, type JobMenuHandlers } from "./JobMenu";
 import { CompanyStrip, JobFilters, SavedViews, storeJobViews, storedJobViews } from "./JobOrganize";
 import { JobQueueBox } from "./JobQueueBox";
-import { JobDetail, MatchDetail, NewJobDetail, type AfterRow } from "./JobRowDetail";
+import { MatchDetail } from "./JobRowDetail";
 import { JobsBoard } from "./JobsBoard";
 import { DataHealthPanel } from "./JobsNotices";
-import { GROUP_FIRST, GROUP_TITLES, RESULTS_FIRST, SORTS, entryCompany, entrySentence, groupForStatus, groupHead, headStep, inOnly, listGroups, matchAsk, needOf, nextWaiting, payWords, placeOfRow, placeWords, rowFact, searchEntries, stateWords, statusOfGroup, stillWaits, type Entry, type GroupHead, type GroupId, type HeldRow, type JobsSort, type NextRound, type Only } from "./jobs-list";
+import { GROUP_TITLES, RESULTS_FIRST, SORTS, entryCompany, entrySentence, groupForStatus, firstRows, groupHead, groupOf, headStep, inOnly, listGroups, matchAsk, needOf, newFact, nextMatch, payWords, placeOfRow, placeWords, rowFact, searchEntries, stateWords, statusOfGroup, stillWaits, type Entry, type GroupHead, type GroupId, type HeldRow, type JobsSort, type NextRound, type Only } from "./jobs-list";
 import { MenuButton, type MenuChoice } from "./Menu";
 import { bulkMovedLine } from "./move-toasts";
 import { NextStep } from "./NextStep";
@@ -47,7 +48,7 @@ export function askForJobs(status: string, only: Only = "all"): void {
 /** The place's own button opens the list from its top, with no row open. */
 export function openJobsAtTop(): void { writeSession("jobs:held", null); }
 
-export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, onOpenSearch, onQueueFound, onDraftJob, onArchiveQuiet, onOrderChange, onOpenJob, onOpenJobView, onOpenEvaluation, onMoveToTrash, onUpdateTracker, onToast, queue, agyReady, onOpenAgy, onSaveQueue, onQueueJob, onAddJob, setup }: {
+export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, onOpenSearch, onQueueFound, onArchiveQuiet, onOrderChange, onOpenJob, onOpenJobView, onOpenEvaluation, onMoveToTrash, onUpdateTracker, onToast, queue, agyReady, onOpenAgy, onSaveQueue, onQueueJob, onAddJob, setup }: {
   jobs: JobFolderSummary[];
   /** How matches are ordered (Agy page, Behavior). */
   ranking?: RankingWeights;
@@ -57,8 +58,6 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
   onOpenSearch?: () => void;
   /** Sends a match for drafts; returns how many jobs are ahead of it. */
   onQueueFound: (id: string) => Promise<number>;
-  /** Sends a job of the person's own for drafts. */
-  onDraftJob: (jobId: string) => Promise<void>;
   /** Archives applications with no reply, now and from then on (#650): null once that is on, missing in the Recruiter Edition. */
   onArchiveQuiet?: (() => void) | null;
   onOrderChange?: (ids: string[]) => void;
@@ -83,7 +82,7 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
   const [view, setView] = useUiState<"list" | "board">("sensei-jobs-view", "list", { saved: oneOf(["list", "board"] as const) });
   const [views, setViews] = useState<JobView[]>(storedJobViews);
   const [addOpen, setAddOpen] = useUiState("sensei-jobs-add-open", false, { saved: flag() });
-  // The open row and where it was opened: it stays there, whatever is decided on it, until the person goes on.
+  // The open match and where it was opened: it stays there, whatever is decided on it, until the person goes on.
   const [held, setHeld] = useUiState<HeldRow | null>("jobs:held", null);
   const [goto, setGoto] = useUiState<GroupId | null>("jobs:goto", null);
   const [, setWhole] = useUiState<Record<string, boolean>>(`list:${LIST_KEY}`, {});
@@ -146,7 +145,7 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
     if (!place) return;
     landing.current = id;
     // A row further down a shortened group is brought into sight with its group.
-    const first = GROUP_FIRST[place.group];
+    const first = firstRows(place.group, groups.find((group) => group.id === place.group)?.entries ?? [], now);
     if (!typed && !filtered && first !== undefined && place.at >= first) setWhole((current) => ({ ...current, [place.group]: true }));
     setHeld(place);
   }
@@ -162,7 +161,7 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
   });
   // A decision takes its button away; the focus stays in the row, on its first text.
   const openEntry = openId ? shownEntries.find((entry) => entry.id === openId) : undefined;
-  const openWaits = Boolean(openEntry && stillWaits(openEntry, lines, now) && !waiting.has(openEntry.id));
+  const openWaits = Boolean(openEntry && stillWaits(openEntry, now) && !waiting.has(openEntry.id));
   useEffect(() => {
     if (openId && document.activeElement === document.body) rowElement(openId)?.querySelector<HTMLElement>(".row-lead")?.focus({ preventScroll: true });
   }, [openId, openWaits]);
@@ -184,8 +183,6 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
     const undo = await onUpdateTracker(job.id, { archivedAt: archive ? day : null }, { quiet: true });
     onToast(`${jobCompany(job)}: ${archive ? "archived" : "back in Jobs"}`, undo && (() => void undo()));
   }
-  /** A job saved for later is the person's choice, so it stops being new. */
-  async function keepForLater(job: JobFolderSummary) { await onUpdateTracker(job.id, { status: "saved" }, { quiet: true }); onToast(`${jobCompany(job)}: saved for later`); }
   const act = async (run: () => Promise<void>) => { setBusy(true); setProblem(""); try { await run(); } catch (caught) { setProblem(foundError(caught)); } finally { setBusy(false); } };
   const readFound = async () => setFound((await window.sensei.jobSearch.get()).state);
   const draftMatches = (ids: string[]) => act(async () => { const message = await draftFound(ids, onQueueFound); await readFound(); onToast(message); exitSelect(); });
@@ -261,22 +258,14 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
   });
 
   // ---- Rows ----
-  function detailOf(entry: Entry): React.ReactNode {
-    const next = nextWaiting(groups, entry.id, lines, now);
-    const after: AfterRow = { next: next && { name: entryCompany(next), open: () => openRow(next.id) }, onOpenJob: () => onOpenJob(entry.id) };
-    if (entry.kind === "match") return <MatchDetail item={entry.item} busy={busy} after={after} onDraft={() => void draftMatches([entry.id])} onLater={() => void saveMatches([entry.id])} onNotForMe={() => void dismissMatches([entry.id])} />;
-    const { job } = entry;
-    const unsent = notSentYet(job, now);
-    if (readyToSend(job) || job.hasApplicationMaterials) return <JobDetail job={job} need={needOf(job, lines, now)} state={stateWords(job, lines, rounds, now)} after={after}
-      onLines={(open) => setLines((current) => current[job.id] === open ? current : { ...current, [job.id]: open })}
-      onApplied={() => void update(job.id, { status: "applied", appliedAt: localDay() })} onNotSent={unsent && (() => void onUpdateTracker(job.id, unsent, { quiet: true }))} />;
-    return <NewJobDetail job={job} busy={busy} decided={!stillWaits(entry, lines, now) || waiting.has(job.id)} state={waiting.has(job.id) ? "Waiting to be written" : stateWords(job, lines, rounds, now)} after={after}
-      onDraft={() => void act(() => onDraftJob(job.id))} onLater={() => void keepForLater(job)} onNotForMe={() => void archiveJob(job, true)} />;
+  function detailOf(entry: Extract<Entry, { kind: "match" }>): React.ReactNode {
+    const next = nextMatch(groups, entry.id);
+    return <MatchDetail item={entry.item} busy={busy} next={next && { name: entryCompany(next), open: () => openRow(next.id) }} onDraft={() => void draftMatches([entry.id])} onLater={() => void saveMatches([entry.id])} onNotForMe={() => void dismissMatches([entry.id])} />;
   }
   /** `group` with what its heading says; without it, a search result, which says where the job stands by itself. */
   function rowOf(entry: Entry, group?: { id: GroupId; head: GroupHead }): ListRow {
     const mark = selecting && <span className="row-pick" role="img" aria-label={selected.has(entry.id) ? "Selected" : "Not selected"}>{selected.has(entry.id) ? "✓" : ""}</span>;
-    if (entry.kind === "match") return { id: entry.id, title: <>{mark}{entry.item.title ?? "Untitled role"}</>, place: entry.item.company ?? "Company not named", facts: [entry.item.location, payWords(entry.item.pay)], state: group ? matchAsk(entry.item) : "New", detail: openId === entry.id ? detailOf(entry) : null,
+    if (entry.kind === "match") return { id: entry.id, title: <>{mark}{entry.item.title ?? "Untitled role"}</>, place: entry.item.company ?? "Company not named", facts: [entry.item.location, payWords(entry.item.pay)], state: group ? newFact(entry.item.foundAt, matchAsk(entry.item), now) : "New", stage: group ? undefined : "new", detail: openId === entry.id ? detailOf(entry) : null,
       actions: entry.item.status === "new" ? <MenuButton className="jobs-menu" listClassName="is-right" label={`More for ${entry.item.company ?? "this job"}`} buttonProps={{ className: "job-more", "aria-label": `More actions for ${entry.item.company ?? "a company not named"}, ${entry.item.title ?? "role"}`, disabled: busy }} choices={[
         { id: "write", label: "Write resume and letter", run: () => void draftMatches([entry.id]) },
         { id: "later", label: "Save for later", run: () => void saveMatches([entry.id]) },
@@ -284,24 +273,23 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
         { id: "posting", label: "Open the posting", run: () => void window.sensei.jobSearch.openPosting(entry.id) },
       ]}>⋯</MenuButton> : undefined };
     const { job } = entry;
-    const need = needOf(job, lines, now);
-    const opensHere = openId === job.id || need !== null && need !== "posting" || !need && stillWaits(entry, lines, now);
     const step = rounds[job.id];
-    const unsent = openId !== job.id && notSentYet(job, now);
+    const unsent = notSentYet(job, now);
     const queued = waiting.has(job.id) && effectiveStatus(job) === "saved";
     const fact = queued ? { text: "Waiting to be written", quiet: true } : group ? rowFact(group.id, job, group.head, lines, rounds, now) : { text: stateWords(job, lines, rounds, now) };
     return {
       id: job.id, title: <>{mark}{job.title ?? "Role not recorded"}{favorites.has(job.id) && <span className="job-star" role="img" aria-label="Favorite"> ★</span>}</>,
       place: jobCompany(job), facts: [placeWords(job), payWords(job.role?.pay)], state: fact.text, quiet: fact.quiet,
-      ...(opensHere ? { detail: openId === job.id ? detailOf(entry) : null } : { onOpen: () => step && !isArchived(job) ? onOpenJobView(job.id, "interview", step.round ? step.id : undefined) : onOpenJob(job.id) }),
+      onOpen: () => step && !isArchived(job) ? onOpenJobView(job.id, "interview", step.round ? step.id : undefined) : onOpenJob(job.id),
+      stage: group ? undefined : groupOf(job, now), alert: !queued && needOf(job, lines, now) === "check",
       actions: <>{unsent && <button className="btn-quiet btn-small" onClick={() => void onUpdateTracker(job.id, unsent, { quiet: true })}>Not sent yet</button>}<JobMenuButton job={job} handlers={handlersFor(job)} /></>,
     };
   }
   const searchLink = onOpenSearch && <button className="btn-link" onClick={onOpenSearch}>{searching ? "Searching…" : "Job search"}</button>;
   const listed = onBoard ? [] : typed ? [{ id: "results", title: "Results", rows: results.slice(0, RESULTS_FIRST).map((entry) => rowOf(entry)) }]
-    : groups.map((group) => { const head = groupHead(group.id, group.entries, lines, now); return { id: group.id, title: GROUP_TITLES[group.id], ...head, tone: group.id === "need" ? "needs" as const : group.id === "new" ? "look" as const : group.id === "interviews" ? "soon" as const : undefined,
+    : groups.map((group) => { const head = groupHead(group.id, group.entries, lines, now); return { id: group.id, title: GROUP_TITLES[group.id], ...head, stage: group.id,
       // A filter names the jobs the person wants to see, so none of them is folded away.
-      first: filtered ? undefined : GROUP_FIRST[group.id], rows: group.entries.map((entry) => rowOf(entry, { id: group.id, head })),
+      first: filtered ? undefined : firstRows(group.id, group.entries, now), rows: group.entries.map((entry) => rowOf(entry, { id: group.id, head })),
       link: group.id === "new" && !filtered ? searchLink : undefined,
       none: leftOutWords(unfiltered?.get(group.id) ?? 0) ?? (group.id === "new" && !filtered && onOpenSearch ? "Nothing new to decide on." : undefined) }; });
 
@@ -328,16 +316,15 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
   // While a row is open the sentence is about it, and about the next one once it is decided.
   const sentenceOf = (entry: Entry | null | undefined) => entry ? entrySentence(entry, lines, now) : null;
   const sentence = nothingYet ? "Add your first job"
-    : openEntry ? sentenceOf(stillWaits(openEntry, lines, now) ? openEntry : nextWaiting(groups, openEntry.id, lines, now))
+    : openEntry ? sentenceOf(stillWaits(openEntry, now) ? openEntry : nextMatch(groups, openEntry.id))
     : step?.sentence ?? null;
   const action = nothingYet ? FEATURES.candidates && addOpen ? undefined : { label: "Add a job", onClick: addFirst }
     : openEntry || !step ? undefined
-    : { label: onBoard && step.act === "show" && jobs.some((job) => job.id === step.id) ? "Open the job" : step.label, onClick: () => runStep(step) };
+    : { label: step.label, onClick: () => runStep(step) };
   function runStep(next: NonNullable<typeof step>) {
     const job = jobs.find((candidate) => candidate.id === next.id);
     const round = rounds[next.id];
     if (job && next.act === "open") { if (round) onOpenJobView(job.id, "interview", round.round ? round.id : undefined); else onOpenJob(job.id); return; }
-    if (onBoard && job) { onOpenJob(job.id); return; }
     // A match is on the list only, so the list opens for it.
     if (onBoard) setView("list");
     setQuery("");

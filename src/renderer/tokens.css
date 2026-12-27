@@ -16,6 +16,10 @@
   --brass: #e3c07c;
   --leaf: #8fd3a8;
   --risk: #f2a291;
+  /* Who a thing comes from (U233), the same on every page: --posting is the employer's, --agy is what Agy wrote, and the
+     person's own is --accent. Always with an icon or a word. Checked for contrast in tests/source-colors.test.ts. */
+  --posting: #93bdf2;
+  --agy: #c9b0f4;
 
   --sunken: color-mix(in srgb, var(--canvas) 72%, #000);
   --line: color-mix(in srgb, var(--ink) 12%, transparent);
@@ -28,6 +32,9 @@
   --brass-tint: color-mix(in srgb, var(--brass) 15%, transparent);
   /* The chosen row, request or line. */
   --pick: color-mix(in srgb, var(--accent) 9%, var(--raised));
+  --posting-tint: color-mix(in srgb, var(--posting) 13%, transparent);
+  --agy-tint: color-mix(in srgb, var(--agy) 13%, transparent);
+  --own-tint: color-mix(in srgb, var(--accent) 13%, transparent);
   --leaf-tint: color-mix(in srgb, var(--leaf) 14%, transparent);
   --risk-tint: color-mix(in srgb, var(--risk) 14%, transparent);
   --scrim: rgba(4, 10, 7, .62);
@@ -123,6 +130,8 @@
   --brass: #835a0c;
   --leaf: #28704a;
   --risk: #a63d2c;
+  --posting: #22579b;
+  --agy: #6a3fa3;
   --accent: #1d5c3f;
   --on-accent: #ffffff;
   --line-control: color-mix(in srgb, var(--ink) 52%, transparent);

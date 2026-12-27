@@ -11,15 +11,19 @@ import type { JobFolderSummary, TrackerStatus } from "../shared/schemas";
 import { STATUS_GROUPS, TRACKER_LABELS, appliedToday, effectiveAppliedAt, effectiveStatus, isArchived, readyToSend, reachedInterview, staleApplications, statusGroupOf, type StatusGroup } from "../shared/tracker";
 import { jobCompany, plural } from "./app-shared";
 
-export type GroupId = "need" | "new" | "interviews" | "applied" | "saved" | "archived";
+/** In the order they stand on the page (U233): what is dated, what is new, what was sent, then drafts still to send. */
+export type GroupId = "interviews" | "new" | "applied" | "ready" | "saved" | "archived";
 export const GROUP_TITLES: Record<GroupId, string> = {
-  need: "Needs you", new: "New", interviews: FEATURES.interviews ? "Interviews and offers" : "Interviewing and offers",
+  ready: "Ready to send", new: "New", interviews: FEATURES.interviews ? "Interviews and offers" : "Interviewing and offers",
   applied: "Applied", saved: "Saved", archived: "Archived",
 };
-/** How many rows a group shows until the person asks for the rest. */
-export const GROUP_FIRST: Partial<Record<GroupId, number>> = { need: 6, new: 8, applied: 8, saved: 0, archived: 0 };
-/** An added job nobody decided about is new for this long; after that it stands under Saved. */
+/** An added job nobody decided about is new for this long; after that it stands under Saved. A draft is recent as long. */
 export const NEW_DAYS = 14;
+/** How many rows a group shows until the person asks for the rest: enough that Interviews, New and Applied are all in sight. */
+const FIRST: Partial<Record<GroupId, number>> = { interviews: 4, new: 5, applied: 5, saved: 0, archived: 0 };
+const FIRST_READY = 3;
+/** Drafts nobody sent for weeks are counted in the heading and never take room by themselves. */
+export const firstRows = (group: GroupId, entries: Entry[], now = new Date()): number | undefined => group === "ready" ? Math.min(FIRST_READY, entries.filter((entry) => entry.kind === "job" && recent(entry.job, now)).length) : FIRST[group];
 export const RESULTS_FIRST = 60;
 
 /** What waits on a job: "check" lines, "pdfs" to make, "send" once they are made, or a "posting" to add. */
@@ -30,6 +34,8 @@ const NEED_ORDER: NeedKind[] = ["check", "send", "pdfs", "posting"];
 export type OpenLines = Record<string, number>;
 
 const beforeApplying = (job: JobFolderSummary) => effectiveStatus(job) === "saved" && !isArchived(job);
+/** Added, or its files written, within the last two weeks. */
+const recent = (job: JobFolderSummary, now: Date) => now.getTime() - Math.max(Date.parse(job.createdAt), Date.parse(job.modifiedAt) || 0) < NEW_DAYS * 86_400_000;
 const fresh = (job: JobFolderSummary, now: Date) => job.tracker === null && now.getTime() - Date.parse(job.createdAt) < NEW_DAYS * 86_400_000;
 
 /** What a job needs from the person, or null. Drafts first; a posting nobody could read only while the job is new. */
@@ -39,9 +45,9 @@ export function needOf(job: JobFolderSummary, lines: OpenLines, now = new Date()
   return job.health?.posting === "missing" && fresh(job, now) ? "posting" : null;
 }
 
-export function groupOf(job: JobFolderSummary, lines: OpenLines, now = new Date()): GroupId {
+export function groupOf(job: JobFolderSummary, now = new Date()): GroupId {
   if (isArchived(job)) return "archived";
-  if (needOf(job, lines, now)) return "need";
+  if (readyToSend(job)) return "ready";
   const status = effectiveStatus(job);
   if (status === "interviewing" || status === "offer") return "interviews";
   if (status === "applied") return "applied";
@@ -102,7 +108,7 @@ export function stateWords(job: JobFolderSummary, lines: OpenLines, rounds: Reco
   if (need) return need === "check" ? `Check ${plural(lines[job.id]!, "line")}` : need === "pdfs" ? "Make the PDFs" : need === "send" ? "Not sent yet" : "Add the posting";
   const status = effectiveStatus(job);
   if (status === "offer") return "Offer";
-  if (groupOf(job, lines, now) === "interviews") {
+  if (groupOf(job, now) === "interviews") {
     const step = rounds[job.id];
     return step ? `${step.label}: ${lowerFirst(stepWhen(step, today))}` : TRACKER_LABELS[status];
   }
@@ -124,24 +130,27 @@ const dateWords = (day: string, today: string) => dayWords(day, today).replace(/
  */
 export function rowFact(group: GroupId, job: JobFolderSummary, head: GroupHead, lines: OpenLines, rounds: Record<string, NextRound> = {}, now = new Date()): { text: string; quiet?: boolean } {
   const words = stateWords(job, lines, rounds, now), today = localDay(now);
-  // A row held where it was opened, after its decision, says what it is now.
-  if (groupOf(job, lines, now) !== group) return { text: words, quiet: true };
-  if (group === "need") return head.note && needOf(job, lines, now) === "pdfs" ? { text: dateWords(localDay(new Date(job.createdAt)), today), quiet: true } : { text: words };
-  if (group === "new") return { text: postingAsk(job) ?? "" };
+  if (group === "ready") return head.note && needOf(job, lines, now) === "pdfs" ? { text: dateWords(localDay(new Date(job.createdAt)), today), quiet: true } : { text: words };
+  if (group === "new") return { text: newFact(job.createdAt, needOf(job, lines, now) ? words : postingAsk(job), now) };
   if (group === "saved") return { text: dateWords(localDay(new Date(job.createdAt)), today) };
   if (group === "applied") return { text: words === "Applied" ? "" : sentenceStart(words.replace(/^Applied /, "")) };
   return { text: words };
+}
+/** A new row says when it came, then what it asks for: the newest is what people look for. */
+export function newFact(since: string, words: string | null, now = new Date()): string {
+  const day = localDay(new Date(since)), today = localDay(now);
+  return [day === today ? "Today" : dateWords(day, today), words].filter(Boolean).join(" · ");
 }
 const sentenceStart = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export type GroupHead = { note?: string; label?: string };
 /** What a heading says for all its rows: the step most of them share, and what the last column holds. */
 export function groupHead(group: GroupId, entries: Entry[], lines: OpenLines, now = new Date()): GroupHead {
-  if (group === "need") {
+  if (group === "ready") {
     const pdfs = entries.filter((entry) => entry.kind === "job" && needOf(entry.job, lines, now) === "pdfs").length;
-    return pdfs < 2 ? {} : { note: pdfs === entries.length ? "Written. Make the PDFs." : "Written. Make the PDFs, unless the row says something else.", label: "Added" };
+    return pdfs < 2 ? {} : { note: pdfs === entries.length ? "Make the PDFs." : "Make the PDFs, unless the row says something else.", label: "Added" };
   }
-  return { label: { new: "What it asks for", interviews: "Where it stands", applied: "Applied", saved: "Added", archived: "How it ended" }[group] };
+  return { label: { new: "Added, and what it asks for", interviews: "Where it stands", applied: "Applied", saved: "Added", archived: "How it ended" }[group] };
 }
 
 // ---- The groups ----
@@ -159,7 +168,7 @@ function chosenOrder(sort: JobsSort): (a: JobFolderSummary, b: JobFolderSummary)
   return () => 0;
 }
 
-/** The row a person has open stays where it was opened, whatever they decide on it, until they go on. */
+/** A match a person has open stays where it was opened, whatever they decide on it, until they go on. A job opens its page. */
 export type HeldRow = { id: string; group: GroupId; at: number };
 
 /** Every job and new match in its group and order. Matches come ranked; the person's own new jobs stand before them. */
@@ -168,30 +177,30 @@ export function listGroups({ jobs, matches = [], lines, rounds = {}, sort = "add
   /** Jobs in the queue for Agy: the queue above the list names them, so no group does. */
   waiting?: Set<string>; now?: Date;
 }): ListedGroup[] {
-  const groups: Record<GroupId, Entry[]> = { need: [], new: [], interviews: [], applied: [], saved: [], archived: [] };
+  const groups: Record<GroupId, Entry[]> = { interviews: [], new: [], applied: [], ready: [], saved: [], archived: [] };
   const chosen = chosenOrder(sort);
   const day = (job: JobFolderSummary) => { const step = rounds[job.id]; return step && step.state !== "done" ? roundDay(step.date) ?? "9999" : "9999"; };
   const kind = new Map(jobs.map((job) => [job.id, needOf(job, lines, now)]));
   const applied = new Map(jobs.map((job) => [job.id, effectiveAppliedAt(job) ?? ""]));
   const today = new Set(jobs.filter((job) => appliedToday(job, now)).map((job) => job.id));
   const order: Partial<Record<GroupId, (a: JobFolderSummary, b: JobFolderSummary) => number>> = {
-    need: (a, b) => NEED_ORDER.indexOf(kind.get(a.id)!) - NEED_ORDER.indexOf(kind.get(b.id)!),
+    ready: (a, b) => Number(recent(b, now)) - Number(recent(a, now)) || NEED_ORDER.indexOf(kind.get(a.id)!) - NEED_ORDER.indexOf(kind.get(b.id)!),
     interviews: (a, b) => Number(effectiveStatus(b) === "offer") - Number(effectiveStatus(a) === "offer") || day(a).localeCompare(day(b)),
     // Marked applied today stands first for the rest of the day: "Not sent yet" is on its row (lead-changes 17a).
     applied: (a, b) => Number(today.has(b.id)) - Number(today.has(a.id)) || (sort === "added" ? applied.get(b.id)!.localeCompare(applied.get(a.id)!) : 0),
   };
-  for (const job of jobs) if (!waiting.has(job.id) || !beforeApplying(job)) groups[groupOf(job, lines, now)].push({ kind: "job", id: job.id, job });
+  for (const job of jobs) if (!waiting.has(job.id) || !beforeApplying(job)) groups[groupOf(job, now)].push({ kind: "job", id: job.id, job });
   for (const id of Object.keys(groups) as GroupId[]) groups[id].sort((a, b) => a.kind === "job" && b.kind === "job" ? order[id]?.(a.job, b.job) || chosen(a.job, b.job) || newest(a.job, b.job) : 0);
   groups.new.push(...matches.filter((item) => item.status === "new").map((item): Entry => ({ kind: "match", id: item.id, item })));
-  if (held) keepPlace(groups, held, jobs, matches);
+  if (held) keepPlace(groups, held, matches);
   return (Object.keys(groups) as GroupId[]).map((id) => ({ id, entries: groups[id] }));
 }
 
-function keepPlace(groups: Record<GroupId, Entry[]>, held: HeldRow, jobs: JobFolderSummary[], matches: InboxItem[]): void {
-  const job = jobs.find((candidate) => candidate.id === held.id), item = matches.find((candidate) => candidate.id === held.id);
-  if (!job && !item) return;
+function keepPlace(groups: Record<GroupId, Entry[]>, held: HeldRow, matches: InboxItem[]): void {
+  const item = matches.find((candidate) => candidate.id === held.id);
+  if (!item) return;
   for (const id of Object.keys(groups) as GroupId[]) groups[id] = groups[id].filter((entry) => entry.id !== held.id);
-  groups[held.group].splice(held.at, 0, job ? { kind: "job", id: job.id, job } : { kind: "match", id: item!.id, item: item! });
+  groups[held.group].splice(held.at, 0, { kind: "match", id: item.id, item });
 }
 
 /** Where a row stands now, to hold it there while it is open. */
@@ -201,14 +210,13 @@ export function placeOfRow(groups: ListedGroup[], id: string): HeldRow | null {
 }
 
 /** Whether a row still asks for a decision, now that things may have changed under it. */
-export const stillWaits = (entry: Entry, lines: OpenLines, now = new Date()) => entry.kind === "match" ? entry.item.status === "new" : ["need", "new"].includes(groupOf(entry.job, lines, now));
+export const stillWaits = (entry: Entry, now = new Date()) => entry.kind === "match" ? entry.item.status === "new" : ["ready", "new"].includes(groupOf(entry.job, now));
 
-/** The row to open after this one: further down its group, then from the group's top, then the other group. */
-export function nextWaiting(groups: ListedGroup[], id: string, lines: OpenLines, now = new Date()): Entry | null {
-  const own = groups.find((group) => group.entries.some((entry) => entry.id === id));
-  const at = own?.entries.findIndex((entry) => entry.id === id) ?? -1;
-  const others = (["need", "new"] as const).filter((group) => group !== own?.id).flatMap((group) => groups.find((candidate) => candidate.id === group)?.entries ?? []);
-  return [...(own?.entries.slice(at + 1) ?? []), ...(own?.entries.slice(0, at) ?? []), ...others].find((entry) => entry.id !== id && stillWaits(entry, lines, now)) ?? null;
+/** The match to open after this one: the next in the list, then from its top. */
+export function nextMatch(groups: ListedGroup[], id: string): Entry | null {
+  const matches = groups.flatMap((group) => group.entries).filter((entry) => entry.kind === "match");
+  const at = matches.findIndex((entry) => entry.id === id);
+  return [...matches.slice(at + 1), ...matches.slice(0, Math.max(at, 0))].find((entry) => entry.id !== id && stillWaits(entry)) ?? null;
 }
 
 // ---- The sentence at the top ----
@@ -243,14 +251,17 @@ export function headStep(groups: ListedGroup[], lines: OpenLines, rounds: Record
     const time = /\bat (.+?)(?:,|$)/.exec(stepWhen(soon.step, today))?.[1];
     return open(soon.entry, `Practice for ${entryCompany(soon.entry)}: interview ${soon.day === today ? "today" : "tomorrow"}${time ? ` at ${time}` : ""}.`);
   }
-  const need = entries("need").find((entry) => stillWaits(entry, lines, now));
-  if (need) return needOf((need as Extract<Entry, { kind: "job" }>).job, lines, now) === "posting" ? open(need, entrySentence(need, lines, now)) : { id: need.id, sentence: entrySentence(need, lines, now), act: "show", label: "Show it" };
+  // Only a recent draft: one left alone for weeks is not what comes next.
+  const ready = entries("ready").find((entry) => entry.kind === "job" && recent(entry.job, now));
+  if (ready) return open(ready, entrySentence(ready, lines, now));
   const past = interviews.find(({ action, step }) => action === "debrief" && !step.over);
   if (past) return open(past.entry, `Write down how the ${entryCompany(past.entry)} interview went.`);
   const prepare = interviews.find(({ action }) => action === "prepare");
   if (prepare) return open(prepare.entry, theirWords(`Prepare for your interview with ${entryCompany(prepare.entry)}.`));
-  const fresh = entries("new").find((entry) => stillWaits(entry, lines, now));
-  return fresh ? { id: fresh.id, sentence: entrySentence(fresh, lines, now), act: "show", label: "Show it" } : null;
+  const first = entries("new").find((entry) => stillWaits(entry, now));
+  if (!first) return null;
+  // A match has no page of its own yet, so it unfolds in the list.
+  return first.kind === "job" ? open(first, entrySentence(first, lines, now)) : { id: first.id, sentence: entrySentence(first, lines, now), act: "show", label: "Show it" };
 }
 
 // ---- Finding ----
@@ -274,7 +285,7 @@ export function searchEntries(entries: Entry[], query: string): Entry[] {
 
 /** The group another page asks for by a status name (Numbers, the search, a saved view). */
 export function groupForStatus(status: string): GroupId | null {
-  return ({ ready: "need", drafted: "need", interviewing: "interviews", offer: "interviews", applied: "applied", saved: "saved", archived: "archived" } as Record<string, GroupId>)[status] ?? null;
+  return ({ ready: "ready", drafted: "ready", interviewing: "interviews", offer: "interviews", applied: "applied", saved: "saved", archived: "archived" } as Record<string, GroupId>)[status] ?? null;
 }
 
 // ---- Board (#586) ----

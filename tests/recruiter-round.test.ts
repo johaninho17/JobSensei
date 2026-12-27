@@ -131,6 +131,5 @@ describe("Jobs says whose application it is (#756)", () => {
       expect(said.map(theirWords)).toEqual(["Finish their application to Northstar.", "Send their application to Northstar.", "Check 2 lines before they apply to Northstar.", "Prepare for their interview with Northstar.", "In their resume", "In their letter, 1 of 2 to check"]);
     } finally { setWritesForOthers(false); }
     expect(readFileSync("src/renderer/jobs-list.ts", "utf8")).not.toMatch(/[^(]`(?:Check|Finish|Send|Prepare)[^`]*\byour?\b/);
-    expect(readFileSync("src/renderer/JobRowDetail.tsx", "utf8")).toContain("theirWords(first.document");
   });
 });
