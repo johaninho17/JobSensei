@@ -108,7 +108,7 @@ describe("The list (U229)", () => {
   it("a row shows the fit before applying as the board does, and no pay at any stage (#791, #802)", () => {
     const pay = { createdAt: new Date().toISOString(), role: { pay: "$120,000 - $140,000 a year" } as JobFolderSummary["role"] };
     const row = (own: JobFolderSummary) => { const html = page([own], "list"); expect(html).toContain(`data-row="${own.id}"`); return html.slice(html.indexOf(`data-row="${own.id}"`)); };
-    expect(row(job("new", null, { rating: 4.2, ...pay }))).toMatch(/fit-badge[^>]*>4\.2/);
+    expect(row(job("new", null, { rating: 4.2, ...pay }))).not.toContain("fit-badge"); // U229: no scores in the list
     expect(row(job("sent", "applied", { rating: 4.2, ...pay }, { appliedAt: "2026-12-20" }))).not.toContain("fit-badge");
     for (const own of [job("new", null, pay), job("sent", "applied", pay, { appliedAt: "2026-12-20" })]) expect(row(own)).not.toMatch(/120|140/);
   });

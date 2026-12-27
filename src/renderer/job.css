@@ -40,6 +40,9 @@
   .job-step .next > :not(p) { flex: none; }
   .job-step .next button { padding-inline: var(--space-3); }
   .job-step .next .btn-link { padding-inline: 0; }
+  /* With the PDFs in the box there is no room beside them: the sentence stands above, or it was squeezed under them (#791). */
+  .job-step .next:has(.pdf-chip) { flex-wrap: wrap; }
+  .job-step .next:has(.pdf-chip) > p { flex: 1 0 100%; }
   .job-step .next:has(.pdf-chip) small { display: none; }
   .job-step .pdf-chip svg { display: none; }
   .job-step .next .pdf-chip-file { padding-inline: var(--space-2); }

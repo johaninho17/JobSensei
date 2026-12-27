@@ -10,7 +10,7 @@ import { jobsToCsv } from "../shared/jobs-csv";
 import { localDay } from "../shared/dates";
 import { TRACKER_STATUSES, type InterviewOverview, type JobFolderSummary, type JobQueue, type JobTrackerUpdate, type TrackerStatus } from "../shared/schemas";
 import { STALE_DAYS, TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, isArchived, notSentYet, readyToSend, staleApplications, statusGroupOf } from "../shared/tracker";
-import { FitBadge, jobCompany, plural, saveFavoriteJobIds, storedFavoriteJobIds, type JobWorkspaceTab, type QueueJob } from "./app-shared";
+import { jobCompany, plural, saveFavoriteJobIds, storedFavoriteJobIds, type JobWorkspaceTab, type QueueJob } from "./app-shared";
 import { askConfirm } from "./confirm";
 import { draftFound, foundError, saveFound } from "./found-actions";
 import { GroupedList, type ListRow } from "./GroupedList";
@@ -21,7 +21,7 @@ import { JobQueueBox } from "./JobQueueBox";
 import { MatchDetail } from "./JobRowDetail";
 import { JobsBoard } from "./JobsBoard";
 import { DataHealthPanel } from "./JobsNotices";
-import { GROUP_TITLES, RESULTS_FIRST, SORTS, cardFact, entryCompany, groupForStatus, firstRows, groupHead, groupOf, headStep, inOnly, listGroups, matchAsk, needOf, newFact, nextMatch, placeOfRow, placeWords, rowFact, searchEntries, stateWords, statusOfGroup, stillWaits, type Entry, type GroupHead, type GroupId, type HeldRow, type JobsSort, type NextRound, type Only } from "./jobs-list";
+import { GROUP_TITLES, RESULTS_FIRST, SORTS, entryCompany, groupForStatus, firstRows, groupHead, groupOf, headStep, inOnly, listGroups, matchAsk, needOf, newFact, nextMatch, placeOfRow, placeWords, rowFact, searchEntries, stateWords, statusOfGroup, stillWaits, type Entry, type GroupHead, type GroupId, type HeldRow, type JobsSort, type NextRound, type Only } from "./jobs-list";
 import { MenuButton, type MenuChoice } from "./Menu";
 import { bulkMovedLine } from "./move-toasts";
 import { NextStep } from "./NextStep";
@@ -285,13 +285,10 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
     const step = rounds[job.id];
     const unsent = notSentYet(job, now);
     const queued = waiting.has(job.id) && effectiveStatus(job) === "saved";
-    // Before applying only, as on the board.
-    const fit = isArchived(job) ? null : cardFact(job, now);
     const fact: ReturnType<typeof rowFact> = queued ? { text: "Waiting to be written", quiet: true } : group ? rowFact(group.id, job, group.head, lines, rounds, now) : { text: stateWords(job, lines, rounds, now) };
     return {
       id: job.id, title: <>{mark}{job.title ?? "Role not recorded"}{favorites.has(job.id) && <span className="job-star" role="img" aria-label="Favorite"> ★</span>}</>,
       place: jobCompany(job), facts: [placeWords(job)], state: fact.text, quiet: fact.quiet, said: fact.said,
-      badge: fit && "rating" in fit && <FitBadge rating={fit.rating} gate={fit.gate} />,
       onOpen: () => { writeSession("jobs:opened", job.id); return step && !isArchived(job) ? onOpenJobView(job.id, "interview", step.round ? step.id : undefined) : onOpenJob(job.id); },
       stage: group ? undefined : groupOf(job, now), alert: !queued && needOf(job, lines, now) === "check",
       actions: <>{unsent && <button className="btn-quiet btn-small" onClick={() => void onUpdateTracker(job.id, unsent, { quiet: true })}>{NOT_SENT}</button>}<JobMenuButton job={job} handlers={handlersFor(job)} /></>,
