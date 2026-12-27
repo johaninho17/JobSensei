@@ -34,6 +34,7 @@ if (edition !== "solo") {
     win: { ...base.win, icon: `build-config/icons/${edition}.ico` },
     extraMetadata: { jobsenseiEdition: edition },
     files: [...base.files, ...off(FEATURE_MODULES).map((name) => `!dist-electron/electron/${name}.js`)],
+    dmg: { ...base.dmg, background: `build-config/disk-image/${edition}.png` },
     extraResources: base.extraResources.map((resource) => {
       if (resource.from === ".agents") return { ...resource, filter: [...resource.filter, ...off(FEATURE_AGENT_ENTRIES).flatMap((entry) => [`!${entry}`, `!${entry}/**/*`])] };
       if (resource.from === "AGENTS.md") return { ...resource, from: "dist-electron/AGENTS.md" };
