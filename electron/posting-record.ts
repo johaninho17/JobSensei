@@ -14,7 +14,7 @@ import { POSTING_BOARDS, POSTING_EXPECTED_FIELDS, type PostingBlock, type Postin
 import { mistypedAmount, salaryInThousands, sharedThousands } from "../src/shared/pay";
 
 /** Bump when any parsing rule changes: saved records with an older version are rebuilt. */
-export const POSTING_PARSER_VERSION = 24;
+export const POSTING_PARSER_VERSION = 25;
 export const POSTING_RECORD_FILE = ".sensei/posting.json";
 
 type SectionKind = PostingSectionKind;
@@ -355,7 +355,9 @@ function sentenceAt(line: string, start: number, length: number): string {
   return line.slice(from, stop < 0 ? line.length : start + length + stop);
 }
 const currencyOf = (value: string) => value.includes("$") ? "USD" : value.includes("£") ? "GBP" : value.includes("€") ? "EUR" : null;
-function periodOf(text: string, min: number | null): PostingPay["period"] {
+function periodOf(sentence: string, min: number | null): PostingPay["period"] {
+  // "(10-month contract)", "after 6 months": how long something lasts, never what the pay is counted by.
+  const text = sentence.replace(/\b(?:\d+|six|nine|ten|eleven|twelve)[- ](?:month|year|hour)s?\b/gi, " ");
   if (/\b(?:hour|hr|hourly)\b/i.test(text)) return "hour";
   if (/\b(?:month|mo)\b/i.test(text)) return "month";
   if (/\b(?:year|yr|annum|annual(?:ly)?)\b/i.test(text)) return "year";

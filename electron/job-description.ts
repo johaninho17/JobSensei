@@ -92,11 +92,17 @@ function openingBlock(lines: string[]): { title: string | null; company: string 
   const [name, ...rest] = second.split(/\s+[·•|—–-]\s+/);
   const beside = rest.map(placeLine).find(Boolean) ?? null;
   if (isRole(first) && beside && companyLine(name)) return { title: first, company: name!, location: beside };
+  // "Fernhollow Public Schools, Boise, ID": only a name that says what kind of place it is, so a second town never is one.
+  const joined = /^(.+?),\s*([^,]+,\s*[^,]+)$/.exec(second);
+  if (isRole(first) && joined && ORGANISATION.test(joined[1]!) && companyLine(joined[1]) && placeLine(joined[2])) return { title: first, company: joined[1]!, location: placeLine(joined[2]) };
   const below = placeLine(third);
   if (isRole(first) && below && companyLine(second)) return { title: first, company: second, location: below };
   if (below && companyLine(first) && isRole(second) && !LIST_LINE.test(second) && !/[.!?]$/.test(second)) return { title: second, company: first, location: below };
   return { title: null, company: null, location: isRole(first.split(/\s+[-–—]\s+/)[0]!) ? placeLine(second) ?? placeLine(name) ?? beside ?? below : null };
 }
+
+/** Words that make a name an employer's. */
+const ORGANISATION = /\b(?:schools?|university|college|academy|hospital|clinic|medical|health(?:care)?|cent(?:er|re)|bank|church|museum|library|county|agency|group|foundation|institute|services|solutions|systems|foods|hotels?|restaurant|LLP|LLC|Inc|Ltd|Corp)\b/i;
 
 /** An ending only a firm's name has. */
 const LEGAL_ENDING = /[\s,](?:LLP|LLC|PLLC|Inc|Ltd|Corp|GmbH|PLC)\.?$/i;
@@ -200,7 +206,7 @@ export function parseJobDescriptionMetadata(markdown: string, options: { heading
   const pasted = options.headingFallback && !/^#\s/m.test(markdown) ? pastedIdentity(markdown) : null;
   return {
     company: labeledValue(markdown, ["Company", "Employer"]) ?? pasted?.company ?? (options.headingFallback ? aboutHeadingCompany(markdown) : null),
-    title: labeledValue(markdown, ["Job Title", "Role", "Position"]) ?? (options.headingFallback ? headingTitle(markdown) ?? pasted?.title ?? openingTitleLabel(markdown) : null),
+    title: labeledValue(markdown, ["Job Title", "Position Title", "Role Title", "Role", "Position"]) ?? (options.headingFallback ? headingTitle(markdown) ?? pasted?.title ?? openingTitleLabel(markdown) : null),
     location: labeledLocation(markdown) ?? (options.headingFallback ? placeIn(locationHeadingLine(markdown) ?? "") : null)
       ?? (pasted ? openingBlock(openingLines(markdown)).location : null),
     jobId: labeledValue(markdown, ["Job ID", "Requisition ID"]),

@@ -578,7 +578,7 @@ export function headingMeaning(text: string): string {
 export const means = (pattern: RegExp, heading: string): boolean => pattern.test(headingMeaning(heading));
 
 /** Headings are matched by meaning (`means`), not exact text, across ATS formats (Workday, Greenhouse, Lever, Ashby, bank postings). */
-export const REQUIRED_HEADING = /\b(?:required|requirements?|minimum|basic qualifications|qualifications|what you will need|what you need|what you will bring|what you bring|we are looking for(?! you to)|who we are looking for|what we look for|what we need(?: to see)?|what we require|what we are seeking|what excites us|excited by people who|must[- ]haves?|you have|you will have|you should have|who you are|about you|ideal candidates?|(?:great|good) fit|a fit if|skills and experience|looking for someone|someone who (?:has|is)|you are someone who|you should (?:apply|join) if|you might (?:excel|thrive|be a (?:great )?fit)|you will (?:love|thrive in|excel in) this (?:job|role) if|perfect for this role if|could be great for|candidates? (?:will )?have|your (?:background|experience|skills)|experience (?:and|&) skills|skills you will need|(?:your |key )?strengths|what makes you (?:a )?(?:great )?(?:fit|successful)|what will help you succeed|to be successful|if you have got it|it requires)\b/i;
+export const REQUIRED_HEADING = /\b(?:required|requirements?|minimum|essential (?:skills|criteria|experience|knowledge)|person specification|basic qualifications|qualifications|what you will need|what you need|what you will bring|what you bring|we are looking for(?! you to)|who we are looking for|what we look for|what we need(?: to see)?|what we require|what we are seeking|what excites us|excited by people who|must[- ]haves?|you have|you will have|you should have|who you are|about you|ideal candidates?|(?:great|good) fit|a fit if|skills and experience|looking for someone|someone who (?:has|is)|you are someone who|you should (?:apply|join) if|you might (?:excel|thrive|be a (?:great )?fit)|you will (?:love|thrive in|excel in) this (?:job|role) if|perfect for this role if|could be great for|candidates? (?:will )?have|your (?:background|experience|skills)|experience (?:and|&) skills|skills you will need|(?:your |key )?strengths|what makes you (?:a )?(?:great )?(?:fit|successful)|what will help you succeed|to be successful|if you have got it|it requires)\b/i;
 export const NOT_REQUIRED_HEADING = /\b(?:preferred|nice|bonus|stand out|set you apart|plus(?:es)?|desired|desirable|optional|extra credit|benefits|perks|compensation|salary|about us|about the company|required fields?|not (?:be )?(?:a |the )?(?:right )?(?:fit|role)|not for you|what this role is not)\b/i;
 /**
  * The posting itself, without the application form a fetched page often ends with, and with headings that were
@@ -777,6 +777,9 @@ export function extractRequiredItems(jobDescription: string): string[] {
 
 /** "3+ years of experience…", "2-5 YOE as a solutions engineer": an experience ask, wherever it sits. */
 const EXPERIENCE_ASK = /\b\d+\s*(?:[-–]\s*\d+\s*)?\+?\s*(?:years?|yrs)\b[^.]{0,60}\b(?:experience|in an? |as an? |of (?:professional|hands-on|relevant|industry|working))|^(?:\d+\s*(?:[-–]\s*\d+\s*)?\+?\s*)?yoe\b|\byoe as\b/i;
+const MUST_SENTENCE = /^(?:you|candidates?|applicants?)(?:(?:'|’)ll| will)? (?:must|need to|should) (?:have|hold|know|be able to)\b|^(?:you(?:'|’)ll|you will|you) need (?!to\b)/i;
+/** "You must be able to work in the US", "…have reliable transport", "…pass a check": terms, not experience. */
+const MUST_LEGAL = /\b(?:authori[sz]\w*|visa|sponsor\w*|background check|drug (?:test|screen)|transport\w*|18|21|apply|account|cookies?|javascript)\b/i;
 const STACK_HEADING = /^(?:tech(?:nology)? stack|our stack|stack|tools we use|technologies(?: we use)?|what we build with)$/;
 
 /**
@@ -798,6 +801,11 @@ function askedLines(lines: string[]): string[] {
       const next = raw ? text(raw) : "";
       if (raw && next && next.length <= 220 && !/^\s*(?:#|\*\*[^*]+\*\*:?\s*$)/.test(raw)) out.push(`Tech stack: ${next}`);
     }
+  }
+  if (!out.length) {
+    // A posting written as sentences: "You must have three years in a busy kitchen and a ServSafe card."
+    const sentences = lines.filter((line) => line.trim().length >= 60 && !MARKED_LINE.test(line)).flatMap((line) => text(line).split(/(?<=[.!?])\s+(?=[A-Z])/));
+    out.push(...sentences.filter((sentence) => MUST_SENTENCE.test(sentence) && sentence.length <= 220 && !MUST_LEGAL.test(sentence)).slice(0, 6));
   }
   return [...new Set(out)];
 }
@@ -869,10 +877,10 @@ function skillSectionItems(lines: string[]): string[] {
 
 const PREFERRED_ITEM = /\b(?:is|are) (?:preferred|a plus|desired|desirable|advantageous)\b|\b(?:advantageous|nice to have|a (?:big |huge )?plus|bonus points?)\b|^bonus\b|^[^;]*\bpreferred\.?$/i;
 
-export const RESPONSIBILITY_HEADING = /\b(?:responsibilit(?:y|ies)|activities|(?:your |key |main )?tasks|what you will (?:actually )?(?:do|own|tackle|work on|achieve)|what you will (?:actually )?be (?:doing|working on)|what you own|what you get to do|you will be responsible for|you will work on|looking for you to|the role|in this role|in this position|your role|your impact|impact you will (?:have|own|make)|how you will (?:make|drive) (?:an )?impact|your contribution|areas of ownership|key ownership areas|day[- ]to[- ]day|duties|the work|the job|what the job involves|you will$)\b/i;
+export const RESPONSIBILITY_HEADING = /\b(?:responsibilit(?:y|ies)|activities|(?:your |key |main )?tasks|what you will (?:actually )?(?:do|own|tackle|work on|achieve)|what you will (?:actually )?be (?:doing|working on)|what you own|what you get to do|you will be responsible for|you will work on|looking for you to|the role|in this role|in this position|your role|your impact|impact you will (?:have|own|make)|how you will (?:make|drive) (?:an )?impact|your contribution|areas of ownership|key ownership areas|day[- ]to[- ]day|duties|(?:essential|primary|principal|key|core|major|job) (?:job )?functions|the work|the job|what the job involves|you will$)\b/i;
 
 /** Headings that name the duties outright; "the role" / "your role" headings are often an overview instead. */
-const DUTY_HEADING = /\b(?:responsibilit(?:y|ies)|activities|(?:your |key |main )?tasks|what you will (?:actually )?(?:do|own|tackle|work on|achieve)|what you will (?:actually )?be (?:doing|working on)|what you own|what you get to do|you will be responsible for|you will work on|looking for you to|in this role|in this position|your impact|impact you will (?:have|own|make)|how you will (?:make|drive) (?:an )?impact|your contribution|areas of ownership|key ownership areas|day[- ]to[- ]day|duties|you will$)\b/i;
+const DUTY_HEADING = /\b(?:responsibilit(?:y|ies)|activities|(?:your |key |main )?tasks|what you will (?:actually )?(?:do|own|tackle|work on|achieve)|what you will (?:actually )?be (?:doing|working on)|what you own|what you get to do|you will be responsible for|you will work on|looking for you to|in this role|in this position|your impact|impact you will (?:have|own|make)|how you will (?:make|drive) (?:an )?impact|your contribution|areas of ownership|key ownership areas|day[- ]to[- ]day|duties|(?:essential|primary|principal|key|core|major|job) (?:job )?functions|you will$)\b/i;
 
 function responsibilityScan(body: string, headingRe: RegExp): string[] {
   const heading = (line: string) => line.replace(/^#+\s*/, "").replace(/[*_]/g, "").replace(/:\s*$/, "").trim();
