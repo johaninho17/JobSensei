@@ -8,6 +8,10 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 |---|---|---|---|
 | #782 | Jobs page: a click opens the job, applied and new jobs in sight, old drafts out of the way | FEAT-001 |  |
 | #783 | Job page: tell the posting, Agy's writing and your own words apart at a glance | FEAT-001 |  |
+| #785 | Settings, first setup and notes say plainly what they refuse, and never change what was typed | FEAT-008 |  |
+| #790 | Fit score on a card is a color-coded number, without the word Fit | FEAT-001 |  |
+| #791 | Text is comfortable to read: size, spacing and cards reviewed on the real screens | FEAT-009 |  |
+| #792 | A usability and an accessibility review of the new Jobs page and job page | FEAT-009 |  |
 
 ## P2
 
@@ -20,5 +24,6 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #778 | A pasted posting loses the pay period, and the company after a dash | FEAT-013 |  |
 | #779 | Texts name pages that are gone, and the waiting queue says one thing three times | FEAT-001 |  |
 | #781 | Plain postings outside tech are misread: school pay, clinical duties, civil-service titles | FEAT-013 |  |
+| #789 | What they ask for keeps duties apart from requirements, and says which are met | FEAT-002 |  |
 
-9 open, 0 of them for later.
+14 open, 0 of them for later.
