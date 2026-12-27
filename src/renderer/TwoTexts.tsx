@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { listFolds, useWidthRule } from "./shell-layout";
 import { changedLines, inOrder, pairOf, type Picked, type Request } from "./two-texts";
+import { SourceMark } from "./StageMark";
 import { REQUEST_WORDS } from "./words";
 import { theirWords } from "../shared/whose";
 
@@ -52,7 +53,7 @@ export function TwoTexts({ listTitle, list, picked, requests, children }: {
   }, [picked]);
   return <div className={folded ? "two-texts is-folded" : "two-texts"} ref={root}>
     {folded && <button type="button" className="btn-quiet two-texts-switch" aria-expanded={asked} onClick={() => setAsked(!asked)}>{asked ? "Back to the document" : listTitle}</button>}
-    {listOn && <section className="two-texts-list" aria-label={listTitle}>{!folded && <h2>{listTitle}</h2>}{list}</section>}
+    {listOn && <section className="two-texts-list" aria-label={listTitle}>{!folded && <h2 className="source-head by-posting"><SourceMark source="posting" />{listTitle}</h2>}{list}</section>}
     {/* Hidden, not gone: words being typed in it stay. */}
     <div className="two-texts-doc" hidden={folded && asked}>{children}</div>
   </div>;

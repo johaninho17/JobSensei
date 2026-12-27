@@ -73,7 +73,7 @@ describe("reading the lines", () => {
     expect(ran.kind).not.toBe("same");
     expect(ran.source?.says).toBeTruthy();
     const architected = await line("Architected and scaled");
-    expect(architected).toMatchObject({ kind: "changed" });
+    expect(architected).toMatchObject({ kind: "changed", by: "agy" });
     expect(architected.before).toContain("core platform domains");
   });
 
@@ -140,6 +140,8 @@ describe("numbers and tools nothing shows (lead's point 17b)", () => {
 
   it("looks again at a line the person reworded, until they keep it", async () => {
     await choose("Ran PostgreSQL", "reword", "Ran PostgreSQL diagnostic queries that saved 73% of the time.");
+    // Their own words are never called Agy's (U233).
+    expect((await line("Ran PostgreSQL")).by).toBe("you");
     expect((await line("Ran PostgreSQL")).check).toContain("73%");
     await choose("Ran PostgreSQL", "keep");
     expect((await line("Ran PostgreSQL")).check).toBeNull();

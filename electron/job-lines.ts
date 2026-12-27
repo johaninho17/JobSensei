@@ -137,6 +137,9 @@ export async function jobLinesFor(workspacePath: string, jobId: string, /** Requ
       own.forEach((note) => placed.add(note));
       const ask = state.agy.find((candidate) => candidate.state === "changed" && candidate.document === document && lineKey(candidate.line) === lineKey(text));
       const kept = isKept(loaded, text);
+      // Agy names what each sentence it wrote rests on, and a line reworded on this page is recorded with the line it
+      // stood for. Words changed anywhere else could be anyone's.
+      const by = ask ? "agy" as const : state.reworded.some((entry) => entry.document === document && entry.line === lineKey(text)) || earlierLine(state, document, text) !== null ? "you" as const : cited.length ? "agy" as const : null;
       // Words nobody cited anything for: the person's own rewording. Its numbers and tools are looked up again.
       const unseen = !own.length && !cited.length && kind !== "same" && !ask && loaded.snapshot ? unseenIn(text, read.base, loaded.snapshot, loaded.evidence?.keywords ?? []) : [];
       const reasons = [...new Set(own.filter((note) => note.mustFix || !kept).map((note) => note.what))];
@@ -147,7 +150,7 @@ export async function jobLinesFor(workspacePath: string, jobId: string, /** Requ
         if (row.evidenceId && (ids.has(row.evidenceId) || (claim && lineKey(claim) === lineKey(text)))) requestLines[index]![document].push(id);
       });
       return [place.at, { place, line: {
-        id, text, kind, bold: boldStart(place.raw),
+        id, text, kind, by, bold: boldStart(place.raw),
         before: place.change?.state === "reworded" ? place.change.before : earlier,
         beforeAgy: ask?.before ? plainLine(ask.before.replace(BULLET, "")) : null,
         check,
@@ -345,8 +348,9 @@ export async function chooseLine(workspacePath: string, jobId: string, input: Li
       const text = plainLine(place.raw);
       const stoodFor = place.change?.state === "reworded" ? place.change.before : read.base.find((line) => lineKey(plainLine(line)) === lineKey(text)) ?? earlierLine(loaded.documentState, input.document, text);
       const key = lineKey(plainLine(raw));
-      if (stoodFor) await changeStateLocked(workspacePath, jobId, (state) => {
-        state.earlier = [...state.earlier.filter((entry) => entry.document !== input.document || entry.line !== key), { document: input.document, line: key, before: plainLine(stoodFor) }];
+      await changeStateLocked(workspacePath, jobId, (state) => {
+        state.reworded = [...state.reworded.filter((entry) => entry.document !== input.document || entry.line !== key), { document: input.document, line: key }];
+        if (stoodFor) state.earlier = [...state.earlier.filter((entry) => entry.document !== input.document || entry.line !== key), { document: input.document, line: key, before: plainLine(stoodFor) }];
       });
       const now = (await readFile(path, "utf8")).split("\n").slice(place.at, place.at + 1);
       takenOut.unshift({ path, line: key, rows: read.file.slice(place.at, place.at + place.span), now, at: place.at, bullet: place.bullet, above: undefined, below: undefined, ask });

@@ -1,7 +1,8 @@
 // One line of the document and, once chosen, everything the app knows about it (U229): why to check it, what they ask,
 // what the person's files say, and the line before. Missing facts leave their label out. The rules are in line-card.ts.
 import { useRef, useState } from "react";
-import { AGY_WROTE, CHOICE_WORDS, STOP_ASKING, focusAfter, lineChoices, lineLabel, sourceOf, type CardLine, type LineChoice } from "./line-card";
+import { AGY_WROTE, CHOICE_WORDS, STOP_ASKING, focusAfter, lineChoices, lineLabel, lineSource, sourceOf, type CardLine, type LineChoice } from "./line-card";
+import { SourceMark } from "./StageMark";
 import { Problem } from "./States";
 import { useTypedDraft, useUiState, writeSession } from "./ui-state";
 import { FILES_LABEL } from "./words";
@@ -50,13 +51,13 @@ export function LineCard({ line, on, changed = false, working, draftKey, onPick,
   const before = line.beforeAgy ?? (line.kind === "changed" ? line.before : null);
   const facts: Array<[string, string, string?]> = [
     ...(check ? [["Check this", check, "is-check"] as [string, string, string]] : []),
-    ...(line.asks ?? []).map((ask, index): [string, string] => [index ? "" : "They ask", ask]),
-    ...(source ? [[theirWords(FILES_LABEL), source] as [string, string]] : []),
+    ...(line.asks ?? []).map((ask, index): [string, string, string] => [index ? "" : "They ask", ask, "by-posting"]),
+    ...(source ? [[theirWords(FILES_LABEL), source, "by-you"] as [string, string, string]] : []),
     ...(before ? [["Before", before, "is-before"] as [string, string, string]] : []),
   ];
-  return <div className={["line-card", on && "is-on", (line.check || line.beforeAgy) && "is-check", line.kind !== "same" && "is-changed", changed && "is-fresh"].filter(Boolean).join(" ")} data-line={line.id}>
+  return <div className={["line-card", on && "is-on", (line.check || line.beforeAgy) && "is-check", line.kind !== "same" && "is-changed", lineSource(line) && `by-${lineSource(line)}`, changed && "is-fresh"].filter(Boolean).join(" ")} data-line={line.id}>
     <button type="button" className="line-text" aria-expanded={on} onClick={() => onPick(on ? null : line.id)}>
-      {(label || changed) && <em>{changed && !line.beforeAgy ? line.check ? "Just changed. Check it" : "Just changed" : label}</em>}{line.bold && line.text.startsWith(line.bold) ? <><strong>{line.bold}</strong>{line.text.slice(line.bold.length)}</> : line.text}
+      {(label || changed) && <em>{lineSource(line) && <SourceMark source={lineSource(line)!} />}{changed && !line.beforeAgy ? line.check ? "Just changed. Check it" : "Just changed" : label}</em>}{line.bold && line.text.startsWith(line.bold) ? <><strong>{line.bold}</strong>{line.text.slice(line.bold.length)}</> : line.text}
     </button>
     {(on || editing) && <div className="line-why" ref={why} tabIndex={-1} role="group" aria-label="About this line">
       {facts.length > 0 && <dl>{facts.map(([name, says, kind], index) => <div key={index} className={kind}><dt>{name}</dt><dd>{says}</dd></div>)}</dl>}

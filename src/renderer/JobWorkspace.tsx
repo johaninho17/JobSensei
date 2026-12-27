@@ -218,17 +218,19 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     lineShown();
     if (line) setPicked({ side: "line", id: line.id });
   }, [show, lines, view, editing, comparing]);
-  function showFirst() {
-    const first = (["resume", "letter"] as const).find((name) => toCheck(lines?.[name] ?? null) > 0);
+  /** The first line to check, or with `unopened` the first changed line nobody opened yet. */
+  function showFirst(unopened = false) {
+    const first = (["resume", "letter"] as const).find((name) => (unopened ? notOpened : toCheck)(lines?.[name] ?? null) > 0);
     if (!first) return;
     whenSaved(() => {
       setEditing(null); setComparing(null);
       if (view !== first) { setChosen(first); onNavigate(job.id, "application"); }
-      const line = linesOf(lines![first]).find((candidate) => candidate.check || candidate.beforeAgy);
+      const line = linesOf(lines![first]).find((candidate) => unopened ? candidate.kind !== "same" && !candidate.opened : candidate.check || candidate.beforeAgy);
       // What is about the whole document stands above its lines.
-      if (lines![first]!.notes.length || !line) { setPicked(null); requestAnimationFrame(() => { sheet.current?.scrollIntoView({ block: "nearest" }); sheet.current?.focus({ preventScroll: true }); }); return; }
+      if ((!unopened && lines![first]!.notes.length) || !line) { setPicked(null); requestAnimationFrame(() => { sheet.current?.scrollIntoView({ block: "nearest" }); sheet.current?.focus({ preventScroll: true }); }); return; }
       setPicked({ side: "line", id: line.id });
-      if (line.kind !== "same" && !line.opened) void window.sensei.jobs.linesOpened(job.id, [line.text]).catch(() => undefined);
+      if (view === first) looked([line]);
+      else if (line.kind !== "same" && !line.opened) void window.sensei.jobs.linesOpened(job.id, [line.text]).catch(() => undefined);
     });
   }
 
@@ -422,7 +424,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
         <div className="job-step" ref={strip} tabIndex={-1}>
           {openStep ? <span ref={setActionSlot} />
             : step?.kind === "queued" ? <p className="nothing-next" role="status">{step.sentence}{queuePlace!.state !== "running" && <> <button className="btn-link" onClick={onOpenJobs}>{queuePlace!.link}</button></>}</p>
-            : step || (drafted && lines) ? <NextStep key={kind} sentence={step?.sentence ?? null} detail={stale ? <>{step?.detail} {staleCopy(status!.changedSources ?? [])}</> : step?.detail}
+            : step || (drafted && lines) ? <NextStep key={kind} sentence={step?.sentence ?? null} detail={stale ? <>{step?.detail} {staleCopy(status!.changedSources ?? [])}</> : kind === "pdfs" && step?.detail ? <>{step.detail} <button className="btn-link" onClick={() => showFirst(true)}>Show the next</button></> : step?.detail}
                 files={pdfsInStep && sources.map((source) => <PdfChip key={source} source={source} brief />)}
                 action={step?.action ? { label: busy && kind === "pdfs" ? `Making the PDF${sources.length > 1 ? "s" : ""}…` : step.action, onClick: act, disabled: kind === "write" && !draftAction } : undefined}>
                 {step?.quiet && <button className="btn-link" disabled={busy} onClick={actQuietly}>{step.quiet}</button>}

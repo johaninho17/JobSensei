@@ -124,7 +124,13 @@ button.list-open { cursor: pointer; }
 .two-texts.is-folded { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
 .two-texts-switch { justify-self: start; }
 .two-texts h2 { margin: 0 0 var(--space-3); font-size: var(--fs-18); }
-.two-texts-list { min-width: 0; }
+.two-texts-list { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); }
+.line-card { --source: var(--muted); --source-tint: transparent; }
+.by-posting { --source: var(--posting); --source-tint: var(--posting-tint); }
+.by-agy { --source: var(--agy); --source-tint: var(--agy-tint); }
+.by-you { --source: var(--accent); --source-tint: var(--own-tint); }
+.by-check { --source: var(--risk); --source-tint: transparent; }
+.two-texts .source-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: var(--space-2); margin: 0; padding: var(--space-2) var(--space-3); color: var(--source); background: linear-gradient(var(--source-tint), var(--source-tint)), var(--raised); font-size: var(--fs-15); }
 .two-texts:not(.is-folded) > .two-texts-list { position: sticky; top: 0; max-height: calc(100vh - var(--bar-h) - var(--space-6)); overflow: auto; }
 .two-texts-doc { min-width: 0; }
 .request-list { margin: 0; padding: 0; list-style: none; }
@@ -132,7 +138,7 @@ button.list-open { cursor: pointer; }
 .request-list li > * { display: block; width: 100%; padding: 9px 12px; border: 0; color: var(--ink); background: none; font: var(--fs-14)/1.45 var(--font-ui); text-align: left; }
 .request-list button { cursor: pointer; }
 .request-list button:hover { background: var(--hover); }
-.request-list li.is-on { border-left-color: var(--accent); border-radius: 0 var(--radius-s) var(--radius-s) 0; background: var(--pick); }
+.request-list li.is-on { border-left-color: var(--posting); background: var(--posting-tint); }
 .request-list small { display: block; margin-top: 2px; color: var(--muted); font-size: var(--fs-13); }
 .request-list small.is-missing { color: var(--risk); }
 .request-list li > .tool-notes { display: grid; gap: var(--space-2); padding-top: 0; }
@@ -143,14 +149,14 @@ button.list-open { cursor: pointer; }
 /* One line of the document. */
 .line-card { margin: 2px 0; border: 1px solid transparent; border-left-width: 3px; scroll-margin: var(--space-5) 0; font-size: var(--fs-15); line-height: 1.5; }
 .line-card.is-changed { border-left-color: var(--line-strong); }
-.line-card.is-check { border-left-color: var(--risk); }
-.line-card.is-on { margin: var(--space-2) 0; border-color: var(--accent); border-radius: var(--radius-s); background: var(--pick); }
+.line-card:is(.by-agy, .by-you, .by-check) { border-left-color: var(--source); background: var(--source-tint); }
+.line-card.is-on { margin: var(--space-2) 0; border-color: var(--source); border-radius: var(--radius-s); }
 .line-card.is-fresh { border-left-color: var(--accent); }
 .line-text { display: block; width: 100%; padding: 5px 12px; border: 0; color: var(--ink); background: none; font: inherit; text-align: left; cursor: pointer; }
 .line-text:hover { background: var(--hover); }
 .is-on > .line-text { font-weight: var(--fw-strong); }
-.line-text em { display: block; color: var(--accent); font-size: var(--fs-12); font-style: normal; font-weight: var(--fw-strong); }
-.is-check > .line-text em { color: var(--risk); }
+.line-text em { display: flex; align-items: center; gap: var(--space-1); color: var(--source); font-size: var(--fs-12); font-style: normal; font-weight: var(--fw-strong); }
+.line-text .stage-mark { width: 14px; height: 14px; }
 .line-why { padding: var(--space-1) 12px 14px; font-size: var(--fs-14); }
 .line-why:focus { outline: none; }
 .line-why dl { display: grid; gap: 6px; margin: 0 0 var(--space-3); }
@@ -158,6 +164,7 @@ button.list-open { cursor: pointer; }
 .line-why dt { font-weight: var(--fw-strong); }
 .line-why dd { margin: 0; }
 .line-why .is-check dt { color: var(--risk); }
+.line-why :is(.by-posting, .by-you) dt { color: var(--source); }
 .line-why .is-before dd { color: var(--muted); }
 .line-why textarea { width: 100%; margin-bottom: var(--space-2); font-size: var(--fs-15); }
 .line-choices { display: flex; flex-wrap: wrap; gap: var(--space-2); }

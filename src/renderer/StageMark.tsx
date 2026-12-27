@@ -13,6 +13,16 @@ const ICONS: Record<GroupId, ReactNode> = {
   archived: <><path d="M2.5 3h11v3h-11z" /><path d="M3.5 6v7h9V6M6.5 8.5h3" /></>,
 };
 
-export function StageMark({ stage }: { stage: GroupId }) {
-  return <svg className="stage-mark" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICONS[stage]}</svg>;
-}
+const Mark = ({ children }: { children: ReactNode }) => <svg className="stage-mark" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>;
+
+export function StageMark({ stage }: { stage: GroupId }) { return <Mark>{ICONS[stage]}</Mark>; }
+
+export type Source = "posting" | "agy" | "you" | "check";
+const SOURCE_ICONS: Record<Source, ReactNode> = {
+  posting: ICONS.new,
+  agy: ICONS.ready,
+  you: <><circle cx="8" cy="5" r="2.5" /><path d="M3 13.5c.5-3 2.5-4.5 5-4.5s4.5 1.5 5 4.5" /></>,
+  check: <><path d="M8 2.5 14 13.5H2z" /><path d="M8 6.5v3M8 11.5v.01" /></>,
+};
+/** Who a thing on a job's page comes from. Its color is the class `by-<source>` in parts.css. */
+export function SourceMark({ source }: { source: Source }) { return <Mark>{SOURCE_ICONS[source]}</Mark>; }

@@ -13,6 +13,8 @@ export type JobLine = {
   /** The words the line starts with in bold, such as the name of a group of skills. */
   bold: string | null;
   kind: "same" | "changed" | "new";
+  /** Who wrote the words that differ from the base document; null when the app can't tell, and then nobody is named. */
+  by: "agy" | "you" | null;
   before: string | null;
   beforeAgy: string | null;
   check: string | null;
