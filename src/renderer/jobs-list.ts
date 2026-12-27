@@ -6,7 +6,7 @@ import { theirWords } from "../shared/whose";
 import { makePdfsLabel } from "./next-step";
 import { localDay, parseDay } from "../shared/dates";
 import { surelyNamed } from "../shared/tool-names";
-import type { InboxItem } from "../shared/job-search";
+import { shortDay, type InboxItem } from "../shared/job-search";
 import { dayWords, roundAction, roundDay, stepWhen, type InterviewStep } from "../shared/interview-progress";
 import { normalPayText } from "../shared/pay";
 import type { JobFolderSummary, TrackerStatus } from "../shared/schemas";
@@ -25,8 +25,10 @@ export const NEW_DAYS = 14;
 /** How many rows a group shows until the person asks for the rest: enough that Interviews, New and Applied are all in sight. */
 const FIRST: Partial<Record<GroupId, number>> = { interviews: 4, new: 5, applied: 5, saved: 0, archived: 0 };
 const FIRST_READY = 3;
+/** With the groups in one column New is shorter, so Applied under it comes into view. */
+const FIRST_NEW_STACKED = 3;
 /** Drafts nobody sent for weeks are counted in the heading and never take room by themselves. */
-export const firstRows = (group: GroupId, entries: Entry[], now = new Date()): number | undefined => group === "ready" ? Math.min(FIRST_READY, entries.filter((entry) => entry.kind === "job" && recent(entry.job, now)).length) : FIRST[group];
+export const firstRows = (group: GroupId, entries: Entry[], now = new Date(), stacked = false): number | undefined => stacked && group === "new" ? FIRST_NEW_STACKED : group === "ready" ? Math.min(FIRST_READY, entries.filter((entry) => entry.kind === "job" && recent(entry.job, now)).length) : FIRST[group];
 /** The Recruiter Edition writes a resume only, so its job has one PDF. */
 const MAKE_PDFS = makePdfsLabel({ one: !FEATURES.coverLetters, marks: false });
 export const RESULTS_FIRST = 60;
@@ -79,19 +81,11 @@ export const postingAsk = (job: PostingFacts): string | null => job.health?.post
 /** The same for a match of the job search, from the requirements it was matched on. */
 export const matchAsk = (item: Pick<InboxItem, "fit">): string | null => namedTools(item.fit.gaps);
 
-/** The pay column: the posting's amounts, short enough for one cell ("$128k to $156k"), or nothing. A year is not said. */
-export function payWords(pay: string | null | undefined): string | null {
-  const words = normalPayText(pay ?? null);
-  if (!words || !/\d/.test(words)) return null;
-  return words.replace(/\d{1,3}(?:,\d{3})+(?!\d)/g, (amount) => { const value = Number(amount.replace(/,/g, "")); return value >= 10_000 ? `${value / 1000}k` : amount; })
-    .replace(/\s*[–—-]\s*(?=[$£€\d])/g, " to ").replace(/(?:\s*\/\s*| an? )(?:year|yr)\b/g, "");
-}
 /** The place column: nothing for a job whose posting nobody could read. */
 export const placeWords = (job: Pick<JobFolderSummary, "location" | "health">): string | null => job.health?.posting === "missing" ? null : job.location;
 
 /** Clashes with what the person typed in the search settings, in words that name the posting's side. */
 const FLAG_WORDS: Array<[RegExp, (value: string) => string]> = [
-  [/^Pay below your floor \((.+)\)$/, (pay) => `Pays ${normalPayText(pay) ?? pay}, under your minimum`],
   [/^Work setup: (.+)$/, (setup) => `${setup === "onsite" ? "On-site" : setup.charAt(0).toUpperCase() + setup.slice(1)}, not a setup you search for`],
   [/^Level: (.+)$/, (level) => `${level.charAt(0).toUpperCase() + level.slice(1)} level, not one you search for`],
   [/^(5 days in the office|Contract or temporary|Travel: .+)$/, (text) => text],
@@ -99,6 +93,14 @@ const FLAG_WORDS: Array<[RegExp, (value: string) => string]> = [
 export function matchFlag(item: Pick<InboxItem, "fit">): string | null {
   for (const [pattern, words] of FLAG_WORDS) for (const flag of item.fit.flags) { const found = pattern.exec(flag); if (found) return words(found[1]!); }
   return null;
+}
+
+/** What the app knows about an open match, each fact once and the clash with the search settings first. */
+export function matchFacts(item: Pick<InboxItem, "fit" | "pay" | "location" | "postedAt">): string[] {
+  const pay = normalPayText(item.pay) ?? item.pay;
+  const low = item.fit.flags.map((flag) => /^Pay below your floor \((.+)\)$/.exec(flag)?.[1]).find(Boolean);
+  const paid = low ? `Pays ${pay ?? normalPayText(low) ?? low}, under your minimum` : pay;
+  return [low ? paid : matchFlag(item), low ? null : paid, item.location, item.postedAt ? `Posted ${shortDay(item.postedAt) ?? item.postedAt}` : null, item.fit.gaps.length ? `Asks for ${item.fit.gaps.slice(0, 5).join(", ")}` : null].filter((fact): fact is string => Boolean(fact));
 }
 
 /** An interviewing job's next round, read by the page: the step, and the interview day when one is set. */
@@ -155,7 +157,10 @@ export function groupHead(group: GroupId, entries: Entry[], lines: OpenLines, no
     const pdfs = entries.filter((entry) => entry.kind === "job" && needOf(entry.job, lines, now) === "pdfs").length;
     return pdfs < 2 ? {} : { note: `${MAKE_PDFS}${pdfs === entries.length ? "." : ", unless the row says something else."}`, label: "Added" };
   }
-  return { label: { new: "Added, and what it asks for", interviews: "Where it stands", applied: undefined, saved: "Added", archived: "How it ended" }[group] };
+  // The heading names only what its rows show.
+  const asks = entries.some((entry) => entry.kind === "match" ? matchAsk(entry.item) : !needOf(entry.job, lines, now) && postingAsk(entry.job));
+  const dated = entries.some((entry) => entry.kind === "job" && effectiveAppliedAt(entry.job));
+  return { label: { new: asks ? "Added, and what it asks for" : "Added", interviews: "Where it stands", applied: dated ? theirWords("Day you applied") : undefined, saved: "Added", archived: "How it ended" }[group] };
 }
 
 // ---- The groups ----
@@ -191,7 +196,7 @@ export function listGroups({ jobs, matches = [], lines, rounds = {}, sort = "add
   const order: Partial<Record<GroupId, (a: JobFolderSummary, b: JobFolderSummary) => number>> = {
     ready: (a, b) => Number(recent(b, now)) - Number(recent(a, now)) || NEED_ORDER.indexOf(kind.get(a.id)!) - NEED_ORDER.indexOf(kind.get(b.id)!),
     interviews: (a, b) => Number(effectiveStatus(b) === "offer") - Number(effectiveStatus(a) === "offer") || day(a).localeCompare(day(b)),
-    // Marked applied today stands first for the rest of the day: "Not sent yet" is on its row (lead-changes 17a).
+    // Marked applied today stands first for the rest of the day: "I didn't send it" is on its row (lead-changes 17a).
     applied: (a, b) => Number(today.has(b.id)) - Number(today.has(a.id)) || (sort === "added" ? applied.get(b.id)!.localeCompare(applied.get(a.id)!) : 0),
   };
   for (const job of jobs) if (!waiting.has(job.id) || !beforeApplying(job)) groups[groupOf(job, now)].push({ kind: "job", id: job.id, job });
@@ -307,12 +312,12 @@ export const statusChoices = (job: JobFolderSummary): StatusGroup[] => [beforeGr
 export function canMoveTo(job: JobFolderSummary, status: StatusGroup): boolean { return status !== statusGroupOf(job) && statusChoices(job).includes(status); }
 export const statusOfGroup = (group: StatusGroup): TrackerStatus => group === "drafted" ? "saved" : group;
 
-/** Calendar days from a date (a local day, or a moment) to now; a day ahead counts as today. */
-function daysSince(value: string, now: Date): number | null {
+/** The day of a date (a local day, or a moment) as the list writes it; a day ahead counts as today. */
+function dayText(value: string, now: Date): string | null {
   const date = parseDay(value);
   if (Number.isNaN(date.getTime())) return null;
-  const day = (at: Date) => Date.UTC(at.getFullYear(), at.getMonth(), at.getDate());
-  return Math.max(0, Math.round((day(now) - day(date)) / 86_400_000));
+  const day = localDay(date), today = localDay(now);
+  return day >= today ? "Today" : dateWords(day, today);
 }
 /** Longer than the Undo toast stays: leaving Offer and coming back within it is a slip, not a new offer. */
 const SLIP_MS = 15_000;
@@ -323,16 +328,14 @@ function offerDate(job: JobFolderSummary): string | null {
   while (index >= 2 && history[index - 2]!.status === "offer" && Date.parse(history[index]!.at) - Date.parse(history[index - 1]!.at) < SLIP_MS) index -= 2;
   return index < 0 ? null : history[index]!.at;
 }
-/** The one fact a card shows, by column: fit before applying, then how long ago, the interview round, or the offer's age. */
+/** The one fact a card shows, by column: fit before applying, then the day, the interview round, or the day of the offer. */
 export function cardFact(job: JobFolderSummary, now = new Date()): { text: string; title?: string } | { rating: number; gate: number } | null {
   const status = statusGroupOf(job);
   if (status === "saved" || status === "drafted") return job.rating === null ? null : { rating: job.rating, gate: jobSettingsScore(job.settingsScore).behavior.fit.gate };
   if (status === "interviewing") return FEATURES.interviews && job.interviewRoundLabel ? { text: job.interviewRoundLabel } : null;
   if (status !== "applied" && status !== "offer") return null;
   const since = status === "applied" ? effectiveAppliedAt(job) : offerDate(job);
-  const days = since ? daysSince(since, now) : null;
-  if (days === null) return null;
-  const text = days === 0 ? "Today" : days === 1 ? "Yesterday" : `${days} days ago`;
-  return { text, title: `${TRACKER_LABELS[status]} ${text.toLowerCase()}` };
+  const text = since ? dayText(since, now) : null;
+  return text === null ? null : { text, title: `${TRACKER_LABELS[status]} ${text === "Today" ? "today" : text}` };
 }
 

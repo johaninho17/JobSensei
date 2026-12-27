@@ -26,8 +26,8 @@ describe("the next step of a job", () => {
   });
   it("on the day it is marked applied, the posting is the button and taking it back is quiet, with or without a link", () => {
     const applied = job(true, { status: "applied", appliedAt: "2026-12-20", history: [{ status: "applied", at: "2026-12-20T09:00:00" }] as never });
-    expect(step({ job: applied, pdf: "current" })).toEqual({ kind: "applied", sentence: "Marked as applied today", detail: "Drag the PDFs into the application.", action: "Open the posting", quiet: "Not sent yet" });
-    expect(step({ job: applied, link: false })).toEqual({ kind: "applied", sentence: "Marked as applied today", quiet: "Not sent yet" });
+    expect(step({ job: applied, pdf: "current" })).toEqual({ kind: "applied", sentence: "Marked as applied today", detail: "Drag the PDFs into the application.", action: "Open the posting", quiet: "I didn't send it" });
+    expect(step({ job: applied, link: false })).toEqual({ kind: "applied", sentence: "Marked as applied today", quiet: "I didn't send it" });
   });
   it("asks for the person's own resume before a draft", () => {
     expect(step({ job: job(false), baseResume: false })).toEqual({ kind: "resume", sentence: "Your resume comes first", action: "Add your resume" });

@@ -11,5 +11,5 @@ const THEIRS = /\b([Yy])our(?= (?:(?:base|career|own) )?(?:resume|letter|documen
 /** A sentence about the applicant's things, for whoever is reading. Quoted lines (“…”) stay as written. */
 export function theirWords(text: string): string {
   if (!others) return text;
-  return text.split(/(“[^”]*”)/).map((part) => part.startsWith("“") ? part : part.replace(THEIRS, (_match, y: string) => y === "Y" ? "Their" : "their").replace(/\bbefore you apply\b/g, "before they apply")).join("");
+  return text.split(/(“[^”]*”)/).map((part) => part.startsWith("“") ? part : part.replace(THEIRS, (_match, y: string) => y === "Y" ? "Their" : "their").replace(/\bbefore you apply\b/g, "before they apply").replace(/\bDay you applied\b/g, "Day they applied")).join("");
 }

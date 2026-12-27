@@ -155,9 +155,9 @@ describe("marked as applied today", () => {
     const marked = job([{ at: at(25, 9), status: "applied" }]);
     expect(appliedToday(marked, now)).toBe(true);
     expect(appliedToday(marked, new Date(2026, 11, 26, 0, 1))).toBe(false);
-    expect(resumeStep({ toCheck: 0, notOpened: 0, pdfs: true, job: marked, now })).toMatchObject({ sentence: "Marked as applied today", action: "Not sent yet" });
+    expect(resumeStep({ toCheck: 0, notOpened: 0, pdfs: true, job: marked, now })).toMatchObject({ sentence: "Marked as applied today", action: "I didn't send it" });
   });
-  it("Not sent yet makes a drafted job Drafted again, not Saved, and a date the user set stays", () => {
+  it("taking it back makes a drafted job Drafted again, not Saved, and a date the user set stays", () => {
     const marked = job([{ at: at(25, 9), status: "applied" }]);
     const update = notSentYet(marked, now)!;
     expect(update).toEqual({ undo: true, status: "saved", appliedAt: null });

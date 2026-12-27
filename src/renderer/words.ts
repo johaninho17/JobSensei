@@ -3,6 +3,8 @@
 
 /** The place with everything about the person. The Recruiter Edition shows the open candidate's name instead. */
 export const RECORD_PLACE = "About you";
+/** Takes back "applied" on a job marked today. */
+export const NOT_SENT = "I didn't send it";
 /** The page where the app looks for jobs. */
 export const JOB_SEARCH = "Job search";
 /** Where a line or a request is backed, in the line card. */

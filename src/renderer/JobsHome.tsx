@@ -10,7 +10,7 @@ import { jobsToCsv } from "../shared/jobs-csv";
 import { localDay } from "../shared/dates";
 import { TRACKER_STATUSES, type InterviewOverview, type JobFolderSummary, type JobQueue, type JobTrackerUpdate, type TrackerStatus } from "../shared/schemas";
 import { STALE_DAYS, TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, isArchived, notSentYet, readyToSend, staleApplications, statusGroupOf } from "../shared/tracker";
-import { jobCompany, plural, saveFavoriteJobIds, storedFavoriteJobIds, type JobWorkspaceTab, type QueueJob } from "./app-shared";
+import { FitBadge, jobCompany, plural, saveFavoriteJobIds, storedFavoriteJobIds, type JobWorkspaceTab, type QueueJob } from "./app-shared";
 import { askConfirm } from "./confirm";
 import { draftFound, foundError, saveFound } from "./found-actions";
 import { GroupedList, type ListRow } from "./GroupedList";
@@ -21,14 +21,15 @@ import { JobQueueBox } from "./JobQueueBox";
 import { MatchDetail } from "./JobRowDetail";
 import { JobsBoard } from "./JobsBoard";
 import { DataHealthPanel } from "./JobsNotices";
-import { GROUP_TITLES, RESULTS_FIRST, SORTS, entryCompany, entrySentence, groupForStatus, firstRows, groupHead, groupOf, headStep, inOnly, listGroups, matchAsk, needOf, newFact, nextMatch, payWords, placeOfRow, placeWords, rowFact, searchEntries, stateWords, statusOfGroup, stillWaits, type Entry, type GroupHead, type GroupId, type HeldRow, type JobsSort, type NextRound, type Only } from "./jobs-list";
+import { GROUP_TITLES, RESULTS_FIRST, SORTS, cardFact, entryCompany, groupForStatus, firstRows, groupHead, groupOf, headStep, inOnly, listGroups, matchAsk, needOf, newFact, nextMatch, placeOfRow, placeWords, rowFact, searchEntries, stateWords, statusOfGroup, stillWaits, type Entry, type GroupHead, type GroupId, type HeldRow, type JobsSort, type NextRound, type Only } from "./jobs-list";
 import { MenuButton, type MenuChoice } from "./Menu";
 import { bulkMovedLine } from "./move-toasts";
 import { NextStep } from "./NextStep";
 import { EmptyLine, Problem } from "./States";
 import { flag, oneOf, readSession, useUiState, writeSession } from "./ui-state";
 import { useOpenLines } from "./use-open-lines";
-import { JOB_SEARCH } from "./words";
+import { listStacks, useWidthRule } from "./shell-layout";
+import { JOB_SEARCH, NOT_SENT } from "./words";
 
 /** CSV columns follow the edition: no interview column where interviews are left out. */
 export const CSV_COLUMNS = { interviews: FEATURES.interviews };
@@ -98,6 +99,7 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
   const [favorites, setFavorites] = useState<Set<string>>(storedFavoriteJobIds);
   useEffect(() => { saveFavoriteJobIds(favorites); }, [favorites]);
   const root = useRef<HTMLDivElement>(null);
+  const stacked = useWidthRule(root, listStacks);
   const today = useToday();
   const now = useMemo(() => new Date(), [today, jobs]);
 
@@ -152,7 +154,7 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
     if (!place) return;
     landing.current = id;
     // A row further down a shortened group is brought into sight with its group.
-    const first = firstRows(place.group, groups.find((group) => group.id === place.group)?.entries ?? [], now);
+    const first = firstRows(place.group, groups.find((group) => group.id === place.group)?.entries ?? [], now, stacked);
     if (!typed && !filtered && first !== undefined && place.at >= first) setWhole((current) => ({ ...current, [place.group]: true }));
     setHeld(place);
   }
@@ -272,7 +274,7 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
   /** `group` with what its heading says; without it, a search result, which says where the job stands by itself. */
   function rowOf(entry: Entry, group?: { id: GroupId; head: GroupHead }): ListRow {
     const mark = selecting && <span className="row-pick" role="img" aria-label={selected.has(entry.id) ? "Selected" : "Not selected"}>{selected.has(entry.id) ? "✓" : ""}</span>;
-    if (entry.kind === "match") return { id: entry.id, title: <>{mark}{entry.item.title ?? "Untitled role"}</>, place: entry.item.company ?? "Company not named", facts: [entry.item.location, payWords(entry.item.pay), "Found by Job Search"], state: group ? newFact(entry.item.foundAt, matchAsk(entry.item), now) : "New", said: group && "Added", stage: group ? undefined : "new", detail: openId === entry.id ? detailOf(entry) : null,
+    if (entry.kind === "match") return { id: entry.id, title: <>{mark}{entry.item.title ?? "Untitled role"}</>, place: entry.item.company ?? "Company not named", facts: [entry.item.location, "Found by Job Search"], state: group ? newFact(entry.item.foundAt, matchAsk(entry.item), now) : "New", said: group && "Added", stage: group ? undefined : "new", detail: openId === entry.id ? detailOf(entry) : null,
       actions: entry.item.status === "new" ? <MenuButton className="jobs-menu" listClassName="is-right" label={`More for ${entry.item.company ?? "this job"}`} buttonProps={{ className: "job-more", "aria-label": `More actions for ${entry.item.company ?? "a company not named"}, ${entry.item.title ?? "role"}`, disabled: busy }} choices={[
         { id: "write", label: "Write resume and letter", run: () => void draftMatches([entry.id]) },
         { id: "later", label: "Save for later", run: () => void saveMatches([entry.id]) },
@@ -283,20 +285,23 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
     const step = rounds[job.id];
     const unsent = notSentYet(job, now);
     const queued = waiting.has(job.id) && effectiveStatus(job) === "saved";
+    // Before applying only, as on the board.
+    const fit = isArchived(job) ? null : cardFact(job, now);
     const fact: ReturnType<typeof rowFact> = queued ? { text: "Waiting to be written", quiet: true } : group ? rowFact(group.id, job, group.head, lines, rounds, now) : { text: stateWords(job, lines, rounds, now) };
     return {
       id: job.id, title: <>{mark}{job.title ?? "Role not recorded"}{favorites.has(job.id) && <span className="job-star" role="img" aria-label="Favorite"> ★</span>}</>,
-      place: jobCompany(job), facts: [placeWords(job), payWords(job.role?.pay)], state: fact.text, quiet: fact.quiet, said: fact.said,
+      place: jobCompany(job), facts: [placeWords(job)], state: fact.text, quiet: fact.quiet, said: fact.said,
+      badge: fit && "rating" in fit && <FitBadge rating={fit.rating} gate={fit.gate} />,
       onOpen: () => { writeSession("jobs:opened", job.id); return step && !isArchived(job) ? onOpenJobView(job.id, "interview", step.round ? step.id : undefined) : onOpenJob(job.id); },
       stage: group ? undefined : groupOf(job, now), alert: !queued && needOf(job, lines, now) === "check",
-      actions: <>{unsent && <button className="btn-quiet btn-small" onClick={() => void onUpdateTracker(job.id, unsent, { quiet: true })}>Not sent yet</button>}<JobMenuButton job={job} handlers={handlersFor(job)} /></>,
+      actions: <>{unsent && <button className="btn-quiet btn-small" onClick={() => void onUpdateTracker(job.id, unsent, { quiet: true })}>{NOT_SENT}</button>}<JobMenuButton job={job} handlers={handlersFor(job)} /></>,
     };
   }
   const searchLink = onOpenSearch && <button className="btn-link" onClick={onOpenSearch}>{searching ? "Searching…" : JOB_SEARCH}</button>;
   const listed = onBoard ? [] : typed ? [{ id: "results", title: "Results", rows: results.slice(0, RESULTS_FIRST).map((entry) => rowOf(entry)) }]
     : groups.map((group) => { const head = groupHead(group.id, group.entries, lines, now); return { id: group.id, title: GROUP_TITLES[group.id], ...head, stage: group.id,
       // A filter names the jobs the person wants to see, so none of them is folded away.
-      first: filtered ? undefined : firstRows(group.id, group.entries, now), rows: group.entries.map((entry) => rowOf(entry, { id: group.id, head })),
+      first: filtered ? undefined : firstRows(group.id, group.entries, now, stacked), rows: group.entries.map((entry) => rowOf(entry, { id: group.id, head })),
       link: group.id === "new" && !filtered ? searchLink : undefined,
       none: leftOutWords(unfiltered?.get(group.id) ?? 0) ?? (group.id === "new" && !filtered && onOpenSearch ? "Nothing new to decide on." : undefined) }; });
 
@@ -319,14 +324,11 @@ export function JobsHome({ jobs, ranking = DEFAULT_RANKING, searching = null, on
   const step = headStep(groups, lines, rounds, now);
   const nothingYet = !jobs.length && !items.length;
   const addFirst = () => FEATURES.candidates ? setAddOpen(true) : onAddJob();
-  // One next step on the page: the first job to add, the row being decided, or what waits first.
-  // While a row is open the sentence is about it, and about the next one once it is decided.
-  const sentenceOf = (entry: Entry | null | undefined) => entry ? entrySentence(entry, lines, now) : null;
-  const sentence = nothingYet ? "Add your first job"
-    : openEntry ? sentenceOf(stillWaits(openEntry, now) ? openEntry : nextMatch(groups, openEntry.id))
-    : step?.sentence ?? null;
+  // One next step on the page: the first job to add, or what waits first. Opening a row leaves it as it is, so nothing
+  // moves under the pointer.
+  const sentence = nothingYet ? "Add your first job" : step?.sentence ?? null;
   const action = nothingYet ? FEATURES.candidates && addOpen ? undefined : { label: "Add a job", onClick: addFirst }
-    : openEntry || !step ? undefined
+    : !step ? undefined
     : { label: step.label, onClick: () => runStep(step) };
   function runStep(next: NonNullable<typeof step>) {
     const job = jobs.find((candidate) => candidate.id === next.id);
