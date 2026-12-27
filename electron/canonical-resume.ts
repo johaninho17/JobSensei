@@ -177,6 +177,7 @@ function parseCanonicalMarkdown(
   /** The candidate has no education to list (#610): a resume without that section is whole. */
   noEducation = false,
 ): CanonicalResumeBaseline {
+  if (!markdown.trim()) throw new BaseResumeProblem("empty");
   // Sections in the resume's own order (resume-sections.ts owns how they are found).
   const { headerLines: rawHeader, sections: found } = resumeSections(markdown);
   // An empty Education heading goes too when there is nothing to list under it.

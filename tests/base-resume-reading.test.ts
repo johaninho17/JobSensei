@@ -26,6 +26,7 @@ const check = async (text: string) => { await write(text); return checkBaseResum
 
 describe("a resume that can't be used says the one thing to fix", () => {
   it.each([
+    ["nothing in it", " \n\n", "empty", "This file is empty"],
     ["no Skills", HEADER + JOBS + EDUCATION, "skills", "Skills"],
     ["no Education", HEADER + SKILLS + JOBS, "education", "Education"],
     ["no jobs", HEADER + SKILLS + EDUCATION, "jobs", "Work Experience"],
