@@ -151,7 +151,7 @@ export function groupHead(group: GroupId, entries: Entry[], lines: OpenLines, no
     const pdfs = entries.filter((entry) => entry.kind === "job" && needOf(entry.job, lines, now) === "pdfs").length;
     return pdfs < 2 ? {} : { note: pdfs === entries.length ? "Make the PDFs." : "Make the PDFs, unless the row says something else.", label: "Added" };
   }
-  return { label: { new: "Added, and what it asks for", interviews: "Where it stands", applied: "Applied", saved: "Added", archived: "How it ended" }[group] };
+  return { label: { new: "Added, and what it asks for", interviews: "Where it stands", applied: undefined, saved: "Added", archived: "How it ended" }[group] };
 }
 
 // ---- The groups ----

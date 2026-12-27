@@ -64,14 +64,12 @@
   --font-display: var(--font-ui);
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  /* Type scale: 1.25 ratio on a 15px base. */
-  --fs-12: 12px;
+  /* Type scale (#794, U234): 16px is the text people read, 14px what stands beside it, 13px marks and labels. */
   --fs-13: 13px;
-  /* Body size (#551): the approved mocks read at 14px; 15px stays for reading text in documents. */
   --fs-14: 14px;
-  --fs-15: 15px;
-  --fs-18: 18px;
-  --fs-22: 22px;
+  --fs-16: 16px;
+  --fs-20: 20px;
+  --fs-24: 24px;
   --fs-28: 28px;
   --fs-35: 35px;
 
@@ -85,9 +83,9 @@
   /* 20px, on the same 4px grid: the room for a row's opening mark and the roomier inset of an open panel. */
   --space-wide: 20px;
   /* Control heights (#752): small (row actions, chips), medium (most controls), large (fields and the main actions). */
-  --control-s: 28px;
-  --control-m: 32px;
-  --control-l: 36px;
+  --control-s: 32px;
+  --control-m: 36px;
+  --control-l: 40px;
   /* Two weights, and three line heights: headings and one-line controls, the app's text, long reading. */
   --fw-normal: 400;
   --fw-strong: 600;
@@ -143,7 +141,7 @@
   --raised-nested: #f2f4f1;
 }
 
-:root { color: var(--ink); background: var(--canvas); font-family: var(--font-ui); font-size: var(--fs-14); line-height: var(--lh-body); font-synthesis: none; -webkit-font-smoothing: antialiased; }
+:root { color: var(--ink); background: var(--canvas); font-family: var(--font-ui); font-size: var(--fs-16); line-height: var(--lh-body); font-synthesis: none; -webkit-font-smoothing: antialiased; }
 body { background: var(--canvas); }
 :focus-visible { outline: none; box-shadow: var(--focus); }
 @media (prefers-reduced-motion: reduce) {
@@ -152,9 +150,9 @@ body { background: var(--canvas); }
 
 /* Base type (#541): one sans, weight 600, a short scale. Labels are sentence case, never all caps. */
 h1, h2, h3 { font-family: var(--font-display); font-weight: var(--fw-strong); letter-spacing: -.01em; line-height: var(--lh-tight); text-wrap: balance; }
-h1 { font-size: var(--fs-22); }
-h2 { font-size: var(--fs-18); }
-h3 { font-size: var(--fs-15); }
+h1 { font-size: var(--fs-24); }
+h2 { font-size: var(--fs-20); }
+h3 { font-size: var(--fs-16); }
 p, li { text-wrap: pretty; }
 code, pre, kbd, samp { font-family: var(--font-mono); }
 .tabular, td, .count { font-variant-numeric: tabular-nums; }

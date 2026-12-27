@@ -486,7 +486,7 @@ function RoundDebrief({ job, round, debrief, onOpenFile }: { job: JobFolderSumma
     <div className="line-choices">
       <button className="btn-primary" disabled={!text.trim()} onClick={() => void addNotes()}>Save notes</button>
       <button className="btn-quiet" onClick={() => void addFiles()}>Add a recording</button>
-      {text.trim() !== "" && short && <span className="muted">{plural(words, "word")}: kept for you. Agy reads notes of {SHORT_RECORDING_WORDS} words or more.</span>}
+      {text.trim().length >= 20 && short && <span className="muted">{plural(words, "word")}: kept for you. Agy reads notes of {SHORT_RECORDING_WORDS} words or more.</span>}
     </div>
     {problem && <Problem>{problem}</Problem>}
     <JobDebriefs job={job} round={round} onOpenFile={onOpenFile} />

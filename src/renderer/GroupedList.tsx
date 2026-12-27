@@ -71,7 +71,7 @@ export function GroupedList({ label, groups, storeKey, columns, openId = null, o
     // Folded from far down, the group comes back into sight with its heading.
     if (whole) requestAnimationFrame(() => button.closest("section")?.scrollIntoView({ block: "nearest" }));
   }
-  return <div className="grouped-list" ref={root} role="group" aria-label={label} data-columns={columns}>
+  return <div className="grouped-list" ref={root} role="group" aria-label={label} data-columns={columns}><div className="list-groups">
     {groups.filter((group) => group.rows.length > 0 || group.none).map((group) => {
       const rows = rowsOf(group);
       const whole = Boolean(opened[group.id]);
@@ -89,7 +89,7 @@ export function GroupedList({ label, groups, storeKey, columns, openId = null, o
         </div>
       </section>;
     })}
-  </div>;
+  </div></div>;
 }
 
 const moreWords = (group: ListGroup, whole: boolean) => whole ? group.first ? "Show fewer" : "Hide" : `Show ${group.first ? "all " : ""}${group.rows.length}`;

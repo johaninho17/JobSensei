@@ -25,18 +25,18 @@ Light is the default theme. Dark is neutral graphite with green accents, not dar
 
 ## Type
 - UI and body: Atkinson Hyperlegible Next (bundled, OFL), chosen for legibility during live calls.
-- Titles use the same sans at `--fw-strong` (#541, U193: no serif). h1 22px, h2 18px, h3 15px; the next-step heading is 28px.
+- Titles use the same sans at `--fw-strong` (#541, U193: no serif). h1 24px, h2 20px, h3 16px; the next-step heading is 28px.
 - Two weights: `--fw-normal` (400) and `--fw-strong` (600).
 - Three line heights: `--lh-tight` (1.25) for headings and one-line controls, `--lh-body` (1.45) for the app's text, `--lh-read` (1.65) for long reading. A single glyph uses 1.
 - Monospace only for code, file contents, and the terminal.
 - Buttons: `.btn-primary` (one per area), `.btn-quiet`, `.btn-link`, `.btn-small` for compact rows; `.icon-button` and the document toolbar's `.editor-button` match them. No one-off button classes (tests/design-tokens.test.ts).
-- Scale: `--fs-12` to `--fs-35` (1.25 ratio, 15px base). Sentence case everywhere. No all-caps labels, tracked-out eyebrows, or "A · B · C" meta strings.
+- Scale (#794, U234): `--fs-16` is what people read (the app's text, resumes, requests, a job's role), `--fs-14` what stands beside it (company, place, pay, dates, notes), `--fs-13` only marks and short labels. Titles are `--fs-20` and `--fs-24`. Nothing is smaller than 13px. Sentence case everywhere. No all-caps labels, tracked-out eyebrows, or "A · B · C" meta strings.
 
 ## Spacing, corners and heights
 - One base: Apple's Human Interface Guidelines for principles and minimums (13px text, never under 10px; controls 28px, never under 20px; larger text up to 200%), and our own 4px scale for numbers.
 - Spacing: `--space-1` to `--space-7` (4, 8, 12, 16, 24, 32, 48px) and `--space-wide` (20px). Small inner gaps may also be typed as 2, 6 or 10px, and a hairline as 1px. A margin or padding above 48px is room kept for something placed there, not a step of the scale.
 - Corners: `--radius-s` (6px), `--radius-m` (10px), `--radius-pill`; circles are 50%.
-- Control heights: `--control-s` (28px: row actions, chips), `--control-m` (32px: most controls), `--control-l` (36px: fields and main actions). Heights under 28px, and marks and rows that are not sized as controls, are named one by one in `tests/spacing-scale.test.ts`.
+- Control heights: `--control-s` (32px: row actions, chips), `--control-m` (36px: most controls), `--control-l` (40px: fields and main actions). Heights under 28px, and marks and rows that are not sized as controls, are named one by one in `tests/spacing-scale.test.ts`.
 - The same test counts what each stylesheet still types by hand. A count may only fall.
 
 ## Layout
