@@ -14,7 +14,7 @@ import { POSTING_BOARDS, POSTING_EXPECTED_FIELDS, type PostingBlock, type Postin
 import { mistypedAmount, salaryInThousands, sharedThousands } from "../src/shared/pay";
 
 /** Bump when any parsing rule changes: saved records with an older version are rebuilt. */
-export const POSTING_PARSER_VERSION = 25;
+export const POSTING_PARSER_VERSION = 26;
 export const POSTING_RECORD_FILE = ".sensei/posting.json";
 
 type SectionKind = PostingSectionKind;
@@ -247,6 +247,8 @@ const MILLIONS = /^\s*(?:m|mm|b|bn|million|billion)\b/i;
 function withSigns(line: string): string {
   const sign: Record<string, string> = { USD: "$", GBP: "£", EUR: "€" };
   return line
+    // "$49,850 (Step 1) to $71,300 (Step 12) per year": a note beside an end is not part of the range.
+    .replace(new RegExp(String.raw`(${AMOUNT})\s*\([^()$£€]{1,30}\)(\s*(?:[-–—]|to|and)\s*${AMOUNT})(?:\s*\([^()$£€]{1,30}\)(?=\s*(?:\/|per|an?|annually)\b|\s*\/|[,.;]|\s*$))?`, "g"), "$1$2")
     // "48 000 €", "48.000 €": the sign last and a space or point between thousands.
     .replace(/(^|[^\d.,€$£])(\d{1,3}(?:[ .\u00a0\u202f]\d{3})+|\d{4,6})\s?€/g, (_, before: string, value: string) => `${before}€${Number(value.replace(/\D/g, "")).toLocaleString("en-US")}`)
     .replace(/\b(USD|GBP|EUR)\s?(\d[\d,]*(?:\.\d+)?\s*[kK]?)/g, (_, code: string, value: string) => `${sign[code]}${value}`)
@@ -363,6 +365,8 @@ function periodOf(sentence: string, min: number | null): PostingPay["period"] {
   const text = sentence.replace(/\b(?:\d+|six|nine|ten|eleven|twelve)[- ](?:month|year|hour)s?\b/gi, " ");
   if (/\b(?:hour|hr|hourly)\b/i.test(text)) return "hour";
   if (/\b(?:month|mo)\b/i.test(text)) return "month";
+  // "$5,412 - $6,578 Monthly"; a yearly salary "paid monthly" stays yearly.
+  if (/(?<!paid )\bmonthly\b/i.test(text) && (min === null || (min >= 200 && min < 20000))) return "month";
   if (/\b(?:year|yr|annum|annual(?:ly)?)\b/i.test(text)) return "year";
   return min === null ? null : min >= 10000 ? "year" : min < 200 ? "hour" : null;
 }

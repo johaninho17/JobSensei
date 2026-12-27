@@ -37,6 +37,12 @@ function openingTitleLabel(markdown: string): string | null {
 /** "Now Hiring: Certified Nursing Assistant": the role is what follows. */
 const HIRING_LEAD = /^(?:(?:we(?:'|’)re |we are )?(?:now |urgently )?hiring|job opening|vacancy)\s*[:!–—-]\s*(?=\S)/i;
 
+/** The line without that opening; "Now hiring: Line Cook!" also loses its exclamation mark when a role is left. */
+function withoutHiringLead(line: string): string {
+  const rest = line.replace(HIRING_LEAD, "");
+  return rest !== line && isRole(rest) ? rest.replace(/\s*!+$/, "") : rest;
+}
+
 /** A line of a list ("- Lead a team", "2) Keep stock") is never the title (#759). */
 const LIST_LINE = /^\s*(?:[-*+•·‣◦▪●]|\d{1,2}[.)])\s+/;
 
@@ -45,7 +51,8 @@ const LIST_LINE = /^\s*(?:[-*+•·‣◦▪●]|\d{1,2}[.)])\s+/;
  * heading. That line is the title when it is short, has no label, and is not a sentence.
  */
 export function firstLineTitle(markdown: string): string | null {
-  const line = markdown.replace(/\r\n?/g, "\n").split("\n").map((value) => value.replace(/^#+\s*/, "").replace(/\*\*/g, "").trim()).find(Boolean)?.replace(HIRING_LEAD, "");
+  const opening = markdown.replace(/\r\n?/g, "\n").split("\n").map((value) => value.replace(/^#+\s*/, "").replace(/\*\*/g, "").trim()).find(Boolean);
+  const line = opening && withoutHiringLead(opening);
   if (!line || line.length > 90 || line.length < 3 || LIST_LINE.test(line)) return null;
   if (/[.!?]$/.test(line) || /^[^:]{1,30}:\s/.test(line) || /^(?:original\s+)?job\s+description$|^(?:about|overview|summary|description|apply|job details?)\b/i.test(line)) return null;
   return line;
@@ -93,14 +100,15 @@ const companyLine = (text: string | undefined) => Boolean(text && text.length >=
  */
 function openingBlock(lines: string[]): { title: string | null; company: string | null; location: string | null } {
   const [opening = "", second = "", third = ""] = lines;
-  const first = LIST_LINE.test(opening) ? "" : opening.replace(HIRING_LEAD, "");
+  const first = LIST_LINE.test(opening) ? "" : withoutHiringLead(opening);
   const [name, ...rest] = second.split(/\s+[·•|—–-]\s+/);
   const beside = rest.map(placeLine).find(Boolean) ?? null;
   if (isRole(first) && beside && companyLine(name)) return { title: first, company: name!, location: beside };
   // "Fernhollow Public Schools, Boise, ID": only a name that says what kind of place it is, so a second town never is one.
   const joined = /^(.+?),\s*([^,]+,\s*[^,]+)$/.exec(second);
   if (isRole(first) && joined && ORGANISATION.test(joined[1]!) && companyLine(joined[1]) && placeLine(joined[2])) return { title: first, company: joined[1]!, location: placeLine(joined[2]) };
-  const below = placeLine(third);
+  // LinkedIn puts the posting's age and applicants behind the place: "Memphis, TN · 2 weeks ago · Over 100 applicants".
+  const below = placeLine(third) ?? (/\bago\b|\bapplicants?\b/i.test(third) ? placeLine(third.split(/\s+[·•|]\s+/)[0]) : null);
   if (isRole(first) && below && companyLine(second)) return { title: first, company: second, location: below };
   if (below && companyLine(first) && isRole(second) && !LIST_LINE.test(second) && !/[.!?]$/.test(second)) return { title: second, company: first, location: below };
   return { title: null, company: null, location: isRole(first.split(/\s+[-–—]\s+/)[0]!) ? placeLine(second) ?? placeLine(name) ?? beside ?? below : null };
@@ -127,6 +135,36 @@ function roleDashCompany(line: string, markdown: string): { title: string; compa
   return LEGAL_ENDING.test(company) || employer ? { title: title.trim(), company: company.trim() } : null;
 }
 
+/** "Invites applications for the position of": the employer is before it, the role after it, on the line or beside it. */
+const INVITES = /^(.*?)\s*\b(?:(?:is )?(?:now )?(?:invites|inviting|accepting|accepts)) applications for (?:the |an? )?(?:position|post|role|job)s? of\s*:?\s*(.*)$/i;
+
+function invitedRole(lines: string[]): { title: string; company: string | null } | null {
+  const at = lines.findIndex((line) => INVITES.test(line));
+  if (at < 0) return null;
+  const [, before = "", after = ""] = INVITES.exec(lines[at]!)!;
+  const title = (after || lines[at + 1] || "").replace(/[.!]$/, "").trim();
+  const company = (before || lines[at - 1] || "").trim();
+  return title.length >= 3 && title.length <= 90 && !title.includes(":") && !LIST_LINE.test(title) ? { title, company: companyLine(company) ? company : null } : null;
+}
+
+/** A place people go to work ("a busy neighborhood kitchen"): its own town is where the job is, unlike a company's. */
+const PREMISES = "(?:kitchen|restaurant|caf[eé]|coffee shop|bakery|bar|brewery|shop|store|salon|spa|gym|hotel|inn|farm|clinic|hospital|school|library|museum|theat(?:er|re))";
+/** "The Copper Ladle is a busy neighborhood kitchen on Fourth Street in Asheville, NC": the name, and the town when it is stated. */
+const EMPLOYER_SENTENCE = new RegExp(`^((?:The )?[A-Z0-9][\\w&'’.-]*(?: (?:(?:of|and|&) )?[A-Z0-9][\\w&'’.-]*){0,4}) is an? (?:${EMPLOYER_KIND}|(?:(?!(?:in|of|for|at|our|the|to|by|with|and)\\b)[\\w'-]+,? ){0,5}(${PREMISES}))(?=[,.;]| (?:on|in|at|with|that|which|serving|located|near)\\b)`, "u");
+
+/** The employer a plain paste introduces in the first lines, when nothing else names it. */
+function introducedEmployer(markdown: string): { company: string; location: string | null } | null {
+  for (const line of openingLines(markdown)) {
+    const sentence = line.split(/(?<=[.!?])\s+(?=[A-Z])/)[0]!;
+    const match = EMPLOYER_SENTENCE.exec(sentence);
+    if (!match || /^(?:this|it|he|she|there|we|our|here|what)\b/i.test(match[1]!) || !companyLine(match[1])) continue;
+    const town = new RegExp(`\\bin ([A-Z][\\p{L}.'’-]*(?: [A-Z][\\p{L}.'’-]*){0,3},\\s*(?:${REGIONS}))\\b`, "u").exec(sentence)?.[1];
+    const premises = match[2] && !/\b(?:based|headquartered|headquarters)\b/i.test(sentence);
+    return { company: match[1]!, location: premises ? placeLine(town) : null };
+  }
+  return null;
+}
+
 /** What a job site puts between the company and the place: its stars and review count, and its buttons. */
 const SITE_LINE = /^(?:\d(?:\.\d)?(?: out of 5(?: stars)?| stars?)?|[\d,]+ reviews?|(?:easy )?apply(?: now)?|save|share|follow)$/i;
 const openingLines = (markdown: string) => markdown.replace(/\r\n?/g, "\n").split("\n").map((value) => value.replace(/^#+\s*/, "").replace(/\*\*/g, "").trim()).filter((value) => value && !SITE_LINE.test(value)).slice(0, 5);
@@ -142,6 +180,8 @@ export function pastedIdentity(markdown: string): { title: string | null; compan
     const split = /^(.{3,80}?)\s*(?:,|\s+at\s+|\s*@\s*)\s*([^,|@]{2,40}?)\s*$/.exec(line);
     if (split && !LIST_LINE.test(line) && line.length <= 120 && ROLE_WORD.test(split[1]!) && namedCompany(split[2]!.trim(), markdown)) return { title: split[1]!.trim(), company: split[2]!.trim() };
   }
+  const invited = invitedRole(lines);
+  if (invited) return invited;
   const dashed = roleDashCompany(lines[0] ?? "", markdown);
   if (dashed) return dashed;
   const first = firstLineTitle(markdown);
@@ -211,17 +251,21 @@ function labeledLocation(markdown: string): string | null {
   // "Job Location:" often holds a street address: only its town is the place.
   const address = value ? null : labeledValue(markdown, ["Job Location", "Work Location"]);
   if (address) return placeIn(address.replace(/\.$/, "").replace(/\s+\d{5}(?:-\d{4})?$/, ""));
+  // "Where: Joliet, Illinois": only when the value is a place, since the word can open any line.
+  const where = value ? null : labeledValue(markdown, ["Where"]);
+  if (where) return placeLine(where) ?? placeLine(placeIn(where) ?? undefined);
   return value && /^(?:hybrid|on[- ]?site|in[- ]office|in[- ]person)\s*:/i.test(value) ? placeIn(value) ?? value : value;
 }
 
 /** Parses labeled metadata. `headingFallback` (job postings only) takes the title from the first `#` heading, else a title-like first line. */
 export function parseJobDescriptionMetadata(markdown: string, options: { headingFallback?: boolean } = { headingFallback: true }): JobDescriptionMetadata {
   const pasted = options.headingFallback && !/^#\s/m.test(markdown) ? pastedIdentity(markdown) : null;
+  const introduced = pasted && !pasted.company ? introducedEmployer(markdown) : null;
   return {
-    company: labeledValue(markdown, ["Company", "Employer", "Company Name", "Employer Name"]) ?? pasted?.company ?? (options.headingFallback ? aboutHeadingCompany(markdown) : null),
+    company: labeledValue(markdown, ["Company", "Employer", "Company Name", "Employer Name"]) ?? pasted?.company ?? (options.headingFallback ? aboutHeadingCompany(markdown) : null) ?? introduced?.company ?? null,
     title: labeledValue(markdown, ["Job Title", "Position Title", "Role Title", "Role", "Position"]) ?? (options.headingFallback ? headingTitle(markdown) ?? pasted?.title ?? openingTitleLabel(markdown) : null),
     location: labeledLocation(markdown) ?? (options.headingFallback ? placeIn(locationHeadingLine(markdown) ?? "") : null)
-      ?? (pasted ? openingBlock(openingLines(markdown)).location : null),
+      ?? (pasted ? openingBlock(openingLines(markdown)).location : null) ?? introduced?.location ?? null,
     jobId: labeledValue(markdown, ["Job ID", "Requisition ID"]),
     url: [labeledValue(markdown, ["Source URL", "Job URL", "URL"]), labeledValue(markdown, ["Source"])].find((value) => value && /^https?:\/\//i.test(value)) ?? null,
   };
