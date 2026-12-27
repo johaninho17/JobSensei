@@ -360,7 +360,7 @@ ipcMain.handle("settings:choose-resume", async (_event, role: "base" | "secondar
 ipcMain.handle("first-setup:use-resume-file", async (_event, path: unknown) => {
   if (typeof path !== "string" || !isAbsolute(path) || !(await stat(path).catch(() => null))?.isFile()) throw new Error("That isn't a file JobSensei can open.");
   refuseOldWordFile(path);
-  if (![".docx", ".pdf", ".md"].includes(extname(path).toLowerCase())) throw new Error("Choose a Word (.docx) or PDF file.");
+  if (![".docx", ".pdf", ".md"].includes(extname(path).toLowerCase())) throw new Error("Choose a Word (.docx), Markdown (.md), or PDF file.");
   return useResumeFile(path, "base");
 });
 ipcMain.handle("first-setup:save-resume-section", async (_event, section: unknown, text: unknown) => {

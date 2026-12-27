@@ -19,7 +19,8 @@ describe("pasted debriefs (#213)", () => {
     expect(found.filter((recording) => recording.state === "new").map((recording) => recording.path).sort()).toEqual([
       "debrief/interview-notes-2026-11-26-2.md", "debrief/interview-notes-2026-11-26.md", "debrief/mock-notes-2026-11-26.md",
     ]);
-    await expect(importRecordingText(root, "short", "interview", null, now)).rejects.toThrow(/Paste/);
+    await expect(importRecordingText(root, "short", "interview", null, now)).rejects.toThrow(/too short/);
+    await expect(importRecordingText(root, "  ", "interview", null, now)).rejects.toThrow(/Paste/);
   });
 
   it("tells Agy an unlinked recording still counts and never to ask which job", async () => {

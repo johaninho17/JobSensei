@@ -157,3 +157,7 @@ button.list-open { cursor: pointer; }
 /* A question can come up over another window. */
 .dialog-backdrop:has(> .confirm-dialog) { z-index: 1801; }
 .confirm-dialog button:focus { outline: none; box-shadow: var(--focus); }
+
+/* Why a field can't be saved, beside the field (#785). */
+.field-problem.field-problem { color: var(--risk); font-size: var(--fs-13); font-weight: var(--fw-strong); }
+.profile-fields { align-items: start; }

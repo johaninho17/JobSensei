@@ -71,7 +71,8 @@ async function namePrefix(workspacePath: string, jobId: string | null): Promise<
  */
 export async function importRecordingText(workspacePath: string, text: string, kind: RecordingKind, jobId: string | null, now = new Date(), stage: string | null = null): Promise<ImportResult> {
   const body = text.replace(/\r\n/g, "\n").trim();
-  if (body.length < 20) throw new Error("Paste the notes or transcript first.");
+  if (!body) throw new Error("Paste the notes or transcript first.");
+  if (body.length < 20) throw new Error("These notes are too short to learn from. Add a sentence or two about how it went.");
   if (body.length > 400_000) throw new Error("That's too long to paste; add it as a file instead.");
   const day = localDay(now);
   const folder = recordingFolder(kind, jobId);
