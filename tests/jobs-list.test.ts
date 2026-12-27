@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canMoveTo, cardFact, entrySentence, groupHead, groupOf, headStep, inOnly, listGroups, matchAsk, matchFlag, firstRows, nextMatch, payWords, placeOfRow, placeWords, postingAsk, rowFact, searchEntries, stateWords, type GroupId, type ListedGroup } from "../src/renderer/jobs-list";
+import { canMoveTo, cardFact, entrySentence, groupHead, groupOf, headStep, inOnly, listGroups, matchAsk, matchFacts, matchFlag, firstRows, nextMatch, placeOfRow, placeWords, postingAsk, rowFact, searchEntries, stateWords, type GroupId, type ListedGroup } from "../src/renderer/jobs-list";
 import { inboxItemSchema, type InboxItem } from "../src/shared/job-search";
 import { jobFolderSummarySchema, jobTrackerSchema, roleFactsSchema, type JobFolderSummary, type TrackerStatus } from "../src/shared/schemas";
 import { liveApplicationCount } from "../src/shared/tracker";
@@ -131,15 +131,17 @@ describe("What a new job asks for", () => {
   it("shows no fact, place or pay for a job without a posting (17f)", () => {
     const none = job("a", null, { ...posting("missing"), ...role(all) });
     expect([postingAsk(none), placeWords(none)]).toEqual([null, null]);
-    expect([payWords("Competitive"), payWords(null)]).toEqual([null, null]);
-    expect(payWords(all.pay)).toBe("$120k to $140k");
-    expect(payWords("$45 - $60 an hour")).toMatch(/^\$45 to \$60.*(?:hour|hr)/);
   });
   it("keeps a clash with the search settings for the open match, and never says what the files lack", () => {
     const fit = { score: 3, why: "", covered: 1, total: 2, gaps: ["Rust", "Ansible"], blockers: ["Security clearance required"], flags: ["Work setup: onsite"] };
     expect(matchFlag(match("a", { fit }))).toBe("On-site, not a setup you search for");
     expect(matchAsk(match("a", { fit }))).toBe("Rust, Ansible");
     expect([matchFlag(match("a")), matchAsk(match("a"))]).toEqual([null, null]);
+  });
+  it("an open match says each fact once, its pay with what is wrong with it (#791)", () => {
+    const fit = { score: 3, why: "", covered: 1, total: 2, gaps: ["Rust", "Ansible"], blockers: [], flags: ["Pay below your floor ($90,000 - $100,000 a year)"] };
+    expect(matchFacts(match("a", { fit, pay: "$90,000 - $100,000 a year", location: "Denver, CO", postedAt: null }))).toEqual(["Pays $90,000 – $100,000 a year, under your minimum", "Denver, CO", "Asks for Rust, Ansible"]);
+    expect(matchFacts(match("a", { fit: { ...fit, flags: ["Work setup: onsite"], gaps: [] }, pay: "$120,000 a year", location: null, postedAt: null }))).toEqual(["On-site, not a setup you search for", "$120,000 a year"]);
   });
 });
 
@@ -158,8 +160,17 @@ describe("What is the same for a group is said once", () => {
   });
   it("a row under Applied has its day, and today is said in a word", () => {
     const sent = job("s", "applied", {}, { appliedAt: "2026-12-12" });
-    expect(rowFact("applied", sent, {}, {}, {}, NOW).text).toBe("Dec 12");
+    expect(rowFact("applied", sent, {}, {}, {}, NOW)).toEqual({ text: "Dec 12", said: "Applied" });
     expect(rowFact("applied", appliedNow("t"), {}, {}, {}, NOW).text).toBe("Today");
+    // The heading says once what the day is.
+    expect(groupHead("applied", entries([sent]), {}, NOW)).toEqual({ label: "Day you applied" });
+  });
+  it("New names what its rows ask for only when one does (#791)", () => {
+    expect(groupHead("new", entries([job("a", null)]), {}, NOW).label).toBe("Added");
+    expect(groupHead("new", entries([job("a", null), job("b", null, { location: null, role: { tools: ["Rust"] } as JobFolderSummary["role"] })]), {}, NOW).label).toBe("Added, and what it asks for");
+  });
+  it("in one column New is shorter, so Applied comes into view (#791)", () => {
+    expect([firstRows("new", [], NOW), firstRows("new", [], NOW, true), firstRows("applied", [], NOW, true)]).toEqual([5, 3, 5]);
   });
 });
 
@@ -209,8 +220,8 @@ describe("The board", () => {
   it("writes the fit before applying, and how long ago after", () => {
     expect(cardFact(job("a", "saved", { rating: 4.31 }), NOW)).toEqual({ rating: 4.31, gate: 3.2 });
     expect(cardFact(job("a", "saved"), NOW)).toBeNull();
-    expect(cardFact(job("a", "applied", { rating: 4 }, { appliedAt: "2026-12-11" }), NOW)).toEqual({ text: "12 days ago", title: "Applied 12 days ago" });
+    expect(cardFact(job("a", "applied", { rating: 4 }, { appliedAt: "2026-12-11" }), NOW)).toEqual({ text: "Dec 11", title: "Applied Dec 11" });
     const history = [{ at: new Date(2026, 11, 13, 9).toISOString(), status: "offer" }, { at: new Date(2026, 11, 23, 9).toISOString(), status: "rejected" }, { at: new Date(2026, 11, 23, 9, 0, 4).toISOString(), status: "offer" }];
-    expect(cardFact(job("f", "offer", {}, { history }), NOW)).toMatchObject({ text: "10 days ago" });
+    expect(cardFact(job("f", "offer", {}, { history }), NOW)).toMatchObject({ text: "Dec 13" });
   });
 });

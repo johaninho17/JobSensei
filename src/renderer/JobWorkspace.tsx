@@ -175,7 +175,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     if (!document) return;
     const target = document;
     // The words the page writes itself are not news.
-    const words = choice === "reword" ? text : choice === "undoAgy" ? line.beforeAgy : choice === "back" ? line.before : null;
+    const words = choice === "reword" ? text : choice === "undoAgy" ? line.beforeAgy : choice === "back" ? line.before : choice === "useAgy" ? line.agysLine : null;
     if (words) own(words);
     let next: JobLines;
     try { next = await window.sensei.jobs.lineChoice(job.id, { document: target, id: line.id, line: line.text, choice, text }); }
@@ -194,7 +194,8 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
       sheet.current?.focus({ preventScroll: true });
       toast("Line taken out.", undo("putIn", line.text));
     }
-    if (choice !== "keep" && now && now.text !== line.text) toast(choice === "reword" ? "Words saved." : "The earlier line is back.", undo("oldWords", now.text));
+    if (choice === "useAgy") toast("Agy's line is back.");
+    else if (choice !== "keep" && now && now.text !== line.text) toast(choice === "reword" ? "Words saved." : "The earlier line is back.", undo("oldWords", now.text));
     if (choice !== "keep") documentsChanged();
     void window.sensei.jobs.getApplicationStatus(job.id).then(onStatus).catch(() => undefined);
   }
@@ -320,6 +321,8 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     lastKind.current = kind;
     if (window.document.activeElement === window.document.body) (strip.current?.hasChildNodes() ? strip : title).current?.focus({ preventScroll: true });
   }, [kind]);
+  // Opening a job, from a row that is gone now or from the job before it, puts the focus on its name.
+  useEffect(() => { if (window.document.activeElement === window.document.body) title.current?.focus({ preventScroll: true }); }, [job.id]);
   const saveOutcome = (result: "accepted" | "declined") => {
     const before = job.tracker?.outcome;
     void onUpdateTracker({ outcome: { stageReached: "offer", reason: "", date: null, ...before, result } }).then(() => toast(result === "accepted" ? "Saved: you accepted the offer." : "Saved: you declined the offer."));

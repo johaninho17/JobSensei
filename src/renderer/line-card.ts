@@ -1,5 +1,6 @@
 // What one line of the resume or letter says about itself, and what can be done with it (U229). LineCard.tsx draws it.
 import { theirWords } from "../shared/whose";
+import type { LineChoice } from "../shared/job-lines";
 import { lineText } from "../shared/line-notes";
 
 export type CardLine = {
@@ -14,6 +15,8 @@ export type CardLine = {
   before?: string | null;
   /** The words before Agy changed the line on the person's request, until they choose; the line then waits for a look. */
   beforeAgy?: string | null;
+  /** Agy's words, when the person put an earlier line in their place. */
+  agysLine?: string | null;
   /** Why the check flags it, in the words of check-wording.ts; null when it doesn't, or once the person kept it. */
   check?: string | null;
   /** The requests of the posting this line answers. */
@@ -21,10 +24,10 @@ export type CardLine = {
   /** What the person's files say, and the text of the line it was found for. */
   source?: { says: string; of: string } | null;
 };
-export type LineChoice = "keep" | "back" | "undoAgy" | "takeOut" | "reword";
+export type { LineChoice };
 /** Said when Agy wrote the line on request and the check has nothing of its own to name. */
 export const AGY_WROTE = "Agy wrote this from what you asked for. Keep it only if it is true and you can explain it in an interview.";
-export const CHOICE_WORDS: Record<LineChoice, string> = { keep: "Keep it, it is true", back: "Put back your earlier line", undoAgy: "Put back the line from before Agy", takeOut: "Take it out", reword: "Change the words" };
+export const CHOICE_WORDS: Record<LineChoice, string> = { keep: "Keep it, it is true", back: "Put back your earlier line", undoAgy: "Put back the line from before Agy", useAgy: "Use Agy's line", takeOut: "Take it out", reword: "Change the words" };
 
 /** Ends Agy's work on this one line. */
 export const STOP_ASKING = "Stop this request";
@@ -54,11 +57,32 @@ export function sourceOf(line: CardLine): string | null {
   return line.source && lineText(line.source.of) === lineText(line.text) ? line.source.says : null;
 }
 
+/**
+ * Where the line has words the one before it had nowhere, as places in its text. Nothing when that is more than half of
+ * them: then the whole line is new and marks would only be noise.
+ */
+export function newWords(text: string, before: string | null | undefined): Array<[number, number]> {
+  if (!before) return [];
+  const plain = (word: string) => word.toLowerCase().replace(/[^\p{L}\p{N}%$+#]/gu, "");
+  const had = new Set(before.split(/\s+/).map(plain));
+  const words = [...text.matchAll(/\S+/g)];
+  const added = words.map((word) => plain(word[0]) !== "" && !had.has(plain(word[0])));
+  if (added.filter(Boolean).length * 2 > words.length) return [];
+  const places: Array<[number, number]> = [];
+  words.forEach((word, at) => {
+    if (!added[at]) return;
+    const end = word.index + word[0].replace(/[,.;:]+$/, "").length;
+    if (added[at - 1]) places.at(-1)![1] = end; else places.push([word.index, end]);
+  });
+  return places;
+}
+
 /** The choices, in one order; none is the main one. Without the old line there is nothing to put back. */
 export function lineChoices(line: CardLine): LineChoice[] {
   return [
     ...(line.check || line.beforeAgy ? ["keep" as const] : []),
     ...(line.beforeAgy ? ["undoAgy" as const] : line.kind === "changed" && line.before ? ["back" as const] : line.kind === "new" ? ["takeOut" as const] : []),
+    ...(line.agysLine ? ["useAgy" as const] : []),
     "reword",
   ];
 }

@@ -118,7 +118,7 @@ export function appliedToday(job: MarkedJob, now = new Date()): boolean {
   return localDay(new Date(last.at)) === localDay(now) && (history.at(-2)?.status ?? "saved") === "saved";
 }
 
-/** "Not sent yet": the job goes back to what it was, and the move leaves the history, as Undo does. A date the user set stays. */
+/** "I didn't send it": the job goes back to what it was, and the move leaves the history, as Undo does. A date the user set stays. */
 export function notSentYet(job: MarkedJob, now = new Date()): JobTrackerUpdate | null {
   if (!appliedToday(job, now)) return null;
   return { undo: true, status: "saved", ...(job.tracker!.appliedAt === localDay(now) ? { appliedAt: null } : {}) };

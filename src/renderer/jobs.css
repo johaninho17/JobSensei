@@ -24,7 +24,7 @@
 }
 
 /* An open row: its first text holds the focus, so it needs no ring of its own. */
-.row-lead { margin: 0 0 var(--space-2); font-size: var(--fs-16); font-weight: var(--fw-strong); }
+.row-lead { display: flex; flex-wrap: wrap; gap: 2px var(--space-5); margin: 0 0 var(--space-2); font-size: var(--fs-16); font-weight: var(--fw-strong); }
 .row-lead:focus { outline: none; }
 .list-detail > .row-choices:nth-child(2) { margin-top: 0; }
 .row-choices { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-top: var(--space-3); }

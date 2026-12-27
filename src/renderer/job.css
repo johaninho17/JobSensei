@@ -42,7 +42,7 @@
   .job-step .next .btn-link { padding-inline: 0; }
   .job-step .next:has(.pdf-chip) small { display: none; }
   .job-step .pdf-chip svg { display: none; }
-  .job-step .pdf-chip-file { padding-inline: var(--space-2); }
+  .job-step .next .pdf-chip-file { padding-inline: var(--space-2); }
 }
 
 /* Agy open below in a narrow window: the header gives up its air, so the document is still in view. */

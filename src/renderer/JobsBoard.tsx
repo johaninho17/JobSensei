@@ -94,11 +94,11 @@ function JobCard({ job, handlers, selecting, selected, dragged, onSelect, onDrag
     onDragEnd={onDragEnd}>
     <div className="job-card-title">
       {selecting && <input type="checkbox" className="job-select" checked={selected} aria-label={`Select ${name}, ${title}`} onClick={(event) => event.stopPropagation()} onChange={(event) => onSelect({ shiftKey: (event.nativeEvent as globalThis.MouseEvent).shiftKey })} />}
-      <h3><button ref={titleRef} title={title}><span>{title}</span></button></h3>
+      <h3><button ref={titleRef} title={title} aria-label={`${title}, ${name}`}><span>{title}</span></button></h3>
     </div>
     <p>{name}</p>
     <div className="job-card-fact">
-      <span className="job-card-fact-text">{fact && ("rating" in fact ? <FitBadge rating={fact.rating} gate={fact.gate} /> : <span title={fact.title}>{fact.text}</span>)}</span>
+      <span className="job-card-fact-text">{fact && ("rating" in fact ? <FitBadge rating={fact.rating} gate={fact.gate} /> : fact.title ? <span title={fact.title}><span aria-hidden="true">{fact.text}</span><span className="sr-only">{fact.title}</span></span> : <span>{fact.text}</span>)}</span>
       {handlers.favorite && <span className="job-star" role="img" aria-label="Favorite">★</span>}
       <JobMenuButton job={job} handlers={handlers} />
     </div>

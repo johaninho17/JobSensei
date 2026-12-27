@@ -2,6 +2,7 @@
 // while a line still needs a look, and it names the changed lines nobody opened instead of calling them checked.
 import { plural } from "./app-shared";
 import { appliedToday } from "../shared/tracker";
+import { NOT_SENT } from "./words";
 
 export type ResumeStep = { kind: "check" | "pdfs" | "applied"; sentence: string; detail?: string; action: string };
 
@@ -20,7 +21,7 @@ export function resumeStep({ toCheck, notOpened, pdfs, job, now }: {
   job: Parameters<typeof appliedToday>[0];
   now?: Date;
 }): ResumeStep | null {
-  if (appliedToday(job, now)) return { kind: "applied", sentence: "Marked as applied today", action: "Not sent yet" };
+  if (appliedToday(job, now)) return { kind: "applied", sentence: "Marked as applied today", action: NOT_SENT };
   if (toCheck > 0) return { kind: "check", sentence: `${plural(toCheck, "line")} ${toCheck === 1 ? "needs" : "need"} your check`, action: toCheck === 1 ? "Show the line" : "Show the first one" };
   if (pdfs) return null;
   return { kind: "pdfs", sentence: "The PDFs aren't made yet", ...(notOpened ? { detail: `You haven't opened ${plural(notOpened, "changed line")}.` } : {}), action: makePdfsLabel() };

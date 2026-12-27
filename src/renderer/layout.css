@@ -8,6 +8,9 @@
 .btn-quiet { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--control-l); padding: 0 var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-s); color: var(--ink); background: var(--raised); font-weight: var(--fw-strong); }
 .btn-quiet:hover:not(:disabled) { background: var(--hover); }
 .btn-link { padding: 0; border: 0; color: var(--accent); background: none; text-align: left; text-decoration: none; text-underline-offset: 3px; }
+/* A text link looks as low as its words, and still takes a click 24px high. */
+.btn-link { position: relative; }
+.btn-link::after { content: ""; position: absolute; top: 50%; right: 0; left: 0; height: max(100%, var(--space-5)); transform: translateY(-50%); }
 .btn-link:hover:not(:disabled), .btn-link:focus-visible { text-decoration: underline; }
 .btn-primary:disabled, .btn-quiet:disabled, .btn-link:disabled { opacity: .5; cursor: default; }
 
@@ -636,6 +639,7 @@ a.src-link:hover { color: var(--accent); }
 /* The PDF chip (#536): the one thing you drag into an application's file field. */
 .pdf-chip { display: inline-flex; align-items: center; gap: var(--space-2); }
 .pdf-chip-file { display: inline-flex; flex: 1; align-items: center; gap: var(--space-2); min-height: var(--control-m); padding: 2px var(--space-3) 2px var(--space-2); border: 1px dashed var(--accent); border-radius: var(--radius-s); background: var(--leaf-tint); color: var(--accent); cursor: grab; user-select: none; }
+.pdf-chip-file-place { position: relative; display: inline-flex; flex: 1; font: var(--fs-13)/var(--lh-tight) var(--font-ui); }
 .pdf-chip-file:hover { border-style: solid; }
 .pdf-chip-file:active { cursor: grabbing; }
 .pdf-chip-text { display: grid; line-height: var(--lh-tight); text-align: left; }

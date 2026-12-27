@@ -46,7 +46,7 @@ import { moveToCandidate, openCandidate, showAllCandidates } from "./switch-cand
 import { hasUnsavedEdits, leaveBoxOnClose, leaveEdits, whenSaved } from "./unsaved";
 import { AboutYou } from "./AboutYou";
 import { ABOUT_SECTIONS, type AboutSection } from "./about";
-import { PLACES, type PageKind, type PlaceId } from "./places";
+import { PLACES, pageName, windowTitle, type PageKind, type PlaceId } from "./places";
 import { RECORD_PLACE } from "./words";
 import { PageRow, QuickMenu, TopBar, Wordmark } from "./TopBar";
 import { leaveRequest, OPEN_JOB_REQUEST, readSaved, takeRequest, useScrollMemory, writeSaved, writeSession } from "./ui-state";
@@ -893,7 +893,6 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   function showToast(message: string, undo?: () => void, open?: () => void, movedJobId?: string) {
     const id = Date.now() + Math.random();
     setToasts((current) => withToast(current, { id, message, undo, open, movedJobId }));
-    window.setTimeout(() => setToasts((current) => current.filter((toast) => toast.id !== id)), undo || open ? 8000 : 5000);
   }
 
   // Applications with no reply archive themselves once the user said yes (#650; electron/auto-archive.ts owns the rule).
@@ -1265,6 +1264,10 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   const recentForStatus = recentJobIds.slice(0, 3).map((id) => jobs.find((job) => job.id === id)).filter((job): job is JobFolderSummary => Boolean(job) && job!.id !== viewedJob?.id);
   // Starred jobs are offered by the search before anything is typed (#13, U229).
   const favoriteJobs = jobs.filter((job) => favoriteIds.has(job.id)).sort((a, b) => Date.parse(b.modifiedAt) - Date.parse(a.modifiedAt)).slice(0, 8);
+  const pageTitle = setupView.firstRun ? null : currentLocation.kind === "document" ? preview?.name ?? null
+    : currentLocation.kind === "job" ? viewedJob && [viewedJob.title ?? "Role not recorded", jobCompany(viewedJob)].join(", ") : pageName(currentLocation.kind);
+  const candidateName = candidates?.candidates.find((candidate) => candidate.id === candidates.activeId)?.displayName;
+  useEffect(() => { document.title = windowTitle(pageTitle, candidateName, EDITION.productName); }, [pageTitle, candidateName]);
   const aboutName = FEATURES.candidates ? candidateProfile?.identity.fullName ?? candidates?.candidates.find((candidate) => candidate.id === candidates.activeId)?.displayName ?? "Candidate" : RECORD_PLACE;
   const paletteActions: PaletteAction[] = [
     ...favoriteJobs.map((job) => ({ id: `favorite:${job.id}`, title: `${jobCompany(job)}, ${job.title ?? "Role not recorded"}`, subtitle: "Favorite", keywords: "favorite starred", run: () => void openJob(job.id) })),
@@ -1349,6 +1352,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     ...(FEATURES.candidates ? [{ id: "help", label: "Help", run: () => void showPage("docs-home") }] : []),
   ];
   return <main className={`shell${drawer ? " is-agy-drawer" : ""}${layout.agy && layout.agy < AGY_SLIM ? " is-agy-slim" : ""}`} style={shellStyle}>
+    <button type="button" className="btn-quiet skip-link" onClick={() => viewerRef.current?.focus()}>Skip to the page</button>
     <div className="frame-head">
       {/* First setup (U210): only the name and quick settings; the places, search and Agy lead nowhere yet. */}
       {setupView.firstRun ? <header className="topbar"><Wordmark /><span className="topbar-spacer" /><QuickMenu choices={quick} /></header> : <>
@@ -1364,7 +1368,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     <div className="shell-main">
       <SearchPalette open={searchOpen && !setupView.firstRun} actions={paletteActions} onClose={() => setSearchOpen(false)} onOpenResult={openSearchResult} />
       {FEATURES.candidates && settingsModalOpen && <RecruiterSettingsDialog onClose={() => setSettingsModalOpen(false)} />}
-      <section className="viewer-panel" ref={viewerRef}>
+      <section className="viewer-panel" ref={viewerRef} tabIndex={-1}>
         {setupView.page ? FEATURES.candidates ? <CandidateResumeCard name={candidateProfile?.identity.fullName ?? null} problem={readiness?.items.find((item) => item.id === "resume")?.state === "problem" ? readiness.items.find((item) => item.id === "resume")!.detail : null} onChoose={async () => { await chooseResume("base"); await loadReadiness(); }} /> : <FirstSetup profile={candidateProfile} readiness={readiness} hasJobs={workspace.jobCount > 0} signingIn={agySigningIn > 0} onSigningIn={(open) => setAgySigningIn((starts) => open ? starts + 1 : 0)}
           onChooseResume={async (path) => { if (path) await applyResumeSettings(await window.sensei.firstSetup.useResumeFile(path)); else await chooseResume("base"); await loadReadiness(); }}
           onProfile={async (profile) => { setCandidateProfile(profile); await refresh(); await loadReadiness(); }}
@@ -1426,12 +1430,27 @@ type Toast = { id: number; message: string; undo?: () => void; /** Opens the one
 /** Short confirmations with Undo, announced to screen readers. */
 function ToastRegion({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id: number) => void }) {
   return <div className="toast-region" role="status" aria-live="polite">
-    {toasts.map((toast) => <div key={toast.id} className="toast">
-      <span>{toast.message}</span>
-      {toast.undo && <button className="btn-link" onClick={() => { toast.undo!(); onDismiss(toast.id); }}>Undo</button>}
-      {toast.open && <button className="btn-link" onClick={() => { toast.open!(); if (!toast.keep) onDismiss(toast.id); }}>{toast.openLabel ?? "Open job"}</button>}
-      <button className="toast-close" aria-label="Dismiss" onClick={() => onDismiss(toast.id)}>×</button>
-    </div>)}
+    {toasts.map((toast) => <ToastLine key={toast.id} toast={toast} onDismiss={() => onDismiss(toast.id)} />)}
+  </div>;
+}
+
+/** One message. It leaves by itself, but never while the pointer or the focus is on it. */
+function ToastLine({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }) {
+  const [pointed, setPointed] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const dismiss = useRef(onDismiss);
+  dismiss.current = onDismiss;
+  const waits = toast.keep || pointed || focused;
+  useEffect(() => {
+    if (waits) return;
+    const timer = window.setTimeout(() => dismiss.current(), toast.undo || toast.open ? 8000 : 5000);
+    return () => window.clearTimeout(timer);
+  }, [waits]);
+  return <div className="toast" onPointerEnter={() => setPointed(true)} onPointerLeave={() => setPointed(false)} onFocus={() => setFocused(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}>
+    <span>{toast.message}</span>
+    {toast.undo && <button className="btn-link" onClick={() => { toast.undo!(); onDismiss(); }}>Undo</button>}
+    {toast.open && <button className="btn-link" onClick={() => { toast.open!(); if (!toast.keep) onDismiss(); }}>{toast.openLabel ?? "Open job"}</button>}
+    <button className="toast-close" aria-label="Dismiss" onClick={onDismiss}>×</button>
   </div>;
 }
 

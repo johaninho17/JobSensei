@@ -31,7 +31,8 @@ export function CandidateGate({ children }: { children: (state: CandidatesState)
   useEffect(() => { let saved: string | null = null; try { saved = readSaved("sensei-theme-v2"); } catch { saved = null; } document.documentElement.dataset.theme = saved === "dark" ? "dark" : "light"; }, []);
   useEffect(() => { void window.sensei.candidates.state().then(setState, (caught) => setError(message(caught))); }, []);
   const active = state?.candidates.find((candidate) => candidate.id === state.activeId) ?? null;
-  useEffect(() => { document.title = active ? `${active.displayName} · ${EDITION.productName}` : EDITION.productName; }, [active?.displayName]);
+  // With a candidate open the page names the window (App.tsx).
+  useEffect(() => { if (!active) document.title = EDITION.productName; }, [!active]);
   if (error) return <main className="candidates-home"><Problem>{error}</Problem></main>;
   if (!state) return null;
   if (!active) return <CandidatesHome state={state} />;
