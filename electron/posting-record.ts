@@ -225,7 +225,8 @@ const firstSentence = (text: string) => short((/^(.+?[.!?])(?:\s|$)/.exec(text)?
 
 // ---- Pay -------------------------------------------------------------------------------------------------
 const AMOUNT = String.raw`[$£€]\s?\d[\d,]*(?:\.\d+)?\s*[kK]?`;
-const RANGE = new RegExp(String.raw`(?:between\s+)?(${AMOUNT})\s*(?:USD|GBP|EUR)?\s*(?:[-–—]|to|and)\s*(${AMOUNT.replace("[$£€]\\s?", "[$£€]?\\s?")})(\s*(?:USD|GBP|EUR))?(\s*(?:\/|per|a|an)\s*(?:year|yr|annum|annually|hour|hr|month|mo)\b|\s*annually)?`, "i");
+// LinkedIn writes the period after both ends ("$58K/yr - $66K/yr").
+const RANGE = new RegExp(String.raw`(?:between\s+)?(${AMOUNT})\s*(?:USD|GBP|EUR)?(?:\s*\/\s*(?:year|yr|hour|hr|month|mo))?\s*(?:[-–—]|to|and)\s*(${AMOUNT.replace("[$£€]\\s?", "[$£€]?\\s?")})(\s*(?:USD|GBP|EUR))?(\s*(?:\/|per|a|an)\s*(?:year|yr|annum|annually|hour|hr|month|mo)\b|\s*annually)?`, "i");
 const amount = (value: string) => {
   if (mistypedAmount(value)) return null;
   const number = Number(value.replace(/[^\d.]/g, ""));
@@ -246,6 +247,8 @@ const MILLIONS = /^\s*(?:m|mm|b|bn|million|billion)\b/i;
 function withSigns(line: string): string {
   const sign: Record<string, string> = { USD: "$", GBP: "£", EUR: "€" };
   return line
+    // "48 000 €", "48.000 €": the sign last and a space or point between thousands.
+    .replace(/(^|[^\d.,€$£])(\d{1,3}(?:[ .\u00a0\u202f]\d{3})+|\d{4,6})\s?€/g, (_, before: string, value: string) => `${before}€${Number(value.replace(/\D/g, "")).toLocaleString("en-US")}`)
     .replace(/\b(USD|GBP|EUR)\s?(\d[\d,]*(?:\.\d+)?\s*[kK]?)/g, (_, code: string, value: string) => `${sign[code]}${value}`)
     .replace(/(^|[^$£€\d,.])(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{4,7}(?:\.\d+)?)\s?(USD|GBP|EUR)\b/g, (_, before: string, value: string, code: string) => `${before}${sign[code]}${value} ${code}`);
 }
