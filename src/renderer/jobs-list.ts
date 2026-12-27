@@ -1,6 +1,7 @@
 // What the Jobs page says and in which order (U229): the group of a job, the one fact on its row, the sentence at the
 // top, and what comes after the row a person is on. Pure, so tests/jobs-list.test.ts checks it without a window.
 // JobsHome.tsx draws it; the statuses themselves are src/shared/tracker.ts.
+import { jobSettingsScore } from "../shared/agy-behavior";
 import { theirWords } from "../shared/whose";
 import { localDay, parseDay } from "../shared/dates";
 import { surelyNamed } from "../shared/tool-names";
@@ -320,9 +321,9 @@ function offerDate(job: JobFolderSummary): string | null {
   return index < 0 ? null : history[index]!.at;
 }
 /** The one fact a card shows, by column: fit before applying, then how long ago, the interview round, or the offer's age. */
-export function cardFact(job: JobFolderSummary, now = new Date()): { text: string; title?: string } | null {
+export function cardFact(job: JobFolderSummary, now = new Date()): { text: string; title?: string } | { rating: number; gate: number } | null {
   const status = statusGroupOf(job);
-  if (status === "saved" || status === "drafted") return job.rating === null ? null : { text: `Fit ${job.rating.toFixed(1)} of 5` };
+  if (status === "saved" || status === "drafted") return job.rating === null ? null : { rating: job.rating, gate: jobSettingsScore(job.settingsScore).behavior.fit.gate };
   if (status === "interviewing") return FEATURES.interviews && job.interviewRoundLabel ? { text: job.interviewRoundLabel } : null;
   if (status !== "applied" && status !== "offer") return null;
   const since = status === "applied" ? effectiveAppliedAt(job) : offerDate(job);

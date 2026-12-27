@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type DragEvent } from "react";
 import type { JobFolderSummary } from "../shared/schemas";
 import { statusGroupLabel, statusGroupOf, type StatusGroup } from "../shared/tracker";
-import { jobCompany, plural } from "./app-shared";
+import { FitBadge, jobCompany, plural } from "./app-shared";
 import { BOARD_COLUMNS, END_GROUPS, canMoveTo, cardFact, groupForStatus } from "./jobs-list";
 import { StageMark } from "./StageMark";
 import { JobMenu, JobMenuButton, type JobMenuHandlers } from "./JobMenu";
@@ -98,7 +98,7 @@ function JobCard({ job, handlers, selecting, selected, dragged, onSelect, onDrag
     </div>
     <p>{name}</p>
     <div className="job-card-fact">
-      <span className="job-card-fact-text">{fact && <span title={fact.title}>{fact.text}</span>}</span>
+      <span className="job-card-fact-text">{fact && ("rating" in fact ? <FitBadge rating={fact.rating} gate={fact.gate} /> : <span title={fact.title}>{fact.text}</span>)}</span>
       {handlers.favorite && <span className="job-star" role="img" aria-label="Favorite">★</span>}
       <JobMenuButton job={job} handlers={handlers} />
     </div>

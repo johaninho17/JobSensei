@@ -159,6 +159,10 @@ describe("choices on a line", () => {
     const rest = (text: string) => text.split("\n").filter((row) => !row.startsWith("**Cloud")).join("\n");
     expect(rest(after)).toBe(rest(before));
     expect(skills.kind).toBe("changed");
+    // Undo brings Agy's words back exactly.
+    await chooseLine(root, JOB, { document: "resume", id: null, line: (await line("Cloud & Infrastructure")).text, choice: "oldWords" });
+    expect(await resume()).toBe(before);
+    expect((await line("Cloud & Infrastructure")).kind).toBe("changed");
   });
 
   it("gives back the exact text a rewording replaced, unless that line has changed since", async () => {
