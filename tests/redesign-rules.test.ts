@@ -231,7 +231,8 @@ describe("what the job needs stands apart from what the person would do (#789)",
     const draw = (picked: string | null, few = requests) => renderToStaticMarkup(createElement(RequestList, { requests: few, picked: picked ? { side: "request", id: picked } : null, lineWords: () => undefined, onPick: () => undefined }));
     expect(draw(null).match(/<li/g)).toHaveLength(5);
     expect(draw(null)).toContain("Show all 8");
-    expect(draw("d2").match(/<li/g)).toHaveLength(8);
+    expect(draw("d2").match(/<li/g)).toHaveLength(6);
+    expect(draw("d2")).toContain("Show all 8");
     expect(draw(null, requests.slice(0, 6)).match(/<li/g)).toHaveLength(6);
     expect(draw(null, requests.slice(0, 6))).not.toContain("Show all");
   });

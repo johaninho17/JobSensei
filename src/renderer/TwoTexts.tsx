@@ -64,8 +64,9 @@ export function RequestList({ requests, picked, lineWords, onPick, under }: { re
   const marked = pairOf(picked, requests).requests;
   const [all, setAll] = useState(false);
   const first = firstRequests(requests);
-  // One more than the few is shown too: a button for a single request saves nothing. What the person chose is never hidden.
-  const open = all || requests.length <= first.size + 1 || marked.some((id) => !first.has(id));
+  // One more than the few is shown too: a button for a single request saves nothing. A request the person chose joins the few.
+  const open = all || requests.length <= first.size + 1;
+  const shown = (id: string) => open || first.has(id) || marked.includes(id);
   const row = (request: Request) => {
     const on = marked.includes(request.id);
     // Only for the request the person chose: a chosen line is already marked, and its words under every request it
@@ -78,12 +79,12 @@ export function RequestList({ requests, picked, lineWords, onPick, under }: { re
       {under?.(request.id)}
     </li>;
   };
-  const groups = requestGroups(requests).map((group) => ({ ...group, requests: open ? group.requests : group.requests.filter((request) => first.has(request.id)) })).filter((group) => group.requests.length);
+  const groups = requestGroups(requests).map((group) => ({ ...group, requests: group.requests.filter((request) => shown(request.id)) })).filter((group) => group.requests.length);
   return <>{groups.map((group) => <section key={group.title ?? "all"} aria-label={group.title ?? undefined}>
     {group.title && <h3 className="request-group">{group.title}</h3>}
     <ul className="request-list">{group.requests.map(row)}</ul>
   </section>)}
-    {(!open || all) && requests.length > first.size + 1 && <button type="button" className="btn-link request-more" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${requests.length}`}</button>}
+    {requests.length > first.size + 1 && <button type="button" className="btn-link request-more" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${requests.length}`}</button>}
   </>;
 }
 
