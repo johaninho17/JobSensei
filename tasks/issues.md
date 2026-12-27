@@ -17,12 +17,5 @@ Generated from GitHub Issues by `npm run issues:index`. Do not edit by hand; cha
 | #572 | Agy's drafting rules contradict each other | FEAT-003 |  |
 | #748 | A person has used the app on a Windows PC | FEAT-011 |  |
 | #767 | The installed app has its own icon | FEAT-011 |  |
-| #771 | Faults on the first run: Applied before the letter PDF exists, and three wrong texts | FEAT-001 |  |
 
-## P3
-
-| # | Issue | Features | Blocked |
-|---|---|---|---|
-| #626 | Put an interview round in your calendar with a file, no sign-in | FEAT-005 |  |
-
-8 open, 0 of them for later.
+6 open, 0 of them for later.
