@@ -253,3 +253,53 @@ describe("postings from other fields", () => {
     expect(read("french")).toMatchObject({ company: "Orvelle", pay: { text: "€48,000–€55,000/year" }, requiredItems: ["5 years with SQL", "French and English"] });
   });
 });
+
+describe("postings from other fields, second round", () => {
+  const of = (posting: string) => buildPostingRecord(posting);
+  it("lists unbulleted lines under Qualifications, also when one ends in \"preferred\" or \"is a plus\"", () => {
+    const lines = "Responsibilities:\nWelcome visitors\nAnswer the phone\nQualifications:\nTwo years at a front desk, veterinary preferred\nComfortable with booking software\nSpanish is a plus\nTidy handwriting\nBenefits:\nPaid holidays";
+    const record = of(`Clinic Receptionist\nAlder Creek Vets\nBoise, ID\n${lines}`);
+    expect(record.requiredItems).toEqual(["Two years at a front desk, veterinary preferred", "Comfortable with booking software", "Tidy handwriting"]);
+    expect(record.responsibilities).toEqual(["Welcome visitors", "Answer the phone"]);
+  });
+  it("still ends an unbulleted list at a preferred heading", () => {
+    expect(of("Clerk\n\nQualifications\nTyping\nFiling\nPreferred qualifications\nShorthand\nLatin").requiredItems).toEqual(["Typing", "Filing"]);
+  });
+  it("reads LinkedIn's place beside the posting's age, and leaves the company's paragraph out of the duties", () => {
+    const record = of("Pinemoor Freight Partners\nDispatch Coordinator\nTulsa, OK · 3 weeks ago · Over 100 applicants\n\nAbout the job\nPinemoor Freight Partners arranges flatbed shipping for steel mills across the whole Midwest and beyond.\n\nIn this role you'll book carriers, follow each load to its delivery and keep customers informed along the way.\n\nWhat you'll bring:\n- One year in dispatch");
+    expect(record).toMatchObject({ title: "Dispatch Coordinator", company: "Pinemoor Freight Partners", location: "Tulsa, OK" });
+    expect(record.responsibilities).toEqual(["In this role you'll book carriers, follow each load to its delivery and keep customers informed along the way."]);
+  });
+  it("reads \"You bring\", and every sentence under \"Your shift\"", () => {
+    const record = of("Registered Nurse\n\nYour shift\nOn our 20-bed unit you will care for four adult patients each night. Check vital signs at every round. Teach families what to expect at home.\n\nYou bring\n• Active RN license\n• BLS certification");
+    expect(record.requiredItems).toEqual(["Active RN license", "BLS certification"]);
+    expect(record.responsibilities).toHaveLength(3);
+    expect(of("Registered Nurse\n\nYour shift\nMonday to Friday, 7 a.m. to 3 p.m.\n\nYou bring\n• Active RN license").responsibilities).toEqual([]);
+  });
+  it("reads \"The work\" as duties, \"To be considered\" as requirements, and a range with a note beside each end", () => {
+    const record = of("Third Grade Teacher\n\nThe work\nYou will plan and teach reading and math to a class of about 24 children.\n\nTo be considered\n- Valid teaching license\n- Classroom experience\n\nSalary\nDistrict schedule, $47,200 (Step 1) to $68,900 (Step 10) per year, by years of service.");
+    expect(record.responsibilities).toEqual(["You will plan and teach reading and math to a class of about 24 children."]);
+    expect(record.requiredItems).toEqual(["Valid teaching license", "Classroom experience"]);
+    expect(record.pay).toMatchObject({ text: "$47,200–$68,900/year", min: 47_200, max: 68_900, period: "year" });
+  });
+  it("reads a civil-service announcement: employer, role, monthly pay, and the next capitals heading", () => {
+    const record = of("CITY OF ELM HARBOR\nInvites applications for the position of\nBUDGET ANALYST II\n\nSALARY: $5,120.00 - $6,240.00 Monthly\n\nMINIMUM QUALIFICATIONS\nEducation: A bachelor's degree in finance or a closely related field.\n\nSUPPLEMENTAL INFORMATION\nThe best applicants are invited to an oral board.");
+    expect(record).toMatchObject({ title: "BUDGET ANALYST II", company: "CITY OF ELM HARBOR", location: null, pay: { text: "$5,120.00–$6,240.00/month", period: "month" } });
+    expect(record.requiredItems).toEqual(["Education: A bachelor's degree in finance or a closely related field."]);
+    expect(of("Analyst\n\nSalary: $90,000 - $110,000, paid monthly").pay).toMatchObject({ period: "year" });
+  });
+  it("reads a cook's posting written as sentences", () => {
+    const want = "We want someone who has at least a year on a busy line, holds a food handler card and can stand for eight hours.";
+    const record = of(`Now hiring: Prep Cook!\n\nThe Brass Kettle is a small neighborhood kitchen on Pine Street in Salem, OR. Dinner five nights a week.\n\n${want} Speed matters less to us than care.`);
+    expect(record).toMatchObject({ title: "Prep Cook", company: "The Brass Kettle", location: "Salem, OR" });
+    expect(record.requiredItems).toEqual([want]);
+  });
+  it("leaves the company and place empty when the sentence does not settle them", () => {
+    expect(of("Barista\n\nDenver is a university city in Denver, CO. Come and work.")).toMatchObject({ company: null, location: null });
+    expect(of("Support Engineer\n\nNorthmere is a software company in Austin, TX. The team is spread out.")).toMatchObject({ company: "Northmere", location: null });
+  });
+  it("reads \"Where:\" only when it names a place", () => {
+    expect(of("Warehouse Lead\nCompany: Rookfield\nWhere: Peoria, Illinois").location).toBe("Peoria, IL");
+    expect(of("Warehouse Lead\nCompany: Rookfield\nWhere: our newest building").location).toBeNull();
+  });
+});
