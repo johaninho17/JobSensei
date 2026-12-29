@@ -154,10 +154,10 @@ describe("Lists that repeat themselves (U82, #167)", () => {
     expect(agy).not.toContain("<p>{action.unavailable ?? action.what}</p>");
   });
 
-  it("done setup steps are one line and a fully done group starts folded", async () => {
+  it("done setup steps are one line each, folded under what is missing", async () => {
     const setup = await readFile("src/renderer/SetupAndContext.tsx", "utf8");
-    expect(setup).toContain('item.state === "done" ? <details className="setup-text setup-done">');
-    expect(setup).toContain("defaultOpen={done < items.length}");
+    expect(setup).toContain('<details className="setup-text setup-done"><summary>');
+    expect(setup.indexOf('className="setup-table"')).toBeLessThan(setup.indexOf('<details className="setup-done-group'));
   });
 
   it("Job Search keeps the Quick fit note as a tip and has no notices or per-match explanations (#201)", async () => {
@@ -352,7 +352,7 @@ describe("Page tabs grouped into dropdowns (#239)", () => {
 describe("Profile setup says it once (#240)", () => {
   it("folds done steps into one line, keeps to-dos to one line, and merges the two add buttons", async () => {
     const setup = await readFile("src/renderer/SetupAndContext.tsx", "utf8");
-    expect(setup).toContain('<details className="setup-done-group"><summary>{done} done</summary>');
+    expect(setup).toContain('<details className="setup-done-group panel"><summary>Done');
     expect(setup).toContain('title={item.improves}');
     expect(setup).not.toContain("<small>{item.improves}</small></div>");
     expect(setup).toContain('<details className="jobs-more add-menu"><summary className="btn-quiet">Add ▾</summary>');

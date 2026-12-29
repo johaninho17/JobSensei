@@ -4,12 +4,13 @@ import { useEffect, useState } from "react";
 import { useUiState } from "./ui-state";
 import type { CareerQuestion, QuestionsView } from "../shared/profile-questions";
 
-export function ProfileQuestions({ onToast }: { onToast: (message: string) => void }) {
+export function ProfileQuestions({ onToast, logisticsAbove = false }: { onToast: (message: string) => void; /** Setup lists the empty interview logistics above, so they are not asked here as well (#800). */ logisticsAbove?: boolean }) {
   const [view, setView] = useState<QuestionsView | null>(null);
   const load = () => void window.sensei.profileQuestions.get().then(setView).catch(() => setView(null));
   useEffect(() => { load(); return window.sensei.profileQuestions.onChanged(load); }, []);
   const pending = view?.answers.filter((answer) => answer.status === "pending").length ?? 0;
-  if (!view || (!view.questions.length && !pending && !view.askMore)) return null;
+  const questions = view?.questions.filter((question) => !(logisticsAbove && question.kind === "logistics")) ?? [];
+  if (!view || (!questions.length && !pending && !view.askMore)) return null;
   async function askMore() {
     const added = await window.sensei.profileQuestions.askMore();
     onToast(added ? `${added} new ${added === 1 ? "question" : "questions"}.` : "Nothing more to ask right now.");
@@ -18,7 +19,7 @@ export function ProfileQuestions({ onToast }: { onToast: (message: string) => vo
   return <section className="panel profile-questions" aria-labelledby="profile-questions-title">
     <h2 id="profile-questions-title">Questions for you</h2>
     {view.askMore > 0 && <button className="btn-quiet btn-small pq-more" onClick={() => void askMore()}>Ask me {view.askMore} more</button>}
-    {view.questions.length > 0 && <ul className="pq-list">{view.questions.map((question) => <QuestionRow key={question.id} question={question} onDone={(message) => { onToast(message); load(); }} />)}</ul>}
+    {questions.length > 0 && <ul className="pq-list">{questions.map((question) => <QuestionRow key={question.id} question={question} onDone={(message) => { onToast(message); load(); }} />)}</ul>}
     {pending > 0 && <p className="muted pq-pending">{pending === 1 ? "1 answer is" : `${pending} answers are`} waiting for Agy to add to your career records.</p>}
   </section>;
 }

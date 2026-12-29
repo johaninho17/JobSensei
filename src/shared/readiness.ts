@@ -17,6 +17,8 @@ export const readinessItemSchema = z.object({
   improves: z.string(),
   /** Extra lines to show under the detail (the base resume: what the app read from it). */
   lines: z.array(z.string()).default([]),
+  /** The fields still empty, each on its own, when the step is a form that is partly filled in (#800). */
+  missing: z.array(z.string()).default([]),
   action: z.enum(READINESS_ACTIONS),
   /** The workspace path this item lives at, for "Show in Finder/Explorer". */
   path: z.string().nullable(),

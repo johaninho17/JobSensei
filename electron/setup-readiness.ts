@@ -94,7 +94,7 @@ export async function computeReadiness(input: ReadinessInput): Promise<Readiness
   const features = input.features ?? featuresFor(currentEdition());
   const root = resolve(input.workspacePath);
   const items: ReadinessItem[] = [];
-  const add = (item: Omit<ReadinessItem, "lines"> & { lines?: string[] }) => items.push({ lines: [], ...item });
+  const add = (item: Omit<ReadinessItem, "lines" | "missing"> & { lines?: string[]; missing?: string[] }) => items.push({ lines: [], missing: [], ...item });
 
   // Required -----------------------------------------------------------------------------------------------
   add({
@@ -152,6 +152,7 @@ export async function computeReadiness(input: ReadinessInput): Promise<Readiness
       title: "Interview logistics",
       detail: blanks.length ? `Missing: ${blanks.join(", ")}.` : "All filled in.",
       improves: "Interview prep and application answers use your words for pay, location, and start date; blanks are flagged, never guessed.",
+      missing: logistics ? blanks.map((label) => label[0]!.toUpperCase() + label.slice(1)) : [],
     });
   }
 
@@ -163,15 +164,19 @@ export async function computeReadiness(input: ReadinessInput): Promise<Readiness
       title: "Brief",
       detail: set.length ? `Set: ${set.join(", ")}.` : "Not set yet: roles, work setup, locations, level, pay floor, companies to skip.",
       improves: "\"Who is this for?\" suggests this candidate for postings that fit, says why, and warns about companies to skip.",
+      missing: set.length ? [] : ["Roles", "Work setup", "Locations", "Level", "Pay floor", "Companies to skip"],
     });
     const identity = profile?.identity;
     const logistics = profile?.preferences.interview;
-    const facts = [identity?.email, identity?.phone, identity?.location || logistics?.location, logistics?.workAuthorization, logistics?.compensation, logistics?.noticePeriod].filter((value) => value && value.trim()).length;
+    const answers = Object.entries({ Email: identity?.email, Phone: identity?.phone, Location: identity?.location || logistics?.location, "Work authorization": logistics?.workAuthorization, "Pay expectation": logistics?.compensation, "Start date": logistics?.noticePeriod });
+    const emptyFacts = answers.filter(([, value]) => !filled(value)).map(([label]) => label);
+    const facts = answers.length - emptyFacts.length;
     add({
       id: "facts", level: "recommended", state: facts >= 4 ? "done" : "missing", action: "facts", path: null,
       title: "Application facts",
       detail: facts ? `${facts} of 6 common form answers filled in.` : "Not filled in yet: email, phone, location, work authorization, pay expectation, start date.",
       improves: "The details every employer form asks for, with copy buttons on each job. A phone, email or location you change here also goes on every new resume. Never sent to Agy.",
+      missing: facts >= 4 ? [] : emptyFacts,
     });
   }
 
