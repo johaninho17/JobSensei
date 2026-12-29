@@ -7,7 +7,6 @@ import type { AgyActivity, AgyUsageView, JobFolderSummary, JobQueue } from "../s
 import { poolLabel } from "../shared/agy-models";
 import { jobCompany, plural } from "./app-shared";
 import { DetailColumns, Panel } from "./Templates";
-import { EmptyLine, Loading, Problem } from "./States";
 
 /** A draft that ended with failed checks is "Failed"; one that never reached its check "Stopped"; a search whose Agy part failed "Done in part". */
 const resultLabel = (entry: AgyActivity) => entry.result === "running" ? "Running" : entry.result !== "failed" ? (entry.kind === "search" && entry.result === "warnings" ? "Done in part" : "Done") : entry.steps?.some((step) => step.state === "now" || step.state === "next") ? "Stopped" : "Failed";
@@ -51,7 +50,7 @@ export function QueuePanel({ queue, jobs, onOpenJobs }: { queue: JobQueue; jobs:
   return <Panel title="Queue" action={items.length ? <button className="btn-link" onClick={onOpenJobs}>Open on Jobs</button> : undefined}>
     {items.length ? <ul className="rail-queue">{items.slice(0, 6).map((item) => <li key={item.id} className={`is-${item.status}`}><span>{nameOf(item)}</span><small>{stateOf(item)}</small></li>)}
       {items.length > 6 && <li><span className="muted">and {items.length - 6} more</span></li>}</ul>
-      : <EmptyLine>No jobs waiting.</EmptyLine>}
+      : <p className="empty-line">No jobs waiting.</p>}
   </Panel>;
 }
 
@@ -65,7 +64,7 @@ export function QuotaPanel() {
       <span>{poolLabel(limit.pool)}, {limit.window === "weekly" ? "this week" : "five hours"}</span><strong className="tabular">{limit.remaining}%</strong>
       <meter min={0} max={100} low={15} high={40} optimum={100} value={limit.remaining} aria-label={`${limit.remaining}% left`} />
       {limit.resetsAt && <small>{resetText(limit.resetsAt)}</small>}
-    </li>)}</ul> : <EmptyLine>{reading ? "Reading Agy's quota…" : "Quota isn't available right now."}</EmptyLine>}
+    </li>)}</ul> : <p className="empty-line">{reading ? "Reading Agy's quota…" : "Quota isn't available right now."}</p>}
   </Panel>;
 }
 
@@ -91,9 +90,9 @@ export function AgyRuns({ queue, jobs, onOpenJobs, onOpen }: { queue: JobQueue; 
   }, [running]);
   const shown = all ? entries ?? [] : (entries ?? []).slice(0, FIRST);
   return <DetailColumns
-    main={failed && !entries ? <Problem>Couldn't read Agy's runs.</Problem>
-      : !entries ? <Loading>Reading Agy's runs…</Loading>
-      : !entries.length ? <EmptyLine>Nothing has run yet. Drafts, interview prep and searches show here.</EmptyLine>
+    main={failed && !entries ? <p className="inline-error" role="alert">Couldn't read Agy's runs.</p>
+      : !entries ? <p className="muted">Reading Agy's runs…</p>
+      : !entries.length ? <p className="empty-line">Nothing has run yet. Drafts, interview prep and searches show here.</p>
       : <>
         <ul className="run-cards" aria-label="Runs, newest first">{shown.map((entry) => <RunCard key={entry.id} entry={entry} now={now} onOpen={onOpen} />)}</ul>
         {shown.length < entries.length && <button className="btn-quiet" onClick={() => setAll(true)}>Show all {plural(entries.length, "run")}</button>}

@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { SearchResult, SearchResultKind } from "../shared/schemas";
 import { readSaved, writeSaved } from "./ui-state";
-import { Dialog } from "./Dialog";
-import { theirWords } from "../shared/whose";
 
 export type PaletteAction = {
   id: string;
@@ -23,26 +21,13 @@ function rememberRecent(id: string): void {
 }
 const KIND_LABEL: Record<SearchResultKind, string> = { job: "Job", career: "Context", application: "File", interview: "Interview", action: "Action" };
 
-export type PaletteEntry =
+type PaletteEntry =
   | { type: "result"; result: SearchResult }
   | { type: "action"; action: PaletteAction };
 
-const same = (a: string | null, b: string) => a !== null && a.trim().toLowerCase() === b.trim().toLowerCase();
-
-/**
- * What Enter opens, and what is marked: the entry the person moved to with the arrow keys, else the one job whose company
- * or title is exactly what they typed (U229), else the first match (#718). -1, before anything is typed, opens nothing.
- */
-export function entryForEnter(query: string, entries: PaletteEntry[], moved: number): number {
-  if (moved >= 0) return moved < entries.length ? moved : -1;
-  const exact = entries.flatMap((entry, index) => entry.type === "result" && entry.result.kind === "job" && [entry.result.title, entry.result.company, entry.result.subtitle].some((name) => same(name, query)) ? [index] : []);
-  if (exact.length === 1) return exact[0]!;
-  return query.trim() ? entries.findIndex((entry) => entry.type === "action" || entry.result.kind === "job" || Boolean(entry.result.relativePath)) : -1;
-}
-
 const resultGroups: Array<[SearchResultKind, string]> = [
   ["job", "Jobs"],
-  ["career", "Your files"],
+  ["career", "Career context"],
   ["application", "Application files"],
   ["interview", "Interview and challenge material"],
 ];
@@ -53,13 +38,12 @@ export function SearchPalette({ open, actions, onClose, onOpenResult }: { open: 
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  /** The entry the arrow keys moved to; -1 until they are used. */
-  const [moved, setMoved] = useState(-1);
+  const [activeIndex, setActiveIndex] = useState(0);
 
   const listRef = useRef<HTMLDivElement>(null);
   /** The arrow keys keep the marked result in sight; the mouse never scrolls the list. */
   const move = (to: number) => {
-    setMoved(to);
+    setActiveIndex(to);
     window.requestAnimationFrame(() => listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" }));
   };
 
@@ -68,7 +52,7 @@ export function SearchPalette({ open, actions, onClose, onOpenResult }: { open: 
     setQuery("");
     setResults([]);
     setError("");
-    setMoved(-1);
+    setActiveIndex(0);
     window.setTimeout(() => inputRef.current?.focus(), 0);
   }, [open]);
 
@@ -110,10 +94,7 @@ export function SearchPalette({ open, actions, onClose, onOpenResult }: { open: 
     ...matchingActions.map((action) => ({ type: "action" as const, action })),
   ], [orderedResults, matchingActions]);
 
-  // Results that arrive after an arrow key change what stands where, so the place is chosen again.
-  useEffect(() => setMoved(-1), [entries]);
-  // While the search is still out, only actions are listed; none of them is marked for Enter before the jobs arrive.
-  const activeIndex = loading && moved < 0 ? -1 : entryForEnter(query, entries, moved);
+  useEffect(() => setActiveIndex((index) => Math.max(0, Math.min(index, Math.max(0, entries.length - 1)))), [entries.length]);
 
   if (!open) return null;
 
@@ -131,18 +112,19 @@ export function SearchPalette({ open, actions, onClose, onOpenResult }: { open: 
     return entries.findIndex((entry) => entry.type === "action" && entry.action.id === id);
   }
 
-  return <Dialog label="Find a job" size="l" className="search-palette" closeOnOutside onClose={onClose}>
+  return <div className="search-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <section className="search-palette" role="dialog" aria-modal="true" aria-label="Search Sensei workspace">
       <div className="search-input-row">
         <span aria-hidden="true">⌕</span>
         <input
           ref={inputRef}
           value={query}
-          placeholder="A company, a job title, a file, or something to do"
-          aria-label="Find a job, a file, or something to do"
-          onChange={(event) => { setQuery(event.target.value); setMoved(-1); }}
+          placeholder="Search jobs, context, artifacts, and actions…"
+          aria-label="Search jobs, context, artifacts, and actions"
+          onChange={(event) => { setQuery(event.target.value); setActiveIndex(0); }}
           onKeyDown={(event) => {
             if (event.key === "ArrowDown") { event.preventDefault(); move(Math.min(entries.length - 1, activeIndex + 1)); }
-            if (event.key === "ArrowUp") { event.preventDefault(); move(activeIndex < 0 ? entries.length - 1 : Math.max(0, activeIndex - 1)); }
+            if (event.key === "ArrowUp") { event.preventDefault(); move(Math.max(0, activeIndex - 1)); }
             if (event.key === "Enter" && entries[activeIndex]) { event.preventDefault(); choose(entries[activeIndex]); }
             if (event.key === "Escape") onClose();
           }}
@@ -155,9 +137,9 @@ export function SearchPalette({ open, actions, onClose, onOpenResult }: { open: 
         {!loading && !error && resultGroups.map(([kind, label]) => {
           const grouped = results.filter((result) => result.kind === kind);
           if (!grouped.length) return null;
-          return <section className="search-group" key={kind}><h2>{theirWords(label)}<span>{grouped.length}</span></h2>{grouped.map((result) => {
+          return <section className="search-group" key={kind}><h2>{label}<span>{grouped.length}</span></h2>{grouped.map((result) => {
             const index = indexForResult(result.id);
-            return <button key={result.id} className={index === activeIndex ? "is-active" : ""} role="option" aria-selected={index === activeIndex} disabled={result.kind !== "job" && !result.relativePath} onClick={() => choose({ type: "result", result })}>
+            return <button key={result.id} className={index === activeIndex ? "is-active" : ""} role="option" aria-selected={index === activeIndex} disabled={result.kind !== "job" && !result.relativePath} onMouseEnter={() => setActiveIndex(index)} onClick={() => choose({ type: "result", result })}>
               <span className="search-result-icon">{KIND_LABEL[kind]}</span>
               <span className="search-result-copy"><strong>{result.title}</strong><small>{[result.subtitle, result.relativePath].filter(Boolean).join(" · ")}</small>{result.excerpt && <em>{result.excerpt}</em>}</span>
             </button>;
@@ -165,14 +147,15 @@ export function SearchPalette({ open, actions, onClose, onOpenResult }: { open: 
         })}
         {!loading && matchingActions.length > 0 && <section className="search-group"><h2>{query.trim() ? "Actions" : "Actions, recent first"}<span>{matchingActions.length}</span></h2>{matchingActions.map((action) => {
           const index = indexForAction(action.id);
-          return <button key={action.id} className={index === activeIndex ? "is-active" : ""} role="option" aria-selected={index === activeIndex} onClick={() => choose({ type: "action", action })}>
+          return <button key={action.id} className={index === activeIndex ? "is-active" : ""} role="option" aria-selected={index === activeIndex} onMouseEnter={() => setActiveIndex(index)} onClick={() => choose({ type: "action", action })}>
             <span className="search-result-icon">Action</span>
-            <span className="search-result-copy"><strong>{action.title}</strong>{action.subtitle && <small>{action.subtitle}</small>}</span>
+            <span className="search-result-copy"><strong>{action.title}</strong><small>{action.subtitle}</small></span>
             {action.shortcut && <kbd className="search-shortcut">{action.shortcut}</kbd>}
           </button>;
         })}</section>}
-        {!loading && !error && query.trim() && results.length === 0 && matchingActions.length === 0 && <p className="search-state">Nothing found.</p>}
+        {!loading && !error && query.trim() && results.length === 0 && matchingActions.length === 0 && <p className="search-state">No matching workspace results.</p>}
       </div>
-      <footer className="search-footer"><span>↑↓ to move</span><span>↵ to open</span></footer>
-  </Dialog>;
+      <footer className="search-footer"><span>↑↓ to move</span><span>↵ to open</span><span>? for all shortcuts</span></footer>
+    </section>
+  </div>;
 }

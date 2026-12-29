@@ -1,8 +1,7 @@
 /* Light is the default theme (App reads "sensei-theme-v2"); dark is neutral graphite with green accents.
    Design tokens: the single owner of color, type, spacing, radius, and elevation.
    Rationale and usage: UI_DESIGN_SYSTEM.md.
-   Brass means "do this next" and nothing else, so it shows once per screen (NextStep.tsx; tests/redesign-rules.test.ts).
-   Focus, the open page and the chosen row are green. Leaf means met/ready. Risk means wrong, or for the person to check. */
+   Brass means "do this next" (one per screen) and focus. Leaf means met/ready. Risk means blocked/error. */
 :root {
   /* Width (#520, U185): the one rule. Pages fill the window; reading text (a posting, resume, letter, prep notes) stops
      at about 75 characters; a form stops at --form-max. No page sets its own max-width (tests/design-tokens.test.ts). */
@@ -16,26 +15,14 @@
   --brass: #e3c07c;
   --leaf: #8fd3a8;
   --risk: #f2a291;
-  /* Who a thing comes from (U233), the same on every page: --posting is the employer's, --agy is what Agy wrote, and the
-     person's own is --accent. Always with an icon or a word. Checked for contrast in tests/source-colors.test.ts. */
-  --posting: #93bdf2;
-  --agy: #c9b0f4;
 
   --sunken: color-mix(in srgb, var(--canvas) 72%, #000);
   --line: color-mix(in srgb, var(--ink) 12%, transparent);
   --line-strong: color-mix(in srgb, var(--ink) 26%, transparent);
   --hover: color-mix(in srgb, var(--ink) 6%, transparent);
-  /* The edge of a field, which is known only by it: 3:1 against its background (#752, tests/control-contrast.test.ts). */
-  --line-control: color-mix(in srgb, var(--ink) 38%, transparent);
   --accent: #8fd3a8;
   --on-accent: #10261a;
   --brass-tint: color-mix(in srgb, var(--brass) 15%, transparent);
-  /* The chosen row, request or line. */
-  --pick: color-mix(in srgb, var(--accent) 9%, var(--raised));
-  --posting-tint: color-mix(in srgb, var(--posting) 13%, transparent);
-  --agy-tint: color-mix(in srgb, var(--agy) 13%, transparent);
-  --own-tint: color-mix(in srgb, var(--accent) 13%, transparent);
-  --own-strong: color-mix(in srgb, var(--accent) 34%, transparent);
   --leaf-tint: color-mix(in srgb, var(--leaf) 14%, transparent);
   --risk-tint: color-mix(in srgb, var(--risk) 14%, transparent);
   --scrim: rgba(4, 10, 7, .62);
@@ -64,12 +51,14 @@
   --font-display: var(--font-ui);
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  /* Type scale (#791, U234): 16px is the text people read, 14px what stands beside it, 13px marks and labels. */
+  /* Type scale: 1.25 ratio on a 15px base. */
+  --fs-12: 12px;
   --fs-13: 13px;
+  /* Body size (#551): the approved mocks read at 14px; 15px stays for reading text in documents. */
   --fs-14: 14px;
-  --fs-16: 16px;
-  --fs-20: 20px;
-  --fs-24: 24px;
+  --fs-15: 15px;
+  --fs-18: 18px;
+  --fs-22: 22px;
   --fs-28: 28px;
   --fs-35: 35px;
 
@@ -80,18 +69,6 @@
   --space-5: 24px;
   --space-6: 32px;
   --space-7: 48px;
-  /* 20px, on the same 4px grid: the room for a row's opening mark and the roomier inset of an open panel. */
-  --space-wide: 20px;
-  /* Control heights (#752): small (row actions, chips), medium (most controls), large (fields and the main actions). */
-  --control-s: 32px;
-  --control-m: 36px;
-  --control-l: 40px;
-  /* Two weights, and three line heights: headings and one-line controls, the app's text, long reading. */
-  --fw-normal: 400;
-  --fw-strong: 600;
-  --lh-tight: 1.25;
-  --lh-body: 1.45;
-  --lh-read: 1.65;
   /* Density (U79): every card and page gap reads these, so the whole app tightens in one place. */
   --card-pad: var(--space-4);
   --card-pad-x: var(--space-4);
@@ -108,16 +85,10 @@
   --rail-w: 340px;
   --nav-w: 220px;
 
-  /* The frame: the top bar's height and the page's side padding (narrow windows use --space-5). */
-  --bar-h: 56px;
-  --page-pad: var(--space-6);
-  /* Motion: only things that open, close or change place move, and only this long. */
-  --move: 160ms cubic-bezier(.2, .7, .3, 1);
-
   --radius-s: 6px;
   --radius-m: 10px;
   --radius-pill: 999px;
-  --focus: 0 0 0 2px var(--canvas), 0 0 0 4px var(--accent);
+  --focus: 0 0 0 2px var(--canvas), 0 0 0 4px var(--brass);
 }
 
 :root[data-theme="light"] {
@@ -129,11 +100,8 @@
   --brass: #835a0c;
   --leaf: #28704a;
   --risk: #a63d2c;
-  --posting: #22579b;
-  --agy: #6a3fa3;
   --accent: #1d5c3f;
   --on-accent: #ffffff;
-  --line-control: color-mix(in srgb, var(--ink) 52%, transparent);
   --sunken: color-mix(in srgb, var(--canvas) 94%, var(--ink));
   --scrim: rgba(21, 39, 30, .32);
   --shadow: 0 1px 2px rgba(21, 39, 30, .08), 0 8px 24px rgba(21, 39, 30, .08);
@@ -141,7 +109,7 @@
   --raised-nested: #f2f4f1;
 }
 
-:root { color: var(--ink); background: var(--canvas); font-family: var(--font-ui); font-size: var(--fs-16); line-height: var(--lh-body); font-synthesis: none; -webkit-font-smoothing: antialiased; }
+:root { color: var(--ink); background: var(--canvas); font-family: var(--font-ui); font-size: var(--fs-14); line-height: 1.45; font-synthesis: none; -webkit-font-smoothing: antialiased; }
 body { background: var(--canvas); }
 :focus-visible { outline: none; box-shadow: var(--focus); }
 @media (prefers-reduced-motion: reduce) {
@@ -149,10 +117,10 @@ body { background: var(--canvas); }
 }
 
 /* Base type (#541): one sans, weight 600, a short scale. Labels are sentence case, never all caps. */
-h1, h2, h3 { font-family: var(--font-display); font-weight: var(--fw-strong); letter-spacing: -.01em; line-height: var(--lh-tight); text-wrap: balance; }
-h1 { font-size: var(--fs-24); }
-h2 { font-size: var(--fs-20); }
-h3 { font-size: var(--fs-16); }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 600; letter-spacing: -.01em; line-height: 1.25; text-wrap: balance; }
+h1 { font-size: var(--fs-22); }
+h2 { font-size: var(--fs-18); }
+h3 { font-size: var(--fs-15); }
 p, li { text-wrap: pretty; }
 code, pre, kbd, samp { font-family: var(--font-mono); }
 .tabular, td, .count { font-variant-numeric: tabular-nums; }

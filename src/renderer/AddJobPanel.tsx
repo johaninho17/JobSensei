@@ -3,7 +3,7 @@
 // the formatted posting before it joins the queue. Unsure fields stay empty and marked (U140), never guessed.
 import { useEffect, useId, useRef, useState } from "react";
 import { newQueueItem } from "../shared/job-queue";
-import { TOO_SHORT_PASTE, looksLikePastedPosting, pasteProblem } from "../shared/paste-limits";
+import { looksLikePastedPosting } from "../shared/paste-limits";
 import { asJob } from "../shared/application-history";
 import { findDuplicateJob } from "../shared/job-organize";
 import { effectiveStatus } from "../shared/tracker";
@@ -49,14 +49,13 @@ export function knownBefore(jobs: JobFolderSummary[], deletedJobs: RememberedApp
 export type ExistingJob = { jobId: string; label: string };
 
 /** The toast after Add job: it says where the jobs went and never says Agy will start when the queue is paused. */
-export function addedToast(count: number, ahead: number, how: "queued" | "saved", autoRun: boolean, existing: ExistingJob[] = [], /** Agy is not signed in, so nothing starts yet. */ needsSignIn = false, /** Agy has no quota left: when it is back (#735). */ quota: string | null = null): string {
+export function addedToast(count: number, ahead: number, how: "queued" | "saved", autoRun: boolean, existing: ExistingJob[] = [], /** Agy is not signed in, so nothing starts yet. */ needsSignIn = false): string {
   if (existing.length && !count) return `${existing.length === 1 ? `${existing[0]!.label} is` : `These ${existing.length} jobs are`} already in Jobs. Nothing was added.`;
-  if (existing.length) return `${addedToast(count, ahead, how, autoRun, [], needsSignIn, quota)} ${existing.length === 1 ? `${existing[0]!.label} was` : `${existing.length} were`} already there.`;
+  if (existing.length) return `${addedToast(count, ahead, how, autoRun, [], needsSignIn)} ${existing.length === 1 ? `${existing[0]!.label} was` : `${existing.length} were`} already there.`;
   const jobs = count === 1 ? "Job" : `${count} jobs`;
   if (how === "saved") return `${jobs} saved to Jobs. Not sent to Agy.`;
   if (!autoRun) return `${jobs} saved to Jobs and waiting for Agy. The queue is paused; start it from Jobs.`;
   if (needsSignIn) return `${jobs} saved to Jobs. Agy starts once you sign in.`;
-  if (quota) return `${jobs} saved to Jobs. ${quota}.`;
   return `${jobs} saved to Jobs and waiting for Agy. ${ahead ? `${plural(ahead, "job")} ahead.` : "Agy starts as soon as it is free."}`;
 }
 
@@ -136,8 +135,7 @@ export function AddJobPanel({ jobs, deletedJobs, queue, prefill, onClose, onQueu
         await stage("Pasted posting", null, (id) => window.sensei.jobs.stagePastedJd(value, id, html));
         pastedHtml.current = null;
         setInput("");
-      } else if (pasteProblem(value) === TOO_SHORT_PASTE) setProblem(TOO_SHORT_PASTE);
-      else setProblem(way === "link" ? "Paste a full job link (https://…), one per line." : "Paste the whole job description, or switch to Link.");
+      } else setProblem(way === "link" ? "Paste a full job link (https://…), one per line." : "Paste the whole job description, or switch to Link.");
     } catch (caught) {
       setProblem(messageOf(caught, "That doesn't look like a job description."));
     } finally {
