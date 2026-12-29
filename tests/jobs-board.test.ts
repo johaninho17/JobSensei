@@ -81,7 +81,7 @@ describe("Board columns (#586, #578)", () => {
     const card = html.slice(html.indexOf('<li class="job-card'), html.indexOf("</li>", html.indexOf('<li class="job-card')));
     expect(card).toContain('draggable="true"');
     // The number and its color, never the word on screen (#790); the tooltip and a screen reader hear what it is.
-    expect(card).toContain('aria-label="Fit 4.4 of 5, a strong match"');
+    expect(card).toContain('aria-label="Score 4.4 of 5"');
     expect(card).toContain("fit-badge tabular is-high");
     expect(card.replace(/<[^>]+>/g, " ")).not.toMatch(/\bfit\b/i);
     const tones = [4, 3.5, 3.1].map((rating) => /fit-badge tabular is-(\w+)/.exec(page([job("a", "saved", { rating })]))?.[1]);

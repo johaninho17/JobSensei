@@ -3,7 +3,6 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { Readiness } from "../src/shared/readiness";
-import { FormFactEditor } from "../src/renderer/JobWorkspace";
 import { QuestionRow } from "../src/renderer/ProfileQuestions";
 import { readCareerFiles, SignInFirst } from "../src/renderer/read-career-files";
 
@@ -52,8 +51,4 @@ describe("answer boxes", () => {
     expect(html).not.toContain('aria-label="Your answer"');
   });
 
-  it("are announced with their question on a job's form", () => {
-    const html = renderToStaticMarkup(createElement(FormFactEditor, { jobId: "j", question: { id: "a", label: "Which team do you want to join?" } as never, answer: { id: "a", decision: "skip" } as never, disabled: false }));
-    expect(html).toContain('aria-label="Which team do you want to join?"');
-  });
 });

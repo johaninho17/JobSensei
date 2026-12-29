@@ -32,7 +32,7 @@ describe("interview round page", () => {
     expect(view).toContain("roundAction(step!, FEATURES.mockInterview, today)");
     const job = readFileSync("src/renderer/JobWorkspace.tsx", "utf8");
     expect(job).toContain('{openStep ? <span ref={setActionSlot} /> : queuePlace && queuePlace.state !== "stopped" ? null : main &&');
-    expect(job).toMatch(/showRounds \? interviewLoading \? .*<RoundLine steps=\{steps\}/);
+    expect(job).toMatch(/showRounds && \(interviewLoading \? .*<RoundLine steps=\{steps\}/);
   });
 
   it("shows the rounds, not the application steps, once sent, and wherever a round page is open", () => {

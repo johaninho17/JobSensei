@@ -14,7 +14,7 @@ describe("jobs CSV export", () => {
 
   it("writes a BOM, the header, and one row per job with derived status", () => {
     const csv = jobsToCsv([job({ hasPdfs: true, pdfsAt: "2026-10-20T10:00:00" }), job({ id: "meridian-se", company: "Meridian, Inc.", tracker: { schemaVersion: 1, status: "rejected", appliedAt: "2026-10-01", notes: "Line one\nline two", history: [], updatedAt: null } })]);
-    expect(csv.startsWith("﻿Company,Title,Status,Applied,Fit,Interview,Location,Added,Notes,Job ID\r\n")).toBe(true);
+    expect(csv.startsWith("﻿Company,Title,Status,Applied,Score,Interview,Location,Added,Notes,Job ID\r\n")).toBe(true);
     const lines = csv.slice(1).split("\r\n");
     expect(lines[1]).toBe('Northstar Labs,Support Analyst,Applied,2026-10-20,4.1,,"Remote, US",2026-10-20,,northstar-analyst');
     expect(lines[2]).toContain('"Meridian, Inc."');

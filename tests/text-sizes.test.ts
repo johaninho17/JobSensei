@@ -8,7 +8,7 @@ const LABELS = new Set([
   // Table and list heads, and the sidebar's counts.
   ".side-count", ".side-group-title", ".jobs-table th", ".job-list-head", ".agy-conversation-head", ".group-head", ".section-nav-group", ".doc-rail-title", ".search-group h2", ".artifact-table-row.is-heading",
   // Counts, tags and key caps.
-  ".section-count", ".count", ".da-count", ".run-count", ".side-due", ".side-nav button .side-due", ".status-pill", ".find-tag", ".menu-label", ".edition-badge", ".wordmark-edition", ".fit-badge-source", ".fit-ring-number", ".tab-badge", '.workspace-tabs [role="tab"] .tab-badge', ".eyebrow", ".terminal-status", ".terminal-engine-tag", ".chat-timestamp",
+  ".section-count", ".count", ".da-count", ".run-count", ".side-due", ".side-nav button .side-due", ".status-pill", ".find-tag", ".menu-label", ".edition-badge", ".wordmark-edition", ".fit-badge-source", ".fit-ring-number", ".eyebrow", ".terminal-status", ".terminal-engine-tag", ".chat-timestamp",
   ".search-trigger kbd", ".shortcuts-panel kbd", ".search-shortcut", ".search-input-row kbd",
   // Marks: a letter, an icon, an arrow, a chart's figures.
   ".company-mark", ".file-icon", ".base-mark", ".search-result-icon", ".search-palette .search-result-icon", ".info-tip > summary", ".tab-menu-caret", ".tab-more-caret", ".view-switch-caret", ".ov-chart-num", ".ov-chart-label",

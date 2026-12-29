@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { chmod, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -111,15 +112,24 @@ describe("background question answers", () => {
     expect(after!.questions.map((question) => question.id)).toEqual(["q:1", "q:2"]);
     expect(after!.answers.find((answer) => answer.id === "q:1")!.text).toBe(GOOD);
     expect(prompts[1]).not.toContain("customer outcome you delivered");
-    // A pasted logistics question is skipped without calling Agy; "Answer anyway" sends it.
-    await agent.ask(JOB, "How did you find this job posting?");
-    expect(prompts).toHaveLength(2);
-    const logistics = await agent.get(JOB);
-    // No profile in this workspace, so the fact is asked for (never guessed) and keeps its key for saving in place.
-    expect(logistics!.answers.find((answer) => answer.id === "q:3")).toMatchObject({ decision: "skip", factKey: "heardAbout", reason: expect.stringMatching(/Not in your profile yet/) });
-    await agent.answerAnyway(JOB, "q:3");
+    // A fact is never listed and never sent to Agy (#823), whether pasted alone or among questions that need writing.
+    await expect(agent.ask(JOB, "How did you find this job posting?")).rejects.toThrow(/Nothing here needs writing/);
+    await agent.ask(JOB, "Where are you located?\nDescribe a launch you owned.");
     expect(prompts).toHaveLength(3);
-    expect(prompts[2]).toMatch(/q:3: How did you find this job posting\?\n.*\n  The candidate asked for this one/);
+    expect(prompts[2]).toContain("Describe a launch you owned.");
+    expect(prompts.join("\n")).not.toMatch(/Where are you located|find this job posting/);
+    expect((await agent.get(JOB))!.questions.map((question) => question.label)).not.toContain("Where are you located?");
+  });
+
+  it("leaves out facts saved before, so such a job has no question and no Questions tab", async () => {
+    const root = await workspace();
+    const question = { id: "q:1", label: "Where are you located?", wordLimit: null, writeYourself: false, required: true, logistics: true };
+    await writeFile(join(root, "jobs", JOB, ".sensei", "application_questions.json"), JSON.stringify({ source: "posting", sourceUrl: null, status: "done", questions: [question, { ...question, id: "q:2", label: "Team size", logistics: true, options: ["1", "2"] }], answers: [{ id: "q:1", text: "Denver", decision: "answer", source: "profile" }], message: "Only form questions", startedAt: null, finishedAt: null, durationSeconds: 0, conversationId: null }));
+    const agent = new QuestionAgent({ workspace: () => root, runner: async () => { throw new Error("no"); } });
+    expect(await agent.get(JOB)).toMatchObject({ status: "none", questions: [], answers: [], message: null });
+    const page = readFileSync("src/renderer/JobWorkspace.tsx", "utf8");
+    expect(page).toContain('label: hasQuestions ? "Questions" : "Add a question"');
+    expect(page).toContain('...(hasQuestions ? {} : { more: "Paste one from the application form" })');
   });
 
   it("does nothing beyond a note for links whose form can't be read, and never calls Agy", async () => {

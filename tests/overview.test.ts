@@ -36,7 +36,7 @@ describe("Overview numbers (#490)", () => {
     expect(view.rateEarlier).toBe(1);
     expect(view.months.map((month) => month.month)).toEqual(["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"]);
     expect(view.months.find((month) => month.month === "2026-11")).toMatchObject({ applied: 2, interviewed: 1 });
-    expect(view.byFit.find((row) => row.label === "Fit 4 or more")).toMatchObject({ applied: 2, interviewed: 1 });
+    expect(view.byFit.find((row) => row.label === "4 or more")).toMatchObject({ applied: 2, interviewed: 1 });
   });
 
   it("Learnings agrees on who got an interview", () => expect(computeLearnings(jobs).interviewed).toBe(2));

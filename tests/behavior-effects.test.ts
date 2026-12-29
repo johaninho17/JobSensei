@@ -18,7 +18,7 @@ describe("what a Behavior setting changes in a draft", () => {
     expect(score(withFit({ gate: 5 }))).toBe(score(withFit({ gate: 1 })));
     const result = calculateFitScore(rows, withFit({ strong: 0.5 }).fit);
     expect(gateStatusFor(result, 1)).not.toBe(gateStatusFor(result, 5));
-    expect(BEHAVIOR_EFFECTS["fit-gate"](DEFAULT_AGY_BEHAVIOR).leaves).toBe("The fit score");
+    expect(BEHAVIOR_EFFECTS["fit-gate"](DEFAULT_AGY_BEHAVIOR).leaves).toBe("The score");
   });
 
   it("each wording stop says its own thing, and only the last one lists lines past the files", () => {
