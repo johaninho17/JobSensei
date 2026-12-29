@@ -371,7 +371,7 @@ export function ReportDialog({ candidate, target, onClose }: { candidate: Candid
   const [rows, setRows] = useState<ReportRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { setRows(null); void window.sensei.candidates.report(candidate.id, from, to).then(setRows, (caught) => setError(message(caught))); }, [candidate.id, from, to]);
-  const csv = rows ? ["Company,Title,Sent,Via,Fit,Status,Link", ...rows.map((row) => [row.company, row.title, row.date, row.via, row.fit, row.status, row.link].map((cell) => /[",\n]/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell).join(","))].join("\n") : "";
+  const csv = rows ? ["Company,Title,Sent,Via,Score,Status,Link", ...rows.map((row) => [row.company, row.title, row.date, row.via, row.fit, row.status, row.link].map((cell) => /[",\n]/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell).join(","))].join("\n") : "";
   return <div className="search-overlay" role="presentation" onKeyDown={(event) => { if (event.key === "Escape") onClose(); }}>
     <div className="company-dialog intake-dialog" role="dialog" aria-modal="true" aria-labelledby="report-title">
       <h2 id="report-title">Report for {candidate.displayName}</h2>

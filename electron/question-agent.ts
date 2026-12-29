@@ -5,7 +5,7 @@ import { denylistHits, denylistPromptLines, type DenylistRule } from "../src/sha
 // terminal Agy and the job queue never see it. The app builds one self-contained prompt (questions, the posting, this
 // job's evidence rows, stories, voice, the cover letter, the truth rules), so Agy reads no files. Agy decides per
 // question whether to answer, skip, or give notes, and answers by question kind; the answers are checked here before
-// they are saved. Owner of the answer rules (application-questions.ts only drops form fields and plain logistics).
+// they are saved. Owner of the answer rules (application-questions.ts keeps only the questions that need writing).
 import { readStoryFields } from "../src/shared/profile-fields";
 import { spokenPhrases } from "../src/shared/get-better";
 import { readGetBetter } from "./get-better-read";
@@ -15,8 +15,7 @@ import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import type { ApplicationQuestion, CandidateProfile, EvidenceSnapshot, QuestionAnswer, QuestionDecision, QuestionKind, QuestionsState } from "../src/shared/schemas";
-import { skipAnswer, withProfileAnswers, yourAnswer } from "../src/shared/profile-answers";
-import { WORDS_PER_SENTENCE, fetchApplicationForm, parsePastedQuestions, writtenQuestions, type FormField } from "./application-questions";
+import { WORDS_PER_SENTENCE, fetchApplicationForm, isFactQuestion, parsePastedQuestions, writtenQuestions, type FormField } from "./application-questions";
 import { APPLICATION_FORM_FILE, formQuestionLines } from "./posting-clean";
 import { answerSections, contentWordsOf, findSaved, isFactual, isPlaceholder, questionKey, tooClose, type SavedAnswer } from "../src/shared/answer-bank";
 import { postingRecordFor } from "./posting-record";
@@ -198,11 +197,6 @@ export function parseAnswerReply(response: string): ReplyAnswer[] {
       continues: typeof answer.continues === "string" && answer.continues.trim() ? answer.continues.trim() : null,
     };
   });
-}
-
-/** A logistics question with nothing to answer it from: skipped without asking Agy (profile answers: src/shared/profile-answers.ts). */
-export function logisticsSkip(question: ApplicationQuestion): QuestionAnswer {
-  return skipAnswer(question.id, "Logistics: answer this one yourself in a line.");
 }
 
 export function sentences(text: string): string[] {
@@ -444,6 +438,9 @@ export function letterBody(letter: string): string {
  * One background job at a time per app. `auto` reads the posting's form (only Greenhouse, Ashby, and Lever);
  * `ask` answers pasted questions. State and answers are saved in the job folder, and `onUpdate` fires at each step.
  */
+/** Said when nothing that was pasted needs writing. */
+export const NOTHING_TO_WRITE = "Nothing here needs writing. Facts such as pay, dates or where you live are yours to fill in on the form.";
+
 export class QuestionAgent {
   private chain: Promise<void> = Promise.resolve();
   private active = new Set<string>();
@@ -458,43 +455,22 @@ export class QuestionAgent {
 
   private async stored(jobId: string): Promise<QuestionsState | null> {
     const raw = await read(this.paths(jobId).state);
-    return raw ? JSON.parse(raw) as QuestionsState : null;
+    if (!raw) return null;
+    const state = JSON.parse(raw) as QuestionsState;
+    // Files saved before #823 also hold facts (a location, a dropdown): they are neither shown nor answered any more.
+    const questions = state.questions.filter((question) => !question.logistics && !question.options?.length && !isFactQuestion(question.label));
+    if (questions.length === state.questions.length) return state;
+    return { ...state, ...(questions.length ? {} : { status: "none" as const, message: null }), questions, answers: state.answers.filter((answer) => questions.some((question) => question.id === answer.id)) };
   }
 
-  /** The job's questions, with logistics and choice answers following the profile as it is now (saved when they changed). */
-  async get(jobId: string): Promise<QuestionsState | null> {
-    const state = await this.stored(jobId);
-    if (!state || this.active.has(jobId) || !state.questions.some((question) => question.logistics)) return state;
-    const answers = this.withProfile(state, await this.profile());
-    if (JSON.stringify(answers) === JSON.stringify(state.answers)) return state;
-    return this.save(jobId, { ...state, answers });
-  }
-
-  /** Profile answers for the form-fact questions; Agy's answers for the rest are kept as they are. */
-  private withProfile(state: Pick<QuestionsState, "questions" | "answers">, profile: CandidateProfile | null): QuestionAnswer[] {
-    const facts = withProfileAnswers(state.questions, state.answers, profile);
-    return state.questions.flatMap((question) => {
-      const answer = question.logistics ? facts.find((candidate) => candidate.id === question.id) : state.answers.find((candidate) => candidate.id === question.id);
-      return answer ? [answer] : [];
-    });
-  }
-
-  /** The user's own answer to one question on this job (a line typed, or an option picked); an empty one clears it. */
-  setAnswer(jobId: string, questionId: string, text: string): Promise<void> {
-    return this.enqueue(jobId, async () => {
-      const current = await this.stored(jobId);
-      if (!current?.questions.some((question) => question.id === questionId)) return;
-      const others = current.answers.filter((answer) => answer.id !== questionId);
-      const answers = text.trim() ? [...others, yourAnswer(questionId, text)] : others;
-      await this.save(jobId, { ...current, answers: this.withProfile({ questions: current.questions, answers }, await this.profile()) });
-    });
-  }
+  /** The job's questions that need writing, with their answers. */
+  get(jobId: string): Promise<QuestionsState | null> { return this.stored(jobId); }
 
   isRunning(jobId: string): boolean { return this.active.has(jobId); }
 
   /**
    * Saves answers the candidate used to the answer bank (#162): one question when it was copied, or, after the answers
-   * file was edited, every answer whose text the edit changed. Form-fact, write-yourself, and skipped questions never go in.
+   * file was edited, every answer whose text the edit changed. Write-yourself and skipped questions never go in.
    */
   async keep(jobId: string, questionId?: string): Promise<number> {
     const state = await this.stored(jobId);
@@ -505,9 +481,9 @@ export class QuestionAgent {
     let company: string | null = null;
     try { company = (JSON.parse(contextRaw) as { job?: { company?: string | null } }).job?.company ?? null; } catch { /* no context yet */ }
     const entries: SavedAnswer[] = state.questions.flatMap((question) => {
-      if ((questionId && question.id !== questionId) || question.logistics || question.writeYourself) return [];
+      if ((questionId && question.id !== questionId) || question.writeYourself) return [];
       const answer = state.answers.find((candidate) => candidate.id === question.id);
-      if (!answer || answer.decision !== "answer" || answer.source === "profile" || answer.source === "you") return [];
+      if (!answer || answer.decision !== "answer") return [];
       const body = sections.get(question.label.toLowerCase());
       const text = (body && !isPlaceholder(body) ? body : answer.text ?? "").trim();
       if (!text || (!questionId && text === (answer.text ?? "").trim())) return [];
@@ -525,7 +501,7 @@ export class QuestionAgent {
     return state;
   }
 
-  /** The candidate profile the form-fact answers come from (the workspace's own unless a test passes one). */
+  /** The candidate profile (the workspace's own unless a test passes one). */
   private profile(): Promise<CandidateProfile | null> { return this.options.profile?.() ?? readCandidateProfile(this.options.workspace()); }
 
   private now(): number { return this.options.now?.() ?? Date.now(); }
@@ -560,14 +536,14 @@ export class QuestionAgent {
         return;
       }
       if (!questions.length) { await this.save(jobId, { ...base, status: "none", message: "No written questions on this form." }); return; }
-      await this.answer(jobId, { ...base, questions, answers: withProfileAnswers(questions, [], await this.profile()) });
+      await this.answer(jobId, { ...base, questions, answers: [] });
     });
   }
 
   /** Pasted questions: added to the job's questions (a repeated question is answered again), then answered. */
   ask(jobId: string, text: string): Promise<void> {
     const pasted = parsePastedQuestions(text);
-    if (!pasted.length) return Promise.reject(new Error("Paste at least one question."));
+    if (!pasted.length) return Promise.reject(new Error(NOTHING_TO_WRITE));
     return this.enqueue(jobId, async () => {
       const current = await this.stored(jobId);
       const kept = (current?.questions ?? []).filter((question) => !pasted.some((candidate) => candidate.label.toLowerCase() === question.label.toLowerCase()));
@@ -582,11 +558,10 @@ export class QuestionAgent {
         const answer = isPasted(question.label) ? undefined : earlier(question.label);
         return answer ? [{ ...answer, id: question.id }] : [];
       });
-      const answers = this.withProfile({ questions, answers: carried }, await this.profile());
       await this.answer(jobId, {
-        source: current?.source === "posting" ? "posting" : "pasted", sourceUrl: current?.sourceUrl ?? null, status: "answering", questions, answers, message: null,
+        source: current?.source === "posting" ? "posting" : "pasted", sourceUrl: current?.sourceUrl ?? null, status: "answering", questions, answers: carried, message: null,
         startedAt: new Date(this.now()).toISOString(), finishedAt: null, durationSeconds: null, conversationId: current?.conversationId ?? null,
-      }, new Set(pasted.filter((question) => !question.logistics).map((question) => question.label.toLowerCase())));
+      }, new Set(pasted.map((question) => question.label.toLowerCase())));
     });
   }
 
@@ -595,7 +570,6 @@ export class QuestionAgent {
     return this.enqueue(jobId, async () => {
       const current = await this.stored(jobId);
       const target = current?.questions.find((question) => question.id === questionId);
-      if (target?.options?.length) return;
       if (!current || !target) return;
       const questions = current.questions.map((question) => question.id === questionId ? { ...question, force: true } : question);
       await this.answer(jobId, { ...current, questions, answers: current.answers.filter((answer) => answer.id !== questionId) }, new Set([target.label.toLowerCase()]));
@@ -607,7 +581,7 @@ export class QuestionAgent {
     const started = this.now();
     let pending = state.questions.filter((question) => only ? only.has(question.label.toLowerCase()) : !state.answers.some((answer) => answer.id === question.id));
     if (!pending.length) {
-      await this.save(jobId, { ...state, status: "done", message: state.questions.length ? "Only form questions, answered from your profile; nothing for Agy to answer." : null, finishedAt: new Date(this.now()).toISOString(), durationSeconds: 0 });
+      await this.save(jobId, { ...state, status: "done", message: null, finishedAt: new Date(this.now()).toISOString(), durationSeconds: 0 });
       return;
     }
     await this.save(jobId, { ...state, status: "answering", message: null });
@@ -630,7 +604,7 @@ export class QuestionAgent {
       const fromBank: QuestionAnswer[] = [];
       const earlier: Record<string, string> = {};
       for (const question of pending) {
-        if (question.force || question.writeYourself || question.logistics) continue;
+        if (question.force || question.writeYourself) continue;
         const match = findSaved(bank, question.label, company);
         if (!match) continue;
         if (isFactual(question.label, company, match.saved)) fromBank.push(bankAnswer(question.id, match.saved));

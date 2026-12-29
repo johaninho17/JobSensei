@@ -68,7 +68,7 @@ export function markLines(html: string, notes: LineNote[]): string {
   if (moved) {
     const line = page.createElement("p");
     line.className = "line-note";
-    line.textContent = `${moved === 1 ? "A line" : `${moved} lines`} the last check named ${moved === 1 ? "has" : "have"} changed since. Run the check again in Checks and fit.`;
+    line.textContent = `${moved === 1 ? "A line" : `${moved} lines`} the last check named ${moved === 1 ? "has" : "have"} changed since. Run the check again on the Evaluation page.`;
     top.append(line);
   }
   if (top.childElementCount) page.body.prepend(top);

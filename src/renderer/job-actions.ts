@@ -73,7 +73,7 @@ export function buildJobActions(job: JobFolderSummary | null, interview: Intervi
   // Interview prep, mocks, and debriefs exist only where interviews do (the Recruiter Edition stops at applying).
   // Interview steps are recommended only once a job is in an interview process: Interviewing or Offer, or with rounds,
   // a known process, or interviews recorded. A drafted or applied job has no Agy next step; its next step is the
-  // user's (make the PDF, apply), which the progress strip shows.
+  // user's (make the PDFs, apply): the header's Make PDFs.
   const inProcess = ["interviewing", "offer"].includes(effectiveStatus(job)) || Boolean(interview?.rounds.length || interview?.knownProcess.length || recorded.length);
   if (FEATURES.interviews) {
     if (!inProcess || closed) {

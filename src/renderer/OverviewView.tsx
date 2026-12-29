@@ -66,7 +66,7 @@ export function OverviewView({ jobs, deleted, onForget, onArchiveQuiet, onOpenJo
       </Panel>}
 
       {layout.byFit && <Panel title="What reaches interviews">
-        <table className="learn-table"><thead><tr><th>Fit</th><th>Applied</th><th>Interview</th></tr></thead>
+        <table className="learn-table"><thead><tr><th>Score</th><th>Applied</th><th>Interview</th></tr></thead>
           <tbody>{view.byFit.map((row) => <tr key={row.label}><td>{row.label}</td><td className="tabular">{row.applied}</td><td className="tabular">{row.interviewed} · {pct(row.applied ? row.interviewed / row.applied : null)}</td></tr>)}</tbody>
         </table>
       </Panel>}

@@ -1,10 +1,11 @@
 // Reads an application form's questions from the posting link (Greenhouse, Ashby, Lever). Code only, no AI, and only
-// the mechanical part: it drops fields that are never questions (uploads, contact details) and marks logistics and
-// choice questions ("how did you hear about us", salary, a Yes/No dropdown), which are answered from the profile
-// (src/shared/profile-answers.ts) and never reach Agy. Everything else goes to the background answerer
+// the mechanical part: it keeps the questions that need writing. Uploads, contact details, choices, and facts ("how did
+// you hear about us", salary, where someone lives, yes or no) are the person's own to fill in on the form: they are
+// never listed, answered, or sent to Agy (#823). Everything else goes to the background answerer
 // (question-agent.ts), where Agy decides per question whether to answer, skip, or give notes.
 // Any other job board returns null and nothing happens.
 import { postingRef } from "../src/shared/boards";
+import { factFor } from "../src/shared/profile-answers";
 import type { ApplicationQuestion } from "../src/shared/schemas";
 import { decodeEntities, embeddedPostingUrl, fetchText } from "./jd-fetch";
 import { postingUrl } from "./posting-clean";
@@ -12,15 +13,18 @@ import { appFetch } from "./app-fetch";
 
 export type { ApplicationQuestion };
 
-export type FormField = { label: string; type: "long" | "short" | "choice" | "file" | "other"; required: boolean; description: string; options?: string[] };
+export type FormField = { label: string; type: "long" | "short" | "choice" | "file" | "other"; required: boolean; description: string };
 
 /** Contact and profile fields: never a question to answer. Matched against the whole (short) label. */
 const CONTACT_FIELD = /^\W*(?:(?:(?:preferred|legal|full|first|last|middle|given|family)\s+)*name|e-?mail(?: address)?|phone(?: number)?|mobile|(?:current )?(?:address|city|state|country|zip|postal code|location)|linkedin(?: profile| url)?|website|portfolio|github(?: url)?|twitter|x handle|personal (?:site|website)|pronouns?|gender|race|ethnicity|veteran status|disability(?: status)?|current (?:company|employer|title)|resume\/?cv|cover letter)\b[^?]{0,30}\??\W*$/i;
 /**
- * Logistics: facts only the candidate knows or one-line form answers. Never sent to Agy; shown as skipped
- * ("Answer anyway" still works).
+ * Facts only the candidate knows and one-line form answers, beyond those the profile's rules name (`factFor`).
  */
 const LOGISTICS = /\b(?:hear about|heard about|find (?:this|the|our) (?:job|role|posting|position|opening)|found (?:this|the|our) (?:job|role|posting|position)|learn(?:ed)? about (?:this|the) (?:job|role|position)|referr\w*|who referred|salary|compensation|pay (?:range|expectations?)|desired pay|ote\b|visa|sponsor\w*|authori[sz]ed to work|eligib\w* to work|work authori[sz]ation|relocat\w*|where (?:do you|are you|will you) (?:plan|live|located|based|work)|where are you (?:located|based)|time ?zone|onsite|on-site|in-office|in office|hybrid|commute|start date|notice period|when can you start|earliest (?:start|available)|availability to start|pronouns?|years of (?:professional )?experience\?|how many years|security clearance|background check|non-compete|previously (?:worked|applied)|worked (?:here|for us) before|former employee|secret|decode|encoded|captcha|not a bot)\b/i;
+/** Where someone is, in the words forms use, and yes-or-no questions. */
+const PLACE_OR_YES_NO = /\b(?:(?:which|what) (?:city|state|province|country|region)|current(?:ly)? (?:location|live|living|reside|residing|located|based)|(?:are|will) you (?:currently )?(?:be )?(?:located|based|living|residing)|(?:do|where do) you (?:currently )?(?:live|reside)|where you(?:'re|’re| are)? (?:currently )?(?:live|located|based|reside)|(?:city|state|country|place) of residence|at least 18|over 18)\b|\byes\s*(?:\/|or)\s*no\b/i;
+/** Asks for a story, so words such as "hybrid" or "relocate" in it are its subject, not a fact it asks for. */
+const ASKS_FOR_STORY = /\b(?:a time|an? (?:\w+ )?(?:example|project|situation|challenge|problem))\b/i;
 const WRITE_YOURSELF = /\bwrite (?:this|it) (?:one )?yourself\b|\bin your own words\b|\bwithout (?:the use of |using )?(?:ai|chatgpt|generative ai)\b|\b(?:do not|don't|please don't) use (?:ai|chatgpt|generative ai)\b|\bno ai\b/i;
 const NUMBER_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
 /** Words per sentence used to turn a sentence limit into a word limit. */
@@ -44,40 +48,31 @@ export function sentenceLimit(text: string): number | null {
   return /\d/.test(top) ? Number(top) : NUMBER_WORDS[top] ?? 3;
 }
 
-function question(label: string, description: string, required: boolean, index: number, options: string[] = []): ApplicationQuestion {
+function question(label: string, description: string, required: boolean, index: number): ApplicationQuestion {
   const full = `${label} ${description}`;
-  if (options.length) return { id: `q:${index + 1}`, label: label.trim(), wordLimit: null, sentenceLimit: null, writeYourself: false, required, logistics: true, options };
-  return { id: `q:${index + 1}`, label: label.trim(), wordLimit: wordLimit(full), sentenceLimit: sentenceLimit(full), writeYourself: WRITE_YOURSELF.test(full), required, logistics: isLogistics(label) };
+  return { id: `q:${index + 1}`, label: label.trim(), wordLimit: wordLimit(full), sentenceLimit: sentenceLimit(full), writeYourself: WRITE_YOURSELF.test(full), required };
 }
 
-/** A choice field's option labels, trimmed and de-duplicated (at most 40). */
-function optionLabels(values: unknown[]): string[] {
-  return [...new Set(values.map((value) => plain(String(value ?? ""))).filter(Boolean))].slice(0, 40);
+/** A question that asks for a fact (where someone lives, pay, dates, yes or no), not for something written. */
+export function isFactQuestion(text: string): boolean {
+  return !ASKS_FOR_STORY.test(text) && (LOGISTICS.test(text) || PLACE_OR_YES_NO.test(text) || factFor(text) !== null);
 }
 
-/** A question that is plainly logistics or a one-line form answer (never sent to Agy unless the user asks). */
-export function isLogistics(text: string): boolean {
-  return LOGISTICS.test(text);
-}
-
-/**
- * The form's questions: text fields and choice fields (with their options) that aren't contact details. Logistics and
- * choice questions are marked (`logistics: true`) and answered from the profile; Agy sees only the rest.
- */
+/** The form's questions that need writing: text fields that ask for neither contact details nor a fact. */
 export function writtenQuestions(fields: FormField[]): ApplicationQuestion[] {
   return fields
-    .filter((field) => (field.type === "long" || field.type === "short" || (field.type === "choice" && (field.options?.length ?? 0) > 0)) && !CONTACT_FIELD.test(field.label))
-    .map((field, index) => question(field.label, field.description, field.required, index, field.type === "choice" ? field.options : []));
+    .filter((field) => (field.type === "long" || field.type === "short") && !CONTACT_FIELD.test(field.label) && !isFactQuestion(field.label))
+    .map((field, index) => question(field.label, field.description, field.required, index));
 }
 
-/** Questions pasted in the Questions subtab: one per line, or one per blank-line-separated block. */
+/** Questions added by hand: one per line, or one per blank-line-separated block. Facts among them are left out. */
 export function parsePastedQuestions(text: string): ApplicationQuestion[] {
   const normalized = text.replace(/\r\n?/g, "\n").trim();
   if (!normalized) return [];
   const blocks = /\n\s*\n/.test(normalized) ? normalized.split(/\n\s*\n/) : normalized.split("\n");
   return blocks
     .map((block) => block.replace(/\s*\n\s*/g, " ").replace(/^\s*(?:[-*•]|\d+[.)]|q\d+[:.)]?)\s*/i, "").replace(/[\s,;]+$/, "").trim())
-    .filter((block) => block.length >= 5)
+    .filter((block) => block.length >= 5 && !isFactQuestion(block))
     .map((block, index) => question(block, "", true, index));
 }
 
@@ -89,8 +84,7 @@ export function greenhouseFields(payload: unknown): FormField[] {
   return questions.map((entry) => {
     const kind = entry.fields?.[0]?.type ?? "";
     const type: FormField["type"] = kind === "textarea" ? "long" : kind === "input_text" ? "short" : /select|checkbox|radio/.test(kind) ? "choice" : kind === "input_file" ? "file" : "other";
-    const options = type === "choice" ? optionLabels((entry.fields?.[0]?.values ?? []).map((value) => value.label)) : [];
-    return { label: plain(entry.label ?? ""), type, required: Boolean(entry.required), description: plain(entry.description ?? ""), ...(options.length ? { options } : {}) };
+    return { label: plain(entry.label ?? ""), type, required: Boolean(entry.required), description: plain(entry.description ?? "") };
   }).filter((field) => field.label);
 }
 
@@ -100,8 +94,7 @@ export function ashbyFields(payload: unknown): FormField[] {
   return sections.flatMap((section) => section.fieldEntries ?? []).map((entry) => {
     const kind = entry.field?.type ?? "";
     const type: FormField["type"] = kind === "LongText" ? "long" : kind === "String" || kind === "Email" || kind === "Phone" ? "short" : /Select|Boolean|Location/.test(kind) ? "choice" : kind === "File" ? "file" : "other";
-    const options = kind === "Boolean" ? ["Yes", "No"] : type === "choice" ? optionLabels((entry.field?.selectableValues ?? []).map((value) => value.label)) : [];
-    return { label: plain(entry.field?.title ?? ""), type, required: Boolean(entry.isRequired), description: plain(entry.field?.description ?? ""), ...(options.length ? { options } : {}) };
+    return { label: plain(entry.field?.title ?? ""), type, required: Boolean(entry.isRequired), description: plain(entry.field?.description ?? "") };
   }).filter((field) => field.label);
 }
 
@@ -114,8 +107,7 @@ export function leverFields(html: string): FormField[] {
       for (const field of card.fields ?? []) {
         const kind = field.type ?? "";
         const type: FormField["type"] = kind === "textarea" ? "long" : kind === "text" ? "short" : /select|dropdown|multiple|checkbox/.test(kind) ? "choice" : kind === "file-upload" ? "file" : "other";
-        const options = type === "choice" ? optionLabels((field.options ?? []).map((option) => option.text)) : [];
-        if (field.text) fields.push({ label: plain(field.text), type, required: Boolean(field.required), description: plain(field.description ?? ""), ...(options.length ? { options } : {}) });
+            if (field.text) fields.push({ label: plain(field.text), type, required: Boolean(field.required), description: plain(field.description ?? "") });
       }
     } catch {
       // A card that isn't JSON is not a question card.

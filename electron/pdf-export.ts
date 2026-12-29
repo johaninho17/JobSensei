@@ -239,11 +239,11 @@ export async function exportMarkdownPdfs(workspacePath: string, relativePaths: s
  * status changes. A document that is too long is shown too, so the person sees what to shorten.
  */
 export async function previewPdf(workspacePath: string, relativePath: string, textSize: PdfTextSize = DEFAULT_PDF_TEXT_SIZE): Promise<PagePreview> {
-  const { data, exported, basePages } = await renderPdf(workspacePath, relativePath, textSize, true);
+  const { data, exported, basePages } = await renderPdf(workspacePath, relativePath, textSize);
   return { dataUrl: `data:application/pdf;base64,${Buffer.from(data).toString("base64")}`, pages: exported.pageCount, tooLong: exported.validationStatus === "failed", allowedPages: exported.artifactType === "resume" ? basePages : 1 };
 }
 
-async function renderPdf(workspacePath: string, relativePath: string, textSize: PdfTextSize, preview = false): Promise<{ path: string; data: Uint8Array; readAt: Date; exported: ExportedPdf; basePages: number }> {
+async function renderPdf(workspacePath: string, relativePath: string, textSize: PdfTextSize): Promise<{ path: string; data: Uint8Array; readAt: Date; exported: ExportedPdf; basePages: number }> {
   const isResumeSource = relativePath.startsWith("resumes/");
   if ((!relativePath.startsWith("jobs/") && !isResumeSource) || extname(relativePath).toLowerCase() !== ".md") throw new Error("Only Markdown files inside a job workspace or resumes directory can be exported.");
   const sourcePath = assertInsideWorkspace(workspacePath, resolve(workspacePath, relativePath));
@@ -260,7 +260,7 @@ async function renderPdf(workspacePath: string, relativePath: string, textSize: 
   const readAt = new Date();
   const markdown = await readFile(sourcePath, "utf8");
   const textScale = PDF_TEXT_SCALE[textSize];
-  // Export is the user's approval action; workflow audits do not block it here.
+  // Export is the user's approval action: no check blocks it, and one page too many is said, not refused (#823).
   const window = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });
   const render = async () => {
     let resumeFit: ResumeFit | null = null;
@@ -276,9 +276,6 @@ async function renderPdf(workspacePath: string, relativePath: string, textSize: 
     const pdf = await window.webContents.printToPDF({ printBackground: true, pageSize: "Letter", margins: { top: 0, bottom: 0, left: 0, right: 0 } });
     const pageCount = await pdfPageCount(pdf);
     const validationStatus = pdfValidationStatus(artifactType, pageCount, resumeFit?.overflowRatio, basePages);
-    if (validationStatus === "failed" && !preview) {
-      throw new Error(`The ${artifactType === "resume" ? "resume" : "cover letter"} rendered to ${pageCount} pages${artifactType === "resume" ? `; the base resume uses ${basePages} page${basePages === 1 ? "" : "s"}` : ""}. No PDF was changed. Shorten it and try again.`);
-    }
     const exported = exportedPdfSchema.parse({
       relativePath: relative(workspacePath, outputPath).replaceAll("\\", "/"),
       name: basename(outputPath),

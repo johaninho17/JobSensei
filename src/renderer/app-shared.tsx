@@ -45,11 +45,11 @@ export function StatusPill({ value }: { value: string }) {
   return <span className={`status-pill is-${tone}`}>{normalized}</span>;
 }
 
-/** How well a job fits, as a number and its color, without the word "Fit" (U209, #790). The tooltip and a screen reader hear what it is. */
+/** How well a job matches, as a number and its color (U209, #790). The tooltip and a screen reader hear "Score 4.3 of 5" (#823). */
 export function FitBadge({ rating, gate = FIT_GATE }: { rating: number | null; /** The job's own gate (its stamped settings). */ gate?: number }) {
   if (rating === null) return <span className="fit-badge is-none">—</span>;
   const tone = rating >= 4 ? "high" : rating >= gate ? "mid" : "low";
-  const words = `Fit ${rating.toFixed(1)} of 5, ${tone === "high" ? "a strong match" : tone === "mid" ? "above your bar" : "below your bar"}`;
+  const words = `Score ${rating.toFixed(1)} of 5`;
   return <span className={`fit-badge tabular is-${tone}`} role="img" aria-label={words} title={words}>{rating.toFixed(1)}</span>;
 }
 
@@ -97,8 +97,7 @@ export function formatJobDate(value: string): string {
 export function formatBytes(bytes: number): string { if (bytes < 1024) return `${bytes} B`; if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`; return `${(bytes / (1024 * 1024)).toFixed(1)} MB`; }
 export function plural(count: number, noun: string): string { return `${count} ${noun}${count === 1 ? "" : "s"}`; }
 /**
- * The one wording of a check's findings (U207), used by the job header chip, the progress strip, the checks page and
- * the Agy panel's run card: errors are "to fix", warnings are "to check", both when both.
+ * The one wording of a check's findings (U207), used by the Evaluation page: errors are "to fix", warnings are "to check", both when both.
  */
 export function checkCountLabel(errors: number, warnings: number): string {
   return [errors ? `${errors} to fix` : "", warnings ? `${warnings} to check` : ""].filter(Boolean).join(" · ");

@@ -316,7 +316,7 @@ export function JobsHome({ jobs, onArchiveQuiet, onOrderChange, onOpenJob, onOpe
   const grid = { "--job-grid": jobGrid(columns, selecting), "--job-grid-narrow": jobGrid(columns.filter((column) => column !== "location" && (byApplied || column !== "added")), selecting), "--job-grid-stacked": `${selecting ? "28px " : ""}[fit] 52px [main] minmax(0, 1fr) [state] 144px [actions] 64px` } as React.CSSProperties;
   const listHead = <div className="job-list-head" role="row" style={grid}>
     {selecting && <span role="columnheader"><span className="sr-only">Selected</span></span>}
-    {sortHead("fit", "Fit")}{sortHead("role", "Role")}{sortHead("company", "Company")}
+    {sortHead("fit", "Score")}{sortHead("role", "Role")}{sortHead("company", "Company")}
     {fields.location && <span role="columnheader" className="job-col-wide">Location</span>}
     <span className="job-cell-state">{sortHead("status", "Status")}</span>
     {fields.added && <span className={`${dateColumn} job-cell-date`}>{sortHead("added", byApplied ? "Applied" : "Added")}</span>}
@@ -412,7 +412,7 @@ export function JobsHome({ jobs, onArchiveQuiet, onOrderChange, onOpenJob, onOpe
       <summary>Display</summary>
       <div className="jobs-more-menu menu menu-panel">
         <div className="jobs-sort"><span>Layout</span><div className="segmented jobs-view-layout" role="group" aria-label="Layout">{(["list", "board"] as JobsView[]).map((value) => <button key={value} aria-pressed={view === value} onClick={() => setView(value)}>{value === "list" ? "List" : "Board"}</button>)}</div></div>
-        <label className="jobs-sort"><span>Sort</span><select value={sort} onChange={(event) => setSort(event.target.value as JobsSort)} aria-label="Sort jobs"><option value="added">{byApplied ? "Recently applied" : "Recently added"}</option><option value="fit">Best fit</option><option value="status">Status</option><option value="company">Company A-Z</option><option value="role">Role A-Z</option><option value="settings">Agy settings (boldest first)</option></select></label>
+        <label className="jobs-sort"><span>Sort</span><select value={sort} onChange={(event) => setSort(event.target.value as JobsSort)} aria-label="Sort jobs"><option value="added">{byApplied ? "Recently applied" : "Recently added"}</option><option value="fit">Score</option><option value="status">Status</option><option value="company">Company A-Z</option><option value="role">Role A-Z</option><option value="settings">Agy settings (boldest first)</option></select></label>
         {view === "list" && <label className="jobs-sort"><span>Group</span><select value={group} onChange={(event) => setGroup(event.target.value as Grouping)} aria-label="Group jobs"><option value="none">No groups</option><option value="status">Status</option><option value="company">Company</option><option value="role">Kind of role</option><option value="work">Work setup</option></select></label>}
         {view === "list" && <fieldset className="jobs-sort jobs-fields"><legend>Show</legend>
           <label><input type="checkbox" checked={fields.location} onChange={(event) => setFields({ ...fields, location: event.target.checked })} /> Location</label>
@@ -594,7 +594,7 @@ function JobCard({ job, handlers, selecting, selected, dragged, onSelect, onDrag
     <p>{name}</p>
     <div className="job-card-fact">
       <span className="job-card-fact-text">
-        {fact?.kind === "fit" && <>{fact.rating !== null && <span role="img" aria-label={`Fit ${fact.rating.toFixed(1)} of 5`}><FitBadge rating={fact.rating} gate={jobSettingsScore(job.settingsScore).behavior.fit.gate} /></span>}{fact.blocker && <span className="job-card-blocker">blocker</span>}</>}
+        {fact?.kind === "fit" && <>{fact.rating !== null && <span role="img" aria-label={`Score ${fact.rating.toFixed(1)} of 5`}><FitBadge rating={fact.rating} gate={jobSettingsScore(job.settingsScore).behavior.fit.gate} /></span>}{fact.blocker && <span className="job-card-blocker">blocker</span>}</>}
         {fact?.kind === "text" && <span title={fact.title}>{fact.text}{fact.title && <span className="sr-only">, {fact.title}</span>}</span>}
       </span>
       {handlers.favorite && <span className="job-card-star" role="img" aria-label="Favorite">★</span>}

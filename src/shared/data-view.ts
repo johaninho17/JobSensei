@@ -13,9 +13,9 @@ const HIDDEN = /^(?:id|ids|.*Id|.*Ids|.*Hash|hash|sha256|schemaVersion|version|\
 const TITLE_KEYS = ["title", "name", "question", "heading", "label", "company", "headline", "summary", "text"];
 const ISO = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
 
-/** "startedAt" / "fit_score" → "Started at" / "Fit score". */
+/** "startedAt" / "fit_score" → "Started at" / "Score". */
 export function fieldLabel(key: string): string {
-  const words = key.replace(/[_-]+/g, " ").replace(/([a-z0-9])([A-Z])/g, "$1 $2").trim().toLowerCase();
+  const words = key.replace(/[_-]+/g, " ").replace(/([a-z0-9])([A-Z])/g, "$1 $2").trim().toLowerCase().replace(/\bfit score\b/, "score");
   const sentence = words.charAt(0).toUpperCase() + words.slice(1);
   return sentence.replace(/\b(url|jd|ai|api|pdf|ats)\b/gi, (word) => word.toUpperCase());
 }

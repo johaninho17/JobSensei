@@ -51,7 +51,7 @@ export function computeOverview(jobs: JobFolderSummary[], deleted: JobFolderSumm
     const group = applied.filter((job) => appliedMonth(job) === key);
     months.push({ month: key, label: date.toLocaleDateString(undefined, { month: "short" }), applied: group.length, interviewed: group.filter(reachedInterview).length });
   }
-  const bands: Array<[string, (rating: number | null) => boolean]> = [["Fit 4 or more", (r) => r !== null && r >= 4], ["Fit 3 to 4", (r) => r !== null && r >= 3 && r < 4], ["Fit under 3", (r) => r !== null && r < 3], ["Not rated", (r) => r === null]];
+  const bands: Array<[string, (rating: number | null) => boolean]> = [["4 or more", (r) => r !== null && r >= 4], ["3 to 4", (r) => r !== null && r >= 3 && r < 4], ["Under 3", (r) => r !== null && r < 3], ["Not rated", (r) => r === null]];
   return {
     applied: applied.length,
     interviewed: applied.filter(reachedInterview).length,

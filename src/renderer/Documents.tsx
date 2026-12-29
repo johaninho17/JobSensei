@@ -3,7 +3,6 @@ import { MenuButton, type MenuChoice } from "./Menu";
 import { useUnsavedEdits } from "./unsaved";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { askConfirm, confirmDiscard } from "./confirm";
-import { mayMakePdfs } from "./pdf-question";
 import { createPortal } from "react-dom";
 import { DEFAULT_PDF_TEXT_SIZE, type PdfFreshness, type ChallengeExercise, type ChallengePractice, type FilePreview, type PagePreview, type PdfTextSize } from "../shared/schemas";
 // pdfjs-dist ships the browser runtime without declarations for this subpath.
@@ -22,7 +21,7 @@ import type { LineNote } from "../shared/line-notes";
 import { markLines } from "./line-marks";
 
 /** The check's reasons for a job's resume or letter, and what Keep and Use my base line do (U208). */
-export type DocumentNotes = { notes: LineNote[]; /** A button under a line: the choice and the line's id. */ onAction: (value: string) => void; /** Go to the first line that must be fixed once it is drawn; then onShown clears it. */ showFix?: boolean; onShown?: () => void };
+export type DocumentNotes = { notes: LineNote[]; /** A button under a line: the choice and the line's id. */ onAction: (value: string) => void; };
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
@@ -213,14 +212,6 @@ function MarkdownDocument({ preview, focusAnchor, exportHere, lineNotes, onExpor
   const questionKey = questions.map((question) => question.id).join("|");
   const markedHtml = useMemo(() => lineNotes ? markLines(sectionHeadings(markdownHtml(draft), true), lineNotes.notes) : null, [lineNotes?.notes, draft]);
   useEffect(() => {
-    if (!lineNotes?.showFix || !markedHtml) return;
-    const target = articleRef.current?.querySelector(".line-flag.is-fix, .line-note.is-fix");
-    if (!target) return;
-    target.scrollIntoView({ block: "center" });
-    lineNotes.onShown?.();
-  }, [lineNotes?.showFix, markedHtml]);
-
-  useEffect(() => {
     if (!focusAnchor || mode !== "view" || !articleRef.current) return;
     const normalized = focusAnchor.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 54);
     const target = articleRef.current.querySelector<HTMLElement>(`#question-${normalized}, #question-${normalized}-1, #heading-${normalized}`);
@@ -354,9 +345,6 @@ function MarkdownDocument({ preview, focusAnchor, exportHere, lineNotes, onExpor
         {mode === "edit" && <button className="editor-button" disabled={!dirty || state === "saving"} onClick={() => void save()}>{state === "saving" ? "Saving…" : "Save"}</button>}
         {mode === "edit" && <button className="editor-button" onClick={() => void reloadFromDisk()}>Reload</button>}
         {mode === "view" && canExport && exportHere && <MarkdownExportButton relativePath={preview.relativePath} onExported={onExported} />}
-        {/* On the job page the main button makes the PDFs; here each is dragged into the application (U208). */}
-        {mode === "view" && canExport && !exportHere && preview.relativePath.startsWith("jobs/") && preview.name !== "submission_checklist.md" && <PdfChip source={preview.relativePath} />}
-      
         {/* The file's path, size, and date live in the document's ⋯ menu, not a lone ? (U82, #324). */}
         <details className="jobs-more doc-more"><summary aria-label="File details" title="File details">⋯</summary><div className="jobs-more-menu menu"><p className="menu-note">{preview.relativePath}</p><p className="menu-note">{formatBytes(new Blob([draft]).size)} · {new Date(expectedModifiedAt).toLocaleDateString()}{editable ? "" : " · source file, read only"}</p>{!exportHere && canExport && <PdfFileItems source={preview.relativePath} />}</div></details>
       </span>
@@ -409,7 +397,7 @@ function EvaluationDocument({ markdown }: { markdown: string }) {
   }
   return <div className="evaluation-document">
     <section className="panel evaluation-summary" aria-label="Evaluation summary">
-      <div className="evaluation-score"><span>Fit score</span><strong>{score.replace(/^.*?(\d(?:\.\d+)?\s*\/\s*5).*$/i, "$1")}</strong><small>Direct 100% · strong 75% · adjacent 55%</small></div>
+      <div className="evaluation-score"><span>Score</span><strong>{score.replace(/^.*?(\d(?:\.\d+)?\s*\/\s*5).*$/i, "$1")}</strong><small>Direct 100% · strong 75% · adjacent 55%</small></div>
       <div><span>Apply recommendation</span><strong>{recommendation}</strong></div>
       <div><span>Confidence</span><strong>{confidence}</strong></div>
     </section>
@@ -508,7 +496,7 @@ function filterQuestionBank(markdown: string, filter: QuestionFilter): string {
 }
 
 export function PdfTextSizeSelect({ value, onChange, disabled }: { value: PdfTextSize; onChange: (value: PdfTextSize) => void; disabled: boolean }) {
-  return <label className="pdf-text-size"><span>PDF text</span><select aria-label="PDF text size" value={value} disabled={disabled} onChange={(event) => onChange(event.target.value as PdfTextSize)}><option value="auto">Auto fit</option><option value="large">5% larger</option><option value="largest">10% larger</option></select></label>;
+  return <label className="pdf-text-size"><span>PDF text</span><select aria-label="PDF text size" value={value} disabled={disabled} onChange={(event) => onChange(event.target.value as PdfTextSize)}><option value="auto">Automatic</option><option value="large">5% larger</option><option value="largest">10% larger</option></select></label>;
 }
 
 /**
@@ -517,14 +505,12 @@ export function PdfTextSizeSelect({ value, onChange, disabled }: { value: PdfTex
  */
 /**
  * One document's PDF, saved in the job's own folder (`jobs/<id>/pdfs/`), never copied elsewhere (U136, #303): a missing
- * or out-of-date PDF is made; a current one is left as it is. Returns the PDF's workspace path, or null when the user
- * chose not to make it.
+ * or out-of-date PDF is made; a current one is left as it is. Returns the PDF's workspace path.
  */
-export async function saveDocumentPdf(source: string, textSize: PdfTextSize = DEFAULT_PDF_TEXT_SIZE): Promise<string | null> {
+export async function saveDocumentPdf(source: string, textSize: PdfTextSize = DEFAULT_PDF_TEXT_SIZE): Promise<string> {
   const jobId = source.split("/")[1] ?? "";
   const current = (await window.sensei.files.pdfFreshness(jobId).catch(() => [] as PdfFreshness[])).find((item) => item.source === source && item.state === "current" && item.pdf);
   if (current?.pdf) { toast("This PDF is already up to date in the job's PDFs."); return current.pdf; }
-  if (!await mayMakePdfs([source])) return null;
   const pdf = (await window.sensei.files.exportMarkdownPdf(source, textSize)).relativePath;
   pdfsCreated(source);
   documentsChanged();
@@ -533,22 +519,27 @@ export async function saveDocumentPdf(source: string, textSize: PdfTextSize = DE
 }
 
 /**
- * The one way a PDF leaves the app for an application (#536): above the resume or letter, a chip you drag onto the
- * application's file field. The job page's main button makes the PDFs (U208), so nothing shows before that. One older
+ * The one way a PDF leaves the app for an application (#536): in the job's header, on every tab, a chip you drag onto the
+ * application's file field or press to open (#823). The header's main button makes the PDFs (U208), so nothing shows before that. One older
  * than the last edit says so, with Update; it still drags, since the user may want the sent version.
  */
-export function PdfChip({ source }: { source: string }) {
-  const pdf = usePdfFreshness(source.split("/")[1] ?? null).find((entry) => entry.source === source);
+export function PdfChips({ jobId, onOpen }: { jobId: string; onOpen: (path: string) => void }) {
+  const made = usePdfFreshness(jobId).filter((entry) => entry.pdf && entry.source.startsWith(`jobs/${jobId}/`));
+  return <>{made.map((entry) => <PdfChip key={entry.source} pdf={entry} onOpen={onOpen} />)}</>;
+}
+function PdfChip({ pdf, onOpen }: { pdf: PdfFreshness; onOpen: (path: string) => void }) {
+  const source = pdf.source;
   const [working, setWorking] = useState(false);
-  if (!pdf?.pdf) return null;
+  if (!pdf.pdf) return null;
+  const path = pdf.pdf;
   const make = () => { setWorking(true); void saveDocumentPdf(source).catch((caught: unknown) => toast(messageOf(caught, "Couldn't make the PDF."))).finally(() => setWorking(false)); };
   const what = pdf.kind === "resume" ? "resume" : "cover letter";
   const stale = pdf.state === "stale";
   return <span className={`pdf-chip${stale ? " is-stale" : ""}`}>
-    <MenuButton className="pdf-chip-file-place" listClassName="tab-menu-list" label={`The ${what} PDF`} choices={pdfFileActions({ ...pdf, pdf: pdf.pdf })} buttonProps={{ className: "pdf-chip-file", draggable: true, title: stale ? `Made before your last edit. Drag it onto a file field, or Update first.` : `${pdf.pdf.split("/").pop()}: drag onto the application's file field`,
+    <MenuButton className="pdf-chip-file-place" listClassName="tab-menu-list" label={`The ${what} PDF`} choices={[{ id: "open", label: "Open the PDF", run: () => onOpen(path) }, ...pdfFileActions({ ...pdf, pdf: path })]} buttonProps={{ className: "pdf-chip-file", draggable: true, title: stale ? `Made before your last edit. Drag it onto a file field, or Update first.` : `${pdf.pdf.split("/").pop()}: drag it onto the application's file field, or press to open it`,
       onDragStart: (event) => { event.preventDefault(); window.sensei.files.startPdfDrag(pdf.pdf!); } }}>
       <svg aria-hidden="true" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><path d="M5 2h7l4 4v12H5z" /><path d="M12 2v4h4" /></svg>
-      <span className="pdf-chip-text"><strong>{what === "resume" ? "Resume PDF" : "Cover letter PDF"}</strong><small>{stale ? "Out of date" : "Drag into the application"}</small></span>
+      <span className="pdf-chip-text"><strong>{what === "resume" ? "Resume PDF" : "Cover letter PDF"}</strong><small>{stale ? "Out of date" : "Drag or open"}</small></span>
     </MenuButton>
     {stale && <button className="editor-button" disabled={working} onClick={make} aria-label={`Update the ${what} PDF`}>{working ? "Updating…" : "Update"}</button>}
   </span>;
@@ -584,12 +575,11 @@ function MarkdownExportButton({ relativePath, onExported }: { relativePath: stri
   async function exportPdf() {
     setState("working");
     try {
-      if (!await mayMakePdfs([relativePath])) { setState("idle"); return; }
       const result = await window.sensei.files.exportMarkdownPdf(relativePath, textSize);
       const pageUse = result.pageFillRatio === null ? "" : `, ${Math.round(result.pageFillRatio * 100)}% page use`;
-      setState(result.validationStatus === "warning" ? "warning" : "done");
+      setState(result.validationStatus === "passed" ? "done" : "warning");
       // Done is a toast; only a PDF that needs a look (two pages) keeps a note beside the button (U89).
-      setMessage(result.validationStatus === "warning" ? `${result.pageCount} pages${pageUse}: review the PDF` : "");
+      setMessage(result.validationStatus === "passed" ? "" : `${result.pageCount} pages${pageUse}: review the PDF`);
       toast(`PDF saved (${result.pageCount} page${result.pageCount === 1 ? "" : "s"}).`);
       pdfsCreated(relativePath);
       documentsChanged();
@@ -600,12 +590,12 @@ function MarkdownExportButton({ relativePath, onExported }: { relativePath: stri
       announce(`PDF export failed: ${messageOf(caught, "unknown error")}`);
     }
   }
-  return <span className="markdown-actions"><PdfTextSizeSelect value={textSize} onChange={setTextSize} disabled={state === "working"} /><button className="export-button" disabled={state === "working"} onClick={() => void exportPdf()}>{state === "working" ? "Creating PDF…" : stale ? "Update PDF" : "Approve & Export PDF"}</button>{stale && state !== "working" ? <span className="export-message is-stale" role="status">PDF out of date</span> : message && <span className={`export-message ${state === "error" ? "is-error" : ""}`} title={message}>{state === "done" ? "PDF saved" : state === "warning" ? "PDF saved - review 2 pages" : message}</span>}</span>;
+  return <span className="markdown-actions"><PdfTextSizeSelect value={textSize} onChange={setTextSize} disabled={state === "working"} /><button className="export-button" disabled={state === "working"} onClick={() => void exportPdf()}>{state === "working" ? "Creating PDF…" : stale ? "Update PDF" : "Approve & Export PDF"}</button>{stale && state !== "working" ? <span className="export-message is-stale" role="status">PDF out of date</span> : message && <span className={`export-message ${state === "error" ? "is-error" : ""}`} title={message}>{state === "done" ? "PDF saved" : state === "warning" ? message : message}</span>}</span>;
 }
 
 /** Beside the finished page of a document that is longer than it may be (#799). */
 export const pagesTooLong = (name: string, page: Pick<PagePreview, "pages" | "allowedPages">) =>
-  `The ${name} takes ${page.pages} pages and may take ${page.allowedPages}. Shorten it before you make the PDF.`;
+  `The ${name} takes ${page.pages} pages and may take ${page.allowedPages}.`;
 
 /**
  * A drafted resume or letter as its PDF will look (#799), drawn by the code that makes the PDF. Looking at it saves

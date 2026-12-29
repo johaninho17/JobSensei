@@ -84,7 +84,7 @@ function RunStatusBar({ run, onOpen }: { run: RunStatus | null; onOpen: (run: Ru
   if (running) return <section className="run-status is-running" aria-label="Latest run" aria-live="polite"><div className="run-status-line">{line}</div></section>;
   return <details className={`run-status is-${run.state}`} aria-label="Latest run" open={run.state === "failed"}>
     <summary className="run-status-line">{line}</summary>
-    <p className="run-status-meta">{[toCheck > 0 && run.state !== "passed" ? null : RUN_STATE_LABEL[run.state], duration, run.model ? modelName(run.model) : null, run.fitScore !== null ? `fit ${run.fitScore.toFixed(1)}` : null, run.gate, when].filter(Boolean).join(", ")}{run.jobId && run.kind !== "fetch" && <> · <button className="btn-link" onClick={() => onOpen(run)}>Open</button></>}</p>
+    <p className="run-status-meta">{[toCheck > 0 && run.state !== "passed" ? null : RUN_STATE_LABEL[run.state], duration, run.model ? modelName(run.model) : null, run.fitScore !== null ? `score ${run.fitScore.toFixed(1)}` : null, run.gate, when].filter(Boolean).join(", ")}{run.jobId && run.kind !== "fetch" && <> · <button className="btn-link" onClick={() => onOpen(run)}>Open</button></>}</p>
     {toCheck > 0 && <ul className="run-issues">{run.issues.map((issue, index) => <li key={`${issue.code}-${index}`} className={`is-${issue.severity}`}>{issue.message}</li>)}</ul>}
   </details>;
 }

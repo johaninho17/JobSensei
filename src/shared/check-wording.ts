@@ -58,7 +58,7 @@ const WORDS: Array<[RegExp, { what: string | ((message: string) => string); todo
   [/^CANONICAL_BASELINE_MISSING/, { what: "Your base resume couldn't be read.", todo: theirWords("Choose your base resume again, then draft this job again.") }],
   [/^VALIDATION_BUDGET/, { what: "Agy already used its one check on this draft.", todo: "Press Run check to check it yourself." }],
   [/^(?:RUN_|SNAPSHOT_|CANONICAL_BASELINE|EVIDENCE_MAP_MISMATCH|JOB_ID_|INPUT_)/, { what: "This draft's records don't belong together.", todo: DRAFT_AGAIN }],
-  [/^FIT_SCORING/, { what: "Part of the fit score couldn't be checked, so the score may be a little off.", todo: "Draft this job again for a new score." }],
+  [/^FIT_SCORING/, { what: "Part of the score couldn't be checked, so it may be a little off.", todo: "Draft this job again for a new score." }],
   [/^EVALUATION_MISSING/, { what: "The evaluation is missing.", todo: DRAFT_AGAIN }],
   [/^RESUME_MISSING/, { what: "The tailored resume is missing.", todo: DRAFT_AGAIN }],
   [/^COVER_LETTER_MISSING/, { what: "The cover letter is missing.", todo: DRAFT_AGAIN }],
