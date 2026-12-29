@@ -130,8 +130,8 @@ export async function computeReadiness(input: ReadinessInput): Promise<Readiness
     id: "context", level: "recommended", state: careerPaths.length ? "done" : "missing", action: "context", path: "context",
     title: features.candidates ? "Their work records" : "Your work records",
     detail: careerPaths.length ? `${careerPaths.length} file${careerPaths.length === 1 ? "" : "s"} checked for Agy${input.contextFileCount > careerPaths.length ? ` (${input.contextFileCount - careerPaths.length} more not checked)` : ""}.`
-      : input.contextFileCount ? `${input.contextFileCount} file${input.contextFileCount === 1 ? "" : "s"} in the context folder, none checked for Agy. Tick them in ${features.candidates ? "Files" : "Your files"}.`
-      : `None yet. Add work records in ${features.candidates ? "Files" : "Your files"}: projects, results, performance reviews.`,
+      : input.contextFileCount ? `${input.contextFileCount} file${input.contextFileCount === 1 ? "" : "s"} in the context folder, none checked for Agy. Tick them in ${features.candidates ? "Files" : "Profile → Sources"}.`
+      : `None yet. Add work records in ${features.candidates ? "Files" : "Profile → Sources"}: projects, results, performance reviews.`,
     improves: "What Agy is allowed to claim. Without it, drafts can only reuse your base resume's wording.",
   });
 

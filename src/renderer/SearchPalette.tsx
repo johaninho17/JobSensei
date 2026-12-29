@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { SearchResult, SearchResultKind } from "../shared/schemas";
 import { readSaved, writeSaved } from "./ui-state";
-import { Dialog } from "./Dialog";
-import { theirWords } from "../shared/whose";
 
 export type PaletteAction = {
   id: string;
@@ -42,7 +40,7 @@ export function entryForEnter(query: string, entries: PaletteEntry[], moved: num
 
 const resultGroups: Array<[SearchResultKind, string]> = [
   ["job", "Jobs"],
-  ["career", "Your files"],
+  ["career", "Career context"],
   ["application", "Application files"],
   ["interview", "Interview and challenge material"],
 ];
@@ -131,14 +129,15 @@ export function SearchPalette({ open, actions, onClose, onOpenResult }: { open: 
     return entries.findIndex((entry) => entry.type === "action" && entry.action.id === id);
   }
 
-  return <Dialog label="Find a job" size="l" className="search-palette" closeOnOutside onClose={onClose}>
+  return <div className="search-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <section className="search-palette" role="dialog" aria-modal="true" aria-label="Search Sensei workspace">
       <div className="search-input-row">
         <span aria-hidden="true">⌕</span>
         <input
           ref={inputRef}
           value={query}
-          placeholder="A company, a job title, a file, or something to do"
-          aria-label="Find a job, a file, or something to do"
+          placeholder="Search jobs, context, artifacts, and actions…"
+          aria-label="Search jobs, context, artifacts, and actions"
           onChange={(event) => { setQuery(event.target.value); setMoved(-1); }}
           onKeyDown={(event) => {
             if (event.key === "ArrowDown") { event.preventDefault(); move(Math.min(entries.length - 1, activeIndex + 1)); }
@@ -155,7 +154,7 @@ export function SearchPalette({ open, actions, onClose, onOpenResult }: { open: 
         {!loading && !error && resultGroups.map(([kind, label]) => {
           const grouped = results.filter((result) => result.kind === kind);
           if (!grouped.length) return null;
-          return <section className="search-group" key={kind}><h2>{theirWords(label)}<span>{grouped.length}</span></h2>{grouped.map((result) => {
+          return <section className="search-group" key={kind}><h2>{label}<span>{grouped.length}</span></h2>{grouped.map((result) => {
             const index = indexForResult(result.id);
             return <button key={result.id} className={index === activeIndex ? "is-active" : ""} role="option" aria-selected={index === activeIndex} disabled={result.kind !== "job" && !result.relativePath} onClick={() => choose({ type: "result", result })}>
               <span className="search-result-icon">{KIND_LABEL[kind]}</span>
@@ -167,12 +166,13 @@ export function SearchPalette({ open, actions, onClose, onOpenResult }: { open: 
           const index = indexForAction(action.id);
           return <button key={action.id} className={index === activeIndex ? "is-active" : ""} role="option" aria-selected={index === activeIndex} onClick={() => choose({ type: "action", action })}>
             <span className="search-result-icon">Action</span>
-            <span className="search-result-copy"><strong>{action.title}</strong>{action.subtitle && <small>{action.subtitle}</small>}</span>
+            <span className="search-result-copy"><strong>{action.title}</strong><small>{action.subtitle}</small></span>
             {action.shortcut && <kbd className="search-shortcut">{action.shortcut}</kbd>}
           </button>;
         })}</section>}
-        {!loading && !error && query.trim() && results.length === 0 && matchingActions.length === 0 && <p className="search-state">Nothing found.</p>}
+        {!loading && !error && query.trim() && results.length === 0 && matchingActions.length === 0 && <p className="search-state">No matching workspace results.</p>}
       </div>
-      <footer className="search-footer"><span>↑↓ to move</span><span>↵ to open</span></footer>
-  </Dialog>;
+      <footer className="search-footer"><span>↑↓ to move</span><span>↵ to open</span><span>? for all shortcuts</span></footer>
+    </section>
+  </div>;
 }

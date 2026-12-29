@@ -1,9 +1,8 @@
-// Questions for you, on What is missing: asked only from real gaps (src/shared/profile-questions.ts). Nothing shows
+// Questions for you, on the Profile page: asked only from real gaps (src/shared/profile-questions.ts). Nothing shows
 // when no question is open. Skill answers are filed into the matching career record by Agy (electron/answer-filing.ts).
 import { useEffect, useState } from "react";
 import { useUiState } from "./ui-state";
 import type { CareerQuestion, QuestionsView } from "../shared/profile-questions";
-import { Problem } from "./States";
 
 export function ProfileQuestions({ onToast }: { onToast: (message: string) => void }) {
   const [view, setView] = useState<QuestionsView | null>(null);
@@ -16,13 +15,11 @@ export function ProfileQuestions({ onToast }: { onToast: (message: string) => vo
     onToast(added ? `${added} new ${added === 1 ? "question" : "questions"}.` : "Nothing more to ask right now.");
     load();
   }
-  return <section className="about-group" aria-labelledby="profile-questions-title">
-    <h3 id="profile-questions-title">Questions for you</h3>
-    <div>
-    {view.questions.length > 0 && <ul className="pq-list">{view.questions.map((question) => <QuestionRow key={question.id} question={question} onDone={(message) => { onToast(message); load(); }} />)}</ul>}
+  return <section className="panel profile-questions" aria-labelledby="profile-questions-title">
+    <h2 id="profile-questions-title">Questions for you</h2>
     {view.askMore > 0 && <button className="btn-quiet btn-small pq-more" onClick={() => void askMore()}>Ask me {view.askMore} more</button>}
-    {pending > 0 && <p className="muted">{pending === 1 ? "1 answer waits" : `${pending} answers wait`} for Agy to add to your files.</p>}
-    </div>
+    {view.questions.length > 0 && <ul className="pq-list">{view.questions.map((question) => <QuestionRow key={question.id} question={question} onDone={(message) => { onToast(message); load(); }} />)}</ul>}
+    {pending > 0 && <p className="muted pq-pending">{pending === 1 ? "1 answer is" : `${pending} answers are`} waiting for Agy to add to your career records.</p>}
   </section>;
 }
 
@@ -61,6 +58,6 @@ export function QuestionRow({ question, onDone }: { question: CareerQuestion; on
         ? ["Doesn't apply to me", "I'd rather not say"].map((reason) => <button key={reason} className="btn-link pq-remove" disabled={busy} onClick={() => void remove(reason)}>{reason}</button>)
         : <button className="btn-link pq-remove" disabled={busy} onClick={() => (starter ? setSkipping(true) : void remove())}>{starter ? "Skip" : "Remove"}</button>}
     </div>
-    {problem && <Problem>{problem}</Problem>}
+    {problem && <p className="inline-error" role="alert">{problem}</p>}
   </li>;
 }

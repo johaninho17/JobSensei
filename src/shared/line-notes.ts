@@ -1,10 +1,12 @@
 // What the last check found, placed on the resume and the letter (U208): which document a finding is about, the line it
-// names. The words themselves are check-wording.ts.
+// names, and which block of the page holds that line. The words themselves are check-wording.ts.
 import type { ApplicationValidationReport } from "./schemas";
 import { findingWords } from "./check-wording";
 
 type Finding = ApplicationValidationReport["issues"][number];
 export type NoteDocument = "resume" | "letter";
+/** What can be done about a noted line, for its buttons under it. `value` is what the button's click hands back. */
+export type NoteAction = { label: string; value: string };
 export type LineNote = {
   /** The application is sent, so nothing is left to do about it. */
   sent?: boolean;
@@ -16,6 +18,7 @@ export type LineNote = {
   todo: string;
   /** What the candidate's own record says instead, when the check has it. */
   says: string | null;
+  actions?: NoteAction[];
 };
 
 /** One line as it is compared: no Markdown marks, plain quotes, single spaces, lower case, no cut-off dots. */
@@ -42,4 +45,17 @@ export function documentNotes(findings: Finding[], document: NoteDocument): Line
     says: /GROUNDING/.test(finding.code) ? finding.explanation?.sources[0]?.claim ?? null : null,
   }));
   return [...notes.filter((note) => note.mustFix), ...notes.filter((note) => !note.mustFix)];
+}
+
+/** For each note, the block (a bullet or a paragraph, as text) that holds its line, or -1. */
+export function placeNotes(blocks: string[], notes: LineNote[]): number[] {
+  const texts = blocks.map(lineText);
+  return notes.map((note) => note.sentence ? texts.findIndex((text) => text.includes(lineText(note.sentence!))) : -1);
+}
+
+/** Notes about the whole document, one per reason. */
+export function wholeNotes(notes: LineNote[]): Array<LineNote & { count: number }> {
+  const out = new Map<string, LineNote & { count: number }>();
+  for (const note of notes) { const same = out.get(note.what); if (same) same.count += 1; else out.set(note.what, { ...note, count: 1 }); }
+  return [...out.values()];
 }

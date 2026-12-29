@@ -1,3 +1,4 @@
+import { looksLikePastedPosting, pasteProblem } from "../shared/paste-limits";
 // Recruiter Edition (plan Q4): the recruiter's postings. Add job links or a pasted posting once, choose which
 // candidates each one is for, and see who every posting already went to. This is the only place that asks "Who is
 // this for?"; inside a candidate, a job is simply for that candidate. Only rendered when FEATURES.candidates is on.
@@ -5,12 +6,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { LibraryEntry, LibraryPosting } from "../shared/candidate-match";
 import { newQueueItem } from "../shared/job-queue";
 import { WhoIsThisFor } from "./Candidates";
-import { GroupedList, type ListRow } from "./GroupedList";
 import { AppPage } from "./Templates";
 import { useUnsavedEdits } from "./unsaved";
-import { Dialog } from "./Dialog";
-import { EmptyLine, Loading, Problem } from "./States";
-import { looksLikePastedPosting, pasteProblem } from "../shared/paste-limits";
 
 const message = (caught: unknown) => (caught instanceof Error ? caught.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") : "Something went wrong.");
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
@@ -83,29 +80,33 @@ export function PostingsView({ activeId, onActive, onToast }: { activeId: string
     load();
   }
 
-  const row = (entry: LibraryEntry): ListRow => ({
-    id: entry.id, title: entry.title ?? "Role not recorded", place: entry.company ?? "Company not named",
-    more: [entry.location, entry.addedAt ? `added ${new Date(entry.addedAt).toLocaleDateString()}` : null].filter(Boolean).join(", ") || undefined,
-    state: [...new Map(entry.sentTo.map((send) => [send.candidateId, send])).values()].map((send) => `${send.name}${send.kind === "proposed" ? " (to approve)" : send.kind === "declined" ? " (declined)" : ""}`).join(", "),
-    actions: <>{entry.url && <a href={entry.url} target="_blank" rel="noreferrer">Open the posting</a>}<button className="btn-quiet btn-small" onClick={() => void sendMore(entry)}>Give to candidates</button></>,
-  });
-  return <AppPage className="postings-page" title="Postings">
+  return <AppPage className="postings-page" title="Postings" tip="Add a posting once, then choose who it is for. Each candidate gets their own copy, tailored in their own folder.">
     <form className="postings-add" onSubmit={(event) => void add(event)}>
       <label htmlFor="postings-input">Job links (one per line) or a whole job description</label>
       <textarea id="postings-input" rows={3} value={input} onChange={(event) => setInput(event.target.value)} placeholder="https://jobs.example.com/…" />
       <div className="onboarding-actions"><button className="btn-primary" disabled={busy || !input.trim()}>{busy ? "Adding…" : "Add and choose candidates"}</button></div>
     </form>
-    {error && <Problem>{error}</Problem>}
-    {!entries && !error && <Loading>Reading postings…</Loading>}
-    {entries && !entries.length && <EmptyLine>No postings yet.</EmptyLine>}
-    {entries && entries.length > 0 && <GroupedList label="Postings" storeKey="postings" groups={[
-      { id: "open", title: "For nobody yet", tone: "needs", rows: entries.filter((entry) => !entry.sentTo.length).map(row) },
-      { id: "given", title: "Given out", first: 20, rows: entries.filter((entry) => entry.sentTo.length).map(row) },
-    ]} />}
+    {error && <p className="inline-error" role="alert">{error}</p>}
+    {!entries && !error && <p className="muted">Reading postings…</p>}
+    {entries && !entries.length && <p className="muted">No postings yet. Add one above.</p>}
+    {entries && entries.length > 0 && <table className="pipeline-table postings-table">
+      <thead><tr><th scope="col">Company</th><th scope="col">Role</th><th scope="col">Added</th><th scope="col">Given to</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+      <tbody>{entries.map((entry) => <tr key={entry.id}>
+        <td>{entry.url ? <a href={entry.url} target="_blank" rel="noreferrer">{entry.company ?? "Unknown company"}</a> : entry.company ?? "Unknown company"}</td>
+        <td>{entry.title ?? ""}{entry.location ? <small className="muted"> · {entry.location}</small> : null}</td>
+        <td>{entry.addedAt ? new Date(entry.addedAt).toLocaleDateString() : ""}</td>
+        <td>{entry.sentTo.length ? [...new Map(entry.sentTo.map((send) => [send.candidateId, send])).values()].map((send) => `${send.name}${send.kind === "proposed" ? " (to approve)" : send.kind === "declined" ? " (declined)" : ""}`).join(", ") : <span className="muted">Nobody yet</span>}</td>
+        <td><button className="btn-link" onClick={() => void sendMore(entry)}>Give to candidates…</button></td>
+      </tr>)}</tbody>
+    </table>}
     {asking && <WhoIsThisFor posting={asking.posting} remaining={asking.remaining} activeId={activeId} onDone={(ids, forRest) => { asking.resolve(ids, forRest); setAsking(null); }} />}
-    {company && <Dialog title="Which company is this?" onClose={() => { company.resolve(null); setCompany(null); }} onSubmit={() => { company.resolve(companyName.trim() || null); setCompany(null); }} actions={<><button type="button" className="btn-quiet" onClick={() => { company.resolve(null); setCompany(null); }}>Skip</button><button className="btn-primary" disabled={!companyName.trim()}>Save</button></>}>
-      <p>{company.posting.title ?? "This posting"} doesn't name the employer. A team, division, or recruiting agency isn't the company.</p>
-      <input autoFocus value={companyName} maxLength={120} onChange={(event) => setCompanyName(event.target.value)} aria-label="Company name" />
-    </Dialog>}
+    {company && <div className="search-overlay" role="presentation">
+      <form className="company-dialog" role="dialog" aria-modal="true" aria-labelledby="postings-company-title" onSubmit={(event) => { event.preventDefault(); company.resolve(companyName.trim() || null); setCompany(null); }}>
+        <h2 id="postings-company-title">Which company is this?</h2>
+        <p>{company.posting.title ?? "This posting"} doesn't name the employer. A team, division, or recruiting agency isn't the company.</p>
+        <input autoFocus value={companyName} maxLength={120} onChange={(event) => setCompanyName(event.target.value)} aria-label="Company name" />
+        <div className="company-dialog-actions"><button type="button" className="btn-quiet" onClick={() => { company.resolve(null); setCompany(null); }}>Skip</button><button className="btn-primary" disabled={!companyName.trim()}>Save</button></div>
+      </form>
+    </div>}
   </AppPage>;
 }

@@ -1479,7 +1479,7 @@ export type AgyActivity = {
   detail: string | null;
   /** A draft's steps, from the times the run itself records; a finished step has its seconds when they are known (#562). */
   steps?: Array<{ label: string; state: "done" | "failed" | "now" | "next"; seconds: number | null }>;
-  open: { jobId?: string; tab?: "application" | "interview"; roundId?: string; page?: "search-home" | "setup-home" };
+  open: { jobId?: string; tab?: "application" | "interview"; roundId?: string; page?: "search-home" | "setup-home" | "interviews-home" };
 };
 
 export type RecordingInfo = { path: string; size: number; state: "new" | "changed" | "imported" | "duplicate" | "skipped"; duplicateOf: string | null; jobId: string | null; usedIn?: Array<{ area: "Story bank" | "Interview voice" | "Role memory" | "Interview stories"; count: number }>; usedInShared?: boolean; importedAt?: string | null; addedAt: string; words: number; kind: "interview" | "practice" | "notes"; /** The job its title seems to name, for the user to confirm (#730). */ suggestedJobId: string | null; /** Its job (or none) was chosen, so it can be changed. */ chosen: boolean } & import("./recording-facts").RecordingFacts;
@@ -1524,6 +1524,8 @@ export interface SenseiApi {
     exportCandidate(candidateId: string): Promise<{ path: string; files: number } | null>;
     /** Deletes a candidate for good; the typed name must match. Returns what was removed. */
     deleteCandidate(candidateId: string, typedName: string): Promise<{ name: string; removed: string[] }>;
+    /** A drafted job's resume lines, what changed from the base, and the evidence behind each change (recruiter plan R8). */
+    review(jobId: string): Promise<import("./review").ApplicationReview>;
     /** Jobs waiting for a candidate's approval, and the weekly report (recruiter plan R8 P5). */
     proposals(candidateId: string): Promise<import("./recruiter-insight").Proposal[]>;
     approveProposal(candidateId: string, proposalId: string): Promise<void>;
@@ -1595,7 +1597,7 @@ export interface SenseiApi {
     apply(): Promise<LayoutPlan>;
     undo(): Promise<{ restored: number; skipped: string[] }>;
   };
-  /** Questions for you in About you (electron/profile-questions.ts). */
+  /** Questions for you on the Profile page (electron/profile-questions.ts). */
   profileQuestions: {
     get(): Promise<QuestionsView>;
     answer(id: string, answer: string): Promise<{ queued: boolean }>;
@@ -1609,7 +1611,7 @@ export interface SenseiApi {
     answerTool(jobId: string, name: string, answer: import("./tool-names").ToolAnswer | null, where?: string): Promise<void>;
     onChanged(callback: () => void): () => void;
   };
-  /** Data analysis in About you (#200, electron/data-analysis.ts). */
+  /** Data analysis on the Profile page (#200, electron/data-analysis.ts). */
   analysis: {
     get(): Promise<import("./data-analysis").AnalysisView>;
     /** Starts the check in the background; the result arrives through onChanged. */

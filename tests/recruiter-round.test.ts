@@ -103,7 +103,7 @@ describe("the recruiter is not the applicant", () => {
 
   it("every shared page asks the one helper", () => {
     // Each use site, so a new sentence about "your files" there is noticed.
-    const sites = ["src/renderer/LineCard.tsx", "src/renderer/TwoTexts.tsx", "src/renderer/JobWorkspace.tsx", "src/renderer/JobDocument.tsx", "src/renderer/SettingsView.tsx", "src/renderer/AgyBehaviorSettings.tsx", "src/renderer/JobChecks.tsx", "src/renderer/job-step.ts", "src/renderer/SearchPalette.tsx", "src/renderer/ProfileFields.tsx"];
+    const sites = ["src/renderer/JobWorkspace.tsx", "src/renderer/Review.tsx", "src/renderer/SettingsView.tsx", "src/renderer/AgyBehaviorSettings.tsx", "src/renderer/SearchPalette.tsx", "src/renderer/ProfileFields.tsx"];
     for (const path of sites) {
       const bare = readFileSync(path, "utf8").split("\n").filter((line) => !/^\s*(?:\/\/|\/?\*|\{\/\*)/.test(line)
         && /\b[Yy]our (?:(?:base|career) )?(?:resume|files|evidence)\b|FILES_LABEL,|REQUEST_WORDS\[|FRAMING_LABELS\[|"Your files"/.test(line)
@@ -131,6 +131,6 @@ describe("Jobs says whose application it is (#756)", () => {
     try {
       expect(said.map(theirWords)).toEqual(["Finish their application to Northstar.", "Send their application to Northstar.", "Check 2 lines before they apply to Northstar.", "Prepare for their interview with Northstar.", "In their resume", "In their letter, 1 of 2 to check"]);
     } finally { setWritesForOthers(false); }
-    expect(readFileSync("src/renderer/jobs-list.ts", "utf8")).not.toMatch(/[^(]`(?:Check|Finish|Send|Prepare)[^`]*\byour?\b/);
+    for (const page of ["JobsHome.tsx", "job-main-action.ts"]) expect(readFileSync(`src/renderer/${page}`, "utf8")).not.toMatch(/[^(]`(?:Check|Finish|Send|Prepare)[^`]*\byour?\b/);
   });
 });

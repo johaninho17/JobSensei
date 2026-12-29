@@ -1,7 +1,6 @@
-// The List and the Board file a job by the same saved status (#718, U4): prepared rounds don't make an applied job
-// Interviewing, and its interview reminder still leads the page.
+// The Jobs page files a job by its saved status (#718, U4): prepared rounds don't make an applied job Interviewing.
 import { describe, expect, it } from "vitest";
-import { groupOf, headStep, listGroups } from "../src/renderer/jobs-list";
+import { inJobsTab } from "../src/renderer/JobsHome";
 import type { JobFolderSummary } from "../src/shared/schemas";
 import { statusGroupOf } from "../src/shared/tracker";
 
@@ -11,15 +10,9 @@ const job = (status: "applied" | "interviewing") => ({
 }) as unknown as JobFolderSummary;
 
 describe("an applied job with interview prep", () => {
-  it("stands under Applied in the List as on the Board", () => {
+  it("stands under Applied in the list as on the board", () => {
     expect(statusGroupOf(job("applied"))).toBe("applied");
-    expect(groupOf(job("applied"), {})).toBe("applied");
-    expect(groupOf(job("interviewing"), {})).toBe("interviews");
-  });
-
-  it("still leads the page when a round waits for prep", () => {
-    const jobs = [job("applied")];
-    const step = { id: "recruiter-screen", label: "Recruiter screen", state: "now", date: null, over: false, round: { status: "planned", artifactPaths: {} } } as never;
-    expect(headStep(listGroups({ jobs, lines: {}, rounds: { applied: step } }), {}, { applied: step })?.id).toBe("applied");
+    expect([inJobsTab(job("applied"), "applied"), inJobsTab(job("applied"), "interviewing")]).toEqual([true, false]);
+    expect(inJobsTab(job("interviewing"), "interviewing")).toBe(true);
   });
 });

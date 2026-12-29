@@ -76,7 +76,7 @@ export function JobQueueBox({ open, focus, onClose, queue, jobs, agyReady, onOpe
   </>;
   // The form opens from the header's Add jobs button (U79); the queue itself stays visible while it has items.
   if (!open && !visible.length) return null;
-  return <section id="job-queue" className="job-queue" aria-label="Being written">
+  return <section id="job-queue" className="job-queue" aria-label="Add jobs">
     {open && <form className="add-job" onSubmit={add}>
       <label htmlFor="add-job-url">Add jobs</label>
       <textarea id="add-job-url" autoFocus={focus} rows={!manyLinks && (isLink || !value) ? 1 : 4} value={input} onChange={(event) => { setInput(event.target.value); setProblem(null); }} onPaste={(event) => { const html = event.clipboardData.getData("text/html"); pastedHtml.current = html ? { text: event.clipboardData.getData("text/plain"), html } : null; }} placeholder="Paste a job link or description" aria-describedby="add-job-help" />

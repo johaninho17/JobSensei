@@ -150,8 +150,9 @@ describe("review v2 screens (#264)", () => {
     const { readFileSync } = await import("node:fs");
     const view = readFileSync("src/renderer/MockInterviewView.tsx", "utf8");
     // A score and a verdict that say different things never stand side by side: scored answers, or else the verdict.
-    expect(view).toMatch(/review\.answers\.length \? `Answers: .* : `\$\{VERDICT/);
-    for (const text of ["Do better next time", "<li key={index}><details>", "Missed", "Next time", "Practice this again", "to answer better"]) expect(view).toContain(text);
+    expect(view).toMatch(/<summary>\{review\.answers\.length > 0 \? <span[^:]*Answers[^:]*: <span className=\{`mock-verdict/);
+    expect(view).toContain("!review.answers.length && <p className=\"review-reason\">");
+    for (const text of ["How to pass this round", "review-summary", "review-meters", "<details className=\"review-answer\">", "Missed", "Next time", "Practice this again", "weakest answer", "mock-trend"]) expect(view).toContain(text);
   });
 });
 
@@ -167,13 +168,13 @@ describe("question cards learn from mocks (#269)", () => {
     expect(questionSimilarity("Why Parcelwren?", "Why do you want to work at Parcelwren?")).toBeGreaterThan(0.2);
   });
 
-  it("a question shows what to do next time, never a score, and starts a one-question mock", async () => {
+  it("cards show the score and a one-question mock", async () => {
     const { readFileSync } = await import("node:fs");
     const view = readFileSync("src/renderer/InterviewView.tsx", "utf8");
-    expect(view).toContain("Practice this one");
-    expect(view).toContain("Weakest first");
+    expect(view).toContain("Practice this one (mock)");
     expect(view).toContain("nextTime={scores.get(card.id)?.nextTime ?? null}");
-    expect(readFileSync("src/renderer/MockInterviewView.tsx", "utf8")).toContain("instructions: practice.question ? practiceInstructions(practice.question)");
+    expect(view).toContain("Weak first");
+    expect(readFileSync("src/renderer/MockInterviewView.tsx", "utf8")).toContain("instructions: practiceInstructions(practice)");
   });
 });
 
@@ -182,7 +183,7 @@ describe("interview prep builds on mock reviews (#271)", () => {
     const { interviewContextData } = await import("../electron/interviews/interview-context");
     const root = await workspace();
     const file = await saveMock(root, session([turn("interviewer", "Why Northwind?", 0, 2), turn("candidate", SAID, 3, 20)]));
-    const answer = (question: string, value: number) => ({ question, nextTime: `Better, ${value}`, scores: { structure: value, specifics: value, relevance: value }, worked: "w", improve: "Say the result first", didntSay: [], nextTime: "n", bestStory: null, missedKeywords: [], delivery: "d" });
+    const answer = (question: string, value: number) => ({ question, scores: { structure: value, specifics: value, relevance: value }, worked: "w", improve: "Say the result first", didntSay: [], nextTime: "n", bestStory: null, missedKeywords: [], delivery: "d" });
     const reply = { answers: [answer("Why Northwind", 2), answer("A hard support problem", 4)], overall: { verdict: "borderline", verdictReason: "r", topFixes: ["Name why this company"], etiquette: [] }, evidenceProposals: [],
       coaching: { items: [{ id: null, better: "Name why this company", how: "One reason from their product.", quote: SAID.slice(0, 30), status: "new" }], keepDoing: [] } };
     await reviewMock(root, file, async () => ({ response: JSON.stringify(reply), conversationId: null }));
@@ -226,7 +227,7 @@ describe("reviews tolerate small differences in Agy's reply (#284)", () => {
 describe("job check findings (U137, #299)", () => {
   it("are grouped by kind with plain titles, codes only in the tooltip", async () => {
     const { readFileSync } = await import("node:fs");
-    const page = readFileSync("src/renderer/JobChecks.tsx", "utf8");
+    const page = readFileSync("src/renderer/JobWorkspace.tsx", "utf8");
     expect(page).toContain("<CheckIssues issues={issues} sent={sent} />");
     expect(page).toContain('[/GROUNDING/, "Lines your evidence doesn\'t clearly back"]');
     expect(page).not.toContain("{issue.code} · {issue.artifact}");

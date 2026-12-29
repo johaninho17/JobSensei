@@ -15,11 +15,11 @@
 // Steps:
 //   width <px>[x<px>]       window width, and height (1000 without one), e.g. "width 1280x800"
 //   zoom <percent>          text and everything else larger, e.g. "zoom 125"; "zoom 100" goes back
-//   page <name>             a page by its name in the frame (src/renderer/places.ts): Jobs, Job search, About you or one of its sections (Your files, Recordings, Mock interviews, Numbers, and so on), Settings, Agy, Help, Pipeline, Postings, Reports
-//   add-posting <file>      Add a job (or the Recruiter Edition's Jobs page) → Paste the file's text → Read posting; prints the read fields and warnings
+//   page <name>             a sidebar page: Overview, Jobs, Job Search, Interviews, Profile, Agy, Docs, Settings
+//   add-posting <file>      Jobs → Add job → Paste the file's text → Read posting; prints the read fields and warnings
 //   queue                   after add-posting: press Save and draft with Agy (title and company must be filled)
 //   open-job <n|text>       open the nth job (1-based) or the first whose row contains the text
-//   tab <name>              a job tab (Resume, Letter, Questions, Interview) or a page of the job's menu (Checks and fit, Files, Details and notes)
+//   tab <name>              a job tab or document: Overview, Interview, Files, Posting, Resume, Cover letter, Questions, Checks and fit
 //   click <name>            click the button, link, or tab with this accessible name
 //   fill <label> <file>    type a file's text into the field with this accessible name (e.g. a pasted transcript)
 //   read [selector]         print the visible text of the page (or of the selector), up to 3,000 characters
@@ -38,7 +38,6 @@
 //   clear-jobs              remove every job from the scratch workspace
 //   drag <card text> -> <status>  drag a board card with the mouse to a column (or Rejected, Withdrawn), e.g. "drag Nurse -> Applied"
 //   lift <card text>        start dragging a board card and hold it, to look at the drop targets; "release" lets go
-//   brass                   list what is brass on screen; fails when more than one thing is
 //   focused                 print the element that has the focus
 //   theme <light|dark>      the app's theme (reloads the window)
 //   agy <open|closed>       the Agy panel
@@ -59,7 +58,7 @@ let out = resolve("drive-output");
 if (args[0] === "--out") { out = resolve(args[1]); args.splice(0, 2); }
 const empty = args[0] === "--empty";
 if (empty) args.shift();
-if (!args.length) { console.error("Give steps, e.g. npm run drive -- \"page Jobs\" \"open-job 1\" \"tab Letter\" \"read\""); process.exit(2); }
+if (!args.length) { console.error("Give steps, e.g. npm run drive -- \"page Jobs\" \"open-job 1\" \"tab Posting\" \"read\""); process.exit(2); }
 
 const installed = process.env.DRIVE_INSTALLED ? resolve(process.env.DRIVE_INSTALLED) : null;
 if (installed && process.env.GITHUB_ACTIONS !== "true") { console.error("DRIVE_INSTALLED opens the app in its real folders, so it runs only on GitHub's computers."); process.exit(2); }
@@ -182,21 +181,8 @@ try {
   const width = (px, height = 1000) => app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setSize(...size), [px, height]);
   // An installed app keeps the size it opens with, as a user sees it.
   if (!installed) await width(1480);
-  /** Opens a page by its name: its place in the top bar, then the page in the row under it (none when a place has one page). */
-  const PLACE_OF = { "Jobs": 0, "Job search": 0, "About you": 1, "What is missing": 1, "Your files": 1, "Story bank": 1, "Answers and bullets": 1, "Get better": 1, "Recordings": 1, "Mock interviews": 1, "Past interviews": 1, "Numbers": 1, "Settings": 2, "Agy": 2, "Help": 2, "Pipeline": -1, "Postings": -1, "Reports": -1 };
-  const openPage = async (name) => {
-    if (!(name in PLACE_OF)) throw new Error(`no page "${name}"; pages: ${Object.keys(PLACE_OF).join(", ")}`);
-    if (edition === "recruiter" && name === "Help") { await page.getByRole("button", { name: "Quick settings" }).click(); await page.getByRole("menuitem", { name: "Help" }).click(); await settle(800); return; }
-    const section = page.locator(".about-page .section-nav button", { hasText: name });
-    if (await section.count()) { await section.first().click(); await settle(800); return; }
-    await page.locator(".place-link").nth(PLACE_OF[name] + (edition === "recruiter" ? 1 : 0)).click(); await settle(800);
-    const inRow = page.locator(".page-row button", { hasText: name });
-    if (await inRow.count()) { await inRow.first().click(); await settle(800); }
-    if (name === "Job search") { await page.locator(".jobs-page").getByRole("button", { name }).click(); await settle(800); }
-    // A section of About you (src/renderer/about.ts).
-    if (await section.count()) { await section.first().click(); await settle(800); }
-  };
-
+  /** Opens a page of the sidebar by its name. */
+  const openPage = async (name) => { const show = page.getByRole("button", { name: "Show sidebar" }); if (await show.count()) { await show.click(); await settle(300); } await page.locator(".app-sidebar button", { hasText: name }).first().click(); await settle(800); };
   // Mouse steps for the board (#586): real mouse moves, so the browser starts its own drag.
   const lift = async (text) => {
     const box = await page.locator(".job-card", { hasText: text }).first().locator("h3").boundingBox();
@@ -214,7 +200,7 @@ try {
       const text = await readFile(resolve(file), "utf8");
       const firstJob = page.locator(".first-setup").getByRole("button", { name: "Add a job" });
       if (await firstJob.count()) await firstJob.click();
-      else await page.getByRole("button", { name: "Add a job", exact: true }).click();
+      else { await openPage("Jobs"); await page.getByRole("button", { name: "Add job", exact: true }).click(); }
       await settle(300);
       await page.getByRole("tab", { name: "Paste" }).click();
       await page.locator("#add-job-input").fill(text);
@@ -226,13 +212,11 @@ try {
     queue: async () => { await page.getByRole("button", { name: /Save (and draft with Agy|\d+ jobs and draft with Agy)/ }).click(); await settle(800); },
     "open-job": async (which) => {
       await openPage("Jobs");
-      const rows = page.locator(".grouped-list [data-row], .job-card");
+      const rows = page.locator(".job-row, .job-card");
       const target = /^\d+$/.test(which) ? rows.nth(Number(which) - 1) : rows.filter({ hasText: which }).first();
-      if (await target.locator(".list-open").count()) {
-        // One click opens a job, or its row when something in it waits for a decision.
-        await target.locator(".list-open").click(); await settle(500);
-        if (await page.locator(".job-page").count() === 0) await target.getByRole("button", { name: "Open the job" }).click();
-      } else await target.dblclick({ position: { x: 24, y: 12 } });
+      // One click opens a job of the list; a card of the board takes two.
+      if (await target.evaluate((el) => el.classList.contains("job-row"))) await target.locator(".job-row-role").click();
+      else await target.dblclick({ position: { x: 24, y: 12 } });
       await settle(800);
     },
     tab: async (name) => {
@@ -241,9 +225,9 @@ try {
       // A tab with a count or a badge beside its name ("Interview 1", "Files 11", "Resume +3").
       const counted = page.getByRole("tab", { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\w)`) });
       if (await counted.count()) { await counted.first().click(); await settle(); return; }
-      // Pages you look up sit in the job page's own menu (U229).
-      await page.getByLabel("More for this job").click(); await settle(300);
-      await page.locator(".job-top .menu-item").filter({ hasText: new RegExp(`^${name}`) }).first().click(); await settle(800);
+      // Pages you look up sit in the job page's More menu (#550, U199).
+      await page.locator("#job-tab-more").click(); await settle(300);
+      await page.locator(".tab-more-item").filter({ has: page.locator("strong", { hasText: new RegExp(`^${name}`) }) }).first().click(); await settle(800);
     },
     // A button, link, tab, or a row of an open menu (view switch groups use menuitemradio, #551).
     click: async (label) => { const exact = label.startsWith("="); const name = exact ? new RegExp(`^${label.slice(1).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`) : label; await page.getByRole("button", { name }).or(page.getByRole("link", { name })).or(page.getByRole("tab", { name })).or(page.getByRole("menuitem", { name })).or(page.getByRole("menuitemradio", { name })).or(page.getByRole("checkbox", { name })).first().click(); await settle(); },
@@ -320,18 +304,8 @@ try {
         const view = document.querySelector(".viewer-panel");
         const head = document.querySelector(".terminal-header");
         const tabs = [...document.querySelectorAll(".workspace-tabs > *")].map((el) => Math.round(el.getBoundingClientRect().top));
-        return `window ${window.innerWidth} | page ${px(".viewer-panel")} | Agy ${px(".terminal-panel")} | sideways ${view ? view.scrollWidth - view.clientWidth : 0} | Agy ${document.querySelector(".is-agy-drawer") ? "below the page" : "beside the page"} | Agy header ${head ? Math.round(head.getBoundingClientRect().height) : 0} high, over by ${head ? head.scrollWidth - head.clientWidth : 0} | tab rows ${new Set(tabs).size}`;
+        return `window ${window.innerWidth} | sidebar ${px(".app-sidebar")} | page ${px(".viewer-panel")} | Agy ${px(".terminal-panel")} | sideways ${view ? view.scrollWidth - view.clientWidth : 0} | Agy header ${head ? Math.round(head.getBoundingClientRect().height) : 0} high, over by ${head ? head.scrollWidth - head.clientWidth : 0} | tab rows ${new Set(tabs).size}`;
       })}`);
-    },
-    // Brass means "do this next" and shows once (U229): what on screen has it as a colour of its own.
-    brass: async () => {
-      const found = await page.evaluate(() => {
-        const probe = document.body.appendChild(document.createElement("i")); probe.style.color = "var(--brass)"; const brass = getComputedStyle(probe).color; probe.remove();
-        const has = (el) => { const style = getComputedStyle(el); return el.getClientRects().length > 0 && (style.color === brass || style.backgroundColor === brass || ["Top", "Right", "Bottom", "Left"].some((side) => style[`border${side}Color`] === brass && style[`border${side}Width`] !== "0px")); };
-        return [...document.querySelectorAll(".shell *")].filter((el) => has(el) && !(el.parentElement && has(el.parentElement)) && !el.closest(".terminal-host")).map((el) => el.className || el.tagName);
-      });
-      console.log(`  brass: ${found.length ? found.join(" | ") : "none"}`);
-      if (found.length > 1) throw new Error("brass shows more than once");
     },
     // How long the window is busy: typing in a labelled box, letter by letter, or one press of a button.
     "time-typing": async (arg) => {
@@ -354,7 +328,7 @@ try {
     // Words, files and buttons in one box that lie on top of each other, or stick out of it; the run fails (#791).
     overlaps: async (css) => {
       const found = await page.locator(css).first().evaluate((box) => {
-        const parts = [...box.querySelectorAll("p, a, button, summary, .pdf-chip-file")].filter((el) => el.getClientRects().length);
+        const parts = [...box.querySelectorAll("p, a, button, summary, .pdf-chip-file")].filter((el) => el.checkVisibility()); // a closed menu still has boxes, but nothing of it is drawn
         const rect = (el) => { if (el.tagName !== "P") return el.getBoundingClientRect(); const range = document.createRange(); range.selectNodeContents(el); return range.getBoundingClientRect(); };
         const name = (el) => el.textContent.trim().slice(0, 30), edge = box.getBoundingClientRect();
         const out = parts.filter((el) => rect(el).right > edge.right + 1 || rect(el).left < edge.left - 1).map((el) => `${name(el)} sticks out`);
@@ -375,7 +349,7 @@ try {
     // Select mode's "Mark as" buttons share their names with the header's views, so they get their own step.
     "mark-as": async (status) => { await page.locator(".select-bar-actions").getByRole("button", { name: status, exact: true }).click(); await settle(700); },
     theme: async (name) => { await page.evaluate((value) => window.localStorage.setItem("sensei-theme-v2", value), name); await page.reload(); await settle(1500); },
-    agy: async (state) => { const toggle = page.locator(".agy-toggle"); if ((await toggle.getAttribute("aria-pressed") === "true") !== (state === "open")) { await toggle.click(); await settle(600); } },
+    agy: async (state) => { const toggle = page.locator(".topbar-toggle"); if ((await toggle.getAttribute("aria-pressed") === "true") !== (state === "open")) { await toggle.click(); await settle(600); } },
     shot: async (name) => { const path = join(out, `${name || "shot"}.png`); 
       // A zoomed page comes out cropped from Playwright, so Electron takes that picture itself.
       const zoomed = await app.evaluate(async ({ BrowserWindow }) => { const contents = BrowserWindow.getAllWindows()[0].webContents; return contents.getZoomFactor() === 1 ? null : (await contents.capturePage()).toPNG().toString("base64"); });

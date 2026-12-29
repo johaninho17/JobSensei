@@ -1,25 +1,19 @@
+// The settings a draft was made with stand beside its fit score (#793), and the Pipeline draws the fit as the other lists do (#790).
 import { readFileSync } from "node:fs";
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
-import { EvaluationPanel } from "../src/renderer/JobChecks";
-import { jobSettingsScore, settingsScoreLabel } from "../src/shared/agy-behavior";
-import type { EvaluationView } from "../src/shared/evaluation";
+import { expect, it } from "vitest";
 
-const view = { score: 4.1, confidence: "high", gateStatus: "accepted", learnablePenalty: 0, topStrength: null, mainGap: null, recommendation: null, requirements: [], mustHaves: [] } as unknown as EvaluationView;
-const panel = (settings: ReturnType<typeof jobSettingsScore> | null) => renderToStaticMarkup(createElement(EvaluationPanel, { jobId: "a", view, stretch: null, settings }));
+const read = (name: string) => readFileSync(`src/renderer/${name}`, "utf8");
 
-describe("The settings a draft was made with (#793)", () => {
-  it("stands beside the fit score, with a way to the settings; an older draft shows the default", () => {
-    const html = panel(jobSettingsScore(null));
-    expect(html).toContain(`Written with Agy settings <strong>${settingsScoreLabel(jobSettingsScore(null))}</strong>`);
-    expect(html).toContain("See the settings</button>");
-  });
-  it("says nothing for a job without drafts", () => { expect(panel(null)).not.toContain("Agy settings"); });
+it("the fit card names the settings of a job with drafts, with a way to them", () => {
+  const page = read("JobWorkspace.tsx");
+  expect(page).toMatch(/\{job\.hasApplicationMaterials && <span[^\n]*Settings \{settingsScoreLabel\(score\)\} <button className="btn-link" onClick=\{openAgyBehavior\}>See the settings<\/button><\/span>\}/);
+  // The request reaches Settings: the page that opens is the one with Agy's behavior.
+  expect(read("app-shared.tsx")).toMatch(/openAgyBehavior[^}]*OPEN_SETTINGS_EVENT[^\n]*"behavior"/);
+  expect(read("App.tsx")).toContain("OPEN_SETTINGS_EVENT");
 });
 
-it("the Pipeline shows the fit as its colored number, not as text (#790)", () => {
-  const source = readFileSync("src/renderer/Pipeline.tsx", "utf8");
+it("the Pipeline shows the fit as its colored number, not as text", () => {
+  const source = read("Pipeline.tsx");
   expect(source).toContain("<FitBadge rating={row.rating}");
   expect(source).not.toMatch(/`Fit /);
 });

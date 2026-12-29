@@ -131,7 +131,7 @@ export const PLANNED_ROUNDS: Record<number, { id: string; stage: InterviewStage;
 export type InterviewStep = { id: string; label: string; stage: InterviewStage; state: "done" | "now" | "later"; date: string | null; round: InterviewRound | null; /** Not done and the job is finished: nothing is coming. */ over?: boolean };
 
 /**
- * A job's interviews in order, the one source for the Jobs page, About you, the job page, and the round page (#587): the
+ * A job's interviews in order, the one source for the Jobs page, the job page, and the round page (#587): the
  * rounds on disk, the interviews the user recorded in "What happened?", and, while `open`, the next round to prepare.
  * Once the job is `over` (archived, rejected, or withdrawn), no round is next.
  */

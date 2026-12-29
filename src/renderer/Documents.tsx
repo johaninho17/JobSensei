@@ -1,7 +1,8 @@
-import { useUnsavedEdits, whenSaved } from "./unsaved";
+import { Loading, Problem } from "./States";
+import { MenuButton, type MenuChoice } from "./Menu";
+import { useUnsavedEdits } from "./unsaved";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { askConfirm, confirmDiscard } from "./confirm";
-import { MenuButton, type MenuChoice } from "./Menu";
 import { mayMakePdfs } from "./pdf-question";
 import { createPortal } from "react-dom";
 import { DEFAULT_PDF_TEXT_SIZE, type PdfFreshness, type ChallengeExercise, type ChallengePractice, type FilePreview, type PagePreview, type PdfTextSize } from "../shared/schemas";
@@ -14,12 +15,14 @@ import { evaluationCategoryLabels, evaluationCredits, evaluationLabel, evaluatio
 import { parseQuestionBank, type QuestionEntry } from "./question-navigation";
 import { inferCodeLanguage, markdownHtml, sanitizeHtml } from "./markdown";
 import { formatBytes, messageOf, toast, useAnnounce } from "./app-shared";
-import { Loading, Problem } from "./States";
-import { pagesTooLong } from "./two-texts";
 import { useUiState } from "./ui-state";
 import { dataViewOf } from "../shared/data-view";
 import { DataDocument } from "./DataDocument";
+import type { LineNote } from "../shared/line-notes";
+import { markLines } from "./line-marks";
 
+/** The check's reasons for a job's resume or letter, and what Keep and Use my base line do (U208). */
+export type DocumentNotes = { notes: LineNote[]; /** A button under a line: the choice and the line's id. */ onAction: (value: string) => void; /** Go to the first line that must be fixed once it is drawn; then onShown clears it. */ showFix?: boolean; onShown?: () => void };
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
@@ -47,7 +50,7 @@ export function usePdfFreshness(jobId: string | null): PdfFreshness[] {
   return items;
 }
 
-export function DocumentView({ preview, isBaseResume, focusAnchor, onExported, onSaved, exportHere = true, onLeave }: { preview: FilePreview; isBaseResume: boolean; /** Opens ready to type; the one button that leaves the text calls this. */ onLeave?: () => void; focusAnchor?: string; /** False on the job page, where the main button makes the PDFs (U208). */ exportHere?: boolean; onExported: () => void; onSaved: (preview: FilePreview) => Promise<void> }) {
+export function DocumentView({ preview, isBaseResume, focusAnchor, onExported, onSaved, exportHere = true, lineNotes }: { preview: FilePreview; lineNotes?: DocumentNotes; isBaseResume: boolean; focusAnchor?: string; /** False on the job page, where the main button makes the PDFs (U208). */ exportHere?: boolean; onExported: () => void; onSaved: (preview: FilePreview) => Promise<void> }) {
   if (!preview.canPreview) return <div className="unsupported-state"><div className="file-badge">{preview.fileType.toUpperCase()}</div><h2>Preview unavailable</h2><p>{preview.message}</p><div className="file-meta"><span>{formatBytes(preview.sizeBytes)}</span><span>Modified {new Date(preview.modifiedAt).toLocaleString()}</span></div>{isBaseResume && <span className="label verified">Configured base resume</span>}</div>;
   if (preview.contentType === "data-url" && preview.dataUrl) return preview.fileType === "pdf" ? <PdfDocument preview={preview} /> : <div className="image-document"><img src={preview.dataUrl} alt={preview.name} /></div>;
   if (preview.contentType === "html" && preview.content) return <article className="document rich-document"><div className="document-meta"><span>{preview.relativePath}</span><span>{formatBytes(preview.sizeBytes)} · {new Date(preview.modifiedAt).toLocaleDateString()}</span>{isBaseResume && <span className="label verified">Configured base resume</span>}</div><div dangerouslySetInnerHTML={{ __html: sanitizeHtml(preview.content) }} />{preview.message && <p className="preview-note">{preview.message}</p>}</article>;
@@ -56,7 +59,7 @@ export function DocumentView({ preview, isBaseResume, focusAnchor, onExported, o
   const dataView = preview.name.toLowerCase().endsWith(".json") && preview.content ? dataViewOf(preview.content) : null;
   if (dataView) return <DataDocument preview={preview} nodes={dataView} />;
   const isMarkdown = preview.name.toLowerCase().endsWith(".md");
-  if (isMarkdown) return <MarkdownDocument preview={preview} focusAnchor={focusAnchor} exportHere={exportHere} onLeave={onLeave} onExported={onExported} onSaved={onSaved} />;
+  if (isMarkdown) return <MarkdownDocument preview={preview} focusAnchor={focusAnchor} exportHere={exportHere} lineNotes={lineNotes} onExported={onExported} onSaved={onSaved} />;
   return <article className="document"><div className="document-meta"><span>{preview.relativePath}</span><span>{formatBytes(preview.sizeBytes)} · {new Date(preview.modifiedAt).toLocaleDateString()}</span>{isBaseResume && <span className="label verified">Configured base resume</span>}</div><pre>{preview.content}</pre></article>;
 }
 
@@ -188,10 +191,10 @@ function ChallengeList({ title, items }: { title: string; items: string[] }) {
   return <section className="challenge-section"><h4>{title}</h4><ul>{items.map((item) => <li key={item}>{item}</li>)}</ul></section>;
 }
 
-function MarkdownDocument({ preview, focusAnchor, exportHere, onLeave, onExported, onSaved }: { preview: FilePreview; onLeave?: () => void; focusAnchor?: string; exportHere: boolean; onExported: () => void; onSaved: (preview: FilePreview) => Promise<void> }) {
+function MarkdownDocument({ preview, focusAnchor, exportHere, lineNotes, onExported, onSaved }: { lineNotes?: DocumentNotes; preview: FilePreview; focusAnchor?: string; exportHere: boolean; onExported: () => void; onSaved: (preview: FilePreview) => Promise<void> }) {
   const articleRef = useRef<HTMLElement>(null);
   const initialContent = preview.content ?? "";
-  const [mode, setMode] = useState<"view" | "edit">(onLeave ? "edit" : "view");
+  const [mode, setMode] = useState<"view" | "edit">("view");
   const [baseline, setBaseline] = useState(initialContent);
   const [draft, setDraft] = useState(initialContent);
   const [expectedModifiedAt, setExpectedModifiedAt] = useState(preview.modifiedAt);
@@ -208,6 +211,14 @@ function MarkdownDocument({ preview, focusAnchor, exportHere, onLeave, onExporte
   const visibleMarkdown = isQuestionBank ? filterQuestionBank(draft, questionFilter) : draft;
   const questions = isQuestionBank ? parseQuestionBank(visibleMarkdown) : [];
   const questionKey = questions.map((question) => question.id).join("|");
+  const markedHtml = useMemo(() => lineNotes ? markLines(sectionHeadings(markdownHtml(draft), true), lineNotes.notes) : null, [lineNotes?.notes, draft]);
+  useEffect(() => {
+    if (!lineNotes?.showFix || !markedHtml) return;
+    const target = articleRef.current?.querySelector(".line-flag.is-fix, .line-note.is-fix");
+    if (!target) return;
+    target.scrollIntoView({ block: "center" });
+    lineNotes.onShown?.();
+  }, [lineNotes?.showFix, markedHtml]);
 
   useEffect(() => {
     if (!focusAnchor || mode !== "view" || !articleRef.current) return;
@@ -225,20 +236,8 @@ function MarkdownDocument({ preview, focusAnchor, exportHere, onLeave, onExporte
 
   useUnsavedEdits(dirty, () => { setDraft(baseline); setState("idle"); setMessage(""); });
 
-  const typeOn = () => articleRef.current?.querySelector("textarea")?.focus({ preventScroll: true });
-  // Ready to type, with the cursor at the start and Save still in view.
-  useEffect(() => {
-    if (!onLeave) return;
-    typeOn();
-    const box = articleRef.current?.querySelector("textarea");
-    box?.setSelectionRange(0, 0);
-    const page = box?.closest(".viewer-panel");
-    if (box && page && box.getBoundingClientRect().top > page.getBoundingClientRect().bottom - 160) box.closest(".doc-inline")?.scrollIntoView({ block: "start" });
-  }, []);
-
   async function save() {
     if (!editable || !dirty || state === "saving") return;
-    if (onLeave) typeOn(); // Save greys out once pressed.
     setState("saving");
     setMessage("");
     let saved: FilePreview;
@@ -259,7 +258,7 @@ function MarkdownDocument({ preview, focusAnchor, exportHere, onLeave, onExporte
       return;
     }
     try { await onSaved(saved); }
-    catch { setMessage("Saved locally. Rescan (⋯ at the top) to see it everywhere."); }
+    catch { setMessage("Saved locally. Rescan to refresh the sidebar."); }
   }
 
   async function reloadFromDisk() {
@@ -347,29 +346,31 @@ function MarkdownDocument({ preview, focusAnchor, exportHere, onLeave, onExporte
   }
 
   // The document's actions sit above the sheet, not on it: the sheet holds only the document (#534).
-  return <><div className={`document-meta document-toolbar${onLeave ? " is-kept" : ""}`}>
+  return <><div className="document-meta document-toolbar">
       {/* Saved is a toast, not a label that stays (U89); unsaved changes and a locked source stay visible. */}
       {(dirty || !editable) && <span className={`edit-status ${dirty ? "is-dirty" : ""}`}>{dirty ? "Unsaved changes" : "Source locked"}</span>}
       <span className="markdown-actions">
-        {editable && !onLeave && <button className={`editor-button ${mode === "edit" ? "is-active" : ""}`} onClick={() => setMode(mode === "view" ? "edit" : "view")}>{mode === "view" ? "Edit" : "Done editing"}</button>}
+        {editable && <button className={`editor-button ${mode === "edit" ? "is-active" : ""}`} onClick={() => setMode(mode === "view" ? "edit" : "view")}>{mode === "view" ? "Edit" : "Done editing"}</button>}
         {mode === "edit" && <button className="editor-button" disabled={!dirty || state === "saving"} onClick={() => void save()}>{state === "saving" ? "Saving…" : "Save"}</button>}
-        {onLeave ? <button className="editor-button" onClick={() => whenSaved(onLeave)}>Back to the lines</button> : mode === "edit" && <button className="editor-button" onClick={() => void reloadFromDisk()}>Reload</button>}
+        {mode === "edit" && <button className="editor-button" onClick={() => void reloadFromDisk()}>Reload</button>}
         {mode === "view" && canExport && exportHere && <MarkdownExportButton relativePath={preview.relativePath} onExported={onExported} />}
         {/* On the job page the main button makes the PDFs; here each is dragged into the application (U208). */}
         {mode === "view" && canExport && !exportHere && preview.relativePath.startsWith("jobs/") && preview.name !== "submission_checklist.md" && <PdfChip source={preview.relativePath} />}
       
         {/* The file's path, size, and date live in the document's ⋯ menu, not a lone ? (U82, #324). */}
-        <details className="jobs-more doc-more"><summary aria-label="File details" title="File details">⋯</summary><div className="jobs-more-menu menu">{onLeave && <button className="menu-item" onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); void reloadFromDisk(); }}>Reload</button>}<p className="menu-note">{preview.relativePath}</p><p className="menu-note">{formatBytes(new Blob([draft]).size)} · {new Date(expectedModifiedAt).toLocaleDateString()}{editable ? "" : " · source file, read only"}</p>{!exportHere && canExport && <PdfFileItems source={preview.relativePath} />}</div></details>
+        <details className="jobs-more doc-more"><summary aria-label="File details" title="File details">⋯</summary><div className="jobs-more-menu menu"><p className="menu-note">{preview.relativePath}</p><p className="menu-note">{formatBytes(new Blob([draft]).size)} · {new Date(expectedModifiedAt).toLocaleDateString()}{editable ? "" : " · source file, read only"}</p>{!exportHere && canExport && <PdfFileItems source={preview.relativePath} />}</div></details>
       </span>
     </div>
   <article ref={articleRef} className={`document markdown-document markdown-workspace ${isQuestionBank ? "question-bank-document" : ""}`}>
     {message && <p className={`editor-message ${state === "error" ? "is-error" : ""}`} role="status">{message}</p>}
     {mode === "view" && isQuestionBank && <QuestionBankToolbar value={questionFilter} onChange={setQuestionFilter} questions={questions} currentQuestionId={currentQuestionId} onJump={jumpToQuestion} onStep={stepQuestion} />}
     {mode === "edit"
-      ? <div className="markdown-editor-grid"><div className="editor-pane"><div className="editor-pane-title">Text <span>Ctrl/⌘ S to save</span></div><textarea aria-label={`Edit ${preview.name}`} value={draft} spellCheck="true" onChange={(event) => { setDraft(event.target.value); setState("idle"); setMessage(""); }} /></div><div className="editor-preview"><div className="editor-pane-title">Live preview</div><div dangerouslySetInnerHTML={{ __html: markdownHtml(draft) }} /></div></div>
+      ? <div className="markdown-editor-grid"><div className="editor-pane"><div className="editor-pane-title">Markdown <span>Ctrl/⌘ S to save</span></div><textarea aria-label={`Edit ${preview.name}`} value={draft} spellCheck="true" onChange={(event) => { setDraft(event.target.value); setState("idle"); setMessage(""); }} /></div><div className="editor-preview"><div className="editor-pane-title">Live preview</div><div dangerouslySetInnerHTML={{ __html: markdownHtml(draft) }} /></div></div>
       : isEvaluation
         ? <EvaluationDocument markdown={visibleMarkdown} />
-        : <div className={isQuestionBank ? "question-bank-content" : undefined} dangerouslySetInnerHTML={{ __html: markdownHtml(visibleMarkdown, questions) }} />}
+        : markedHtml !== null
+          ? <div onClick={(event) => { const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button[data-line]"); if (button) lineNotes!.onAction(button.dataset.line!); }} dangerouslySetInnerHTML={{ __html: markedHtml }} />
+        : <div className={isQuestionBank ? "question-bank-content" : undefined} dangerouslySetInnerHTML={{ __html: canExport ? sectionHeadings(markdownHtml(visibleMarkdown, questions), true) : markdownHtml(visibleMarkdown, questions) }} />}
     {isQuestionBank && backButtonPosition && createPortal(<button className="question-back-top" style={backButtonPosition} onClick={backToTop} aria-label="Back to top of question bank">↑ Top</button>, document.body)}
   </article></>;
 }
@@ -536,7 +537,7 @@ export async function saveDocumentPdf(source: string, textSize: PdfTextSize = DE
  * application's file field. The job page's main button makes the PDFs (U208), so nothing shows before that. One older
  * than the last edit says so, with Update; it still drags, since the user may want the sent version.
  */
-export function PdfChip({ source, brief = false }: { source: string; /** In the next step box, whose sentence says to drag it. */ brief?: boolean }) {
+export function PdfChip({ source }: { source: string }) {
   const pdf = usePdfFreshness(source.split("/")[1] ?? null).find((entry) => entry.source === source);
   const [working, setWorking] = useState(false);
   if (!pdf?.pdf) return null;
@@ -547,7 +548,7 @@ export function PdfChip({ source, brief = false }: { source: string; /** In the 
     <MenuButton className="pdf-chip-file-place" listClassName="tab-menu-list" label={`The ${what} PDF`} choices={pdfFileActions({ ...pdf, pdf: pdf.pdf })} buttonProps={{ className: "pdf-chip-file", draggable: true, title: stale ? `Made before your last edit. Drag it onto a file field, or Update first.` : `${pdf.pdf.split("/").pop()}: drag onto the application's file field`,
       onDragStart: (event) => { event.preventDefault(); window.sensei.files.startPdfDrag(pdf.pdf!); } }}>
       <svg aria-hidden="true" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><path d="M5 2h7l4 4v12H5z" /><path d="M12 2v4h4" /></svg>
-      <span className="pdf-chip-text"><strong>{what === "resume" ? "Resume PDF" : brief ? "Letter PDF" : "Cover letter PDF"}</strong>{(stale || !brief) && <small>{stale ? "Out of date" : "Drag into the application"}</small>}</span>
+      <span className="pdf-chip-text"><strong>{what === "resume" ? "Resume PDF" : "Cover letter PDF"}</strong><small>{stale ? "Out of date" : "Drag into the application"}</small></span>
     </MenuButton>
     {stale && <button className="editor-button" disabled={working} onClick={make} aria-label={`Update the ${what} PDF`}>{working ? "Updating…" : "Update"}</button>}
   </span>;
@@ -566,7 +567,7 @@ function pdfFileActions({ pdf, kind: document, state }: { pdf: string; kind: str
     { id: "copy", label: "Copy the PDF's path", run: () => void copyPath() },
   ];
 }
-export function PdfFileItems({ source }: { source: string }) {
+function PdfFileItems({ source }: { source: string }) {
   const item = usePdfFreshness(source.split("/")[1] ?? null).find((entry) => entry.source === source);
   if (!item?.pdf) return null;
   return <>{pdfFileActions({ ...item, pdf: item.pdf }).map((action) => <button key={action.id} className="menu-item" onClick={action.run}>{action.label}</button>)}</>;
@@ -602,10 +603,19 @@ function MarkdownExportButton({ relativePath, onExported }: { relativePath: stri
   return <span className="markdown-actions"><PdfTextSizeSelect value={textSize} onChange={setTextSize} disabled={state === "working"} /><button className="export-button" disabled={state === "working"} onClick={() => void exportPdf()}>{state === "working" ? "Creating PDF…" : stale ? "Update PDF" : "Approve & Export PDF"}</button>{stale && state !== "working" ? <span className="export-message is-stale" role="status">PDF out of date</span> : message && <span className={`export-message ${state === "error" ? "is-error" : ""}`} title={message}>{state === "done" ? "PDF saved" : state === "warning" ? "PDF saved - review 2 pages" : message}</span>}</span>;
 }
 
+/** Beside the finished page of a document that is longer than it may be (#799). */
+export const pagesTooLong = (name: string, page: Pick<PagePreview, "pages" | "allowedPages">) =>
+  `The ${name} takes ${page.pages} pages and may take ${page.allowedPages}. Shorten it before you make the PDF.`;
+
 /**
  * A drafted resume or letter as its PDF will look (#799), drawn by the code that makes the PDF. Looking at it saves
  * nothing. `text` is the document's words: when they change, the page is drawn again.
  */
+/** A section's title is a bold line in the file ("SKILLS"); a screen reader hears it as a heading. The name at the top is none. */
+export function sectionHeadings(html: string, top: boolean): string {
+  return html.replace(/<p>(<strong>(?:[A-Z]{3,}\b|(?:Summary|Profile|Skills|Experience|Education|Projects|Certifications)\b)[^<]*<\/strong><\/p>)/g, (found, rest: string, at: number) => top && at === 0 ? found : `<p role="heading" aria-level="2">${rest}`);
+}
+
 export function FinishedPage({ path, name, text, textSize }: { path: string; name: string; text: string; textSize: PdfTextSize }) {
   const [page, setPage] = useState<PagePreview | null>(null);
   const [problem, setProblem] = useState<string | null>(null);

@@ -32,7 +32,7 @@ describe.each([["light", light], ["dark", dark]])("field borders, %s theme (#752
 });
 
 describe("fields use the control border (#752)", () => {
-  const sheets = ["frame", "parts", "layout", "styles", "record", "jobs", "job"].map((name) => readFileSync(`src/renderer/${name}.css`, "utf8")).join("\n").replace(/\/\*[\s\S]*?\*\//g, "");
+  const sheets = ["layout", "styles"].map((name) => readFileSync(`src/renderer/${name}.css`, "utf8")).join("\n").replace(/\/\*[\s\S]*?\*\//g, "");
   it("no field draws its edge with a dividing line", () => {
     const rules = [...sheets.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((rule) => ({ selector: rule[1]!.trim(), body: rule[2]! }));
     const field = /(\binput\b|\bselect\b(?!-)|textarea|\.search-trigger|\.edit-line-input)[^ >]*$/;

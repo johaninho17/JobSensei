@@ -202,13 +202,12 @@ describe("Job Actions", () => {
     expect(buildJobActions(null, null, null)).toEqual([]);
   });
 
-  it("keeps the trimmed top bar: places, search, Agy, one settings menu", async () => {
+  it("keeps the trimmed top bar: search, job chip, terminal toggle, one settings menu", async () => {
     const app = await rendererPagesSource(process.cwd());
-    const bar = await readFile(join(process.cwd(), "src/renderer/TopBar.tsx"), "utf8");
-    const header = bar.slice(bar.indexOf('<header className="topbar">'), bar.indexOf("</header>"));
+    const header = app.slice(app.indexOf('<header className="topbar">'), app.indexOf("</header>", app.indexOf('<header className="topbar">')));
 
     expect(header).toContain('className="search-trigger"');
-    expect(header).toContain("<QuickMenu");
+    expect(header).toContain("<TopbarMenu");
     expect(header).not.toContain(">Rescan</button>");
     expect(app).not.toContain('className="statusbar"');
     expect(app).not.toContain("Codex / antigravity terminal");
@@ -229,11 +228,10 @@ describe("design system (Phase 3)", () => {
 
   it("keeps one navigation model and one interview view", async () => {
     const app = await rendererPagesSource(process.cwd());
-    // One table says where each page is (places.ts); the bar and the row draw it and name no page themselves (U229).
-    const bar = await readFile(join(process.cwd(), "src/renderer/TopBar.tsx"), "utf8");
-    expect(bar).toContain("PLACES.map(");
-    expect(bar).not.toMatch(/"[\w-]+-home"/);
-    expect(app).not.toMatch(/side-nav|app-sidebar/);
+    const sidebar = app.slice(app.indexOf('className="app-sidebar"'), app.indexOf("</nav>", app.indexOf('className="app-sidebar"')));
+    // Setup and Career context are one Profile item (U78): it opens setup-home, the Profile page's first tab.
+    for (const page of ["jobs-home", "interviews-home", "setup-home"]) expect(sidebar).toContain(`showPage("${page}")`);
+    expect(sidebar).not.toContain('showPage("context-home")');
     expect(app.match(/<InterviewView /g)?.length).toBe(2); // job tab and pop-out window
     expect(app).not.toMatch(/function InterviewDashboard|function InterviewGuide/);
     expect(app).toContain('readSaved("sensei-theme-v2") === "dark" ? "dark" : "light"');
@@ -241,9 +239,13 @@ describe("design system (Phase 3)", () => {
 
   it("lets the user track status from the job page and the board", async () => {
     const app = await rendererPagesSource(process.cwd());
-    expect(app).toContain("choices={TRACKER_STATUSES.map(");
+    expect(app).toContain('className={`tracker-select is-${trackerStatus}`}');
+    // Status views (Active by default) as sidebar sub-items and the header menu (U79); Archived splits jobs that reached interviews.
+    expect(app).toMatch(/export const JOB_TABS[\s\S]*id: "active"[\s\S]*id: "archived"/);
+    expect(app).toContain('label="Jobs by status"');
+    expect(app).toContain("Reached interviews");
     expect(app).toMatch(/function JobMenu[\s\S]*statusChoices\(job\)\.map[\s\S]*role="menuitemradio"[\s\S]*handlers\.onSetStatus\(status\)/);
-    expect(app).toContain('useUiState<"list" | "board">("sensei-jobs-view", "list", { saved: oneOf(["list", "board"] as const) })');
+    expect(app).toContain('useUiState<JobsView>("sensei-jobs-view", "list", { saved: oneOf(["list", "board"] as const) })');
   });
 
   it("has toasts with undo, a shortcuts list, and a palette without all-caps tags", async () => {

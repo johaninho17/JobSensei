@@ -2,7 +2,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { KeywordNotes } from "../src/renderer/JobChecks";
+import { KeywordNotes } from "../src/renderer/JobWorkspace";
 
 describe("keywords on the Checks page", () => {
   it("keywords that were not counted have their own heading, and none shows nothing", () => {

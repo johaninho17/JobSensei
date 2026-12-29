@@ -405,7 +405,7 @@ ipcMain.handle("files:delete", async (_event, relativePath: string) => {
   });
 });
 ipcMain.handle("files:reveal", async (_event, relativePath: string) => revealWorkspacePath(requireWorkspace(), relativePath));
-// Career context files added from the app: a file dialog, or paths of files dropped on Your files.
+// Career context files added from the app: a file dialog, or paths of files dropped on the Sources tab.
 const contextKind = (kind: unknown): ContextKind => kind === "structured" ? "structured" : "broad";
 ipcMain.handle("context:add-files", async (_event, kind: unknown) => {
   if (!mainWindow) throw new Error("The Sensei window is not ready.");

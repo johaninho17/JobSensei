@@ -8,11 +8,6 @@ import "@fontsource-variable/atkinson-hyperlegible-next";
 import "./tokens.css";
 import "./styles.css";
 import "./layout.css";
-import "./frame.css";
-import "./parts.css";
-import "./jobs.css";
-import "./job.css";
-import "./record.css";
 import { setWritesForOthers } from "../shared/whose";
 
 // Until a page is open (App names it), the window has the edition's name.

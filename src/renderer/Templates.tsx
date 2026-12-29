@@ -34,7 +34,7 @@ function ViewGroup<T extends string>({ label, items, value, onChange, count }: {
 }
 
 /** The one page frame: a header row (title, views, status, actions), an optional toolbar row (search, filter chips,
- * Display), then the body. `aside` is a panel at the right that the body never pushes off screen (the peek). */
+ * Display), then the body. `aside` is a panel at the right that the body never pushes off screen. */
 export function AppPage({ title, titleId, views, status, tip, actions, toolbar, aside, className, children }: {
   title: string;
   titleId?: string;
@@ -94,20 +94,6 @@ export function PropertyList({ rows }: { rows: Array<{ label: string; value: Rea
       <dd>{row.value === null || row.value === undefined || row.value === "" ? <span className="muted">Not set</span> : row.value}</dd>
     </div>)}
   </dl>;
-}
-
-
-/** The peek: a column at the right of a list that shows the selected row without leaving the page. */
-export function PeekPanel({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
-  return <aside className="peek-panel" aria-label={label}>
-    <button type="button" className="peek-close icon-button" aria-label="Close" title="Close" onClick={onClose}>×</button>
-    {children}
-  </aside>;
-}
-
-/** One section of a peek or rail: a small heading and its content. */
-export function PeekSection({ title, children }: { title?: string; children: ReactNode }) {
-  return <section className="peek-section">{title && <h3>{title}</h3>}{children}</section>;
 }
 
 /** A big number with its label and one muted note (Overview). */

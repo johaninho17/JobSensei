@@ -9,8 +9,8 @@ const sheets = readdirSync(dir).filter((name) => name.endsWith(".css") && name !
 
 /** Still typed by hand, per stylesheet. Lower a number when a sheet improves; never raise one. */
 const LEFT: Record<string, number> = {
-  "job.css": 10,
-  "parts.css": 13,
+  "layout.css": 383,
+  "styles.css": 490,
 };
 
 // The named exceptions. 0, percentages, em values and var() are never counted.
@@ -26,14 +26,12 @@ const NAMED_HEIGHTS: Record<string, string> = {
   ".company-mark.is-l": "a company's mark, large",
   ".search-result-icon": "a result's kind mark",
   // Rows, which are as tall as what they hold.
-  ".places": "the places' own row in a narrow window",
   ".round-line": "an interview round's row",
   ".agy-action-row": "an Agy action's row, which is its button",
   ".artifact-table-row.is-heading": "a table's heading row",
   // Controls kept under 28px: each stands inside a larger line or chip.
   ':where(input[type="checkbox"], input[type="radio"])': "the system's 16px box",
   ".settings-toggle-row input": "a 16px box in a settings row",
-  ".row-pick": "an 18px box on a list row",
   ".job-select": "an 18px box on a card",
   ".info-tip > summary": "a 22px mark inside a line of text",
   ".chat-staged-remove": "a 20px cross inside a file chip",

@@ -224,7 +224,8 @@ export function TerminalPanel({ jobOnScreen, latestRun, cwd, historyKey, selecte
     const textarea = textareaRef.current;
     if (!textarea) return;
     textarea.style.height = "auto";
-    const nextHeight = Math.min(Math.max(textarea.scrollHeight, 38), 160);
+    // The box is measured with its border, the text without it; short of that a scrollbar would show.
+    const nextHeight = Math.min(Math.max(textarea.scrollHeight + textarea.offsetHeight - textarea.clientHeight, 38), 160);
     textarea.style.height = `${nextHeight}px`;
   }, [chatInput]);
 
@@ -577,7 +578,7 @@ export function TerminalPanel({ jobOnScreen, latestRun, cwd, historyKey, selecte
       {!signIn && <div className="terminal-header">
         <div className="terminal-header-title-group">
           <div className="terminal-brand-badge">
-            <div className="terminal-title">{aboutLine ? "Agy, the AI writer" : "Agy"}</div>
+            <div className="terminal-title">Agy</div>
           </div>
           <div className="terminal-header-view-toggle" hidden={aboutLine !== null} role="group" aria-label="Command center view mode">
             <button
