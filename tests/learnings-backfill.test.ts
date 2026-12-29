@@ -60,11 +60,10 @@ describe("learnings", () => {
     job("d", { rating: 2.8, interviewRoundCount: 2, gapTerms: ["Kotlin"] }),
   ];
 
-  it("does not count prepared rounds as an interview and reports that prep with nothing recorded", () => {
+  it("does not count prepared rounds as an interview", () => {
     const learn = computeLearnings(jobs);
-    expect(learn).toMatchObject({ applied: 4, interviewed: 2, unrecorded: 1 });
+    expect(learn).toMatchObject({ applied: 4, interviewed: 2 });
     expect(learn.funnel.slice(0, 2)).toEqual([{ stage: "recruiter", count: 2 }, { stage: "hiring_manager", count: 1 }]);
-    expect(learn.fitByStage).toEqual([{ stage: "none", jobs: 2, averageFit: 2.9 }, { stage: "recruiter", jobs: 1, averageFit: 3.5 }, { stage: "hiring_manager", jobs: 1, averageFit: 4.0 }]);
     expect(learn.bySetup).toContainEqual({ label: "Remote", applied: 2, interviewed: 1 });
     expect(learn.pay).toEqual({ interviewed: 140000, notInterviewed: 100000 });
     expect(learn.gapTerms[0]).toEqual({ term: "Kotlin", noInterview: 2, interviewed: 1 });

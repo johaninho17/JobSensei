@@ -38,7 +38,7 @@ import { findDuplicateJob, NO_FACETS } from "../shared/job-organize";
 import { isTypingTarget, routeFile, routePaste } from "../shared/drop-router";
 import { autoDraftPicks, searchProgressText, type SearchRun, type SearchStatus } from "../shared/job-search";
 import { IS_MAC, type JobWorkspaceTab, type PromptRequest, displayJobName, jobCompany, filePaths, findNode, messageOf, OPEN_SETTINGS_EVENT, onFavoritesChanged, plural, storedFavoriteJobIds, workspaceLabel, jobLabel } from "./app-shared";
-import { RUN_KIND_LABEL, RUN_STATE_LABEL, TerminalPanel } from "./TerminalPanel";
+import { RUN_KIND_LABEL, runFailed, TerminalPanel } from "./TerminalPanel";
 import { CSV_COLUMNS, JobsHome, SetupLine, jobsTabsWithCounts, type JobsFilter, type JobsTab } from "./JobsHome";
 import { ContextAdder, ContextHome, SetupHome } from "./SetupAndContext";
 import { FirstSetup } from "./FirstSetup";
@@ -403,7 +403,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       void window.sensei.questions.auto(run.jobId).catch(() => undefined);
     }
     if (previous?.state === "running" && run && run.state !== "running" && previous.kind === run.kind && previous.jobId === run.jobId) {
-      notify(`${RUN_KIND_LABEL[run.kind]} finished`, `${run.label}: ${RUN_STATE_LABEL[run.state]}`);
+      notify(runFailed(run) ? "A posting could not be read" : `${RUN_KIND_LABEL[run.kind]} finished`, run.label);
     }
   };
   useEffect(() => {

@@ -143,7 +143,7 @@ function ScoreTrend() {
 }
 
 /**
- * What the search so far says: how far applications got, whether fit predicted interviews, the questions asked most
+ * What the search so far says: how far applications got, the questions asked most
  * (role memory), delivery fixes, and which stories the prep used most. Computed from the workspace; nothing is saved.
  */
 /** A role-memory section's list lines as a plain numbered list (#320): no Markdown block on the page. */
@@ -160,11 +160,6 @@ export function LearningsView({ learn, layout }: { learn: Learnings; layout: Ove
         <div><dt>Got an interview</dt><dd className="tabular">{learn.interviewed}<small>{percent(learn.interviewed, learn.applied)}</small></dd></div>
         {layout.funnel.filter((row) => row.stage !== "recruiter").map((row) => <div key={row.stage}><dt>Reached {STAGE_LABELS[row.stage].toLowerCase()}</dt><dd className="tabular">{row.count}<small>{percent(row.count, learn.interviewed)}</small></dd></div>)}
       </dl>
-      {layout.unrecorded > 0 && <p className="learn-note">{plural(layout.unrecorded, "job")} with interview prep {layout.unrecorded === 1 ? "has" : "have"} no recorded interviews yet, so {layout.unrecorded === 1 ? "it isn't" : "they aren't"} counted here. Record them in each job's "What happened?" (Jobs ⋯ → Data health lists them).</p>}
-    </Section>}
-    {layout.fitByStage.length > 0 && <Section id="learn-2" title="Did the score predict how far you got?" defaultOpen={true}>
-      <table className="learn-table"><thead><tr><th>Furthest stage</th><th>Jobs</th><th>Average score</th></tr></thead>
-        <tbody>{layout.fitByStage.map((row) => <tr key={row.stage}><td>{STAGE_LABELS[row.stage]}</td><td className="tabular">{row.jobs}</td><td className="tabular">{row.averageFit?.toFixed(2) ?? "—"}</td></tr>)}</tbody></table>
     </Section>}
     {(learn.bySetup.length > 0 || learn.pay.interviewed !== null) && <Section id="learn-3" title="Which jobs gave interviews" defaultOpen={false}>
       {learn.bySetup.length > 0 && <table className="learn-table"><thead><tr><th>Jobs</th><th>Applied</th><th>Got an interview</th></tr></thead>

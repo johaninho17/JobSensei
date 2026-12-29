@@ -44,12 +44,12 @@ describe("Overview numbers (#490)", () => {
   it("does not count interview prep as an interview", () => {
     const prepped = [job("p", { status: "applied", appliedAt: "2026-12-02", interviewRoundLabel: "Recruiter screen", interviewRoundCount: 1 })];
     expect(computeOverview(prepped, [], now)).toMatchObject({ applied: 1, interviewed: 0, rateRecent: 0 });
-    expect(computeLearnings(prepped)).toMatchObject({ interviewed: 0, unrecorded: 1 });
+    expect(computeLearnings(prepped)).toMatchObject({ interviewed: 0 });
   });
 
   it("does not say a counted job isn't counted", () => {
     const marked = [job("m", { status: "interviewing", appliedAt: "2026-12-02", interviewRoundCount: 1 })];
-    expect(computeLearnings(marked)).toMatchObject({ interviewed: 1, unrecorded: 0 });
+    expect(computeLearnings(marked)).toMatchObject({ interviewed: 1 });
   });
 });
 
@@ -59,7 +59,7 @@ describe("Overview shows nothing it can't fill (U191)", () => {
   it("is empty with no applications: no chart, no tables, no stray note", () => {
     const jobs = [job("saved", {}), job("prepped", { interviewRoundCount: 1 })];
     const layout = overviewLayout(computeOverview(jobs, [], now), computeLearnings(jobs));
-    expect(layout).toEqual({ empty: true, chart: false, byFit: false, funnel: [], fitByStage: [], unrecorded: 0 });
+    expect(layout).toEqual({ empty: true, chart: false, byFit: false, funnel: [] });
   });
 
   it("with data, keeps only widgets that have something and drops stages at zero", () => {
@@ -67,8 +67,6 @@ describe("Overview shows nothing it can't fill (U191)", () => {
     const layout = overviewLayout(computeOverview(jobs, [], now), computeLearnings(jobs));
     expect(layout).toMatchObject({ empty: false, chart: true, byFit: true });
     expect(layout.funnel).toEqual([]);
-    // Every job stopped at "No interview": one row says nothing about fit, so the table is left out.
-    expect(layout.fitByStage).toEqual([]);
   });
 
   it("an all-zero six months hides the chart even when older applications exist", () => {

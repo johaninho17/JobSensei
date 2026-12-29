@@ -341,7 +341,7 @@ function SearchSettingsForm({ settings, items, onSaved }: { settings: JobSearchS
   const text = (key: keyof typeof lists, label: string, hint: string) => <label className="search-field"><span>{label}</span>
     <input value={lists[key]} onChange={(event) => setLists((current) => ({ ...current, [key]: event.target.value }))} placeholder={hint} /></label>;
   return <form className="search-settings" role="tabpanel" aria-labelledby="job-search-tab-settings" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-    <Section id="search-look" title="What to look for" defaultOpen={true} note={"Titles, places, level, pay, and words to leave out."}>
+    <Section id="search-look" title="What to look for" defaultOpen={true}>
       {text("titles", "Job titles", "e.g. Solutions Engineer, Customer Success Manager")}
       {text("locations", "Where (separate places with ;)", "e.g. Portland, OR; Austin, TX. Empty: anywhere in the US")}
       <div className="search-field"><span>Work setup</span><div className="search-checks">{WORK_SETUPS.map((mode) => <label key={mode}><input type="checkbox" checked={draft.workSetups.includes(mode)} onChange={() => set("workSetups", toggleIn(draft.workSetups, mode))} />{SETUP_LABEL[mode]}</label>)}</div></div>
@@ -354,7 +354,7 @@ function SearchSettingsForm({ settings, items, onSaved }: { settings: JobSearchS
       {text("excludeKeywords", "Leave out postings about", "e.g. commission only, clearance")}
       {text("skipCompanies", "Never show these companies", "Optional")}
     </Section>
-    <Section id="search-where" title="Where to search" defaultOpen={false} note={"Boards Agy searches and boards the app reads directly."}>
+    <Section id="search-where" title="Where to search" defaultOpen={false}>
       <div className="search-field"><span>Boards</span><div className="search-checks">{SEARCH_BOARDS.map((board) => <label key={board.id} title={board.direct ? "The app reads companies' open jobs here itself, free" : "Agy searches this site; the companies it finds are read from their own boards"}><input type="checkbox" checked={!draft.boardsOff.includes(board.id)} onChange={() => set("boardsOff", toggleIn(draft.boardsOff, board.id))} />{board.name}<span className="muted"> · {board.direct ? "read directly" : "searched by Agy"}</span></label>)}</div></div>
       {text("extraSites", "Also search these sites", "Careers pages or boards, e.g. jobs.example.com")}
       {text("skipSites", "Never use these sites", "Domains to skip")}
@@ -362,7 +362,7 @@ function SearchSettingsForm({ settings, items, onSaved }: { settings: JobSearchS
     </Section>
     <WatchedCompanies watched={draft.watched} items={items} onRemoveQuiet={(quiet) => void removeQuiet(quiet)} onChange={(watched) => set("watched", watched)} autoWatch={draft.autoWatch} onAutoWatch={(value) => set("autoWatch", value)} watchFound={draft.watchFoundCompanies} onWatchFound={(value) => set("watchFoundCompanies", value)} />
     <ScheduleFields schedule={draft.schedule} onChange={(schedule) => set("schedule", schedule)} />
-    <Section id="search-ratings" title="Ratings and drafts" defaultOpen={false} note={"Your bar, automatic drafts, and how much each search does."}>
+    <Section id="search-ratings" title="Ratings and drafts" defaultOpen={false}>
       <label className="search-field"><span>Your bar (quick score, 1–5)</span><input type="number" min={1} max={5} step={0.1} value={draft.minFit} onChange={(event) => set("minFit", Number(event.target.value) || 3)} /></label>
       <label className="search-check"><input type="checkbox" checked={draft.autoDraftAt !== null} onChange={(event) => set("autoDraftAt", event.target.checked ? 4 : null)} />Draft applications automatically for strong matches</label>
       {draft.autoDraftAt !== null && <div className="settings-inline-fields">

@@ -79,22 +79,14 @@ export type OverviewLayout = {
   byFit: boolean;
   /** Funnel stages someone reached; stages at zero are left out. */
   funnel: Learnings["funnel"];
-  /** Furthest-stage rows that have jobs. */
-  fitByStage: Learnings["fitByStage"];
-  /** Jobs with interview prep and no recorded interview, shown inside the funnel section. */
-  unrecorded: number;
 };
 
 export function overviewLayout(view: Overview, learn: Learnings): OverviewLayout {
   const empty = view.applied === 0;
-  const fitByStage = learn.fitByStage.filter((row) => row.jobs > 0);
   return {
     empty,
     chart: !empty && view.months.some((month) => month.applied > 0),
     byFit: !empty && view.byFit.length > 0,
     funnel: empty ? [] : learn.funnel.filter((row) => row.count > 0),
-    // One row would say nothing about whether fit predicted anything.
-    fitByStage: empty || fitByStage.length < 2 ? [] : fitByStage,
-    unrecorded: empty ? 0 : learn.unrecorded,
   };
 }
