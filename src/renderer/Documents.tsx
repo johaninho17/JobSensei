@@ -525,7 +525,8 @@ export async function saveDocumentPdf(source: string, textSize: PdfTextSize = DE
  */
 export function PdfChips({ jobId, onOpen }: { jobId: string; onOpen: (path: string) => void }) {
   const made = usePdfFreshness(jobId).filter((entry) => entry.pdf && entry.source.startsWith(`jobs/${jobId}/`));
-  return <>{made.map((entry) => <PdfChip key={entry.source} pdf={entry} onOpen={onOpen} />)}</>;
+  if (!made.length) return null;
+  return <div className="pdf-chips">{made.map((entry) => <PdfChip key={entry.source} pdf={entry} onOpen={onOpen} />)}</div>;
 }
 function PdfChip({ pdf, onOpen }: { pdf: PdfFreshness; onOpen: (path: string) => void }) {
   const source = pdf.source;
