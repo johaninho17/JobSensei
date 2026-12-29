@@ -1,40 +1,19 @@
 // Agy page → Conversations (#34): listing a workspace's conversations, resuming by ID, deleting chosen ones.
 // The stores are built here in Agy's own layout (one SQLite file per conversation), with fictional prompts.
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
 import { deleteConversations, listConversations, promptFrom, protobufStrings, ranIn } from "../electron/agy-conversations";
+import { agyStore, indexed, payload } from "./agy-store";
 import { agyArgs } from "../electron/terminal";
-
-const field = (number: number, value: Uint8Array) => Uint8Array.from([(number << 3) | 2, value.length, ...value]);
-const text = (value: string) => new TextEncoder().encode(value);
-const payload = (prompt: string) => Uint8Array.from([...field(1, text("c0393a55-8ad2-4438-89f8-0270e0faa9f4")), ...field(4, Uint8Array.from([...field(1, text(prompt)), ...field(2, text("execute_url(*)"))]))]);
 
 const temps: string[] = [];
 afterEach(async () => { await Promise.all(temps.splice(0).map((dir) => rm(dir, { recursive: true, force: true }))); });
 
 async function home(entries: Array<{ id: string; folder: string; prompt: string }>) {
-  const root = await mkdtemp(join(tmpdir(), "agy-conv-"));
-  temps.push(root);
-  const cli = join(root, ".gemini", "antigravity-cli");
-  await mkdir(join(cli, "conversations"), { recursive: true });
-  await mkdir(join(cli, "cache"), { recursive: true });
-  for (const entry of entries) {
-    const db = new DatabaseSync(join(cli, "conversations", `${entry.id}.db`));
-    db.exec("CREATE TABLE steps (idx integer PRIMARY KEY, step_type integer, step_payload blob); CREATE TABLE trajectory_metadata_blob (id text PRIMARY KEY, data blob);");
-    db.prepare("INSERT INTO steps VALUES (0, 14, ?)").run(payload(entry.prompt));
-    db.prepare("INSERT INTO trajectory_metadata_blob VALUES ('main', ?)").run(Uint8Array.from([...field(1, text(`file://${entry.folder}`))]));
-    db.close();
-    await mkdir(join(cli, "brain", entry.id), { recursive: true });
-  }
-  const index = new DatabaseSync(join(cli, "conversation_summaries.db"));
-  index.exec("CREATE TABLE conversation_summaries (conversation_id text PRIMARY KEY, preview text)");
-  for (const entry of entries) index.prepare("INSERT INTO conversation_summaries VALUES (?, ?)").run(entry.id, entry.prompt);
-  index.close();
-  await writeFile(join(cli, "cache", "last_conversations.json"), JSON.stringify({ "/work/alex": entries[0]?.id, "/work/other": "kept-0000-id" }));
-  return { root, cli };
+  const made = await agyStore(entries, { "/work/alex": entries[0]?.id ?? "", "/work/other": "kept-0000-id" });
+  temps.push(made.root);
+  return made;
 }
 
 const A = "11111111-1111-4111-8111-111111111111";
@@ -69,9 +48,7 @@ describe("Agy conversations", () => {
     expect(await stat(join(cli, "brain", A)).catch(() => null)).toBeNull();
     expect(await stat(join(cli, "conversations", `${B}.db`))).toBeTruthy();
     expect(JSON.parse(await readFile(join(cli, "cache", "last_conversations.json"), "utf8"))).toEqual({ "/work/other": "kept-0000-id" });
-    const index = new DatabaseSync(join(cli, "conversation_summaries.db"), { readOnly: true });
-    expect((index.prepare("SELECT conversation_id FROM conversation_summaries").all() as Array<{ conversation_id: string }>).map((row) => row.conversation_id)).toEqual([B]);
-    index.close();
+    expect(indexed(cli)).toEqual([B]);
   });
 
   it("resumes a chosen conversation with Agy's own flag", () => {

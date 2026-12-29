@@ -4,7 +4,7 @@
 import { effectiveBehavior } from "../src/shared/agy-behavior";
 import { autoDraftPicks, dailyRunDue, repeatsAgyFailure, scheduledAgyToday, type SearchRun } from "../src/shared/job-search";
 import { reachedInterview } from "../src/shared/tracker";
-import { pruneHeadlessConversations } from "./agy-home";
+import { pruneHeadlessConversations } from "./agy-cleanup";
 import { FILING_SCHEMA, fileAnswers, readAnswerInbox } from "./answer-filing";
 import { readCandidateProfile } from "./candidate-profile";
 import { listJobsAndDeleted } from "./application-history";
@@ -74,7 +74,7 @@ export async function runScheduledSearch(deps: {
       if (home) await fileAnswers(workspace, headlessAgy({ task: "filing", agyPath: filingAgy, agyHome: home, cwd: workspace, timeoutSeconds: 180, jsonSchema: FILING_SCHEMA }))
         .then((result) => log(`answers filed: ${result.filed.length}, skipped: ${result.skipped.length}`)).catch((error) => log(`answer filing error: ${error instanceof Error ? error.message : String(error)}`));
     }
-    if (agyHome) await pruneHeadlessConversations(agyHome).catch(() => undefined);
+    if (agyHome) await pruneHeadlessConversations(agyHome, workspace).catch(() => undefined);
     // The same Agy failure as the last search is told once (#552).
     return { ran: true, run, picks: picks.length, repeatedFailure: repeatsAgyFailure(run, state.runs) };
   } finally {

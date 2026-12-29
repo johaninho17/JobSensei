@@ -1,3 +1,4 @@
+import { promptOpening } from "../src/shared/agy-prompts";
 import { readBaseCoverLetter } from "./base-cover-letter";
 import { denylistHits, denylistPromptLines, type DenylistRule } from "../src/shared/denylist";
 // Answers a job's written application questions with a separate, headless Agy (`agy -p`), in the background: the
@@ -122,7 +123,7 @@ export function buildQuestionPrompt(input: PromptInput): string {
   ].join("\n"));
   const posting = input.posting ? postingBody(input.posting).trim().slice(0, POSTING_CHARS) : "";
   return [
-    `You are helping the candidate with the written questions on their application for ${role}. Reply with JSON only, matching the schema. Do not read files, run commands, or browse.`,
+    `${promptOpening("questions", role)} Do not read files, run commands, or browse.`,
     "",
     "## 0. Answer the question",
     "- The first sentence answers the question that was asked, in its own words. Every sentence after it helps answer it; cut any sentence that doesn't. A yes/no question starts with yes or no.",

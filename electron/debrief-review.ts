@@ -5,6 +5,7 @@
 // the file's kind allows, checks every fact and story (U174, T1), saves the review in .sensei/debrief-reviews/ (never
 // beside the recording, so the recordings folder stays the user's), and writes the changes on its own
 // (electron/get-better.ts, U203, U204). Undo puts the files back.
+import { promptOpening } from "../src/shared/agy-prompts";
 import { createHash } from "node:crypto";
 import { readFile, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
@@ -29,8 +30,6 @@ import { INTERVIEW_STORIES_RECORD, STORY_BANK_FILE } from "./story-bank-write";
 import { DEBRIEF_REVIEWS_DIR, reviewName } from "./debrief-review-files";
 import { assertInsideWorkspace, workspaceFile } from "./workspace";
 
-const GET_BETTER_WORKFLOW = ".agents/workflows/jobsensei-get-better.md";
-const WORKFLOW = ".agents/workflows/jobsensei-debrief-review.md";
 export { DEBRIEF_REVIEWS_DIR };
 /** A transcript longer than this is cut for the review (about 15,000 words). */
 const MAX_CHARS = 90_000;
@@ -81,7 +80,7 @@ export async function reviewDebrief(workspace: string, path: string, jobs: Recor
     getBetter: coachingForAgy(list),
     transcript: text.length > MAX_CHARS ? `${text.slice(0, MAX_CHARS)}\n[cut: the rest of the file is not shown]` : text,
   };
-  const prompt = [`Follow ${WORKFLOW} and ${GET_BETTER_WORKFLOW}. Read nothing else and run no commands; reply with JSON only.`, "", JSON.stringify(brief, null, 1)].join("\n");
+  const prompt = [promptOpening("recording"), "", JSON.stringify(brief, null, 1)].join("\n");
   const reply = settleDebriefReview(debriefReviewReplySchema.parse(parseAgyJson((await runner(prompt, { conversationId: null })).response)));
   // A draft may have started while Agy read; the reply is held until it is done (#575). What the user changed in the
   // meantime counts: a deleted recording files nothing, and stories are checked against the bank as it is now.

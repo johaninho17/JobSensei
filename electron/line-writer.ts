@@ -1,6 +1,7 @@
 // The person asks Agy to change one line of the resume or letter (U229). Agy gets that line, their words and their own
 // facts, and answers with one line; the app writes it in the line's place and it waits for a choice. One at a time: the
 // others wait their turn. What was asked is kept in the job's document-state.json, so closing the app loses no words.
+import { promptOpening } from "../src/shared/agy-prompts";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { changeDocumentState } from "./document-state";
@@ -16,7 +17,7 @@ const MAX_WORDS = 1000;
 
 export function linePrompt(input: { document: NoteDocument; line: string; words: string; around: string[]; facts: string[] }): string {
   return [
-    `Rewrite ONE line of a candidate's ${input.document === "resume" ? "resume" : "cover letter"} as they ask. Read no files and run no commands; everything you need is here.`,
+    promptOpening("line", input.document === "resume" ? "resume" : "cover letter"),
     "", "The line:", input.line, "", "What the candidate asks:", input.words, "",
     "Lines around it, for tone only (do not repeat them):", ...input.around.map((line) => `- ${line}`), "",
     "Facts from the candidate's own files:", ...input.facts.map((fact) => `- ${fact}`), "",

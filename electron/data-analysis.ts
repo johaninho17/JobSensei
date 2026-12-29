@@ -3,6 +3,7 @@
 // (src/shared/data-analysis.ts, rules for Agy: .agents/workflows/jobsensei-data-analysis.md); `checkFindings` drops what
 // breaks a rule; the user decides each finding. Accept and Edit write through answer filing's `writeRecordRow` (after a
 // backup); Ask becomes a Profile question; Refuse is remembered. Nothing changes without a pick.
+import { promptOpening } from "../src/shared/agy-prompts";
 import { localDay } from "../src/shared/dates";
 import { createHash } from "node:crypto";
 import { readFile, readdir, stat } from "node:fs/promises";
@@ -21,7 +22,6 @@ import type { AgyRunner } from "./headless-agy";
 import { workspaceFile } from "./workspace";
 
 const RECORDS_DIR = "context/structured";
-const WORKFLOW = ".agents/workflows/jobsensei-data-analysis.md";
 export const ANALYSIS_DIR = ".sensei/analysis";
 const BRIEF = `${ANALYSIS_DIR}/brief.json`;
 const FINDINGS = `${ANALYSIS_DIR}/findings.json`;
@@ -164,7 +164,7 @@ export async function buildBrief(workspace: string, input: { jobs: JobFolderSumm
 
 export function buildAnalysisPrompt(brief: AnalysisBrief): string {
   return [
-    `Follow ${WORKFLOW}. Read nothing else and run no commands; reply with JSON only.`,
+    promptOpening("analysis"),
     "",
     "Brief (built by the app from the candidate's own files):",
     JSON.stringify(brief, null, 1),

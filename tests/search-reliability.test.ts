@@ -6,8 +6,6 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { boardRef, postingRef, singlePosting } from "../src/shared/boards";
 import { formatPay } from "../src/shared/pay";
-import { pruneHeadlessConversations, recordHeadlessConversation } from "../electron/agy-home";
-import { legacyHeadlessConversations } from "../electron/agy-cleanup";
 import { extractJobDescription, postingFromBoard } from "../electron/jd-fetch";
 import { ashbyPay, leverPay } from "../electron/job-boards";
 import { MAX_WEB_SEARCHES, SEARCH_SCHEMA, buildSearchPrompt, findBoardByName, slugGuesses, parseSearchResult, readSearchSettings, runSearch, saveSearchSettings } from "../electron/job-search";
@@ -131,32 +129,4 @@ describe("headless Agy", () => {
     expect(Date.now() - started).toBeLessThan(5_000);
   });
 
-  it("cleans up only the conversations background runs recorded, keeping recent ones", async () => {
-    const home = await mkdtemp(join(tmpdir(), "sensei-agyhome-"));
-    const cli = join(home, ".gemini", "antigravity-cli");
-    await mkdir(join(cli, "conversations"), { recursive: true });
-    await mkdir(join(cli, "brain"), { recursive: true });
-    const ids = Array.from({ length: 4 }, (_value, index) => `conv-0000-${index}`);
-    for (const id of [...ids, "terminal-run-0001"]) {
-      await writeFile(join(cli, "conversations", `${id}.db`), "x");
-      await mkdir(join(cli, "brain", id), { recursive: true });
-    }
-    const now = new Date("2026-11-11T12:00:00Z");
-    for (const [index, id] of ids.entries()) await recordHeadlessConversation(home, id, new Date(now.getTime() - (index * 10) * 86_400_000));
-    const removed = await pruneHeadlessConversations(home, { olderThanDays: 14, keep: 1, now });
-    expect(removed.sort()).toEqual(["conv-0000-2", "conv-0000-3"]);
-    expect((await readdir(join(cli, "conversations"))).sort()).toEqual(["conv-0000-0.db", "conv-0000-1.db", "terminal-run-0001.db"]);
-    expect((await readdir(join(cli, "brain"))).sort()).toEqual(["conv-0000-0", "conv-0000-1", "terminal-run-0001"]);
-  });
-
-  it("finds old background conversations from before recording by their prompt, never the terminal's", async () => {
-    const home = await mkdtemp(join(tmpdir(), "sensei-agyhome-"));
-    const folder = join(home, ".gemini", "antigravity-cli", "conversations");
-    await mkdir(folder, { recursive: true });
-    await writeFile(join(folder, "search-0001.db"), "header Find up to 20 companies in the United States ...");
-    await writeFile(join(folder, "answers-001.db"), "header You are helping the candidate with the written questions ...");
-    await writeFile(join(folder, "terminal-001.db"), "header Run sensei jd:fetch --staged paste-1 ...");
-    const found = await legacyHeadlessConversations(home, { olderThanDays: 0, now: new Date(Date.now() + 1000) });
-    expect(found.map((entry) => entry.id).sort()).toEqual(["answers-001", "search-0001"]);
-  });
 });

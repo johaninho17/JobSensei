@@ -3,6 +3,7 @@
 // scores the answers and returns the list rewritten (U204). The app validates the reply, checks each fact, and saves
 // the review next to the mock. The list and the facts that pass are written on their own (electron/get-better.ts,
 // U203); facts only when the candidate counts practice as evidence. Undo puts the files back.
+import { promptOpening } from "../src/shared/agy-prompts";
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { MOCKS_DIR, mockSessionSchema } from "../src/shared/mock-interview";
@@ -23,8 +24,6 @@ import { applyTranscript, undoTranscript } from "./get-better";
 import { getBetter } from "./get-better-read";
 import { localDay } from "../src/shared/dates";
 
-const GET_BETTER_WORKFLOW = ".agents/workflows/jobsensei-get-better.md";
-const WORKFLOW = ".agents/workflows/jobsensei-mock-review.md";
 const DECLINED = "declined.json";
 export { MOCK_REVIEW_JSON_SCHEMA };
 
@@ -69,7 +68,7 @@ export async function reviewMock(workspace: string, mockFile: string, runner: Ag
     candidateInstructions: session.instructions,
     transcript: session.turns.map((turn) => ({ speaker: turn.speaker, text: turn.text })),
   };
-  const prompt = [`Follow ${WORKFLOW} and ${GET_BETTER_WORKFLOW}. Read nothing else and run no commands; reply with JSON only.`, "", JSON.stringify(brief, null, 1)].join("\n");
+  const prompt = [promptOpening("practice"), "", JSON.stringify(brief, null, 1)].join("\n");
   const reply = mockReviewReplySchema.parse(parseAgyJson((await runner(prompt, { conversationId: null })).response));
   // A draft may have started while Agy read; the reply is held until it is done (#575). A mock deleted meanwhile files nothing.
   await whenNoDraftRuns(workspace, holdCheckMs);
