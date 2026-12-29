@@ -5,25 +5,24 @@ import { parseDay } from "../shared/dates";
 import { SHORT_RECORDING_WORDS, isRecordingPath, recordingLabel, type RecordingKind } from "../shared/recordings";
 import { RecordingStatus, useLoadedDebriefReviews, type DebriefReviewMap } from "./DebriefReview";
 import { PastInterviews, usePastInterviews } from "./PastInterviews";
-import { MockReviewView } from "./MockInterviewView";
+import { MockReviewView, Score } from "./MockInterviewView";
 import { jobsWithInterviews, mockOfRecording, type MockReadings, type SavedMock } from "../shared/interviews-page";
 import { GetBetterView, useTrendInputs } from "./GetBetter";
 import { type RecordingInfo, type InterviewOverview, type JobFolderSummary } from "../shared/schemas";
-import { effectiveStatus, isArchived } from "../shared/tracker";
+import { effectiveStatus, isArchived, statusGroupOf } from "../shared/tracker";
+import { StagePill } from "./StagePill";
 import { STAGE_LABELS, type Learnings } from "../shared/learnings";
 import type { OverviewLayout } from "../shared/overview";
 import { type JobAction } from "./job-actions";
 import { Section } from "./Section";
-import { useUiState } from "./ui-state";
+import { useSharedUiState, useUiState } from "./ui-state";
+import { INTERVIEWS_VIEW_KEY, INTERVIEW_PARTS, type InterviewsView } from "./page-parts";
 import { openRoundView, useToday } from "./InterviewView";
 import { activeInterviews, dayWords, interviewSteps, interviewsOpen, roundAction, roundDay, stepWhen, type InterviewStep } from "../shared/interview-progress";
-import { TrackerPill, jobCompany, messageOf, plural, shortDay, toast } from "./app-shared";
-import { AppPage, ViewSwitch } from "./Templates";
+import { jobCompany, messageOf, plural, shortDay, toast } from "./app-shared";
+import { AppPage, CompanyMark, ViewSwitch } from "./Templates";
 import { reviewTrend } from "../shared/review-trend";
 import { DropArea } from "./DropArea";
-
-/** The Interviews page subtab, kept for the session; other pages write it to open a subtab. */
-export const INTERVIEWS_VIEW_KEY = "interviews:view";
 
 /** What a recording is called: the title the file gives itself, else its file name in words (#730). */
 export const recordingTitle = (recording: Pick<RecordingInfo, "path" | "title" | "jobId">): string => recording.title || recordingLabel(recording.path, null, recording.jobId);
@@ -32,12 +31,11 @@ export const recordingDay = (recording: Pick<RecordingInfo, "date" | "dateFrom" 
 const recordingTime = (recording: RecordingInfo): number => (recording.date ? parseDay(recording.date) : new Date(recording.addedAt)).getTime();
 
 const NO_MOCKS: { list: SavedMock[]; readings: MockReadings } = { list: [], readings: {} };
-type InterviewsView = "active" | "past" | "better" | "learned";
 
 export function InterviewsHome({ onSignIn, allJobs, onSendPrompt, onOpen, onOpenFile, onOpenMock }: { /** Get Agy, or sign in to it. */ onSignIn: () => void; allJobs: JobFolderSummary[]; onSendPrompt: (action: Pick<JobAction, "prompt" | "label">) => void; onOpen: (jobId: string, roundId?: string) => void; onOpenFile: (path: string) => void; /** Mock Interview, where mock findings are approved. */ onOpenMock?: () => void }) {
   // Current processes, past ones, Get better (U204), and recordings (#270). Kept for the session (#452); another page opens a
   // subtab by writing this key before it shows the page (the Agy page and the content notice open "learned").
-  const [view, setView] = useUiState<InterviewsView>(INTERVIEWS_VIEW_KEY, "active");
+  const [view, setView] = useSharedUiState<InterviewsView>(INTERVIEWS_VIEW_KEY, "active");
   const processJobs = useMemo(() => jobsWithInterviews(allJobs), [allJobs]);
   const [mocks, setMocks] = useUiState<{ list: SavedMock[]; readings: MockReadings } | null>("interviews:mocks", FEATURES.mockInterview ? null : NO_MOCKS);
   useEffect(() => {
@@ -88,30 +86,35 @@ export function InterviewsHome({ onSignIn, allJobs, onSendPrompt, onOpen, onOpen
     return `Not prepared. ${before.label} done${before.date ? ` ${dayWords(before.date, today)}` : ""}`;
   };
   const current = <>
-    {rows.length > 0 && <ul className="row-list process-list">{rows.map(({ job, steps, step }) => {
-      const scores = mockScores[job.id] ?? [];
-      const latest = scores.at(-1);
-      const action = nextAction(job, step);
-      return <li key={job.id} className="list-row process-row">
-        <button className="process-main" onClick={() => onOpen(job.id, step?.round ? step.id : undefined)}>
-          <span className="process-title"><strong>{jobCompany(job)}</strong><span>{job.title ?? "Role not recorded"}</span></span>
-          <span className="process-round">{step ? <><strong>{step.label}</strong><span>{roundNote(steps, step)}</span></> : <strong>No rounds yet</strong>}</span>
-          <span className="interview-row-steps" aria-label={plural(steps.length, "round")} title={steps.map((candidate) => `${candidate.label}: ${stepWhen(candidate, today)}`).join("\n")}>{steps.length > 1 && steps.map((candidate) => <i key={candidate.id} className={`${candidate.state === "done" ? "is-completed" : candidate.round ? `is-${candidate.round.status}` : ""} ${candidate === step ? "is-current" : ""}`} />)}</span>
-          <span className="process-mock">{latest !== undefined && <span className={`mock-score ${latest >= 4 ? "is-good" : latest >= 3 ? "is-mid" : "is-low"}`} title={`Mock scores, oldest first: ${scores.map((value) => value.toFixed(1)).join(", ")}`}>Mock {latest.toFixed(1)}</span>}</span>
-        </button>
-        <span className="process-side">{action && <button className="btn-quiet btn-small process-action" onClick={action.run}>{action.label}</button>}</span>
-      </li>;
-    })}</ul>}
+    {rows.length > 0 && <div className="job-list process-list" role="table" aria-label="Current interviews">
+      <div className="job-list-head process-row" role="row">
+        <span role="columnheader">Company</span><span role="columnheader">Status</span><span role="columnheader">Next round</span><span role="columnheader">Rounds</span><span role="columnheader">Mock score</span><span role="columnheader"><span className="sr-only">Next step</span></span>
+      </div>
+      {rows.map(({ job, steps, step }) => {
+        const scores = mockScores[job.id] ?? [];
+        const latest = scores.at(-1);
+        const action = nextAction(job, step);
+        const open = () => onOpen(job.id, step?.round ? step.id : undefined);
+        return <div key={job.id} role="row" tabIndex={0} className="job-row process-row" onClick={open} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); open(); } }}>
+          <span role="cell" className="past-company"><CompanyMark name={jobCompany(job)} /><span><strong>{jobCompany(job)}</strong><small>{job.title ?? "Role not recorded"}</small></span></span>
+          <span role="cell"><StagePill stage={statusGroupOf(job)} /></span>
+          <span role="cell" className="process-round">{step ? <><strong>{step.label}</strong><small>{roundNote(steps, step)}</small></> : <strong>No rounds yet</strong>}</span>
+          <span role="cell"><span className="interview-row-steps" role="img" aria-label={plural(steps.length, "round")} title={steps.map((candidate) => `${candidate.label}: ${stepWhen(candidate, today)}`).join("\n")}>{steps.map((candidate) => <i key={candidate.id} className={`${candidate.state === "done" ? "is-completed" : candidate.round ? `is-${candidate.round.status}` : ""} ${candidate === step ? "is-current" : ""}`} />)}</span></span>
+          <span role="cell" className="process-mock">{latest !== undefined ? <><span className="process-mock-word">Mock </span><Score value={latest} title={`Mock scores, oldest first: ${scores.map((value) => value.toFixed(1)).join(", ")}`} /></> : <span className="muted">—</span>}</span>
+          <span role="cell" className="process-side" onClick={(event) => event.stopPropagation()}>{action && <button className="btn-quiet btn-small process-action" onClick={action.run}>{action.label}</button>}</span>
+        </div>;
+      })}
+    </div>}
     {!rows.length && <p className="doc-inline-empty">Nothing here.</p>}
   </>;
   return <AppPage className="interviews-home" title="Interviews" tip="Current: one row per interview process, with its next round. Past: every interview and practice you have done."
     views={<ViewSwitch<InterviewsView> label="Interviews" value={view} onChange={setView}
-      views={[{ id: "active", label: "Current", count: rows.length }, { id: "past", label: "Past", count: past?.length ?? null }, { id: "better", label: "Get better" }, { id: "learned", label: "Recordings" }]} />}>
+      views={INTERVIEW_PARTS.map((part) => ({ ...part, count: part.id === "active" ? rows.length : part.id === "past" ? past?.length ?? null : null }))} />}>
     {/* Get better asks about the findings itself, so the line would say them twice (U208). */}
     {view !== "better" && <ContentNotice onOpenFindings={onOpenMock} onSignIn={onSignIn} />}
     <div className="interviews-body">
       {view === "active" && current}
-      {view === "past" && past && <PastInterviews rows={past} readings={readings ?? {}} mockReadings={mocks?.readings ?? {}} onOpen={onOpen} onOpenFile={onOpenFile} />}
+      {view === "past" && past && <PastInterviews rows={past} jobs={allJobs} readings={readings ?? {}} mockReadings={mocks?.readings ?? {}} onOpen={onOpen} onOpenFile={onOpenFile} />}
       {view === "better" && <GetBetterView onTryMock={onOpenMock} onAddRecording={() => setView("learned")} />}
       {view === "learned" && <div className="learned">
         <YourContent jobs={allJobs} reviews={readings ?? {}} mocks={mocks ?? NO_MOCKS} onOpenFile={onOpenFile} />
@@ -138,7 +141,7 @@ function ScoreTrend() {
         <td className="tabular">{new Date(row.reviewedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</td>
         <td><span className="score-trend-label">{row.label}</span><small>{row.source === "real" ? "Real interview" : "Mock"} · {plural(row.answers, "answer")}</small></td>
         <td className="tabular">{row.structure.toFixed(1)}</td><td className="tabular">{row.specifics.toFixed(1)}</td><td className="tabular">{row.relevance.toFixed(1)}</td>
-        <td className="tabular"><strong>{row.score.toFixed(1)}</strong></td><td>{row.verdict ? VERDICT_LABEL[row.verdict] ?? row.verdict : "—"}</td>
+        <td><Score value={row.score} /></td><td>{row.verdict ? VERDICT_LABEL[row.verdict] ?? row.verdict : "—"}</td>
       </tr>)}</tbody></table></div>
   </Section>;
 }
@@ -157,7 +160,7 @@ export function LearningsView({ learn, layout }: { learn: Learnings; layout: Ove
     <ScoreTrend />
     {!layout.empty && <Section id="learn-1" title="How far applications got" defaultOpen={true}>
       <dl className="learn-stats">
-        <div><dt>Applied</dt><dd className="tabular">{learn.applied}</dd></div>
+        <div><dt><StagePill stage="applied" /></dt><dd className="tabular">{learn.applied}</dd></div>
         <div><dt>Got an interview</dt><dd className="tabular">{learn.interviewed}<small>{percent(learn.interviewed, learn.applied)}</small></dd></div>
         {layout.funnel.filter((row) => row.stage !== "recruiter").map((row) => <div key={row.stage}><dt>Reached {STAGE_LABELS[row.stage].toLowerCase()}</dt><dd className="tabular">{row.count}<small>{percent(row.count, learn.interviewed)}</small></dd></div>)}
       </dl>

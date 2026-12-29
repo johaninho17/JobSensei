@@ -35,13 +35,15 @@ function ViewGroup<T extends string>({ label, items, value, onChange, count }: {
 
 /** The one page frame: a header row (title, views, status, actions), an optional toolbar row (search, filter chips,
  * Display), then the body. `aside` is a panel at the right that the body never pushes off screen. */
-export function AppPage({ title, titleId, views, status, tip, actions, toolbar, aside, className, children }: {
+export function AppPage({ title, titleId, views, status, tip, actions, strip, toolbar, aside, className, children }: {
   title: string;
   titleId?: string;
   views?: ReactNode;
   status?: ReactNode;
   tip?: ReactNode;
   actions?: ReactNode;
+  /** Counts across the page, between the header and the toolbar (Jobs, #817). */
+  strip?: ReactNode;
   toolbar?: ReactNode;
   aside?: ReactNode;
   className?: string;
@@ -57,6 +59,7 @@ export function AppPage({ title, titleId, views, status, tip, actions, toolbar, 
         {actions}
       </div>
     </header>
+    {strip}
     {toolbar && <div className="app-page-toolbar">{toolbar}</div>}
     <div className="app-page-body">
       <div className="app-page-main">{children}</div>
@@ -66,8 +69,9 @@ export function AppPage({ title, titleId, views, status, tip, actions, toolbar, 
 }
 
 /** A group heading inside a list: the group's name and its count, sticky while its rows scroll. */
-export function GroupHead({ label, count, action }: { label: string; count?: number; action?: ReactNode }) {
+export function GroupHead({ label, count, action, stage }: { label: string; count?: number; action?: ReactNode; /** A stage's class (`STAGE_CLASS`): its color as a mark before the name. */ stage?: string }) {
   return <div className="group-head" role="presentation">
+    {stage && <span className={`stage-dot ${stage}`} aria-hidden="true" />}
     <span>{label}</span>{count !== undefined && <span className="group-count tabular">{count}</span>}
     {action && <span className="group-action">{action}</span>}
   </div>;

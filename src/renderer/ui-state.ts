@@ -3,7 +3,7 @@
 // App.tsx draws one page at a time, so leaving a page unmounts it; page-local useState is lost on every visit.
 //   "session": kept in memory until the app closes (half-typed text, tabs, filters, scroll, the last loaded data).
 //   saved codec: kept on this computer across restarts (layout choices), stored under the key as given.
-import { useCallback, useEffect, useLayoutEffect, useState, type RefObject, type SetStateAction } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState, useSyncExternalStore, type RefObject, type SetStateAction } from "react";
 
 /** How a saved value is written as text. Old keys keep their old formats, so nothing the user set resets. */
 export type Codec<T> = { read: (raw: string) => T | undefined; write: (value: T) => string };
@@ -27,6 +27,11 @@ export function flag(on = "open", off = "closed"): Codec<boolean> {
   return { read: (raw) => raw === on ? true : raw === off ? false : undefined, write: (value) => value ? on : off };
 }
 
+// ---- Values two places show at once (useSharedUiState) ----
+
+const watchers = new Map<string, Set<() => void>>();
+function tellWatchers(key: string): void { for (const tell of [...watchers.get(key) ?? []]) tell(); }
+
 // ---- Saved on this computer ----
 
 export function readSaved(key: string): string | null {
@@ -35,6 +40,7 @@ export function readSaved(key: string): string | null {
 
 export function writeSaved(key: string, raw: string): void {
   try { window.localStorage.setItem(key, raw); } catch { /* storage unavailable: kept for this session only */ }
+  tellWatchers(key);
 }
 
 export function forgetSaved(key: string): void {
@@ -76,6 +82,7 @@ export function readSession<T>(key: string): T | undefined {
 
 export function writeSession<T>(key: string, value: T): void {
   memory.set(key, value);
+  tellWatchers(key);
 }
 
 /** Tests only: start from an empty session. */
@@ -106,6 +113,20 @@ export function useUiState<T>(key: string, initial: T | (() => T), keep: Keep<T>
     });
   }, [key]); // `initial` and a codec object only matter for a new key.
   return [current.value, set];
+}
+
+/**
+ * A page's open part, which the sidebar marks and changes too (#817): every place with this key shows the same word at
+ * once, also after a plain writeSession or writeSaved. Words only, so the same value is always the same snapshot.
+ */
+export function useSharedUiState<T extends string>(key: string, initial: T, keep: Keep<T> = "session"): [T, (next: T) => void] {
+  const watch = useCallback((tell: () => void) => {
+    const set = watchers.get(key) ?? new Set<() => void>();
+    watchers.set(key, set.add(tell));
+    return () => { set.delete(tell); };
+  }, [key]);
+  const read = () => load(key, initial, keep);
+  return [useSyncExternalStore(watch, read, read), (next) => store(key, next, keep)];
 }
 
 const drafts = new Map<string, string>();

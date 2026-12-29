@@ -1,6 +1,5 @@
 // The Agy page: what Agy can do for you, as buttons, and how it uses your data. `src/shared/agy-actions.ts` owns the
 // list of actions; the text of "How it works" is docs/app/how-agy-uses-it.md (the same owner the Docs page reads).
-import { useState } from "react";
 import type { AgyActivity, JobFolderSummary, JobQueue } from "../shared/schemas";
 import { AgyRuns } from "./AgyRuns";
 import { DocArticle } from "./DocArticle";
@@ -14,24 +13,16 @@ import { AgyModels } from "./AgyModels";
 import { AgyBehaviorSettings } from "./AgyBehaviorSettings";
 import { WhatAgySees } from "./WhatAgySees";
 import { AppPage, ViewSwitch } from "./Templates";
-import { readSaved, writeSaved } from "./ui-state";
-
-type AgyTab = "actions" | "activity" | "behavior" | "conversations" | "memory" | "how" | "sees";
-/** Runs · Actions · Behavior ▾ (Behavior, Memory) · Conversations · How it works ▾ (How it works, What Agy sees; #239, #567, #562). */
-const TABS: Array<{ id: AgyTab; label: string; group?: string }> = [{ id: "activity", label: "Runs" }, { id: "actions", label: "Actions" }, { id: "behavior", label: "Behavior", group: "Behavior" }, { id: "memory", label: "Memory", group: "Behavior" }, { id: "conversations", label: "Conversations" }, { id: "how", label: "How it works", group: "How it works" }, { id: "sees", label: "What Agy sees", group: "How it works" }];
-
-const remembered = (): AgyTab => {
-  try { const value = readSaved("sensei-agy-tab"); return TABS.some((tab) => tab.id === value) ? value as AgyTab : "activity"; } catch { return "activity"; }
-};
+import { useSharedUiState } from "./ui-state";
+import { AGY_PARTS, AGY_TAB_KEPT, AGY_TAB_KEY, type AgyTab } from "./page-parts";
 
 export function AgyView({ context, saved, onSaveBehavior, busyLabel, onRun: runInApp, onShowAgy, onOpenActivity, queue, jobs, onOpenJobs }: { queue: JobQueue; jobs: JobFolderSummary[]; onOpenJobs: () => void; /** Opens what an activity row is about (a job tab or a page). */ onOpenActivity?: (open: AgyActivity["open"]) => void; context: AgyActionContext; /** The settings in the profile (`preferences.agy`). */ saved: AgyBehavior; onSaveBehavior: (next: AgyBehavior) => Promise<void>; /** The job Agy is working on now, if any. */ busyLabel: string | null; onRun: (action: AgyAction) => void; /** Opens the Agy panel. */ onShowAgy: () => void }) {
-  const [tab, setTab] = useState<AgyTab>(remembered);
+  const [tab, setTab] = useSharedUiState<AgyTab>(AGY_TAB_KEY, "activity", AGY_TAB_KEPT);
   const actions = buildAgyActions(context);
   // "Open an earlier conversation" is this page's own tab; everything else runs through the app (#110).
-  const onRun = (action: AgyAction) => { if (action.run.kind === "app" && action.run.call === "open-conversations") selectTab("conversations"); else runInApp(action); };
-  const selectTab = (next: AgyTab) => { setTab(next); writeSaved("sensei-agy-tab", next); };
+  const onRun = (action: AgyAction) => { if (action.run.kind === "app" && action.run.call === "open-conversations") setTab("conversations"); else runInApp(action); };
   return <AppPage className="agy-home" title="Agy" tip="Everything Agy can do for you, in one place: what it did and is doing, actions you can send, how it behaves, your conversations, and what it remembers. Actions run in the Agy panel unless the row says Background or In the app; open a row to see exactly what it sends."
-    views={<ViewSwitch<AgyTab> label="Agy sections" value={tab} views={TABS} onChange={selectTab} />}>
+    views={<ViewSwitch<AgyTab> label="Agy sections" value={tab} views={AGY_PARTS} onChange={setTab} />}>
       {tab === "actions" && <>
         {busyLabel && <p className="agy-busy" role="status">Agy is working on {busyLabel}. A request sent now waits its turn or asks before interrupting.</p>}
         {AGY_ACTION_GROUPS.map((group) => {

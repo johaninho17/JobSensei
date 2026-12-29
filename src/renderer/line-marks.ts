@@ -13,7 +13,7 @@ function noteElement(page: Document, note: LineNote, tag: "span" | "p"): HTMLEle
   const element = page.createElement(tag);
   element.className = `line-note${note.mustFix ? " is-fix" : ""}`;
   const lead = page.createElement("b");
-  lead.textContent = note.sent ? "Note." : note.mustFix ? "To fix." : "To check.";
+  lead.textContent = note.done ? "" : note.sent ? "Note." : note.mustFix ? "To fix." : "To check.";
   element.append(lead, ` ${note.what}${note.says ? ` They say: ${cut(note.says)}` : note.todo ? ` ${note.todo}` : ""}`);
   for (const { label, value } of note.actions ?? []) {
     const button = page.createElement("button");
@@ -54,14 +54,14 @@ export function markLines(html: string, notes: LineNote[]): string {
   const page = new DOMParser().parseFromString(html, "text/html");
   const blocks = [...page.body.querySelectorAll("li, p")].filter((block) => !block.querySelector("li, p"));
   const places = placeNotes(blocks.map((block) => block.textContent ?? ""), notes);
-  notes.forEach((note, index) => { const block = blocks[places[index]!]; if (block) flag(page, block, note); });
+  notes.forEach((note, index) => { const block = blocks[places[index]!]; if (block && !note.done) flag(page, block, note); });
   // The reasons come after every mark is drawn, so a mark never swallows one.
   notes.forEach((note, index) => {
     const block = blocks[places[index]!];
     if (block && ![...block.querySelectorAll(".line-note")].some((other) => other.textContent?.includes(note.what))) block.append(noteElement(page, note, "span"));
   });
   const whole = wholeNotes(notes.filter((note) => !note.sentence));
-  const moved = notes.filter((note, index) => note.sentence && places[index] === -1).length;
+  const moved = notes.filter((note, index) => note.sentence && !note.done && places[index] === -1).length;
   const top = page.createElement("div");
   top.className = "line-notes";
   for (const note of whole) top.append(noteElement(page, { ...note, what: note.count > 1 ? `${note.what} (${note.count})` : note.what }, "p"));
@@ -106,5 +106,8 @@ export function notesOf(findings: Findings, document: NoteDocument, lines: JobDo
   });
   const waiting = all.filter((line) => needsLook(line) && !noted.has(line.id) && (!sent || line.beforeAgy))
     .map((line): LineNote => ({ sentence: line.text, mustFix: false, what: line.check ?? AGY_WROTE, todo: "", says: null, actions: actionsOf(line) }));
-  return [...notes.map((note) => sent ? { ...note, mustFix: false, sent: true } : note), ...waiting];
+  // A line put in place of Agy's: the notice with Undo is gone after some seconds, this stays (#797).
+  const back = sent ? [] : all.filter((line) => line.agysLine && !noted.has(line.id) && !needsLook(line))
+    .map((line): LineNote => ({ sentence: line.text, done: true, mustFix: false, what: "Agy had another line here.", todo: "", says: null, actions: [{ label: ACTION_WORDS.useAgy!, value: `useAgy ${line.id}` }] }));
+  return [...notes.map((note) => sent ? { ...note, mustFix: false, sent: true } : note), ...waiting, ...back];
 }

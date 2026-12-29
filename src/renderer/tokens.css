@@ -63,7 +63,8 @@
   --lh-tight: 1.25;
   --lh-body: 1.45;
   --lh-read: 1.65;
-  /* Type scale (#791): 16px is reading text, 15px the app's own text, 14px what stands beside it, 13px marks and labels. */
+  /* Type scale (#817): 16px is reading text and a job's title, 15px the smallest text of the app: rows, notes, fields. 14px is
+     only table heads and counts, 13px only marks and short labels; tests/text-sizes.test.ts names who may use those two. */
   --fs-13: 13px;
   --fs-14: 14px;
   --fs-15: 15px;
@@ -85,12 +86,34 @@
   --card-pad-x: var(--space-4);
   --card-gap: var(--space-3);
 
+  /* Stages (#817): one color per stage, used only through StagePill.tsx. --stage-x is text and marks on the page; -bg is its
+     pill, whose word is --stage-x too, except Offer, a solid dark green with its own ink. 4.5:1: tests/stage-colors.test.ts. */
+  --stage-saved: #c0c8c3;
+  --stage-saved-bg: #363d39;
+  --stage-drafted: #cfb6f5;
+  --stage-drafted-bg: #3b2f52;
+  --stage-applied: #a6caf5;
+  --stage-applied-bg: #213850;
+  --stage-interviewing: #8fdba9;
+  --stage-interviewing-bg: #1e4230;
+  --stage-offer: #63cb8c;
+  --stage-offer-bg: #24704a;
+  --stage-rejected: #f5ad9d;
+  --stage-rejected-bg: #4f2822;
+  --stage-withdrawn: #aab4ae;
+  --stage-withdrawn-bg: #272d2a;
+  --stage-offer-ink: #ffffff;
+  /* A middling score (fit, mock, answers): blue, between the green of a good one and the red of a low one. */
+  --score-mid: var(--stage-applied);
+  --score-mid-bg: var(--stage-applied-bg);
+
   /* Company marks (#551): six muted hues so rows scan by company; the name is always written beside it. */
+  --on-mark: #ffffff;
   --mark-0: #3a6ea5;
   --mark-1: #7a4fa0;
   --mark-2: #b0603a;
   --mark-3: #2f7d63;
-  --mark-4: #8a6d1c;
+  --mark-4: #56687a;
   --mark-5: #a23b5b;
   --rail-w: 340px;
   --nav-w: 220px;
@@ -118,11 +141,31 @@
   --shadow-s: 0 1px 2px rgba(21, 39, 30, .1);
   --raised-nested: #f2f4f1;
   --line-control: color-mix(in srgb, var(--ink) 52%, transparent);
+  --stage-saved: #4a554e;
+  --stage-saved-bg: #e4e8e5;
+  --stage-drafted: #6a3da3;
+  --stage-drafted-bg: #eee5f9;
+  --stage-applied: #1c5894;
+  --stage-applied-bg: #dfebf9;
+  --stage-interviewing: #1d6b40;
+  --stage-interviewing-bg: #d8f0e0;
+  --stage-offer: #114c2c;
+  --stage-offer-bg: #114c2c;
+  --stage-rejected: #a43020;
+  --stage-rejected-bg: #fbe3de;
+  --stage-withdrawn: #5b645e;
+  --stage-withdrawn-bg: #f0f2f0;
+  --stage-offer-ink: #ffffff;
 }
 
 :root { color: var(--ink); background: var(--canvas); font-family: var(--font-ui); font-size: var(--fs-15); line-height: 1.45; font-synthesis: none; -webkit-font-smoothing: antialiased; }
 body { background: var(--canvas); }
 :focus-visible { outline: none; box-shadow: var(--focus); }
+/* What is open or chosen has a shadow of its own; the focus shows over it (#797). */
+:is([aria-current], [aria-pressed="true"], [aria-selected="true"]):focus-visible { box-shadow: var(--focus) !important; }
+/* Nothing to press is lower than 24px (#797); a component may be higher. A link that is a whole value counts, one in a sentence doesn't. */
+:where(button, summary, dd > a) { min-height: 24px; }
+:where(dd > a) { display: inline-block; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
@@ -133,6 +176,8 @@ h1 { font-size: var(--fs-24); }
 h2 { font-size: var(--fs-20); }
 h3 { font-size: var(--fs-16); }
 p, li { text-wrap: pretty; }
+/* The browser would shrink it to 0.83 of the text around it, below the scale (#817). */
+small { font-size: inherit; }
 code, pre, kbd, samp { font-family: var(--font-mono); }
 .tabular, td, .count { font-variant-numeric: tabular-nums; }
 

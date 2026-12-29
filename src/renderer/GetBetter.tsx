@@ -2,6 +2,7 @@
 // on (how, and the moment in an interview that shows it), what to keep doing, and the questions interviews ask, most
 // asked first. The first three stand out and the rest are one line each (U208). A list to read; Agy edits it as each transcript is read (electron/get-better.ts).
 import { parseDay } from "../shared/dates";
+import { Score } from "./MockInterviewView";
 import { useEffect, useMemo, useState } from "react";
 import type { CoachingItem, GetBetter } from "../shared/get-better";
 import { TREND_MIN_ANSWERS, improvement, reviewTrend, type TrendInput } from "../shared/review-trend";
@@ -57,7 +58,7 @@ function ScoreLine() {
   const inputs = useTrendInputs();
   const now = useMemo(() => improvement(reviewTrend(inputs ?? []).rows), [inputs]);
   if (!now) return null;
-  const average = <strong className="tabular">{now.average.toFixed(1)} of 5</strong>;
+  const average = <Score value={now.average} />;
   const from = now.earlier === 1 ? "the one before" : `the ${now.earlier} before`;
   return <p className="better-score" title={`Real interviews and mocks with ${TREND_MIN_ANSWERS} or more scored answers`}>{now.earlier === 0
     ? now.recent === 1 ? <>{average} in your first scored interview.</> : <>{average} in your last interview. The trend shows from four interviews.</>

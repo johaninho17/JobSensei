@@ -1,6 +1,7 @@
 /** Overview (#490): how your search is going, from data the app already has. Not a Today page (U91): no tasks, only
  * what needs you when something does, your numbers, and Agy's quota. The app still opens on Jobs. */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactElement } from "react";
+import { StagePill } from "./StagePill";
 import { TASK_DEFAULTS, poolLabel } from "../shared/agy-models";
 import { formatElapsed } from "../shared/duration";
 import { computeLearnings } from "../shared/learnings";
@@ -31,15 +32,15 @@ export function OverviewView({ jobs, deleted, onForget, onArchiveQuiet, onOpenJo
   useEffect(() => { void window.sensei.terminal.usage?.().then(setUsage).catch(() => undefined); }, []);
   const needs = [
     // Drafted is not checked: the count matches the Drafted view it opens, and never claims the drafts are ready (U207).
-    view.readyToSend > 0 && { text: `${view.readyToSend} ${draftedLabel() === "Drafted" ? "drafted, not sent" : "ready to send"}`, action: "Review", go: () => onOpenList("ready") },
-    view.stale > 0 && { text: `${view.stale} applied over 30 days ago with no news`, action: "Review", go: () => onOpenList("applied", "quiet"), also: onArchiveQuiet && { action: "Archive", go: onArchiveQuiet } },
-  ].filter((item): item is { text: string; action: string; go: () => void; also?: { action: string; go: () => void } | null } => Boolean(item));
+    view.readyToSend > 0 && { text: `${view.readyToSend} ${draftedLabel() === "Drafted" ? "drafted, not sent" : "ready to send"}`, shown: <>{view.readyToSend} <StagePill stage="drafted" />{draftedLabel() === "Drafted" && " not sent"}</>, action: "Review", go: () => onOpenList("ready") },
+    view.stale > 0 && { text: `${view.stale} applied over 30 days ago with no news`, shown: <>{view.stale} <StagePill stage="applied" /> over 30 days ago with no news</>, action: "Review", go: () => onOpenList("applied", "quiet"), also: onArchiveQuiet && { action: "Archive", go: onArchiveQuiet } },
+  ].filter((item): item is { text: string; shown: ReactElement; action: string; go: () => void; also?: { action: string; go: () => void } | null } => Boolean(item));
   const peak = Math.max(1, ...view.months.map((month) => month.applied));
   const tasks = (usage?.tasks ?? []).filter((task) => task.runs > 0).sort((a, b) => b.runs - a.runs);
 
   return <AppPage className="ov-page" title="Overview">
     {needs.length > 0 && <div className="ov-needs" role="status" aria-label="Needs you">
-      {needs.map((item) => <span key={item.text} className="ov-need">{item.text} <button className="btn-link" aria-label={`${item.action} ${item.text}`} onClick={item.go}>{item.action}</button>{item.also && <> <button className="btn-link" aria-label={`${item.also.action} ${item.text}`} onClick={item.also.go}>{item.also.action}</button></>}</span>)}
+      {needs.map((item) => <span key={item.text} className="ov-need"><span>{item.shown}</span> <button className="btn-link" aria-label={`${item.action} ${item.text}`} onClick={item.go}>{item.action}</button>{item.also && <> <button className="btn-link" aria-label={`${item.also.action} ${item.text}`} onClick={item.also.go}>{item.also.action}</button></>}</span>)}
     </div>}
     {/* Nothing applied yet: one line and one action, no cards of zeros (U191). The needs line already offers Jobs. */}
     {layout.empty && <p className="empty-line">Nothing applied yet.{needs.length === 0 && <button className="btn-quiet" onClick={onOpenJobs}>Go to Jobs</button>}</p>}

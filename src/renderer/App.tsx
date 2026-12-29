@@ -51,8 +51,10 @@ import { showLine, useLineNews, type LineRef } from "./agy-line";
 import { setSingleKeys, singleKeysOn } from "./single-keys";
 import { pageName, windowTitle } from "./window-title";
 import { hasUnsavedEdits, leaveBoxOnClose, leaveEdits, whenSaved } from "./unsaved";
-import { INTERVIEWS_VIEW_KEY, InterviewsHome } from "./InterviewsHome";
-import { leaveRequest, OPEN_JOB_REQUEST, readSaved, takeRequest, useScrollMemory, writeSaved, writeSession } from "./ui-state";
+import { InterviewsHome } from "./InterviewsHome";
+import { AGY_PARTS, AGY_TAB_KEPT, AGY_TAB_KEY, INTERVIEWS_VIEW_KEY, INTERVIEW_PARTS, PROFILE_VIEW_KEY, SEARCH_PARTS, SEARCH_VIEW_KEY, PROFILE_PARTS, type AgyTab, type ContextView, type InterviewsView, type SearchView } from "./page-parts";
+import { SideGroup } from "./SideGroup";
+import { leaveRequest, OPEN_JOB_REQUEST, readSaved, takeRequest, useScrollMemory, useSharedUiState, writeSaved, writeSession } from "./ui-state";
 import { useDismiss } from "./menu-dismiss";
 import { AGY_SLIM, GRIP, PAGE_MIN, shellLayout, useWindowWidth } from "./shell-layout";
 import { MockInterviewView } from "./MockInterviewView";
@@ -68,7 +70,7 @@ const LEFT_PANEL_MAX = 560;
 const RIGHT_PANEL_MIN = 300;
 const RIGHT_PANEL_MAX = 900;
 type JobLocation = { kind: "job"; jobId: string; tab: JobWorkspaceTab; roundId?: string };
-type PageLocation = { kind: "overview-home" } | { kind: "jobs-home" } | { kind: "search-home"; focus?: string } | { kind: "interviews-home" } | { kind: "mock-home" } | { kind: "context-home" } | { kind: "setup-home" } | { kind: "pipeline-home" } | { kind: "docs-home" } | { kind: "settings-home" } | { kind: "agy-home" } | { kind: "postings-home" } | { kind: "reports-home" };
+type PageLocation = { kind: "overview-home" } | { kind: "jobs-home" } | { kind: "search-home"; focus?: string } | { kind: "interviews-home" } | { kind: "mock-home" } | { kind: "context-home" } | { kind: "setup-home"; /** The tab to open on, from the sidebar. */ view?: ContextView } | { kind: "pipeline-home" } | { kind: "docs-home" } | { kind: "settings-home" } | { kind: "agy-home" } | { kind: "postings-home" } | { kind: "reports-home" };
 type WorkspaceLocation =
   | PageLocation
   | JobLocation
@@ -143,15 +145,15 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [jobsStatusGroup, setJobsStatusGroup] = useState<string | null>(null);
-  // Jobs status views as sidebar sub-items (U79), open by default; remembered per computer.
   // Favorites fold like the Jobs views; a remembered choice wins, otherwise more than 3 starts folded (U89).
   const [favoritesOpenPick, setFavoritesOpenPick] = useState<boolean | null>(() => { try { const value = readSaved("sensei-side-favorites"); return value === null ? null : value === "open"; } catch { return null; } });
-  const [sideJobsOpen, setSideJobsOpen] = useState(() => { try { return readSaved("sensei-side-jobs") !== "closed"; } catch { return true; } });
-  const [sideInterviewsOpen, setSideInterviewsOpen] = useState(() => { try { return readSaved("sensei-side-interviews") !== "closed"; } catch { return true; } });
-  const toggleSideInterviews = () => setSideInterviewsOpen((open) => { writeSaved("sensei-side-interviews", open ? "closed" : "open"); return !open; });
+  // The open part of each page: the page's tabs and the sidebar's entries mark and change the same one (#817).
+  const [interviewsPart, openInterviewsPart] = useSharedUiState<InterviewsView>(INTERVIEWS_VIEW_KEY, "active");
+  const [searchPart, openSearchPart] = useSharedUiState<SearchView>(SEARCH_VIEW_KEY, "matches");
+  const [agyPart, openAgyPart] = useSharedUiState<AgyTab>(AGY_TAB_KEY, "activity", AGY_TAB_KEPT);
+  const [profilePart, openProfilePart] = useSharedUiState<ContextView>(PROFILE_VIEW_KEY, "setup");
   /** Interviews ▸ Mock Interview (#279): the mock page, where any current job and any round can be practiced. */
   const openMockInterview = () => void showPage("mock-home");
-  const toggleSideJobs = () => setSideJobsOpen((open) => { writeSaved("sensei-side-jobs", open ? "closed" : "open"); return !open; });
   const [update, setUpdate] = useState<{ version: string; url: string } | null>(null);
   const [notificationsOn, setNotificationsOn] = useState(() => { try { return readSaved("sensei-notifications") !== "off"; } catch { return true; } });
   useEffect(() => { writeSaved("sensei-notifications", notificationsOn ? "on" : "off"); }, [notificationsOn]);
@@ -786,6 +788,12 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     if (!(await leaveEdits())) return;
     pushLocation({ kind });
   }
+  /** A sidebar entry: its page, on that part. On the page already, only the part changes; either way unsaved edits ask first. */
+  async function openPart(location: PageLocation, choose: () => void) {
+    if (!(await leaveEdits())) return;
+    choose();
+    if (currentLocation.kind !== location.kind) pushLocation(location);
+  }
   /** Settings is a page (#561); the Recruiter Edition keeps its small dialog. */
   function openSettings() { if (FEATURES.candidates) setSettingsModalOpen(true); else void showPage("settings-home"); }
   // Asked for from inside a page (the call sheet's blank answers, #643); leaving asks about unsaved edits as usual.
@@ -1394,6 +1402,8 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     <nav ref={sidebarRef} className="app-sidebar" aria-label="Main" aria-hidden={!sidebarShown} onClick={(event) => { if (sidebarFloats && (event.target as Element).closest("button:not([aria-expanded])")) setSidebarFloat(false); }}
       onBlur={(event) => { const to = event.relatedTarget; if (sidebarFloats && to && !event.currentTarget.contains(to) && !sidebarButton.current?.contains(to)) setSidebarFloat(false); }}>
       <button className="wordmark" aria-label={`${EDITION.productName}: all jobs`} onClick={showJobsHome}><span className="wordmark-mark" aria-hidden="true">S</span><span className="wordmark-name">Sensei{EDITION.subtitle && <small className="wordmark-edition">{EDITION.subtitle}</small>}</span></button>
+      {/* The lists scroll; Docs and Settings stay in sight below them (#817). */}
+      <div className="side-scroll">
       {FEATURES.candidates && candidates && <>
         {/* Recruiter Edition (plan Q1): the recruiter's own pages, then the open candidate's workspace. */}
         <h2 className="side-group-title">Recruiter</h2>
@@ -1407,21 +1417,33 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       </>}
       <ul className="side-nav">
         {FEATURES.overview && <li><button aria-current={activePage === "overview-home" ? "page" : undefined} onClick={() => showPage("overview-home")}><NavIcon name="reports" /><span className="side-label">Overview</span></button></li>}
-        <li className="side-has-sub"><button aria-current={activePage === "jobs-home" ? "page" : undefined} onClick={() => showPage("jobs-home")}><NavIcon name="jobs" /><span className="side-label">Jobs</span>{/* Hidden at 0, so "Jobs 0" never sits above "Active 1" (#224). */}{liveApplicationCount(jobs) > 0 && <span className="side-count" title={`${liveApplicationCount(jobs)} live applications: applied, interviewing, or offer`} aria-label={`${liveApplicationCount(jobs)} live applications`}>{liveApplicationCount(jobs)}</span>}</button><button className="side-sub-toggle" aria-label={sideJobsOpen ? "Hide job views" : "Show job views"} aria-expanded={sideJobsOpen} aria-controls="side-jobs-views" onClick={toggleSideJobs}><span aria-hidden="true">{sideJobsOpen ? "▾" : "▸"}</span></button>
-          {sideJobsOpen && <ul id="side-jobs-views" className="side-sub">{sideJobViews.map((view) => <li key={view.id}><button aria-current={activePage === "jobs-home" && (jobsStatusGroup ?? "active") === view.id ? "page" : undefined} onClick={() => { setJobsStatusGroup(view.id); void showPage("jobs-home"); }}><span className="side-label">{view.label}</span></button></li>)}</ul>}</li>
-        {FEATURES.jobSearch && <li><button aria-current={activePage === "search-home" ? "page" : undefined} onClick={() => showPage("search-home")}><NavIcon name="search" /><span className="side-label">Job Search</span>{searchStatus.running ? <span className="side-due" title={searchProgressText(searchStatus)}>Searching…</span> : searchNew > 0 && <span className="side-count" title={`${searchNew} new match${searchNew === 1 ? "" : "es"}`}>{searchNew}</span>}</button></li>}
-        {FEATURES.interviews && <li className={FEATURES.mockInterview ? "side-has-sub" : undefined}><button aria-current={activePage === "interviews-home" ? "page" : undefined} onClick={() => showPage("interviews-home")}><NavIcon name="interviews" /><span className="side-label">Interviews</span>{activeInterviewCount > 0 && <span className="side-count" title={`${activeInterviewCount} active interview process${activeInterviewCount === 1 ? "" : "es"}`}>{activeInterviewCount}</span>}</button>{FEATURES.mockInterview && <><button className="side-sub-toggle" aria-label={sideInterviewsOpen ? "Hide interview views" : "Show interview views"} aria-expanded={sideInterviewsOpen} aria-controls="side-interviews-views" onClick={toggleSideInterviews}><span aria-hidden="true">{sideInterviewsOpen ? "▾" : "▸"}</span></button>
-          {sideInterviewsOpen && <ul id="side-interviews-views" className="side-sub"><li><button aria-current={activePage === "mock-home" ? "page" : undefined} onClick={openMockInterview}><span className="side-label">Mock Interview</span></button></li></ul>}</>}</li>}
-        {/* One Profile item: Setup and Career context are one page with tabs (U78). */}
-        <li><button aria-current={activePage === "setup-home" || (!FEATURES.candidates && activePage === "context-home") ? "page" : undefined} onClick={() => showPage("setup-home")}><NavIcon name="setup" />{FEATURES.candidates ? "Profile" : <span className="side-label">Profile</span>}{!FEATURES.candidates && FEATURES.newFilesNotice && newContextFiles.length > 0 && <span className="side-due" title={`${newContextFiles.length} new career file${newContextFiles.length === 1 ? "" : "s"} to review`}>{newContextFiles.length} new</span>}{readiness && (FEATURES.candidates ? <span className={readiness.ready ? "side-count" : "side-due"}>{readiness.ready ? "Ready" : needsOnlyAgy(readiness) ? "Needs Agy" : "Needs a resume"}</span> : <span className={readiness.ready ? "side-count" : "side-due"} title={readiness.ready ? "Everything required is done" : "A required step is missing"}>{readiness.done} of {readiness.total}</span>)}</button></li>
+        <SideGroup id="jobs" name="job views" current={activePage === "jobs-home"} onOpen={() => void showPage("jobs-home")}
+          parts={sideJobViews.map((view) => ({ id: view.id, label: view.label, current: activePage === "jobs-home" && (jobsStatusGroup ?? "active") === view.id, onOpen: () => { setJobsStatusGroup(view.id); void showPage("jobs-home"); } }))}>
+          <NavIcon name="jobs" /><span className="side-label">Jobs</span>{/* Hidden at 0, so "Jobs 0" never sits above "Active 1" (#224). */}{liveApplicationCount(jobs) > 0 && <span className="side-count" title={`${liveApplicationCount(jobs)} live applications: applied, interviewing, or offer`} aria-label={`${liveApplicationCount(jobs)} live applications`}>{liveApplicationCount(jobs)}</span>}</SideGroup>
+        {FEATURES.jobSearch && <SideGroup id="search" name="job search views" current={activePage === "search-home"} onOpen={() => void showPage("search-home")}
+          parts={SEARCH_PARTS.map((part) => ({ id: part.id, label: part.label, current: activePage === "search-home" && searchPart === part.id, onOpen: () => void openPart({ kind: "search-home" }, () => openSearchPart(part.id)) }))}>
+          <NavIcon name="search" /><span className="side-label">Job Search</span>{searchStatus.running ? <span className="side-due" title={searchProgressText(searchStatus)}>Searching…</span> : searchNew > 0 && <span className="side-count" title={`${searchNew} new match${searchNew === 1 ? "" : "es"}`}>{searchNew}</span>}</SideGroup>}
+        {FEATURES.interviews && <SideGroup id="interviews" name="interview views" current={activePage === "interviews-home"} onOpen={() => void showPage("interviews-home")}
+          parts={[...INTERVIEW_PARTS.map((part) => ({ id: part.id, label: part.label, current: activePage === "interviews-home" && interviewsPart === part.id, onOpen: () => void openPart({ kind: "interviews-home" }, () => openInterviewsPart(part.id)) })),
+            ...(FEATURES.mockInterview ? [{ id: "mock", label: "Mock Interview", current: activePage === "mock-home", onOpen: openMockInterview }] : [])]}>
+          <NavIcon name="interviews" /><span className="side-label">Interviews</span>{activeInterviewCount > 0 && <span className="side-count" title={`${activeInterviewCount} active interview process${activeInterviewCount === 1 ? "" : "es"}`}>{activeInterviewCount}</span>}</SideGroup>}
+        {/* One Profile item: Setup and Career context are one page with tabs (U78). The Recruiter Edition's candidate page has its own. */}
+        <SideGroup id="profile" name="profile views" current={activePage === "setup-home" || (!FEATURES.candidates && activePage === "context-home")} onOpen={() => void showPage("setup-home")}
+          parts={FEATURES.candidates ? [] : PROFILE_PARTS.map((part) => ({ id: part.id, label: part.label, current: (activePage === "setup-home" || activePage === "context-home") && profilePart === part.id, onOpen: () => void openPart(currentLocation.kind === "context-home" ? currentLocation : { kind: "setup-home", view: part.id }, () => openProfilePart(part.id)) }))}>
+          <NavIcon name="setup" />{FEATURES.candidates ? "Profile" : <span className="side-label">Profile</span>}{!FEATURES.candidates && FEATURES.newFilesNotice && newContextFiles.length > 0 && <span className="side-due" title={`${newContextFiles.length} new career file${newContextFiles.length === 1 ? "" : "s"} to review`}>{newContextFiles.length} new</span>}{readiness && (FEATURES.candidates ? <span className={readiness.ready ? "side-count" : "side-due"}>{readiness.ready ? "Ready" : needsOnlyAgy(readiness) ? "Needs Agy" : "Needs a resume"}</span> : <span className={readiness.ready ? "side-count" : "side-due"} title={readiness.ready ? "Everything required is done" : "A required step is missing"}>{readiness.done} of {readiness.total}</span>)}</SideGroup>
       </ul>
       {/* Favorites shows once something is starred (U82); the star itself says what it does. */}
       {!FEATURES.candidates && favoriteJobs.length > 0 && (() => { const favoritesOpen = favoritesOpenPick ?? favoriteJobs.length <= 3; return <section className="side-recent" aria-labelledby="side-recent-title">
         <h2 id="side-recent-title"><button className="side-recent-toggle" aria-expanded={favoritesOpen} aria-controls="side-favorites" onClick={() => { const next = !favoritesOpen; setFavoritesOpenPick(next); writeSaved("sensei-side-favorites", next ? "open" : "closed"); }}>Favorites <span className="side-count">{favoriteJobs.length}</span><span aria-hidden="true">{favoritesOpen ? "▾" : "▸"}</span></button></h2>
         {favoritesOpen && <ul id="side-favorites">{favoriteJobs.map((job) => <li key={job.id}><button aria-current={activePage === "job" && viewedJobId === job.id ? "page" : undefined} title={`${jobCompany(job)}, ${job.title ?? "Role not recorded"}`} onClick={() => openJob(job.id)}><strong>{jobCompany(job)}</strong> <small>{job.title ?? "Role not recorded"}</small></button></li>)}</ul>}
       </section>; })()}
+      </div>
       <div className="side-foot">
-        {FEATURES.agyPage && <button aria-current={activePage === "agy-home" ? "page" : undefined} onClick={() => showPage("agy-home")}><NavIcon name="agy" /><span className="side-label">Agy</span></button>}
+        {FEATURES.agyPage && <ul className="side-nav">
+          <SideGroup id="agy" name="Agy views" current={activePage === "agy-home"} onOpen={() => void showPage("agy-home")}
+            parts={AGY_PARTS.map((part) => ({ id: part.id, label: part.label, current: activePage === "agy-home" && agyPart === part.id, onOpen: () => void openPart({ kind: "agy-home" }, () => openAgyPart(part.id)) }))}>
+            <NavIcon name="agy" /><span className="side-label">Agy</span></SideGroup>
+        </ul>}
         <button aria-current={activePage === "docs-home" ? "page" : undefined} onClick={() => showPage("docs-home")}><NavIcon name="docs" /><span className="side-label">Docs</span></button>
         <button aria-current={activePage === "settings-home" ? "page" : undefined} onClick={openSettings} disabled={!configured}><NavIcon name="settings" /><span className="side-label">Settings</span></button>
       </div>
@@ -1506,7 +1528,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
           />
           : currentLocation.kind === "context-home" || currentLocation.kind === "setup-home" ? <ContextHome key={`${currentLocation.kind}:${profileVisit}`}
             setup={setupHomeBlock}
-            startView={currentLocation.kind === "setup-home" ? "setup" : "sources"}
+            startView={currentLocation.kind === "setup-home" ? currentLocation.view ?? "setup" : "sources"}
             onOpen={(path) => void selectFile(path)}
             notes={recruiterNotesBlock}
             notice={(show) => <>{FEATURES.profileQuestions && <ProfileQuestions onToast={showToast} />}<section className="panel list-lines" aria-label="Your lists">{FEATURES.contentRefresh && <ContentNotice onOpenFindings={FEATURES.mockInterview ? openMockInterview : undefined} onSignIn={() => runSetupAction("agy")} />}{FEATURES.dataAnalysis && <DataAnalysisLine onOpen={() => show("findings")} />}{FEATURES.applicationQuestions && <SavedAnswersLine onOpen={() => show("answers")} />}</section>{FEATURES.newFilesNotice && newContextFiles.length > 0 && <section className="panel new-files" aria-labelledby="new-files-title">
@@ -1637,7 +1659,7 @@ function TopbarMenu({ theme, onToggleTheme, onRescan, notificationsOn, onToggleN
   return <div className="topbar-menu" ref={rootRef} onKeyDown={onKeyDown}>
     <button ref={triggerRef} className="topbar-menu-trigger" aria-haspopup="menu" aria-expanded={open} aria-label="Quick settings" title="Quick settings" onClick={() => setOpen((value) => !value)}><span aria-hidden="true">⚙</span></button>
     {open && <div className="topbar-menu-list menu" role="menu" aria-label="Quick settings">
-      {items.map((item) => <button key={item.label} role="menuitem" className="menu-item" onClick={() => { setOpen(false); item.run(); }}>{item.label}</button>)}
+      {items.map((item) => <button key={item.label} role="menuitem" className="menu-item" onClick={() => { setOpen(false); triggerRef.current?.focus(); item.run(); }}>{item.label}</button>)}
     </div>}
   </div>;
 }

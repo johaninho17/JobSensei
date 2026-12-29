@@ -40,6 +40,15 @@ export const STATUS_GROUPS: StatusGroup[] = ["saved", "drafted", "applied", "int
 export function statusGroupOf(job: StatusInputs): StatusGroup { return readyToSend(job) ? "drafted" : effectiveStatus(job); }
 export function statusGroupLabel(group: StatusGroup): string { return group === "drafted" ? draftedLabel() : TRACKER_LABELS[group]; }
 
+const END_GROUPS: StatusGroup[] = ["rejected", "withdrawn"];
+/** The one place before applying a job can go back to: drafts are what make a job drafted, never a choice. */
+const beforeApplying = (job: StatusInputs): StatusGroup => job.hasApplicationMaterials ? "drafted" : "saved";
+/** The statuses a job can have, in order: every status menu and the board offer these. Nobody rejects or withdraws what
+ * was never sent: Archive puts that away. */
+export const statusChoices = (job: StatusInputs): StatusGroup[] => [beforeApplying(job), "applied", "interviewing", "offer", ...(effectiveStatus(job) === "saved" ? [] : END_GROUPS)];
+/** The status saved for a group: drafted is saved with drafts. */
+export const statusOfGroup = (group: StatusGroup): TrackerStatus => group === "drafted" ? "saved" : group;
+
 /** The status as shown on a job. */
 export function statusLabel(job: StatusInputs): string {
   return readyToSend(job) ? draftedLabel() : TRACKER_LABELS[effectiveStatus(job)];

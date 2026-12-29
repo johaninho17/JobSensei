@@ -1,13 +1,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { INTERVIEW_PARTS } from "../src/renderer/page-parts";
 
 // #270: the Interviews home lists interview processes with their next action. U204: Get better and Recordings tabs.
 describe("Interviews home", () => {
   const home = readFileSync("src/renderer/InterviewsHome.tsx", "utf8");
   it("has Current, Past, Get better, and Recordings", () => {
-    expect(home).toContain('label: "Current"');
-    expect(home).toContain('label: "Get better"');
-    expect(home).toContain('label: "Recordings"');
+    expect(INTERVIEW_PARTS.map((part) => part.label)).toEqual(["Current", "Past", "Get better", "Recordings"]);
+    expect(home).toContain("views={INTERVIEW_PARTS.map(");
     expect(home).toContain("<GetBetterView ");
     // No role memory or interview voice files: Get better replaced them.
     expect(home).not.toMatch(/interview_voice|interview-memory|Role memory/);
