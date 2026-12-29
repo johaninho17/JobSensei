@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { SideGroup, sideGroupOpen } from "../src/renderer/SideGroup";
-import { AGY_PARTS, INTERVIEW_PARTS, SEARCH_PARTS, profileParts } from "../src/renderer/page-parts";
+import { AGY_PARTS, INTERVIEW_PARTS, SEARCH_PARTS, PROFILE_PARTS } from "../src/renderer/page-parts";
 import { featuresFor } from "../src/shared/edition";
 
 // Every page's parts are listed in the sidebar with the page's own names (#817).
@@ -15,7 +15,7 @@ describe("the sidebar's entries", () => {
   it("are the pages' own tabs, by name", () => {
     expect(labels(INTERVIEW_PARTS)).toEqual(["Current", "Past", "Get better", "Recordings"]);
     expect(labels(SEARCH_PARTS)).toEqual(["Matches", "Sent for drafts", "Saved", "Dismissed", "Search settings", "Runs"]);
-    expect(labels(profileParts(featuresFor("solo")))).toEqual(["Setup", "Sources", "Resumes", "Job files", "Findings", "Saved answers", "Reusable bullets", "Story bank"]);
+    expect(labels(PROFILE_PARTS)).toEqual(["Setup", "Sources", "Resumes", "Job files", "Findings", "Saved answers", "Reusable bullets", "Story bank"]);
     expect(labels(AGY_PARTS)).toEqual(["Runs", "Actions", "Behavior", "Memory", "Conversations", "How it works", "What Agy sees"]);
   });
   it("and the page read one list and one open part", () => {
@@ -24,7 +24,7 @@ describe("the sidebar's entries", () => {
     }
   });
   it("open a page the page can draw: every part has its content", () => {
-    const drawn = { InterviewsHome: INTERVIEW_PARTS, AgyView: AGY_PARTS, SetupAndContext: profileParts(featuresFor("solo")) };
+    const drawn = { InterviewsHome: INTERVIEW_PARTS, AgyView: AGY_PARTS, SetupAndContext: PROFILE_PARTS };
     for (const [page, parts] of Object.entries(drawn)) for (const part of parts) expect(source(page), `${page} ${part.id}`).toMatch(new RegExp(`(view|tab) === "${part.id}"`));
   });
   it("the Recruiter Edition has none for pages it doesn't have", () => {
