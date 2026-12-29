@@ -443,7 +443,8 @@ export function bulletPlanLine(plan: NonNullable<ApplicationContext["resumePlan"
   const baseOf = (target: Target) => target.baseBullets ?? target.maxBullets;
   const extraOf = (target: Target) => {
     const extra = Math.max(0, target.maxBullets - baseOf(target));
-    return extra ? `; you may add ${extra} new supported bullet${extra === 1 ? "" : "s"} (${target.maxBullets} at most, not required)` : "";
+    // The added bullet has a purpose (#572): a required item the evidence shows but no bullet does was left as a bare skill.
+    return extra ? `; add ${extra === 1 ? "1 new supported bullet" : `up to ${extra} new supported bullets`} (${target.maxBullets} at most) when a row about this role shows a required item of this job that none of its bullets shows (a skills line alone is not enough), otherwise add none` : "";
   };
   // The user's "Resume lines reworked" setting is the most for the whole resume (Agy → Behavior, #38, #574), never a target.
   const open = earlier.filter((target) => (target.rewriteUpTo ?? 0) > 0);
@@ -643,6 +644,10 @@ export function buildCoverLetterBrief(
   const spokenPhrases = (sources.spokenPhrases ?? []).filter((phrase, index, all) => all.findIndex((other) => phraseKey(other) === phraseKey(phrase)) === index).slice(0, 12);
   const baseLetter = sources.baseLetter?.length ? sources.baseLetter : null;
   // A base letter is the template (#383): it keeps its format and voice, and is tailored to each job (#423).
+  // Why the candidate moved is theirs to say (#572): with none of their own words on file, the brief says so instead of
+  // leaving a gap that gets filled with an invented motive.
+  const hasOwnReasons = Boolean(baseLetter || stories.length || jobStory || profile?.career?.transitionSummary?.trim()
+    || profile?.preferences?.coverLetter?.narrativePillars?.turningPoints?.trim() || profile?.career?.narrativePillars?.turningPoints?.trim());
   const letterStructure = baseLetter
     ? [
       `Start from baseLetter, the candidate's own letter (${baseLetter.length} body paragraphs): keep its paragraphs, their order, about their length, and its voice. Sentences you keep stay word for word, with no evidenceIds.`,
@@ -665,14 +670,15 @@ export function buildCoverLetterBrief(
     ...(spokenPhrases.length ? { spokenPhrases } : {}),
     introContract: [
       focus === "examples"
-        ? "The letter is about the candidate: their career direction, why they made their key moves, and how they operate. The job description only decides which real examples to pick."
+        ? "The letter is about the candidate: their career direction, their key moves, and how they operate. The job description only decides which real examples to pick."
         : focus === "technical"
           ? "The letter is about the candidate as a problem solver: how they work through technical problems and with the people around them. The job description only decides which real problem to tell."
           : focus === "looking-for"
             ? "The letter is about the candidate: what they want in their next role and why, and the experience that shows they already do this kind of work. The job description only decides which parts to bring forward."
-            : "The letter is about the candidate as a person: their career story, why they made their key moves, and how they work. The job description only decides which parts of that story to bring forward.",
+            : "The letter is about the candidate as a person: their career story, their key moves, and how they work. The job description only decides which parts of that story to bring forward.",
       `Never explain ${companyLabel}'s business, market, industry, or the role's responsibilities back to the reader.`,
       "Write in the candidate's voice from styleRules: warm, plain-spoken, confident without hype.",
+      ...(hasOwnReasons ? [] : ["Nothing on file says why the candidate changed jobs: state each move plainly and give no reason for it."]),
       ...(stories.length ? ["stories are the candidate's own interview stories (their story bank): tell the career story and how they work through these, citing each story's evidenceIds, before reaching for other evidence rows."] : []),
       ...(spokenPhrases.length ? ["spokenPhrases are words the candidate actually says in interviews; use one or two where they fit naturally, never all of them."] : []),
     ],
@@ -755,7 +761,7 @@ export function profileInstructionLines(profile?: CandidateProfile | null, write
 }
 
 /** Sent with every regular-edition style rule set unless the letter style is Technical (#567). */
-export const JOURNEY_FRAMING_LINE = "Narrative Framing: Prioritize candidate journey, deliberate transitions, and problem-solving ownership over technical tool inventories.";
+export const JOURNEY_FRAMING_LINE = "Narrative Framing: Prioritize the candidate's journey and problem-solving ownership over technical tool inventories.";
 
 export function compactStyleRules(markdown: string, profile?: CandidateProfile | null): string[] {
   const documentRules = markdown.split(/\r?\n/)

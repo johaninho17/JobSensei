@@ -201,7 +201,7 @@ describe("one plain bullet instruction (speed, 2026-11-11)", () => {
     const line = bulletPlanLine(plan);
     expect(line).toContain("Northstar Labs has 5 base bullets. Rewriting is the exception. Rewrite a bullet (as text) only when it shows a requirement or keyword");
     expect(line).toContain("At most 4; this is a limit, not a target");
-    expect(line).toContain("you may add 1 new supported bullet (6 at most, not required)");
+    expect(line).toContain("add 1 new supported bullet (6 at most) when a row about this role shows a required item of this job that none of its bullets shows");
     expect(plan.employerTargets[0]).toMatchObject({ maxBullets: 6 });
     expect(line).toContain("Acme Corp: leave out of the bundle");
     const { readFileSync } = await import("node:fs");

@@ -57,6 +57,17 @@ describe("capability map", () => {
     expect(closestEvidence("Build dashboards in Tableau for leadership", rows)).not.toContain("context:s:language");
   });
 
+  // #572: an accountant's month-end close was matched to invoices and tax forms, because the record said "closed the books".
+  it("matches a close requirement to the row that closed the books, whatever words it uses", () => {
+    const rows = [
+      row("context:m:invoices", "Processed vendor invoices and weekly payment runs"),
+      row("context:m:forms", "Prepared tax forms for contractors at year end"),
+      row("context:m:close", "Closed the books each month within five business days"),
+    ];
+    expect(closestEvidence("Month-end close", rows)[0]).toBe("context:m:close");
+    expect(capabilitiesIn("Closed deals with new customers")).not.toContain("accounting");
+  });
+
   it("finds the closest rows by capability when the words differ", () => {
     // "evals" never appears in the row; the row says "evaluation task".
     expect(closestEvidence("Experience building evals for AI/LLM systems", engineer)[0]).toBe("context:a:eval-task");

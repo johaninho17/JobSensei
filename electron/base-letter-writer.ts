@@ -59,7 +59,7 @@ export function buildBaseLetterPrompt(input: BaseLetterInput): string {
     "",
     "## Rules",
     `- ${input.words.min}–${input.words.max} words in 3 or 4 paragraphs. First person, warm, plain-spoken, confident without hype, in the candidate's voice below.`,
-    "- About the candidate as a person: their career story, why they made their key moves, and how they work. Write it so it fits any company in the fields they're aiming for.",
+    "- About the candidate as a person: their career story, their key moves (with a reason only where their own words give one), and how they work. Write it so it fits any company in the fields they're aiming for.",
     "- Name no company they'd apply to, no role title, no posting, and no placeholder like [Company] or [Role]. The first sentence says they're applying for this role on your team, in their own words.",
     "- Only what the sources below say. Never invent numbers, clients, results, or experiences. No tool lists.",
     `- Never name: ${input.neverName.length ? input.neverName.join(", ") : "(no one listed)"}; describe clients and partners by industry.`,
