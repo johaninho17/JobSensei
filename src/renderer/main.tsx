@@ -4,6 +4,8 @@ import { App } from "./App";
 import { setPdfsMarkApplied } from "../shared/tracker";
 import { installMenuPlacement } from "./menu-placement";
 import { installMenuDismiss } from "./menu-dismiss";
+import { installDialogFocus } from "./dialog-focus";
+import { installKeepFocus } from "./keep-focus";
 import "@fontsource-variable/atkinson-hyperlegible-next";
 import "./tokens.css";
 import "./styles.css";
@@ -19,6 +21,10 @@ setClock(window.sensei.app.clock);
 installMenuPlacement();
 // Every menu and popover closes on a click outside it and on Escape (#531).
 installMenuDismiss();
+// Every window over the page keeps Tab inside and gives the focus back when it closes (#797).
+installDialogFocus();
+// A control that is drawn anew or off for a moment gets the focus back (#797). After the dialogs, which go first.
+installKeepFocus();
 // Drafts count as applied only where the edition says so (a recruiter marks jobs applied).
 setWritesForOthers(FEATURES.candidates);
 setPdfsMarkApplied(FEATURES.pdfsMarkApplied);

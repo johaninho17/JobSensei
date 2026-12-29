@@ -251,7 +251,7 @@ export function JobWorkspaceDashboard({ draftProblem = null, evaluationRequest, 
   // A badge says "+2" for what still needs you there; its title says what, and red means it must be fixed (U208).
   type TabBadge = { count: number; title: string; fix?: boolean };
   const badgeOf = (document: NoteDocument): TabBadge | undefined => {
-    const found = ready ? document === "resume" ? resumeNotes : letterNotes : [];
+    const found = ready ? (document === "resume" ? resumeNotes : letterNotes).filter((note) => !note.done) : [];
     const errors = found.filter((note) => note.mustFix).length;
     return found.length ? { count: found.length, title: checkCountLabel(errors, found.length - errors), fix: errors > 0 } : undefined;
   };

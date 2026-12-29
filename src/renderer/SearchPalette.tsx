@@ -130,7 +130,7 @@ export function SearchPalette({ open, actions, onClose, onOpenResult }: { open: 
   }
 
   return <div className="search-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <section className="search-palette" role="dialog" aria-modal="true" aria-label="Search Sensei workspace">
+    <section className="search-palette" role="dialog" aria-modal="true" aria-label="Search Sensei workspace" onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); onClose(); } }}>
       <div className="search-input-row">
         <span aria-hidden="true">⌕</span>
         <input
@@ -143,7 +143,6 @@ export function SearchPalette({ open, actions, onClose, onOpenResult }: { open: 
             if (event.key === "ArrowDown") { event.preventDefault(); move(Math.min(entries.length - 1, activeIndex + 1)); }
             if (event.key === "ArrowUp") { event.preventDefault(); move(activeIndex < 0 ? entries.length - 1 : Math.max(0, activeIndex - 1)); }
             if (event.key === "Enter" && entries[activeIndex]) { event.preventDefault(); choose(entries[activeIndex]); }
-            if (event.key === "Escape") onClose();
           }}
         />
         <kbd>Esc</kbd>

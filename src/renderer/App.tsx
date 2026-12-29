@@ -1659,7 +1659,7 @@ function TopbarMenu({ theme, onToggleTheme, onRescan, notificationsOn, onToggleN
   return <div className="topbar-menu" ref={rootRef} onKeyDown={onKeyDown}>
     <button ref={triggerRef} className="topbar-menu-trigger" aria-haspopup="menu" aria-expanded={open} aria-label="Quick settings" title="Quick settings" onClick={() => setOpen((value) => !value)}><span aria-hidden="true">⚙</span></button>
     {open && <div className="topbar-menu-list menu" role="menu" aria-label="Quick settings">
-      {items.map((item) => <button key={item.label} role="menuitem" className="menu-item" onClick={() => { setOpen(false); item.run(); }}>{item.label}</button>)}
+      {items.map((item) => <button key={item.label} role="menuitem" className="menu-item" onClick={() => { setOpen(false); triggerRef.current?.focus(); item.run(); }}>{item.label}</button>)}
     </div>}
   </div>;
 }

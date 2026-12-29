@@ -153,7 +153,7 @@ export function cardFact(job: JobFolderSummary, now = new Date()): CardFact | nu
   const days = since ? daysSince(since, now) : null;
   if (days === null) return null;
   const text = days === 0 ? "Today" : days === 1 ? "Yesterday" : `${days} days ago`;
-  return { kind: "text", text, title: `${TRACKER_LABELS[status]} ${text.toLowerCase()}` };
+  return { kind: "text", text, title: `${TRACKER_LABELS[status]} ${formatJobDate(since!)}` };
 }
 
 /** The line shown when a view lists no jobs. It names search and filters only when clearing them brings jobs back (#578). */
@@ -162,6 +162,9 @@ export function emptyJobsLine({ total, inTab, tab, tabLabel }: { total: number; 
   if (!inTab) return { text: `No jobs in ${tabLabel}.`, action: tab === "all" ? null : "all" };
   return { text: "No jobs match your search or filters.", action: "clear" };
 }
+
+/** The job whose row or card had the focus when the list was left, so coming back starts there and not at the top (#797). */
+let leftFrom: string | null = null;
 
 export function JobsHome({ jobs, onArchiveQuiet, onOrderChange, onOpenJob, onOpenJobView, onOpenEvaluation, onMoveToTrash, onUpdateTracker, onToast, statusGroup, onStatusGroup: setStatusGroup, queue, agyReady, onOpenAgy, onSaveQueue, onQueueJob, onAddJob, setup }: { /** Archives applications with no reply, now and from then on (#650): null once that is on, missing in the Recruiter Edition. */ onArchiveQuiet?: (() => void) | null; onAddJob: () => void; onOrderChange?: (ids: string[]) => void; agyReady: boolean; onOpenAgy: () => void; onToast: (message: string, undo?: () => void) => void; statusGroup: string | null; onStatusGroup: (group: string | null) => void; queue: JobQueue; onSaveQueue: (queue: JobQueue) => void; onQueueJob: QueueJob; setup: React.ReactNode; jobs: JobFolderSummary[]; onOpenJob: (jobId: string) => void; onOpenJobView: (jobId: string, tab: JobWorkspaceTab, roundId?: string) => void; onOpenEvaluation: (jobId: string) => void; onMoveToTrash: (jobId: string) => void; onUpdateTracker: (jobId: string, update: JobTrackerUpdate, options?: { quiet?: boolean; undoOf?: TrackerStatus }) => Promise<(() => Promise<void>) | undefined> }) {
   const [query, setQuery] = useUiState("jobs:query", "");
@@ -186,6 +189,10 @@ export function JobsHome({ jobs, onArchiveQuiet, onOrderChange, onOpenJob, onOpe
   const [fields, setFields] = useUiState<JobFields>("jobs:fields", ALL_FIELDS);
   const [boardOpen, setBoardOpen] = useState<Set<string>>(new Set());
   const boardRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (leftFrom && document.activeElement === document.body) document.querySelector<HTMLElement>(`.job-row[data-job-id="${CSS.escape(leftFrom)}"], .job-card[data-job-id="${CSS.escape(leftFrom)}"] h3 button`)?.focus({ preventScroll: true });
+    return () => { leftFrom = document.activeElement?.closest("[data-job-id]")?.getAttribute("data-job-id") ?? null; };
+  }, []);
   const [dragging, setDragging] = useState<{ id: string; from: StatusGroup } | null>(null);
   const [dropOn, setDropOn] = useState<StatusGroup | null>(null);
   // The card moved last: it leads its new column, so it never vanishes under "Show N more".
@@ -315,13 +322,13 @@ export function JobsHome({ jobs, onArchiveQuiet, onOrderChange, onOpenJob, onOpe
     {fields.added && <span className={`${dateColumn} job-cell-date`}>{sortHead("added", byApplied ? "Applied" : "Added")}</span>}
     <span role="columnheader"><span className="sr-only">Favorite and actions</span></span>
   </div>;
-  const renderRows = (list: JobFolderSummary[]) => list.map((job) => <div key={job.id} role="row" tabIndex={0} className={`job-row${selected.has(job.id) ? " is-selected" : ""}`} aria-selected={selecting ? selected.has(job.id) : undefined} style={grid}
+  const renderRows = (list: JobFolderSummary[]) => list.map((job) => <div key={job.id} role="row" data-job-id={job.id} tabIndex={0} className={`job-row${selected.has(job.id) ? " is-selected" : ""}`} aria-selected={selecting ? selected.has(job.id) : undefined} style={grid}
       onClick={(event) => rowClick(job, event)} onDoubleClick={selecting ? () => onOpenJob(job.id) : undefined}
       onKeyDown={(event) => { if (event.target !== event.currentTarget) return; if (event.key === "Enter") { event.preventDefault(); onOpenJob(job.id); } else if (event.key === " ") { event.preventDefault(); rowClick(job, event); } }}>
       {selecting && <span role="cell"><input type="checkbox" className="job-select" checked={selected.has(job.id)} aria-label={`Select ${name(job)}, ${job.title ?? "role"}`} onClick={(event) => event.stopPropagation()} onChange={(event) => toggleSelected(job.id, { shiftKey: (event.nativeEvent as globalThis.MouseEvent).shiftKey })} /></span>}
       <span role="cell"><FitBadge rating={job.rating} gate={jobSettingsScore(job.settingsScore).behavior.fit.gate} /></span>
       <span role="cell" className="job-row-role" title={job.title ?? undefined}>{job.title ?? <span className="muted">Role not recorded</span>}</span>
-      <span role="cell" className="job-row-company"><CompanyMark name={name(job)} /><span>{name(job)}</span></span>
+      <span role="cell" className="job-row-company"><CompanyMark name={name(job)} /><span title={name(job)}>{name(job)}</span></span>
       {fields.location && <span role="cell" className="job-row-muted job-col-wide">{(knownFact(job, "location") && job.location) || "Not stated"}</span>}
       <span role="cell" className="job-cell-state">{statusSelect(job)}</span>
       {fields.added && <span role="cell" className={`job-row-muted tabular job-cell-date ${dateColumn}`}>{byApplied ? effectiveAppliedAt(job) && formatJobDate(effectiveAppliedAt(job)!) : formatJobDate(job.createdAt)}</span>}
@@ -462,7 +469,7 @@ export function JobsHome({ jobs, onArchiveQuiet, onOrderChange, onOpenJob, onOpe
 }
 
 const BOARD_FIRST = 8;
-const COLUMN_WIDTHS: Record<string, string> = { fit: "52px", role: "minmax(96px, 2.2fr)", company: "minmax(0, 1.3fr)", location: "minmax(0, 1fr)", status: "144px", added: "76px", actions: "64px" };
+const COLUMN_WIDTHS: Record<string, string> = { fit: "52px", role: "minmax(96px, 2.2fr)", company: "minmax(148px, 1.3fr)", location: "minmax(0, 1fr)", status: "144px", added: "76px", actions: "64px" };
 /** The list's columns, the same for the header row and every job row. */
 function jobGrid(columns: string[], selecting: boolean): string {
   return [...(selecting ? ["28px"] : []), ...columns.map((column) => COLUMN_WIDTHS[column]!)].join(" ");
@@ -588,7 +595,7 @@ function JobCard({ job, handlers, selecting, selected, dragged, onSelect, onDrag
     <div className="job-card-fact">
       <span className="job-card-fact-text">
         {fact?.kind === "fit" && <>{fact.rating !== null && <span role="img" aria-label={`Fit ${fact.rating.toFixed(1)} of 5`}><FitBadge rating={fact.rating} gate={jobSettingsScore(job.settingsScore).behavior.fit.gate} /></span>}{fact.blocker && <span className="job-card-blocker">blocker</span>}</>}
-        {fact?.kind === "text" && <span title={fact.title}>{fact.text}</span>}
+        {fact?.kind === "text" && <span title={fact.title}>{fact.text}{fact.title && <span className="sr-only">, {fact.title}</span>}</span>}
       </span>
       {handlers.favorite && <span className="job-card-star" role="img" aria-label="Favorite">★</span>}
       <JobMenuButton job={job} handlers={handlers} />
