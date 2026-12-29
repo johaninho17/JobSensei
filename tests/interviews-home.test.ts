@@ -24,7 +24,8 @@ describe("Interviews home", () => {
     expect(jobPage).not.toMatch(/scheduledDate|interviewRoundCount|\{event\.date\}</);
   });
   it("lists the jobs the shared rule names, and the job page's round line shows recorded interviews (#590)", () => {
-    expect(home).toContain("interviewJobs(allJobs)");
+    expect(home).toContain("activeInterviews(allJobs)");
+    expect(home).toContain("jobsWithInterviews(allJobs)");
     const jobPage = readFileSync("src/renderer/JobWorkspace.tsx", "utf8");
     expect(jobPage).toMatch(/: steps\.length > 0 && \(trackerStatus === "applied" \|\| activeTab === "interview"\)/);
   });

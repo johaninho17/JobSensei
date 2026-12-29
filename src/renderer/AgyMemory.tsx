@@ -1,10 +1,11 @@
 // Agy page → Memory (#41): what Agy remembers between conversations. The items are Agy's own binary files, so the
 // page shows when each was saved and its size, and deletes chosen items or all of them (electron/agy-memory.ts).
+import { timeWords } from "../shared/dates";
 import { useEffect, useState } from "react";
 import { askConfirm } from "./confirm";
 
 type Item = { id: string; bytes: number; updatedAt: string };
-const when = (iso: string) => new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const when = (iso: string) => timeWords(new Date(iso), { month: "short", day: "numeric" });
 const size = (bytes: number) => bytes < 1024 ? `${bytes} bytes` : `${Math.round(bytes / 1024)} KB`;
 
 export function AgyMemory() {

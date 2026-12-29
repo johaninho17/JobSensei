@@ -218,19 +218,19 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
 /** A one-question mock: ask it, push once if the answer is vague, then close. */
 export const practiceInstructions = (question: string) => `Ask exactly this question first: "${question}". Push once for specifics if the answer is vague, then close the interview without other questions.`;
 
-const scoreClass = (value: number) => value >= 4 ? "is-good" : value >= 3 ? "is-mid" : "is-low";
-const VERDICT: Record<MockReview["overall"]["verdict"], { label: string; tone: string }> = { "likely-pass": { label: "Likely pass", tone: "is-good" }, borderline: { label: "Borderline", tone: "is-mid" }, "not-yet": { label: "Not yet", tone: "is-low" } };
+export const scoreClass = (value: number) => value >= 4 ? "is-good" : value >= 3 ? "is-mid" : "is-low";
+export const VERDICT: Record<MockReview["overall"]["verdict"], { label: string; tone: string }> = { "likely-pass": { label: "Likely pass", tone: "is-good" }, borderline: { label: "Borderline", tone: "is-mid" }, "not-yet": { label: "Not yet", tone: "is-low" } };
 
 /** Agy's review of one mock (#258, #264): what it changed in Get better (with Undo), then the review itself. */
-function MockReviewView({ file, review, onToast, onPractice }: { file: string; review: MockReview; onToast: (message: string) => void; onPractice: ((question: string) => void) | null }) {
+export function MockReviewView({ file, review, onToast, onPractice, open }: { file: string; review: MockReview; onToast: (message: string) => void; onPractice: ((question: string) => void) | null; open?: boolean }) {
   return <>
     {review.update && <UpdateLine update={review.update} onUndo={() => window.sensei.mock.undo(file)} />}
-    <ReviewView review={review} onToast={onToast} onPractice={onPractice} onDecide={(id, accept) => window.sensei.mock.decideEvidence(file, id, accept)} />
+    <ReviewView review={review} open={open} onToast={onToast} onPractice={onPractice} onDecide={(id, accept) => window.sensei.mock.decideEvidence(file, id, accept)} />
   </>;
 }
 
 /** The same review view for a mock and a real debrief (U134): both have a score, an overall read, answers, and evidence. */
-export function ReviewView({ review, onToast, onPractice, onDecide, passTitle = "How to pass this round" }: { review: Pick<MockReview, "score" | "answers" | "evidence"> & { overall: MockReview["overall"] }; onToast: (message: string) => void; onPractice: ((question: string) => void) | null; onDecide: (id: string, accept: boolean) => Promise<unknown>; passTitle?: string }) {
+export function ReviewView({ review, onToast, onPractice, onDecide, passTitle = "How to pass this round", open: startOpen = false }: { review: Pick<MockReview, "score" | "answers" | "evidence"> & { overall: MockReview["overall"] }; onToast: (message: string) => void; onPractice: ((question: string) => void) | null; onDecide: (id: string, accept: boolean) => Promise<unknown>; passTitle?: string; /** Opened already, where a click asked for it. */ open?: boolean }) {
   const open = review.evidence.filter((item) => item.status === "open");
   const verdict = VERDICT[review.overall.verdict];
   async function decide(id: string, accept: boolean) {
@@ -243,7 +243,7 @@ export function ReviewView({ review, onToast, onPractice, onDecide, passTitle = 
   // opens for its detail, so a long interview stays short on the page.
   const averages = review.answers.length ? (["structure", "specifics", "relevance"] as const).map((key) => ({ key, value: review.answers.reduce((sum, answer) => sum + answer.scores[key], 0) / review.answers.length })) : [];
   const weakest = review.answers.length ? Math.min(...review.answers.map((answer) => answerScore(answer))) : null;
-  return <details className="mock-review">
+  return <details className="mock-review" open={startOpen || undefined}>
     <summary>{review.answers.length > 0 ? <span className={`mock-score ${scoreClass(review.score)}`}>Answers {review.score.toFixed(1)} / 5</span> : <span className={`mock-verdict ${verdict.tone}`}>{verdict.label}</span>}{open.length > 0 && <span className="muted">{open.length} to approve</span>}</summary>
     <section className="review-summary">
       {/* A verdict beside scores can say something else than they do, so it stands only when no answer was scored. */}

@@ -1,3 +1,4 @@
+import { timeWords } from "../shared/dates";
 import { toast } from "./app-shared";
 // Job Search page: search settings, Run now, and the inbox of found postings ranked by quick fit.
 // Agy only finds links; the app opened, saved, and rated every posting shown here (electron/job-search.ts).
@@ -243,7 +244,7 @@ export function JobSearchView({ ranking = DEFAULT_RANKING, status, focusId, onQu
       { id: "runs", label: "Runs", count: state?.runs.length || null, group: "Search" },
     ]} />}
     status={<>{running ? <strong role="status">{searchProgressText(status)} You can leave this page.</strong>
-      : lastRun && lastRun.status !== "running" ? <span title={runSummary(lastRun, state?.runs)}>{`Last ${lastRun.source === "watched" ? "check" : "search"} ${new Date(lastRun.startedAt).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}: ${lastRun.status === "failed" ? "didn't finish" : `${lastRun.added} new`}`}</span> : null}
+      : lastRun && lastRun.status !== "running" ? <span title={runSummary(lastRun, state?.runs)}>{`Last ${lastRun.source === "watched" ? "check" : "search"} ${timeWords(new Date(lastRun.startedAt), { weekday: "short" })}: ${lastRun.status === "failed" ? "didn't finish" : `${lastRun.added} new`}`}</span> : null}
       {settings && <ScheduleStatus settings={settings} onTurnOn={() => void turnOnSchedule()} />}</>}
     tip={<><p>Agy searches the job boards with your settings; the app opens every link, drops closed and old postings, and rates each one against your files.</p><p>A search uses one Agy run; checking watched companies and rating postings use none.</p></>}
     actions={<>

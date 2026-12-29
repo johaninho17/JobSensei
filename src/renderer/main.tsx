@@ -8,10 +8,13 @@ import "@fontsource-variable/atkinson-hyperlegible-next";
 import "./tokens.css";
 import "./styles.css";
 import "./layout.css";
+import { setClock } from "../shared/dates";
 import { setWritesForOthers } from "../shared/whose";
 
 // Until a page is open (App names it), the window has the edition's name.
 document.title = EDITION.productName;
+// Times read as this computer shows them, 12 or 24 hours (#798).
+setClock(window.sensei.app.clock);
 // Every dropdown opens where there is room, never off the page (#482).
 installMenuPlacement();
 // Every menu and popover closes on a click outside it and on Escape (#531).
