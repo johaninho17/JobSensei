@@ -1,9 +1,10 @@
+import { Loading, Problem } from "./States";
 import { useUnsavedEdits } from "./unsaved";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { askConfirm, confirmDiscard } from "./confirm";
 import { mayMakePdfs } from "./pdf-question";
 import { createPortal } from "react-dom";
-import { DEFAULT_PDF_TEXT_SIZE, type PdfFreshness, type ChallengeExercise, type ChallengePractice, type FilePreview, type PdfTextSize } from "../shared/schemas";
+import { DEFAULT_PDF_TEXT_SIZE, type PdfFreshness, type ChallengeExercise, type ChallengePractice, type FilePreview, type PagePreview, type PdfTextSize } from "../shared/schemas";
 // pdfjs-dist ships the browser runtime without declarations for this subpath.
 // @ts-expect-error The Vite browser bundle is intentionally imported directly.
 import * as pdfjsLib from "pdfjs-dist/build/pdf.mjs";
@@ -20,7 +21,7 @@ import type { LineNote } from "../shared/line-notes";
 import { markLines } from "./line-marks";
 
 /** The check's reasons for a job's resume or letter, and what Keep and Use my base line do (U208). */
-export type DocumentNotes = { notes: LineNote[]; onFraming: (text: string, choice: "keep" | "revert") => void; /** Go to the first line that must be fixed once it is drawn; then onShown clears it. */ showFix?: boolean; onShown?: () => void };
+export type DocumentNotes = { notes: LineNote[]; /** A button under a line: the choice and the line's id. */ onAction: (value: string) => void; /** Go to the first line that must be fixed once it is drawn; then onShown clears it. */ showFix?: boolean; onShown?: () => void };
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
@@ -367,7 +368,7 @@ function MarkdownDocument({ preview, focusAnchor, exportHere, lineNotes, onExpor
       : isEvaluation
         ? <EvaluationDocument markdown={visibleMarkdown} />
         : markedHtml !== null
-          ? <div onClick={(event) => { const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button[data-framing]"); if (button) lineNotes!.onFraming(button.dataset.framing!, button.dataset.choice === "revert" ? "revert" : "keep"); }} dangerouslySetInnerHTML={{ __html: markedHtml }} />
+          ? <div onClick={(event) => { const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button[data-line]"); if (button) lineNotes!.onAction(button.dataset.line!); }} dangerouslySetInnerHTML={{ __html: markedHtml }} />
         : <div className={isQuestionBank ? "question-bank-content" : undefined} dangerouslySetInnerHTML={{ __html: markdownHtml(visibleMarkdown, questions) }} />}
     {isQuestionBank && backButtonPosition && createPortal(<button className="question-back-top" style={backButtonPosition} onClick={backToTop} aria-label="Back to top of question bank">↑ Top</button>, document.body)}
   </article></>;
@@ -599,7 +600,33 @@ function MarkdownExportButton({ relativePath, onExported }: { relativePath: stri
   return <span className="markdown-actions"><PdfTextSizeSelect value={textSize} onChange={setTextSize} disabled={state === "working"} /><button className="export-button" disabled={state === "working"} onClick={() => void exportPdf()}>{state === "working" ? "Creating PDF…" : stale ? "Update PDF" : "Approve & Export PDF"}</button>{stale && state !== "working" ? <span className="export-message is-stale" role="status">PDF out of date</span> : message && <span className={`export-message ${state === "error" ? "is-error" : ""}`} title={message}>{state === "done" ? "PDF saved" : state === "warning" ? "PDF saved - review 2 pages" : message}</span>}</span>;
 }
 
-function PdfDocument({ preview }: { preview: FilePreview }) {
+/** Beside the finished page of a document that is longer than it may be (#799). */
+export const pagesTooLong = (name: string, page: Pick<PagePreview, "pages" | "allowedPages">) =>
+  `The ${name} takes ${page.pages} pages and may take ${page.allowedPages}. Shorten it before you make the PDF.`;
+
+/**
+ * A drafted resume or letter as its PDF will look (#799), drawn by the code that makes the PDF. Looking at it saves
+ * nothing. `text` is the document's words: when they change, the page is drawn again.
+ */
+export function FinishedPage({ path, name, text, textSize }: { path: string; name: string; text: string; textSize: PdfTextSize }) {
+  const [page, setPage] = useState<PagePreview | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    setProblem(null);
+    void window.sensei.files.previewPdf(path, textSize).then((next) => { if (!cancelled) setPage(next); }, (caught: unknown) => { if (!cancelled) setProblem(messageOf(caught, "The page could not be drawn.")); });
+    return () => { cancelled = true; };
+  }, [path, text, textSize]);
+  if (problem) return <Problem>{problem}</Problem>;
+  if (!page) return <Loading>Drawing the page…</Loading>;
+  return <>
+    {page.tooLong && <Problem>{pagesTooLong(name, page)}</Problem>}
+    <div role="img" aria-label={`The ${name} as its PDF will look, ${page.pages} page${page.pages === 1 ? "" : "s"}`}><PdfDocument preview={{ dataUrl: page.dataUrl }} /></div>
+  </>;
+}
+
+
+function PdfDocument({ preview }: { preview: Pick<FilePreview, "dataUrl"> }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -612,11 +639,14 @@ function PdfDocument({ preview }: { preview: FilePreview }) {
       for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
         if (cancelled || !hostRef.current) return;
         const page = await pdf.getPage(pageNumber);
-        const viewport = page.getViewport({ scale: 1.25 });
+        // As many dots as the screen has, so the text is as sharp as the app's own.
+        const dots = Math.max(1, window.devicePixelRatio || 1);
+        const viewport = page.getViewport({ scale: 1.25 * dots });
         const canvas = document.createElement("canvas");
         canvas.className = "pdf-page";
         canvas.width = viewport.width;
         canvas.height = viewport.height;
+        canvas.style.width = `${viewport.width / dots}px`;
         hostRef.current.appendChild(canvas);
         await page.render({ canvas, viewport }).promise;
       }

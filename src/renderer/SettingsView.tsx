@@ -1,5 +1,5 @@
-// Settings, a sidebar page (#561): a section list at the left, one section at a time, each setting one SettingsRow.
-// Settings hold preferences only (#567, ledger U206): career data is on Profile, What Agy sees is on the Agy page.
+// Settings, a page of its own (#561): a section list at the left, one section at a time, each setting one SettingsRow.
+// Settings hold preferences only (#567, ledger U206): career data is in Profile, What Agy sees is on the Agy page.
 // The regular app only; the Recruiter Edition has its own small dialog (RecruiterSettings.tsx).
 import { useEffect, useRef, useState } from "react";
 import { keptOnResumeNote, logisticsUpdate, parseNames, readLogistics } from "../shared/profile-fields";
@@ -15,6 +15,9 @@ import { IdentityForm, LogisticsForm, PrivateNamesField, VoiceFileField } from "
 import { useUnsavedEdits } from "./unsaved";
 import { AppPage, Panel, SectionNav, SettingsRow } from "./Templates";
 import { readSaved, writeSaved } from "./ui-state";
+import { identityProblems, letterLengthProblem, type Words } from "./settings-check";
+import { Problem } from "./States";
+import { theirWords } from "../shared/whose";
 
 type Section = "voice" | "truth" | "interview" | "resume" | "identity" | "privacy";
 const SECTIONS: Array<{ id: Section; label: string }> = [
@@ -34,8 +37,8 @@ const draftOf = (profile: CandidateProfile | null) => ({
   includeSummary: profile?.preferences.resume.includeSummary ?? false,
   letterStyle: (profile?.preferences.coverLetter?.focus ?? "career-story") as LetterStyle,
   styleSetups: (profile?.preferences.coverLetter?.styleSetups ?? {}) as LetterStyleSetups,
-  letterMin: profile?.preferences.coverLetter?.length?.min ?? 200,
-  letterMax: profile?.preferences.coverLetter?.length?.max ?? 280,
+  letterMin: (profile?.preferences.coverLetter?.length?.min ?? 200) as Words,
+  letterMax: (profile?.preferences.coverLetter?.length?.max ?? 280) as Words,
   /** A file in cover-letters/, "none", or "" for a file named like a base letter (#383). */
   baseLetter: profile?.preferences.coverLetter?.baseLetter ?? "",
   privateNames: (profile?.truth?.confidentialNames ?? []).join(", "),
@@ -118,8 +121,20 @@ export function SettingsView({ archiveDays, onArchiveDays, profile, settings, on
     if (result.path) { setLetterFiles((files) => [...new Set([...files, result.path!])].sort()); set({ baseLetter: result.path }); }
   }
 
+  // Said once the person tries to save, not while they are still typing.
+  const [refused, setRefused] = useState(false);
+  const lengthProblem = letterLengthProblem(draft);
+  const detailProblems = identityProblems(draft.identity, saved.identity);
   async function save() {
     if (!profile) return;
+    setRefused(true);
+    // The page with the field opens, so the reason is in sight.
+    const wrong = lengthProblem ? "voice" : Object.keys(detailProblems).length ? "identity" : null;
+    if (wrong) {
+      if (wrong !== section) openSection(wrong);
+      requestAnimationFrame(() => document.querySelector(".settings-page .field-problem")?.scrollIntoView({ block: "center" }));
+      return;
+    }
     setSaving(true); setProblem(null);
     try {
       const updated = await window.sensei.profile.updatePreferences({
@@ -129,7 +144,7 @@ export function SettingsView({ archiveDays, onArchiveDays, profile, settings, on
           ...profile.preferences.coverLetter,
           focus: draft.letterStyle,
           styleSetups: savedStyleSetups(draft.styleSetups),
-          length: { min: Math.min(draft.letterMin, draft.letterMax - 20), max: Math.max(draft.letterMax, draft.letterMin + 20) },
+          length: { min: Number(draft.letterMin), max: Number(draft.letterMax) },
           baseLetter: draft.baseLetter || null,
         },
       });
@@ -141,6 +156,7 @@ export function SettingsView({ archiveDays, onArchiveDays, profile, settings, on
         identity: draft.identity,
         interviewLogistics: logisticsUpdate(draft.logistics),
       });
+      setRefused(false);
       savedNow.current = draft;
       setSaved(draft);
       onProfileUpdated(withDetails ?? updated);
@@ -162,16 +178,16 @@ export function SettingsView({ archiveDays, onArchiveDays, profile, settings, on
       <SectionNav label="Settings sections" items={SECTIONS} value={section} onChange={openSection} />
       <div className="section-page-main">
         <h2>{SECTIONS.find((item) => item.id === section)!.label}</h2>
-        {problem && <p className="inline-error" role="alert">{problem}</p>}
+        {problem && <Problem>{problem}</Problem>}
 
         {section === "voice" && <Panel>
           {draft.voice !== null && <SettingsRow wide title="Your writing voice" control={<VoiceFileField path={voicePath} value={draft.voice} onChange={(voice) => set({ voice })} />} />}
           <SettingsRow title="Letter style" note="What carries your letters" tip="With a base letter, each letter keeps its format and voice and is tailored to the job."
             control={<div className="segmented" role="group" aria-label="Letter style">{LETTER_STYLES.map((style) => <button key={style} type="button" aria-pressed={draft.letterStyle === style} onClick={() => set({ letterStyle: style })}>{LETTER_STYLE_LABELS[style]}</button>)}</div>} />
           <SettingsRow wide title="Rules for this style" note="Agy writes by these; change any of them" control={<LetterStyleRules style={draft.letterStyle} setups={draft.styleSetups} onChange={(styleSetups) => set({ styleSetups })} />} />
-          <SettingsRow title="Letter length" note="In words" tip="The longest letter allowed is your maximum plus 50 words."
-            control={<><label>Shortest <input type="number" min={80} max={800} step={10} value={draft.letterMin} onChange={(event) => set({ letterMin: Number(event.target.value) || 200 })} /></label>
-              <label>Longest <input type="number" min={100} max={900} step={10} value={draft.letterMax} onChange={(event) => set({ letterMax: Number(event.target.value) || 280 })} /></label></>} />
+          <SettingsRow title="Letter length" note={refused && lengthProblem ? <span className="field-problem" role="alert">{lengthProblem}</span> : "In words"} tip="The longest letter allowed is your maximum plus 50 words."
+            control={<><label>Shortest <input type="number" min={80} max={800} step={10} value={draft.letterMin} onChange={(event) => set({ letterMin: event.target.value === "" ? "" : Number(event.target.value) })} /></label>
+              <label>Longest <input type="number" min={100} max={900} step={10} value={draft.letterMax} onChange={(event) => set({ letterMax: event.target.value === "" ? "" : Number(event.target.value) })} /></label></>} />
           <SettingsRow title="Base cover letter" htmlFor="settings-base-letter" note={baseLetterError ? <span className="inline-error">{baseLetterError}</span> : null}
             control={<>
               {draft.baseLetter !== "none" && (baseLetterFile
@@ -204,13 +220,13 @@ export function SettingsView({ archiveDays, onArchiveDays, profile, settings, on
 
         {section === "resume" && <>
           <Panel><SettingsRow title="Tailor the professional summary" htmlFor="settings-summary"
-            note={preview?.baseResumeHasSummary === false ? "Your base resume has no summary, so this has no effect" : "Off keeps your base resume's summary exactly as written"}
+            note={theirWords(preview?.baseResumeHasSummary === false ? "Your base resume has no summary, so this has no effect" : "Off keeps your base resume's summary exactly as written")}
             control={<input id="settings-summary" type="checkbox" checked={draft.includeSummary} onChange={(event) => set({ includeSummary: event.target.checked })} />} /></Panel>
-          <p className="muted">Length and bullets follow your base resume: each job keeps its number of bullets, and the resume keeps its number of pages.</p>
+          <p className="muted">{theirWords("Length and bullets follow your base resume: each job keeps its number of bullets, and the resume keeps its number of pages.")}</p>
         </>}
 
         {section === "identity" && <Panel>
-          <SettingsRow wide title="Your details" note="A phone, email or location you change here goes on every new resume and letter" control={<IdentityForm values={draft.identity} kept={kept} onChange={(identity) => { setKept((kinds) => kinds.filter((kind) => identity[kind] === draft.identity[kind])); set({ identity }); }} />} />
+          <SettingsRow wide title="Your details" note="A phone, email or location you change here goes on every new resume and letter" control={<IdentityForm problems={refused ? detailProblems : {}} values={draft.identity} kept={kept} onChange={(identity) => { setKept((kinds) => kinds.filter((kind) => identity[kind] === draft.identity[kind])); set({ identity }); }} />} />
           <SettingsRow title="Base resume" note={settings.baseResumePath ?? "None selected"} control={<button type="button" className="btn-quiet" onClick={() => choose("base")}>{settings.baseResumePath ? "Change" : "Choose"}</button>} />
           <SettingsRow title="Other resumes" note="More evidence for Agy to draw on" control={<button type="button" className="btn-quiet" onClick={() => choose("secondary")}>Add</button>} />
         </Panel>}

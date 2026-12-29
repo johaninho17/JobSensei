@@ -23,7 +23,7 @@ import { DropArea } from "./DropArea";
 export const INTERVIEWS_VIEW_KEY = "interviews:view";
 type InterviewsView = "active" | "past" | "better" | "learned";
 
-export function InterviewsHome({ allJobs, onSendPrompt, onOpen, onOpenFile, onOpenMock }: { allJobs: JobFolderSummary[]; onSendPrompt: (action: Pick<JobAction, "prompt" | "label">) => void; onOpen: (jobId: string, roundId?: string) => void; onOpenFile: (path: string) => void; /** Mock Interview, where mock findings are approved. */ onOpenMock?: () => void }) {
+export function InterviewsHome({ onSignIn, allJobs, onSendPrompt, onOpen, onOpenFile, onOpenMock }: { /** Get Agy, or sign in to it. */ onSignIn: () => void; allJobs: JobFolderSummary[]; onSendPrompt: (action: Pick<JobAction, "prompt" | "label">) => void; onOpen: (jobId: string, roundId?: string) => void; onOpenFile: (path: string) => void; /** Mock Interview, where mock findings are approved. */ onOpenMock?: () => void }) {
   // Current processes, past ones, Get better (U204), and recordings (#270). Kept for the session (#452); another page opens a
   // subtab by writing this key before it shows the page (the Agy page and the content notice open "learned").
   const [view, setView] = useUiState<InterviewsView>(INTERVIEWS_VIEW_KEY, "active");
@@ -95,7 +95,7 @@ export function InterviewsHome({ allJobs, onSendPrompt, onOpen, onOpenFile, onOp
     views={<ViewSwitch<InterviewsView> label="Interviews" value={view} onChange={setView}
       views={[{ id: "active", label: "Current", count: current }, { id: "past", label: "Past", count: rows.length - current }, { id: "better", label: "Get better" }, { id: "learned", label: "Recordings" }]} />}>
     {/* Get better asks about the findings itself, so the line would say them twice (U208). */}
-    {view !== "better" && <ContentNotice onOpenFindings={onOpenMock} />}
+    {view !== "better" && <ContentNotice onOpenFindings={onOpenMock} onSignIn={onSignIn} />}
     <div className="interviews-body">
       {view === "active" && renderRows(rows.filter((row) => isCurrent(row.job)))}
       {view === "past" && renderRows(rows.filter((row) => !isCurrent(row.job)))}

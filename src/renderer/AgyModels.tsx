@@ -46,7 +46,7 @@ export function AgyModels({ saved, onSave }: { saved: AgyBehavior; onSave: (next
         return <li key={task}>
           <div>
             <strong>{info.label}</strong>
-            <p className="muted" title={info.why}>{info.what}</p>
+            <p className="muted" title={info.why}>{task === "application" ? FEATURES.coverLetters ? "Queued drafts: evaluation, resume, cover letter" : "Queued drafts: evaluation, resume" : info.what}</p>
             {pick?.note && <p className="behavior-error" role="status">{pick.note}</p>}
           </div>
           <label className="behavior-field"><span className="sr-only">{info.label} model</span>

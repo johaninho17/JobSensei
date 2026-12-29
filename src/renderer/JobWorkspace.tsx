@@ -5,7 +5,7 @@ import { formatElapsed } from "../shared/duration";
 import { leaveEdits, useUnsavedEdits, whenSaved } from "./unsaved";
 import { CompanyMark, DetailColumns, Panel, PropertyList } from "./Templates";
 import { jobSettingsScore, settingsScoreLabel } from "../shared/agy-behavior";
-import { DEFAULT_PDF_TEXT_SIZE, INTERVIEW_ROUNDS, OUTCOME_RESULTS, TRACKER_STATUSES, type InterviewEvent, type InterviewRoundKind, type JobOutcome, type JobTrackerUpdate, type TrackerStatus, type ApplicationStatus, type ApplicationValidationReport, type FilePreview, type FileTreeNode, type InterviewOverview, type JobFolderSummary, type PdfTextSize, type QuestionsState, type FramingLine, type ApplicationQuestion, type QuestionAnswer } from "../shared/schemas";
+import { DEFAULT_PDF_TEXT_SIZE, INTERVIEW_ROUNDS, OUTCOME_RESULTS, TRACKER_STATUSES, type InterviewEvent, type InterviewRoundKind, type JobOutcome, type JobTrackerUpdate, type TrackerStatus, type ApplicationStatus, type ApplicationValidationReport, type FilePreview, type FileTreeNode, type InterviewOverview, type JobFolderSummary, type PdfTextSize, type QuestionsState, type ApplicationQuestion, type QuestionAnswer } from "../shared/schemas";
 import { factExample, factLabel, isBlankFact } from "../shared/profile-answers";
 import { EditableLine, useFieldEdits } from "./EditableLine";
 import { overrideLabel } from "../shared/job-overrides";
@@ -28,9 +28,13 @@ import { ReviewPanel } from "./Review";
 import type { BulletChange, ResumeChanges } from "../shared/resume-changes";
 import { TagEditor } from "./JobOrganize";
 import { type JobWorkspaceTab, FitBadge, checkCountLabel, TrackerPill, displayJobName, jobCompany, fileNodes, findNode, formatJobDate, formatRelativeDate, messageOf, plural, toast } from "./app-shared";
-import { DocumentView, PdfTextSizeSelect, documentsChanged, pdfsCreated, usePdfFreshness, type DocumentNotes } from "./Documents";
+import { askAbout, lineShown, useAgyLine, useDocumentOnScreen, useJobLines } from "./agy-line";
+import type { LineChoice } from "./line-card";
+import { ASK_AGY, notesOf, openFindings } from "./line-marks";
+import { documentText, linesOf } from "../shared/job-lines";
+import { DocumentView, FinishedPage, PdfTextSizeSelect, documentsChanged, pdfsCreated, usePdfFreshness, type DocumentNotes } from "./Documents";
 import { jobSteps, mainAction, type JobStep, type PdfState } from "./job-main-action";
-import { documentNotes, findingDocument, openFindings, type NoteDocument } from "../shared/line-notes";
+import { documentNotes, findingDocument, type NoteDocument } from "../shared/line-notes";
 import { askConfirm } from "./confirm";
 import { mayMakePdfs } from "./pdf-question";
 import { CATEGORY_LABELS, CLASSIFICATION_LABELS, type EvaluationView } from "../shared/evaluation";
@@ -59,7 +63,7 @@ function TrackerPanel({ job, onUpdate }: { job: JobFolderSummary; onUpdate: (upd
   </section>;
 }
 
-export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, status, applicationLoading, overview: loadedOverview, interviewLoading: overviewLoading, jobTree, jobActions, queuePlace = null, onStatus, onSelect, activeTab, activeRoundId, onNavigate, onInsertPrompt, onUpdateTracker, onJobChanged, onJobRenamed }: { evaluationRequest?: { jobId: string; at: number } | null; onOpenJobs?: () => void; job: JobFolderSummary; status: ApplicationStatus | null; applicationLoading: boolean; overview: InterviewOverview | null; interviewLoading: boolean; jobTree: FileTreeNode[]; jobActions: JobAction[]; /** Where the job is in Agy's line, if it is in it (#595). */ queuePlace?: QueuePlace | null; onStatus: (status: ApplicationStatus) => void; onSelect: (path: string, anchor?: string) => void; activeTab: JobWorkspaceTab; activeRoundId?: string; onNavigate: (jobId: string, tab: JobWorkspaceTab, roundId?: string) => void; onInsertPrompt: (action: Pick<JobAction, "prompt" | "label">) => void; onUpdateTracker: (update: JobTrackerUpdate) => Promise<void>; onJobChanged: (job: JobFolderSummary) => void; onJobRenamed?: (oldId: string, job: JobFolderSummary) => void }) {
+export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, onAskAgy, job, status, applicationLoading, overview: loadedOverview, interviewLoading: overviewLoading, jobTree, jobActions, queuePlace = null, onStatus, onSelect, activeTab, activeRoundId, onNavigate, onInsertPrompt, onUpdateTracker, onJobChanged, onJobRenamed }: { evaluationRequest?: { jobId: string; at: number } | null; onOpenJobs?: () => void; /** Opens the Agy panel on the line it was asked about. */ onAskAgy?: () => void; job: JobFolderSummary; status: ApplicationStatus | null; applicationLoading: boolean; overview: InterviewOverview | null; interviewLoading: boolean; jobTree: FileTreeNode[]; jobActions: JobAction[]; /** Where the job is in Agy's line, if it is in it (#595). */ queuePlace?: QueuePlace | null; onStatus: (status: ApplicationStatus) => void; onSelect: (path: string, anchor?: string) => void; activeTab: JobWorkspaceTab; activeRoundId?: string; onNavigate: (jobId: string, tab: JobWorkspaceTab, roundId?: string) => void; onInsertPrompt: (action: Pick<JobAction, "prompt" | "label">) => void; onUpdateTracker: (update: JobTrackerUpdate) => Promise<void>; onJobChanged: (job: JobFolderSummary) => void; onJobRenamed?: (oldId: string, job: JobFolderSummary) => void }) {
   const pageRef = useRef<HTMLElement>(null);
   const narrowPage = useNarrowPage(pageRef);
   const [editingDetails, setEditingDetails] = useState(false);
@@ -96,32 +100,39 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
   // A job with no drafts has nothing to check, and a rejected, withdrawn or archived one is over: neither shows check
   // counts (U207). The checks page still lists the findings of a closed job that has drafts.
   const allIssues = job.hasApplicationMaterials && !isArchived(job) ? status?.validation?.issues ?? [] : [];
-  // The lines past the framing setting, read again after Keep or a base line put back (U74): their findings go with them.
-  const [framing, setFraming] = useState<{ jobId: string; lines: FramingLine[] } | null>(null);
-  const hasFramingIssues = allIssues.some((issue) => /PAST_FRAMING|BEYOND_EVIDENCE/.test(issue.code));
-  useEffect(() => {
-    if (!hasFramingIssues) return;
-    let cancelled = false;
-    void window.sensei.jobs.framingLines(job.id).then((lines) => { if (!cancelled) setFraming({ jobId: job.id, lines }); }).catch(() => undefined);
-    return () => { cancelled = true; };
-  }, [job.id, hasFramingIssues, status]);
-  const framingLines = framing?.jobId === job.id && hasFramingIssues ? framing.lines : null;
-  const issues = useMemo(() => openFindings(allIssues, framingLines), [status, job, framingLines]);
+  // The resume and letter line by line: what each line still needs, and what can be done about it (T12).
+  const { lines, put: putLines } = useJobLines(job.hasApplicationMaterials ? job.id : null, status);
+  const issues = useMemo(() => openFindings(allIssues, lines), [status, job, lines]);
   const errorCount = issues.filter((issue) => issue.severity === "error").length;
   // Counts say what is left before sending, so they go once the application is sent (U208).
   const ready = readyToSend(job);
   const issuesOf = (document: NoteDocument | null) => issues.filter((issue) => findingDocument(issue) === document);
   const showNotes = job.hasApplicationMaterials && (ready || trackerStatus === "applied");
-  const notesFor = (document: "resume" | "letter") => !showNotes ? [] : documentNotes(issues, framingLines ?? [], document).map((note) => ready ? note : { ...note, mustFix: false, sent: true });
-  const resumeNotes = useMemo(() => notesFor("resume"), [issues, framingLines, showNotes, ready]);
-  const letterNotes = useMemo(() => notesFor("letter"), [issues, framingLines, showNotes, ready]);
-  async function chooseFraming(text: string, choice: "keep" | "revert") {
-    // Reverting reads the document again from disk.
-    if (choice === "revert" && !(await leaveEdits())) return;
+  const resumeNotes = useMemo(() => showNotes ? notesOf(issues, "resume", lines?.resume ?? null, !ready) : [], [issues, lines, showNotes, ready]);
+  const letterNotes = useMemo(() => showNotes ? notesOf(issues, "letter", lines?.letter ?? null, !ready) : [], [issues, lines, showNotes, ready]);
+  /** A button under a line of the resume or letter. Each change to the words has its Undo. */
+  async function lineAction(document: NoteDocument, value: string) {
+    const [action, ...rest] = value.split(" ");
+    const target = rest.join(" ");
+    const line = linesOf(lines?.[document] ?? null).find((candidate) => candidate.id === target);
+    if (action === ASK_AGY) { if (line) { askAbout({ jobId: job.id, document, line: line.text }); onAskAgy?.(); } return; }
+    const choice = action as LineChoice;
+    // The document is read again from disk after the change.
+    if (action !== "keep" && action !== "part" && !(await leaveEdits())) return;
+    const reread = () => { setDocVersion((version) => version + 1); documentsChanged(); void window.sensei.jobs.getApplicationStatus(job.id).then(onStatus).catch(() => undefined); };
     try {
-      const lines = await window.sensei.jobs.framingChoice(job.id, text, choice);
-      setFraming({ jobId: job.id, lines });
-      if (choice === "revert") { setDocVersion((value) => value + 1); documentsChanged(); }
+      if (action === "part") { putLines(await window.sensei.jobs.keepPart(job.id, document, target)); reread(); return; }
+      if (!line) return;
+      const next = await window.sensei.jobs.lineChoice(job.id, { document, id: line.id, line: line.text, choice });
+      putLines(next);
+      reread();
+      if (choice === "keep") return;
+      const now = linesOf(next[document]).find((candidate) => candidate.id === line.id)?.text ?? null;
+      const undo = (undone: "putIn" | "oldWords", shownAs: string) => () => void window.sensei.jobs.lineChoice(job.id, { document, id: null, line: shownAs, choice: undone })
+        .then((back) => { putLines(back); reread(); }, (caught: unknown) => toast(messageOf(caught, "The line could not be put back.")));
+      if (choice === "takeOut") toast("Line taken out.", undo("putIn", line.text));
+      else if (choice === "useAgy") toast("Agy's line is back.");
+      else if (now && now !== line.text) toast("The earlier line is back.", undo("oldWords", now));
     } catch (caught) { toast(messageOf(caught, "That didn't work.")); }
   }
   const questionsWaiting = useQuestionsWaiting(FEATURES.applicationQuestions && ready ? job.id : null);
@@ -136,9 +147,9 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     if (!resumeMarkdown || makingPdfs) return;
     setMakingPdfs(true);
     try {
-      if (!await mayMakePdfs([resumeMarkdown, ...(coverLetterMarkdown ? [coverLetterMarkdown] : [])].map((file) => file.relativePath), openAppView)) return;
-      await window.sensei.files.exportMarkdownPdf(resumeMarkdown.relativePath, textSize);
-      if (coverLetterMarkdown) await window.sensei.files.exportMarkdownPdf(coverLetterMarkdown.relativePath, textSize);
+      const sources = [resumeMarkdown, ...(coverLetterMarkdown ? [coverLetterMarkdown] : [])].map((file) => file.relativePath);
+      if (!await leaveEdits() || !await mayMakePdfs(sources, openAppView)) return;
+      await window.sensei.files.exportJobPdfs(sources, textSize);
       // A drafted job's toast says it was marked applied, with Undo; one toast is enough.
       if (!(FEATURES.pdfsMarkApplied && ready)) toast(coverLetterMarkdown ? "PDFs saved." : "Resume PDF saved.");
       pdfsCreated(resumeMarkdown.relativePath);
@@ -146,6 +157,13 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     } catch (caught) { toast(`PDF creation failed: ${messageOf(caught, "unknown error")}`); }
     finally { setMakingPdfs(false); }
   }
+  /** Lines that still need a look, or that Agy is changing, are named first. */
+  async function markApplied() {
+    const sources = [resumeMarkdown, coverLetterMarkdown].flatMap((file) => file ? [file.relativePath] : []);
+    if (ready && sources.length && !await mayMakePdfs(sources, openAppView, "applied")) return;
+    await onUpdateTracker({ status: "applied", appliedAt: localDay() });
+  }
+  const setStatus = (status: TrackerStatus) => void (status === "applied" && ready ? markApplied() : onUpdateTracker({ status }));
   const nowStep = steps.find((step) => step.state === "now");
   const main = mainAction({ next, closed: isArchived(job) || trackerStatus === "rejected" || trackerStatus === "withdrawn", ready, errors: errorCount, pdf: resumeMarkdown ? pdfState : null, letter: Boolean(coverLetterMarkdown), marksApplied: FEATURES.pdfsMarkApplied, round: nowStep ? roundAction(nowStep, FEATURES.mockInterview) : undefined });
   const [showFix, setShowFix] = useState(false);
@@ -153,7 +171,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     if (main?.kind === "agy" && next) onInsertPrompt(next);
     else if (main?.kind === "round" && nowStep) { openRoundView(job.id, main.tab ?? "questions"); navigateRound(nowStep.id); }
     else if (main?.kind === "pdfs") void makePdfs();
-    else if (main?.kind === "applied") void onUpdateTracker({ status: "applied", appliedAt: localDay() });
+    else if (main?.kind === "applied") void markApplied();
     else if (main?.kind === "review") {
       const first = findingDocument(issues.find((issue) => issue.severity === "error")!);
       setShowFix(first !== null);
@@ -192,6 +210,16 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
   // The view changes before the page does, so the question comes first (#450).
   function openAppView(view: ApplicationView) { whenSaved(() => { setAppView(view); onNavigate(job.id, "application"); }); }
   // Compare with base (#550, U198): the resume or letter against the base it started from, in place of the document.
+  const { show } = useAgyLine();
+  useEffect(() => {
+    if (show?.jobId !== job.id) return;
+    lineShown();
+    setComparing(false); setFinished(false);
+    openAppView(show.document);
+  }, [show, job.id]);
+  useDocumentOnScreen(job.id, activeTab === "application" && (appView === "resume" || appView === "letter") ? appView : null);
+  // The document as its PDF will look (#799); looking at it saves nothing. It stays on from the resume to the letter.
+  const [finished, setFinished] = useUiState<boolean>(`job:${job.id}:finished`, false);
   const [comparing, setComparing] = useUiState<boolean>(`job:${job.id}:compare`, false);
   const [letterChanges, setLetterChanges] = useState<ResumeChanges | null>(null);
   useEffect(() => {
@@ -201,6 +229,8 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     return () => { cancelled = true; };
   }, [job.id, coverLetterMarkdown?.relativePath, comparing]);
   const view: ApplicationView = appView === "changes" ? "resume" : appView === "evaluation" ? "checks" : appView;
+  /** The words of a document, so its finished page is drawn again when they change. */
+  const pageText = (document: NoteDocument) => { const read = lines?.[document]; return `${docVersion}${read ? documentText(read) : ""}`; };
   const compareChanges = view === "resume" ? resumeChanges : view === "letter" ? letterChanges : null;
   const showCompare = activeTab === "application" && compareChanges !== null && (view === "resume" || view === "letter");
   // The fit ring opens Checks and fit at the fit (#550).
@@ -210,8 +240,8 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
   // A badge says "+2" for what still needs you there; its title says what, and red means it must be fixed (U208).
   type TabBadge = { count: number; title: string; fix?: boolean };
   const badgeOf = (document: NoteDocument): TabBadge | undefined => {
-    const found = ready ? issuesOf(document) : [];
-    const errors = found.filter((issue) => issue.severity === "error").length;
+    const found = ready ? document === "resume" ? resumeNotes : letterNotes : [];
+    const errors = found.filter((note) => note.mustFix).length;
     return found.length ? { count: found.length, title: checkCountLabel(errors, found.length - errors), fix: errors > 0 } : undefined;
   };
   type JobTabItem = { id: string; label: string; badge?: TabBadge; count?: number | null; tab: JobWorkspaceTab; view?: ApplicationView; more?: string };
@@ -266,7 +296,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
             </div>
         </div>
         <div className="job-head-meta">
-          <label className={`tracker-select is-${trackerStatus}`}><span className="sr-only">Application status</span><select value={trackerStatus} onChange={(event) => void onUpdateTracker({ status: event.target.value as TrackerStatus })}>{TRACKER_STATUSES.map((value) => <option key={value} value={value}>{value === "saved" && job.hasApplicationMaterials ? draftedLabel() : TRACKER_LABELS[value]}</option>)}</select></label>
+          <label className={`tracker-select is-${trackerStatus}`}><span className="sr-only">Application status</span><select value={trackerStatus} onChange={(event) => setStatus(event.target.value as TrackerStatus)}>{TRACKER_STATUSES.map((value) => <option key={value} value={value}>{value === "saved" && job.hasApplicationMaterials ? draftedLabel() : TRACKER_LABELS[value]}</option>)}</select></label>
           {job.rating !== null && (evaluation
             ? <button className="job-head-fit" aria-label={`Fit ${job.rating.toFixed(1)} of 5, open the evaluation`} onClick={() => openAppView("evaluation")}>Fit <strong>{job.rating.toFixed(1)}</strong></button>
             : <span>Fit <strong>{job.rating.toFixed(1)}</strong></span>)}
@@ -290,7 +320,8 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
           more.length > 0 && <JobMoreMenu key="more" items={more} active={more.find(isActive) ?? null} waiting={ready ? issuesOf(null).length : 0} onPick={go} />,
         ];
       })()}</nav>
-      {showCompare && <button className="btn-quiet btn-small compare-toggle" aria-pressed={comparing} title={`Show what changed from your base ${view === "resume" ? "resume" : "cover letter"}`} onClick={() => whenSaved(() => setComparing(!comparing))}>{comparing ? `Show the ${view === "resume" ? "resume" : "letter"}` : "Compare with base"}{!comparing && compareChanges?.changed ? <span className="count">{plural(compareChanges.changed, "change")}</span> : null}</button>}
+      {activeTab === "application" && (view === "resume" ? resumeMarkdown : view === "letter" ? coverLetterMarkdown : null) && <button className="btn-quiet btn-small compare-toggle" aria-pressed={finished} title="The page as its PDF will look. Looking at it saves nothing." onClick={() => whenSaved(() => { setComparing(false); setFinished(!finished); })}>{finished ? `Show the ${view === "resume" ? "resume" : "letter"}` : "Finished page"}</button>}
+      {showCompare && <button className="btn-quiet btn-small compare-toggle" aria-pressed={comparing} title={`Show what changed from your base ${view === "resume" ? "resume" : "cover letter"}`} onClick={() => whenSaved(() => { setFinished(false); setComparing(!comparing); })}>{comparing ? `Show the ${view === "resume" ? "resume" : "letter"}` : "Compare with base"}{!comparing && compareChanges?.changed ? <span className="count">{plural(compareChanges.changed, "change")}</span> : null}</button>}
     </div>
     {activeTab === "overview" && <div className="job-overview">
       {FEATURES.interviews && (trackerStatus === "rejected" || trackerStatus === "withdrawn" || trackerStatus === "interviewing" || trackerStatus === "offer") && <DebriefPanel job={job} prepared={rounds.filter((round) => round.status !== "planned").length} closed={trackerStatus === "rejected" || trackerStatus === "withdrawn"} onUpdateTracker={onUpdateTracker} onInsertPrompt={onInsertPrompt} />}
@@ -312,8 +343,8 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
     {activeTab === "application" && <>
       <div role="tabpanel" aria-label="Application document" className="app-doc-panel">
         {FEATURES.candidates && view === "review" && <ReviewPanel job={job} onUpdateTracker={onUpdateTracker} resume={resumeMarkdown?.relativePath ?? null} onOpen={openAppView} />}
-        {view === "resume" && (comparing && resumeChanges ? <ChangesView changes={resumeChanges} base="resume" /> : <DocAlone><DocInline key={docVersion} path={resumeMarkdown?.relativePath ?? null} label="resume" lineNotes={{ notes: resumeNotes, onFraming: (text, choice) => void chooseFraming(text, choice), showFix, onShown: () => setShowFix(false) }} /></DocAlone>)}
-        {view === "letter" && (letterSkipped ? <p className="muted doc-skipped">No cover letter: {letterSkipped}</p> : comparing && letterChanges ? <ChangesView changes={letterChanges} base="cover letter" /> : <DocAlone><DocInline key={docVersion} path={coverLetterMarkdown?.relativePath ?? null} label="cover letter" lineNotes={{ notes: letterNotes, onFraming: (text, choice) => void chooseFraming(text, choice), showFix, onShown: () => setShowFix(false) }} /></DocAlone>)}
+        {view === "resume" && (finished && resumeMarkdown ? <FinishedPage path={resumeMarkdown.relativePath} name="resume" text={pageText("resume")} textSize={textSize} /> : comparing && resumeChanges ? <ChangesView changes={resumeChanges} base="resume" /> : <DocAlone><DocInline key={docVersion} path={resumeMarkdown?.relativePath ?? null} label="resume" lineNotes={{ notes: resumeNotes, onAction: (value) => void lineAction("resume", value), showFix, onShown: () => setShowFix(false) }} /></DocAlone>)}
+        {view === "letter" && (letterSkipped ? <p className="muted doc-skipped">No cover letter: {letterSkipped}</p> : finished && coverLetterMarkdown ? <FinishedPage path={coverLetterMarkdown.relativePath} name="letter" text={pageText("letter")} textSize={textSize} /> : comparing && letterChanges ? <ChangesView changes={letterChanges} base="cover letter" /> : <DocAlone><DocInline key={docVersion} path={coverLetterMarkdown?.relativePath ?? null} label="cover letter" lineNotes={{ notes: letterNotes, onAction: (value) => void lineAction("letter", value), showFix, onShown: () => setShowFix(false) }} /></DocAlone>)}
         {FEATURES.applicationQuestions && view === "questions" && <QuestionsPanel jobId={job.id} />}
         {/* The posting with the facts rail beside it (#551, mock C): fit and must-haves while you read. */}
         {view === "posting" && <DetailColumns main={<PostingView path={jobDescription?.relativePath ?? null} />} rail={<>

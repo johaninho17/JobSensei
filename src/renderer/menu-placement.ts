@@ -1,6 +1,6 @@
 /**
  * One rule for every dropdown (U141): a menu opens where there is room. Menus are anchored to one side of their
- * button; when the page is narrow (both side panels open) that side can run under the sidebar or off the page, so
+ * button; when the page is narrow (the Agy panel open beside it) that side can run off the page, so
  * on open the menu is measured against the area it scrolls in and moved inside it.
  */
 export type Box = { left: number; right: number };

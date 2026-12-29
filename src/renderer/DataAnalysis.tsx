@@ -1,5 +1,6 @@
 // Your data, on the Profile page (#200): findings about the career records, each one a choice. The app builds the brief
 // and checks Agy's findings (electron/data-analysis.ts); nothing changes without the user's pick.
+import { readCareerFiles, SignInFirst, type Waits } from "./read-career-files";
 import { useEffect, useState } from "react";
 import { readableQuote, type AnalysisView, type FixRow, type StoredFinding } from "../shared/data-analysis";
 
@@ -25,17 +26,19 @@ export function DataAnalysisLine({ onOpen }: { onOpen: () => void }) {
 }
 
 /** Your data in full, as its own Profile tab (#566). */
-export function DataAnalysis({ onToast }: { onToast: (message: string) => void }) {
+export function DataAnalysis({ onToast, onSignIn }: { onToast: (message: string) => void; onSignIn: () => void }) {
+  const [waits, setWaits] = useState<Waits | null>(null);
   const [view, load] = useAnalysis();
   const [problem, setProblem] = useState("");
   if (!view) return null;
   const open = view.findings.filter((finding) => finding.status === "open");
   async function run() {
     setProblem("");
-    try { await window.sensei.analysis.run(); } catch (reason) { setProblem(errorText(reason)); }
+    try { const read = await readCareerFiles(window.sensei); setWaits(read === "started" ? null : read); } catch (reason) { setProblem(errorText(reason)); }
   }
   // Nothing to show: one line with the check, not a card (#324).
   const checkButton = <button className="btn-quiet btn-small" disabled={view.running} onClick={() => void run()}>{view.running ? "Checking…" : view.ranAt ? "Check again" : "Check my data"}</button>;
+  if (waits) return <SignInFirst state={waits} onSignIn={onSignIn} />;
   if (!open.length && !view.error && !problem) return <p className="empty-line data-analysis-line"><span><strong>Your data</strong> · {view.running ? "Checking your career records…" : view.ranAt ? `Nothing to fix from the last check (${new Date(view.ranAt).toLocaleDateString([], { month: "short", day: "numeric" })}).` : "Not checked yet."}</span>{checkButton}</p>;
   return <section className="panel data-analysis" aria-labelledby="data-analysis-title">
     <div className="da-head">

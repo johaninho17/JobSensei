@@ -2,9 +2,9 @@
 // Styles live in layout.css between "templates start" and "templates end"; values come from tokens.css.
 // The approved mocks are dev-notes/mocks/ui-directions-2026-12-17.html (private): A list, B board, C detail page,
 // E side panel, F–M the other pages on the same pieces.
-import { useRef, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { InfoTip } from "./BentoPrimitives";
-import { useDismiss } from "./menu-dismiss";
+import { MenuButton } from "./Menu";
 
 /** `group` puts related views into one segment with a menu, named after the open one (#239, U113): a row keeps to
  * about four segments. */
@@ -28,14 +28,9 @@ export function ViewSwitch<T extends string>({ label, views, value, onChange }: 
 }
 
 function ViewGroup<T extends string>({ label, items, value, onChange, count }: { label: string; items: ViewOption<T>[]; value: T; onChange: (id: T) => void; count: (view: ViewOption<T>) => ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useDismiss(ref, open, () => setOpen(false));
   const current = items.find((item) => item.id === value);
-  return <div className="view-switch-group" ref={ref}>
-    <button type="button" aria-pressed={Boolean(current)} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>{current ? current.label : label}<span aria-hidden="true" className="view-switch-caret">▾</span></button>
-    {open && <div className="menu view-switch-menu" role="menu" aria-label={label}>{items.map((item) => <button key={item.id} type="button" role="menuitemradio" aria-checked={item.id === value} className="menu-item" onClick={() => { setOpen(false); onChange(item.id); }}>{item.label}{count(item)}</button>)}</div>}
-  </div>;
+  return <MenuButton className="view-switch-group" listClassName="view-switch-menu" label={label} choice buttonProps={{ "aria-pressed": Boolean(current) }}
+    choices={items.map((item) => ({ id: item.id, label: <>{item.label}{count(item)}</>, current: item.id === value, run: () => onChange(item.id) }))}>{current ? current.label : label}<span aria-hidden="true" className="view-switch-caret">▾</span></MenuButton>;
 }
 
 /** The one page frame: a header row (title, views, status, actions), an optional toolbar row (search, filter chips,

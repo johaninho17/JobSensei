@@ -6,6 +6,7 @@ import { toast } from "./app-shared";
 import { useUnsavedEdits } from "./unsaved";
 import { CONNECTED, DEFAULT_AGY_BEHAVIOR, FRAMING_FLOOR, FRAMING_LABELS, FRAMING_STOPS, type FramingStop, agyBehaviorSchema, bandFor, effectiveBehavior, settingScore, type AgyBehavior, type BehaviorSetting } from "../shared/agy-behavior";
 import { FIT_STRICTNESS, FIT_STRICTNESS_LABELS, strictnessCredit, type FitStrictness } from "../shared/fit-credit";
+import { theirWords } from "../shared/whose";
 
 const SETTING_ROWS: Array<{ id: BehaviorSetting; title: string; value: (behavior: AgyBehavior) => string; help: string }> = [
   { id: "framing", title: "How far wording may reach", value: (behavior) => FRAMING_LABELS[behavior.framing], help: `Lines that reach further than this are flagged after each run. No setting ever invents ${FRAMING_FLOOR}; at "beyond", every line past its evidence is listed so you can keep or reword it.` },
@@ -41,7 +42,7 @@ export function AgyBehaviorSettings({ saved, onSave }: { saved: AgyBehavior; onS
     try { await onSave(agyBehaviorSchema.parse(next)); setState("saved"); toast("Saved. Jobs drafted from now on use these settings."); } catch { setState("error"); }
   };
   const editors: Partial<Record<BehaviorSetting, ReactNode>> = {
-    framing: <div className="behavior-fields"><label className="behavior-field"><span>Setting</span><select value={draft.framing} onChange={(event) => { setDraft((current) => ({ ...current, framing: event.target.value as FramingStop })); setState("idle"); }}>{FRAMING_STOPS.map((stop) => <option key={stop} value={stop}>{FRAMING_LABELS[stop]}</option>)}</select></label></div>,
+    framing: <div className="behavior-fields"><label className="behavior-field"><span>Setting</span><select value={draft.framing} onChange={(event) => { setDraft((current) => ({ ...current, framing: event.target.value as FramingStop })); setState("idle"); }}>{FRAMING_STOPS.map((stop) => <option key={stop} value={stop}>{theirWords(FRAMING_LABELS[stop])}</option>)}</select></label></div>,
     "fit-credit": <div className="behavior-fields">
       <label className="behavior-field"><span>Strictness</span><select value={draft.fit.strictness} onChange={(event) => { const strictness = event.target.value as FitStrictness; setDraft((current) => ({ ...current, fit: { ...current.fit, strictness, ...strictnessCredit(strictness, current.fit) } })); setState("idle"); }}>{FIT_STRICTNESS.map((value) => <option key={value} value={value}>{FIT_STRICTNESS_LABELS[value]}</option>)}</select></label>
       <NumberField label="Strong match" value={behavior.fit.strong} min={0} max={1} step={0.05} onChange={(value) => setCredit("strong", value)} />
@@ -54,7 +55,7 @@ export function AgyBehaviorSettings({ saved, onSave }: { saved: AgyBehavior; onS
   return <>
     <p className={`settings-score-big is-${score.band}`}><strong className="tabular">{score.score}</strong> of 100 · {band.label}</p>
     <ul className="agy-actions">{SETTING_ROWS.map((row) => <li key={row.id}>
-      <div><strong>{row.title}</strong><p>{row.value(behavior)}. {row.help}</p>{CONNECTED.has(row.id) && editors[row.id]}</div>
+      <div><strong>{row.title}</strong><p>{theirWords(`${row.value(behavior)}. ${row.help}`)}</p>{CONNECTED.has(row.id) && editors[row.id]}</div>
       <span className="agy-where">{score.parts[row.id]} of 10</span>
       <span className="agy-where">{CONNECTED.has(row.id) ? "Your setting" : "App rule"}</span>
     </li>)}</ul>

@@ -105,7 +105,7 @@ export function buildJobActions(job: JobFolderSummary | null, interview: Intervi
   if (neverDrafted) add(DRAFT_ACTION_ID, "Draft application", `Draft the application for ${named}`, "Application");
   if (stale && !readyToSend(job)) add(DRAFT_ACTION_ID, "Draft again", `Draft the application for ${named} again`, "Application");
   if (application?.publicResumePath) add("review-resume", "Review tailored resume", `${named} resume`, "Application");
-  add("review-cover-letter", "Review cover letter", `${named} cover letter`, "Application");
+  if (FEATURES.coverLetters) add("review-cover-letter", "Review cover letter", `${named} cover letter`, "Application");
   add("evaluate-application", "Evaluate application", `Evaluate ${named} application`, "Application");
   return actions;
 }
