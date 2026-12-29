@@ -122,14 +122,14 @@ describe("One page header (U82, #165)", () => {
 });
 
 describe("Quieter job page (U82, #166)", () => {
-  it("the header keeps status, ring and short location; the settings score is on the Evaluation page; the rest is in its menu (#221)", async () => {
+  it("the header keeps status, ring and short location; the rest is in its menu (#221)", async () => {
     const page = await readFile("src/renderer/JobWorkspace.tsx", "utf8");
     const head = page.slice(page.indexOf('<header className="job-head">'), page.indexOf("</header>", page.indexOf('<header className="job-head">')));
     expect(head).not.toContain("<StatusPill");
     expect(head).toContain("locationLine(job.location, job.role?.workMode ?? null)");
     expect(head).not.toContain("Settings <strong");
-    const fit = page.slice(page.indexOf("function FitPanel"), page.indexOf("type AskedRow"));
-    expect(fit).toContain("Settings {settingsScoreLabel(score)}");
+    // Nothing could be done with a sent draft's settings number, so it is on no page; Overview compares the settings (#827).
+    expect(page).not.toContain("settingsScoreLabel");
     expect(head).toMatch(/<details className="jobs-more job-head-more">[\s\S]*Added \{formatJobDate[\s\S]*Edit details/);
     expect(page.match(/<PdfTextSizeSelect/g)).toHaveLength(1);
   });

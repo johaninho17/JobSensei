@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { formatElapsed } from "../shared/duration";
 import { leaveEdits, useUnsavedEdits, whenSaved } from "./unsaved";
 import { CompanyMark, DetailColumns, Panel, PropertyList } from "./Templates";
-import { jobSettingsScore, settingsScoreLabel } from "../shared/agy-behavior";
+import { jobSettingsScore } from "../shared/agy-behavior";
 import { DEFAULT_PDF_TEXT_SIZE, INTERVIEW_ROUNDS, OUTCOME_RESULTS, TRACKER_STATUSES, type ExportedPdf, type InterviewEvent, type InterviewRoundKind, type JobOutcome, type JobTrackerUpdate, type TrackerStatus, type ApplicationStatus, type ApplicationValidationReport, type FilePreview, type FileTreeNode, type InterviewOverview, type JobFolderSummary, type PdfTextSize, type QuestionsState } from "../shared/schemas";
 import { EditableLine, useFieldEdits } from "./EditableLine";
 import { overrideLabel } from "../shared/job-overrides";
@@ -27,7 +27,7 @@ import { readSession, useTypedDraft, useUiState, writeSession } from "./ui-state
 import { ReviewPanel } from "./Review";
 import type { BulletChange, ResumeChanges } from "../shared/resume-changes";
 import { TagEditor } from "./JobOrganize";
-import { type JobWorkspaceTab, FitBadge, checkCountLabel, displayJobName, jobCompany, fileNodes, findNode, formatJobDate, formatRelativeDate, knownFact, messageOf, openAgyBehavior, plural, toast } from "./app-shared";
+import { type JobWorkspaceTab, FitBadge, checkCountLabel, displayJobName, jobCompany, fileNodes, findNode, formatJobDate, formatRelativeDate, knownFact, messageOf, plural, toast } from "./app-shared";
 import { askAbout, lineShown, useAgyLine, useDocumentOnScreen, useJobLines } from "./agy-line";
 import type { LineChoice } from "./line-card";
 import { ASK_AGY, notesOf, openFindings } from "./line-marks";
@@ -212,7 +212,13 @@ export function JobWorkspaceDashboard({ draftProblem = null, onSignIn, evaluatio
   }, [evaluationRequest?.at, job.id]);
   // The posting and the evaluation open inside the job page (Application tab), keeping the header and tabs (#21).
   // The view changes before the page does, so the question comes first (#450).
-  function openAppView(view: ApplicationView) { whenSaved(() => { setAppView(view); onNavigate(job.id, "application"); }); }
+  /** Another document or page of the job starts at its top, not where the last one was scrolled to (#827). */
+  function fromTop(next: ApplicationView) {
+    if (next === appView) return;
+    writeSession(`scroll:job:${job.id}:application:`, 0);
+    if (activeTab === "application") pageRef.current?.closest(".viewer-panel")?.scrollTo({ top: 0 });
+  }
+  function openAppView(view: ApplicationView) { whenSaved(() => { fromTop(view); setAppView(view); onNavigate(job.id, "application"); }); }
   // Compare with base (#550, U198): the resume or letter against the base it started from, in place of the document.
   const { show } = useAgyLine();
   useEffect(() => {
@@ -317,7 +323,7 @@ export function JobWorkspaceDashboard({ draftProblem = null, onSignIn, evaluatio
       {/* Plain tabs (U195), then one More menu for the pages you look up (#550, U199). */}
       <nav className="workspace-tabs" role="tablist" aria-label="Job sections">{(() => {
         // The tab already open: nothing is left, so nothing is asked.
-        const go = (item: JobTabItem) => isActive(item) ? undefined : whenSaved(() => { if (item.view) setAppView(item.view); onNavigate(job.id, item.tab, item.tab === "interview" ? activeRoundId : undefined); });
+        const go = (item: JobTabItem) => isActive(item) ? undefined : whenSaved(() => { if (item.view) { fromTop(item.view); setAppView(item.view); } onNavigate(job.id, item.tab, item.tab === "interview" ? activeRoundId : undefined); });
         const tabButton = (item: JobTabItem) => { const active = isActive(item) || (!anyActive && item.id === "overview"); return <button key={item.id} role="tab" id={`job-tab-${item.id}`} aria-selected={active} className={active ? "is-active" : ""} onClick={() => go(item)}>{item.label}</button>; };
         const more = tabItems.filter((item) => item.more);
         return [
@@ -370,7 +376,7 @@ export function JobWorkspaceDashboard({ draftProblem = null, onSignIn, evaluatio
           <ApplicationHealth job={job} files={applicationFiles} status={status} loading={applicationLoading} onStatus={onStatus} onDraft={next?.id === DRAFT_ACTION_ID && next.recommended ? () => onInsertPrompt(next) : undefined} onRedraft={status?.state === "stale" && redraft && !redraft.recommended ? () => onInsertPrompt(redraft) : undefined} />
           {(status?.evaluation || evaluation) && <section id="job-fit" className="checks-fit" aria-label="Score">
             <h2>Score</h2>
-            <DraftNumbers job={job} />
+            {job.stretch && <div className="fit-foot"><StretchSummary stretch={job.stretch} /></div>}
             {status?.evaluation ? <EvaluationPanel jobId={job.id} view={status.evaluation} /> : <DocInline path={evaluation?.relativePath ?? null} label="evaluation" />}
           </section>}
         </div>}
@@ -470,12 +476,6 @@ function QuestionsPanel({ jobId, onSignIn }: { jobId: string; /** Given only whi
     void navigator.clipboard.writeText(text).then(() => { setCopied(id); window.setTimeout(() => setCopied((current) => current === id ? null : current), 1500); });
     if (keep) void window.sensei.questions.keep(jobId, id).then((count) => { if (count) setKept(id); }).catch(() => undefined);
   }
-  const elapsed = state?.startedAt ? Math.max(0, Math.round((now - Date.parse(state.startedAt)) / 1000)) : 0;
-  const timer = `${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}`;
-  const pending = state?.questions.filter((question) => !state.answers.some((answer) => answer.id === question.id)).length ?? 0;
-  const status = !state ? null
-    : state.status === "reading" ? <>Reading the application form… <span className="tabular">{timer}</span></>
-    : state.status === "answering" ? <>Answering {pending || state.questions.length} question{(pending || state.questions.length) === 1 ? "" : "s"}… <span className="tabular">{timer}</span></>
   const retry = () => void window.sensei.questions.retry(jobId).then(() => setRunning(true));
   const problemNow = state?.status === "failed" ? agyProblem(state.message, Boolean(onSignIn)) : null;
   // What waited for the sign-in is asked again once it is done, as a waiting draft is.
@@ -484,6 +484,12 @@ function QuestionsPanel({ jobId, onSignIn }: { jobId: string; /** Given only whi
     if (problemNow?.waits === "signIn") waited.current = true;
     else if (waited.current) { waited.current = false; if (problemNow) retry(); }
   }, [problemNow?.waits]);
+  const elapsed = state?.startedAt ? Math.max(0, Math.round((now - Date.parse(state.startedAt)) / 1000)) : 0;
+  const timer = `${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}`;
+  const pending = state?.questions.filter((question) => !state.answers.some((answer) => answer.id === question.id)).length ?? 0;
+  const status = !state ? null
+    : state.status === "reading" ? <>Reading the application form… <span className="tabular">{timer}</span></>
+    : state.status === "answering" ? <>Answering {pending || state.questions.length} question{(pending || state.questions.length) === 1 ? "" : "s"}… <span className="tabular">{timer}</span></>
     : state.status === "done" ? <>{state.message ?? <>Answered in {formatElapsed(state.durationSeconds ?? 0)}{state.source === "posting" && state.sourceUrl ? " from the posting's application form" : ""}.</>}</>
     : problemNow ? problemNow.waits === "signIn" ? <>{problemNow.text} <button className="btn-quiet" onClick={onSignIn}>Sign in</button></> : <>{problemNow.text} <button className="btn-link" onClick={retry}>Try again</button></>
     : <>{state.message}</>;
@@ -766,14 +772,14 @@ function EvaluationPanel({ jobId, view }: { jobId: string; view: EvaluationView 
   return <div className="eval">
     <section className="panel eval-head">
       <p className="eval-score"><strong className="tabular">{view.score.toFixed(1)}</strong><span className="muted"> / 5</span></p>
-      <p className="eval-meta">{view.confidence[0]!.toUpperCase()}{view.confidence.slice(1)} confidence · {gateLine(view.gateStatus)}{view.learnablePenalty > 0 ? ` · −${view.learnablePenalty.toFixed(2)} for things to learn` : ""}</p>
+      <p className="eval-meta"><span title={CONFIDENCE_MEANING[view.confidence]}>{view.confidence[0]!.toUpperCase()}{view.confidence.slice(1)} confidence</span> · {gateLine(view.gateStatus)}{view.learnablePenalty > 0 ? ` · −${view.learnablePenalty.toFixed(2)} for things to learn` : ""}</p>
       <dl className="eval-lines">{lines.map(([label, key, text]) => <div key={key}><dt>{label}</dt><dd><EditableLine label={label} fieldKey={`evaluation.${key}`} agy={text} edits={edits} onSave={save} multiline /></dd></div>)}</dl>
     </section>
     <section className="panel">
       <h2>Requirements</h2>
       <ul className="eval-rows">{view.requirements.map((row, index) => <li key={`${index}-${row.requirement}`}>
         <span className="eval-req">{row.requirement}</span>
-        <span className="eval-area muted">{CATEGORY_LABELS[row.category] ?? row.category} · <span className="tabular">{row.weight}%</span></span>
+        <span className="eval-area muted">{CATEGORY_LABELS[row.category] ?? row.category} · <span className="tabular">{Math.round(row.weight)}%</span></span>
         <span className={`eval-chip is-${MATCH_TONE[row.classification] ?? "gap"}`} title={row.hasEvidence ? "Backed by your records" : "No record cited"}>{CLASSIFICATION_LABELS[row.classification] ?? row.classification}</span>
       </li>)}</ul>
     </section>
@@ -900,16 +906,6 @@ function FitPanel({ job }: { job: JobFolderSummary }) {
   const rows = (items: string[], tone: "blocker" | "learnable" | "met", mark: string, says: string) => items.map((text): AskedRow => ({ id: `${says}:${text}`, text, tone, mark, says }));
   const asked = [...rows(of("blocker"), "blocker", "✕", "Blocker"), ...rows(of("learnable"), "learnable", "○", "To learn"), ...rows(gaps, "learnable", "○", "Gap"), ...rows(met, "met", "✓", "Met")];
   return asked.length ? <Panel title="Requirements" className="fit-panel"><AskedList key={job.id} rows={asked} /></Panel> : null;
-}
-
-/** How sure the score is, Agy's settings, and how far the drafts reach: looked up on the Evaluation page, not on the Overview (#823). */
-function DraftNumbers({ job }: { job: JobFolderSummary }) {
-  const score = jobSettingsScore(job.settingsScore);
-  return <div className="fit-foot">
-    {job.ratingConfidence && <span title={CONFIDENCE_MEANING[job.ratingConfidence]}>{job.ratingConfidence[0]!.toUpperCase()}{job.ratingConfidence.slice(1)} confidence</span>}
-    {job.hasApplicationMaterials && <span title={`Agy's settings when these drafts were made: ${score.score} of 100. Higher means more lenient.`}>Settings {settingsScoreLabel(score)} <button className="btn-link" onClick={openAgyBehavior}>See the settings</button></span>}
-    {job.stretch && <StretchSummary stretch={job.stretch} />}
-  </div>;
 }
 
 type AskedRow = { id: string; text: string; tone: "blocker" | "learnable" | "met" | "open"; mark: string; says: string };
@@ -1098,21 +1094,11 @@ function ApplicationHealth({ job, files, status, loading, onStatus, onDraft, onR
   const hasEvaluation = files.some((file) => file.name.toLowerCase() === "evaluation.md");
   const hasResume = files.some((file) => /resume\.md$/i.test(file.name));
   const hasCoverLetter = files.some((file) => file.name.toLowerCase() === "cover_letter.md");
-  const recommendedAction = !hasEvaluation ? "Review the saved job description" : !hasResume || (FEATURES.coverLetters && !hasCoverLetter) ? "Finish application drafts" : status.state === "validated" ? "Review and export submission PDFs" : "Review the generated application and warnings";
-  const validationLabel = validating
-    ? "Validating…"
-    : lastReport === null
-      ? "Validate application"
-      : lastReport.status !== "passed"
-        ? "Needs review"
-        : lastReport.issues.some((issue) => issue.severity === "warning")
-          ? "Review warnings"
-          : "Validated";
   const stateCopy: Record<ApplicationStatus["state"], string> = {
     not_started: "Not started. Ask Agy to evaluate this job first.",
     snapshot_ready: "Evidence gathered. Drafts are not written yet.",
     matched: "Evaluated. Drafts are not written yet.",
-    drafted: sent ? "Not checked since it was drafted." : "Drafted. Run a check before you send it.",
+    drafted: "Not checked since it was drafted.",
     validated: validatedCopy(issues, sent),
     stale: staleCopy(status.changedSources ?? []),
     invalid: "The last check found problems to fix.",
@@ -1124,7 +1110,8 @@ function ApplicationHealth({ job, files, status, loading, onStatus, onDraft, onR
       <div className="app-check-actions">
         {onDraft && <button className="btn-primary" onClick={onDraft}>{status.state === "stale" ? "Draft again" : "Draft now"}</button>}
         {onRedraft && <button className="btn-quiet" onClick={onRedraft}>Draft again</button>}
-        <button className={onDraft ? "btn-quiet" : "btn-primary"} disabled={validating} onClick={() => void validate()}>{validating ? "Checking…" : validationLabel === "Validate application" ? "Run check" : validationLabel}</button>
+        {/* After an edit it finds lines no record backs; once the job is sent there is nothing to do with it. */}
+        {!sent && <button className="btn-quiet" disabled={validating} onClick={() => void validate()}>{validating ? "Checking…" : "Run check"}</button>}
       </div>
     </header>
     {message && <p className="app-check-message" role="status" aria-live="polite">{message}</p>}
@@ -1133,8 +1120,6 @@ function ApplicationHealth({ job, files, status, loading, onStatus, onDraft, onR
       <li className={hasResume ? "is-ready" : ""}><span aria-hidden="true">{hasResume ? "✓" : "○"}</span>Resume</li>
       {FEATURES.coverLetters && <li className={hasCoverLetter ? "is-ready" : ""}><span aria-hidden="true">{hasCoverLetter ? "✓" : "○"}</span>Cover letter</li>}
     </ul>
-    {/* When Draft is the primary button it is the next step, so no second "Next" line (U207). */}
-    {!onDraft && !sent && <p className="app-check-next"><strong>Next:</strong> {recommendedAction}.</p>}
     {issues.length > 0 && job.hasApplicationMaterials && <CheckIssues issues={issues} sent={sent} />}
     {job.hasApplicationMaterials && <KeywordNotes notes={(lastReport ?? status.validation)?.keywordNotes ?? []} />}
     {(lastReport?.ats?.missingFields.length ?? 0) > 0 && <p className="app-check-message">ATS fields to review: {lastReport?.ats?.missingFields.join(", ")}</p>}

@@ -185,6 +185,3 @@ export function jobSettingsScore(stamped: unknown): SettingsScore {
   return parsed.success ? parsed.data : settingScore(DEFAULT_AGY_BEHAVIOR);
 }
 
-export function settingsScoreLabel(score: SettingsScore): string {
-  return `${score.score} ${bandFor(score.score).label}`;
-}

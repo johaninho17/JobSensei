@@ -41,14 +41,14 @@ describe("check findings on the job page", () => {
     expect(view).toContain("{issues.length > 0 && job.hasApplicationMaterials && <CheckIssues issues={issues} sent={sent} />}");
     expect(view).toContain('<h3 className="check-band">{checkCountLabel(errors.length, 0)}</h3>');
     expect(view).toContain('{status.state === "stale" ? "Draft again" : "Draft now"}');
-    expect(view).toContain('className={onDraft ? "btn-quiet" : "btn-primary"}');
+    expect(view).toContain('{!sent && <button className="btn-quiet" disabled={validating}');
   });
 });
 
 describe("one next step and an honest drafted count (U207)", () => {
-  it("hides the Next line when Draft is the primary button, and the Overview says drafted, not sent", () => {
+  it("has no written Next line on the Evaluation page (#827), and the Overview says drafted, not sent", () => {
     const workspace = readFileSync("src/renderer/JobWorkspace.tsx", "utf8");
-    expect(workspace).toContain('{!onDraft && !sent && <p className="app-check-next">');
+    expect(workspace).not.toMatch(/app-check-next|Review and export submission PDFs/);
     expect(readFileSync("src/renderer/OverviewView.tsx", "utf8")).toContain('"drafted, not sent"');
   });
 });

@@ -145,3 +145,17 @@ describe("nothing is upcoming for a finished job (#563)", () => {
     }
   });
 });
+
+describe("prep made ahead is not an invitation (#827)", () => {
+  const job = (status: string, extra: object = {}) => ({ id: "northstar-se", company: "Northstar Labs", title: "Solutions Engineer", name: "northstar-se", hasApplicationMaterials: true, tracker: { status, interviews: [] }, ...extra }) as never;
+  const rounds = (scheduledDate: string | null) => ({ currentRoundId: "01", knownProcess: [], rounds: [{ id: "01", sequence: 1, stage: "recruiter_screen", status: "prep_ready", scheduledDate, artifactPaths: {}, debriefSourcePaths: [] }] }) as never;
+  const next = (...input: Parameters<typeof buildJobActions>) => buildJobActions(...input).find((action) => action.recommended)?.id;
+  it("an applied job has no next step until a round is dated or it is Interviewing; the mock stays in the menu", () => {
+    expect(next(job("applied"), rounds(null), null)).toBeUndefined();
+    expect(buildJobActions(job("applied"), rounds(null), null).some((action) => action.id === "mock-interview")).toBe(true);
+    expect(next(job("applied"), rounds("2027-01-08"), null)).toBe("start-current-mock");
+    expect(next(job("interviewing"), rounds(null), null)).toBe("start-current-mock");
+    // A saved job with prep but no drafts is still drafted first.
+    expect(next(job("saved", { hasApplicationMaterials: false }), rounds(null), null)).toBe(DRAFT_ACTION_ID);
+  });
+});
