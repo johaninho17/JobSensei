@@ -2,6 +2,7 @@
 // before it's asked for.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { RUN_STOPPED } from "../src/shared/job-queue";
 import { runFailed } from "../src/renderer/TerminalPanel";
 import { describe, expect, it } from "vitest";
 
@@ -64,7 +65,8 @@ describe("the Agy run card has no count of its own (U207)", () => {
     expect(panel).not.toContain("checkCountLabel");
     // A finished draft reads as done whatever its check found (#823); only an unread posting is a failure.
     expect(panel).not.toMatch(/Needs fixes|Passed with warnings|run\.fitScore|run\.gate/);
-    expect(runFailed({ kind: "application", state: "failed" } as never)).toBe(false);
+    expect(runFailed({ kind: "application", state: "failed", issues: [{ code: "COVER_LENGTH" }] } as never)).toBe(false);
+    expect(runFailed({ kind: "application", state: "failed", issues: [{ code: RUN_STOPPED }] } as never)).toBe(true);
     expect(runFailed({ kind: "fetch", state: "failed" } as never)).toBe(true);
   });
 });

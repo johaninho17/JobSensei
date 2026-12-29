@@ -46,7 +46,7 @@ describe("nothing is cut off beside the Agy panel or at 1024 (#797)", () => {
   it("a company's name keeps room in the jobs table, and the whole of it on hover", () => {
     const jobs = readFileSync("src/renderer/JobsHome.tsx", "utf8");
     expect(jobs).toContain('company: "minmax(148px, 1.3fr)"');
-    expect(readFileSync("src/renderer/layout.css", "utf8")).toMatch(/max-width: 680px\) \{\s*\.jobs-table-list \.job-list-head, \.jobs-table-list \.job-row \{ grid-template-columns: var\(--job-grid-stacked\)/);
-    expect(jobs).toContain("<span title={name(job)}>{name(job)}</span>");
+    expect(readFileSync("src/renderer/layout.css", "utf8")).toMatch(/max-width: 820px\) \{[^@]*?\.jobs-table-list \.job-list-head, \.jobs-table-list \.job-row \{ grid-template-columns: var\(--job-grid-stacked\)/);
+    expect(jobs).toContain("<span className="job-row-name" title={name(job)}>{name(job)}</span>");
   });
 });

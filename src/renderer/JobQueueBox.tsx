@@ -1,7 +1,7 @@
 // The jobs waiting for Agy, above the list: what is written now, what stopped and why, and the one pause switch (U207).
 // In the Recruiter Edition the bar's "Add a job" opens its form for links and pasted postings here.
 import { useRef, useState } from "react";
-import { quotaWaitText, setQueuePaused, tryQuotaNow } from "../shared/job-queue";
+import { canGoFirst, moveToFront, quotaWaitText, setQueuePaused, tryQuotaNow } from "../shared/job-queue";
 import { looksLikePastedPosting } from "../shared/paste-limits";
 import type { JobFolderSummary, JobQueue } from "../shared/schemas";
 import { jobCompany, messageOf, type QueueJob } from "./app-shared";
@@ -66,6 +66,7 @@ export function JobQueueBox({ open, focus, onClose, queue, jobs, agyReady, onOpe
         <span className="queue-actions">
           {job && <button className="btn-link" onClick={() => onOpenJob(job.id)}>Open job</button>}
           {item.status === "needs_attention" && <button className="btn-link" onClick={() => update(item.id, { status: "queued", sentAt: null, finishedAt: null, reason: null, quotaRetried: false })}>Try again</button>}
+          {item.status === "queued" && canGoFirst(queue, item.jobId) && <button className="btn-link" aria-label={`Draft ${nameOf(item)} now`} title="Before the other waiting jobs" onClick={() => onSave(moveToFront(queue, item.id))}>Draft now</button>}
           {item.status !== "running" && <button className="btn-link" onClick={() => onSave({ ...queue, items: queue.items.filter((candidate) => candidate.id !== item.id) })}>Remove</button>}
           {item.status === "running" && <button className="btn-link" onClick={() => update(item.id, { status: "needs_attention", finishedAt: new Date().toISOString() })}>Stop waiting</button>}
         </span>
@@ -79,7 +80,7 @@ export function JobQueueBox({ open, focus, onClose, queue, jobs, agyReady, onOpe
       <label htmlFor="add-job-url">Add jobs</label>
       <textarea id="add-job-url" autoFocus={focus} rows={!manyLinks && (isLink || !value) ? 1 : 4} value={input} onChange={(event) => { setInput(event.target.value); setProblem(null); }} onPaste={(event) => { const html = event.clipboardData.getData("text/html"); pastedHtml.current = html ? { text: event.clipboardData.getData("text/plain"), html } : null; }} placeholder="Paste a job link or description" aria-describedby="add-job-help" />
       <span className="add-job-buttons"><button className="btn-quiet" disabled={!valid}>Add to queue</button><button type="button" className="btn-link" onClick={onClose}>Close</button></span>
-      <p id="add-job-help">{problem ?? (duplicate ? "That link is already in the queue." : manyLinks ? `${links.length} links: each is added in turn.` : value && !isLink && !looksLikePastedPosting(value) ? "Paste the whole job description, or just its link." : FEATURES.candidates ? <>Agy tailors one job at a time for the candidate it's for: it reads the posting, rates the fit, and drafts the resume.</> : <>Agy runs one job at a time: it reads the posting, scores your fit, and drafts the resume and cover letter.</>)}</p>
+      <p id="add-job-help">{problem ?? (duplicate ? "That link is already in the queue." : manyLinks ? `${links.length} links: each is added in turn.` : value && !isLink && !looksLikePastedPosting(value) ? "Paste the whole job description, or just its link." : FEATURES.candidates ? <>Agy tailors one job at a time for the candidate it's for: it reads the posting, gives it a score, and drafts the resume.</> : <>Agy runs one job at a time: it reads the posting, gives it a score, and drafts the resume and cover letter.</>)}</p>
     </form>}
     {QUEUE_LIST}
     {/* The queue's one pause switch, in both editions, beside the queue it controls (U207). Add job never changes it. */}

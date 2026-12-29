@@ -8,7 +8,7 @@ import type { AddJobPrefill } from "./AddJobPanel";
 import { formatElapsed } from "../shared/duration";
 import { markdownHtml, sanitizeHtml } from "./markdown";
 import { clearChatHistory, loadChatHistory, saveChatHistory, type ChatEntry, type PastedBlock } from "./chat-history";
-import { agyScreenStep, agyWaitsOnScreen, chatRunState, drawnScreenText } from "../shared/job-queue";
+import { RUN_STOPPED, agyScreenStep, agyWaitsOnScreen, chatRunState, drawnScreenText } from "../shared/job-queue";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { type RunStatus } from "../shared/schemas";
@@ -53,8 +53,8 @@ function ChatSteps({ steps, running }: { steps: string[]; running: boolean }) {
 }
 
 export const RUN_KIND_LABEL: Record<RunStatus["kind"], string> = { fetch: "Job posting read", application: "Application", interview: "Interview prep" };
-/** Only a posting that could not be read is a failed run; what a check found in a finished draft never reads as one (#823). */
-export const runFailed = (run: RunStatus) => run.kind === "fetch" && run.state === "failed";
+/** A posting that could not be read, or a run that ended without a result; what a check found in a finished draft never reads as a failure (#823). */
+export const runFailed = (run: RunStatus) => run.state === "failed" && (run.kind === "fetch" || run.issues.some((issue) => issue.code === RUN_STOPPED));
 
 /** The latest pipeline run, refreshed every few seconds while the Agy panel is open. */
 function RunStatusBar({ run, onOpen }: { run: RunStatus | null; onOpen: (run: RunStatus) => void }) {
@@ -79,7 +79,7 @@ function RunStatusBar({ run, onOpen }: { run: RunStatus | null; onOpen: (run: Ru
     {!running && <span className="run-last">Last run ·</span>}
     <strong>{RUN_KIND_LABEL[run.kind]}</strong>
     <span className="run-label" title={run.label}>{run.label}</span>
-    {running ? <span className="run-when tabular">{duration}</span> : runFailed(run) ? <span className="run-count is-failed">Not read</span> : <span className="run-done" aria-label="Done">✓</span>}
+    {running ? <span className="run-when tabular">{duration}</span> : runFailed(run) ? <span className="run-count is-failed">{run.kind === "fetch" ? "Not read" : "Stopped"}</span> : <span className="run-done" aria-label="Done">✓</span>}
   </>;
   // A running job is one live line; a finished one is one line that opens for details (U89). A failed run opens.
   if (running) return <section className="run-status is-running" aria-label="Latest run" aria-live="polite"><div className="run-status-line">{line}</div></section>;

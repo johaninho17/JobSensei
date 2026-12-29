@@ -1910,17 +1910,16 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .peek-musts .is-blocker .peek-must-state { color: var(--risk); }
 .job-row-role { font-size: var(--fs-16); overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .job-row-company { display: flex; align-items: center; gap: var(--space-2); }
-.job-row-company > span:last-child, .job-row-muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.job-row-name, .job-row-muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .job-row-muted { color: var(--muted); font-size: var(--fs-15); }
 .job-row .jobs-row-actions { display: flex; justify-content: flex-end; gap: 2px; }
 .toolbar-spacer { flex: 1; }
+.job-row-place { display: none; }
+/* Where the columns have no room (beside the Agy panel, at 1024, at 200 % zoom): the company and the place stand under
+   the role, and the date under the status, so nothing is cut or left out (#817, #797, #823). */
 @container app-page (max-width: 820px) {
-  .job-list-head, .job-row { grid-template-columns: var(--job-grid-narrow); }
   .job-col-wide { display: none; }
-}
-/* Beside the Agy panel in a small window: the company stands under its role, so neither name is cut (#817).
-   At 720, or at 200 % zoom, too (#797). */
-@container app-page (max-width: 680px) {
+  .job-row-place { display: block; flex: 0 3 auto; min-width: 4.5em; overflow: hidden; color: var(--muted); font-size: var(--fs-15); text-overflow: ellipsis; white-space: nowrap; }
   .jobs-table-list .job-list-head, .jobs-table-list .job-row { grid-template-columns: var(--job-grid-stacked); row-gap: 2px; }
   .jobs-table-list .job-list-head > * { grid-row: 1; }
   .jobs-table-list .job-row { padding-block: var(--space-2); }
@@ -1930,7 +1929,7 @@ summary.run-status-line::-webkit-details-marker { display: none; }
   .jobs-table-list .job-row > .job-row-company { grid-area: 2 / main; }
   .jobs-table-list .job-cell-state { grid-column: state; }
   .jobs-table-list .job-list-head > .job-cell-date { grid-area: 1 / state; justify-self: end; }
-  .jobs-table-list .job-row:has(> .job-cell-date:not(.job-col-wide)) > .job-cell-state { grid-row: 1; }
+  .jobs-table-list .job-row:has(> .job-cell-date) > .job-cell-state { grid-row: 1; }
   .jobs-table-list .job-row > .job-cell-date { grid-area: 2 / state; padding-left: var(--space-3); }
   .jobs-table-list > * .jobs-row-actions, .jobs-table-list .job-list-head > :last-child { grid-column: actions; }
 }

@@ -69,7 +69,10 @@ describe("The job page, compact (U79, #157)", () => {
     expect(page).not.toMatch(/tab-badge|item\.badge|JobProgress/);
     expect(page).not.toContain('className="review-line"');
     expect(page).not.toContain('className="next-bar"');
-    expect(head.match(/className="btn-primary"/g)).toHaveLength(1);
+    // One main button at a time: "Draft now" on a waiting job stands only where the other one doesn't.
+    expect(head).toContain('queuePlace?.state === "waiting" && !onSignIn && onDraftNow && <button className="btn-primary"');
+    expect(head).toContain('queuePlace && queuePlace.state !== "stopped" ? null : main');
+    expect(head.match(/className="btn-primary"/g)).toHaveLength(2);
     expect(page).not.toContain('className="fit-bar"');
   });
 
@@ -224,7 +227,7 @@ describe("Show less, reveal on demand: Agy panel (U89, #186)", () => {
   it("a finished run is one line that opens; a failed run opens by itself", async () => {
     const panel = await readFile("src/renderer/TerminalPanel.tsx", "utf8");
     const bar = panel.slice(panel.indexOf("function RunStatusBar"), panel.indexOf("export function TerminalPanel"));
-    expect(bar).toContain('<details className={`run-status is-${run.state}`} aria-label="Latest run" open={run.state === "failed"}>');
+    expect(bar).toContain('<details className={`run-status is-${runFailed(run) ? "failed" : "passed"}`} aria-label="Latest run" open={runFailed(run)}>');
     expect(bar).toContain('<summary className="run-status-line">');
     expect(bar).not.toContain("Top ${run.issues.length} issues");
   });

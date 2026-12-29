@@ -78,15 +78,35 @@ export function queueItemFor(queue: JobQueue, jobId: string | null | undefined):
 /**
  * Adds an item, keeping each job in the line once (#595): `added` is false when the job already waits or runs. A job that
  * failed goes back in as the new item. The queue holds 50
- * items, so the oldest finished ones make room.
+ * items, so the oldest finished ones make room. `first` puts it before every waiting job, behind the one being drafted (#823).
  */
-export function joinQueue(queue: JobQueue, item: JobQueueItem): { queue: JobQueue; added: boolean; ahead: number } {
+export function joinQueue(queue: JobQueue, item: JobQueueItem, first = false): { queue: JobQueue; added: boolean; ahead: number } {
   const existing = queueItemFor(queue, item.jobId);
   if (existing && existing.status !== "needs_attention") return { queue, added: false, ahead: 0 };
   const items = queue.items.filter((candidate) => candidate !== existing);
   const ahead = items.filter((candidate) => candidate.status === "queued" || candidate.status === "running").length;
   const dropped = new Set(items.filter((candidate) => candidate.status === "done").slice(0, Math.max(0, items.length + 1 - 50)));
-  return { queue: { ...queue, items: [...items.filter((candidate) => !dropped.has(candidate)), item] }, added: true, ahead };
+  const joined = { ...queue, items: [...items.filter((candidate) => !dropped.has(candidate)), item] };
+  return first ? { queue: moveToFront(joined, item.id), added: true, ahead: items.filter((candidate) => candidate.status === "running").length } : { queue: joined, added: true, ahead };
+}
+
+/**
+ * "Draft now" on a waiting job (#823): it goes before the other waiting jobs and counts as asked for, so a paused queue
+ * still sends it. The job being drafted is never interrupted.
+ */
+export function moveToFront(queue: JobQueue, itemId: string): JobQueue {
+  const item = queue.items.find((candidate) => candidate.id === itemId && candidate.status === "queued");
+  if (!item) return queue;
+  const rest = queue.items.filter((candidate) => candidate !== item);
+  const at = rest.findIndex((candidate) => candidate.status === "queued");
+  const moved = { ...item, manual: true };
+  return { ...queue, items: at < 0 ? [...rest, moved] : [...rest.slice(0, at), moved, ...rest.slice(at)] };
+}
+
+/** Whether "Draft now" would change anything for a waiting job: others wait before it, or the queue is paused. */
+export function canGoFirst(queue: JobQueue, jobId: string | null | undefined): boolean {
+  const item = queueItemFor(queue, jobId);
+  return item?.status === "queued" && (queue.items.find((candidate) => candidate.status === "queued") !== item || (!queue.autoRun && !item.manual));
 }
 
 /** Pausing holds every waiting job, the ones sent by hand too; one sent by hand after that still goes (it was asked for). */
