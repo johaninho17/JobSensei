@@ -1892,6 +1892,7 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 }
 @container app-page (max-width: 980px) { .detail-columns.has-rail { grid-template-columns: minmax(0, 1fr); } }
 /* Jobs list (#551, mock A): a header row, sticky status groups, one row per job. Role and Company are their own
+.th-pair { display: contents; }
    columns; the same grid for the header and every row comes from JobsHome's jobGrid. */
 .job-list { border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); overflow: clip; }
 .job-list-head, .job-row { display: grid; grid-template-columns: var(--job-grid); align-items: center; gap: var(--space-3); padding: 0 var(--space-4); }
@@ -1924,8 +1925,11 @@ summary.run-status-line::-webkit-details-marker { display: none; }
   .jobs-table-list .job-list-head > * { grid-row: 1; }
   .jobs-table-list .job-row { padding-block: var(--space-2); }
   .jobs-table-list .job-row > * { grid-row: 1 / 3; }
-  .jobs-table-list .job-list-head > .job-cell-role, .jobs-table-list .job-row > .job-row-role { grid-area: 1 / main; }
-  .jobs-table-list .job-list-head > .job-cell-company { grid-area: 1 / main; justify-self: end; }
+  .th-pair { display: flex; align-items: center; gap: var(--space-1); white-space: nowrap; }
+  .th-pair > * + *::before { margin-right: var(--space-1); content: "·"; }
+  .th-pair.is-main { grid-column: main; }
+  .th-pair.is-state { grid-column: state; }
+  .jobs-table-list .job-row > .job-row-role { grid-area: 1 / main; }
   .jobs-table-list .job-row > .job-row-company { grid-area: 2 / main; }
   .jobs-table-list .job-cell-state { grid-column: state; }
   .jobs-table-list .job-list-head > .job-cell-date { grid-area: 1 / state; justify-self: end; }

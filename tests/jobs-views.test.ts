@@ -49,6 +49,9 @@ describe("Jobs page views and filters (#518)", () => {
     const narrow = css.slice(css.indexOf(".job-row-place { display: none; }"));
     expect(narrow).toMatch(/max-width: 820px\) \{\n  \.job-col-wide \{ display: none; \}\n  \.job-row-place \{ display: block;/);
     expect(narrow).toContain(".job-row > .job-cell-date { grid-area: 2 / state;");
+    // Stacked facts share one heading spot, so none stands over an empty one, and both still sort (#827).
+    expect(narrow).toContain(".th-pair.is-main { grid-column: main; }");
+    expect(narrow).toContain(".th-pair.is-state { grid-column: state; }");
   });
 
   it("lists Role and Company as their own columns, with no company initial standing in for the role (#551, U202)", async () => {

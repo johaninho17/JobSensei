@@ -315,10 +315,11 @@ export function JobsHome({ jobs, onArchiveQuiet, onOrderChange, onOpenJob, onOpe
   const grid = { "--job-grid": jobGrid(columns, selecting), "--job-grid-stacked": `${selecting ? "28px " : ""}[fit] 52px [main] minmax(0, 1fr) [state] 144px [actions] 64px` } as React.CSSProperties;
   const listHead = <div className="job-list-head" role="row" style={grid}>
     {selecting && <span role="columnheader"><span className="sr-only">Selected</span></span>}
-    {sortHead("fit", "Score")}{sortHead("role", "Role")}{sortHead("company", "Company")}
+    {sortHead("fit", "Score")}
+    {/* Where the rows stack, two facts share a column and their headings stand side by side over it (#827). */}
+    <span role="presentation" className="th-pair is-main">{sortHead("role", "Role")}{sortHead("company", "Company")}</span>
     {fields.location && <span role="columnheader" className="job-col-wide">Location</span>}
-    <span className="job-cell-state">{sortHead("status", "Status")}</span>
-    {fields.added && <span className="job-cell-date">{sortHead("added", byApplied ? "Applied" : "Added")}</span>}
+    <span role="presentation" className="th-pair is-state">{sortHead("status", "Status")}{fields.added && sortHead("added", byApplied ? "Applied" : "Added")}</span>
     <span role="columnheader"><span className="sr-only">Favorite and actions</span></span>
   </div>;
   const place = (job: JobFolderSummary) => (knownFact(job, "location") && job.location) || null;
