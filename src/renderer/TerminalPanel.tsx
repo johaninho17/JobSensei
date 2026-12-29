@@ -1,3 +1,4 @@
+import { timeWords } from "../shared/dates";
 import { AgyLineBox } from "./AgyLine";
 import { leaveLine, lineInView, useAgyLine, type LineRef } from "./agy-line";
 import { useEffect, useRef, useState } from "react";
@@ -257,7 +258,7 @@ export function TerminalPanel({ jobOnScreen, latestRun, cwd, historyKey, selecte
   const beginChatRun = (text: string, label?: string, attachedPaste?: PastedBlock, fromQueue = false): string => {
     // One run at a time in the chat: a new request closes the previous entry.
     finishChatRun("success");
-    const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const time = timeWords(new Date());
     const now = Date.now();
     const userContent = fromQueue ? `From the queue: ${label ?? "job"}` : label ?? text;
     const userMsg: ChatEntry = {
@@ -315,7 +316,7 @@ export function TerminalPanel({ jobOnScreen, latestRun, cwd, historyKey, selecte
       setViewMode("chat");
       setChatInput(text);
       if (attachedPaste) setPastedAttachment(attachedPaste);
-      setChatEntries((prev) => [...prev, { id: `no-agy-${Date.now()}`, sender: "system", title: "Not sent", content: "Agy isn't on this computer yet. Get it above, then send this.", timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) }]);
+      setChatEntries((prev) => [...prev, { id: `no-agy-${Date.now()}`, sender: "system", title: "Not sent", content: "Agy isn't on this computer yet. Get it above, then send this.", timestamp: timeWords(new Date()) }]);
       return;
     }
     if (busyLabel) {
@@ -347,7 +348,7 @@ export function TerminalPanel({ jobOnScreen, latestRun, cwd, historyKey, selecte
       // A link the app couldn't read: say why and ask for a paste (Agy can't fetch it either).
       if (!attachedPaste) {
         const now = Date.now();
-        const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        const time = timeWords(new Date());
         setChatEntries((prev) => [...prev,
           { id: `user-${now}`, sender: "user", content: text, timestamp: time },
           { id: `queue-failed-${now}`, sender: "system", title: "Couldn't add this job", content: messageOf(caught, "This posting couldn't be read. Paste the job description instead."), timestamp: time },
@@ -357,7 +358,7 @@ export function TerminalPanel({ jobOnScreen, latestRun, cwd, historyKey, selecte
       sendToAgy(text, undefined, attachedPaste);
       return;
     }
-    const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const time = timeWords(new Date());
     const now = Date.now();
     setChatEntries((prev) => [...prev,
       { id: `user-${now}`, sender: "user", content: text, pastedBlock: attachedPaste, timestamp: time },

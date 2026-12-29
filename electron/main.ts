@@ -1,5 +1,6 @@
-import { localDay } from "../src/shared/dates";
-import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, nativeImage, net, powerMonitor, session, shell } from "electron";
+import { localDay, setClock } from "../src/shared/dates";
+import { computerClock } from "./clock-setting";
+import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, nativeImage, net, powerMonitor, session, shell, systemPreferences } from "electron";
 import { useChromiumFallback } from "./app-fetch";
 import { setAddJobShortcut } from "./add-job-shortcut";
 import { execFile } from "node:child_process";
@@ -997,6 +998,8 @@ async function resolveInitialWorkspacePath(store: SettingsStore): Promise<string
 }
 
 app.whenReady().then(async () => {
+  // Read again for each page, so a changed setting shows after a reload.
+  ipcMain.on("app:clock", (event) => { const clock = computerClock({ region: app.getSystemLocale(), flag: (name) => systemPreferences.getUserDefault(name, "boolean") }); setClock(clock); event.returnValue = clock; });
   setPageRenderer(renderPage);
   // A site that refuses Node's fetch is asked again through Chromium's network stack (issue #171).
   useChromiumFallback((input, init) => net.fetch(input as string | Request, init));

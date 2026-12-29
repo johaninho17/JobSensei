@@ -3,7 +3,10 @@ import { useEffect, useMemo, useState } from "react";
 import { ContentNotice } from "./ContentNotice";
 import { parseDay } from "../shared/dates";
 import { SHORT_RECORDING_WORDS, isRecordingPath, recordingLabel, type RecordingKind } from "../shared/recordings";
-import { RecordingStatus, useDebriefReviews } from "./DebriefReview";
+import { RecordingStatus, useLoadedDebriefReviews, type DebriefReviewMap } from "./DebriefReview";
+import { PastInterviews, usePastInterviews } from "./PastInterviews";
+import { MockReviewView } from "./MockInterviewView";
+import { jobsWithInterviews, mockOfRecording, type MockReadings, type SavedMock } from "../shared/interviews-page";
 import { GetBetterView, useTrendInputs } from "./GetBetter";
 import { type RecordingInfo, type InterviewOverview, type JobFolderSummary } from "../shared/schemas";
 import { effectiveStatus, isArchived } from "../shared/tracker";
@@ -13,42 +16,42 @@ import { type JobAction } from "./job-actions";
 import { Section } from "./Section";
 import { useUiState } from "./ui-state";
 import { openRoundView, useToday } from "./InterviewView";
-import { activeInterviews, dayWords, interviewIsPast, interviewJobs, interviewSteps, interviewsOpen, roundAction, roundDay, stepWhen, type InterviewStep } from "../shared/interview-progress";
-import { TrackerPill, jobCompany, messageOf, plural } from "./app-shared";
+import { activeInterviews, dayWords, interviewSteps, interviewsOpen, roundAction, roundDay, stepWhen, type InterviewStep } from "../shared/interview-progress";
+import { TrackerPill, jobCompany, messageOf, plural, shortDay, toast } from "./app-shared";
 import { AppPage, ViewSwitch } from "./Templates";
-import type { MockReview } from "../shared/mock-review";
 import { reviewTrend } from "../shared/review-trend";
 import { DropArea } from "./DropArea";
 
 /** The Interviews page subtab, kept for the session; other pages write it to open a subtab. */
 export const INTERVIEWS_VIEW_KEY = "interviews:view";
-/** The last recorded interview day, else when the job last changed: past interviews stand latest first. */
-export const lastInterview = (job: JobFolderSummary): string => (job.tracker?.interviews ?? []).map((event) => event.date ?? "").sort().at(-1) || job.modifiedAt;
 
 /** What a recording is called: the title the file gives itself, else its file name in words (#730). */
 export const recordingTitle = (recording: Pick<RecordingInfo, "path" | "title" | "jobId">): string => recording.title || recordingLabel(recording.path, null, recording.jobId);
 /** The day of the interview when the file says it; otherwise the day it was added, and it says so (#730). */
-export const recordingDay = (recording: Pick<RecordingInfo, "date" | "dateFrom" | "addedAt">): string => recording.date && recording.dateFrom !== "added" ? addedOn(parseDay(recording.date)) : `Added ${addedOn(recording.addedAt)}`;
+export const recordingDay = (recording: Pick<RecordingInfo, "date" | "dateFrom" | "addedAt">): string => recording.date && recording.dateFrom !== "added" ? shortDay(parseDay(recording.date)) : `Added ${shortDay(recording.addedAt)}`;
 const recordingTime = (recording: RecordingInfo): number => (recording.date ? parseDay(recording.date) : new Date(recording.addedAt)).getTime();
 
+const NO_MOCKS: { list: SavedMock[]; readings: MockReadings } = { list: [], readings: {} };
 type InterviewsView = "active" | "past" | "better" | "learned";
 
 export function InterviewsHome({ onSignIn, allJobs, onSendPrompt, onOpen, onOpenFile, onOpenMock }: { /** Get Agy, or sign in to it. */ onSignIn: () => void; allJobs: JobFolderSummary[]; onSendPrompt: (action: Pick<JobAction, "prompt" | "label">) => void; onOpen: (jobId: string, roundId?: string) => void; onOpenFile: (path: string) => void; /** Mock Interview, where mock findings are approved. */ onOpenMock?: () => void }) {
   // Current processes, past ones, Get better (U204), and recordings (#270). Kept for the session (#452); another page opens a
   // subtab by writing this key before it shows the page (the Agy page and the content notice open "learned").
   const [view, setView] = useUiState<InterviewsView>(INTERVIEWS_VIEW_KEY, "active");
-  const processJobs = useMemo(() => interviewJobs(allJobs), [allJobs]);
-  const [mockScores, setMockScores] = useUiState<Record<string, number[]>>("interviews:mock-scores", {});
+  const processJobs = useMemo(() => jobsWithInterviews(allJobs), [allJobs]);
+  const [mocks, setMocks] = useUiState<{ list: SavedMock[]; readings: MockReadings } | null>("interviews:mocks", FEATURES.mockInterview ? null : NO_MOCKS);
   useEffect(() => {
     if (!FEATURES.mockInterview) return;
-    const load = () => void Promise.all([window.sensei.mock.list(), window.sensei.mock.reviews()]).then(([mocks, reviews]) => {
-      const out: Record<string, number[]> = {};
-      for (const mock of [...mocks].reverse()) { const review: MockReview | null | undefined = reviews[mock.file]?.review; if (review) (out[mock.session.jobId] ??= []).push(review.score); }
-      setMockScores(out);
-    }).catch(() => setMockScores({}));
+    const load = () => void Promise.all([window.sensei.mock.list(), window.sensei.mock.reviews()]).then(([list, readings]) => setMocks({ list, readings })).catch(() => setMocks(NO_MOCKS));
     load();
     return window.sensei.mock.onChanged(load);
   }, []);
+  // Each job's scores, oldest first.
+  const mockScores = useMemo(() => {
+    const out: Record<string, number[]> = {};
+    for (const { file, session } of [...(mocks?.list ?? [])].reverse()) { const review = mocks?.readings[file]?.review; if (review) (out[session.jobId] ??= []).push(review.score); }
+    return out;
+  }, [mocks]);
   const [overviews, setOverviews] = useUiState<Record<string, InterviewOverview | null>>("interviews:overviews", {});
   useEffect(() => {
     let cancelled = false;
@@ -57,12 +60,15 @@ export function InterviewsHome({ onSignIn, allJobs, onSendPrompt, onOpen, onOpen
     return () => { cancelled = true; };
   }, [processJobs]);
   const today = useToday();
-  const rows = processJobs.map((job) => {
+  const readings = useLoadedDebriefReviews();
+  const past = usePastInterviews({ jobs: allJobs, overviews: processJobs.every((job) => job.id in overviews) ? overviews : null, readings, mocks, today });
+  // Current is the rule the sidebar number counts with, so the two never disagree.
+  const rows = activeInterviews(allJobs).map((job) => {
     const steps = interviewSteps(overviews[job.id] ?? null, job.tracker?.interviews ?? [], interviewsOpen(job), isArchived(job));
     // The round that's next, after the interviews the user recorded; once none is left, the last one.
     const step = steps.find((candidate) => candidate.state === "now") ?? steps.at(-1) ?? null;
     return { job, steps, step, day: step && step.state !== "done" ? roundDay(step.date) : null };
-  }).sort((a, b) => Number(interviewIsPast(a.job)) - Number(interviewIsPast(b.job)) || (interviewIsPast(a.job) ? lastInterview(b.job).localeCompare(lastInterview(a.job)) : 0) || (a.day ?? "9999").localeCompare(b.day ?? "9999") || Date.parse(b.job.modifiedAt) - Date.parse(a.job.modifiedAt));
+  }).sort((a, b) => (a.day ?? "9999").localeCompare(b.day ?? "9999") || Date.parse(b.job.modifiedAt) - Date.parse(a.job.modifiedAt));
   /** The one thing to do next for a process, by the same rule as the round's own main button. */
   const nextAction = (job: JobFolderSummary, step: InterviewStep | null) => {
     if (!step) return null;
@@ -81,37 +87,34 @@ export function InterviewsHome({ onSignIn, allJobs, onSendPrompt, onOpen, onOpen
     if (step.over || step.date || step.round?.status !== "planned" || before?.state !== "done") return stepWhen(step, today);
     return `Not prepared. ${before.label} done${before.date ? ` ${dayWords(before.date, today)}` : ""}`;
   };
-  const renderRows = (list: typeof rows) => <>
-    {list.length > 0 && <ul className="row-list process-list">{list.map(({ job, steps, step }) => {
+  const current = <>
+    {rows.length > 0 && <ul className="row-list process-list">{rows.map(({ job, steps, step }) => {
       const scores = mockScores[job.id] ?? [];
       const latest = scores.at(-1);
       const action = nextAction(job, step);
-      return <li key={job.id} className={`list-row process-row ${interviewIsPast(job) ? "is-closed" : ""}`}>
+      return <li key={job.id} className="list-row process-row">
         <button className="process-main" onClick={() => onOpen(job.id, step?.round ? step.id : undefined)}>
           <span className="process-title"><strong>{jobCompany(job)}</strong><span>{job.title ?? "Role not recorded"}</span></span>
           <span className="process-round">{step ? <><strong>{step.label}</strong><span>{roundNote(steps, step)}</span></> : <strong>No rounds yet</strong>}</span>
           <span className="interview-row-steps" aria-label={plural(steps.length, "round")} title={steps.map((candidate) => `${candidate.label}: ${stepWhen(candidate, today)}`).join("\n")}>{steps.length > 1 && steps.map((candidate) => <i key={candidate.id} className={`${candidate.state === "done" ? "is-completed" : candidate.round ? `is-${candidate.round.status}` : ""} ${candidate === step ? "is-current" : ""}`} />)}</span>
           <span className="process-mock">{latest !== undefined && <span className={`mock-score ${latest >= 4 ? "is-good" : latest >= 3 ? "is-mid" : "is-low"}`} title={`Mock scores, oldest first: ${scores.map((value) => value.toFixed(1)).join(", ")}`}>Mock {latest.toFixed(1)}</span>}</span>
         </button>
-        {!interviewIsPast(job) && <span className="process-side">{action && <button className="btn-quiet btn-small process-action" onClick={action.run}>{action.label}</button>}</span>}
+        <span className="process-side">{action && <button className="btn-quiet btn-small process-action" onClick={action.run}>{action.label}</button>}</span>
       </li>;
     })}</ul>}
-    {!list.length && <p className="doc-inline-empty">Nothing here.</p>}
+    {!rows.length && <p className="doc-inline-empty">Nothing here.</p>}
   </>;
-  // Current and Past split by the rule the sidebar number counts with, so the two never disagree.
-  const isCurrent = (job: JobFolderSummary) => activeInterviews([job]).length === 1;
-  const current = rows.filter((row) => isCurrent(row.job)).length;
-  return <AppPage className="interviews-home" title="Interviews" tip="One row per interview process: its next round, your mock scores, and the next thing to do."
+  return <AppPage className="interviews-home" title="Interviews" tip="Current: one row per interview process, with its next round. Past: every interview and practice you have done."
     views={<ViewSwitch<InterviewsView> label="Interviews" value={view} onChange={setView}
-      views={[{ id: "active", label: "Current", count: current }, { id: "past", label: "Past", count: rows.length - current }, { id: "better", label: "Get better" }, { id: "learned", label: "Recordings" }]} />}>
+      views={[{ id: "active", label: "Current", count: rows.length }, { id: "past", label: "Past", count: past?.length ?? null }, { id: "better", label: "Get better" }, { id: "learned", label: "Recordings" }]} />}>
     {/* Get better asks about the findings itself, so the line would say them twice (U208). */}
     {view !== "better" && <ContentNotice onOpenFindings={onOpenMock} onSignIn={onSignIn} />}
     <div className="interviews-body">
-      {view === "active" && renderRows(rows.filter((row) => isCurrent(row.job)))}
-      {view === "past" && renderRows(rows.filter((row) => !isCurrent(row.job)))}
+      {view === "active" && current}
+      {view === "past" && past && <PastInterviews rows={past} readings={readings ?? {}} mockReadings={mocks?.readings ?? {}} onOpen={onOpen} onOpenFile={onOpenFile} />}
       {view === "better" && <GetBetterView onTryMock={onOpenMock} onAddRecording={() => setView("learned")} />}
       {view === "learned" && <div className="learned">
-        <YourContent jobs={allJobs} onOpenFile={onOpenFile} />
+        <YourContent jobs={allJobs} reviews={readings ?? {}} mocks={mocks ?? NO_MOCKS} onOpenFile={onOpenFile} />
       </div>}
     </div>
   </AppPage>;
@@ -181,19 +184,17 @@ export function LearningsView({ learn, layout }: { learn: Learnings; layout: Ove
 }
 
 const RECORDING_KIND: Record<RecordingInfo["kind"], string> = { interview: "Interview", practice: "Practice", notes: "Notes" };
-const addedOn = (iso: string | Date) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", ...(new Date(iso).getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
 /**
  * Your recordings (U203, U204). Every recording added is read on its own, one at a time; what it changed in Get better,
  * your interview facts, and your story bank shows in one line with Undo.
  */
-function YourContent({ jobs, onOpenFile }: { jobs: JobFolderSummary[]; onOpenFile: (path: string) => void }) {
+function YourContent({ jobs, reviews, mocks, onOpenFile }: { jobs: JobFolderSummary[]; reviews: DebriefReviewMap; mocks: { list: SavedMock[]; readings: MockReadings }; onOpenFile: (path: string) => void }) {
   const [data, setData] = useState<Awaited<ReturnType<typeof window.sensei.content.recordings>> | null>(null);
   const [message, setMessage] = useState("");
   const load = () => window.sensei.content.recordings().then(setData).catch((caught) => setMessage(messageOf(caught, "Couldn't read your recordings.")));
   useEffect(() => { void load(); }, []);
   // Files placed in the recordings folder by hand show up without a restart (#16).
   useEffect(() => window.sensei.workspace.onChanged((paths) => { if (!paths.length || paths.some(isRecordingPath)) void load(); }), []);
-  const reviews = useDebriefReviews();
   const jobName = (id: string | null) => { const job = id ? jobs.find((candidate) => candidate.id === id) : null; return job ? `${jobCompany(job)}${job.title ? `, ${job.title}` : ""}` : null; };
   // The row whose chosen job is being changed.
   const [changing, setChanging] = useState<string | null>(null);
@@ -220,13 +221,21 @@ function YourContent({ jobs, onOpenFile }: { jobs: JobFolderSummary[]; onOpenFil
         <span className="setup-state">{RECORDING_KIND[recording.kind]}</span>
         <span><strong title={recording.path}>{recordingTitle(recording)}</strong><small>{recordingDay(recording)} · {changing === recording.path ? picker(recording, "Job for this recording")
           : recording.chosen ? <button className="btn-link" title="Change the job" onClick={() => setChanging(recording.path)}>{jobName(recording.jobId) ?? "Not linked to a job"}</button>
-          : jobName(recording.jobId) ?? "Not linked to a job"}{changing !== recording.path && jobName(recording.suggestedJobId) && <> · <button className="btn-link" onClick={() => void link(recording, recording.suggestedJobId)}>Link to {jobName(recording.suggestedJobId)}</button> · {picker(recording, "Another job or none")}</>}</small></span>
+          : jobName(recording.jobId ?? mockOfRecording(recording.path, mocks.list)?.session.jobId ?? null) ?? "Not linked to a job"}{changing !== recording.path && jobName(recording.suggestedJobId) && <> · <button className="btn-link" onClick={() => void link(recording, recording.suggestedJobId)}>Link to {jobName(recording.suggestedJobId)}</button> · {picker(recording, "Another job or none")}</>}</small></span>
         <button className="btn-link" onClick={() => onOpenFile(recording.path)}>Open</button>
-        <div className="recording-review">{why(recording) ? <span className="muted debrief-review-state">{why(recording)}</span> : <RecordingStatus path={recording.path} entry={reviews[recording.path]} />}</div>
+        <div className="recording-review">{mockOfRecording(recording.path, mocks.list) ? <MockStatus file={mockOfRecording(recording.path, mocks.list)!.file} entry={mocks.readings[mockOfRecording(recording.path, mocks.list)!.file]} /> : why(recording) ? <span className="muted debrief-review-state">{why(recording)}</span> : <RecordingStatus path={recording.path} entry={reviews[recording.path]} />}</div>
       </li>)}</ul> : <p className="muted">No recordings yet.</p>}
       {flagged.length > 0 && <p className="learn-note">{flagged.map((recording) => `${recording.path.replace(/^debrief\//, "")} is an exact copy of ${recording.duplicateOf?.replace(/^debrief\//, "")}`).join("; ")}. Copies are read once; if one is filed under the wrong company, move or delete it.</p>}
     </section>
   </div>;
+}
+
+/** A practice interview's own review, where its transcript is listed: the recording reader never reads those (#798). */
+function MockStatus({ file, entry }: { file: string; entry: MockReadings[string] | undefined }) {
+  if (entry?.review) return <div className="debrief-review"><MockReviewView file={file} review={entry.review} onToast={toast} onPractice={null} /></div>;
+  if (entry?.state === "reviewing") return <span className="muted debrief-review-state" role="status">Reading…</span>;
+  if (entry?.state === "failed") return <span className="debrief-review-state"><span className="muted">{entry.message}</span> <button className="btn-link" onClick={() => void window.sensei.mock.review(file)}>Try again</button></span>;
+  return <span className="muted debrief-review-state">Waiting to be read</span>;
 }
 
 /** Interviews → Your content → Add recordings (#16): pick the kind and the job, then Add files or drop them. */

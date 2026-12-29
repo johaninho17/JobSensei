@@ -15,7 +15,7 @@ import { DebriefPanels, PrepPanels, ResearchPanels } from "./InterviewDocs";
 import type { DebriefAnalysis, InterviewDocData } from "../shared/interview-docs";
 import { markdownHtml } from "./markdown";
 import { Panel, PropertyList, ViewSwitch } from "./Templates";
-import { SHORT_RECORDING_WORDS, wordCount } from "../shared/recordings";
+import { ROUND_WORDS, SHORT_RECORDING_WORDS, isOfRound, wordCount } from "../shared/recordings";
 import { singleKeysOn } from "./single-keys";
 import { useUiState, writeSession } from "./ui-state";
 import { MockInterviewView } from "./MockInterviewView";
@@ -565,20 +565,6 @@ function RoundDebrief({ job, round, debrief, onOpenFile }: { job: JobFolderSumma
     {problem && <p className="inline-error" role="alert">{problem}</p>}
     <JobDebriefs job={job} round={round} onOpenFile={onOpenFile} />
   </section>;
-}
-
-/** Words in a debrief's file name that say which round it was. */
-const ROUND_WORDS: Array<[RegExp, RegExp]> = [
-  [/recruit|screen/i, /recruit|screen|phone/i],
-  [/hiring|manager/i, /hiring|manager|\bhm\b/i],
-  [/practical|technical|challenge|case/i, /practical|technical|tech|challenge|case|assessment/i],
-  [/final|panel|onsite/i, /final|panel|onsite|on-site/i],
-];
-
-/** Whether a recording's name says it was this round. */
-export function isOfRound(path: string, round: Pick<InterviewRound, "id" | "label"> | null): boolean {
-  const words = round && ROUND_WORDS.find(([pattern]) => pattern.test(`${round.id} ${round.label}`))?.[1];
-  return Boolean(words && words.test(path.split("/").pop() ?? ""));
 }
 
 /**

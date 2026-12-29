@@ -1,10 +1,11 @@
 // Agy page → Conversations (#34): this workspace's past Agy conversations. Resume one in the Agy panel, start a new
 // one, or delete one or many. The main process stops Agy before any of these (electron/agy-conversations.ts).
+import { timeWords } from "../shared/dates";
 import { useEffect, useState } from "react";
 import type { AgyConversationSummary } from "../shared/schemas";
 import { askConfirm } from "./confirm";
 
-const when = (iso: string) => new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const when = (iso: string) => timeWords(new Date(iso), { month: "short", day: "numeric" });
 
 export function AgyConversations({ onOpened }: { /** Show the Agy panel after a resume or a new conversation. */ onOpened: () => void }) {
   const [list, setList] = useState<AgyConversationSummary[] | null>(null);

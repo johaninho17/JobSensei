@@ -1,3 +1,4 @@
+import { timeWords } from "./dates";
 /**
  * A readable view of any JSON file the app opens (#486): labelled fields, lists as items, dates and yes/no in words,
  * internal IDs and hashes left out. The app's own pages draw their data with purpose-built views; this is the
@@ -26,7 +27,7 @@ export function valueText(value: unknown): string | null {
   if (typeof value === "string") {
     if (ISO.test(value) && !Number.isNaN(Date.parse(value))) {
       const date = new Date(value);
-      return value.length > 10 ? date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : date.toLocaleDateString(undefined, { dateStyle: "medium", timeZone: "UTC" });
+      return value.length > 10 ? timeWords(date, { month: "short", day: "numeric", year: "numeric" }) : date.toLocaleDateString(undefined, { dateStyle: "medium", timeZone: "UTC" });
     }
     return value.trim() || null;
   }

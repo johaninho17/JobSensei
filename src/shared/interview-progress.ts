@@ -128,7 +128,7 @@ export const PLANNED_ROUNDS: Record<number, { id: string; stage: InterviewStage;
  * One interview in a job's process. `round` is its page: a prepared round, or the next one still to prepare. An
  * interview the user recorded without prep has no page.
  */
-export type InterviewStep = { id: string; label: string; stage: InterviewStage; state: "done" | "now" | "later"; date: string | null; round: InterviewRound | null; /** Not done and the job is finished: nothing is coming. */ over?: boolean };
+export type InterviewStep = { id: string; label: string; stage: InterviewStage; state: "done" | "now" | "later"; date: string | null; round: InterviewRound | null; /** Not done and the job is finished: nothing is coming. */ over?: boolean; /** How it went, in the user's words ("What happened?"). */ note?: string };
 
 /**
  * A job's interviews in order, the one source for the Jobs page, the job page, and the round page (#587): the
@@ -142,14 +142,14 @@ export function interviewSteps(overview: Pick<InterviewOverview, "rounds" | "kno
   const finished = finishedRounds(rounds, recorded);
   const left = recorded.filter((event) => ![...finished.values()].includes(event));
   const steps: InterviewStep[] = rounds.map((round) => {
-    return { id: round.id, label: round.label, stage: round.stage, state: finished.has(round.id) ? "done" : round.id === nowId ? "now" : "later", date: finished.get(round.id)?.date ?? round.scheduledDate, round, over: over && !finished.has(round.id) };
+    return { id: round.id, label: round.label, stage: round.stage, state: finished.has(round.id) ? "done" : round.id === nowId ? "now" : "later", date: finished.get(round.id)?.date ?? round.scheduledDate, round, over: over && !finished.has(round.id), ...(finished.get(round.id)?.note ? { note: finished.get(round.id)!.note } : {}) };
   });
   // Recorded without prep: before the first round of its stage still to do, or of a later one. "Other" says no stage, so
   // it follows the last done.
   left.forEach((event, index) => {
     const rank = RECORDED_RANK[event.round];
     const later = rank ? steps.findIndex((step) => (STAGE_RANK[step.stage] ?? 0) > rank || (STAGE_RANK[step.stage] === rank && step.state !== "done")) : steps.findIndex((step) => step.state !== "done");
-    steps.splice(later < 0 ? steps.length : later, 0, { id: `recorded-${index}`, label: event.round === "other" ? "Interview" : RECORDED_LABELS[event.round], stage: RECORDED_STAGE[event.round], state: "done", date: event.date, round: null });
+    steps.splice(later < 0 ? steps.length : later, 0, { id: `recorded-${index}`, label: event.round === "other" ? "Interview" : RECORDED_LABELS[event.round], stage: RECORDED_STAGE[event.round], state: "done", date: event.date, round: null, ...(event.note ? { note: event.note } : {}) });
   });
   if (open && next.kind === "prepare" && !nowId) {
     const planned = PLANNED_ROUNDS[Math.min(4, STAGE_RANK[next.stage] ?? 0)];

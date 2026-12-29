@@ -1,5 +1,6 @@
 // The Agy page's first view (#562, ledger U202 mock L): one card per run with its steps and time, and at the right the
 // queue and the quota that is left. Sending and chatting stay in the Agy panel; the queue is changed on Jobs.
+import { timeWords } from "../shared/dates";
 import { useEffect, useState } from "react";
 import { formatElapsed } from "../shared/duration";
 import { stoppedItem } from "../shared/job-queue";
@@ -14,7 +15,7 @@ const resultLabel = (entry: AgyActivity) => entry.result === "running" ? "Runnin
 /** Cards shown before "Show all". */
 const FIRST = 15;
 
-const whenText = (iso: string) => new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const whenText = (iso: string) => timeWords(new Date(iso), { month: "short", day: "numeric" });
 const resetText = (iso: string | null) => {
   if (!iso) return "";
   const hours = Math.max(0, (Date.parse(iso) - Date.now()) / 3_600_000);

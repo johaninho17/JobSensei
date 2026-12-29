@@ -11,15 +11,25 @@ export function parseDay(value: string): Date {
   return bare ? new Date(Number(bare[1]), Number(bare[2]) - 1, Number(bare[3])) : new Date(value);
 }
 
-/** When something happens, in the user's clock style: "3:40 PM" today, "Thu, Jan 1, 9:10 AM" on another day. */
-export function clockTime(at: string, now = Date.now()): string {
-  const date = new Date(at);
-  const time = { hour: "numeric", minute: "2-digit" } as const;
-  return localDay(date) === localDay(new Date(now)) ? date.toLocaleTimeString(undefined, time) : date.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", ...time });
+/** The computer's clock: 12 or 24 hours. Null until it is known: the language's own habit. */
+export type Clock = "h12" | "h23";
+let clock: Clock | null = null;
+/** Set once per process from the computer's setting (electron/clock-setting.ts), never from the language alone (#798). */
+export function setClock(next: Clock | null): void { clock = next; }
+
+/** A time of day the way the computer shows it, "3:40 PM" or "15:40", after the date parts asked for. Every time on screen comes from here. */
+export function timeWords(date: Date, day: Pick<Intl.DateTimeFormatOptions, "weekday" | "month" | "day" | "year"> = {}): string {
+  return date.toLocaleString(undefined, { ...day, hour: "numeric", minute: "2-digit", ...(clock ? { hourCycle: clock } : {}) });
 }
 
-/** A stored "HH:MM" start time in the user's own clock style. */
+/** When something happens: the time today, "Thu, Jan 1, 9:10 AM" on another day. */
+export function clockTime(at: string, now = Date.now()): string {
+  const date = new Date(at);
+  return timeWords(date, localDay(date) === localDay(new Date(now)) ? {} : { weekday: "short", month: "short", day: "numeric" });
+}
+
+/** A stored "HH:MM" start time as the computer shows times. */
 export function clockWords(time: string): string {
   const [hours, minutes] = time.split(":").map(Number);
-  return new Date(2000, 0, 1, hours, minutes).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  return timeWords(new Date(2000, 0, 1, hours, minutes));
 }

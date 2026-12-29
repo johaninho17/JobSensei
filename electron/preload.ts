@@ -13,6 +13,7 @@ const api: SenseiApi = {
     copyText: (text) => ipcRenderer.invoke("app:copy-text", text),
     browser: () => ipcRenderer.invoke("app:browser"),
     setBrowser: (choice) => ipcRenderer.invoke("app:set-browser", choice),
+    clock: ipcRenderer.sendSync("app:clock"),
   },
   firstSetup: {
     useResumeFile: (path) => ipcRenderer.invoke("first-setup:use-resume-file", path),

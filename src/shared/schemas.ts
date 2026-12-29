@@ -1684,6 +1684,8 @@ export interface SenseiApi {
     /** Where web links open on this computer, and the browsers installed. */
     browser(): Promise<{ choice: string; options: Array<{ id: string; name: string }> }>;
     setBrowser(choice: string): Promise<string>;
+    /** The computer's 12- or 24-hour setting, read when the page opens (electron/clock-setting.ts). */
+    clock: import("./dates").Clock | null;
   };
   workspace: {
     getSummary(): Promise<WorkspaceSummary>;

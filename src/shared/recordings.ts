@@ -135,3 +135,17 @@ export function jobAtCompany(jobId: string, company: string): boolean {
   for (let n = 1; n <= Math.min(3, segments.length); n += 1) if (segments.slice(0, n).join("") === key) return true;
   return false;
 }
+
+/** Words in a debrief's file name that say which round it was. */
+export const ROUND_WORDS: Array<[RegExp, RegExp]> = [
+  [/recruit|screen/i, /recruit|screen|phone/i],
+  [/hiring|manager/i, /hiring|manager|\bhm\b/i],
+  [/practical|technical|challenge|case/i, /practical|technical|tech|challenge|case|assessment/i],
+  [/final|panel|onsite/i, /final|panel|onsite|on-site/i],
+];
+
+/** Whether a recording's name says it was this round. */
+export function isOfRound(path: string, round: { id: string; label: string } | null): boolean {
+  const words = round && ROUND_WORDS.find(([pattern]) => pattern.test(`${round.id} ${round.label}`))?.[1];
+  return Boolean(words && words.test(path.split("/").pop() ?? ""));
+}
