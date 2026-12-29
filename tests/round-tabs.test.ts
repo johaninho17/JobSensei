@@ -55,7 +55,7 @@ describe("interview round page", () => {
   it("the sidebar's Mock Interview opens the mock page, where any current job and round can be practiced (#279)", () => {
     const app = readFileSync("src/renderer/App.tsx", "utf8");
     expect(app).toContain('const openMockInterview = () => void showPage("mock-home");');
-    expect(app).toContain("onClick={openMockInterview}");
+    expect(app).toContain('label: "Mock Interview", current: activePage === "mock-home", onOpen: openMockInterview');
   });
 
   it("names a round's debrief notes for the round", async () => {

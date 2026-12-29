@@ -9,7 +9,8 @@ import { messageOf } from "./app-shared";
 import { DocInline } from "./JobWorkspace";
 import { useUnsavedEdits, whenSaved } from "./unsaved";
 import { AppPage, ViewSwitch } from "./Templates";
-import { useUiState } from "./ui-state";
+import { useSharedUiState, useUiState } from "./ui-state";
+import { PROFILE_VIEW_KEY, PROFILE_PARTS, type ContextView } from "./page-parts";
 import { DropArea } from "./DropArea";
 
 /** Setup items that are filled in right in the row instead of in Settings. */
@@ -181,7 +182,6 @@ export function SetupHome({ readiness, profile, onProfileSaved, onRefresh, onAct
     : <AppPage className="setup-home" title="Setup" status={status}>{body}</AppPage>;
 }
 
-export type ContextView = "setup" | "sources" | "findings" | "answers" | "bullets" | "notes" | "resumes" | "jobs" | "stories";
 
 /** Career context: subtabs for sources, resumes, job files, and the profile's story bank and interview voice. */
 /**
@@ -203,15 +203,18 @@ export function ContextAdder({ onAdd, onReveal }: { onAdd: (kind: "structured" |
   </DropArea>;
 }
 
-export function ContextHome({ notice, setup, sources, findings, savedAnswers, bullets, notes, resumes, jobFiles, startView, onOpen }: { /** Questions and one line per list, shown under the Setup checklist only (#566); `show` opens another tab. */ notice: (show: (view: ContextView) => void) => React.ReactNode; /** Data findings and saved answers, each its own tab (#566): never listed in full on Setup. */ findings?: React.ReactNode; savedAnswers?: React.ReactNode; /** Reusable bullets (#567; was a Settings tab). */ bullets?: React.ReactNode; /** Setup as the Profile page's first tab (U78: Setup and Career context are one page). */ setup?: React.ReactNode; /** A tab to switch to when another page asks (Setup in the sidebar). */ startView?: "setup" | "sources" | null; sources: React.ReactNode; notes: React.ReactNode; resumes: React.ReactNode; jobFiles: React.ReactNode; onOpen: (path: string) => void }) {
-  const [view, setView] = useUiState<ContextView>("profile:view", startView === "setup" && setup ? "setup" : "sources");
+export function ContextHome({ notice, setup, sources, findings, savedAnswers, bullets, notes, resumes, jobFiles, startView, onOpen }: { /** Questions and one line per list, shown under the Setup checklist only (#566); `show` opens another tab. */ notice: (show: (view: ContextView) => void) => React.ReactNode; /** Data findings and saved answers, each its own tab (#566): never listed in full on Setup. */ findings?: React.ReactNode; savedAnswers?: React.ReactNode; /** Reusable bullets (#567; was a Settings tab). */ bullets?: React.ReactNode; /** Setup as the Profile page's first tab (U78: Setup and Career context are one page). */ setup?: React.ReactNode; /** A tab to switch to when another page asks (Setup in the sidebar). */ startView?: ContextView | null; sources: React.ReactNode; notes: React.ReactNode; resumes: React.ReactNode; jobFiles: React.ReactNode; onOpen: (path: string) => void }) {
+  const [view, setView] = useSharedUiState<ContextView>(PROFILE_VIEW_KEY, startView === "setup" && setup ? "setup" : "sources");
   useEffect(() => { if (startView && (startView !== "setup" || setup)) setView(startView); }, [startView, setup !== undefined]);
+  // The lists' names and order are page-parts.ts's; a part this page was given no content for is left out.
+  const missing: Partial<Record<ContextView, boolean>> = { setup: !setup, findings: !findings, answers: !savedAnswers, bullets: !bullets, notes: !notes };
+  const parts = PROFILE_PARTS.filter((part) => !missing[part.id]);
   return <AppPage className="context-home" title={setup ? "Profile" : "Career context"} tip={FEATURES.candidates ? "The candidate's resume, files, and your notes: what Agy may use when tailoring. Files are only read, never changed." : setup ? "Your setup and the sources Agy treats as facts about you. Source files are only read, never changed." : "The sources Agy treats as facts about you. Source files are only read, never changed."}
     views={<ViewSwitch<ContextView>
       label="Career context sections"
       value={view}
       onChange={(next) => whenSaved(() => setView(next))}
-      views={[...(setup ? [{ id: "setup" as const, label: "Setup" }] : []), { id: "sources" as const, label: "Sources", group: "Career files" }, ...(findings ? [{ id: "findings" as const, label: "Findings", group: "Your data" }] : []), ...(savedAnswers ? [{ id: "answers" as const, label: "Saved answers", group: "Your data" }] : []), ...(bullets ? [{ id: "bullets" as const, label: "Reusable bullets", group: "Your data" }] : []), ...(notes ? [{ id: "notes" as const, label: "Recruiter notes", group: "Career files" }] : []), { id: "resumes" as const, label: "Resumes", group: "Career files" }, { id: "jobs" as const, label: "Job files", group: "Career files" }, ...(FEATURES.interviewProfile ? [{ id: "stories" as const, label: "Story bank", group: "Interview" }] : [])]}
+      views={parts}
     />}>
       {/* Setup is the checklist first, then questions and one line per list (#566). Without a Setup tab the lines lead every tab. */}
       {view === "setup" && setup && <>{setup}{notice(setView)}</>}

@@ -11,12 +11,12 @@ import { useEffect, useMemo, useState } from "react";
 import {
   DEFAULT_JOB_SEARCH_SETTINGS, SEARCH_BOARDS, SEARCH_LEVELS, SKIPPED_BOARDS, WORK_SETUPS, DEFAULT_RANKING, QUIET_DAYS, effectiveFit, rankInbox, searchProgressText, shortDay, type RankingWeights,
   type InboxItem, type JobSearchSettings, type JobSearchState, type ScheduleInfo, type SearchRun, type SearchStatus, type WatchedSuggestion, areasFor, quietCompanies, repeatsAgyFailure, searchLooksFor, joinPlaces, parsePlaces } from "../shared/job-search";
-import { oneOf, useUiState } from "./ui-state";
+import { oneOf, useSharedUiState, useUiState } from "./ui-state";
+import { SEARCH_PARTS, SEARCH_VIEW_KEY, type SearchView } from "./page-parts";
 import { Section } from "./Section";
 import { draftFound, foundError, foundRowId, saveFound } from "./found-actions";
 import { boardKey, boardName, boardRef } from "../shared/boards";
 
-type Tab = "matches" | "drafting" | "saved" | "dismissed" | "settings" | "runs";
 type Sort = "fit" | "newest" | "company";
 const SORTS = ["fit", "newest", "company"] as const satisfies readonly Sort[];
 
@@ -73,7 +73,7 @@ export function JobSearchView({ ranking = DEFAULT_RANKING, status, focusId, onQu
   onToast: (message: string, undo?: () => void) => void;
 }) {
   // Tab and the last loaded search stay for the session, so a return visit shows them at once (#452).
-  const [tab, setTab] = useUiState<Tab>("search:tab", "matches");
+  const [tab, setTab] = useSharedUiState<SearchView>(SEARCH_VIEW_KEY, "matches");
   const [settings, setSettings] = useUiState<JobSearchSettings | null>("search:settings", null);
   const [state, setState] = useUiState<JobSearchState | null>("search:state", null);
   const running = status.running;
@@ -233,16 +233,9 @@ export function JobSearchView({ ranking = DEFAULT_RANKING, status, focusId, onQu
   }
 
   const visibleNew = live.filter((item) => item.status === "new").map((item) => item.id);
+  const counts: Partial<Record<SearchView, number>> = { matches: newCount, drafting: drafting.length, saved: savedItems.length, dismissed: dismissedItems.length, runs: state?.runs.length };
   return <AppPage className="job-search" title="Job Search"
-    views={<ViewSwitch<Tab> label="Job Search" value={tab} onChange={setTab} views={[
-      // Two grouped segments (#239): the found jobs, and the search itself.
-      { id: "matches", label: "Matches", count: newCount || null, group: "Matches" },
-      { id: "drafting", label: "Sent for drafts", count: drafting.length || null, group: "Matches" },
-      { id: "saved", label: "Saved", count: savedItems.length || null, group: "Matches" },
-      { id: "dismissed", label: "Dismissed", count: dismissedItems.length || null, group: "Matches" },
-      { id: "settings", label: "Search settings", group: "Search" },
-      { id: "runs", label: "Runs", count: state?.runs.length || null, group: "Search" },
-    ]} />}
+    views={<ViewSwitch<SearchView> label="Job Search" value={tab} onChange={setTab} views={SEARCH_PARTS.map((part) => ({ ...part, count: counts[part.id] || null }))} />}
     status={<>{running ? <strong role="status">{searchProgressText(status)} You can leave this page.</strong>
       : lastRun && lastRun.status !== "running" ? <span title={runSummary(lastRun, state?.runs)}>{`Last ${lastRun.source === "watched" ? "check" : "search"} ${timeWords(new Date(lastRun.startedAt), { weekday: "short" })}: ${lastRun.status === "failed" ? "didn't finish" : `${lastRun.added} new`}`}</span> : null}
       {settings && <ScheduleStatus settings={settings} onTurnOn={() => void turnOnSchedule()} />}</>}

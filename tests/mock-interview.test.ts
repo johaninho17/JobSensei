@@ -78,7 +78,7 @@ describe("saved mocks", () => {
 
   it("the page is in the Interviews sidebar group and every ending saves", () => {
     const app = readFileSync("src/renderer/App.tsx", "utf8");
-    expect(app).toContain('id="side-interviews-views"');
+    expect(app).toMatch(/<SideGroup id="interviews"[\s\S]{0,700}label: "Mock Interview"/);
     expect(app).toContain("Mock Interview");
     expect(readFileSync("src/renderer/MockInterviewView.tsx", "utf8")).toContain("useEffect(() => () => call.current?.end(), [])");
   });
