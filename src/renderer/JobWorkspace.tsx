@@ -12,7 +12,7 @@ import { overrideLabel } from "../shared/job-overrides";
 import { locationLine } from "../shared/posting-fields";
 import { PostingSections, usePostingReading } from "./PostingReading";
 import { PAY_SYMBOLS, normalPayText } from "../shared/pay";
-import { TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, draftedLabel, isArchived, readyToSend } from "../shared/tracker";
+import { notSentYet, TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, draftedLabel, isArchived, readyToSend } from "../shared/tracker";
 import { DRAFT_ACTION_ID, type JobAction } from "./job-actions";
 import type { QueuePlace } from "../shared/job-queue";
 import { markdownHtml } from "./markdown";
@@ -32,6 +32,7 @@ import { askAbout, lineShown, useAgyLine, useDocumentOnScreen, useJobLines } fro
 import type { LineChoice } from "./line-card";
 import { ASK_AGY, notesOf, openFindings } from "./line-marks";
 import { documentText, linesOf } from "../shared/job-lines";
+import { ToolNotes, useToolNotes } from "./ToolNotes";
 import { DocumentView, FinishedPage, PdfTextSizeSelect, documentsChanged, pdfsCreated, usePdfFreshness, type DocumentNotes } from "./Documents";
 import { jobSteps, mainAction, type JobStep, type PdfState } from "./job-main-action";
 import { documentNotes, findingDocument, type NoteDocument } from "../shared/line-notes";
@@ -164,6 +165,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, onAskAgy,
     await onUpdateTracker({ status: "applied", appliedAt: localDay() });
   }
   const setStatus = (status: TrackerStatus) => void (status === "applied" && ready ? markApplied() : onUpdateTracker({ status }));
+  const unsent = notSentYet(job);
   const nowStep = steps.find((step) => step.state === "now");
   const main = mainAction({ next, closed: isArchived(job) || trackerStatus === "rejected" || trackerStatus === "withdrawn", ready, errors: errorCount, pdf: resumeMarkdown ? pdfState : null, letter: Boolean(coverLetterMarkdown), marksApplied: FEATURES.pdfsMarkApplied, round: nowStep ? roundAction(nowStep, FEATURES.mockInterview) : undefined });
   const [showFix, setShowFix] = useState(false);
@@ -297,6 +299,8 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, onAskAgy,
         </div>
         <div className="job-head-meta">
           <label className={`tracker-select is-${trackerStatus}`}><span className="sr-only">Application status</span><select value={trackerStatus} onChange={(event) => setStatus(event.target.value as TrackerStatus)}>{TRACKER_STATUSES.map((value) => <option key={value} value={value}>{value === "saved" && job.hasApplicationMaterials ? draftedLabel() : TRACKER_LABELS[value]}</option>)}</select></label>
+          {/* Making the PDFs marks the job applied; this takes it back the same day, also after a restart (#718). */}
+          {unsent && <button className="btn-link" onClick={() => void onUpdateTracker(unsent)}>I didn't send it</button>}
           {job.rating !== null && (evaluation
             ? <button className="job-head-fit" aria-label={`Fit ${job.rating.toFixed(1)} of 5, open the evaluation`} onClick={() => openAppView("evaluation")}>Fit <strong>{job.rating.toFixed(1)}</strong></button>
             : <span>Fit <strong>{job.rating.toFixed(1)}</strong></span>)}
@@ -337,7 +341,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, onAskAgy,
           </section>}
           <TrackerPanel job={job} onUpdate={onUpdateTracker} />
         </div>
-        {job.rating === null && <div className="overview-col"><FitPanel job={job} /></div>}
+        {job.rating === null && <div className="overview-col">{!job.hasApplicationMaterials && <AskedPanel job={job} path={jobDescription?.relativePath ?? null} />}<FitPanel job={job} /></div>}
       </div>
     </div>}
     {activeTab === "application" && <>
@@ -929,19 +933,45 @@ function FitPanel({ job }: { job: JobFolderSummary }) {
   const gaps = (job.requirementGaps.length ? job.requirementGaps : job.ratingGaps.filter((item) => !/^none\b/i.test(item)).map((item) => item.replace(/^(?:must|req):\d+\s*/i, ""))).filter((gap) => !listed.has(gap.toLowerCase())).slice(0, 6);
   const of = (status: string) => job.mustHaves.filter((item) => item.status === status).map((item) => item.requirement);
   const met = job.mustHaves.length ? of("met") : job.ratingHighlights.slice(0, 4);
-  const list = (items: string[], tone: "blocker" | "learnable" | "met", mark: string, says: string) => items.map((item) => <li key={item} className={`is-${tone}`}><span aria-hidden="true">{mark}</span><span><span className="sr-only">{says}: </span>{item}</span></li>);
+  const rows = (items: string[], tone: "blocker" | "learnable" | "met", mark: string, says: string) => items.map((text): AskedRow => ({ id: `${says}:${text}`, text, tone, mark, says }));
   return <Panel title="Fit" className="fit-panel">
     <p className="fit-line"><strong className="tabular">{job.rating.toFixed(1)}</strong> <span className="muted">of 5, {job.rating >= gate ? "at or above your bar" : `below your bar of ${gate.toFixed(1)}`}</span></p>
     {job.mustHaves.length > 0 && <p className="fit-needs">{mustHaveLine(job.mustHaves)}</p>}
-    <ul className="fit-list">{list(of("blocker"), "blocker", "✕", "Blocker")}{list(of("learnable"), "learnable", "○", "To learn")}{!job.mustHaves.length && list(gaps, "learnable", "○", "Gap")}</ul>
-    {job.mustHaves.length > 0 && gaps.length > 0 && <details className="fit-fold"><summary>{plural(gaps.length, "other gap")}</summary><ul className="fit-list">{list(gaps, "learnable", "○", "Gap")}</ul></details>}
-    {met.length > 0 && <details className="fit-fold"><summary>{job.mustHaves.length ? `${met.length} met` : plural(met.length, "strength")}</summary><ul className="fit-list">{list(met, "met", "✓", "Met")}</ul></details>}
+    <AskedList key={job.id} rows={[...rows(of("blocker"), "blocker", "✕", "Blocker"), ...rows(of("learnable"), "learnable", "○", "To learn"), ...rows(gaps, "learnable", "○", "Gap"), ...rows(met, "met", "✓", "Met")]} />
     <div className="fit-foot">
       {job.ratingConfidence && <span title={CONFIDENCE_MEANING[job.ratingConfidence]}>{job.ratingConfidence[0]!.toUpperCase()}{job.ratingConfidence.slice(1)} confidence</span>}
       {/* Agy's settings when these drafts were made: a detail of the fit, not a header fact (#221). */}
       {job.hasApplicationMaterials && <span title={`Agy's settings when these drafts were made: ${score.score} of 100. Higher means more lenient. See Agy → Behavior.`}>Settings {settingsScoreLabel(score)}</span>}
       {job.stretch && <StretchSummary stretch={job.stretch} />}
     </div>
+  </Panel>;
+}
+
+type AskedRow = { id: string; text: string; tone: "blocker" | "learnable" | "met" | "open"; mark: string; says: string };
+/** How many requests stand open; the rest is behind one button (#789). */
+const FIRST_ASKED = 5;
+/** What the posting asks for, each with its mark: those to look at first, five of them, then Show all. */
+function AskedList({ rows, under }: { rows: AskedRow[]; under?: (row: AskedRow) => React.ReactNode }) {
+  const [all, setAll] = useState(false);
+  // A row with a question under it is never hidden.
+  const asks = rows.filter((row) => under?.(row));
+  const shown = all ? rows : [...asks, ...rows.filter((row) => !asks.includes(row))].slice(0, Math.max(FIRST_ASKED, asks.length));
+  if (!rows.length) return null;
+  return <><ul className="fit-list">{shown.map((row) => <li key={row.id} className={`is-${row.tone}`}><span aria-hidden="true">{row.mark}</span><span>{row.says && <span className="sr-only">{row.says}: </span>}{row.text}{under?.(row)}</span></li>)}</ul>
+    {rows.length > shown.length || all && rows.length > FIRST_ASKED ? <button className="btn-link" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${rows.length}`}</button> : null}</>;
+}
+
+/** Before a draft: what the posting asks for, and once for a tool the files don't show, whether it was used (#733). */
+function AskedPanel({ job, path }: { job: JobFolderSummary; path: string | null }) {
+  const posting = usePostingReading(path);
+  const tools = useToolNotes(FEATURES.profileQuestions && path && !isArchived(job) ? job.id : null, posting);
+  const asked = [...posting?.requirements ?? []].sort((a, b) => Number(a.kind === "responsibility") - Number(b.kind === "responsibility"));
+  if (!asked.length) return null;
+  return <Panel title="Requirements and duties" className="fit-panel">
+    <AskedList key={job.id} rows={asked.map((item) => ({ id: item.id, text: item.text, tone: "open", mark: "·", says: "" }))} under={(row) => {
+      const notes = tools.notes.filter((note) => note.requestId === row.id);
+      return notes.length ? <ToolNotes jobId={job.id} notes={notes} onAnswered={tools.reload} /> : null;
+    }} />
   </Panel>;
 }
 

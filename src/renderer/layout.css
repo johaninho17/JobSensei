@@ -2096,3 +2096,4 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .agy-line small { color: var(--muted); font-size: var(--fs-14); }
 .agy-line-chat { justify-self: start; }
 .tool-notes { display: grid; gap: var(--space-2); }
+.fit-list .is-open > :first-child { color: var(--muted); }

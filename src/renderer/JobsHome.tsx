@@ -12,7 +12,7 @@ import { STALE_DAYS, STATUS_GROUPS, TRACKER_LABELS, effectiveAppliedAt, effectiv
 import { agySignedIn, type Readiness } from "../shared/readiness";
 import { CompanyStrip, JobFilters, SavedViews, storeJobViews, storedJobViews } from "./JobOrganize";
 import { NARROW_PAGE } from "./shell-layout";
-import { AppPage, CompanyMark, GroupHead, PeekPanel, PeekSection, ViewSwitch } from "./Templates";
+import { AppPage, CompanyMark, GroupHead, ViewSwitch } from "./Templates";
 import { GROUPINGS, NO_FACETS, countWithin, facetChips, settingsSortKey, groupJobs, matchesFacets, type Grouping, type JobFacets, type JobView } from "../shared/job-organize";
 import { FitBadge, type JobWorkspaceTab, type QueueJob, jobCompany, formatJobDate, messageOf, plural, saveFavoriteJobIds, storedFavoriteJobIds } from "./app-shared";
 import { useDismiss } from "./menu-dismiss";
@@ -159,13 +159,6 @@ export function emptyJobsLine({ total, inTab, tab, tabLabel }: { total: number; 
   return { text: "No jobs match your search or filters.", action: "clear" };
 }
 
-/** A row's first click opens the preview, which can land under the pointer or push the rows down, so the second press of
- * that double-click may hit the preview or another row. The page opens `pending`, the row the first click was on,
- * wherever the second press lands (#584). */
-export function secondPressOpensJob({ detail, pending }: { detail: number; pending: string | null }): boolean {
-  return detail === 2 && pending !== null;
-}
-
 export function JobsHome({ jobs, onArchiveQuiet, onOrderChange, onOpenJob, onOpenJobView, onOpenEvaluation, onMoveToTrash, onUpdateTracker, onToast, statusGroup, onStatusGroup: setStatusGroup, queue, agyReady, onOpenAgy, onSaveQueue, onQueueJob, onAddJob, setup }: { /** Archives applications with no reply, now and from then on (#650): null once that is on, missing in the Recruiter Edition. */ onArchiveQuiet?: (() => void) | null; onAddJob: () => void; onOrderChange?: (ids: string[]) => void; agyReady: boolean; onOpenAgy: () => void; onToast: (message: string, undo?: () => void) => void; statusGroup: string | null; onStatusGroup: (group: string | null) => void; queue: JobQueue; onSaveQueue: (queue: JobQueue) => void; onQueueJob: QueueJob; setup: React.ReactNode; jobs: JobFolderSummary[]; onOpenJob: (jobId: string) => void; onOpenJobView: (jobId: string, tab: JobWorkspaceTab, roundId?: string) => void; onOpenEvaluation: (jobId: string) => void; onMoveToTrash: (jobId: string) => void; onUpdateTracker: (jobId: string, update: JobTrackerUpdate, options?: { quiet?: boolean; undoOf?: TrackerStatus }) => Promise<(() => Promise<void>) | undefined> }) {
   const [query, setQuery] = useUiState("jobs:query", "");
   // Add jobs stays as the user left it, across pages and restarts (#452); it takes focus only when just opened.
@@ -295,39 +288,18 @@ export function JobsHome({ jobs, onArchiveQuiet, onOrderChange, onOpenJob, onOpe
   const menuHandlers = (job: JobFolderSummary): JobMenuHandlers => ({ onOpen: () => onOpenJob(job.id), onOpenEvaluation: () => onOpenEvaluation(job.id), onOpenInterview: job.interviewRoundLabel ? () => onOpenJobView(job.id, "interview") : null, onMoveToTrash: () => onMoveToTrash(job.id), onSetStatus: (status) => void onUpdateTracker(job.id, { status: statusOfGroup(status) }), onArchive: (archive) => void archiveJob(job, archive), favorite: favorites.has(job.id), onToggleFavorite: () => toggleFavorite(job.id) });
   const filterLabels: Record<JobsFilter, string> = { all: "All", active: "Active", interviewing: "Interviewing", review: "Needs review", favorites: "Favorites", quiet: `No news ${STALE_DAYS}+ days` };
   const name = (job: JobFolderSummary) => jobCompany(job);
-  // Peek (#551, mock A): a click shows the job at the right; a double-click, Enter, or Open job opens it. Where the page
-  // has no room for the peek, the click opens the job (U211).
-  const [peekId, setPeekId] = useUiState<string | null>("jobs:peek", null);
-  const peekJob = peekId ? visibleJobs.find((job) => job.id === peekId) ?? null : null;
-  const peekedBy = useRef<string | null>(null);
+  // A click opens the job (#782). The second press of a double-click would land on the job page's own buttons.
   const openAtOnce = (jobId: string) => {
-    // The second press of a double-click would land on the job page's own buttons.
     window.addEventListener("click", (event) => { if (event.detail > 1) { event.preventDefault(); event.stopPropagation(); } }, { capture: true, once: true });
     onOpenJob(jobId);
   };
-  const rowClick = (job: JobFolderSummary, event: MouseEvent | React.KeyboardEvent) => { if (selecting || event.metaKey || event.ctrlKey) toggleSelected(job.id, event as { shiftKey?: boolean }); else if ((event.currentTarget as Element).closest(".app-page")!.clientWidth < NARROW_PAGE) openAtOnce(job.id); else { peekedBy.current = event.type === "click" ? job.id : null; setPeekId(job.id); } };
-  const openJobRef = useRef(onOpenJob);
-  openJobRef.current = onOpenJob;
-  useEffect(() => {
-    const opens = (event: globalThis.MouseEvent) => secondPressOpensJob({ detail: event.detail, pending: peekedBy.current });
-    // Caught on the way down, so the click never also works the row or the preview button it landed on.
-    const click = (event: globalThis.MouseEvent) => {
-      if (!opens(event)) { if (event.detail <= 1) peekedBy.current = null; return; }
-      event.preventDefault();
-      event.stopPropagation();
-      const jobId = peekedBy.current!;
-      peekedBy.current = null;
-      openJobRef.current(jobId);
-    };
-    document.addEventListener("click", click, true);
-    return () => { document.removeEventListener("click", click, true); };
-  }, []);
+  const rowClick = (job: JobFolderSummary, event: MouseEvent | React.KeyboardEvent) => { if (selecting || event.metaKey || event.ctrlKey) toggleSelected(job.id, event as { shiftKey?: boolean }); else openAtOnce(job.id); };
   const statusSelect = (job: JobFolderSummary) => <span className={`tracker-select row-status is-${readyToSend(job) ? "saved" : effectiveStatus(job)}`} onClick={(event) => event.stopPropagation()}><select value={effectiveStatus(job)} aria-label={`Status of ${name(job)}, ${job.title ?? "role"}`} onChange={(event) => void onUpdateTracker(job.id, { status: event.target.value as TrackerStatus })}>{TRACKER_STATUSES.map((status) => <option key={status} value={status}>{status === effectiveStatus(job) ? statusLabel(job) : TRACKER_LABELS[status]}</option>)}</select></span>;
   // A sortable column header: click sorts by it (the Display menu's Sort shows the same choice).
   const sortHead = (key: JobsSort, label: string) => <span role="columnheader" aria-sort={sort === key ? (key === "added" || key === "fit" ? "descending" : "ascending") : undefined}><button className="th-sort" onClick={() => setSort(key)}>{label}{sort === key ? <span aria-hidden="true"> {key === "added" || key === "fit" ? "↓" : "↑"}</span> : null}</button></span>;
   // List (#518, #551): Role and Company are their own columns; interview prep lives on the job page, not in the list.
   const columns = ["fit", "role", "company", fields.location ? "location" : "", "status", fields.added ? "added" : "", "actions"].filter(Boolean);
-  // Wide, narrow and tiny grids (#551): a narrow page drops Location and Added, a tiny one Status too (the peek shows it).
+  // Wide, narrow and tiny grids (#551): a narrow page drops Location and Added, a tiny one Status too.
   const grid = { "--job-grid": jobGrid(columns, selecting), "--job-grid-narrow": jobGrid(columns.filter((column) => column !== "location" && (byApplied || column !== "added")), selecting), "--job-grid-tiny": jobGrid(columns.filter((column) => column !== "location" && column !== "added" && column !== "status"), selecting) } as React.CSSProperties;
   const listHead = <div className="job-list-head" role="row" style={grid}>
     {selecting && <span role="columnheader"><span className="sr-only">Selected</span></span>}
@@ -337,7 +309,7 @@ export function JobsHome({ jobs, onArchiveQuiet, onOrderChange, onOpenJob, onOpe
     {fields.added && <span className={dateColumn}>{sortHead("added", byApplied ? "Applied" : "Added")}</span>}
     <span role="columnheader"><span className="sr-only">Favorite and actions</span></span>
   </div>;
-  const renderRows = (list: JobFolderSummary[]) => list.map((job) => <div key={job.id} role="row" tabIndex={0} className={`job-row${selected.has(job.id) ? " is-selected" : ""}${peekId === job.id ? " is-peeked" : ""}`} aria-selected={selecting ? selected.has(job.id) : peekId === job.id} style={grid}
+  const renderRows = (list: JobFolderSummary[]) => list.map((job) => <div key={job.id} role="row" tabIndex={0} className={`job-row${selected.has(job.id) ? " is-selected" : ""}`} aria-selected={selecting ? selected.has(job.id) : undefined} style={grid}
       onClick={(event) => rowClick(job, event)} onDoubleClick={selecting ? () => onOpenJob(job.id) : undefined}
       onKeyDown={(event) => { if (event.target !== event.currentTarget) return; if (event.key === "Enter") { event.preventDefault(); onOpenJob(job.id); } else if (event.key === " ") { event.preventDefault(); rowClick(job, event); } }}>
       {selecting && <span role="cell"><input type="checkbox" className="job-select" checked={selected.has(job.id)} aria-label={`Select ${name(job)}, ${job.title ?? "role"}`} onClick={(event) => event.stopPropagation()} onChange={(event) => toggleSelected(job.id, { shiftKey: (event.nativeEvent as globalThis.MouseEvent).shiftKey })} /></span>}
@@ -445,33 +417,16 @@ export function JobsHome({ jobs, onArchiveQuiet, onOrderChange, onOpenJob, onOpe
     </details>
   </>;
   // The second press of a double-click on a row must not open the preview's status menu or select its text (#584).
-  const peek = peekJob && view === "list" ? <div className="peek-press" onMouseDownCapture={(event) => { if (secondPressOpensJob({ detail: event.detail, pending: peekedBy.current })) event.preventDefault(); }}><PeekPanel label={`${name(peekJob)}, ${peekJob.title ?? "role"}`} onClose={() => setPeekId(null)}>
-    <PeekSection>
-      <CompanyMark name={name(peekJob)} size="l" />
-      <h2 className="peek-title">{peekJob.title ?? "Role not recorded"}</h2>
-      <p className="muted">{name(peekJob)}</p>
-      <div className="fact-chips">{[peekJob.location, peekJob.role?.workMode ? peekJob.role.workMode.charAt(0).toUpperCase() + peekJob.role.workMode.slice(1) : null, peekJob.role?.pay, `Added ${formatJobDate(peekJob.createdAt)}`].filter((fact): fact is string => Boolean(fact)).map((fact) => <span key={fact}>{fact}</span>)}</div>
-      <div className="peek-actions"><button className="btn-primary" onClick={() => onOpenJob(peekJob.id)}>Open job</button>{statusSelect(peekJob)}</div>
-    </PeekSection>
-    <PeekSection title="Fit">
-      <p className="peek-fit"><FitBadge rating={peekJob.rating} gate={jobSettingsScore(peekJob.settingsScore).behavior.fit.gate} /> <span className="muted">{peekJob.rating === null ? "Not rated yet" : peekJob.rating >= jobSettingsScore(peekJob.settingsScore).behavior.fit.gate ? "At or above your bar" : "Below your bar"}</span></p>
-      {peekJob.mustHaves.length > 0 && <ul className="peek-musts">{peekJob.mustHaves.map((item) => <li key={item.requirement} className={`is-${item.status}`}><span className="peek-must-state">{item.status === "met" ? "Met" : item.status === "learnable" ? "Learnable" : "Blocker"}</span>{item.requirement}</li>)}</ul>}
-      <button className="btn-link" onClick={() => onOpenEvaluation(peekJob.id)}>Open checks and fit</button>
-    </PeekSection>
-    {FEATURES.interviews && effectiveStatus(peekJob) === "interviewing" && peekJob.interviewRoundLabel && <PeekSection title="Interview">
-      <button className="btn-link" onClick={() => onOpenJobView(peekJob.id, "interview")}>{peekJob.interviewRoundLabel}</button>
-    </PeekSection>}
-  </PeekPanel></div> : null;
-  // Clearing search and filters only helps when the view has jobs they hide.
   const empty = visibleJobs.length ? null : emptyJobsLine({ total: jobs.length, inTab: jobs.filter((job) => inTab(job, tab)).length, tab, tabLabel: JOB_TABS.find((candidate) => candidate.id === tab)!.label });
   // With no jobs there is nothing to count, search, filter or switch between.
+
   return <AppPage className="jobs-home" title="Jobs" titleId="jobs-title" status={jobs.length ? jobsHeadCount(jobs, visibleJobs.length) : undefined}
     views={jobs.length > 0 && <ViewSwitch label="Jobs by status" views={headViews} value={tab} onChange={(id) => setStatusGroup(id)} />}
     actions={FEATURES.candidates
       ? <button className="btn-primary" aria-expanded={addOpen} aria-controls="job-queue" onClick={() => { setFocusAdd(!addOpen); setAddOpen(!addOpen); }}>{addOpen ? "Close" : "Add jobs"}</button>
       // The add-job panel is the one way a posting becomes a job (#516, U183); the Recruiter Edition keeps its Postings flow.
       : <button className="btn-primary" aria-haspopup="dialog" onClick={onAddJob}>Add job</button>}
-    toolbar={jobs.length > 0 && toolbar} aside={peek}>
+    toolbar={jobs.length > 0 && toolbar}>
     <JobQueueBox open={FEATURES.candidates && addOpen} onClose={() => setAddOpen(false)} focus={focusAdd} queue={queue} jobs={jobs} agyReady={agyReady} onOpenAgy={onOpenAgy} onSave={onSaveQueue} onQueueJob={onQueueJob} onOpenJob={onOpenJob} />
     {setup}
     {facets.company && <CompanyStrip jobs={jobs} company={facets.company} onOpenJob={(jobId, jobView) => jobView ? onOpenJobView(jobId, jobView) : onOpenJob(jobId)} onClear={() => setFacets({ ...facets, company: null })} />}
