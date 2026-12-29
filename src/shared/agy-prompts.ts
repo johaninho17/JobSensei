@@ -7,18 +7,18 @@ const GET_BETTER = ".agents/workflows/jobsensei-get-better.md";
 
 const OPENINGS = {
   search: {
-    says: "Looked for jobs",
+    says: "Look for jobs",
     opening: "Find up to {} companies in the United States that are hiring now for the roles below, quickly",
     before: ["Find up to {} current job postings, quickly (a few searches, no more than a few minutes) in the United States that match the search below."],
   },
-  ratings: { says: "Rated the jobs it found", opening: "Rate how well this candidate fits each job below, from 1 (poor) to 5 (excellent).", before: [] },
-  questions: { says: "Answered application questions", opening: "You are helping the candidate with the written questions on their application for {}. Reply with JSON only, matching the schema.", before: [] },
-  filing: { says: "Filed your answers", opening: `Follow .agents/workflows/jobsensei-file-answers.md to file these answers. ${STAFF}`, before: [] },
-  analysis: { says: "Looked through your files", opening: `Follow .agents/workflows/jobsensei-data-analysis.md. ${STAFF}`, before: [] },
-  recording: { says: "Reviewed a recording", opening: `Follow .agents/workflows/jobsensei-debrief-review.md and ${GET_BETTER}. ${STAFF}`, before: [`Follow .agents/workflows/jobsensei-debrief-review.md. ${STAFF}`] },
-  practice: { says: "Reviewed a practice interview", opening: `Follow .agents/workflows/jobsensei-mock-review.md and ${GET_BETTER}. ${STAFF}`, before: [`Follow .agents/workflows/jobsensei-mock-review.md. ${STAFF}`] },
-  line: { says: "Rewrote one line", opening: "Rewrite ONE line of a candidate's {} as they ask. Read no files and run no commands; everything you need is here.", before: [] },
-  letter: { says: "Wrote your base letter", opening: "Write {}'s base cover letter: the letter every job's letter will start from. Return JSON only:", before: [] },
+  ratings: { says: "Rate the jobs found", opening: "Rate how well this candidate fits each job below, from 1 (poor) to 5 (excellent).", before: [] },
+  questions: { says: "Answer application questions", opening: "You are helping the candidate with the written questions on their application for {}. Reply with JSON only, matching the schema.", before: [] },
+  filing: { says: "File your answers", opening: `Follow .agents/workflows/jobsensei-file-answers.md to file these answers. ${STAFF}`, before: [] },
+  analysis: { says: "Look through your files", opening: `Follow .agents/workflows/jobsensei-data-analysis.md. ${STAFF}`, before: [] },
+  recording: { says: "Review a recording", opening: `Follow .agents/workflows/jobsensei-debrief-review.md and ${GET_BETTER}. ${STAFF}`, before: [`Follow .agents/workflows/jobsensei-debrief-review.md. ${STAFF}`] },
+  practice: { says: "Review a practice interview", opening: `Follow .agents/workflows/jobsensei-mock-review.md and ${GET_BETTER}. ${STAFF}`, before: [`Follow .agents/workflows/jobsensei-mock-review.md. ${STAFF}`] },
+  line: { says: "Rewrite one line", opening: "Rewrite ONE line of a candidate's {} as they ask. Read no files and run no commands; everything you need is here.", before: [] },
+  letter: { says: "Write your base letter", opening: "Write {}'s base cover letter: the letter every job's letter will start from. Return JSON only:", before: [] },
 } as const;
 
 export type BackgroundPrompt = keyof typeof OPENINGS;

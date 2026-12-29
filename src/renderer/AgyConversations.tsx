@@ -2,14 +2,21 @@
 // one, or delete one or many. The main process stops Agy before any of these (electron/agy-conversations.ts).
 import { timeWords } from "../shared/dates";
 import { useEffect, useState } from "react";
-import type { AgyConversationSummary } from "../shared/schemas";
+import type { AgyConversationSummary, JobFolderSummary, JobQueue } from "../shared/schemas";
+import { conversationLines, splitConversations } from "../shared/agy-conversation-words";
+import { Section } from "./Section";
+import { CompanyMark } from "./Templates";
 import { askConfirm } from "./confirm";
 
 const when = (iso: string) => timeWords(new Date(iso), { month: "short", day: "numeric" });
 
-export function AgyConversations({ onOpened }: { /** Show the Agy panel after a resume or a new conversation. */ onOpened: () => void }) {
+/** Jobs shown of one conversation before "Show N more". */
+const LINES = 3;
+
+export function AgyConversations({ jobs, queue, onOpened }: { jobs: JobFolderSummary[]; queue: JobQueue; /** Show the Agy panel after a resume or a new conversation. */ onOpened: () => void }) {
   const [list, setList] = useState<AgyConversationSummary[] | null>(null);
   const [chosen, setChosen] = useState<Set<string>>(new Set());
+  const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const load = () => window.sensei.terminal.conversations().then(setList, (error: unknown) => setProblem(error instanceof Error ? error.message : String(error)));
@@ -29,9 +36,40 @@ export function AgyConversations({ onOpened }: { /** Show the Agy panel after a 
   };
   const toggle = (id: string) => setChosen((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
 
+  const { own, background } = splitConversations(list ?? []);
+  const row = (entry: AgyConversationSummary) => {
+    const lines = conversationLines(entry, jobs, queue.items);
+    const shown = unfolded.has(entry.id) ? lines : lines.slice(0, LINES);
+    const first = lines[0];
+    const name = [first?.company, first?.role, first?.what ?? entry.prompt, when(entry.lastUsedAt)].filter(Boolean).join(", ");
+    // Each job of the conversation has its own line, and what was done stands beside it on the same line.
+    const all = { gridRow: `1 / span ${shown.length + 1}` };
+    return <div key={entry.id} role="row" className={`agy-conversation-row${chosen.has(entry.id) ? " is-selected" : ""}`}>
+      <span role="cell" style={all}><input type="checkbox" checked={chosen.has(entry.id)} onChange={() => toggle(entry.id)} aria-label={`Choose: ${name}`} /></span>
+      <div role="cell" className="agy-conversation-lines">{shown.map((line, at) => <span key={at} className="agy-conversation-job" style={{ gridRow: at + 1 }}>
+        {line.company && <CompanyMark name={line.company} />}
+        <span>{line.company && <strong>{line.company}</strong>}{line.role ? <span className={line.company ? "muted" : undefined}>{line.role}</span> : !line.company && <span className="muted">No job</span>}</span>
+      </span>)}
+        {lines.length > shown.length && <button className="btn-link agy-conversation-more" style={{ gridRow: LINES + 1 }} onClick={() => setUnfolded((current) => new Set(current).add(entry.id))}>Show {lines.length - shown.length} more</button>}
+      </div>
+      <span role="cell" className="agy-conversation-when tabular" style={all}>{when(entry.lastUsedAt)}</span>
+      <div role="cell" className="agy-conversation-lines">{shown.map((line, at) => <span key={at} className="agy-conversation-what" title={line.own ? undefined : entry.prompt} style={{ gridRow: at + 1 }}>{line.own ? `“${line.what}”` : line.what}</span>)}{!lines.length && <span className="agy-conversation-what muted">{entry.prompt}</span>}</div>
+      <div role="cell" className="agy-conversation-do" style={all}>
+        <button className="btn-quiet" disabled={Boolean(busy)} aria-label={`Resume: ${name}`} onClick={() => void open(entry.id)}>Resume</button>
+        <button className="btn-quiet" disabled={Boolean(busy)} aria-label={`Delete: ${name}`} onClick={() => void remove([entry.id])}>Delete</button>
+      </div>
+    </div>;
+  };
+  const table = (label: string, entries: AgyConversationSummary[]) => <div className="job-list" role="table" aria-label={label}>
+    <div role="row" className="agy-conversation-row agy-conversation-head">
+      <span role="columnheader"><span className="sr-only">Chosen</span></span><span role="columnheader">Job</span><span role="columnheader">When</span><span role="columnheader">What it was for</span><span role="columnheader"><span className="sr-only">Resume or delete</span></span>
+    </div>
+    {entries.map(row)}
+  </div>;
+
   return <div className="agy-conversations">
     <div className="agy-conversations-bar">
-      <p className="muted">{list === null ? "Loading…" : list.length ? `${list.length} conversation${list.length === 1 ? "" : "s"} in this workspace, newest first.` : "No conversations in this workspace yet."}</p>
+      <p className="muted">{list === null ? "Loading…" : own.length ? `${own.length} conversation${own.length === 1 ? "" : "s"} in this workspace, newest first.` : list.length ? "No conversations of your own in this workspace yet." : "No conversations in this workspace yet."}</p>
       <div className="row-actions">
         {chosen.size > 0 && <button className="btn-quiet" disabled={Boolean(busy)} onClick={() => void remove([...chosen])}>Delete {chosen.size}</button>}
         <button className="btn-quiet" disabled={Boolean(busy)} onClick={() => void open(null)}>New conversation</button>
@@ -40,14 +78,8 @@ export function AgyConversations({ onOpened }: { /** Show the Agy panel after a 
     <OlderConversations onDeleted={() => void load()} />
     {busy && <p role="status" className="agy-busy">{busy}</p>}
     {problem && <p role="alert" className="form-error">{problem}</p>}
-    {list && list.length > 0 && <ul className="agy-actions">{list.map((entry) => <li key={entry.id}>
-      <label className="agy-conversation">
-        <input type="checkbox" checked={chosen.has(entry.id)} onChange={() => toggle(entry.id)} aria-label={`Choose: ${entry.prompt}`} />
-        <span><strong>{entry.prompt}</strong><span className="muted">{when(entry.lastUsedAt)}{entry.jobId ? ` · job ${entry.jobId}` : ""}{entry.background ? " · background run" : ""}</span></span>
-      </label>
-      <button className="btn-quiet" disabled={Boolean(busy)} onClick={() => void open(entry.id)}>Resume</button>
-      <button className="btn-quiet" disabled={Boolean(busy)} onClick={() => void remove([entry.id])}>Delete</button>
-    </li>)}</ul>}
+    {own.length > 0 && table("Your conversations", own)}
+    {background.length > 0 && <Section id="agy-background-runs" className="agy-background" title="The app's background runs" count={background.length} defaultOpen={false}>{table("The app's background runs", background)}</Section>}
   </div>;
 }
 

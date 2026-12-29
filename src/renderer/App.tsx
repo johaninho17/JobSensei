@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { OverviewView, describeApplication } from "./OverviewView";
+import { lastConversationOf } from "../shared/agy-conversation-words";
 import { asJob } from "../shared/application-history";
 import { ContentNotice } from "./ContentNotice";
 import { ConfirmHost, askConfirm } from "./confirm";
@@ -826,6 +827,17 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     setPromptRequest({ id: promptRequestId.current, text: action.prompt, label: action.label, task: taskForAction(action.id ?? "") as NonNullable<PromptRequest["task"]> });
   }
 
+  /** The last conversation about a job, looked up when its menu opens (#801). */
+  async function conversationAbout(jobId: string): Promise<string | null> {
+    return lastConversationOf(jobId, await window.sensei.terminal.conversations(), jobs, jobQueue.items)?.id ?? null;
+  }
+
+  /** Opens a conversation in the Agy panel. Agy restarts for it, so never while it drafts a job. */
+  async function openConversation(id: string) {
+    if (busyJobLabel) { showToast(`Agy is working on ${busyJobLabel}. Open the conversation when it is done.`); return; }
+    try { await window.sensei.terminal.openConversation(id); setRightPanelOpen(true); } catch (caught) { setError(messageOf(caught, "Couldn't open that conversation.")); }
+  }
+
   /** Runs a button from the Agy page through the path that already does that work (`src/shared/agy-actions.ts`). */
   function runAgyAction(action: AgyAction) {
     const run = action.run;
@@ -1447,7 +1459,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
           onRefresh={loadReadiness} onAddJob={() => openAddJob(null)} /> : preview ? <>
           <div className="viewer-header"><div><h1>{preview.name}</h1>{preview.jobCompany && <p className="viewer-subtitle">{[preview.jobCompany, preview.jobTitle].filter(Boolean).join(", ")}</p>}</div><div className="viewer-header-actions"><span className={`label ${preview.canPreview ? "source" : "muted"}`}>{preview.fileType.toUpperCase()}</span><button className="btn-quiet" onClick={closeDocument}>Close</button></div></div>
           <DocumentView key={`${preview.relativePath}:${currentLocation.kind === "document" ? currentLocation.anchor ?? "" : ""}`} preview={preview} isBaseResume={preview.relativePath === baseResume} focusAnchor={currentLocation.kind === "document" ? currentLocation.anchor : undefined} onExported={() => void refresh()} onSaved={markdownSaved} />
-        </> : currentLocation.kind === "job" && viewedJob ? <JobWorkspaceDashboard draftProblem={draftProblem?.jobId === viewedJob.id ? draftProblem.message : null} onAskAgy={() => setRightPanelOpen(true)} evaluationRequest={evaluationRequest} onOpenJobs={() => void showPage("jobs-home")} job={viewedJob} status={applicationStatus} applicationLoading={applicationLoading} overview={interviewOverview} interviewLoading={interviewLoading} jobTree={jobTree} jobActions={jobActions} queuePlace={queuePlace(jobQueue, viewedJob.id, needsSignIn)} onStatus={setApplicationStatus} onSelect={selectFile} activeTab={currentLocation.tab} activeRoundId={currentLocation.roundId} onNavigate={openJobView} onInsertPrompt={insertJobPrompt} onUpdateTracker={async (update) => { await updateTracker(viewedJob.id, update); }} onJobChanged={(next) => { setJobs((current) => current.map((job) => job.id === next.id ? next : job)); showToast(`${jobCompany(next)}: details saved`); }} onJobRenamed={(oldId, next) => { setJobs((current) => current.map((job) => job.id === oldId ? next : job)); openJobView(next.id, currentLocation.tab); showToast(next.id === oldId ? "The folder already matches" : `Renamed to ${next.id}`); }} />
+        </> : currentLocation.kind === "job" && viewedJob ? <JobWorkspaceDashboard {...(FEATURES.agyPage ? { findConversation: () => conversationAbout(viewedJob.id), onOpenConversation: (id: string) => void openConversation(id) } : {})} draftProblem={draftProblem?.jobId === viewedJob.id ? draftProblem.message : null} onAskAgy={() => setRightPanelOpen(true)} evaluationRequest={evaluationRequest} onOpenJobs={() => void showPage("jobs-home")} job={viewedJob} status={applicationStatus} applicationLoading={applicationLoading} overview={interviewOverview} interviewLoading={interviewLoading} jobTree={jobTree} jobActions={jobActions} queuePlace={queuePlace(jobQueue, viewedJob.id, needsSignIn)} onStatus={setApplicationStatus} onSelect={selectFile} activeTab={currentLocation.tab} activeRoundId={currentLocation.roundId} onNavigate={openJobView} onInsertPrompt={insertJobPrompt} onUpdateTracker={async (update) => { await updateTracker(viewedJob.id, update); }} onJobChanged={(next) => { setJobs((current) => current.map((job) => job.id === next.id ? next : job)); showToast(`${jobCompany(next)}: details saved`); }} onJobRenamed={(oldId, next) => { setJobs((current) => current.map((job) => job.id === oldId ? next : job)); openJobView(next.id, currentLocation.tab); showToast(next.id === oldId ? "The folder already matches" : `Renamed to ${next.id}`); }} />
           // Until the first read is done these pages would say "Nothing here"; the line below says it is reading.
           : loading && !jobs.length && ["overview-home", "jobs-home", "interviews-home", "mock-home"].includes(currentLocation.kind) ? null
           : FEATURES.jobSearch && currentLocation.kind === "search-home" ? <JobSearchView key={currentLocation.focus ?? ""} ranking={effectiveBehavior(candidateProfile?.preferences.agy).search} status={searchStatus} focusId={currentLocation.focus} onQueueFound={(id, auto) => queueJob({ kind: "found", id, auto }, !auto)} onQueueSaved={(jobId) => queueJob({ kind: "saved", jobId }, true)} onOpenJob={openJob} onToast={showToast} />

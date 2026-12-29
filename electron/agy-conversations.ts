@@ -7,6 +7,7 @@ import { lstat, readFile, readdir, rm, stat, writeFile } from "node:fs/promises"
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { backgroundPrompt, backgroundSays, type BackgroundPrompt } from "../src/shared/agy-prompts";
+import { requestsToShow, type ConversationRequest } from "../src/shared/agy-conversation-words";
 import type { AgyConversationSummary } from "../src/shared/schemas";
 import { writeJsonAtomic } from "./persistence";
 
@@ -130,6 +131,7 @@ export async function listConversations(agyHome: string, workspacePath: string):
     let kind: BackgroundPrompt | null = null;
     let onlyApp = false;
     let requests = 0;
+    let shown: ConversationRequest[] = [];
     try {
       const db = new DatabaseSync(path, { readOnly: true });
       try {
@@ -141,6 +143,7 @@ export async function listConversations(agyHome: string, workspacePath: string):
           prompt = asked[0] ?? null;
           kind = prompt ? backgroundPrompt(prompt) : null;
           requests = asked.length;
+          shown = requestsToShow(asked.filter((request) => request !== null));
           // A request that can't be read counts as the person's.
           onlyApp = asked.length > 0 && !record.opened[id] && asked.every((request) => request !== null && backgroundPrompt(request) !== null);
         }
@@ -154,6 +157,7 @@ export async function listConversations(agyHome: string, workspacePath: string):
       id,
       prompt: text ? (text.length > 140 ? `${text.slice(0, 139)}…` : text) : "(no prompt yet)",
       jobId: text.match(/\(job:\s*([A-Za-z0-9._-]+)\)/)?.[1] ?? null,
+      requests: shown,
       startedAt: (info.birthtimeMs ? info.birthtime : info.mtime).toISOString(),
       lastUsedAt: info.mtime.toISOString(),
       // One in the record whose wording the app no longer knows is still the app's, as long as it holds that one request.

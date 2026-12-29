@@ -53,7 +53,7 @@ export function AgyView({ context, saved, onSaveBehavior, busyLabel, onRun: runI
       {tab === "activity" && <AgyRuns queue={queue} jobs={jobs} onOpenJobs={onOpenJobs} onOpen={onOpenActivity} />}
       {tab === "behavior" && <AgyBehaviorSettings saved={saved} onSave={onSaveBehavior} />}
       {tab === "memory" && <AgyMemory />}
-      {tab === "conversations" && <AgyConversations onOpened={onShowAgy} />}
+      {tab === "conversations" && <AgyConversations jobs={jobs} queue={queue} onOpened={onShowAgy} />}
       {tab === "how" && <DocArticle text={howAgy} label="How it works sections" />}
       {tab === "sees" && <WhatAgySees />}
   </AppPage>;
