@@ -1919,7 +1919,7 @@ export interface SenseiApi {
   };
 }
 
-export type AgyConversationSummary = { id: string; prompt: string; jobId: string | null; startedAt: string; lastUsedAt: string; /** The app's own background run; nobody wrote in it. */ background: boolean; /** What a background run did, in a few words. */ says: string | null };
+export type AgyConversationSummary = { id: string; prompt: string; jobId: string | null; /** What was asked in it, in order: the first request, and each that names a job or that the app knows (agy-conversation-words.ts). */ requests: import("./agy-conversation-words").ConversationRequest[]; startedAt: string; lastUsedAt: string; /** The app's own background run; nobody wrote in it. */ background: boolean; /** What a background run did, in a few words. */ says: string | null };
 
 export type LayoutMove = { from: string; to: string; kind: "move" | "archive"; reason: string };
 /** What tidying the workspace folders would do (version 2 = already tidy). */
