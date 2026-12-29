@@ -30,7 +30,7 @@ The app runs hidden (`scripts/quiet-window.cjs`), so a run never covers the user
 | Step | Does |
 |---|---|
 | `width 1920` | window width |
-| `page Jobs` | a page by its name in `src/renderer/places.ts` |
+| `page Jobs` | a sidebar page |
 | `add-posting <file>` | Add job → Paste → Read posting; prints the read fields and warnings |
 | `queue` | Save and draft with Agy (after `add-posting`) |
 | `open-job 1` / `open-job <text>` | open a job from the Jobs list |

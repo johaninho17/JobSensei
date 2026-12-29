@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { CheckIssues, issueKind, validatedCopy } from "../src/renderer/JobChecks";
+import { CheckIssues, issueKind, validatedCopy } from "../src/renderer/JobWorkspace";
 import { BUILDER_WORDS, findingWords, hasOwnWords, LINES_DROPPED, shownToPerson } from "../src/shared/check-wording";
 import { validationIssueSchema } from "../src/shared/schemas";
 

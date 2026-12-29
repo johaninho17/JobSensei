@@ -1,5 +1,5 @@
-// Texts name the pages the app has today (#718): "About you" and its lists, and Settings. Setup, Sources and Profile
-// were pages once, and so was a job's Overview (#779).
+// Texts name the pages the app has today (#811): Profile with its tabs, Interviews, Overview. "About you", "What is
+// missing" and "Details and notes" were pages for two versions, and "in Setup" was one before Profile (#779).
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -8,7 +8,7 @@ const files = (folder: string): string[] => readdirSync(folder, { withFileTypes:
   const path = join(folder, entry.name);
   return entry.isDirectory() ? files(path) : /\.(tsx?|md)$/.test(entry.name) ? [path] : [];
 });
-const OLD = /\b(?:in|then|Open) (?:Setup|Sources|Profile)\b|\bSetup →|\(Setup\b|\bSetup (?:lists|changes)\b|\*\*Profile\*\*|\bProfile (?:questions?|answers)\b|label="Setup"|\bon Overview\b|\bjob's Overview\b/;
+const OLD = /\b(?:in|on|open|then|from|→) \*{0,2}(?:About you|What is missing|Details and notes|Your numbers)\b|"About you"|\*\*(?:About you|What is missing|Details and notes)\*\*/i;
 
 describe("page names in texts", () => {
   it("names no page that is gone", () => {

@@ -1,4 +1,5 @@
 import { Loading, Problem } from "./States";
+import { MenuButton, type MenuChoice } from "./Menu";
 import { useUnsavedEdits } from "./unsaved";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { askConfirm, confirmDiscard } from "./confirm";
@@ -210,7 +211,7 @@ function MarkdownDocument({ preview, focusAnchor, exportHere, lineNotes, onExpor
   const visibleMarkdown = isQuestionBank ? filterQuestionBank(draft, questionFilter) : draft;
   const questions = isQuestionBank ? parseQuestionBank(visibleMarkdown) : [];
   const questionKey = questions.map((question) => question.id).join("|");
-  const markedHtml = useMemo(() => lineNotes ? markLines(markdownHtml(draft), lineNotes.notes) : null, [lineNotes?.notes, draft]);
+  const markedHtml = useMemo(() => lineNotes ? markLines(sectionHeadings(markdownHtml(draft), true), lineNotes.notes) : null, [lineNotes?.notes, draft]);
   useEffect(() => {
     if (!lineNotes?.showFix || !markedHtml) return;
     const target = articleRef.current?.querySelector(".line-flag.is-fix, .line-note.is-fix");
@@ -369,7 +370,7 @@ function MarkdownDocument({ preview, focusAnchor, exportHere, lineNotes, onExpor
         ? <EvaluationDocument markdown={visibleMarkdown} />
         : markedHtml !== null
           ? <div onClick={(event) => { const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button[data-line]"); if (button) lineNotes!.onAction(button.dataset.line!); }} dangerouslySetInnerHTML={{ __html: markedHtml }} />
-        : <div className={isQuestionBank ? "question-bank-content" : undefined} dangerouslySetInnerHTML={{ __html: markdownHtml(visibleMarkdown, questions) }} />}
+        : <div className={isQuestionBank ? "question-bank-content" : undefined} dangerouslySetInnerHTML={{ __html: canExport ? sectionHeadings(markdownHtml(visibleMarkdown, questions), true) : markdownHtml(visibleMarkdown, questions) }} />}
     {isQuestionBank && backButtonPosition && createPortal(<button className="question-back-top" style={backButtonPosition} onClick={backToTop} aria-label="Back to top of question bank">↑ Top</button>, document.body)}
   </article></>;
 }
@@ -544,30 +545,32 @@ export function PdfChip({ source }: { source: string }) {
   const what = pdf.kind === "resume" ? "resume" : "cover letter";
   const stale = pdf.state === "stale";
   return <span className={`pdf-chip${stale ? " is-stale" : ""}`}>
-    <span className="pdf-chip-file" draggable title={stale ? `Made before your last edit. Drag it onto a file field, or Update first.` : `${pdf.pdf.split("/").pop()}: drag onto the application's file field`}
-      onDragStart={(event) => { event.preventDefault(); window.sensei.files.startPdfDrag(pdf.pdf!); }}>
+    <MenuButton className="pdf-chip-file-place" listClassName="tab-menu-list" label={`The ${what} PDF`} choices={pdfFileActions({ ...pdf, pdf: pdf.pdf })} buttonProps={{ className: "pdf-chip-file", draggable: true, title: stale ? `Made before your last edit. Drag it onto a file field, or Update first.` : `${pdf.pdf.split("/").pop()}: drag onto the application's file field`,
+      onDragStart: (event) => { event.preventDefault(); window.sensei.files.startPdfDrag(pdf.pdf!); } }}>
       <svg aria-hidden="true" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><path d="M5 2h7l4 4v12H5z" /><path d="M12 2v4h4" /></svg>
       <span className="pdf-chip-text"><strong>{what === "resume" ? "Resume PDF" : "Cover letter PDF"}</strong><small>{stale ? "Out of date" : "Drag into the application"}</small></span>
-    </span>
+    </MenuButton>
     {stale && <button className="editor-button" disabled={working} onClick={make} aria-label={`Update the ${what} PDF`}>{working ? "Updating…" : "Update"}</button>}
   </span>;
 }
 
-/** A finished PDF's file actions, in its document's ⋯ menu (#127, U208). Copying an out-of-date one asks first. */
-function PdfFileItems({ source }: { source: string }) {
-  const item = usePdfFreshness(source.split("/")[1] ?? null).find((entry) => entry.source === source);
-  if (!item?.pdf) return null;
-  const pdf = item.pdf;
-  const kind = item.kind === "resume" ? "resume" : "cover letter";
+/** What can be done with a finished PDF's file, in its chip and in its document's ⋯ menu (#127, U208). Copying an out-of-date one asks first. */
+function pdfFileActions({ pdf, kind: document, state }: { pdf: string; kind: string; state: string }): MenuChoice[] {
+  const kind = document === "resume" ? "resume" : "cover letter";
   async function copyPath() {
-    if (item!.state === "stale" && !await askConfirm({ title: `Copy the out-of-date ${kind} PDF?`, body: "It was made before your last edit, so it has the old text. Update it first to send the new one.", confirmLabel: "Copy anyway", risk: "old" })) return;
+    if (state === "stale" && !await askConfirm({ title: `Copy the out-of-date ${kind} PDF?`, body: "It was made before your last edit, so it has the old text. Update it first to send the new one.", confirmLabel: "Copy anyway", risk: "old" })) return;
     try { await window.sensei.files.copyPdfPath(pdf); toast(`The ${kind} PDF's path is copied.`); }
     catch (caught) { toast(messageOf(caught, "Couldn't copy the path.")); }
   }
-  return <>
-    <button className="menu-item" onClick={() => void window.sensei.files.revealPdf(pdf).catch((caught: unknown) => toast(messageOf(caught, "Couldn't show the PDF.")))}>Show the PDF in {navigator.userAgent.includes("Mac") ? "Finder" : "Explorer"}</button>
-    <button className="menu-item" onClick={() => void copyPath()}>Copy the PDF's path</button>
-  </>;
+  return [
+    { id: "show", label: `Show the PDF in ${navigator.userAgent.includes("Mac") ? "Finder" : "Explorer"}`, run: () => void window.sensei.files.revealPdf(pdf).catch((caught: unknown) => toast(messageOf(caught, "Couldn't show the PDF."))) },
+    { id: "copy", label: "Copy the PDF's path", run: () => void copyPath() },
+  ];
+}
+function PdfFileItems({ source }: { source: string }) {
+  const item = usePdfFreshness(source.split("/")[1] ?? null).find((entry) => entry.source === source);
+  if (!item?.pdf) return null;
+  return <>{pdfFileActions({ ...item, pdf: item.pdf }).map((action) => <button key={action.id} className="menu-item" onClick={action.run}>{action.label}</button>)}</>;
 }
 
 function MarkdownExportButton({ relativePath, onExported }: { relativePath: string; onExported: () => void }) {
@@ -608,6 +611,11 @@ export const pagesTooLong = (name: string, page: Pick<PagePreview, "pages" | "al
  * A drafted resume or letter as its PDF will look (#799), drawn by the code that makes the PDF. Looking at it saves
  * nothing. `text` is the document's words: when they change, the page is drawn again.
  */
+/** A section's title is a bold line in the file ("SKILLS"); a screen reader hears it as a heading. The name at the top is none. */
+export function sectionHeadings(html: string, top: boolean): string {
+  return html.replace(/<p>(<strong>(?:[A-Z]{3,}\b|(?:Summary|Profile|Skills|Experience|Education|Projects|Certifications)\b)[^<]*<\/strong><\/p>)/g, (found, rest: string, at: number) => top && at === 0 ? found : `<p role="heading" aria-level="2">${rest}`);
+}
+
 export function FinishedPage({ path, name, text, textSize }: { path: string; name: string; text: string; textSize: PdfTextSize }) {
   const [page, setPage] = useState<PagePreview | null>(null);
   const [problem, setProblem] = useState<string | null>(null);

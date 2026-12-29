@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, expect, it, vi } from "vitest";
 import { exportMarkdownPdf, previewPdf } from "../electron/pdf-export";
-import { pagesTooLong } from "../src/renderer/two-texts";
+import { pagesTooLong } from "../src/renderer/Documents";
 
 const printed = vi.hoisted(() => ({ pages: 1, html: [] as string[] }));
 /** A PDF of blank pages, enough to count them. */

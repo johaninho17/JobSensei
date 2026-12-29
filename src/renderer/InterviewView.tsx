@@ -15,9 +15,11 @@ import { DebriefPanels, PrepPanels, ResearchPanels } from "./InterviewDocs";
 import type { DebriefAnalysis, InterviewDocData } from "../shared/interview-docs";
 import { markdownHtml } from "./markdown";
 import { Panel, PropertyList, ViewSwitch } from "./Templates";
+import { SHORT_RECORDING_WORDS, wordCount } from "../shared/recordings";
+import { singleKeysOn } from "./single-keys";
 import { useUiState, writeSession } from "./ui-state";
 import { MockInterviewView } from "./MockInterviewView";
-import { openSettingsAt, toast } from "./app-shared";
+import { openSettingsAt, plural, toast } from "./app-shared";
 import { cardScores, type MockReview } from "../shared/mock-review";
 import { RecordingStatus, useDebriefReviews, type DebriefReviewMap } from "./DebriefReview";
 
@@ -261,7 +263,7 @@ export function InterviewView({ job, overview: loaded, loading, initialRoundId, 
   }
   /** Arrow keys (and j, k, Home, End) move through the list; the answer follows, and so does the focus. */
   function onListKeyDown(event: ReactKeyboardEvent<HTMLElement>) {
-    const move = event.key === "ArrowDown" || event.key === "j" ? 1 : event.key === "ArrowUp" || event.key === "k" ? -1 : event.key === "Home" ? -Infinity : event.key === "End" ? Infinity : 0;
+    const move = event.key === "ArrowDown" || (event.key === "j" && singleKeysOn()) ? 1 : event.key === "ArrowUp" || (event.key === "k" && singleKeysOn()) ? -1 : event.key === "Home" ? -Infinity : event.key === "End" ? Infinity : 0;
     if (!move || !card) return;
     event.preventDefault();
     const next = stepId(visible.map((candidate) => candidate.id), card.id, move);
@@ -271,7 +273,7 @@ export function InterviewView({ job, overview: loaded, loading, initialRoundId, 
   useEffect(() => {
     const shortcuts = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      if (liveIndex !== null || view !== "questions" || event.altKey || event.metaKey || event.ctrlKey || target?.matches("input, textarea, select, [contenteditable='true']")) return;
+      if (!singleKeysOn() || liveIndex !== null || view !== "questions" || event.altKey || event.metaKey || event.ctrlKey || target?.matches("input, textarea, select, [contenteditable='true']")) return;
       if (event.key === "/") { event.preventDefault(); searchRef.current?.focus(); }
       if (event.key.toLowerCase() === "l" && liveCards.length) { event.preventDefault(); setLiveIndex(firstLive); }
     };
@@ -506,7 +508,7 @@ function LiveMode({ cards, index, stories, reminder, title, sheet, onIndex, onCl
     else if (scrollKey(event)) event.preventDefault();
     else if (event.key === "ArrowRight" || event.key === "ArrowDown" || event.key === " ") { event.preventDefault(); onIndex(Math.min(cards.length - 1, index + 1)); }
     else if (event.key === "ArrowLeft" || event.key === "ArrowUp") { event.preventDefault(); onIndex(Math.max(first, index - 1)); }
-    else if (event.key.toLowerCase() === "r") setSeconds(0);
+    else if (event.key.toLowerCase() === "r" && singleKeysOn()) setSeconds(0);
   }
   const over = seconds >= LIVE_TARGET_SECONDS;
   return <div className="live" role="dialog" aria-modal="true" aria-label={`Live mode, ${title}`} tabIndex={-1} ref={dialogRef} onKeyDown={onKeyDown}>
@@ -539,9 +541,11 @@ function RoundDebrief({ job, round, debrief, onOpenFile }: { job: JobFolderSumma
   const [text, setText] = useUiState(`round:${job.id}:${round.id}:debrief-text`, "");
   useCloseWarning(Boolean(text.trim()));
   const [problem, setProblem] = useState("");
+  const words = wordCount(text);
+  const short = words < SHORT_RECORDING_WORDS;
   async function addNotes() {
     setProblem("");
-    try { await window.sensei.content.importRecordingText(text, "interview", job.id, round.id); setText(""); toast("Debrief saved. The app reads it next and files what it adds."); }
+    try { await window.sensei.content.importRecordingText(text, "interview", job.id, round.id); toast(short ? "Debrief saved." : "Debrief saved. Agy reads it next."); setText(""); }
     catch (reason) { setProblem(errorText(reason)); }
   }
   async function addFiles() {
@@ -555,6 +559,7 @@ function RoundDebrief({ job, round, debrief, onOpenFile }: { job: JobFolderSumma
     <div className="context-add-actions">
       <button className="btn-primary" disabled={!text.trim()} onClick={() => void addNotes()}>Save debrief</button>
       <button className="btn-quiet" onClick={() => void addFiles()}>Add a recording</button>
+      {text.trim().length >= 20 && short && <span className="muted">{plural(words, "word")}: kept for you. Agy reads notes of {SHORT_RECORDING_WORDS} words or more.</span>}
     </div>
     {problem && <p className="inline-error" role="alert">{problem}</p>}
     <JobDebriefs job={job} round={round} onOpenFile={onOpenFile} />

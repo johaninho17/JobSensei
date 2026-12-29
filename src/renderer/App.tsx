@@ -48,6 +48,7 @@ import { moveToCandidate, openCandidate, showAllCandidates } from "./switch-cand
 import { createQueueRunner, type QueueRunnerParts } from "./queue-runner";
 import { showLine, useLineNews, type LineRef } from "./agy-line";
 import { setSingleKeys, singleKeysOn } from "./single-keys";
+import { pageName, windowTitle } from "./window-title";
 import { hasUnsavedEdits, leaveBoxOnClose, leaveEdits, whenSaved } from "./unsaved";
 import { INTERVIEWS_VIEW_KEY, InterviewsHome } from "./InterviewsHome";
 import { leaveRequest, OPEN_JOB_REQUEST, readSaved, takeRequest, useScrollMemory, writeSaved, writeSession } from "./ui-state";
@@ -1280,6 +1281,10 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   // Each page and job tab comes back scrolled where the user left it (#452).
   const viewerRef = useRef<HTMLElement>(null);
   useScrollMemory(locationKey(currentLocation), viewerRef);
+  const pageTitle = setupView.firstRun ? null : currentLocation.kind === "document" ? preview?.name ?? null
+    : currentLocation.kind === "job" ? viewedJob && [viewedJob.title ?? "Role not recorded", jobCompany(viewedJob)].join(", ") : pageName(currentLocation.kind);
+  const candidateName = candidates?.candidates.find((candidate) => candidate.id === candidates.activeId)?.displayName;
+  useEffect(() => { document.title = windowTitle(pageTitle, candidateName, EDITION.productName); }, [pageTitle, candidateName]);
   const jobActions = buildJobActions(
     actionTargetJob,
     actionTargetJob?.id === viewedJobId ? interviewOverview : null,
@@ -1366,6 +1371,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   // Setup is the Profile page's first tab (U78); the Recruiter Edition shows it in its own candidate profile.
   const setupHomeBlock = <SetupHome embedded onToast={showToast} readiness={readiness} profile={candidateProfile} onProfileSaved={(next) => { if (next) setCandidateProfile(next); }} onRefresh={() => void loadReadiness()} onAction={runSetupAction} onReveal={(path) => void selectFile(path)} onAddLinkedin={() => void chooseResume("linkedin").then(() => loadReadiness())} />;
   return <main className={`shell${layout.docked ? "" : " is-sidebar-closed"}${sidebarFloats ? " is-sidebar-floating" : ""}${agyCovers ? " is-agy-cover" : ""}${layout.agy && layout.agy < AGY_SLIM ? " is-agy-slim" : ""}`} style={shellStyle}>
+    <button type="button" className="btn-quiet skip-link" onClick={() => viewerRef.current?.focus()}>Skip to the page</button>
     {layout.docked && <div className="panel-resizer sidebar-resizer" role="separator" aria-label="Resize sidebar" aria-orientation="vertical" aria-valuemin={LEFT_PANEL_MIN} aria-valuemax={panelMaximum("left")} aria-valuenow={leftPanelWidth} tabIndex={0} onPointerDown={(event) => beginPanelResize("left", event)} onKeyDown={(event) => resizePanelWithKeyboard("left", event)} onDoubleClick={() => setLeftPanelWidth(236)} title="Drag to resize; double-click to reset" />}
     <nav ref={sidebarRef} className="app-sidebar" aria-label="Main" aria-hidden={!sidebarShown} onClick={(event) => { if (sidebarFloats && (event.target as Element).closest("button:not([aria-expanded])")) setSidebarFloat(false); }}
       onBlur={(event) => { const to = event.relatedTarget; if (sidebarFloats && to && !event.currentTarget.contains(to) && !sidebarButton.current?.contains(to)) setSidebarFloat(false); }}>
@@ -1428,7 +1434,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       </header>
       <SearchPalette open={searchOpen && !setupView.firstRun} actions={paletteActions} onClose={() => setSearchOpen(false)} onOpenResult={openSearchResult} />
       {FEATURES.candidates && settingsModalOpen && <RecruiterSettingsDialog onClose={() => setSettingsModalOpen(false)} />}
-      <section className="viewer-panel" ref={viewerRef}>
+      <section className="viewer-panel" ref={viewerRef} tabIndex={-1}>
         {setupView.page ? FEATURES.candidates ? <CandidateResumeCard name={candidateProfile?.identity.fullName ?? null} problem={readiness?.items.find((item) => item.id === "resume")?.state === "problem" ? readiness.items.find((item) => item.id === "resume")!.detail : null} onChoose={async () => { await chooseResume("base"); await loadReadiness(); }} /> : <FirstSetup profile={candidateProfile} readiness={readiness} hasJobs={workspace.jobCount > 0} signingIn={agySigningIn > 0} onSigningIn={(open) => setAgySigningIn((starts) => open ? starts + 1 : 0)}
           onChooseResume={async (path) => { if (path) await applyResumeSettings(await window.sensei.firstSetup.useResumeFile(path)); else await chooseResume("base"); await loadReadiness(); }}
           onProfile={async (profile) => { setCandidateProfile(profile); await refresh(); await loadReadiness(); }}

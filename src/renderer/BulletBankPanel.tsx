@@ -1,12 +1,14 @@
 // Reusable bullets, on the Profile page (#567; was a Settings tab): verified resume bullets reused when a job asks
 // for the same work (R6). This is the candidate's data, so it lives with their other lists, not with preferences.
+import { useUiState } from "./ui-state";
 import { useEffect, useState } from "react";
 import type { BulletBank, BulletBankItem } from "../shared/schemas";
 
 export function BulletBankPanel({ onToast }: { onToast?: (message: string) => void }) {
   const [bank, setBank] = useState<BulletBank | null>(null);
-  const [text, setText] = useState("");
-  const [employer, setEmployer] = useState("");
+  // A half-typed bullet stays while the person looks something up.
+  const [text, setText] = useUiState("bullets:text", "");
+  const [employer, setEmployer] = useUiState("bullets:employer", "");
   useEffect(() => { void window.sensei.bulletBank.get().then(setBank).catch(() => setBank(null)); }, []);
   if (!bank) return null;
 

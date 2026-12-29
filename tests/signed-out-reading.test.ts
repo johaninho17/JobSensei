@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { Readiness } from "../src/shared/readiness";
-import { FormFactEditor } from "../src/renderer/JobQuestions";
+import { FormFactEditor } from "../src/renderer/JobWorkspace";
 import { QuestionRow } from "../src/renderer/ProfileQuestions";
 import { readCareerFiles, SignInFirst } from "../src/renderer/read-career-files";
 
@@ -44,7 +44,7 @@ describe("reading career files without Agy (#749)", () => {
 });
 
 describe("answer boxes", () => {
-  it("are announced with their question on About you", () => {
+  it("are announced with their question on Profile", () => {
     const question = { id: "q1", kind: "skill", text: "Where have you used Kubernetes?", why: "A posting asks for it.", options: [] } as never;
     const html = renderToStaticMarkup(createElement(QuestionRow, { question, onDone: () => undefined }));
     expect(html).toContain('id="pq-q1"');

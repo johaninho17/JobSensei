@@ -161,6 +161,7 @@
 .job-head-name > :first-child { flex: none; }
 .job-head-title h1 { margin: 0; }
 .job-head-name h1 { min-width: 0; overflow-wrap: anywhere; }
+.job-head-name h1:focus { outline: none; }
 .job-head-action { margin-left: auto; }
 .job-head h1 { margin: 2px 0 var(--space-2); font-size: var(--fs-24); }
 .job-head-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); color: var(--muted); font-size: var(--fs-14); }
@@ -463,7 +464,7 @@
 .new-files li { display: flex; justify-content: space-between; gap: var(--space-3); }
 .new-files .btn-quiet { justify-self: start; }
 .side-nav button { white-space: nowrap; }
-.side-nav button .side-due { padding: 0 5px; font-size: 11px; }
+.side-nav button .side-due { padding: 0 5px; font-size: var(--fs-13); }
 
 /* Subtabs: tabs inside a page (shared component SubTabs.tsx). Underlined, quieter than the page tabs. */
 .subtabs { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); border-bottom: 1px solid var(--line); }
@@ -744,7 +745,7 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 /* A match's right side (#345): the found day, then one row of same-height buttons (Draft filled, Save outlined, Dismiss plain). */
 .find-side { display: flex; align-items: center; gap: var(--space-4); align-self: center; }
 @container (max-width: 860px) { .find-side { display: grid; gap: var(--space-1); justify-items: end; } }
-.find-found { color: var(--muted); font-size: var(--fs-13); white-space: nowrap; }
+.find-found { color: var(--muted); font-size: var(--fs-14); white-space: nowrap; }
 .find-actions { display: flex; flex-wrap: nowrap; gap: var(--space-2); justify-content: flex-end; align-items: center; white-space: nowrap; }
 .find-actions .btn-primary, .find-actions .btn-quiet { min-height: 32px; padding: 0 var(--space-3); font-size: var(--fs-14); }
 .find-actions .btn-quiet.is-plain { border-color: transparent; background: none; color: var(--muted); }
@@ -766,7 +767,7 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 .watched-list li { display: flex; justify-content: space-between; gap: var(--space-3); max-width: 520px; }
 .watched-suggestions { display: flex; flex-wrap: wrap; gap: var(--space-1); align-items: center; font-size: var(--fs-14); }
 .find-main .find-tag { margin-left: var(--space-2); }
-.fit-badge-source { display: block; font-size: 10px; font-weight: 500; line-height: 1; opacity: 0.8; }
+.fit-badge-source { display: block; font-size: var(--fs-13); font-weight: 500; line-height: 1; opacity: 0.8; }
 .find-schedule { font-size: var(--fs-14); }
 .setup-status { margin: 0 0 var(--card-gap); color: var(--muted); font-size: var(--fs-14); }
 .find-schedule.is-off { color: var(--ink); }
@@ -787,7 +788,7 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 .search-checks label:hover { border-color: color-mix(in srgb, var(--ink) 38%, transparent); }
 .search-checks label:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--raised)); }
 .search-checks input[type="checkbox"], .search-checks input[type="radio"] { width: 14px; height: 14px; }
-.search-field > span { font-size: var(--fs-13); font-weight: 600; letter-spacing: .01em; }
+.search-field > span { font-size: var(--fs-14); font-weight: 600; letter-spacing: .01em; }
 .search-check { padding: 2px 0; }
 .search-field input[type="number"], .search-field input[type="time"] { max-width: 180px; }
 
@@ -1168,13 +1169,15 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 /* The PDF chip (#536): the one thing you drag into an application's file field. */
 .pdf-chip { display: inline-flex; align-items: center; gap: var(--space-2); }
 .pdf-chip-file { display: inline-flex; flex: 1; align-items: center; gap: var(--space-2); min-height: 32px; padding: 2px var(--space-3) 2px var(--space-2); border: 1px dashed var(--accent); border-radius: var(--radius-s); background: var(--leaf-tint); color: var(--accent); cursor: grab; user-select: none; }
+.pdf-chip-file-place { position: relative; display: inline-flex; flex: 1; font: var(--fs-13)/var(--lh-tight) var(--font-ui); }
 .pdf-chip-file:hover { border-style: solid; }
 .pdf-chip-file:active { cursor: grabbing; }
 .pdf-chip-text { display: grid; line-height: 1.2; text-align: left; }
 .pdf-chip-text strong { color: var(--ink); font-size: var(--fs-13); font-weight: 600; }
 .pdf-chip-text small { color: var(--muted); font-size: var(--fs-13); }
 .pdf-chip.is-stale .pdf-chip-file { border-color: var(--brass); background: var(--brass-tint); color: var(--brass); }
-.pdf-chip.is-stale .pdf-chip-text small { color: var(--ink); font-weight: 600; }.pdf-row .icon-button { width: 28px; height: 28px; border: 1px solid var(--line); border-radius: var(--radius-s); background: transparent; color: var(--muted); cursor: pointer; }
+.pdf-chip.is-stale .pdf-chip-text small { color: var(--ink); font-weight: 600; }
+.pdf-row .icon-button { width: 28px; height: 28px; border: 1px solid var(--line); border-radius: var(--radius-s); background: transparent; color: var(--muted); cursor: pointer; }
 
 /* Agy panel (U89, #186): a finished run is one line that opens; finished steps fold; Clear and Restart in ⋯. */
 summary.run-status-line { cursor: pointer; list-style: none; }
@@ -1308,10 +1311,10 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .better-facts > p { margin: 0; }
 .better-facts ul { display: grid; margin: 0; padding: 0; list-style: none; }
 .better-facts li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--line); }
-.better-facts small { display: block; font-size: var(--fs-13); }
+.better-facts small { display: block; font-size: var(--fs-14); }
 .better-side { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; font-size: var(--fs-14); }
 .better-side li + li { padding-top: var(--space-2); border-top: 1px solid var(--line); }
-.better-side small { display: block; font-size: var(--fs-13); }
+.better-side small { display: block; font-size: var(--fs-14); }
 .better-more > summary { cursor: pointer; color: var(--accent); font-size: var(--fs-14); }
 .better-more > ul { margin-top: var(--space-2); }
 .better-empty { display: grid; gap: var(--space-3); }
@@ -1374,7 +1377,7 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .process-title span, .process-round span { color: var(--muted); font-size: var(--fs-14); }
 /* Every row is its own grid, so the columns after the names have set widths; otherwise a score in one row moves them. */
 .process-main .interview-row-steps { justify-content: flex-start; }
-.process-mock .mock-score { font-size: var(--fs-13); white-space: nowrap; }
+.process-mock .mock-score { font-size: var(--fs-14); white-space: nowrap; }
 .process-side { flex: none; width: 172px; }
 .process-side .process-action { justify-content: center; width: 100%; text-align: center; }
 /* A narrow main column (Agy panel open on a small window): the job and its round stack, the action wraps under them, so no name or button is cut off (U207). */
@@ -2098,3 +2101,11 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .tool-notes { display: grid; gap: var(--space-2); }
 .fit-list .is-open > :first-child { color: var(--muted); }
 .compare-toggle + .compare-toggle { margin-left: var(--space-2); }
+
+/* The first thing Tab reaches; shown only then (#792). */
+.skip-link { position: absolute; z-index: 60; top: var(--space-2); left: var(--space-2); }
+.skip-link:not(:focus) { clip-path: inset(50%); pointer-events: none; }
+/* A job without a posting: a box to paste it. */
+.job-paste { display: grid; justify-items: start; gap: var(--space-3); }
+.job-paste .field { width: 100%; }
+.job-paste textarea { width: 100%; }

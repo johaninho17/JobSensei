@@ -112,7 +112,8 @@ export function boardColumns(tab: JobsTab, jobs: JobFolderSummary[]): StatusGrou
 /** The one place before applying a job can go back to: drafts are what make a job drafted, never a choice. */
 const beforeApplying = (job: JobFolderSummary): StatusGroup => job.hasApplicationMaterials ? "drafted" : "saved";
 /** The statuses a job can have, in order: what the ⋯ menu offers. */
-const statusChoices = (job: JobFolderSummary): StatusGroup[] => [beforeApplying(job), "applied", "interviewing", "offer", ...END_GROUPS];
+/** The statuses a job can have, in order. Nobody rejects or withdraws what was never sent: Archive puts that away. */
+const statusChoices = (job: JobFolderSummary): StatusGroup[] => [beforeApplying(job), "applied", "interviewing", "offer", ...(effectiveStatus(job) === "saved" ? [] : END_GROUPS)];
 /** Whether a card can be dropped on a column: the menu's choices, except where it already is. */
 export function canMoveTo(job: JobFolderSummary, status: StatusGroup): boolean {
   return status !== statusGroupOf(job) && statusChoices(job).includes(status);

@@ -72,7 +72,7 @@ describe("ratings and reviews wait while Agy's quota is spent (#750)", () => {
 
   it("Rate with Agy says it waits when it does", () => {
     expect(readFileSync("electron/search-ipc.ts", "utf8")).toMatch(/holdRatings\(workspace, chosen\); return \{ waits: true \}/);
-    expect(readFileSync("src/renderer/JobsHome.tsx", "utf8")).toContain('waits ? "Agy is out of quota. It rates them when it\'s back."');
+    expect(readFileSync("src/renderer/JobSearchView.tsx", "utf8")).toContain('if (waits) toast("Agy is out of quota. It rates them when it\'s back.");');
   });
 
   it("a review without Agy says where to get it (#749)", () => {

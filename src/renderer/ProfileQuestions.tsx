@@ -23,7 +23,7 @@ export function ProfileQuestions({ onToast }: { onToast: (message: string) => vo
   </section>;
 }
 
-function QuestionRow({ question, onDone }: { question: CareerQuestion; onDone: (message: string) => void }) {
+export function QuestionRow({ question, onDone }: { question: CareerQuestion; onDone: (message: string) => void }) {
   // Half-typed answers outlive a switch to another tab or page.
   const [text, setText] = useUiState(`profile-question:${question.id}`, "");
   const [busy, setBusy] = useState(false);

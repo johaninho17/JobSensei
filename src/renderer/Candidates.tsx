@@ -28,7 +28,8 @@ export function CandidateGate({ children }: { children: (state: CandidatesState)
   useEffect(() => { let saved: string | null = null; try { saved = readSaved("sensei-theme-v2"); } catch { saved = null; } document.documentElement.dataset.theme = saved === "dark" ? "dark" : "light"; }, []);
   useEffect(() => { void window.sensei.candidates.state().then(setState, (caught) => setError(message(caught))); }, []);
   const active = state?.candidates.find((candidate) => candidate.id === state.activeId) ?? null;
-  useEffect(() => { document.title = active ? `${active.displayName} · ${EDITION.productName}` : EDITION.productName; }, [active?.displayName]);
+  // With a candidate open, App.tsx names the window after the page and the candidate.
+  useEffect(() => { if (!active) document.title = EDITION.productName; }, [active?.id]);
   if (error) return <main className="candidates-home"><p className="inline-error" role="alert">{error}</p></main>;
   if (!state) return null;
   if (!active) return <CandidatesHome state={state} />;
@@ -272,7 +273,7 @@ export function WhoIsThisFor({ posting, activeId, remaining = 0, onDone }: { pos
       {!rows && !error && <p className="muted">Checking candidates…</p>}
       {rows && <ul className="who-list">{rows.map((row) => <li key={row.id} className={row.duplicate || row.blocker ? "is-warn" : row.suggested ? "is-good" : ""}>
         <label>
-          <input type="checkbox" checked={chosen.has(row.id)} onChange={() => toggle(row.id)} />
+          <input type="checkbox" checked={chosen.has(row.id)} disabled={row.waiting} onChange={() => toggle(row.id)} />
           <span className="who-name"><strong>{row.name}</strong>{row.id === activeId && <small>Open now</small>}{row.status !== "active" && <small>{STATUS_LABEL[row.status as CandidateEntry["status"]] ?? row.status}</small>}{row.suggested && <small className="who-tag">Suggested</small>}</span>
         </label>
         {row.reasons.length > 0 && <ul className="who-reasons">{row.reasons.map((reason) => <li key={reason.text} className={reason.good ? "good" : "bad"}><span aria-hidden="true">{reason.good ? "✓" : "–"}</span> {reason.text}</li>)}</ul>}
