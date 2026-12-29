@@ -61,7 +61,7 @@ export function AgyConversations({ jobs, queue, onOpened }: { jobs: JobFolderSum
   };
   const table = (label: string, entries: AgyConversationSummary[]) => <div className="job-list" role="table" aria-label={label}>
     <div role="row" className="agy-conversation-row agy-conversation-head">
-      <span role="columnheader"><span className="sr-only">Chosen</span></span><span role="columnheader">Job</span><span role="columnheader">When</span><span role="columnheader">What was done</span><span role="columnheader"><span className="sr-only">Resume or delete</span></span>
+      <span role="columnheader"><span className="sr-only">Chosen</span></span><span role="columnheader">Job</span><span role="columnheader">When</span><span role="columnheader">What it was for</span><span role="columnheader"><span className="sr-only">Resume or delete</span></span>
     </div>
     {entries.map(row)}
   </div>;

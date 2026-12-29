@@ -38,31 +38,31 @@ describe("what a conversation was about", () => {
     }
     const said = Object.fromEntries(actions.map((action) => [action.id, did(action.prompt)]));
     expect(said).toMatchObject({
-      "draft-application": "Drafted the application", "recruiter-interview": "Prepared the recruiter interview", "technical-challenge": "Prepared the technical challenge",
-      "review-resume": "Went over the resume", "review-cover-letter": "Went over the cover letter", "evaluate-application": "Evaluated the application",
+      "draft-application": "Draft the application", "recruiter-interview": "Prepare the recruiter interview", "technical-challenge": "Prepare the technical challenge",
+      "review-resume": "Look at the resume", "review-cover-letter": "Look at the cover letter", "evaluate-application": "Evaluate the application",
     });
-    expect(did("Start Harbor Pine Clinic Nurse recruiter interview mock (job: x)")).toBe("Practiced the recruiter interview");
-    expect(did("Refresh Harbor Pine Clinic Nurse Recruiter interview prep with current research (job: x)")).toBe("Updated the research for the recruiter interview");
-    expect(did("Prepare Harbor Pine Clinic Nurse Meet the owner interview (job: x)")).toBe("Prepared the interview");
-    expect(did(buildAgyActions({ features: { interviews: true, contentRefresh: true, jobSearch: false }, searchRunning: false }).flatMap((action) => action.run.kind === "prompt" ? [action.run.text] : [])[0]!)).toBe("Edited the story bank");
+    expect(did("Start Harbor Pine Clinic Nurse recruiter interview mock (job: x)")).toBe("Practice the recruiter interview");
+    expect(did("Refresh Harbor Pine Clinic Nurse Recruiter interview prep with current research (job: x)")).toBe("Update the research for the recruiter interview");
+    expect(did("Prepare Harbor Pine Clinic Nurse Meet the owner interview (job: x)")).toBe("Prepare the interview");
+    expect(did(buildAgyActions({ features: { interviews: true, contentRefresh: true, jobSearch: false }, searchRunning: false }).flatMap((action) => action.run.kind === "prompt" ? [action.run.text] : [])[0]!)).toBe("Edit the story bank");
   });
 
   it("finds the job of a pasted posting and of a link", () => {
-    expect(facts([draftPrompt(harbor.id, harbor.company, harbor.title)])).toEqual([["Harbor Pine", "Clinic Nurse", "Drafted the application"]]);
-    expect(facts([pastedJdPrompt("paste-abc-1", "Harbor Pine, Clinic Nurse")], [{ id: "paste-abc-1", jobId: harbor.id }])).toEqual([["Harbor Pine", "Clinic Nurse", "Drafted the application"]]);
+    expect(facts([draftPrompt(harbor.id, harbor.company, harbor.title)])).toEqual([["Harbor Pine", "Clinic Nurse", "Draft the application"]]);
+    expect(facts([pastedJdPrompt("paste-abc-1", "Harbor Pine, Clinic Nurse")], [{ id: "paste-abc-1", jobId: harbor.id }])).toEqual([["Harbor Pine", "Clinic Nurse", "Draft the application"]]);
     // The queue has forgotten it: by its name, as long as only one job has it.
-    expect(facts([pastedJdPrompt("paste-abc-1", "Harbor Pine, Clinic Nurse")])).toEqual([["Harbor Pine", "Clinic Nurse", "Drafted the application"]]);
+    expect(facts([pastedJdPrompt("paste-abc-1", "Harbor Pine, Clinic Nurse")])).toEqual([["Harbor Pine", "Clinic Nurse", "Draft the application"]]);
     expect(conversationLines({ requests: requestsToShow([pastedJdPrompt("paste-abc-1", "Harbor Pine, Clinic Nurse")]) }, [harbor, { ...harbor, id: "harbor-pine-clinic-nurse-2" }])[0]!.jobId).toBeNull();
-    expect(facts([queuePrompt("https://jobs.example.com/quarry/7")])).toEqual([["Quarry Lane", "Buyer", "Drafted the application"]]);
+    expect(facts([queuePrompt("https://jobs.example.com/quarry/7")])).toEqual([["Quarry Lane", "Buyer", "Draft the application"]]);
   });
 
   it("gives several jobs a line each, the latest first, and says nothing twice", () => {
     const draft = draftPrompt(harbor.id, harbor.company, harbor.title);
-    expect(facts([draft, draft, draftPrompt(quarry.id, quarry.company, quarry.title), "Shorter please"])).toEqual([["Quarry Lane", "Buyer", "Drafted the application"], ["Harbor Pine", "Clinic Nurse", "Drafted the application"]]);
+    expect(facts([draft, draft, draftPrompt(quarry.id, quarry.company, quarry.title), "Shorter please"])).toEqual([["Quarry Lane", "Buyer", "Draft the application"], ["Harbor Pine", "Clinic Nurse", "Draft the application"]]);
   });
 
   it("keeps the name of a job that is gone, and the person's own words", () => {
-    expect(facts([draftPrompt("moss-ferry-cook", "Moss Ferry", "Cook")])).toEqual([[null, "Moss Ferry Cook", "Drafted the application"]]);
+    expect(facts([draftPrompt("moss-ferry-cook", "Moss Ferry", "Cook")])).toEqual([[null, "Moss Ferry Cook", "Draft the application"]]);
     const own = conversationLines({ requests: requestsToShow(["Which of my jobs\nask for night shifts?"]) }, jobs)[0]!;
     expect(own).toEqual({ jobId: null, company: null, role: null, what: "Which of my jobs ask for night shifts?", own: true });
     // The app's words inside a message are still the person's.
@@ -100,12 +100,12 @@ describe("the app's background runs and a job's last conversation", () => {
     const { own, background } = splitConversations(await listConversations(root, "/work/alex"));
     expect(own.map((entry) => entry.id)).toEqual([ID(1), ID(3)]);
     expect(own[0]!.requests.map((request) => request.jobId)).toEqual([harbor.id, quarry.id]);
-    expect(background.map((entry) => conversationLines(entry, jobs)[0])).toEqual([{ jobId: null, company: null, role: "Clinic Nurse at Harbor Pine", what: "Answered application questions", own: false }]);
+    expect(background.map((entry) => conversationLines(entry, jobs)[0])).toEqual([{ jobId: null, company: null, role: "Clinic Nurse at Harbor Pine", what: "Answer application questions", own: false }]);
   });
 
   it("the page labels the columns, and the background runs stay closed with their count", async () => {
     const page = await readFile("src/renderer/AgyConversations.tsx", "utf8");
-    for (const head of ["Job", "When", "What was done"]) expect(page).toContain(`<span role="columnheader">${head}</span>`);
+    for (const head of ["Job", "When", "What it was for"]) expect(page).toContain(`<span role="columnheader">${head}</span>`);
     expect(page).toMatch(/title="The app's background runs" count=\{background\.length\} defaultOpen=\{false\}/);
   });
 

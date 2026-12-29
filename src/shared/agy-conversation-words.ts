@@ -12,7 +12,7 @@ export type ConversationRequest = {
   jobId: string | null; link: string | null; pasteId: string | null;
   /** The job's name as the request says it, for a job that is gone. */
   named: string | null;
-  /** What was done, in plain words; null for the person's own message. */
+  /** What was asked, in plain words, never as done: a draft can fail; null for the person's own message. */
   did: string | null;
   /** The message itself, without the job ID. */
   words: string;
@@ -27,17 +27,17 @@ const before = (text: string, end: RegExp) => text.replace(end, "").trim() || nu
 
 /** The app's requests about a job, without their job ID. The first that fits counts. */
 const REQUESTS: Array<[RegExp, (subject: string) => { did: string; named: string | null }]> = [
-  [/^Draft the application for (.+) again$/, (subject) => ({ did: "Drafted the application again", named: subject })],
-  [/^Draft the application for (.+)$/, (subject) => ({ did: "Drafted the application", named: subject })],
-  [/^Start (.+) mock$/, (subject) => ({ did: `Practiced ${round(subject)}`, named: before(subject, ROUND) })],
-  [/^Refresh (.+) interview prep with current research$/, (subject) => ({ did: `Updated the research for ${round(`${subject} interview`)}`, named: null })],
-  [/^Prepare (.+) next interview round$/, (subject) => ({ did: "Prepared the next interview", named: subject })],
-  [/^Prepare (.+)$/, (subject) => ({ did: `Prepared ${round(subject)}`, named: ROUND.test(subject) ? before(subject, ROUND) : null })],
-  [/^(.+) technical challenge$/, (subject) => ({ did: "Prepared the technical challenge", named: subject })],
-  [/^(.+) debrief$/, (subject) => ({ did: "Went over the interview", named: subject })],
-  [/^Evaluate (.+) application$/, (subject) => ({ did: "Evaluated the application", named: subject })],
-  [/^(.+) cover letter$/, (subject) => ({ did: "Went over the cover letter", named: subject })],
-  [/^(.+) resume$/, (subject) => ({ did: "Went over the resume", named: subject })],
+  [/^Draft the application for (.+) again$/, (subject) => ({ did: "Draft the application again", named: subject })],
+  [/^Draft the application for (.+)$/, (subject) => ({ did: "Draft the application", named: subject })],
+  [/^Start (.+) mock$/, (subject) => ({ did: `Practice ${round(subject)}`, named: before(subject, ROUND) })],
+  [/^Refresh (.+) interview prep with current research$/, (subject) => ({ did: `Update the research for ${round(`${subject} interview`)}`, named: null })],
+  [/^Prepare (.+) next interview round$/, (subject) => ({ did: "Prepare the next interview", named: subject })],
+  [/^Prepare (.+)$/, (subject) => ({ did: `Prepare ${round(subject)}`, named: ROUND.test(subject) ? before(subject, ROUND) : null })],
+  [/^(.+) technical challenge$/, (subject) => ({ did: "Prepare the technical challenge", named: subject })],
+  [/^(.+) debrief$/, (subject) => ({ did: "Look at the interview", named: subject })],
+  [/^Evaluate (.+) application$/, (subject) => ({ did: "Evaluate the application", named: subject })],
+  [/^(.+) cover letter$/, (subject) => ({ did: "Look at the cover letter", named: subject })],
+  [/^(.+) resume$/, (subject) => ({ did: "Look at the resume", named: subject })],
 ];
 
 export function conversationRequest(prompt: string): ConversationRequest {
@@ -49,10 +49,10 @@ export function conversationRequest(prompt: string): ConversationRequest {
   const background = backgroundPrompt(prompt);
   if (background) return { ...plain, did: backgroundSays(background), named: background === "questions" ? text.match(/written questions on their application for (.+?)\. Reply with JSON only/)?.[1] ?? null : null };
   const pasted = text.match(/^Evaluate the job description I pasted \(paste ID (paste-[a-z0-9-]+)(?:: (.*?))?\) and draft the application/);
-  if (pasted) return { ...plain, pasteId: pasted[1]!, named: pasted[2] ?? null, did: "Drafted the application" };
+  if (pasted) return { ...plain, pasteId: pasted[1]!, named: pasted[2] ?? null, did: "Draft the application" };
   const link = text.match(/^Evaluate this job and draft the application: (\S+)/)?.[1];
-  if (link) return { ...plain, link, did: "Drafted the application" };
-  if (text === "Edit my story bank") return { ...plain, did: "Edited the story bank" };
+  if (link) return { ...plain, link, did: "Draft the application" };
+  if (text === "Edit my story bank") return { ...plain, did: "Edit the story bank" };
   // Only the app ends a request with the job's ID; the same words inside a person's own message are theirs.
   if (jobId && /\(job:\s*[^\s()]+\)$/.test(text)) {
     for (const [form, say] of REQUESTS) {
