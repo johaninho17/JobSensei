@@ -965,9 +965,10 @@ function AskedList({ rows, under }: { rows: AskedRow[]; under?: (row: AskedRow) 
 function AskedPanel({ job, path }: { job: JobFolderSummary; path: string | null }) {
   const posting = usePostingReading(path);
   const tools = useToolNotes(FEATURES.profileQuestions && path && !isArchived(job) ? job.id : null, posting);
-  const asked = [...posting?.requirements ?? []].sort((a, b) => Number(a.kind === "responsibility") - Number(b.kind === "responsibility"));
+  // The duties stand in The job already; one is listed here only when it has a question under it.
+  const asked = (posting?.requirements ?? []).filter((item) => item.kind !== "responsibility" || tools.notes.some((note) => note.requestId === item.id));
   if (!asked.length) return null;
-  return <Panel title="Requirements and duties" className="fit-panel">
+  return <Panel title="Requirements" className="fit-panel">
     <AskedList key={job.id} rows={asked.map((item) => ({ id: item.id, text: item.text, tone: "open", mark: "·", says: "" }))} under={(row) => {
       const notes = tools.notes.filter((note) => note.requestId === row.id);
       return notes.length ? <ToolNotes jobId={job.id} notes={notes} onAnswered={tools.reload} /> : null;
