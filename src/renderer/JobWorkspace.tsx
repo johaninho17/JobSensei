@@ -37,6 +37,7 @@ import { Field } from "./Field";
 import { Problem } from "./States";
 import { ToolNotes, useToolNotes } from "./ToolNotes";
 import { DocumentView, FinishedPage, PdfChips, PdfTextSizeSelect, documentsChanged, pdfsCreated, usePdfFreshness, type DocumentNotes } from "./Documents";
+import { agyProblem } from "../shared/agy-waits";
 import { mainAction, type NextStep, type PdfState } from "./job-main-action";
 import type { NoteDocument } from "../shared/line-notes";
 import { askConfirm } from "./confirm";
@@ -350,7 +351,7 @@ export function JobWorkspaceDashboard({ draftProblem = null, onSignIn, evaluatio
         {FEATURES.candidates && view === "review" && <ReviewPanel job={job} onUpdateTracker={onUpdateTracker} resume={resumeMarkdown?.relativePath ?? null} onOpen={openAppView} />}
         {view === "resume" && (finished && resumeMarkdown ? <FinishedPage path={resumeMarkdown.relativePath} name="resume" text={pageText("resume")} textSize={textSize} /> : comparing && resumeChanges ? <ChangesView changes={resumeChanges} base="resume" /> : <DocAlone><DocInline key={docVersion} path={resumeMarkdown?.relativePath ?? null} label="resume" lineNotes={{ notes: resumeNotes, onAction: (value) => void lineAction("resume", value) }} /></DocAlone>)}
         {view === "letter" && (letterSkipped ? <p className="muted doc-skipped">No cover letter: {letterSkipped}</p> : finished && coverLetterMarkdown ? <FinishedPage path={coverLetterMarkdown.relativePath} name="letter" text={pageText("letter")} textSize={textSize} /> : comparing && letterChanges ? <ChangesView changes={letterChanges} base="cover letter" /> : <DocAlone><DocInline key={docVersion} path={coverLetterMarkdown?.relativePath ?? null} label="cover letter" lineNotes={{ notes: letterNotes, onAction: (value) => void lineAction("letter", value) }} /></DocAlone>)}
-        {FEATURES.applicationQuestions && view === "questions" && <QuestionsPanel jobId={job.id} />}
+        {FEATURES.applicationQuestions && view === "questions" && <QuestionsPanel jobId={job.id} onSignIn={onSignIn} />}
         {/* The posting with the facts rail beside it (#551, mock C): the must-haves while you read. */}
         {view === "posting" && <DetailColumns main={<PostingView path={jobDescription?.relativePath ?? null} />} rail={<>
           {job.mustHaves.length > 0 && <Panel title="Requirements">
@@ -417,7 +418,7 @@ function ChangesView({ changes, base }: { changes: ResumeChanges; base: "resume"
  * touches the terminal. Facts a form asks for (where you live, pay, a dropdown) are never listed. Agy skips questions nothing real can answer (shown greyed, with "Answer
  * anyway"); write-yourself questions get notes only.
  */
-function QuestionsPanel({ jobId }: { jobId: string }) {
+function QuestionsPanel({ jobId, onSignIn }: { jobId: string; /** Given only while Agy waits for a sign-in. */ onSignIn?: () => void }) {
   const [state, setState] = useState<QuestionsState | null>(null);
   const [running, setRunning] = useState(false);
   const [file, setFile] = useState<Map<string, string>>(new Map());
@@ -475,8 +476,16 @@ function QuestionsPanel({ jobId }: { jobId: string }) {
   const status = !state ? null
     : state.status === "reading" ? <>Reading the application form… <span className="tabular">{timer}</span></>
     : state.status === "answering" ? <>Answering {pending || state.questions.length} question{(pending || state.questions.length) === 1 ? "" : "s"}… <span className="tabular">{timer}</span></>
+  const retry = () => void window.sensei.questions.retry(jobId).then(() => setRunning(true));
+  const problemNow = state?.status === "failed" ? agyProblem(state.message, Boolean(onSignIn)) : null;
+  // What waited for the sign-in is asked again once it is done, as a waiting draft is.
+  const waited = useRef(false);
+  useEffect(() => {
+    if (problemNow?.waits === "signIn") waited.current = true;
+    else if (waited.current) { waited.current = false; if (problemNow) retry(); }
+  }, [problemNow?.waits]);
     : state.status === "done" ? <>{state.message ?? <>Answered in {formatElapsed(state.durationSeconds ?? 0)}{state.source === "posting" && state.sourceUrl ? " from the posting's application form" : ""}.</>}</>
-    : state.status === "failed" ? <>Couldn't answer: {state.message} <button className="btn-link" onClick={() => void window.sensei.questions.retry(jobId).then(() => setRunning(true))}>Retry</button></>
+    : problemNow ? problemNow.waits === "signIn" ? <>{problemNow.text} <button className="btn-quiet" onClick={onSignIn}>Sign in</button></> : <>{problemNow.text} <button className="btn-link" onClick={retry}>Try again</button></>
     : <>{state.message}</>;
   if (editing) return <div className="questions-panel">
     <div className="questions-status"><button className="btn-link" onClick={() => whenSaved(() => { setEditing(false); void window.sensei.questions.keep(jobId).catch(() => 0).finally(readFile); })}>Done editing</button></div>

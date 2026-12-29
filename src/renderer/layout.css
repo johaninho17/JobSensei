@@ -1888,10 +1888,10 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 }
 @container app-page (max-width: 980px) { .detail-columns.has-rail { grid-template-columns: minmax(0, 1fr); } }
 /* Jobs list (#551, mock A): a header row, sticky status groups, one row per job. Role and Company are their own
-.th-pair { display: contents; }
    columns; the same grid for the header and every row comes from JobsHome's jobGrid. */
 .job-list { border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); overflow: clip; }
 .job-list-head, .job-row { display: grid; grid-template-columns: var(--job-grid); align-items: center; gap: var(--space-3); padding: 0 var(--space-4); }
+.th-pair { display: contents; }
 .job-list-head { min-height: 32px; border-bottom: 1px solid var(--line); color: var(--muted); font: 600 var(--fs-14) var(--font-ui); }
 .job-row { min-height: 40px; border-bottom: 1px solid var(--line); cursor: default; }
 .job-row:last-child { border-bottom: 0; }
@@ -1910,6 +1910,7 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .job-row-name, .job-row-muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .job-row-muted { color: var(--muted); font-size: var(--fs-15); }
 .job-row .jobs-row-actions { display: flex; justify-content: flex-end; gap: 2px; }
+.job-row-line { color: var(--accent); font-weight: var(--fw-strong); white-space: nowrap; }
 .toolbar-spacer { flex: 1; }
 .job-row-place { display: none; }
 /* Where the columns have no room (beside the Agy panel, at 1024, at 200 % zoom): the company and the place stand under
@@ -1928,7 +1929,6 @@ summary.run-status-line::-webkit-details-marker { display: none; }
   .jobs-table-list .job-row > .job-row-role { grid-area: 1 / main; }
   .jobs-table-list .job-row > .job-row-company { grid-area: 2 / main; }
   .jobs-table-list .job-cell-state { grid-column: state; }
-  .jobs-table-list .job-list-head > .job-cell-date { grid-area: 1 / state; justify-self: end; }
   .jobs-table-list .job-row:has(> .job-cell-date) > .job-cell-state { grid-row: 1; }
   .jobs-table-list .job-row > .job-cell-date { grid-area: 2 / state; padding-left: var(--space-3); }
   .jobs-table-list > * .jobs-row-actions, .jobs-table-list .job-list-head > :last-child { grid-column: actions; }
@@ -2224,6 +2224,7 @@ summary.run-status-line::-webkit-details-marker { display: none; }
   .row-table .job-list-head > .is-low { display: none; }
   .row-table .job-row > .is-low { display: flex; grid-column: 1 / -1; gap: var(--space-2); order: 1; }
   .row-table .job-row > .is-low > .stacked { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); }
+  .row-table .job-row > .is-low > * { min-width: 0; }
   .row-table .job-row > .is-low::before { flex: 0 0 92px; color: var(--muted); font-size: var(--fs-15); content: attr(data-label); }
   /* The three parts of a score share one line under the interview. */
   .scores-table .row-table-row > :nth-child(1), .scores-table .row-table-row > :nth-child(6) { grid-column: span 2; }
@@ -2231,5 +2232,4 @@ summary.run-status-line::-webkit-details-marker { display: none; }
   .scores-table .row-table-row > :nth-child(7) { grid-column: span 3; }
   .scores-table .job-row > .is-low { grid-column: span 4; }
   .scores-table .job-row > .is-low::before { flex-basis: auto; }
-  .row-table .job-row > .is-low > * { min-width: 0; }
 }

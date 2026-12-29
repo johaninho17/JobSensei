@@ -1,3 +1,4 @@
+import { QUOTA_WAIT, SIGN_IN_WAIT } from "./agy-waits";
 import { clockTime } from "./dates";
 import type { JobQueue, JobQueueItem, RunStatus } from "./schemas";
 
@@ -129,6 +130,12 @@ export function withJobBack(queue: JobQueue, item: JobQueueItem, before: JobQueu
   return { ...queue, items: at < 0 ? [...queue.items, item] : [...queue.items.slice(0, at), item, ...queue.items.slice(at)] };
 }
 
+/** What a waiting job's row in the Jobs table says in place of its date (#827); null when it is not in the line. */
+export function queueWord(queue: JobQueue, jobId: string): "Drafting" | "Waiting for Agy" | null {
+  const status = queueItemFor(queue, jobId)?.status;
+  return status === "running" ? "Drafting" : status === "queued" ? "Waiting for Agy" : null;
+}
+
 export type QueuePlace = { state: "waiting" | "running" | "stopped"; text: string; /** What the link to the queue says. */ link: string };
 
 /** What a job's page says while the job is in the line, or null when it is not (#595). */
@@ -138,7 +145,7 @@ export function queuePlace(queue: JobQueue, jobId: string, /** Agy is not signed
   if (item.status === "running") return { state: "running", text: "Agy is drafting this job", link: "See the queue" };
   if (item.status === "needs_attention") return { state: "stopped", text: item.reason ?? "The last draft didn't finish", link: "See the queue" };
   if (!queue.autoRun && !item.manual) return { state: "waiting", text: "Waiting: the queue is paused.", link: "Start the queue" };
-  if (needsSignIn) return { state: "waiting", text: "Waiting for you to sign in to Agy.", link: "See the queue" };
+  if (needsSignIn) return { state: "waiting", text: SIGN_IN_WAIT, link: "See the queue" };
   const quota = quotaWaitText(queue);
   if (quota) return { state: "waiting", text: `${quota}.`, link: "See the queue" };
   const ahead = queue.items.slice(0, queue.items.indexOf(item)).filter((candidate) => candidate.status === "queued" || candidate.status === "running").length;
@@ -202,7 +209,7 @@ export function tryQuotaNow(queue: JobQueue): JobQueue {
 export function quotaWaitText(queue: JobQueue, now = Date.now()): string | null {
   if (!queue.quotaWait || quotaWaitOver(queue, now)) return null;
   if (!queue.items.some((item) => item.status === "queued" && (queue.autoRun || item.manual))) return null;
-  return queue.quotaWait.known ? `Waiting for Agy until ${clockTime(queue.quotaWait.until, now)}` : "Waiting until Agy has quota again";
+  return queue.quotaWait.known ? `Waiting for Agy until ${clockTime(queue.quotaWait.until, now)}` : QUOTA_WAIT;
 }
 
 /** Screens where Agy cannot take a prompt: sign-in, folder trust, or a used-up quota. */
