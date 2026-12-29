@@ -108,6 +108,7 @@
   --score-mid-bg: var(--stage-applied-bg);
 
   /* Company marks (#551): six muted hues so rows scan by company; the name is always written beside it. */
+  --on-mark: #ffffff;
   --mark-0: #3a6ea5;
   --mark-1: #7a4fa0;
   --mark-2: #b0603a;

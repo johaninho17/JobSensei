@@ -1896,7 +1896,7 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .detail-columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-items: start; }
 .detail-columns.has-rail { grid-template-columns: minmax(0, 1fr) var(--rail-w); }
 .detail-rail { display: grid; gap: var(--space-3); position: sticky; top: 0; }
-.company-mark { display: inline-grid; flex: none; place-items: center; width: 22px; height: 22px; border-radius: 5px; color: var(--on-accent); font: 700 var(--fs-13)/1 var(--font-ui); }
+.company-mark { display: inline-grid; flex: none; place-items: center; width: 22px; height: 22px; border-radius: 5px; color: var(--on-mark); font: 700 var(--fs-13)/1 var(--font-ui); }
 .company-mark.is-l { width: 40px; height: 40px; border-radius: 9px; font-size: var(--fs-20); }
 .company-mark.tone-0 { background: var(--mark-0); } .company-mark.tone-1 { background: var(--mark-1); } .company-mark.tone-2 { background: var(--mark-2); }
 .company-mark.tone-3 { background: var(--mark-3); } .company-mark.tone-4 { background: var(--mark-4); } .company-mark.tone-5 { background: var(--mark-5); }

@@ -32,6 +32,11 @@ describe.each([["light", light], ["dark", dark]] as const)("stage colors, %s the
   });
 });
 
+it("a company's letter reads on its mark in both themes", () => {
+  for (let at = 0; at < 6; at++) expect(contrast(dark["--on-mark"]!, dark[`--mark-${at}`]!)).toBeGreaterThanOrEqual(4.5);
+  expect(light["--on-mark"]).toBeUndefined();
+});
+
 describe("one owner for the stage colors", () => {
   const job = (status: string, drafts = false) => ({ id: "a", name: "a", hasApplicationMaterials: drafts, interviewRoundLabel: null, tracker: { status, history: [], interviews: [] } }) as unknown as JobFolderSummary;
   const options = (value: JobFolderSummary) => [...renderToStaticMarkup(createElement(StageSelect, { job: value, label: "Status", onChange: () => undefined })).matchAll(/<option[^>]*>([^<]+)/g)].map((match) => match[1]);
