@@ -34,7 +34,7 @@ export const DEFAULT_LETTER_STYLE_SETUPS: Record<LetterStyle, LetterStyleSetup> 
   "career-story": {
     opening: OPENING,
     body: [
-      "Career story (3-4 sentences): the heart of the letter. Where the candidate started, the move they made and why (their own career story and turning points), and where they are heading. A person's path, told plainly; not a list of jobs.",
+      "Career story (3-4 sentences): the heart of the letter. Where the candidate started, the move they made (and why, only where their own career story or turning points say it), and where they are heading. A person's path, told plainly; not a list of jobs.",
       "How they work now (2-3 sentences): their current role in broad terms (what they are responsible for and who they work with) and how they operate when things get hard, with one concrete detail woven in: a kind of customer or problem, or a result the evidence states. Never a narrated scene.",
     ],
     close: CLOSE,

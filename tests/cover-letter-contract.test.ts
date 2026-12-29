@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { DEFAULT_LETTER_STYLE_SETUPS, LETTER_STYLES, letterStyleSetupsSchema } from "../src/shared/letter-styles";
 import { join } from "node:path";
@@ -104,6 +105,23 @@ describe("cover letter brief and guidance contract", () => {
     expect(text).not.toMatch(/in each other paragraph|two or three other sentences|\(no more\)/);
     // With no shared rows, the story whose words name the posting's kind of work is picked.
     expect(storyForJob(stories, [], "Own dashboards and reporting.")?.id).toBe("S2");
+  });
+
+  // #572: letters gave a motive for a job change that no record held, because the brief and the checks asked for one.
+  it("asks for no reason for a job change when the candidate gave none", () => {
+    const none = "Nothing on file says why the candidate changed jobs";
+    const job = { title: "Accountant", company: "Acme" };
+    const profile = (extra: object) => ({ preferences: { coverLetter: { focus: "career-story" } }, truth: { confidentialNames: [] }, ...extra }) as never;
+    const brief = buildCoverLetterBrief("Close the books.", job, profile({}));
+    expect(brief.introContract.join(" ")).toContain(none);
+    expect([...brief.introContract, ...brief.structure!].join(" ")).not.toMatch(/why they made|made and why/);
+    const own = buildCoverLetterBrief("Close the books.", job, profile({ career: { transitionSummary: "I left retail because I like the monthly close." } }));
+    expect(own.introContract.join(" ")).not.toContain(none);
+    const base = buildCoverLetterBrief("Close the books.", job, profile({}), { baseLetter: ["I left retail to learn the close."] });
+    expect(base.introContract.join(" ")).not.toContain(none);
+    for (const path of ["electron/application-validation.ts", "electron/base-letter-writer.ts", "src/shared/check-wording.ts", "src/shared/letter-styles.ts"]) {
+      expect(readFileSync(path, "utf8"), path).not.toMatch(/why (?:they|you) (?:moved|made their key moves)|move they made and why/);
+    }
   });
 
   it("keeps every banned opener and the candidate's confidential client names in the prohibited list", () => {

@@ -20,6 +20,12 @@ describe("timing: then and now", () => {
     expect(read(".agents/skills/jobsensei-application-writer/SKILL.md")).not.toContain("Use present tense only for evidence with `isOngoing: true`");
   });
 
+  // #572: letters told an order of duties inside one job, and motives for moves, that no record gave.
+  it("states an order inside a job or a reason for a move only from the candidate's records or words, in one place", () => {
+    expect(read("AGENTS.md")).toContain("The order of duties inside one job, and the reason for a job change, are facts too");
+    expect(read(OWNER)).toContain("`AGENTS.md` owns what to do when no record gives an order or a reason");
+  });
+
   it("makes experience answers name the experience and background answers go in order", () => {
     const interview = read(".agents/skills/jobsensei-interview-pipeline/SKILL.md");
     expect(interview).toContain("the first Say point says what the experience was");

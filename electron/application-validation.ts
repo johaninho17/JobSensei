@@ -769,7 +769,7 @@ function validateVisibleArtifacts(loaded: LoadedApplication, issues: ValidationI
         "cover_letter.md",
         "bodyParagraphs",
         `The letter names tools from the resume's skills (${tools.slice(0, 4).join(", ")}).`,
-        "The resume carries the tools. Tell who the candidate is: their path, why they moved, and how they work.",
+        "The resume carries the tools. Tell who the candidate is: their path and how they work.",
         "warning",
       ));
     }
@@ -838,7 +838,7 @@ function validateVisibleArtifacts(loaded: LoadedApplication, issues: ValidationI
         "cover_letter.md",
         `bodyParagraphs.${scenes[0]}`,
         `${scenes.length} paragraphs tell a scene ("${bodyParagraphs[scenes[0]!]!.split(/\s+/).slice(0, 8).join(" ")}…") instead of the career story.`,
-        "Tell where you started, why you moved, and how you work now; keep at most one concrete detail, woven in rather than told as a scene.",
+        "Tell where you started, the moves you made, and how you work now; keep at most one concrete detail, woven in rather than told as a scene.",
         "warning",
       ));
     }

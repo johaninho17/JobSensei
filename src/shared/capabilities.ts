@@ -44,7 +44,7 @@ export const CAPABILITIES: Capability[] = [
   { id: "security-compliance", name: "Security and compliance", terms: ["security", "compliance", "soc ?2", "hipaa", "gdpr", "privacy", "access control", "encryption", "audits?"] },
   // Business functions
   { id: "finance-forecasting", name: "Finance, budgeting, and forecasting", terms: ["financ\\w*", "budget\\w*", "forecast\\w*", "p&l", "financial model\\w*", "fp&a", "cost (?:analysis|optimi[sz]\\w*)", "pricing"] },
-  { id: "accounting", name: "Accounting", terms: ["accounting", "reconcil\\w*", "ledgers?", "accounts (?:payable|receivable)", "invoic\\w*", "month-end", "gaap"] },
+  { id: "accounting", name: "Accounting", terms: ["accounting", "reconcil\\w*", "ledgers?", "accounts (?:payable|receivable)", "invoic\\w*", "month-end", "(?:month|year|quarter)(?:-|\\s)end close", "monthly close", "clos(?:e|es|ed|ing) (?:the |our |their )?(?:monthly |quarterly |annual )?books", "books closed", "gaap"] },
   { id: "marketing", name: "Marketing and campaigns", terms: ["marketing", "campaigns?", "seo", "content marketing", "brand\\w*", "social media", "email marketing", "growth"] },
   { id: "design-ux", name: "Design and user research", terms: ["ux", "ui/ux", "product design", "visual design", "user research", "usability", "figma", "prototyp\\w*", "wireframes?", "user interviews?"] },
   { id: "research", name: "Research", terms: ["research\\w*", "experiments?", "studies", "literature", "hypothes\\w+"] },

@@ -79,7 +79,7 @@ const WORDS: Array<[RegExp, { what: string | ((message: string) => string); todo
   [/^COVER_LETTER_BOILERPLATE/, { what: withQuote("The letter uses a stock phrase"), todo: "Say it in your own words, or cut it." }],
   [/^COVER_LETTER_TECHNICAL/, { what: "The letter lists tools that are already on your resume.", todo: "Cut the tools, and say what you did and why." }],
   [/^COVER_LETTER_DENSE_PARAGRAPH/, { what: "A paragraph in the letter is long.", todo: "Split it or cut it down to one idea." }],
-  [/^COVER_LETTER_SCENARIO_HEAVY/, { what: "The letter tells single events instead of your career story.", todo: "Keep one event at most. Tell where you started, why you moved and what you do now." }],
+  [/^COVER_LETTER_SCENARIO_HEAVY/, { what: "The letter tells single events instead of your career story.", todo: "Keep one event at most. Tell where you started, the moves you made and what you do now." }],
   [/^COVER_COMPANY_LINE_MISSING/, { what: "The letter doesn't say why you want this company.", todo: "Add one sentence about what the company does and why that matters to you." }],
   [/^COVER_COMPANY_LINE_PRODUCT/, { what: "The letter's opening names the company's tools or products.", todo: "Say what the company is trying to do and who it helps instead." }],
   [/^COVER_OPENING_REWRITTEN/, { what: "The letter's opening changed more than one line of your base letter.", todo: "Read it. Put your own opening back if you prefer it." }],
