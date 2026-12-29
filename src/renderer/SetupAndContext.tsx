@@ -182,7 +182,7 @@ export function SetupHome({ readiness, profile, onProfileSaved, onRefresh, onAct
           // Why a step helps is its tooltip (#240).
           { head: "What", cell: (item) => <span className="stacked" title={item.improves}><strong>{item.title}</strong><small>{item.level === "required" ? "Required" : "Recommended"}</small></span> },
           { head: "State", cell: (item) => <span className={`setup-state is-${item.state}`}>{READINESS_STATE[item.state]}</span> },
-          { head: "What is still missing", low: true, cell: (item) => item.missing.length ? <ul className="plain-list missing-fields">{item.missing.map((field) => <li key={field}>{field}</li>)}</ul> : <span>{item.detail}{lines(item)}</span> },
+          { head: "Still missing", low: true, cell: (item) => item.missing.length ? <ul className="plain-list missing-fields">{item.missing.map((field) => <li key={field}>{field}</li>)}</ul> : <span>{item.detail}{lines(item)}</span> },
           { head: "Button", quiet: true, cell: actions },
         ]} detail={editor} />}
       {done.length > 0 && <details className="setup-done-group panel"><summary>Done <span className="muted tabular">{done.length}</span></summary><ol className="setup-list">{done.map(doneRow)}</ol></details>}

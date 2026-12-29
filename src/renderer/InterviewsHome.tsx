@@ -206,13 +206,14 @@ function YourContent({ jobs, reviews, mocks, onOpenFile }: { jobs: JobFolderSumm
   const fileOf = (row: RecordingRow) => data!.recordings.find((recording) => recording.path === row.path)!;
   const suggested = (row: RecordingRow) => jobs.find((job) => job.id === fileOf(row).suggestedJobId) ?? null;
   const again = (row: RecordingRow) => void (row.mock ? window.sensei.mock.review(row.mock) : window.sensei.content.reviewDebrief(row.path)).catch(() => toast("Couldn't start it again."));
+  const working = Object.values(reviews).filter((entry) => entry.state === "queued" || entry.state === "reviewing" || entry.state === "none").length;
   const copies = (data?.recordings ?? []).filter((recording) => recording.state === "duplicate");
   const name = (path: string | null) => path?.replace(/^debrief\//, "") ?? "";
   if (!data) return message ? <p className="inline-error" role="alert">{message}</p> : null;
   return <div className="your-content list-page">
     <AddFold open={!rows.length}><RecordingAdder jobs={jobs} onAdded={(text) => { setMessage(text); void load(); }} /></AddFold>
     {message && <p role="status" className="export-note">{message}</p>}
-    <header className="list-page-head"><h2>Recordings <span className="muted tabular">{rows.length}</span></h2></header>
+    <header className="list-page-head"><h2>Recordings <span className="muted tabular">{rows.length}</span></h2>{working > 0 && <span className="state-counts" role="status"><span title="One at a time">Still to read <strong className="tabular">{working}</strong></span></span>}</header>
     {rows.length ? <RowTable label="Recordings" className="recording-table" rows={rows} id={(row) => row.path} openId={openId} onOpen={(id) => setOpenId(openId === id ? null : id)}
       columns={[
         { head: "Date", cell: (row) => <>{row.day ? <span className="tabular">{shortDay(parseDay(row.day))}</span> : <NoValue says="No date" />}{row.dayAdded && <small>Day added</small>}</> },
@@ -220,7 +221,7 @@ function YourContent({ jobs, reviews, mocks, onOpenFile }: { jobs: JobFolderSumm
           <small>{row.role ?? (row.jobId ? "Role not recorded" : row.company ? "" : "Not linked to a job")}</small>
           {suggested(row) && <button className="btn-link" onClick={() => void link(row.path, suggested(row)!.id)}>Link to {jobLabel(suggested(row)!)}</button>}</span></span> },
         { head: "Kind", low: true, cell: (row) => <span className="stacked"><span>{row.kind}</span>{row.company && <small>{row.title}</small>}</span> },
-        { head: "Read", cell: (row) => <span className="stacked"><span className={`read-state is-${row.read.state}`} title={row.read.why ?? undefined}>{row.read.words}</span>{row.read.state === "failed" && <button className="btn-link" onClick={() => again(row)}>Try again</button>}</span> },
+        { head: "Read", cell: (row) => <span className="stacked"><span className={`read-state is-${row.read.state}`} title={row.read.why ?? undefined}>{row.read.words}</span>{row.read.state === "not-read" && row.read.why && <small>{row.read.why}</small>}{row.read.state === "failed" && <button className="btn-link" onClick={() => again(row)}>Try again</button>}</span> },
         { head: "Result", cell: (row) => row.result ? <Result result={row.result} /> : <NoValue /> },
       ]}
       detail={(row) => <>

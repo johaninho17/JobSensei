@@ -2200,8 +2200,10 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .story-table { --cols: minmax(220px, 1.6fr) 150px minmax(180px, 1fr); --cols-narrow: minmax(0, 1fr) 130px; }
 .story-table.has-use { --cols: minmax(220px, 1.6fr) 150px minmax(180px, 1fr) 150px; }
 .answer-table { --cols: minmax(200px, 1fr) 190px minmax(200px, 1.3fr); --cols-narrow: minmax(0, 1fr) 170px; }
-.setup-table { --cols: minmax(200px, 1.1fr) 110px minmax(240px, 1.6fr) max-content; --cols-narrow: minmax(0, 1fr) 104px max-content; }
+.setup-table { --cols: minmax(200px, 1.1fr) 110px minmax(240px, 1.6fr) 150px; --cols-narrow: minmax(0, 1fr) 104px 130px; }
 .missing-fields { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }
+.add-fold, .setup-done-group.panel { display: block; }
+.profile-questions > h2 { color: var(--ink); font-size: var(--fs-16); }
 .recording-table { --cols: 100px minmax(220px, 1.5fr) minmax(150px, 1fr) 130px 120px; --cols-narrow: 76px minmax(0, 1fr) 100px 88px; }
 .better-table { --cols: minmax(200px, 1.2fr) minmax(200px, 1.3fr) 170px 84px 110px; --cols-narrow: minmax(0, 1fr) 72px 104px; }
 .keep-table { --cols: minmax(0, 1fr) 110px; --cols-narrow: minmax(0, 1fr) 100px; }
@@ -2231,6 +2233,7 @@ summary.run-status-line::-webkit-details-marker { display: none; }
   .row-table .row-table-row { grid-template-columns: var(--cols-narrow); row-gap: var(--space-1); }
   .row-table .job-list-head > .is-low { display: none; }
   .row-table .job-row > .is-low { display: flex; grid-column: 1 / -1; gap: var(--space-2); order: 1; }
+  .row-table .job-row > .is-low > .stacked { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); }
   .row-table .job-row > .is-low::before { flex: 0 0 92px; color: var(--muted); font-size: var(--fs-14); content: attr(data-label); }
   .row-table .job-row > .is-low > * { min-width: 0; }
 }
