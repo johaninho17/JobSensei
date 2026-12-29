@@ -30,7 +30,6 @@ export function recordingDay(recording: Pick<Recording, "date" | "dateFrom" | "a
 const jobName = (job: JobFolderSummary) => [jobCompany(job), job.title].filter(Boolean).join(", ");
 export const sentence = (text: string) => text && text[0]!.toUpperCase() + text.slice(1);
 
-/** Which interview it was: the linked job, else the file's own title, else its name in words. */
 /** When it took place, or when it was added while nothing says more. */
 export const recordingDate = (recording: Recording): Date => recording.date ? parseDay(recording.date) : new Date(recording.addedAt);
 /** Rows under the month they belong to, in the order given. */
@@ -43,6 +42,7 @@ export function byMonth<T>(rows: T[], when: (row: T) => Date): Array<{ id: strin
   }
   return months;
 }
+/** Which interview it was: the linked job, else the file's own title, else its name in words. */
 export function recordingTitle(recording: Recording, job: JobFolderSummary | null): string {
   return job ? jobName(job) : recording.title || recordingLabel(recording.path, null).replace(" · ", ", ");
 }
@@ -57,7 +57,7 @@ export function recordingFacts(recording: Recording, jobs: JobFolderSummary[], r
   const entry = reviews[recording.path];
   const short = recording.state !== "skipped" && recording.words < SHORT_RECORDING_WORDS;
   const said = stageOf((recording.path.split("/").pop() ?? "").replace(recording.jobId ?? "", ""))?.replace(/-/g, " ") ?? "";
-  const fix = entry?.review?.overall?.topFixes[0];
+  const fix = fixOf(entry);
   return {
     job: jobs.find((candidate) => candidate.id === recording.jobId) ?? null,
     suggested: recording.jobId ? null : jobs.find((candidate) => candidate.id === recording.suggestedJobId) ?? null,

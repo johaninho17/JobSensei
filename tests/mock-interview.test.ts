@@ -117,7 +117,7 @@ describe("mock interview, after the first live test (#263)", () => {
   });
 
   it("lists only current interviews (interviewing, not archived), with live captions and a prep panel", () => {
-    expect(readFileSync("src/renderer/AboutYou.tsx", "utf8")).toContain('jobs.filter((job) => effectiveStatus(job) === "interviewing" && !isArchived(job))');
+    expect(readFileSync("src/renderer/InterviewsPage.tsx", "utf8")).toContain('jobs.filter((job) => job.id === pick.jobId || (effectiveStatus(job) === "interviewing" && !isArchived(job)))');
     const view = readFileSync("src/renderer/MockInterviewView.tsx", "utf8");
     expect(view).toContain("onDraft: setDraft");
     expect(view).toContain("MockPrepPanel");

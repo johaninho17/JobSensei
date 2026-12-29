@@ -132,7 +132,7 @@ export function BetterCard({ list, titles, open, onToggle }: { list: GetBetter; 
 /** Everything else on the list: the other items, what to keep doing, and the questions asked most. */
 export function BetterRest({ list, titles }: { list: GetBetter; titles: Record<string, string> }) {
   const first = firstToDo(list);
-  const groups = ([["new", "Then these"], ["improving", "Improving"], ["done", "Done"]] as const).map(([status, label]) => ({ label, items: list.items.filter((item) => item.status === status && item !== first) })).filter((group) => group.items.length > 0);
+  const groups = ([["new", "Then these"], ["improving", "Improving"], ["done", "Learned"]] as const).map(([status, label]) => ({ label, items: list.items.filter((item) => item.status === status && item !== first) })).filter((group) => group.items.length > 0);
   const question = (entry: GetBetter["questions"][number]) => <li key={entry.question}>{entry.question}<small className="muted">{[entry.times > 1 ? `${entry.times} times` : null, day(entry.lastAsked)].filter(Boolean).join(", ")}</small></li>;
   return <div className="better-rest" id="better-rest">
     {groups.map((group) => <Panel key={group.label} title={group.label}>{group.items.map((item) => <Folded key={item.id} item={item} titles={titles} />)}</Panel>)}

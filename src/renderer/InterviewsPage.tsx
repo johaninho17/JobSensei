@@ -90,8 +90,10 @@ function Home({ jobs, onPractice, onAdd, onOpenFile, onOpenInterview, onOpenJobs
           : <ul>{(allUp ? coming : coming.slice(0, FIRST_UP)).map((entry) => <ComingCard key={`${entry.job.id}:${entry.step.id}`} entry={entry} today={today} onOpen={() => onOpenInterview(entry.job.id, entry.step.round?.id)} onPractice={() => onPractice({ jobId: entry.job.id, roundId: entry.step.round?.id })} />)}</ul>}
         {coming.length > FIRST_UP && <button className="btn-link" aria-expanded={allUp} onClick={() => setAllUp(!allUp)}>{allUp ? "Show fewer" : `Show all ${coming.length}`}</button>}
       </section>
-      {better.problem ? <Problem>{better.problem}</Problem> : coach && <BetterCard list={coach} titles={better.titles} open={restOpen} onToggle={() => setRestOpen(!restOpen)} />}
-      {coach && restOpen && <BetterRest list={coach} titles={better.titles} />}
+      {better.problem ? <Problem>{better.problem}</Problem> : coach && <div className="iv-better">
+        <BetterCard list={coach} titles={better.titles} open={restOpen} onToggle={() => setRestOpen(!restOpen)} />
+        {restOpen && <BetterRest list={coach} titles={better.titles} />}
+      </div>}
     </div>
     <Done jobs={jobs} overviews={overviews} ready={read} today={today} onPractice={onPractice} onAdd={onAdd} onOpenFile={onOpenFile} onOpenInterview={onOpenInterview} />
   </>;

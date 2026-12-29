@@ -22,7 +22,7 @@ describe("a recording's row", () => {
     const source = readFileSync("src/renderer/Recordings.tsx", "utf8");
     expect(source).toMatch(/state: fix \?\?/);
     expect(source).toContain("fixOf(entry)");
-    expect(source).toMatch(/onClick=\{\(\) => void link\(suggested\.id\)\}>Link to/);
+    expect(source).toMatch(/onClick=\{\(\) => void linkTo\(recording, job\.id, onChanged\)\}>Link to/);
     expect(source + readFileSync("src/renderer/DebriefReview.tsx", "utf8")).not.toMatch(/update\.summary/);
   });
 });

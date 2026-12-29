@@ -46,6 +46,6 @@ describe("Agy's sign-in on the Jobs page and the top bar", () => {
       expect(line(state) + line(state, true)).not.toMatch(/Your facts|Open the Agy panel/);
     }
     expect(line({ ...none, agyInstalling: true })).toContain("Getting Agy from Google.");
-    expect(line(readiness("missing", false))).toContain("Open About you");
+    expect(line(readiness("missing", false))).toContain("Open Your facts");
   });
 });
