@@ -161,6 +161,11 @@
 :root { color: var(--ink); background: var(--canvas); font-family: var(--font-ui); font-size: var(--fs-15); line-height: 1.45; font-synthesis: none; -webkit-font-smoothing: antialiased; }
 body { background: var(--canvas); }
 :focus-visible { outline: none; box-shadow: var(--focus); }
+/* What is open or chosen has a shadow of its own; the focus shows over it (#797). */
+:is([aria-current], [aria-pressed="true"], [aria-selected="true"]):focus-visible { box-shadow: var(--focus) !important; }
+/* Nothing to press is lower than 24px (#797); a component may be higher. A link that is a whole value counts, one in a sentence doesn't. */
+:where(button, summary, dd > a) { min-height: 24px; }
+:where(dd > a) { display: inline-block; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }

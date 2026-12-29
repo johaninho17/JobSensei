@@ -12,6 +12,8 @@ export type LineNote = {
   sent?: boolean;
   /** The line the finding names; null when it is about the whole document. */
   sentence: string | null;
+  /** The person decided about the line; the note only keeps the way back (#797). It isn't counted and marks nothing. */
+  done?: boolean;
   /** True for an error: it must be fixed before sending. */
   mustFix: boolean;
   what: string;

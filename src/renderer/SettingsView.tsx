@@ -256,7 +256,7 @@ function LetterStyleRules({ style, setups, onChange }: { style: LetterStyle; set
   const body = setup.body.join("\n");
   return <div className="settings-style-rules">
     <label>Opening<textarea rows={3} value={setup.opening} onChange={(event) => set({ opening: event.target.value })} /></label>
-    <label>Body (one paragraph per line, up to three)<textarea rows={5} value={body} onChange={(event) => set({ body: event.target.value.split("\n").slice(0, 3) })} onBlur={() => set({ body: setup.body.map((line) => line.trim()).filter(Boolean).slice(0, 3) })} /></label>
+    <label>Body (one paragraph per line, up to three)<textarea rows={5} value={body} onChange={(event) => set({ body: event.target.value.split("\n").slice(0, 3) })} onBlur={() => { const tidy = setup.body.map((line) => line.trim()).filter(Boolean).slice(0, 3); if (tidy.join("\n") !== body) set({ body: tidy }); }} /></label>
     <label>Close<textarea rows={2} value={setup.close} onChange={(event) => set({ close: event.target.value })} /></label>
     {edited ? <button type="button" className="btn-quiet btn-small" onClick={() => { const next = { ...setups }; delete next[style]; onChange(next); }}>Reset to default</button> : null}
   </div>;

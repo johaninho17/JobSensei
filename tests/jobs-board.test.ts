@@ -45,13 +45,13 @@ describe("The one fact on a card (#586)", () => {
     expect(cardFact(job("c", "saved"), NOW)).toBeNull();
   });
   it("is the days since applying, then the round, then the days since the offer", () => {
-    expect(cardFact(job("a", "applied", {}, { appliedAt: "2026-12-11" }), NOW)).toEqual({ kind: "text", text: "12 days ago", title: "Applied 12 days ago" });
+    expect(cardFact(job("a", "applied", {}, { appliedAt: "2026-12-11" }), NOW)).toEqual({ kind: "text", text: "12 days ago", title: expect.stringMatching(/^Applied .*11/) });
     expect(cardFact(job("b", "applied", {}, { appliedAt: "2026-12-22" }), NOW)).toMatchObject({ text: "Yesterday" });
     // A date a day ahead (saved in another time zone) never reads as "-1 days ago".
     expect(cardFact(job("c", "applied", {}, { appliedAt: "2026-12-24" }), NOW)).toMatchObject({ text: "Today" });
     expect(cardFact(job("d", "interviewing", { interviewRoundLabel: "Hiring manager" }), NOW)).toEqual(FEATURES.interviews ? { kind: "text", text: "Hiring manager" } : null);
     const at = (day: number, second = 0) => new Date(2026, 11, day, 9, 0, second).toISOString();
-    expect(cardFact(job("e", "offer", {}, { appliedAt: "2026-12-01", history: [{ at: at(2), status: "applied" }, { at: at(21), status: "offer" }] }), NOW)).toEqual({ kind: "text", text: "2 days ago", title: "Offer 2 days ago" });
+    expect(cardFact(job("e", "offer", {}, { appliedAt: "2026-12-01", history: [{ at: at(2), status: "applied" }, { at: at(21), status: "offer" }] }), NOW)).toEqual({ kind: "text", text: "2 days ago", title: expect.stringMatching(/^Offer .*21/) });
     // Moved away by mistake and put back with Undo: the offer keeps its date.
     expect(cardFact(job("f", "offer", {}, { history: [{ at: at(13), status: "offer" }, { at: at(23), status: "rejected" }, { at: at(23, 4), status: "offer" }] }), NOW)).toMatchObject({ text: "10 days ago" });
     expect(cardFact(job("g", "applied"), NOW)).toBeNull();
