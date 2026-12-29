@@ -1782,7 +1782,7 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .jobs-board-ends > div { display: grid; flex: 1; place-items: center; min-height: 52px; border: 1px dashed var(--line-strong); border-radius: var(--radius-s); font-weight: 600; }
 .jobs-board-ends > .is-over { border: 1px solid var(--risk); background: var(--risk-tint); }
 @container app-page (max-width: 900px) {
-  .jobs-board-columns { gap: var(--space-2); }
+  .jobs-board-columns { grid-template-columns: repeat(var(--columns), minmax(136px, 1fr)); gap: var(--space-2); }
   .job-card { padding: var(--space-2) 10px 2px; }
   .job-card h3 { font-size: var(--fs-15); }
   .job-card .fit-badge { min-width: 0; padding-inline: 6px; }
