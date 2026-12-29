@@ -1437,13 +1437,13 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
         <h2 id="side-recent-title"><button className="side-recent-toggle" aria-expanded={favoritesOpen} aria-controls="side-favorites" onClick={() => { const next = !favoritesOpen; setFavoritesOpenPick(next); writeSaved("sensei-side-favorites", next ? "open" : "closed"); }}>Favorites <span className="side-count">{favoriteJobs.length}</span><span aria-hidden="true">{favoritesOpen ? "▾" : "▸"}</span></button></h2>
         {favoritesOpen && <ul id="side-favorites">{favoriteJobs.map((job) => <li key={job.id}><button aria-current={activePage === "job" && viewedJobId === job.id ? "page" : undefined} title={`${jobCompany(job)}, ${job.title ?? "Role not recorded"}`} onClick={() => openJob(job.id)}><strong>{jobCompany(job)}</strong> <small>{job.title ?? "Role not recorded"}</small></button></li>)}</ul>}
       </section>; })()}
-      {FEATURES.agyPage && <ul className="side-nav side-nav-last">
-        <SideGroup id="agy" name="Agy views" current={activePage === "agy-home"} onOpen={() => void showPage("agy-home")}
-          parts={AGY_PARTS.map((part) => ({ id: part.id, label: part.label, current: activePage === "agy-home" && agyPart === part.id, onOpen: () => void openPart({ kind: "agy-home" }, () => openAgyPart(part.id)) }))}>
-          <NavIcon name="agy" /><span className="side-label">Agy</span></SideGroup>
-      </ul>}
       </div>
       <div className="side-foot">
+        {FEATURES.agyPage && <ul className="side-nav">
+          <SideGroup id="agy" name="Agy views" current={activePage === "agy-home"} onOpen={() => void showPage("agy-home")}
+            parts={AGY_PARTS.map((part) => ({ id: part.id, label: part.label, current: activePage === "agy-home" && agyPart === part.id, onOpen: () => void openPart({ kind: "agy-home" }, () => openAgyPart(part.id)) }))}>
+            <NavIcon name="agy" /><span className="side-label">Agy</span></SideGroup>
+        </ul>}
         <button aria-current={activePage === "docs-home" ? "page" : undefined} onClick={() => showPage("docs-home")}><NavIcon name="docs" /><span className="side-label">Docs</span></button>
         <button aria-current={activePage === "settings-home" ? "page" : undefined} onClick={openSettings} disabled={!configured}><NavIcon name="settings" /><span className="side-label">Settings</span></button>
       </div>

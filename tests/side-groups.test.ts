@@ -31,7 +31,8 @@ describe("the sidebar's entries", () => {
     const recruiter = featuresFor("recruiter");
     expect([recruiter.jobSearch, recruiter.interviews, recruiter.agyPage]).toEqual([false, false, false]);
     for (const [flag, id] of [["jobSearch", "search"], ["interviews", "interviews"]]) expect(app).toContain(`{FEATURES.${flag} && <SideGroup id="${id}"`);
-    expect(app).toContain('{FEATURES.agyPage && <ul className="side-nav side-nav-last">');
+    // Agy stands with Docs and Settings, in sight however long the lists above are.
+    expect(app).toMatch(/<div className="side-foot">\s*\{FEATURES\.agyPage && <ul className="side-nav">/);
     expect(app).toContain("parts={FEATURES.candidates ? [] : PROFILE_PARTS.map(");
   });
 });

@@ -102,8 +102,8 @@
 .side-empty { margin: 0; padding: 0 var(--space-3); color: var(--muted); font-size: var(--fs-15); }
 .app-sidebar > .wordmark, .side-foot { margin-inline: var(--space-2); }
 .side-scroll { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; display: flex; flex: 1; flex-direction: column; gap: var(--space-4); min-height: 0; overflow-y: auto; padding: var(--space-1) var(--space-2); }
-.side-nav-last { margin-top: auto; }
-.side-foot { flex: none; padding-top: var(--space-2); border-top: 1px solid var(--line); }
+/* Agy, Docs and Settings stay in sight however long the lists above are (#817). */
+.side-foot { flex: 0 0 auto; max-height: 60%; overflow-y: auto; padding-top: var(--space-2); border-top: 1px solid var(--line); }
 
 .topbar { display: flex; align-items: center; gap: var(--space-2); min-width: 0; padding: 0 var(--space-4); border-bottom: 1px solid var(--line); background: var(--canvas); }
 .topbar button { font: inherit; color: var(--ink); }
@@ -826,7 +826,7 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 .jobs-filter-row { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: var(--space-3); font-size: var(--fs-15); }
 .jobs-filter-row > span { color: var(--muted); }
 .jobs-filter-hint { margin: 0; font-size: var(--fs-15); }
-.saved-views { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); font-size: var(--fs-15); }
+.saved-views { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: var(--fs-15); }
 .saved-view { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: var(--radius-pill); overflow: hidden; }
 .saved-view button { border: 0; background: none; color: var(--ink); font: 500 var(--fs-15) var(--font-ui); padding: 4px 10px; cursor: pointer; }
 .saved-view .saved-view-remove { padding: 4px 8px 4px 2px; color: var(--muted); }
@@ -1043,7 +1043,7 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 .agy-memory-row > :last-child { justify-self: end; }
 .agy-conversation-row:not(.agy-conversation-head):hover { background: var(--hover); }
 .agy-conversation-row.is-selected { background: color-mix(in srgb, var(--accent) 8%, transparent); }
-.agy-conversation-head { padding-block: var(--space-1); color: var(--muted); font: var(--fw-strong) var(--fs-13)/var(--lh-body) var(--font-ui); }
+.agy-conversation-head { padding-block: var(--space-1); color: var(--muted); font: var(--fw-strong) var(--fs-14)/var(--lh-body) var(--font-ui); }
 .agy-conversation-row > span:first-child, .agy-conversation-when { padding-top: var(--space-1); }
 .agy-conversation-head > span:first-child { padding-top: 0; }
 .agy-conversation-row > :nth-child(1) { grid-column: 1; }
@@ -1072,10 +1072,10 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 .behavior-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); font-size: var(--fs-16); }
 .behavior-effect { display: grid; gap: var(--space-1); margin: var(--space-3) 0 0; font-size: var(--fs-15); }
 .behavior-effect > div { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: var(--space-3); }
-.behavior-effect dt { color: var(--muted); font-size: var(--fs-14); }
+.behavior-effect dt { color: var(--muted); font-size: var(--fs-15); }
 .behavior-effect dd { margin: 0; }
 .behavior-about { margin-top: var(--space-2); }
-.behavior-about summary { width: fit-content; color: var(--muted); font-size: var(--fs-14); cursor: pointer; }
+.behavior-about summary { width: fit-content; color: var(--muted); font-size: var(--fs-15); cursor: pointer; }
 .behavior-about p { margin: var(--space-1) 0 0; max-width: var(--measure); font-size: var(--fs-15); }
 .agy-actions strong { font: 600 var(--fs-16) var(--font-ui); color: var(--ink); }
 .agy-actions p { margin: 2px 0 0; color: var(--muted); font: var(--fs-15)/1.45 var(--font-ui); max-width: var(--measure); }
@@ -1188,7 +1188,7 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 .side-nav li.side-has-sub > button:first-child { padding-right: 36px; }
 .side-sub-toggle { position: absolute; top: 4px; right: 4px; width: 30px !important; min-height: 30px !important; padding: 0 !important; justify-content: center; color: var(--muted) !important; }
 .side-sub { display: grid; gap: 1px; margin: 2px 0 var(--space-1) 0; padding: 0 0 0 30px; list-style: none; }
-.side-sub button { min-height: 30px; font-size: var(--fs-15); font-weight: 500; color: var(--muted); }
+.side-sub button { min-height: 28px; font-size: var(--fs-15); font-weight: 500; color: var(--muted); }
 .side-sub button[aria-current="page"] { color: var(--ink); background: var(--hover); box-shadow: none; font-weight: 650; }
 .setup-banner:not(.is-blocking) { border-left: 0; border-radius: var(--radius-s); background: var(--hover); }
 .setup-banner-close { margin-left: auto; padding: 0 var(--space-2); border: 0; color: var(--muted); background: none; font-size: var(--fs-20); line-height: 1; cursor: pointer; }
