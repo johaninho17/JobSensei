@@ -1907,6 +1907,9 @@ export interface SenseiApi {
     openConversation(id: string | null): Promise<{ cwd: string; agyStarted?: boolean }>;
     /** Stops Agy, deletes the chosen conversations, starts Agy again; returns the list after. */
     deleteConversations(ids: string[]): Promise<AgyConversationSummary[]>;
+    /** Old background conversations from before the app kept its record: how many and how large, until the person has answered. */
+    olderConversations(): Promise<{ count: number; bytes: number } | null>;
+    answerOlderConversations(answer: "delete" | "keep"): Promise<void>;
     /** What Agy said and did for the latest request in the panel's conversation (the chat shows it). */
     latestTurn?(): Promise<{ prompt: string; steps: string[]; reply: string | null } | null>;
     onData(callback: (data: string) => void): () => void;
@@ -1914,7 +1917,7 @@ export interface SenseiApi {
   };
 }
 
-export type AgyConversationSummary = { id: string; prompt: string; jobId: string | null; startedAt: string; lastUsedAt: string; background: boolean };
+export type AgyConversationSummary = { id: string; prompt: string; jobId: string | null; startedAt: string; lastUsedAt: string; /** The app's own background run; nobody wrote in it. */ background: boolean; /** What a background run did, in a few words. */ says: string | null };
 
 export type LayoutMove = { from: string; to: string; kind: "move" | "archive"; reason: string };
 /** What tidying the workspace folders would do (version 2 = already tidy). */

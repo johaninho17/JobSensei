@@ -36,6 +36,7 @@ export function AgyConversations({ onOpened }: { /** Show the Agy panel after a 
         <button className="btn-quiet" disabled={Boolean(busy)} onClick={() => void open(null)}>New conversation</button>
       </div>
     </div>
+    <OlderConversations onDeleted={() => void load()} />
     {busy && <p role="status" className="agy-busy">{busy}</p>}
     {problem && <p role="alert" className="form-error">{problem}</p>}
     {list && list.length > 0 && <ul className="agy-actions">{list.map((entry) => <li key={entry.id}>
@@ -46,5 +47,29 @@ export function AgyConversations({ onOpened }: { /** Show the Agy panel after a 
       <button className="btn-quiet" disabled={Boolean(busy)} onClick={() => void open(entry.id)}>Resume</button>
       <button className="btn-quiet" disabled={Boolean(busy)} onClick={() => void remove([entry.id])}>Delete</button>
     </li>)}</ul>}
+  </div>;
+}
+
+const megabytes = (bytes: number) => bytes < 1_000_000 ? "less than 1 MB" : `${Math.round(bytes / 1_000_000).toLocaleString()} MB`;
+
+/** Asked once per workspace: old background conversations from before the app kept a record of them (#559). */
+export function OlderConversations({ onDeleted }: { onDeleted: () => void }) {
+  const [older, setOlder] = useState<{ count: number; bytes: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => { void window.sensei.terminal.olderConversations().then(setOlder, () => undefined); }, []);
+  if (!older) return null;
+  const answer = async (choice: "delete" | "keep") => {
+    setBusy(true);
+    setProblem(null);
+    try { await window.sensei.terminal.answerOlderConversations(choice); setOlder(null); if (choice === "delete") onDeleted(); } catch { setProblem("They couldn't be deleted now. Try again in a minute."); } finally { setBusy(false); }
+  };
+  return <div className="agy-older">
+    <p>{older.count === 1 ? "1 old conversation" : `${older.count.toLocaleString()} old conversations`} from the app's own background work ({megabytes(older.bytes)}). You wrote in none of them.</p>
+    <div className="row-actions">
+      <button className="btn-quiet" disabled={busy} onClick={() => void answer("delete")}>{busy ? "Deleting…" : "Delete them"}</button>
+      <button className="btn-quiet" disabled={busy} onClick={() => void answer("keep")}>Keep them</button>
+    </div>
+    {problem && <p role="alert" className="form-error">{problem}</p>}
   </div>;
 }

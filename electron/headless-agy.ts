@@ -2,7 +2,8 @@
 // editions carry it (src/shared/edition.ts lists the modules only some have).
 import { spawn } from "node:child_process";
 import { isQuotaError, modelFlag, type AgyTask, type ModelPick } from "../src/shared/agy-models";
-import { agyCompactEnv, recordHeadlessConversation } from "./agy-home";
+import { recordHeadlessConversation } from "./agy-conversations";
+import { agyCompactEnv } from "./agy-home";
 import { markSpent, pickModel, recordUsage, type UsageRow } from "./agy-usage";
 
 export type AgyRunner = (prompt: string, options: { conversationId: string | null; /** Ends the run: the process is stopped, and nothing is tried again. */ signal?: AbortSignal }) => Promise<{ response: string; conversationId: string | null }>;
@@ -89,9 +90,9 @@ export function headlessAgy(options: { agyPath: string; agyHome: string; cwd: st
         reject(new Error((stderr.trim().split("\n").pop() || `Agy exited with code ${code}.`).slice(0, 300)));
         return;
       }
-      if (result.status && result.status !== "SUCCESS") { reject(new Error(result.error ?? `Agy finished with ${result.status}.`)); return; }
-      // Conversations the app starts are recorded so old ones can be cleaned up (never the terminal's own).
+      // Conversations the app starts are recorded so old ones can be cleaned up (never the terminal's own), also after a failure.
       if (result.conversation_id) void recordHeadlessConversation(options.agyHome, result.conversation_id).catch(() => undefined);
+      if (result.status && result.status !== "SUCCESS") { reject(new Error(result.error ?? `Agy finished with ${result.status}.`)); return; }
       resolve({ response: result.response ?? "", conversationId: result.conversation_id ?? null, usage: result.usage ?? null, seconds: typeof result.duration_seconds === "number" ? result.duration_seconds : null });
     });
   });

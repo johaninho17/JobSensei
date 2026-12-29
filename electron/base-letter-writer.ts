@@ -1,6 +1,7 @@
 // A base cover letter for a candidate who has none (#469): Agy writes it once, from the candidate's voice and career
 // story, with nothing about any company or job; the app checks it, saves it in cover-letters/, and selects it. Every
 // later letter starts from it (electron/evidence-snapshot.ts owns how). Agy never rewrites it: only the candidate does.
+import { promptOpening } from "../src/shared/agy-prompts";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { COVER_LETTERS_DIR, baseLetterParagraphs } from "../src/shared/base-cover-letter";
@@ -55,7 +56,7 @@ export type BaseLetterInput = {
 export function buildBaseLetterPrompt(input: BaseLetterInput): string {
   const list = (lines: string[]) => lines.filter(Boolean).map((line) => `- ${line}`).join("\n") || "- (none)";
   return [
-    `Write ${input.name}'s base cover letter: the letter every job's letter will start from. Return JSON only: {"paragraphs": ["…", "…"]}, the body paragraphs only (no greeting, date, address, closing, or signature).`,
+    `${promptOpening("letter", input.name)} {"paragraphs": ["…", "…"]}, the body paragraphs only (no greeting, date, address, closing, or signature).`,
     "",
     "## Rules",
     `- ${input.words.min}–${input.words.max} words in 3 or 4 paragraphs. First person, warm, plain-spoken, confident without hype, in the candidate's voice below.`,

@@ -1,50 +1,64 @@
-// One-time clean-up of background Agy conversations made before the app started recording them
-// (`recordHeadlessConversation` in agy-home.ts). Only conversations whose first prompt is one the app's background runs
-// send (Job Search, light rating, written answers) are listed; the terminal's own application runs are never touched.
-// Dry run by default: `node dist-electron/electron/agy-cleanup.js <agyHome> [--days 14] [--apply]`.
-import { readFile, readdir, rm, stat } from "node:fs/promises";
+// Which old conversations the app removes by itself (#559). Only its own background ones, never one the person could miss.
+// A conversation goes only when all of this holds; any doubt keeps it:
+// - it ran in this workspace, and every request in it starts with the first line of a background prompt of the app
+//   (src/shared/agy-prompts.ts), so nobody wrote in it; opening it in the Agy panel also makes it the person's for good
+// - no file of a job or of the workspace's state names it, and Agy wouldn't continue it next
+// - it was last touched more than 14 days ago and isn't among the newest 20
+// - it is in the app's record; ones from before the record only after the person said yes, once per workspace
+import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
+import { changeRecord, conversationBytes, deleteConversations, lastConversations, listConversations, readRecord, type AgyConversation } from "./agy-conversations";
 
-/** Opening words of the prompts the app's headless runs send (owned by buildSearchPrompt, buildRatingPrompt, buildQuestionPrompt). */
-export const HEADLESS_PROMPT_OPENINGS = ["Find up to", "Rate how well this candidate", "You are helping the candidate with the written questions"];
+type Limits = { olderThanDays?: number; keep?: number; now?: Date };
+const DAYS = 14;
 
-export async function legacyHeadlessConversations(agyHome: string, options: { olderThanDays?: number; now?: Date } = {}): Promise<Array<{ id: string; kind: string; modifiedAt: string; bytes: number }>> {
-  const { olderThanDays = 14, now = new Date() } = options;
-  const folder = join(agyHome, ".gemini", "antigravity-cli", "conversations");
-  const out: Array<{ id: string; kind: string; modifiedAt: string; bytes: number }> = [];
-  for (const name of (await readdir(folder).catch(() => [] as string[])).filter((entry) => entry.endsWith(".db"))) {
-    const path = join(folder, name);
-    const info = await stat(path).catch(() => null);
-    if (!info || now.getTime() - info.mtimeMs < olderThanDays * 86_400_000) continue;
-    // SQLite stores the prompt text as plain bytes; the first app opening found names the kind of run.
-    const text = (await readFile(path)).toString("latin1");
-    const hits = HEADLESS_PROMPT_OPENINGS.map((opening) => [opening, text.indexOf(opening)] as const).filter(([, index]) => index >= 0).sort((a, b) => a[1] - b[1]);
-    if (!hits.length) continue;
-    out.push({ id: name.slice(0, -3), kind: hits[0]![0], modifiedAt: info.mtime.toISOString(), bytes: info.size });
-  }
-  return out;
-}
-
-export async function removeConversations(agyHome: string, ids: string[]): Promise<void> {
-  const cli = join(agyHome, ".gemini", "antigravity-cli");
-  for (const id of ids) {
-    if (!/^[A-Za-z0-9-]{8,80}$/.test(id)) continue;
-    for (const path of [join(cli, "conversations", `${id}.db`), join(cli, "conversations", `${id}.db-shm`), join(cli, "conversations", `${id}.db-wal`), join(cli, "annotations", `${id}.pbtxt`), join(cli, "brain", id)]) {
-      await rm(path, { recursive: true, force: true });
+/** The ids some state file of the workspace or of one of its jobs names. A file that can't be read stops the clean-up. */
+async function stillUsed(workspace: string, ids: string[]): Promise<Set<string>> {
+  const missing = (error: unknown) => { if (["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "")) return []; throw error; };
+  const jobs = await readdir(join(workspace, "jobs")).catch(missing);
+  const used = new Set<string>();
+  for (const folder of [join(workspace, ".sensei"), ...jobs.flatMap((job) => [join(workspace, "jobs", job, ".sensei"), join(workspace, "jobs", job, "interviews", ".sensei")])]) {
+    for (const entry of await readdir(folder, { withFileTypes: true }).catch(missing)) {
+      if (!entry.isFile() || !/\.jsonl?$/.test(entry.name)) continue;
+      const text = await readFile(join(folder, entry.name), "utf8");
+      for (const id of ids) if (text.includes(id)) used.add(id);
     }
   }
+  return used;
 }
 
-if (require.main === module) {
-  const [agyHome, ...rest] = process.argv.slice(2);
-  if (!agyHome) { console.error("Usage: agy-cleanup <agyHome> [--days 14] [--apply]"); process.exit(2); }
-  const daysIndex = rest.indexOf("--days");
-  const days = daysIndex >= 0 ? Number(rest[daysIndex + 1]) : 14;
-  void legacyHeadlessConversations(agyHome, { olderThanDays: days }).then(async (found) => {
-    const total = found.reduce((sum, entry) => sum + entry.bytes, 0);
-    const byKind = found.reduce<Record<string, number>>((counts, entry) => ({ ...counts, [entry.kind]: (counts[entry.kind] ?? 0) + 1 }), {});
-    console.log(JSON.stringify({ count: found.length, megabytes: Math.round(total / 1e5) / 10, byKind }, null, 2));
-    if (rest.includes("--apply")) { await removeConversations(agyHome, found.map((entry) => entry.id)); console.log(`Removed ${found.length}.`); }
-    else console.log("Dry run: nothing removed. Add --apply to remove these.");
-  });
+/** The workspace's old background conversations nobody needs, newest first, in the app's record or not. */
+async function oldOnes(agyHome: string, workspace: string, { olderThanDays = DAYS, now = new Date() }: Limits): Promise<AgyConversation[]> {
+  const cutoff = now.getTime() - olderThanDays * 86_400_000;
+  const record = await readRecord(agyHome);
+  const lastUsed = (entry: AgyConversation) => Math.max(Date.parse(entry.lastUsedAt), Date.parse(record.conversations[entry.id] ?? "") || 0);
+  const old = (await listConversations(agyHome, workspace)).filter((entry) => entry.onlyApp && lastUsed(entry) < cutoff);
+  if (!old.length) return [];
+  const used = await stillUsed(workspace, old.map((entry) => entry.id));
+  for (const id of await lastConversations(agyHome)) used.add(id);
+  return old.filter((entry) => !used.has(entry.id));
+}
+
+/** Removes the old ones: the recorded ones beyond the app's newest `keep`, and with a yes also those from before the record. */
+export async function pruneHeadlessConversations(agyHome: string, workspace: string, options: Limits = {}): Promise<string[]> {
+  const { keep = 20 } = options;
+  const older = (await readRecord(agyHome)).older[workspace];
+  const newest = new Set((await listConversations(agyHome, workspace)).filter((entry) => entry.background).slice(0, keep).map((entry) => entry.id));
+  const old = (await oldOnes(agyHome, workspace, options)).filter((entry) => !newest.has(entry.id) && (entry.recorded || older === "delete"));
+  return deleteConversations(agyHome, old.map((entry) => entry.id));
+}
+
+/** Old background conversations from before the record, for the one question; null when there are none or it was answered. */
+export async function olderConversations(agyHome: string, workspace: string, options: Limits = {}): Promise<{ count: number; bytes: number } | null> {
+  if ((await readRecord(agyHome)).older[workspace]) return null;
+  const found = (await oldOnes(agyHome, workspace, options)).filter((entry) => !entry.recorded);
+  if (!found.length) return null;
+  return { count: found.length, bytes: (await Promise.all(found.map((entry) => conversationBytes(agyHome, entry.id)))).reduce((sum, bytes) => sum + bytes, 0) };
+}
+
+/** The person's answer, kept for this workspace. A yes deletes the ones the question counted. */
+export async function answerOlder(agyHome: string, workspace: string, answer: "delete" | "keep", options: Limits = {}): Promise<string[]> {
+  const removed = answer === "delete" ? await deleteConversations(agyHome, (await oldOnes(agyHome, workspace, options)).filter((entry) => !entry.recorded).map((entry) => entry.id)) : [];
+  await changeRecord(agyHome, (record) => { record.older[workspace] = answer; });
+  return removed;
 }

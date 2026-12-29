@@ -2,6 +2,7 @@
 // each one updates, or where a new row goes when nothing covers it (rules: .agents/workflows/jobsensei-file-answers.md);
 // the app checks the choice and edits the file, after a backup. Answers wait in `.sensei/today-answers.json` (name kept
 // for existing workspaces) until filed; drafts never read that file directly.
+import { promptOpening } from "../src/shared/agy-prompts";
 import { localDay, parseDay } from "../src/shared/dates";
 import { CAREER_LOCK, withWriteLock } from "./write-lock";
 import { copyFile, mkdir, readFile, readdir, stat } from "node:fs/promises";
@@ -14,7 +15,6 @@ import { assertInsideWorkspace, workspaceFile } from "./workspace";
 
 export const ANSWERS_INBOX = ".sensei/today-answers.json";
 const RECORDS_DIR = "context/structured";
-const WORKFLOW = ".agents/workflows/jobsensei-file-answers.md";
 
 const answerSchema = z.object({
   id: z.string(),
@@ -87,7 +87,7 @@ export async function recordFiles(workspace: string): Promise<Array<{ path: stri
 
 export function buildFilingPrompt(answers: FiledAnswer[], files: Awaited<ReturnType<typeof recordFiles>>): string {
   return [
-    `Follow ${WORKFLOW} to file these answers. Read nothing else and run no commands; reply with JSON only.`,
+    promptOpening("filing"),
     "",
     "Answers (each is the candidate's own words):",
     ...answers.map((answer) => `- ${answer.id} (answered ${localDay(new Date(answer.answeredAt))}): question "${answer.question}" → answer "${answer.answer}"`),
