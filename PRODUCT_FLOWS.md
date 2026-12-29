@@ -131,7 +131,7 @@ Interviews → Recordings lists each recording with its date, interview, kind, w
 
 ### Get better
 
-Interviews → Get better (also on Mock Interview) is the list every interview and mock keeps current: what to work on, what is still to do first, each with how, where it was seen and its state (click one for the words that show it); Keep doing; and the questions you get asked, most asked first. Interview prep reads it: the round's pressure questions target what you're working on, the questions you're asked most are prepared, and your phrases shape the cues. Letters and written answers reuse your phrases. The first time it opens, the list starts from your older interview files with no Agy call. For an interview with no job, pick "No company (general)" and a role on Mock Interview ▸ Practice; a general mock asks the questions you get asked most.
+Interviews → Get better (also on Mock Interview) is the list every interview and mock keeps current: what to work on, what is still to do first, each with how, where it was seen and its state (click one for the words that show it); Keep doing; the questions you get asked, most asked first; and Scores, every scored interview and mock with its structure, specifics and relevance. Interview prep reads it: the round's pressure questions target what you're working on, the questions you're asked most are prepared, and your phrases shape the cues. Letters and written answers reuse your phrases. The first time it opens, the list starts from your older interview files with no Agy call. For an interview with no job, pick "No company (general)" and a role on Mock Interview ▸ Practice; a general mock asks the questions you get asked most.
 
 ## Context Selection
 
