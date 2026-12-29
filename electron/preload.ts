@@ -36,6 +36,8 @@ const api: SenseiApi = {
     undoRecording: (path) => ipcRenderer.invoke("content:undo-recording", path),
     getBetter: () => ipcRenderer.invoke("content:get-better"),
     storyTitles: () => ipcRenderer.invoke("content:story-titles"),
+    storyBank: () => ipcRenderer.invoke("content:story-bank"),
+    saveStory: (id, edit, expected) => ipcRenderer.invoke("content:save-story", id, edit, expected),
     onDebriefReviewsChanged: (callback) => { const listener = () => callback(); ipcRenderer.on("debrief-reviews:changed", listener); return () => ipcRenderer.removeListener("debrief-reviews:changed", listener); },
     addRecordings: (kind, jobId) => ipcRenderer.invoke("content:add-recordings", kind, jobId),
     importRecordingPaths: (paths, kind, jobId) => ipcRenderer.invoke("content:import-recording-paths", paths, kind, jobId),
@@ -239,6 +241,7 @@ const api: SenseiApi = {
   },
   answerBank: {
     list: () => ipcRenderer.invoke("answer-bank:list"),
+    update: (id, answer, expected) => ipcRenderer.invoke("answer-bank:update", id, answer, expected),
     remove: (id) => ipcRenderer.invoke("answer-bank:remove", id),
   },
   baseLetter: {

@@ -2,11 +2,11 @@ import { useEffect, useState } from "react";
 import { LogisticsForm, PrivateNamesField, StoryFieldsForm, VoiceFileField } from "./ProfileFields";
 import { type CandidateProfile, type WorkspaceSummary, type InterviewLogistics, type SavedProfile } from "../shared/schemas";
 import { type Readiness, type ReadinessItem } from "../shared/readiness";
-import { Section } from "./Section";
 import { WorkspaceFolders } from "./WorkspaceFolders";
 import { keptOnResumeNote, logisticsUpdate, parseNames, readLogistics, readStoryFields, storyUpdate, type StoryFields } from "../shared/profile-fields";
 import { messageOf } from "./app-shared";
-import { DocInline } from "./JobWorkspace";
+import { RowTable } from "./RowTable";
+import { StoryBank } from "./StoryBank";
 import { useUnsavedEdits, whenSaved } from "./unsaved";
 import { AppPage, ViewSwitch } from "./Templates";
 import { useSharedUiState, useUiState } from "./ui-state";
@@ -153,28 +153,40 @@ export function SetupHome({ readiness, profile, onProfileSaved, onRefresh, onAct
   useEffect(() => { onRefresh(); }, []);
   const [editing, setEditing] = useState<ReadinessItem["action"] | null>(null);
   if (!readiness) return <section className="setup-home"><p className="muted">Checking your setup…</p></section>;
-  const row = (item: ReadinessItem) => <li key={item.id} className={`setup-row is-${item.state}`}>
-    <span className="setup-state">{READINESS_STATE[item.state]}</span>
-    {/* A done step is one line; what it read and what it improves open on request (U82). */}
-    {item.state === "done" ? <details className="setup-text setup-done"><summary><strong>{item.title}</strong> <span className="muted">{item.detail}</span></summary>{item.lines.length > 0 && <ul className="setup-lines">{item.lines.map((line) => <li key={line}>{line}</li>)}</ul>}<small>{item.improves}</small></details>
-      // A to-do is one line: what it is and what's missing; why it helps is the row's tooltip (#240).
-      : <div className="setup-text" title={item.improves}><strong>{item.title}</strong> <span className="muted">{item.detail}</span>{item.lines.length > 0 && <ul className="setup-lines">{item.lines.map((line) => <li key={line}>{line}</li>)}</ul>}</div>}
-    <span className="setup-actions">
-      {INLINE_SETUP.has(item.action) ? editing !== item.action && <button className={item.state === "done" ? "btn-link" : "btn-quiet"} onClick={() => whenSaved(() => setEditing(item.action))}>{item.state === "done" ? "Edit" : "Fill in"}</button>
-        // Two ways to add other resumes share one Add menu (#240).
-        : item.action === "other-resumes" && item.state !== "done" ? <details className="jobs-more add-menu"><summary className="btn-quiet">Add ▾</summary><div className="jobs-more-menu menu"><button className="menu-item" onClick={(event) => { (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); onAction(item.action); }}>A resume</button><button className="menu-item" onClick={(event) => { (event.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); onAddLinkedin(); }}>LinkedIn export</button></div></details>
-        : item.state !== "done" && item.action !== "none" && ACTION_LABEL[item.action] && <button className={item.level === "required" ? "btn-primary" : "btn-quiet"} onClick={() => onAction(item.action)}>{ACTION_LABEL[item.action]}</button>}
-      {item.path && /\.(?:md|txt|docx|pdf|json)$/i.test(item.path) && <button className="btn-link" onClick={() => onReveal(item.path!)}>Open</button>}
-    </span>
-    {editing === item.action && <div className="setup-row-editor"><SetupEditor action={item.action} profile={profile} onSaved={(next) => { onProfileSaved(next); onRefresh(); }} onClose={() => setEditing(null)} /></div>}
+  const close = (event: React.MouseEvent<HTMLButtonElement>) => event.currentTarget.closest("details")?.removeAttribute("open");
+  const actions = (item: ReadinessItem) => <span className="setup-actions">
+    {INLINE_SETUP.has(item.action) ? editing !== item.action && <button className={item.state === "done" ? "btn-link" : "btn-quiet"} onClick={() => whenSaved(() => setEditing(item.action))}>{item.state === "done" ? "Edit" : "Fill in"}</button>
+      // Two ways to add other resumes share one Add menu (#240).
+      : item.action === "other-resumes" && item.state !== "done" ? <details className="jobs-more add-menu"><summary className="btn-quiet">Add ▾</summary><div className="jobs-more-menu menu"><button className="menu-item" onClick={(event) => { close(event); onAction(item.action); }}>A resume</button><button className="menu-item" onClick={(event) => { close(event); onAddLinkedin(); }}>LinkedIn export</button></div></details>
+      : item.state !== "done" && item.action !== "none" && ACTION_LABEL[item.action] && <button className={item.level === "required" ? "btn-primary" : "btn-quiet"} onClick={() => onAction(item.action)}>{ACTION_LABEL[item.action]}</button>}
+    {item.path && /\.(?:md|txt|docx|pdf|json)$/i.test(item.path) && item.state !== "later" && <button className="btn-link" onClick={() => onReveal(item.path!)}>Open</button>}
+  </span>;
+  const editor = (item: ReadinessItem) => <SetupEditor action={item.action} profile={profile} onSaved={(next) => { onProfileSaved(next); onRefresh(); }} onClose={() => setEditing(null)} />;
+  const lines = (item: ReadinessItem) => item.lines.length > 0 && <ul className="setup-lines">{item.lines.map((line) => <li key={line}>{line}</li>)}</ul>;
+  // A done step is one line; what it read and what it improves open on request (U82).
+  const doneRow = (item: ReadinessItem) => <li key={item.id} className="setup-row is-done">
+    <details className="setup-text setup-done"><summary><strong>{item.title}</strong> <span className="muted">{item.detail}</span></summary>{lines(item)}<small>{item.improves}</small></details>
+    {actions(item)}
+    {editing === item.action && <div className="setup-row-editor">{editor(item)}</div>}
   </li>;
+  const levels = (["required", "recommended"] as const).map((level) => ({ level, items: readiness.items.filter((item) => item.level === level) }));
+  const missing = levels.flatMap(({ items }) => items.filter((item) => item.state !== "done"));
+  const done = readiness.items.filter((item) => item.state === "done");
   const status = <>{setupStatus(readiness, FEATURES.candidates)} <button className="btn-link" onClick={onRefresh}>Check again</button></>;
   const body = <>
-    {(["required", "recommended"] as const).map((level) => { const items = readiness.items.filter((item) => item.level === level); const done = items.filter((item) => item.state === "done").length; return <Section key={level} id={`setup-${level}`} title={level === "required" ? "Required" : "Recommended"} count={`${done} of ${items.length}`} defaultOpen={done < items.length}>
-      {/* To-dos first, one line each; done steps fold into one line (#240). */}
-      {items.some((item) => item.state !== "done") && <ol className="setup-list">{items.filter((item) => item.state !== "done").map(row)}</ol>}
-      {done > 0 && <details className="setup-done-group"><summary>{done} done</summary><ol className="setup-list">{items.filter((item) => item.state === "done").map(row)}</ol></details>}
-    </Section>; })}
+    <div className="list-page">
+      <header className="list-page-head"><h2>{missing.length ? "What is missing" : "Nothing is missing"}</h2>
+        <span className="state-counts">{levels.map(({ level, items }) => <span key={level}>{level === "required" ? "Required" : "Recommended"} <strong className="tabular">{items.filter((item) => item.state === "done").length} of {items.length}</strong> done</span>)}</span></header>
+      {missing.length > 0 && <RowTable label="What is missing" className="setup-table" rows={missing} id={(item) => item.id} openId={missing.find((item) => item.action === editing)?.id ?? null}
+        columns={[
+          // Why a step helps is its tooltip (#240).
+          { head: "What", cell: (item) => <span className="stacked" title={item.improves}><strong>{item.title}</strong><small>{item.level === "required" ? "Required" : "Recommended"}</small></span> },
+          { head: "State", cell: (item) => <span className={`setup-state is-${item.state}`}>{READINESS_STATE[item.state]}</span> },
+          { head: "Still missing", low: true, cell: (item) => item.missing.length ? <ul className="plain-list missing-fields">{item.missing.map((field) => <li key={field}>{field}</li>)}</ul> : <span>{item.detail}{lines(item)}</span> },
+          { head: "Button", quiet: true, cell: actions },
+        ]} detail={editor} />}
+      {done.length > 0 && <details className="setup-done-group panel"><summary>Done <span className="muted tabular">{done.length}</span></summary><ol className="setup-list">{done.map(doneRow)}</ol></details>}
+    </div>
     <WorkspaceFolders onToast={onToast} onChanged={onRefresh} />
   </>;
   // Embedded in Profile this is a one-line status, not a second page header (U82).
@@ -226,6 +238,6 @@ export function ContextHome({ notice, setup, sources, findings, savedAnswers, bu
       {view === "notes" && notes}
       {view === "resumes" && resumes}
       {view === "jobs" && jobFiles}
-      {FEATURES.interviewProfile && view === "stories" && <DocInline path="profile/story_bank.md" label="story bank" missing="No story bank yet. It is made on your first interview prep." />}
+      {FEATURES.interviewProfile && view === "stories" && <StoryBank onOpenFile={onOpen} />}
   </AppPage>;
 }

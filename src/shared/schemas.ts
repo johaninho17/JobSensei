@@ -1577,6 +1577,10 @@ export interface SenseiApi {
     getBetter(): Promise<import("./get-better").GetBetter>;
     /** Story titles by code ("S6"), from the story bank, for showing beside the codes Get better cites (U207). */
     storyTitles(): Promise<Record<string, string>>;
+    /** The story bank file as it is (empty when there is none), and where each story was used. */
+    storyBank(): Promise<{ markdown: string; uses: Record<string, import("./story-bank").StoryUse[]> }>;
+    /** Changes one story; refused when the file is no longer `expected`. Returns the file as saved. */
+    saveStory(id: string, edit: import("./story-bank").StoryEdit, expected: string): Promise<string>;
     onDebriefReviewsChanged(callback: () => void): () => void;
     skip(paths: string[]): Promise<void>;
     /** Adds recordings or practice-interview transcripts (copies) to the job's recording folder. */
@@ -1841,6 +1845,8 @@ export interface SenseiApi {
   /** Scenario questions answered by a background Agy (electron/question-agent.ts). */
   answerBank: {
     list(): Promise<import("./answer-bank").AnswerBank>;
+    /** Changes a saved answer's text; refused when it is no longer `expected`. */
+    update(id: string, answer: string, expected: string): Promise<import("./answer-bank").AnswerBank>;
     remove(id: string): Promise<import("./answer-bank").AnswerBank>;
   };
   /** The base cover letter written for a candidate who has none (#469). */

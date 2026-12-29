@@ -1,13 +1,14 @@
 // Get better (U204): the candidate's coaching list, kept current from every recorded interview and mock. What to work
 // on (how, and the moment in an interview that shows it), what to keep doing, and the questions interviews ask, most
-// asked first. The first three stand out and the rest are one line each (U208). A list to read; Agy edits it as each transcript is read (electron/get-better.ts).
+// asked first. One table, what is still to do first (#800); a row opens for the words that show it. A list to read; Agy edits it as each transcript is read (electron/get-better.ts).
 import { parseDay } from "../shared/dates";
 import { Score } from "./MockInterviewView";
 import { useEffect, useMemo, useState } from "react";
 import type { CoachingItem, GetBetter } from "../shared/get-better";
 import { TREND_MIN_ANSWERS, improvement, reviewTrend, type TrendInput } from "../shared/review-trend";
 import { toast } from "./app-shared";
-import { DetailColumns, Panel } from "./Templates";
+import { NoValue, RowTable } from "./RowTable";
+import { Panel, PropertyList } from "./Templates";
 import { withStoryTitles } from "../shared/story-bank";
 import { isPracticeRecording } from "../shared/recordings";
 
@@ -40,29 +41,23 @@ export function useTrendInputs(): TrendInput[] | null {
   return inputs;
 }
 
-/** How to do it, and the moment that shows it. */
-function Detail({ item, titles }: { item: CoachingItem; titles: Record<string, string> }) {
-  const how = withStoryTitles(withoutCodeLists(item.how), titles);
-  return <>
-    {how && <p>{how}</p>}
-    {item.moment && <p className="muted"><q>{item.moment.quote}</q> {item.moment.from}{day(item.moment.date) ? `, ${day(item.moment.date)}` : ""}</p>}
-  </>;
-}
+const STATE: Record<CoachingItem["status"], string> = { new: "To do", improving: "Improving", done: "Done" };
 
-/** One line that opens for its detail; a line with nothing more to say is only a line. */
-function Folded({ item, titles }: { item: CoachingItem; titles: Record<string, string> }) {
-  return item.how || item.moment ? <details className="better-row"><summary>{withoutCodes(item.better)}</summary><Detail item={item} titles={titles} /></details> : <p className="better-row">{withoutCodes(item.better)}</p>;
+/** Where a point was seen, from the label its reading gave it: "Orbit · Recruiter", "Mock · Recruiter screen", or a title. */
+export function seenAt(from: string): { company: string; round: string | null } {
+  const [company, ...round] = from.split(" · ");
+  return { company: company === "Mock" ? "Practice" : company!, round: round.join(" · ") || null };
 }
 
 function ScoreLine() {
   const inputs = useTrendInputs();
   const now = useMemo(() => improvement(reviewTrend(inputs ?? []).rows), [inputs]);
   if (!now) return null;
-  const average = <Score value={now.average} />;
-  const from = now.earlier === 1 ? "the one before" : `the ${now.earlier} before`;
-  return <p className="better-score" title={`Real interviews and mocks with ${TREND_MIN_ANSWERS} or more scored answers`}>{now.earlier === 0
-    ? now.recent === 1 ? <>{average} in your first scored interview.</> : <>{average} in your last interview. The trend shows from four interviews.</>
-    : <>Your last 3 interviews average {average}, {now.change === 0 ? `the same as ${from}` : <><strong className={now.change > 0 ? "is-up" : "is-down"}>{now.change > 0 ? "up" : "down"} {Math.abs(now.change).toFixed(1)}</strong> from {from}</>}.</>}</p>;
+  return <dl className="score-facts" title={`Real interviews and mocks with ${TREND_MIN_ANSWERS} or more scored answers`}>
+    <div><dt>{now.earlier === 0 ? now.recent === 1 ? "First scored interview" : "Last interview" : "Last 3 interviews"}</dt><dd><Score value={now.average} /></dd></div>
+    {now.earlier > 0 ? <div><dt>{now.earlier === 1 ? "Against the one before" : `Against the ${now.earlier} before`}</dt><dd className="tabular"><strong className={now.change > 0 ? "is-up" : now.change < 0 ? "is-down" : undefined}>{now.change > 0 ? `Up ${now.change.toFixed(1)}` : now.change < 0 ? `Down ${Math.abs(now.change).toFixed(1)}` : "The same"}</strong></dd></div>
+      : now.recent > 1 && <div><dt>Trend</dt><dd>From four interviews</dd></div>}
+  </dl>;
 }
 
 type Fact = { file: string; id: string; fact: string; quote: string; from: string };
@@ -101,8 +96,6 @@ function FactsToApprove() {
   </Panel>;
 }
 
-/** How many items stand out; the rest are one line each. */
-const FIRST = 3;
 const MOST_ASKED = 5;
 
 /** The list, read again whenever a recording or a mock finishes. */
@@ -110,6 +103,8 @@ export function GetBetterView({ onTryMock, onAddRecording }: { onTryMock?: () =>
   const [list, setList] = useState<GetBetter | null>(null);
   const [problem, setProblem] = useState("");
   const [titles, setTitles] = useState<Record<string, string>>({});
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [allAsked, setAllAsked] = useState(false);
   useEffect(() => {
     let cancelled = false;
     // Titles are read with the list: a review can add a story to the bank as it updates the list.
@@ -125,25 +120,42 @@ export function GetBetterView({ onTryMock, onAddRecording }: { onTryMock?: () =>
     <h2>Nothing here until your first interview</h2>
     <div>{FEATURES.mockInterview && onTryMock && <button className="btn-primary" onClick={onTryMock}>Try a mock interview</button>}{onAddRecording && <button className="btn-quiet" onClick={onAddRecording}>Add a recording</button>}</div>
   </div>;
-  const work = list.items.filter((item) => item.status === "new");
-  const groups = [{ label: "Then these", items: work.slice(FIRST) }, { label: "Improving", items: list.items.filter((item) => item.status === "improving") }, { label: "Done", items: list.items.filter((item) => item.status === "done") }].filter((group) => group.items.length > 0);
-  const question = (entry: GetBetter["questions"][number]) => <li key={entry.question}>{entry.question}<small className="muted">{[entry.times > 1 ? `${entry.times} times` : null, day(entry.lastAsked)].filter(Boolean).join(", ")}</small></li>;
-  const side = list.keepDoing.length > 0 || list.questions.length > 0;
-  return <div className="get-better">
+  // What is still to do comes first, in the list's own order.
+  const items = (["new", "improving", "done"] as const).flatMap((status) => list.items.filter((item) => item.status === status));
+  const count = (status: CoachingItem["status"]) => items.filter((item) => item.status === status).length;
+  const how = (item: CoachingItem) => withStoryTitles(withoutCodeLists(item.how), titles);
+  return <div className="get-better list-page">
     <ScoreLine />
-    <DetailColumns main={<>
-      <FactsToApprove />
-      <section className="panel better-work">
-        {work.length > 0 ? <><h2>Work on these first</h2><ol className="better-first">{work.slice(0, FIRST).map((item) => <li key={item.id}><h3>{withoutCodes(item.better)}</h3><Detail item={item} titles={titles} /></li>)}</ol></> : <h2>Nothing new to work on</h2>}
-        {groups.map((group) => <div key={group.label} className="better-group"><h2>{group.label} <span className="tabular">{group.items.length}</span></h2>{group.items.map((item) => <Folded key={item.id} item={item} titles={titles} />)}</div>)}
-      </section>
-    </>} rail={side ? <>
-      {list.keepDoing.length > 0 && <Panel title="Keep doing"><ul className="better-side">{list.keepDoing.map((entry) => <li key={entry.line}>{entry.phrase ? <q>{entry.line}</q> : withStoryTitles(withoutCodeLists(entry.line), titles)}</li>)}</ul></Panel>}
-      {list.questions.length > 0 && <Panel title="Asked most">
-        <ul className="better-side">{list.questions.slice(0, MOST_ASKED).map(question)}</ul>
-        {list.questions.length > MOST_ASKED && <details className="better-more"><summary>{list.questions.length - MOST_ASKED} more</summary><ul className="better-side">{list.questions.slice(MOST_ASKED).map(question)}</ul></details>}
-      </Panel>}
-    </> : undefined} />
+    <FactsToApprove />
+    <header className="list-page-head"><h2>{count("new") ? "Work on these first" : "Nothing new to work on"}</h2>
+      {items.length > 0 && <span className="state-counts">{(["new", "improving", "done"] as const).filter(count).map((status) => <span key={status}>{STATE[status]} <strong className="tabular">{count(status)}</strong></span>)}</span>}</header>
+    {items.length > 0 && <RowTable label="What to do better" className="better-table" rows={items} id={(item) => item.id} openId={openId} onOpen={(id) => setOpenId(openId === id ? null : id)} opens={(item) => Boolean(item.how || item.moment)}
+      columns={[
+        { head: "What to do", cell: (item) => <strong>{withoutCodes(item.better)}</strong> },
+        { head: "How", low: true, cell: (item) => item.how ? <span className="two-lines">{how(item)}</span> : <NoValue /> },
+        { head: "Seen at", low: true, cell: (item) => item.moment ? <span className="stacked"><span>{seenAt(item.moment.from).company}</span>{seenAt(item.moment.from).round && <small>{seenAt(item.moment.from).round}</small>}</span> : <NoValue says="Not recorded" /> },
+        { head: "Date", cell: (item) => <span className="tabular">{day(item.moment?.date ?? item.lastSeen) ?? <NoValue says="No date" />}</span> },
+        { head: "State", cell: (item) => <span className={`better-state is-${item.status}`}>{STATE[item.status]}</span> },
+      ]}
+      detail={(item) => <PropertyList rows={[
+        ...(item.how ? [{ label: "How", value: how(item) }] : []),
+        ...(item.moment ? [{ label: "You said", value: <q>{item.moment.quote}</q> }] : []),
+        ...(item.firstSeen ? [{ label: "First seen", value: day(item.firstSeen) }] : []),
+        ...(item.lastSeen && item.lastSeen !== item.firstSeen ? [{ label: "Last seen", value: day(item.lastSeen) }] : []),
+      ]} />} />}
+    <div className="better-pair">
+      {list.keepDoing.length > 0 && <section className="list-page">
+        <header className="list-page-head"><h2>Keep doing <span className="muted tabular">{list.keepDoing.length}</span></h2></header>
+        <RowTable label="Keep doing" className="keep-table" rows={list.keepDoing.map((entry, index) => ({ ...entry, id: String(index) }))} id={(entry) => entry.id}
+          columns={[{ head: "What", cell: (entry) => entry.phrase ? <q>{entry.line}</q> : withStoryTitles(withoutCodeLists(entry.line), titles) }, { head: "Kind", cell: (entry) => entry.phrase ? "Your words" : "Habit" }]} />
+      </section>}
+      {list.questions.length > 0 && <section className="list-page">
+        <header className="list-page-head"><h2>Asked most <span className="muted tabular">{list.questions.length}</span></h2></header>
+        <RowTable label="Asked most" className="asked-table" rows={allAsked ? list.questions : list.questions.slice(0, MOST_ASKED)} id={(entry) => entry.question}
+          columns={[{ head: "Question", cell: (entry) => entry.question }, { head: "Times", cell: (entry) => <span className="tabular">{entry.times}</span> }, { head: "Last asked", cell: (entry) => <span className="tabular">{day(entry.lastAsked) ?? <NoValue says="No date" />}</span> }]} />
+        {list.questions.length > MOST_ASKED && <button className="btn-link list-page-more" aria-expanded={allAsked} onClick={() => setAllAsked(!allAsked)}>{allAsked ? "Show fewer" : `${list.questions.length - MOST_ASKED} more`}</button>}
+      </section>}
+    </div>
   </div>;
 }
 

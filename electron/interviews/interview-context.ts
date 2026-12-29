@@ -17,7 +17,8 @@ import { knownLogistics } from "../../src/shared/profile-fields";
 import { activeCoaching } from "../../src/shared/get-better";
 import { getBetter } from "../get-better-read";
 import { EVIDENCE_ID_PATTERN, parseStoryBank, type Story } from "../../src/shared/story-bank";
-export { EVIDENCE_ID_PATTERN, parseStoryBank, type Story };
+import { STORY_ID_PATTERN, questionBankUsage, type QuestionBankUsage } from "../../src/shared/question-bank-usage";
+export { EVIDENCE_ID_PATTERN, parseStoryBank, STORY_ID_PATTERN, questionBankUsage, type QuestionBankUsage, type Story };
 
 /** The four canonical rounds and their question limits. Single owner for round IDs and bounds. */
 export const INTERVIEW_STAGES = {
@@ -29,7 +30,6 @@ export const INTERVIEW_STAGES = {
 export type CanonicalInterviewStage = keyof typeof INTERVIEW_STAGES;
 
 export const STORY_BANK_PATH = "profile/story_bank.md";
-export const STORY_ID_PATTERN = /\bS\d+\b/g;
 
 export function normalizeInterviewStage(value: string): CanonicalInterviewStage {
   const key = value.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
@@ -43,27 +43,6 @@ export function normalizeInterviewStage(value: string): CanonicalInterviewStage 
 export function stageForRoundId(roundId: string): CanonicalInterviewStage | null {
   const entry = Object.entries(INTERVIEW_STAGES).find(([, stage]) => roundId === stage.roundId || roundId.startsWith(stage.roundId.slice(0, 3)));
   return entry ? entry[0] as CanonicalInterviewStage : null;
-}
-
-export interface QuestionBankUsage { questions: string[]; storyIds: string[]; reverseQuestions: string[] }
-
-function sectionBody(markdown: string, heading: RegExp): string {
-  const lines = markdown.replaceAll("\r\n", "\n").split("\n");
-  const start = lines.findIndex((line) => /^##\s+/.test(line) && heading.test(line));
-  if (start < 0) return "";
-  const end = lines.findIndex((line, index) => index > start && /^##\s+/.test(line));
-  return lines.slice(start + 1, end < 0 ? undefined : end).join("\n");
-}
-
-/** Questions, story IDs, and reverse questions a round already used (for no-overlap across rounds). */
-export function questionBankUsage(markdown: string): QuestionBankUsage {
-  const questions = [...markdown.matchAll(/^###\s+(?:Question|Gap|Follow-up)\s*\d*\s*[:.]\s*(.+)$/gim)].map((match) => match[1]!.trim());
-  const storyIds = [...new Set([...markdown.matchAll(/\*\*(?:Proof|Real example):?\*\*:?\s*(.+)$/gim)]
-    .flatMap((match) => [...match[1]!.matchAll(STORY_ID_PATTERN)].map((id) => id[0])))];
-  const reverseQuestions = sectionBody(markdown, /questions to ask/i).split("\n")
-    .map((line) => /^\s*(?:[-*]|\d+[.)])\s+(.+)$/.exec(line)?.[1]?.replace(/[*_"“”]/g, "").trim() ?? "")
-    .filter((line) => line.length > 8);
-  return { questions, storyIds, reverseQuestions };
 }
 
 export function logisticsLines(logistics: InterviewLogistics | undefined): Record<keyof InterviewLogistics, string | null> {

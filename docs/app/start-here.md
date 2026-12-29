@@ -36,7 +36,7 @@ JobSensei Recruiter Edition tailors resumes for your candidates from their own f
 - **Resumes only.** The Recruiter Edition writes no cover letters: you send the client the resume and your own note.
 <!-- /feature -->
 <!-- feature:interviews -->
-- **A story bank** (Profile → Story bank). Six to eight real stories, each opening with what happened and ending with how it turned out. Interview prep picks from these.
+- **A story bank** (Profile → Story bank). Six to eight real stories, each opening with what happened and ending with how it turned out. Interview prep picks from these. Click a story to change it.
 - **Recordings of interviews and practice interviews** (your `debrief` folder, then Interviews → Recordings). They teach the app how you speak, which questions you find hard, and new stories.
 <!-- /feature -->
 

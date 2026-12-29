@@ -2,13 +2,13 @@ import { jobLabel } from "../shared/job-company";
 import { useEffect, useMemo, useState } from "react";
 import { ContentNotice } from "./ContentNotice";
 import { parseDay } from "../shared/dates";
-import { SHORT_RECORDING_WORDS, isRecordingPath, recordingLabel, type RecordingKind } from "../shared/recordings";
+import { isRecordingPath, type RecordingKind } from "../shared/recordings";
 import { RecordingStatus, useLoadedDebriefReviews, type DebriefReviewMap } from "./DebriefReview";
-import { PastInterviews, usePastInterviews } from "./PastInterviews";
+import { PastInterviews, Result, usePastInterviews } from "./PastInterviews";
 import { MockReviewView, Score } from "./MockInterviewView";
-import { jobsWithInterviews, mockOfRecording, type MockReadings, type SavedMock } from "../shared/interviews-page";
+import { jobsWithInterviews, recordingRows, type MockReadings, type RecordingRow, type SavedMock } from "../shared/interviews-page";
 import { GetBetterView, useTrendInputs } from "./GetBetter";
-import { type RecordingInfo, type InterviewOverview, type JobFolderSummary } from "../shared/schemas";
+import { type InterviewOverview, type JobFolderSummary } from "../shared/schemas";
 import { effectiveStatus, isArchived, statusGroupOf } from "../shared/tracker";
 import { StagePill } from "./StagePill";
 import { STAGE_LABELS, type Learnings } from "../shared/learnings";
@@ -20,15 +20,11 @@ import { INTERVIEWS_VIEW_KEY, INTERVIEW_PARTS, type InterviewsView } from "./pag
 import { openRoundView, useToday } from "./InterviewView";
 import { activeInterviews, dayWords, interviewSteps, interviewsOpen, roundAction, roundDay, stepWhen, type InterviewStep } from "../shared/interview-progress";
 import { jobCompany, messageOf, plural, shortDay, toast } from "./app-shared";
-import { AppPage, CompanyMark, ViewSwitch } from "./Templates";
+import { AppPage, CompanyMark, PropertyList, ViewSwitch } from "./Templates";
+import { NoValue, RowTable } from "./RowTable";
 import { reviewTrend } from "../shared/review-trend";
 import { DropArea } from "./DropArea";
 
-/** What a recording is called: the title the file gives itself, else its file name in words (#730). */
-export const recordingTitle = (recording: Pick<RecordingInfo, "path" | "title" | "jobId">): string => recording.title || recordingLabel(recording.path, null, recording.jobId);
-/** The day of the interview when the file says it; otherwise the day it was added, and it says so (#730). */
-export const recordingDay = (recording: Pick<RecordingInfo, "date" | "dateFrom" | "addedAt">): string => recording.date && recording.dateFrom !== "added" ? shortDay(parseDay(recording.date)) : `Added ${shortDay(recording.addedAt)}`;
-const recordingTime = (recording: RecordingInfo): number => (recording.date ? parseDay(recording.date) : new Date(recording.addedAt)).getTime();
 
 const NO_MOCKS: { list: SavedMock[]; readings: MockReadings } = { list: [], readings: {} };
 
@@ -186,59 +182,66 @@ export function LearningsView({ learn, layout }: { learn: Learnings; layout: Ove
   </div>;
 }
 
-const RECORDING_KIND: Record<RecordingInfo["kind"], string> = { interview: "Interview", practice: "Practice", notes: "Notes" };
 /**
- * Your recordings (U203, U204). Every recording added is read on its own, one at a time; what it changed in Get better,
- * your interview facts, and your story bank shows in one line with Undo.
+ * Your recordings (U203, U204), one row per file (#800). Every recording added is read on its own, one at a time; its row
+ * says whether it was read and how it went, and opens for what it changed in Get better, your interview facts and your
+ * story bank, with Undo.
  */
 function YourContent({ jobs, reviews, mocks, onOpenFile }: { jobs: JobFolderSummary[]; reviews: DebriefReviewMap; mocks: { list: SavedMock[]; readings: MockReadings }; onOpenFile: (path: string) => void }) {
   const [data, setData] = useState<Awaited<ReturnType<typeof window.sensei.content.recordings>> | null>(null);
   const [message, setMessage] = useState("");
+  const [openId, setOpenId] = useState<string | null>(null);
   const load = () => window.sensei.content.recordings().then(setData).catch((caught) => setMessage(messageOf(caught, "Couldn't read your recordings.")));
   useEffect(() => { void load(); }, []);
   // Files placed in the recordings folder by hand show up without a restart (#16).
   useEffect(() => window.sensei.workspace.onChanged((paths) => { if (!paths.length || paths.some(isRecordingPath)) void load(); }), []);
-  const jobName = (id: string | null) => { const job = id ? jobs.find((candidate) => candidate.id === id) : null; return job ? `${jobCompany(job)}${job.title ? `, ${job.title}` : ""}` : null; };
-  // The row whose chosen job is being changed.
-  const [changing, setChanging] = useState<string | null>(null);
-  const link = (recording: RecordingInfo, jobId: string | null) => window.sensei.content.linkRecording(recording.path, jobId).then(() => { setChanging(null); return load(); }).catch((caught) => setMessage(messageOf(caught, "Couldn't link that recording.")));
-  const picker = (recording: RecordingInfo, label: string) => <select aria-label={label} value="" onChange={(event) => void link(recording, event.target.value === "none" ? null : event.target.value)}>
+  const link = (path: string, jobId: string | null) => window.sensei.content.linkRecording(path, jobId).then(load).catch((caught) => setMessage(messageOf(caught, "Couldn't link that recording.")));
+  const picker = (path: string, label: string) => <select aria-label={label} value="" onChange={(event) => void link(path, event.target.value === "none" ? null : event.target.value)}>
     <option value="" disabled>{label}</option>
     <option value="none">No job</option>
     {[...jobs].sort((a, b) => jobLabel(a).localeCompare(jobLabel(b))).map((job) => <option key={job.id} value={job.id}>{jobLabel(job)}</option>)}
   </select>;
-  const recordings = [...(data?.recordings ?? [])].filter((recording) => recording.state !== "duplicate").sort((a, b) => recordingTime(b) - recordingTime(a));
-  const flagged = (data?.recordings ?? []).filter((recording) => recording.state === "duplicate");
+  const rows = recordingRows({ jobs, recordings: data?.recordings ?? [], readings: reviews, mocks: mocks.list, mockReadings: mocks.readings });
+  const fileOf = (row: RecordingRow) => data!.recordings.find((recording) => recording.path === row.path)!;
+  const suggested = (row: RecordingRow) => jobs.find((job) => job.id === fileOf(row).suggestedJobId) ?? null;
+  const again = (row: RecordingRow) => void (row.mock ? window.sensei.mock.review(row.mock) : window.sensei.content.reviewDebrief(row.path)).catch(() => toast("Couldn't start it again."));
   const working = Object.values(reviews).filter((entry) => entry.state === "queued" || entry.state === "reviewing" || entry.state === "none").length;
-  const why = (recording: RecordingInfo) => recording.state === "skipped" ? "Skipped" : recording.words < SHORT_RECORDING_WORDS ? `Kept, not read: ${plural(recording.words, "word")}. Agy reads ${SHORT_RECORDING_WORDS} words or more.` : null;
-  return <div className="your-content">
-    <section className="panel">
-      <h3>Add a recording</h3>
-      <RecordingAdder jobs={jobs} onAdded={(text) => { setMessage(text); void load(); }} />
-      {message && <p role="status" className="export-note">{message}</p>}
-    </section>
-    <section className="panel">
-      <h3>Recordings{recordings.length ? <span className="muted"> {recordings.length}</span> : null}</h3>
-      {working > 0 && <p className="muted" role="status">Reading {plural(working, "recording")}, one at a time.</p>}
-      {recordings.length ? <ul className="recording-list">{recordings.map((recording) => <li key={recording.path}>
-        <span className="setup-state">{RECORDING_KIND[recording.kind]}</span>
-        <span><strong title={recording.path}>{recordingTitle(recording)}</strong><small>{recordingDay(recording)} · {changing === recording.path ? picker(recording, "Job for this recording")
-          : recording.chosen ? <button className="btn-link" title="Change the job" onClick={() => setChanging(recording.path)}>{jobName(recording.jobId) ?? "Not linked to a job"}</button>
-          : jobName(recording.jobId ?? mockOfRecording(recording.path, mocks.list)?.session.jobId ?? null) ?? "Not linked to a job"}{changing !== recording.path && jobName(recording.suggestedJobId) && <> · <button className="btn-link" onClick={() => void link(recording, recording.suggestedJobId)}>Link to {jobName(recording.suggestedJobId)}</button> · {picker(recording, "Another job or none")}</>}</small></span>
-        <button className="btn-link" onClick={() => onOpenFile(recording.path)}>Open</button>
-        <div className="recording-review">{mockOfRecording(recording.path, mocks.list) ? <MockStatus file={mockOfRecording(recording.path, mocks.list)!.file} entry={mocks.readings[mockOfRecording(recording.path, mocks.list)!.file]} /> : why(recording) ? <span className="muted debrief-review-state">{why(recording)}</span> : <RecordingStatus path={recording.path} entry={reviews[recording.path]} />}</div>
-      </li>)}</ul> : <p className="muted">No recordings yet.</p>}
-      {flagged.length > 0 && <p className="learn-note">{flagged.map((recording) => `${recording.path.replace(/^debrief\//, "")} is an exact copy of ${recording.duplicateOf?.replace(/^debrief\//, "")}`).join("; ")}. Copies are read once; if one is filed under the wrong company, move or delete it.</p>}
-    </section>
+  const copies = (data?.recordings ?? []).filter((recording) => recording.state === "duplicate");
+  const name = (path: string | null) => path?.replace(/^debrief\//, "") ?? "";
+  if (!data) return message ? <p className="inline-error" role="alert">{message}</p> : null;
+  return <div className="your-content list-page">
+    <AddFold open={!rows.length}><RecordingAdder jobs={jobs} onAdded={(text) => { setMessage(text); void load(); }} /></AddFold>
+    {message && <p role="status" className="export-note">{message}</p>}
+    <header className="list-page-head"><h2>Recordings <span className="muted tabular">{rows.length}</span></h2>{working > 0 && <span className="state-counts" role="status"><span title="One at a time">Still to read <strong className="tabular">{working}</strong></span></span>}</header>
+    {rows.length ? <RowTable label="Recordings" className="recording-table" rows={rows} id={(row) => row.path} openId={openId} onOpen={(id) => setOpenId(openId === id ? null : id)}
+      columns={[
+        { head: "Date", cell: (row) => <>{row.day ? <span className="tabular">{shortDay(parseDay(row.day))}</span> : <NoValue says="No date" />}{row.dayAdded && <small>Day added</small>}</> },
+        { head: "Interview", cell: (row) => <span className="past-company"><CompanyMark name={row.company ?? row.title} /><span><strong>{row.company ?? row.title}</strong>
+          <small>{row.role ?? (row.jobId ? "Role not recorded" : row.company ? "" : "Not linked to a job")}</small>
+          {suggested(row) && <button className="btn-link" onClick={() => void link(row.path, suggested(row)!.id)}>Link to {jobLabel(suggested(row)!)}</button>}</span></span> },
+        { head: "Kind", low: true, cell: (row) => <span className="stacked"><span>{row.kind}</span>{row.company && <small>{row.title}</small>}</span> },
+        { head: "Read", cell: (row) => <span className="stacked"><span className={`read-state is-${row.read.state}`} title={row.read.why ?? undefined}>{row.read.words}</span>{row.read.state === "not-read" && row.read.why && <small>{row.read.why}</small>}{row.read.state === "failed" && <button className="btn-link" onClick={() => again(row)}>Try again</button>}</span> },
+        { head: "Result", cell: (row) => row.result ? <Result result={row.result} /> : <NoValue /> },
+      ]}
+      detail={(row) => <>
+        <PropertyList rows={[
+          { label: "File", value: name(row.path) },
+          ...(row.read.why ? [{ label: row.read.words, value: row.read.why }] : []),
+          ...(suggested(row) ? [{ label: "Job", value: picker(row.path, "Another job or none") }] : fileOf(row).chosen ? [{ label: "Job", value: <span className="row-table-actions">{row.company ?? "Not linked to a job"}{picker(row.path, "Change the job")}</span> }] : []),
+        ]} />
+        <div className="row-table-actions"><button className="btn-quiet btn-small" onClick={() => onOpenFile(row.path)}>Open the file</button>{row.read.state === "failed" && <button className="btn-quiet btn-small" onClick={() => again(row)}>Try again</button>}</div>
+        {row.read.state === "read" && (row.mock ? <div className="debrief-review"><MockReviewView open file={row.mock} review={mocks.readings[row.mock]!.review!} onToast={toast} onPractice={null} /></div> : <RecordingStatus open path={row.path} entry={reviews[row.path]} />)}
+      </>} /> : <p className="empty-line">No recordings yet.</p>}
+    {copies.length > 0 && <section className="panel list-page-rest" aria-label="Exact copies"><h3>Exact copies, read once</h3>
+      <PropertyList rows={copies.map((copy) => ({ key: copy.path, label: name(copy.path), value: <>Copy of {name(copy.duplicateOf)}</> }))} /></section>}
   </div>;
 }
 
-/** A practice interview's own review, where its transcript is listed: the recording reader never reads those (#798). */
-function MockStatus({ file, entry }: { file: string; entry: MockReadings[string] | undefined }) {
-  if (entry?.review) return <div className="debrief-review"><MockReviewView file={file} review={entry.review} onToast={toast} onPractice={null} /></div>;
-  if (entry?.state === "reviewing") return <span className="muted debrief-review-state" role="status">Reading…</span>;
-  if (entry?.state === "failed") return <span className="debrief-review-state"><span className="muted">{entry.message}</span> <button className="btn-link" onClick={() => void window.sensei.mock.review(file)}>Try again</button></span>;
-  return <span className="muted debrief-review-state">Waiting to be read</span>;
+/** The box that adds something to a list: folded while the list has rows, open while it is empty. */
+function AddFold({ open: startOpen, children }: { open: boolean; children: React.ReactNode }) {
+  const [half] = useUiState("interviews:add-pasted", "");
+  const [open, setOpen] = useState(startOpen || Boolean(half));
+  return <details className="panel add-fold" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}><summary>Add a recording</summary>{children}</details>;
 }
 
 /** Interviews → Your content → Add recordings (#16): pick the kind and the job, then Add files or drop them. */

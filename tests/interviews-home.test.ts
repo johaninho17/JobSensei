@@ -37,10 +37,10 @@ describe("Interviews home", () => {
     expect(better).toMatch(/onClick=\{onAddRecording\}>Add a recording/);
     expect(home).toContain('onAddRecording={() => setView("learned")}');
   });
-  it("Get better asks about each fact once, above the list, and folds all but the first three (U208)", () => {
+  it("Get better asks about each fact once, above the list, and puts what is still to do first (#800)", () => {
     const better = readFileSync("src/renderer/GetBetter.tsx", "utf8");
-    expect(better).toContain("const FIRST = 3;");
-    expect(better.indexOf("<FactsToApprove />")).toBeLessThan(better.indexOf('className="better-first"'));
+    expect(better).toContain('(["new", "improving", "done"] as const).flatMap');
+    expect(better.indexOf("<FactsToApprove />")).toBeLessThan(better.indexOf('className="better-table"'));
     expect(home).toContain('{view !== "better" && <ContentNotice');
   });
   it("says why career files can't be read, instead of doing nothing (#654)", () => {
@@ -53,7 +53,7 @@ describe("Interviews home", () => {
     expect(page).toMatch(/<InterviewNote round=.*latest\.current\.map/);
     // Add, Remove and the note all start from the last change, so a click that also saves a note loses neither.
     expect(page).not.toMatch(/interviews: interviews\.filter/);
-    expect(home).toContain("Agy reads ${SHORT_RECORDING_WORDS} words or more.");
+    expect(readFileSync("src/shared/interviews-page.ts", "utf8")).toContain("Agy reads ${SHORT_RECORDING_WORDS} words or more.");
     expect(home).not.toContain("Too short to read");
   });
   it("tells the interview window when files change, and it reads its rounds again (#587)", () => {

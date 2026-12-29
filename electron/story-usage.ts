@@ -2,8 +2,10 @@
 // story bank, so Agy can vary its picks. Counts only; the app never ranks or filters stories.
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { storyUsageLine } from "../src/shared/story-bank";
-import { readJson } from "./persistence";
+import { storyUsageLine, type StoryUse } from "../src/shared/story-bank";
+import { readAnswerBank } from "./answer-bank";
+import { questionBankUsage } from "../src/shared/question-bank-usage";
+import { readJson, readTextFile } from "./persistence";
 import { workspaceFile } from "./workspace";
 
 /** How many recent applications the line counts. */
@@ -25,4 +27,27 @@ export async function storyUsage(workspace: string, limit = USAGE_APPLICATIONS):
   const counts = new Map<string, number>();
   for (const application of recent) for (const id of application.ids) counts.set(id, (counts.get(id) ?? 0) + 1);
   return storyUsageLine(counts, recent.length);
+}
+
+/** Where each story was used, by its ID: written answers and prepared interview rounds. `names` gives a job its name. */
+export async function storyUses(workspace: string, names: Record<string, string>): Promise<Record<string, StoryUse[]>> {
+  const found: Record<string, StoryUse[]> = {};
+  const add = (id: string, kind: StoryUse["kind"], job: string) => {
+    const uses = (found[id] ??= []);
+    if (!uses.some((use) => use.kind === kind && use.job === job)) uses.push({ kind, job });
+  };
+  const root = workspaceFile(workspace, "jobs");
+  for (const entry of (await readdir(root, { withFileTypes: true }).catch(() => [])).filter((candidate) => candidate.isDirectory())) {
+    const job = names[entry.name] ?? entry.name;
+    const state = await readJson<Stored>(join(root, entry.name, ".sensei", "application_questions.json")).catch(() => null);
+    for (const answer of state?.answers ?? []) if (answer.decision === "answer") for (const id of answer.storyIds ?? []) add(id, "answer", job);
+    const rounds = join(root, entry.name, "interviews");
+    for (const round of (await readdir(rounds, { withFileTypes: true }).catch(() => [])).filter((candidate) => candidate.isDirectory())) {
+      const bank = await readTextFile(join(rounds, round.name, "question_bank.md")).catch(() => "");
+      for (const id of questionBankUsage(bank).storyIds) add(id, "prep", job);
+    }
+  }
+  // An answer kept for later jobs, also when its own job is gone.
+  for (const saved of (await readAnswerBank(workspace)).answers) for (const id of saved.storyIds ?? []) add(id, "answer", names[saved.jobId] ?? saved.company ?? saved.jobId);
+  return found;
 }
