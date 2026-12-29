@@ -1,3 +1,4 @@
+import { promptOpening } from "../src/shared/agy-prompts";
 import { localDay } from "../src/shared/dates";
 import { randomBytes } from "node:crypto";
 import { fencePosting, POSTING_DATA_RULE } from "../src/shared/prompt-fence";
@@ -124,7 +125,7 @@ export function buildSearchPrompt(settings: JobSearchSettings, recent: string[],
   const boards = SEARCH_BOARDS.filter((board) => !settings.boardsOff.includes(board.id));
   const list = (items: string[], empty: string) => items.length ? items.join("; ") : empty;
   return [
-    `Find up to ${settings.resultsPerRun} companies in the United States that are hiring now for the roles below, quickly (a few searches, no more than a few minutes). Use web search only: do not read or write any files, and run no commands.`,
+    `${promptOpening("search", settings.resultsPerRun)} (a few searches, no more than a few minutes). Use web search only: do not read or write any files, and run no commands.`,
     "",
     "Roles:",
     `- Titles or role families: ${list(settings.titles, "use the include keywords")}`,
@@ -765,7 +766,7 @@ export function lightRatingEvidence(requirements: string[], map: CapabilityMap |
 
 export function buildRatingPrompt(card: string, jobs: Array<{ id: string; title: string | null; company: string | null; level: string | null; requirements: string[]; closest?: Array<Array<{ evidenceId: string; claim: string }>> }>): string {
   return [
-    "Rate how well this candidate fits each job below, from 1 (poor) to 5 (excellent). Use only the candidate card and each job's requirements: do not search, read files, or run commands.",
+    `${promptOpening("ratings")} Use only the candidate card and each job's requirements: do not search, read files, or run commands.`,
     "Score the work itself: transferable experience counts, tools that can be learned quickly are a small gap, and missing core experience is a big one. Be honest, not generous.",
     "For each job return its id, a score (one decimal), why in one plain sentence under 25 words (say \"you\", not \"the candidate\"), and up to 3 gaps of a few words each.",
     POSTING_DATA_RULE,

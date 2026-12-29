@@ -4,7 +4,7 @@ import { useChromiumFallback } from "./app-fetch";
 import { setAddJobShortcut } from "./add-job-shortcut";
 import { execFile } from "node:child_process";
 import { deleteMemory, listMemory } from "./agy-memory";
-import { conversationExists, deleteConversations, listConversations } from "./agy-conversations";
+import { conversationExists, deleteConversations, listConversations, markOpened } from "./agy-conversations";
 import { latestPanelTurn } from "./agy-transcript";
 import { agyActivity } from "./agy-activity";
 import { effectiveBehavior } from "../src/shared/agy-behavior";
@@ -32,7 +32,8 @@ import { renderPage } from "./page-render";
 import { readJobQueue, saveJobQueue } from "./job-queue";
 import { guardCandidatePages } from "./candidate-pages";
 import { RunWatcher } from "./run-watcher";
-import { createAgyHomeCache, prepareAgyHome, pruneHeadlessConversations, writeSenseiLauncher } from "./agy-home";
+import { answerOlder, olderConversations, pruneHeadlessConversations } from "./agy-cleanup";
+import { createAgyHomeCache, prepareAgyHome, writeSenseiLauncher } from "./agy-home";
 import { reachedInterview } from "../src/shared/tracker";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
@@ -851,6 +852,8 @@ ipcMain.handle("agy:open-conversation", async (_event, id: unknown) => {
   const { home } = await conversationHome();
   if (typeof id === "string" && !(home && await conversationExists(home, id))) throw new Error("That conversation is gone.");
   await terminal.stopAndWait();
+  // Theirs from now on: they may write in it, so no clean-up touches it (#559).
+  if (home && typeof id === "string") await markOpened(home, id);
   terminal.openConversationNext(typeof id === "string" ? id : null);
   return startAgyTerminal();
 });
@@ -862,6 +865,11 @@ ipcMain.handle("agy:delete-conversations", async (_event, ids: unknown) => {
   await deleteConversations(home, ids.filter((id): id is string => typeof id === "string" && wanted.has(id)));
   await startAgyTerminal();
   return listConversations(home, workspace);
+});
+ipcMain.handle("agy:older-conversations", async () => { const { workspace, home } = await conversationHome(); return home ? olderConversations(home, workspace) : null; });
+ipcMain.handle("agy:answer-older-conversations", async (_event, answer: unknown) => {
+  const { workspace, home } = await conversationHome();
+  if (home && (answer === "delete" || answer === "keep")) await answerOlder(home, workspace, answer);
 });
 ipcMain.handle("terminal:stop", async () => terminal.stop());
 
@@ -1021,9 +1029,9 @@ app.whenReady().then(async () => {
     }
     // Only editions with background Agy runs (written answers, Job Search) make conversations to clean up.
     if (features.applicationQuestions || features.jobSearch) {
-      // Background Agy conversations the app started and no longer needs (older than 14 days, beyond the newest 20).
+      // Background Agy conversations the app started and nobody needs any more (what goes and what never: agy-cleanup.ts).
       const opened = workspacePath;
-      void agyHomes.get(opened).then((home) => pruneHeadlessConversations(home)).then((removed) => { if (removed.length) console.info(`Removed ${removed.length} old background Agy conversations.`); }).catch(() => undefined);
+      void agyHomes.get(opened).then((home) => pruneHeadlessConversations(home, opened)).then((removed) => { if (removed.length) console.info(`Removed ${removed.length} old background Agy conversations.`); }).catch(() => undefined);
     }
     if (features.jobSearch) {
       const opened = workspacePath;
