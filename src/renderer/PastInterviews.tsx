@@ -37,7 +37,7 @@ export function usePastInterviews(input: { jobs: JobFolderSummary[]; overviews: 
 }
 
 export function Result({ result }: { result: PastResult }) {
-  if (result.kind === "score") return <span className={`mock-score ${scoreClass(result.score)}`}>{result.score.toFixed(1)} / 5</span>;
+  if (result.kind === "score") return <Score value={result.score} />;
   if (result.kind === "verdict") return <span className={`mock-verdict ${VERDICT[result.verdict].tone}`}>{VERDICT[result.verdict].label}</span>;
   return <span className="past-words" title={result.why ?? undefined}>{result.words}</span>;
 }

@@ -5,11 +5,12 @@ import { parseDay } from "../shared/dates";
 import { isRecordingPath, type RecordingKind } from "../shared/recordings";
 import { RecordingStatus, useLoadedDebriefReviews, type DebriefReviewMap } from "./DebriefReview";
 import { PastInterviews, Result, usePastInterviews } from "./PastInterviews";
-import { MockReviewView } from "./MockInterviewView";
+import { MockReviewView, Score } from "./MockInterviewView";
 import { jobsWithInterviews, recordingRows, type MockReadings, type RecordingRow, type SavedMock } from "../shared/interviews-page";
 import { GetBetterView, useTrendInputs } from "./GetBetter";
 import { type InterviewOverview, type JobFolderSummary } from "../shared/schemas";
-import { effectiveStatus, isArchived } from "../shared/tracker";
+import { effectiveStatus, isArchived, statusGroupOf } from "../shared/tracker";
+import { StagePill } from "./StagePill";
 import { STAGE_LABELS, type Learnings } from "../shared/learnings";
 import type { OverviewLayout } from "../shared/overview";
 import { type JobAction } from "./job-actions";
@@ -18,14 +19,12 @@ import { useSharedUiState, useUiState } from "./ui-state";
 import { INTERVIEWS_VIEW_KEY, INTERVIEW_PARTS, type InterviewsView } from "./page-parts";
 import { openRoundView, useToday } from "./InterviewView";
 import { activeInterviews, dayWords, interviewSteps, interviewsOpen, roundAction, roundDay, stepWhen, type InterviewStep } from "../shared/interview-progress";
-import { TrackerPill, jobCompany, messageOf, plural, shortDay, toast } from "./app-shared";
+import { jobCompany, messageOf, plural, shortDay, toast } from "./app-shared";
 import { AppPage, CompanyMark, PropertyList, ViewSwitch } from "./Templates";
 import { NoValue, RowTable } from "./RowTable";
 import { reviewTrend } from "../shared/review-trend";
 import { DropArea } from "./DropArea";
 
-/** The Interviews page subtab, kept for the session; other pages write it to open a subtab. */
-export const INTERVIEWS_VIEW_KEY = "interviews:view";
 
 const NO_MOCKS: { list: SavedMock[]; readings: MockReadings } = { list: [], readings: {} };
 

@@ -7,7 +7,6 @@ import { useEffect, useMemo, useState } from "react";
 import type { CoachingItem, GetBetter } from "../shared/get-better";
 import { TREND_MIN_ANSWERS, improvement, reviewTrend, type TrendInput } from "../shared/review-trend";
 import { toast } from "./app-shared";
-import { scoreClass } from "./MockInterviewView";
 import { NoValue, RowTable } from "./RowTable";
 import { Panel, PropertyList } from "./Templates";
 import { withStoryTitles } from "../shared/story-bank";
@@ -55,7 +54,7 @@ function ScoreLine() {
   const now = useMemo(() => improvement(reviewTrend(inputs ?? []).rows), [inputs]);
   if (!now) return null;
   return <dl className="score-facts" title={`Real interviews and mocks with ${TREND_MIN_ANSWERS} or more scored answers`}>
-    <div><dt>{now.earlier === 0 ? now.recent === 1 ? "First scored interview" : "Last interview" : "Last 3 interviews"}</dt><dd><span className={`mock-score ${scoreClass(now.average)}`}>{now.average.toFixed(1)} / 5</span></dd></div>
+    <div><dt>{now.earlier === 0 ? now.recent === 1 ? "First scored interview" : "Last interview" : "Last 3 interviews"}</dt><dd><Score value={now.average} /></dd></div>
     {now.earlier > 0 ? <div><dt>{now.earlier === 1 ? "Against the one before" : `Against the ${now.earlier} before`}</dt><dd className="tabular"><strong className={now.change > 0 ? "is-up" : now.change < 0 ? "is-down" : undefined}>{now.change > 0 ? `Up ${now.change.toFixed(1)}` : now.change < 0 ? `Down ${Math.abs(now.change).toFixed(1)}` : "The same"}</strong></dd></div>
       : now.recent > 1 && <div><dt>Trend</dt><dd>From four interviews</dd></div>}
   </dl>;
