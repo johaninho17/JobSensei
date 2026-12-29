@@ -219,6 +219,8 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
 export const practiceInstructions = (question: string) => `Ask exactly this question first: "${question}". Push once for specifics if the answer is vague, then close the interview without other questions.`;
 
 export const scoreClass = (value: number) => value >= 4 ? "is-good" : value >= 3 ? "is-mid" : "is-low";
+/** A score out of 5 as a number in its color, the same wherever interviews are scored. */
+export function Score({ value, title }: { value: number; title?: string }) { return <span className={`mock-score ${scoreClass(value)}`} title={title}>{value.toFixed(1)}<span className="sr-only"> of 5</span></span>; }
 export const VERDICT: Record<MockReview["overall"]["verdict"], { label: string; tone: string }> = { "likely-pass": { label: "Likely pass", tone: "is-good" }, borderline: { label: "Borderline", tone: "is-mid" }, "not-yet": { label: "Not yet", tone: "is-low" } };
 
 /** Agy's review of one mock (#258, #264): what it changed in Get better (with Undo), then the review itself. */

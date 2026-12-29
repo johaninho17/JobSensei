@@ -8,8 +8,10 @@ import { isRecordingPath } from "../shared/recordings";
 import type { JobFolderSummary, RecordingInfo } from "../shared/schemas";
 import { RecordingStatus, type DebriefReviewMap } from "./DebriefReview";
 import { openRoundView } from "./InterviewView";
-import { MockReviewView, VERDICT, scoreClass } from "./MockInterviewView";
+import { MockReviewView, Score, VERDICT } from "./MockInterviewView";
 import { CompanyMark } from "./Templates";
+import { StagePill } from "./StagePill";
+import { statusGroupOf } from "../shared/tracker";
 import { shortDay, toast } from "./app-shared";
 import { useUiState } from "./ui-state";
 
@@ -35,12 +37,12 @@ export function usePastInterviews(input: { jobs: JobFolderSummary[]; overviews: 
 }
 
 function Result({ result }: { result: PastResult }) {
-  if (result.kind === "score") return <span className={`mock-score ${scoreClass(result.score)}`}>{result.score.toFixed(1)} / 5</span>;
+  if (result.kind === "score") return <Score value={result.score} />;
   if (result.kind === "verdict") return <span className={`mock-verdict ${VERDICT[result.verdict].tone}`}>{VERDICT[result.verdict].label}</span>;
   return <span className="past-words" title={result.why ?? undefined}>{result.words}</span>;
 }
 
-export function PastInterviews({ rows, readings, mockReadings, onOpen, onOpenFile }: { rows: PastInterview[]; readings: DebriefReviewMap; mockReadings: MockReadings; onOpen: (jobId: string, roundId?: string) => void; onOpenFile: (path: string) => void }) {
+export function PastInterviews({ rows, jobs, readings, mockReadings, onOpen, onOpenFile }: { rows: PastInterview[]; jobs: JobFolderSummary[]; readings: DebriefReviewMap; mockReadings: MockReadings; onOpen: (jobId: string, roundId?: string) => void; onOpenFile: (path: string) => void }) {
   const [openId, setOpenId] = useState<string | null>(null);
   if (!rows.length) return <p className="doc-inline-empty">Nothing here.</p>;
   const hasReview = (row: PastInterview) => row.result.kind !== "words";
@@ -55,17 +57,19 @@ export function PastInterviews({ rows, readings, mockReadings, onOpen, onOpenFil
   };
   return <div className="job-list past-list" role="table" aria-label="Past interviews">
     <div className="job-list-head past-row" role="row">
-      <span role="columnheader">Date</span><span role="columnheader">Company</span><span role="columnheader">Interview</span><span role="columnheader">How it went</span><span role="columnheader">First thing to do better</span>
+      <span role="columnheader">Date</span><span role="columnheader">Company</span><span role="columnheader">Interview</span><span role="columnheader">Status</span><span role="columnheader">How it went</span><span role="columnheader">First thing to do better</span>
     </div>
     {rows.map((row) => {
       const company = row.company ?? "No company";
       const expanded = openId === row.id;
+      const job = jobs.find((candidate) => candidate.id === row.jobId);
       return <div key={row.id} role="rowgroup">
         <div role="row" tabIndex={0} className={`job-row past-row${expanded ? " is-selected" : ""}`} aria-expanded={hasReview(row) ? expanded : undefined} onClick={() => open(row)}
           onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(row); } }}>
           <span role="cell" className="past-date tabular">{row.day ? shortDay(parseDay(row.day)) : <span className="muted">No date</span>}{row.dayAdded && <small>Day added</small>}</span>
           <span role="cell" className="past-company"><CompanyMark name={company} /><span><strong>{company}</strong><small>{row.role ?? (row.jobId ? "Role not recorded" : row.mock ? "" : "Not linked to a job")}</small></span></span>
           <span role="cell" className="past-round"><span>{row.round}</span>{row.held && <small>{row.practice ? "Practice" : "Real interview"}</small>}</span>
+          <span role="cell" className="past-status">{job ? <StagePill stage={statusGroupOf(job)} /> : <span className="muted">—</span>}</span>
           <span role="cell" className="past-result"><Result result={row.result} />{row.note && row.result.kind === "words" && <small title={row.note}>{row.note}</small>}</span>
           <span role="cell" className="past-fix">{row.fix ?? <span className="muted">—</span>}</span>
         </div>

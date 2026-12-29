@@ -1,3 +1,4 @@
+import { StagePill, StageSelect } from "./StagePill";
 import { jobLabel } from "../shared/job-company";
 import { resumeFile } from "../shared/call-sheet";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -27,7 +28,7 @@ import { readSession, useTypedDraft, useUiState, writeSession } from "./ui-state
 import { ReviewPanel } from "./Review";
 import type { BulletChange, ResumeChanges } from "../shared/resume-changes";
 import { TagEditor } from "./JobOrganize";
-import { type JobWorkspaceTab, FitBadge, checkCountLabel, TrackerPill, displayJobName, jobCompany, fileNodes, findNode, formatJobDate, formatRelativeDate, knownFact, messageOf, openAgyBehavior, plural, toast } from "./app-shared";
+import { type JobWorkspaceTab, FitBadge, checkCountLabel, displayJobName, jobCompany, fileNodes, findNode, formatJobDate, formatRelativeDate, knownFact, messageOf, openAgyBehavior, plural, toast } from "./app-shared";
 import { askAbout, lineShown, useAgyLine, useDocumentOnScreen, useJobLines } from "./agy-line";
 import type { LineChoice } from "./line-card";
 import { ASK_AGY, notesOf, openFindings } from "./line-marks";
@@ -63,7 +64,7 @@ function TrackerPanel({ job, onUpdate }: { job: JobFolderSummary; onUpdate: (upd
       <TagEditor tags={tracker?.tags ?? []} suggestions={[]} onChange={(tags) => void onUpdate({ tags })} />
       <label className="tracker-notes"><span>Notes</span><textarea rows={1} value={notes} placeholder="Recruiter name, referral, what they said…" onChange={(event) => setNotes(event.target.value)} onBlur={() => { if (notes !== (tracker?.notes ?? "")) void onUpdate({ notes }); }} /></label>
     </details>
-    {history.length > 0 && <details className="must-group"><summary>History ({tracker?.history.length ?? history.length})</summary><ol className="tracker-history" aria-label="Status history">{history.map((event) => <li key={event.at}><TrackerPill status={event.status} /><span className="muted">{new Date(event.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span></li>)}</ol></details>}
+    {history.length > 0 && <details className="must-group"><summary>History ({tracker?.history.length ?? history.length})</summary><ol className="tracker-history" aria-label="Status history">{history.map((event) => <li key={event.at}><StagePill stage={event.status} /><span className="muted">{new Date(event.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span></li>)}</ol></details>}
   </section>;
 }
 
@@ -309,7 +310,7 @@ export function JobWorkspaceDashboard({ draftProblem = null, evaluationRequest, 
             </div>
         </div>
         <div className="job-head-meta">
-          <label className={`tracker-select is-${trackerStatus}`}><span className="sr-only">Application status</span><select value={trackerStatus} onChange={(event) => setStatus(event.target.value as TrackerStatus)}>{TRACKER_STATUSES.map((value) => <option key={value} value={value}>{value === "saved" && job.hasApplicationMaterials ? draftedLabel() : TRACKER_LABELS[value]}</option>)}</select></label>
+          <StageSelect job={job} label="Application status" onChange={setStatus} />
           {/* Making the PDFs marks the job applied; this takes it back the same day, also after a restart (#718). */}
           {unsent && <button className="btn-link" onClick={() => void onUpdateTracker(unsent)}>I didn't send it</button>}
           {job.rating !== null && (evaluation

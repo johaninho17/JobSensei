@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
-import { type TrackerStatus, type FileTreeNode, type JobFolderSummary } from "../shared/schemas";
-import { TRACKER_LABELS, readyToSend, statusLabel } from "../shared/tracker";
+import { type FileTreeNode, type JobFolderSummary } from "../shared/schemas";
 import { FIT_GATE } from "../shared/fit-credit";
 import { readSaved, writeSaved } from "./ui-state";
 import { parseDay } from "../shared/dates";
@@ -38,11 +37,6 @@ export function onFavoritesChanged(callback: (ids: Set<string>) => void): () => 
 /** Job links waiting for Agy. While the queue runs (not paused), the next link is sent (and run) when Agy is idle. */
 /** `batch`: this link is one of several pasted together (index from 0), so a recruiter can choose candidates once. */
 export type QueueJob = (input: { kind: "link"; url: string; batch?: { index: number; size: number } } | { kind: "paste"; text: string; note?: string; html?: string } | { kind: "staged"; id: string; url: string | null; company: string; title: string }, manual: boolean) => Promise<number>;
-
-export function TrackerPill({ status, job }: { status: TrackerStatus; job?: JobFolderSummary }) {
-  const ready = job ? readyToSend(job) : false;
-  return <span className={`tracker-pill is-${ready ? "ready" : status}`}>{job ? statusLabel(job) : TRACKER_LABELS[status]}</span>;
-}
 
 export function StatusPill({ value }: { value: string }) {
   const spaced = value.replaceAll("_", " ");

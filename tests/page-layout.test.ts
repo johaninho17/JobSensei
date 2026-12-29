@@ -3,6 +3,7 @@
 import { keepEdits } from "../src/renderer/SettingsView";
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
+import { AGY_PARTS, SEARCH_PARTS, profileParts } from "../src/renderer/page-parts";
 import { firstAsked, issueKind, staleCopy } from "../src/renderer/JobWorkspace";
 
 describe("job card status dot (U79)", () => {
@@ -24,11 +25,12 @@ describe("Profile page (U78)", () => {
     expect(app).toContain('currentLocation.kind === "context-home" || currentLocation.kind === "setup-home" ? <ContextHome key={`${currentLocation.kind}:${profileVisit}`}');
     expect(app).toContain("setup={setupHomeBlock}");
     // Open Sources and Forward land on Sources, whichever Profile tab was shown last.
-    expect(app).toContain('startView={currentLocation.kind === "setup-home" ? "setup" : "sources"}');
+    expect(app).toContain('startView={currentLocation.kind === "setup-home" ? currentLocation.view ?? "setup" : "sources"}');
     // A half-typed answer outlives a switch to another tab.
     expect(await readFile("src/renderer/ProfileQuestions.tsx", "utf8")).toContain("useUiState(`profile-question:${question.id}`");
     expect(app).toContain("const setupHomeBlock = <SetupHome embedded ");
-    expect(context).toContain('...(setup ? [{ id: "setup" as const, label: "Setup" }] : [])');
+    expect(profileParts({ dataAnalysis: true, applicationQuestions: true, candidates: false, interviewProfile: true })[0]).toEqual({ id: "setup", label: "Setup" });
+    expect(context).toContain("missing: Partial<Record<ContextView, boolean>> = { setup: !setup,");
     expect(context).toContain('<AppPage className="context-home" title={setup ? "Profile" : "Career context"}');
   });
 });
@@ -43,7 +45,7 @@ describe("Jobs header and sidebar views (U79, #156)", () => {
     expect(jobs).toContain('{addOpen ? "Close" : "Add jobs"}');
     expect(await readFile("src/renderer/JobQueueBox.tsx", "utf8")).toContain("if (!open && !visible.length) return null;");
     expect(jobs).toMatch(/<summary>Display<\/summary>[\s\S]*Layout[\s\S]*Sort jobs[\s\S]*Group jobs/);
-    expect(app).toContain('className="side-sub"');
+    expect(await readFile("src/renderer/SideGroup.tsx", "utf8")).toContain('className="side-sub"');
     expect(app).toContain("jobsTabsWithCounts(jobs)");
     expect(app).toContain("setJobsStatusGroup(view.id); void showPage(\"jobs-home\");");
   });
@@ -95,7 +97,8 @@ describe("Narrow windows (U207)", () => {
   });
   it("a stacked interview row keeps space under its button", async () => {
     const css = await readFile("src/renderer/layout.css", "utf8");
-    expect(css).toMatch(/\.process-list \.process-row \{ flex-wrap: wrap; padding-block: var\(--space-2\) var\(--space-3\); \}/);
+    expect(css).toMatch(/\.process-list \.job-row \{ padding-block: var\(--space-2\);/);
+    expect(css).toMatch(/\.process-list \.job-row \{ grid-template-columns: minmax\(0, 1\.2fr\) minmax\(0, 1fr\) auto; row-gap: var\(--space-2\); \}/);
   });
 });
 
@@ -333,21 +336,16 @@ describe("Job page alignment (#235)", () => {
     expect(css).toMatch(/\.job-page \{ min-width: 0; \}/);
     expect(css).toMatch(/\.jobs-home \{ min-width: 0; \}/);
     expect(css).toMatch(/\.doc-inline \{ padding-top: var\(--space-3\); \}/);
-    expect(css).toMatch(/\.job-head-meta \.tracker-select select \{[^}]*height: 32px/);
+    expect(css).toMatch(/\.job-head-meta \.stage-select select \{[^}]*height: 32px/);
   });
 });
 
 describe("Page tabs grouped into dropdowns (#239)", () => {
   it("Job Search, Profile and Agy group related tabs, so each row has at most four", async () => {
-    const search = await readFile("src/renderer/JobSearchView.tsx", "utf8");
-    expect(search.match(/group: "Matches"/g)).toHaveLength(4);
-    expect(search.match(/group: "Search"/g)).toHaveLength(2);
-    const profile = await readFile("src/renderer/SetupAndContext.tsx", "utf8");
-    expect(profile).toContain('group: "Career files"');
-    expect(profile).toContain('group: "Interview"');
-    const agy = await readFile("src/renderer/AgyView.tsx", "utf8");
-    expect(agy.match(/group: "Behavior"/g)).toHaveLength(2);
-    expect(agy).toContain('{ id: "conversations", label: "Conversations" }');
+    const tabs = (parts: Array<{ label: string; group?: string }>) => [...new Set(parts.map((part) => part.group ?? part.label))];
+    expect(tabs(SEARCH_PARTS)).toEqual(["Matches", "Search"]);
+    expect(tabs(profileParts({ dataAnalysis: true, applicationQuestions: true, candidates: false, interviewProfile: true }))).toEqual(["Setup", "Career files", "Your data", "Interview"]);
+    expect(tabs(AGY_PARTS)).toEqual(["Runs", "Actions", "Behavior", "Conversations", "How it works"]);
   });
 });
 
@@ -437,8 +435,8 @@ describe("pages keep one edge and one column line (#563)", () => {
     expect(view).toContain('<article className="qa-answer panel">');
   });
   it("sets the width of the columns after the names, so a score in one row never moves them", async () => {
-    expect((await read()).match(/^\.process-main \{[^}]*\}/m)?.[0]).toMatch(/minmax\(160px, 1\.4fr\) minmax\(140px, 1fr\) 104px 84px;/);
+    expect((await read()).match(/^\.process-list \.process-row \{[^}]*\}/m)?.[0]).toMatch(/minmax\(190px, 1\.5fr\) 128px minmax\(150px, 1\.1fr\) 112px 92px 172px;/);
     // The score cell is drawn in every row, empty or not.
-    expect(await readFile("src/renderer/InterviewsHome.tsx", "utf8")).toContain('<span className="process-mock">{latest !== undefined');
+    expect(await readFile("src/renderer/InterviewsHome.tsx", "utf8")).toContain('className="process-mock">{latest !== undefined');
   });
 });
