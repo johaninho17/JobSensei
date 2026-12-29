@@ -16,7 +16,8 @@ import { type JobAction } from "./job-actions";
 import "@xterm/xterm/css/xterm.css";
 import { agyChat, consoleInput, watchConsole } from "./agy-chat";
 import { waitForAgyReady } from "./agy-ready";
-import { modelName, taskForAction } from "../shared/agy-models";
+import { modelName } from "../shared/agy-models";
+import type { NextStep } from "./job-main-action";
 import { type PromptRequest, type QueueJob, formatRelativeDate, messageOf } from "./app-shared";
 import { savedStore } from "./ui-state";
 import { useDismiss } from "./menu-dismiss";
@@ -100,7 +101,7 @@ export const AGY_SCREEN_NOTE = "Agy, the AI that drafts your applications, needs
 /** Said on Chat while Agy still waits on its own screen (U207), so going back to Chat never hides that Agy is stuck. */
 export const AGY_WAITING_BANNER = "Agy needs you on its own screen before it can do anything.";
 
-export function TerminalPanel({ jobOnScreen, latestRun, cwd, historyKey, selectedJobFiles, selectedCareerPaths, theme, visible, signIn = false, signInStarts = 0, agyMissing = false, agyInstalling = false, onClose, jobActions, promptRequest, onPromptHandled, onInsertPrompt, onOpenRun, onShowLine, onQueueJob, onAddJob, busyLabel }: { /** The job whose page is open; null anywhere else. */ jobOnScreen: string | null; latestRun: RunStatus | null; onOpenRun: (run: RunStatus) => void; /** Brings the page of a line's job to the front. */ onShowLine: (about: LineRef) => void; onQueueJob: QueueJob; /** Opens the add-job panel (#516); null in the Recruiter Edition, which queues from the chat. */ onAddJob: ((prefill: AddJobPrefill) => void) | null; busyLabel: string | null; cwd: string; /** The open workspace (or candidate) folder: one chat history each. */ historyKey: string; selectedJobFiles: string[]; selectedCareerPaths: string[]; theme: "dark" | "light"; visible: boolean; /** First setup (#576): Agy's own screen alone, without the chat, run card and panel controls. */ signIn?: boolean; /** Changes each time the sign-in starts, to give Agy's screen the keyboard. */ signInStarts?: number; /** Agy isn't on this computer: the panel offers to get it from Google (#646). */ agyMissing?: boolean; agyInstalling?: boolean; onClose: () => void; jobActions: JobAction[]; promptRequest: PromptRequest | null; onPromptHandled: (id: number) => void; onInsertPrompt: (action: JobAction) => void }) {
+export function TerminalPanel({ jobOnScreen, latestRun, cwd, historyKey, selectedJobFiles, selectedCareerPaths, theme, visible, signIn = false, signInStarts = 0, agyMissing = false, agyInstalling = false, onClose, jobActions, nextStep, promptRequest, onPromptHandled, onInsertPrompt, onOpenRun, onShowLine, onQueueJob, onAddJob, busyLabel }: { /** The job whose page is open; null anywhere else. */ jobOnScreen: string | null; latestRun: RunStatus | null; onOpenRun: (run: RunStatus) => void; /** Brings the page of a line's job to the front. */ onShowLine: (about: LineRef) => void; onQueueJob: QueueJob; /** Opens the add-job panel (#516); null in the Recruiter Edition, which queues from the chat. */ onAddJob: ((prefill: AddJobPrefill) => void) | null; busyLabel: string | null; cwd: string; /** The open workspace (or candidate) folder: one chat history each. */ historyKey: string; selectedJobFiles: string[]; selectedCareerPaths: string[]; theme: "dark" | "light"; visible: boolean; /** First setup (#576): Agy's own screen alone, without the chat, run card and panel controls. */ signIn?: boolean; /** Changes each time the sign-in starts, to give Agy's screen the keyboard. */ signInStarts?: number; /** Agy isn't on this computer: the panel offers to get it from Google (#646). */ agyMissing?: boolean; agyInstalling?: boolean; onClose: () => void; /** What the open job's page offers next; null anywhere else. */ nextStep: NextStep | null; jobActions: JobAction[]; promptRequest: PromptRequest | null; onPromptHandled: (id: number) => void; onInsertPrompt: (action: JobAction) => void }) {
   // One line of a resume or letter takes the chat's place while the person asks about it (U229).
   const { about } = useAgyLine();
   const aboutLine = visible && !signIn && !agyMissing ? lineInView(about, jobOnScreen) : null;
@@ -684,22 +685,8 @@ export function TerminalPanel({ jobOnScreen, latestRun, cwd, historyKey, selecte
                   </button>
                 </div>
               )}
-              {jobActions.some((action) => action.recommended) && (
-                <div className="chat-quick-actions">
-                  {/* One suggestion: the recommended next step, as on the job page (U207). The rest are in Job Actions (U89). */}
-                  {jobActions.filter((action) => action.recommended).slice(0, 1).map((action) => (
-                    <button
-                      key={action.id}
-                      type="button"
-                      className="chat-action-pill"
-                      onClick={() => sendToAgy(action.prompt, action.label, undefined, taskForAction(action.id) as AgyPanelTask)}
-                      title={action.prompt}
-                    >
-                      Next: {action.label}
-                    </button>
-                  ))}
-                </div>
-              )}
+              {/* One suggestion: the open job page's own next step, same words and same effect (U207, #827). The rest are in Job Actions (U89). */}
+              {nextStep && <div className="chat-quick-actions"><button type="button" className="chat-action-pill" onClick={() => { nextStep.run(); textareaRef.current?.focus(); }}>{nextStep.label}</button></div>}
               <div className="chat-input-bar">
                 <textarea
                   ref={textareaRef}

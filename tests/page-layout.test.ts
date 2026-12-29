@@ -238,7 +238,12 @@ describe("Show less, reveal on demand: Agy panel (U89, #186)", () => {
     expect(panel).not.toContain("chat-timer-badge");
     expect(panel).toContain('<details className="jobs-more terminal-more" hidden={aboutLine !== null}>');
     expect(panel).not.toContain('aria-label="Hide terminal panel" onClick={onClose}>Hide</button>');
-    expect(panel).toContain("jobActions.filter((action) => action.recommended).slice(0, 1)");
+    // The chip is the job page's own next step: same words, same effect, nothing where the page offers nothing (#827).
+    expect(panel).toContain("onClick={() => { nextStep.run(); textareaRef.current?.focus(); }}>{nextStep.label}</button>");
+    expect(panel).not.toMatch(/Next: \{|action\.recommended/);
+    const page = await readFile("src/renderer/JobWorkspace.tsx", "utf8");
+    expect(page).toContain("onNextStep?.(stepLabel ? { label: stepLabel, run: () => runStep.current() } : null);");
+    expect(page).toContain("runStep.current = canGoNow ?? runMain;");
   });
 });
 

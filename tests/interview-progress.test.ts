@@ -59,7 +59,7 @@ describe("what comes next in interviews", () => {
     const [first] = buildJobActions(saved, null, null);
     // Waiting for Agy: nothing offers to draft it a second time (#595).
     expect(buildJobActions(saved, null, null, true).some((action) => action.id === "draft-application")).toBe(false);
-    expect(first).toMatchObject({ id: DRAFT_ACTION_ID, label: "Draft application", recommended: true, jobId: "northstar-se" });
+    expect(first).toMatchObject({ id: DRAFT_ACTION_ID, label: "Draft now", recommended: true, jobId: "northstar-se" });
     expect(buildJobActions({ ...(saved as object), hasApplicationMaterials: true } as never, null, null).some((action) => action.id === DRAFT_ACTION_ID)).toBe(false);
   });
 });

@@ -37,7 +37,7 @@ import { Field } from "./Field";
 import { Problem } from "./States";
 import { ToolNotes, useToolNotes } from "./ToolNotes";
 import { DocumentView, FinishedPage, PdfChips, PdfTextSizeSelect, documentsChanged, pdfsCreated, usePdfFreshness, type DocumentNotes } from "./Documents";
-import { mainAction, type PdfState } from "./job-main-action";
+import { mainAction, type NextStep, type PdfState } from "./job-main-action";
 import type { NoteDocument } from "../shared/line-notes";
 import { askConfirm } from "./confirm";
 import { CATEGORY_LABELS, CLASSIFICATION_LABELS, type EvaluationView } from "../shared/evaluation";
@@ -66,7 +66,7 @@ function TrackerPanel({ job, onUpdate }: { job: JobFolderSummary; onUpdate: (upd
   </section>;
 }
 
-export function JobWorkspaceDashboard({ draftProblem = null, onSignIn, evaluationRequest, onOpenJobs, onAskAgy, job, status, applicationLoading, overview: loadedOverview, interviewLoading: overviewLoading, jobTree, jobActions, queuePlace = null, onDraftNow = null, onStatus, onSelect, activeTab, activeRoundId, onNavigate, onInsertPrompt, onUpdateTracker, onJobChanged, onJobRenamed, findConversation, onOpenConversation }: { /** The last conversation with Agy about this job, if there is one (#801). */ findConversation?: () => Promise<string | null>; onOpenConversation?: (id: string) => void; /** Why a draft asked for on this page did not start. */ draftProblem?: string | null; /** Opens Agy's sign-in; given only while Agy waits for it. */ onSignIn?: () => void; evaluationRequest?: { jobId: string; at: number } | null; onOpenJobs?: () => void; /** Opens the Agy panel on the line it was asked about. */ onAskAgy?: () => void; job: JobFolderSummary; status: ApplicationStatus | null; applicationLoading: boolean; overview: InterviewOverview | null; interviewLoading: boolean; jobTree: FileTreeNode[]; jobActions: JobAction[]; /** Where the job is in Agy's line, if it is in it (#595). */ queuePlace?: QueuePlace | null; /** Moves this waiting job before the others (#823); null when that changes nothing. */ onDraftNow?: (() => void) | null; onStatus: (status: ApplicationStatus) => void; onSelect: (path: string, anchor?: string) => void; activeTab: JobWorkspaceTab; activeRoundId?: string; onNavigate: (jobId: string, tab: JobWorkspaceTab, roundId?: string) => void; onInsertPrompt: (action: Pick<JobAction, "prompt" | "label">) => void; onUpdateTracker: (update: JobTrackerUpdate) => Promise<void>; onJobChanged: (job: JobFolderSummary) => void; onJobRenamed?: (oldId: string, job: JobFolderSummary) => void }) {
+export function JobWorkspaceDashboard({ draftProblem = null, onSignIn, evaluationRequest, onOpenJobs, onAskAgy, job, status, applicationLoading, overview: loadedOverview, interviewLoading: overviewLoading, jobTree, jobActions, queuePlace = null, onDraftNow = null, onStatus, onSelect, activeTab, activeRoundId, onNavigate, onInsertPrompt, onUpdateTracker, onJobChanged, onJobRenamed, findConversation, onOpenConversation, onNextStep }: { /** Tells the Agy panel this page's next step, so its chip has the same words and does the same (#827). */ onNextStep?: (step: NextStep | null) => void; /** The last conversation with Agy about this job, if there is one (#801). */ findConversation?: () => Promise<string | null>; onOpenConversation?: (id: string) => void; /** Why a draft asked for on this page did not start. */ draftProblem?: string | null; /** Opens Agy's sign-in; given only while Agy waits for it. */ onSignIn?: () => void; evaluationRequest?: { jobId: string; at: number } | null; onOpenJobs?: () => void; /** Opens the Agy panel on the line it was asked about. */ onAskAgy?: () => void; job: JobFolderSummary; status: ApplicationStatus | null; applicationLoading: boolean; overview: InterviewOverview | null; interviewLoading: boolean; jobTree: FileTreeNode[]; jobActions: JobAction[]; /** Where the job is in Agy's line, if it is in it (#595). */ queuePlace?: QueuePlace | null; /** Moves this waiting job before the others (#823); null when that changes nothing. */ onDraftNow?: (() => void) | null; onStatus: (status: ApplicationStatus) => void; onSelect: (path: string, anchor?: string) => void; activeTab: JobWorkspaceTab; activeRoundId?: string; onNavigate: (jobId: string, tab: JobWorkspaceTab, roundId?: string) => void; onInsertPrompt: (action: Pick<JobAction, "prompt" | "label">) => void; onUpdateTracker: (update: JobTrackerUpdate) => Promise<void>; onJobChanged: (job: JobFolderSummary) => void; onJobRenamed?: (oldId: string, job: JobFolderSummary) => void }) {
   const [lastConversation, setLastConversation] = useState<{ jobId: string; id: string } | null>(null);
   const lookForConversation = () => { void findConversation?.().then((id) => setLastConversation(id ? { jobId: job.id, id } : null), () => undefined); };
   const pageRef = useRef<HTMLElement>(null);
@@ -174,6 +174,16 @@ export function JobWorkspaceDashboard({ draftProblem = null, onSignIn, evaluatio
     else if (main?.kind === "pdfs") void makePdfs();
     else if (main?.kind === "applied") void markApplied();
   }
+  // The Agy panel offers what this header offers, never something else (#827). Making PDFs needs no Agy, so it stays here.
+  const canGoNow = queuePlace?.state === "waiting" && !onSignIn ? onDraftNow : null;
+  const offered = !openStep && (!queuePlace || queuePlace.state === "stopped") && (main?.kind === "agy" || main?.kind === "round");
+  const stepLabel = canGoNow ? "Draft now" : offered ? main!.label : null;
+  const runStep = useRef<() => void>(() => undefined);
+  runStep.current = canGoNow ?? runMain;
+  useEffect(() => {
+    onNextStep?.(stepLabel ? { label: stepLabel, run: () => runStep.current() } : null);
+    return () => onNextStep?.(null);
+  }, [stepLabel]);
   function navigateRound(roundId: string) {
     void window.sensei.interviews.setCurrentRound(job.id, roundId).catch(() => undefined);
     onNavigate(job.id, "interview", roundId);
@@ -1103,7 +1113,7 @@ function ApplicationHealth({ job, files, status, loading, onStatus, onDraft, onR
       <div><h2>Application check</h2><p>{stateCopy[status.state]}</p></div>
       {/* A stale or never-made draft is fixed by drafting, so Draft is the page's one primary button then (U207). */}
       <div className="app-check-actions">
-        {onDraft && <button className="btn-primary" onClick={onDraft}>{status.state === "stale" ? "Draft again" : "Draft application"}</button>}
+        {onDraft && <button className="btn-primary" onClick={onDraft}>{status.state === "stale" ? "Draft again" : "Draft now"}</button>}
         {onRedraft && <button className="btn-quiet" onClick={onRedraft}>Draft again</button>}
         <button className={onDraft ? "btn-quiet" : "btn-primary"} disabled={validating} onClick={() => void validate()}>{validating ? "Checking…" : validationLabel === "Validate application" ? "Run check" : validationLabel}</button>
       </div>

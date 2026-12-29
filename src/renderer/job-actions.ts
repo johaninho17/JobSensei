@@ -68,7 +68,7 @@ export function buildJobActions(job: JobFolderSummary | null, interview: Intervi
   // is Drafted: once it was sent, redrafting is listed below and never takes the place of interview prep.
   const stale = !neverDrafted && !closed && application?.state === "stale";
   if (stale && readyToSend(job)) add(DRAFT_ACTION_ID, "Draft again", `Draft the application for ${named} again`, "Recommended", true);
-  if (neverDrafted && !closed && !interview?.rounds.length) add(DRAFT_ACTION_ID, "Draft application", `Draft the application for ${named}`, "Recommended", true);
+  if (neverDrafted && !closed && !interview?.rounds.length) add(DRAFT_ACTION_ID, "Draft now", `Draft the application for ${named}`, "Recommended", true);
 
   // Interview prep, mocks, and debriefs exist only where interviews do (the Recruiter Edition stops at applying).
   // Interview steps are recommended only once a job is in an interview process: Interviewing or Offer, or with rounds,
@@ -102,7 +102,7 @@ export function buildJobActions(job: JobFolderSummary | null, interview: Intervi
     if (current?.debriefSourcePaths.length) add("debrief", "Analyze latest debrief", `${named} debrief`, "Interview");
   }
 
-  if (neverDrafted) add(DRAFT_ACTION_ID, "Draft application", `Draft the application for ${named}`, "Application");
+  if (neverDrafted) add(DRAFT_ACTION_ID, "Draft now", `Draft the application for ${named}`, "Application");
   if (stale && !readyToSend(job)) add(DRAFT_ACTION_ID, "Draft again", `Draft the application for ${named} again`, "Application");
   if (application?.publicResumePath) add("review-resume", "Review tailored resume", `${named} resume`, "Application");
   if (FEATURES.coverLetters) add("review-cover-letter", "Review cover letter", `${named} cover letter`, "Application");

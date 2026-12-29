@@ -40,7 +40,7 @@ describe("check findings on the job page", () => {
     expect(view).toContain("const allIssues = job.hasApplicationMaterials && !isArchived(job) ? status?.validation?.issues ?? [] : [];");
     expect(view).toContain("{issues.length > 0 && job.hasApplicationMaterials && <CheckIssues issues={issues} sent={sent} />}");
     expect(view).toContain('<h3 className="check-band">{checkCountLabel(errors.length, 0)}</h3>');
-    expect(view).toContain('{status.state === "stale" ? "Draft again" : "Draft application"}');
+    expect(view).toContain('{status.state === "stale" ? "Draft again" : "Draft now"}');
     expect(view).toContain('className={onDraft ? "btn-quiet" : "btn-primary"}');
   });
 });
