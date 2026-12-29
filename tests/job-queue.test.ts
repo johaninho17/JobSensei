@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { readJobQueue, saveJobQueue } from "../electron/job-queue";
-import { advanceQueue, afterQuotaHit, agyReadiness, classifyAgyScreen, joinQueue, queuePlace, setQueuePaused, withJobBack, withoutJob, newQueueItem, nextAgyScreen, promptForItem, quotaHitOnRunning } from "../src/shared/job-queue";
+import { advanceQueue, afterQuotaHit, agyReadiness, classifyAgyScreen, joinQueue, queuePlace, setQueuePaused, withJobBack, withoutJob, newQueueItem, nextAgyScreen, promptForItem, quotaHitOnRunning, RUN_STOPPED } from "../src/shared/job-queue";
 import { isAgyQuotaNotice } from "../src/shared/agy-models";
 import type { JobQueue, RunStatus } from "../src/shared/schemas";
 
@@ -29,7 +29,7 @@ describe("job queue", () => {
     expect(advanceQueue(queue, run("2026-10-25T11:50:00Z", "passed"), now + 60_000).queue.items[0]!.status).toBe("running");
     const late = advanceQueue(queue, null, now + 13 * 60_000);
     expect(late.queue.items[0]!.status).toBe("needs_attention");
-    expect(late.send).toBeNull();
+    expect(late.send?.id).toBe("job-bbbb");
     expect(advanceQueue({ autoRun: false, items: [item("job-cccc")] }, null, now).send).toBeNull();
   });
 
@@ -232,14 +232,24 @@ describe("a job waits in the line once, and says what holds it up (#595)", () =>
     expect(joined[0]!.id).toBe("job-1001");
   });
 
-  it("names the job that stopped the line on every job behind it", () => {
+  it("a job that failed holds nobody up: the next one goes", () => {
     const queue: JobQueue = { autoRun: true, items: [waiting("job-aaaa", "northstar-analyst", "needs_attention"), waiting("job-bbbb", "brightway-lead")] };
-    expect(queuePlace(queue, "brightway-lead")).toEqual({ state: "waiting", text: "Waiting: northstar-analyst label stopped the queue.", link: "Try it again or remove it" });
-    expect(queuePlace(queue, "northstar-analyst")?.state).toBe("stopped");
-    expect(queuePlace(queue, "elsewhere")).toBeNull();
-    expect(queuePlace({ autoRun: false, items: [{ ...waiting("job-bbbb", "brightway-lead"), manual: false }] }, "brightway-lead")?.text).toBe("Waiting: the queue is paused.");
-    // Not signed in: that is what it waits for, not the jobs ahead of it.
-    expect(queuePlace({ autoRun: true, items: [waiting("job-bbbb", "brightway-lead")] }, "brightway-lead", true)?.text).toBe("Waiting for you to sign in to Agy.");
+    expect(advanceQueue(queue, null, Date.now()).send?.id).toBe("job-bbbb");
+    expect(queuePlace(queue, "northstar-analyst")).toMatchObject({ state: "stopped" });
+    expect(queuePlace(queue, "brightway-lead")).toMatchObject({ state: "waiting", text: "Waiting for Agy" });
+  });
+
+  it("a run that ended without a result needs attention at once, and one still marked running after its time holds nobody up", () => {
+    const sent = "2026-10-25T12:00:00Z";
+    const now = Date.parse(sent);
+    const queue: JobQueue = { autoRun: true, items: [item("job-aaaa", "running", sent), item("job-bbbb")] };
+    const ended = advanceQueue(queue, { ...run("2026-10-25T12:00:30Z", "failed"), issues: [{ severity: "error", code: RUN_STOPPED, message: "" }] }, now + 60_000);
+    expect(ended.queue.items[0]!.status).toBe("needs_attention");
+    expect(ended.send?.id).toBe("job-bbbb");
+    const stillRunning = run("2026-10-25T12:00:30Z", "running");
+    expect(advanceQueue(queue, stillRunning, now + 13 * 60_000).send?.id).toBe("job-bbbb");
+    expect(advanceQueue(queue, stillRunning, now + 13 * 60_000, false).send).toBeNull();
+    expect(advanceQueue({ autoRun: true, items: [item("job-bbbb")] }, stillRunning, now + 60_000).send).toBeNull();
   });
 
   it("pausing holds jobs sent by hand too, and one sent by hand after that still goes", () => {

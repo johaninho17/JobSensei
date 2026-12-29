@@ -36,7 +36,7 @@ describe("the Runs view (#562)", () => {
   it("says why a job in the queue waits", () => {
     const item = (id: string, status: string) => ({ id, status, url: null, kind: "paste", label: id, addedAt: at("00:00") });
     const html = (queue: unknown) => renderToStaticMarkup(createElement(QueuePanel, { queue: jobQueueSchema.parse(queue), jobs: [], onOpenJobs: () => undefined }));
-    expect(html({ items: [item("first-job", "needs_attention"), item("second-job", "queued")] })).toContain("<small>Held</small>");
+    expect(html({ items: [item("first-job", "needs_attention"), item("second-job", "queued")] })).toContain("<small>Waiting</small>");
     expect(html({ autoRun: false, items: [item("first-job", "queued")] })).toContain("<small>Paused</small>");
     expect(html({ items: [item("first-job", "done")] })).toContain("No jobs waiting.");
   });
