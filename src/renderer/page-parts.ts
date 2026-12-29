@@ -1,6 +1,5 @@
 // The parts of each page (#817): the page's own tabs and the sidebar's entries read the same lists, so their names and
 // order can't drift apart. A part is chosen by its shared key (useSharedUiState), which both write and both mark.
-import type { Features } from "../shared/edition";
 import type { ViewOption } from "./Templates";
 import { oneOf } from "./ui-state";
 
@@ -22,22 +21,19 @@ export const SEARCH_PARTS: ViewOption<SearchView>[] = [
 
 export type ContextView = "setup" | "sources" | "resumes" | "jobs" | "notes" | "findings" | "answers" | "bullets" | "stories";
 export const PROFILE_VIEW_KEY = "profile:view";
-export function profileParts(features: Pick<Features, "dataAnalysis" | "applicationQuestions" | "candidates" | "interviewProfile">): ViewOption<ContextView>[] {
-  return [
-    { id: "setup", label: "Setup" },
-    { id: "sources", label: "Sources", group: "Career files" },
-    { id: "resumes", label: "Resumes", group: "Career files" },
-    { id: "jobs", label: "Job files", group: "Career files" },
-    ...(features.candidates ? [{ id: "notes" as const, label: "Recruiter notes", group: "Career files" }] : []),
-    ...(features.dataAnalysis ? [{ id: "findings" as const, label: "Findings", group: "Your data" }] : []),
-    ...(features.applicationQuestions ? [{ id: "answers" as const, label: "Saved answers", group: "Your data" }] : []),
-    ...(features.candidates ? [] : [{ id: "bullets" as const, label: "Reusable bullets", group: "Your data" }]),
-    ...(features.interviewProfile ? [{ id: "stories" as const, label: "Story bank", group: "Interview" }] : []),
-  ];
-}
-
-/** This edition's parts. Each flag is named: Vite replaces only FEATURES.<name>. */
-export const PROFILE_PARTS = profileParts({ dataAnalysis: FEATURES.dataAnalysis, applicationQuestions: FEATURES.applicationQuestions, candidates: FEATURES.candidates, interviewProfile: FEATURES.interviewProfile });
+/** This edition's parts. Each flag is named where its part stands: Vite replaces only FEATURES.<name>, and the names of
+ * pages the Recruiter Edition leaves out must not reach its bundle (tests/edition-bundle.test.ts). */
+export const PROFILE_PARTS: ViewOption<ContextView>[] = [
+  { id: "setup", label: "Setup" },
+  { id: "sources", label: "Sources", group: "Career files" },
+  { id: "resumes", label: "Resumes", group: "Career files" },
+  { id: "jobs", label: "Job files", group: "Career files" },
+  ...(FEATURES.candidates ? [{ id: "notes" as const, label: "Recruiter notes", group: "Career files" }] : []),
+  ...(FEATURES.dataAnalysis ? [{ id: "findings" as const, label: "Findings", group: "Your data" }] : []),
+  ...(FEATURES.applicationQuestions ? [{ id: "answers" as const, label: "Saved answers", group: "Your data" }] : []),
+  ...(FEATURES.candidates ? [] : [{ id: "bullets" as const, label: "Reusable bullets", group: "Your data" }]),
+  ...(FEATURES.interviewProfile ? [{ id: "stories" as const, label: "Story bank", group: "Interview" }] : []),
+];
 
 export type AgyTab = "actions" | "activity" | "behavior" | "conversations" | "memory" | "how" | "sees";
 export const AGY_TAB_KEY = "sensei-agy-tab";

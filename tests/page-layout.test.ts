@@ -3,7 +3,7 @@
 import { keepEdits } from "../src/renderer/SettingsView";
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
-import { AGY_PARTS, SEARCH_PARTS, profileParts } from "../src/renderer/page-parts";
+import { AGY_PARTS, SEARCH_PARTS, PROFILE_PARTS } from "../src/renderer/page-parts";
 import { firstAsked, issueKind, staleCopy } from "../src/renderer/JobWorkspace";
 
 describe("job card status dot (U79)", () => {
@@ -29,7 +29,7 @@ describe("Profile page (U78)", () => {
     // A half-typed answer outlives a switch to another tab.
     expect(await readFile("src/renderer/ProfileQuestions.tsx", "utf8")).toContain("useUiState(`profile-question:${question.id}`");
     expect(app).toContain("const setupHomeBlock = <SetupHome embedded ");
-    expect(profileParts({ dataAnalysis: true, applicationQuestions: true, candidates: false, interviewProfile: true })[0]).toEqual({ id: "setup", label: "Setup" });
+    expect(PROFILE_PARTS[0]).toEqual({ id: "setup", label: "Setup" });
     expect(context).toContain("missing: Partial<Record<ContextView, boolean>> = { setup: !setup,");
     expect(context).toContain('<AppPage className="context-home" title={setup ? "Profile" : "Career context"}');
   });
@@ -344,7 +344,7 @@ describe("Page tabs grouped into dropdowns (#239)", () => {
   it("Job Search, Profile and Agy group related tabs, so each row has at most four", async () => {
     const tabs = (parts: Array<{ label: string; group?: string }>) => [...new Set(parts.map((part) => part.group ?? part.label))];
     expect(tabs(SEARCH_PARTS)).toEqual(["Matches", "Search"]);
-    expect(tabs(profileParts({ dataAnalysis: true, applicationQuestions: true, candidates: false, interviewProfile: true }))).toEqual(["Setup", "Career files", "Your data", "Interview"]);
+    expect(tabs(PROFILE_PARTS)).toEqual(["Setup", "Career files", "Your data", "Interview"]);
     expect(tabs(AGY_PARTS)).toEqual(["Runs", "Actions", "Behavior", "Conversations", "How it works"]);
   });
 });
