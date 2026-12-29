@@ -182,7 +182,7 @@ jobs:
             "click =Undo" "wait 1500" "read" \
             "summary Job details" "click Make the PDFs again" "wait 15000" "read" \
             "agy open" "width 1024x700" "wait 500" "overlaps .job-head" "shot applied-1024" "width 900x700" "wait 500" "overlaps .job-head" "width 720x700" "wait 500" "overlaps .job-head" "width 1024x700" \
-            "tab Files" "screen files" 2>&1 | tee out/setup.log
+            "agy closed" "width 1280x800" "wait 500" "tab Files" "screen files" 2>&1 | tee out/setup.log
 
       # A second start of the same app, as on the next day.
       - name: An interview date
