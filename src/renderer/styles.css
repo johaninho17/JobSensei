@@ -504,46 +504,6 @@ html, body, #root { width: 100%; height: 100%; overflow: hidden}
 .settings-toggle-row small { color: var(--muted); font-size: var(--fs-15)}
 
 
-
-.add-bullet-card {
-  padding: 14px;
-  background: var(--hover);
-  border: 1px dashed var(--line);
-  border-radius: 8px;
-  margin-bottom: 16px}
-.add-bullet-card h4 { margin: 0 0 10px; font-size: var(--fs-15); color: var(--ink)}
-.add-bullet-inputs { display: flex; flex-direction: column; gap: 8px}
-.add-bullet-inputs input, .add-bullet-inputs textarea {
-  padding: 8px 10px;
-  background: var(--hover);
-  border: 1px solid var(--line-control);
-  border-radius: 6px;
-  color: var(--ink);
-  font-size: var(--fs-15)}
-
-.bullet-bank-list { display: flex; flex-direction: column; gap: 8px}
-.bullet-bank-list h4 { margin: 8px 0 4px; font-size: var(--fs-15); color: var(--muted)}
-.bullet-bank-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 10px 12px;
-  background: var(--hover);
-  border: 1px solid var(--line);
-  border-radius: 6px}
-.bullet-item-content strong { font-size: var(--fs-15); color: var(--accent); display: block; margin-bottom: 2px}
-.bullet-item-content p { font-size: var(--fs-15); color: var(--ink); margin: 0; line-height: 1.4}
-.bullet-delete-btn {
-  background: transparent;
-  border: none;
-  color: var(--muted);
-  cursor: pointer;
-  padding: 2px 6px;
-  border-radius: 4px}
-.bullet-delete-btn:hover { color: var(--risk); background: var(--risk-tint)}
-
-
 .workspace-search:focus-within, .jobs-sort:focus-within { box-shadow: var(--focus); }
 
 /* Code highlighting (classes generated in markdown.ts). */
