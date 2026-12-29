@@ -3,7 +3,6 @@
 import { timeWords } from "../shared/dates";
 import { useEffect, useState } from "react";
 import { formatElapsed } from "../shared/duration";
-import { stoppedItem } from "../shared/job-queue";
 import type { AgyActivity, AgyUsageView, JobFolderSummary, JobQueue } from "../shared/schemas";
 import { poolLabel } from "../shared/agy-models";
 import { jobCompany, plural } from "./app-shared";
@@ -40,15 +39,14 @@ export function RunCard({ entry, now, onOpen }: { entry: AgyActivity; now: numbe
   </li>;
 }
 
-/** The queue in a few lines: what runs, what waits, and what stopped it. */
+/** The queue in a few lines: what runs, what waits, and what needs you. */
 export function QueuePanel({ queue, jobs, onOpenJobs }: { queue: JobQueue; jobs: JobFolderSummary[]; onOpenJobs: () => void }) {
   const items = queue.items.filter((item) => item.status !== "done");
-  const stopped = stoppedItem(queue);
   const nameOf = (item: JobQueue["items"][number]) => {
     const job = jobs.find((candidate) => candidate.id === item.jobId);
     return job ? `${jobCompany(job)}, ${job.title ?? "role"}` : item.label ?? item.url ?? "Pasted job description";
   };
-  const stateOf = (item: JobQueue["items"][number]) => item.status === "running" ? "Running" : item.status === "needs_attention" ? "Needs attention" : stopped ? "Held" : !queue.autoRun && !item.manual ? "Paused" : "Waiting";
+  const stateOf = (item: JobQueue["items"][number]) => item.status === "running" ? "Running" : item.status === "needs_attention" ? "Needs attention" : !queue.autoRun && !item.manual ? "Paused" : "Waiting";
   return <Panel title="Queue" action={items.length ? <button className="btn-link" onClick={onOpenJobs}>Open on Jobs</button> : undefined}>
     {items.length ? <ul className="rail-queue">{items.slice(0, 6).map((item) => <li key={item.id} className={`is-${item.status}`}><span>{nameOf(item)}</span><small>{stateOf(item)}</small></li>)}
       {items.length > 6 && <li><span className="muted">and {items.length - 6} more</span></li>}</ul>

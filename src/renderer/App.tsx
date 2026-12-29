@@ -352,7 +352,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     // Recruiter Edition: move on to the next candidate with jobs waiting. Switching reloads the window, so their jobs run
     // in their own folder with their own Agy.
     lineEnded: async (queue) => {
-      if (!FEATURES.candidates || queue.items.some((item) => item.status === "needs_attention")) return false;
+      if (!FEATURES.candidates) return false;
       const next = await window.sensei.candidates.nextQueued().catch(() => null);
       if (!next) return false;
       await saveQueue(queue);

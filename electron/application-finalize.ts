@@ -1,3 +1,4 @@
+import { markDraftStopped } from "./run-status";
 import type { ModelPick } from "../src/shared/agy-models";
 import { recordUsage } from "./agy-usage";
 import { readFile, stat } from "node:fs/promises";
@@ -601,8 +602,11 @@ if (require.main === module) {
         process.stdout.write(finalizeOutput(report, durationSeconds));
         if (report.status !== "passed") process.exitCode = 1;
       })
-      .catch((error: unknown) => {
-        process.stderr.write(`${finalizeFailureMessage(error instanceof Error ? error.message : String(error))}\n`);
+      .catch(async (error: unknown) => {
+        const message = finalizeFailureMessage(error instanceof Error ? error.message : String(error));
+        // A run that may not be corrected is over: without this mark it counts as running and holds the queue.
+        if (message.startsWith(STOP_RUN)) await markDraftStopped(defaultWorkspace(), jobId).catch(() => undefined);
+        process.stderr.write(`${message}\n`);
         process.exitCode = 1;
       });
   }

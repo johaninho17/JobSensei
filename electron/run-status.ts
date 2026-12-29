@@ -1,6 +1,7 @@
 import { readFile, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { shownToPerson } from "../src/shared/check-wording";
+import { RUN_STOPPED } from "../src/shared/job-queue";
 import type { RunStatus } from "../src/shared/schemas";
 import { assertInsideWorkspace } from "./workspace";
 import { writeTextAtomic } from "./persistence";
@@ -9,7 +10,7 @@ type Candidate = { at: number; kind: RunStatus["kind"]; load: () => Promise<RunS
 /** A draft may run 25 minutes (`--print-timeout 1500s`); past this with no result it stopped without saying so. */
 export const RUNNING_WINDOW_MS = 30 * 60_000;
 /** A run that started and never finished: shown as stopped, never with an earlier run's result (#484). */
-const STOPPED_ISSUE = { severity: "error", code: "RUN_STOPPED", message: "This run stopped before it finished. Run it again." };
+const STOPPED_ISSUE = { severity: "error", code: RUN_STOPPED, message: "This run stopped before it finished. Run it again." };
 
 async function json<T>(path: string): Promise<T | null> {
   return readFile(path, "utf8").then((raw) => JSON.parse(raw) as T).catch(() => null);
@@ -107,9 +108,14 @@ export async function whenNoDraftRuns(workspace: string, checkMs = HOLD_CHECK_MS
 export async function stopRunningDraft(workspace: string, now = Date.now()): Promise<string | null> {
   const run = await latestRun(workspace, now).catch(() => null);
   if (run?.kind !== "application" || run.state !== "running" || !run.jobId) return null;
-  const path = assertInsideWorkspace(workspace, join(workspace, "jobs", run.jobId, ".sensei", "run_timing.json"));
+  return await markDraftStopped(workspace, run.jobId, now) ? run.jobId : null;
+}
+
+/** Marks one job's unfinished draft stopped; false when it has none or it already ended. */
+export async function markDraftStopped(workspace: string, jobId: string, now = Date.now()): Promise<boolean> {
+  const path = assertInsideWorkspace(workspace, join(workspace, "jobs", jobId, ".sensei", "run_timing.json"));
   const timing = await json<Record<string, unknown>>(path);
-  if (!timing) return null;
+  if (!timing || timing.finalizedAt || timing.stoppedAt) return false;
   await writeTextAtomic(path, `${JSON.stringify({ ...timing, stoppedAt: new Date(now).toISOString() }, null, 2)}\n`);
-  return run.jobId;
+  return true;
 }

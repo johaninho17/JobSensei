@@ -87,6 +87,15 @@ const PLAIN = [
   "Comfort with spreadsheets and CSV imports",
 ].join("\n");
 
+describe("headings that speak to the reader", () => {
+  it("reads \"What you'll build\" as duties and \"You'll do well here if\" as requirements", () => {
+    const record = buildPostingRecord("# Deployment Engineer\n\n**Company:** Northstar Labs\n\nHelp clinics use our product.\n**What you\u2019ll build**\n- Deploy the product inside a customer\u2019s systems\n- Build the reports a customer\u2019s team runs on\n\n**You\u2019ll do well here if**\n- 3+ years of professional experience\n- Production experience with Python\n- You\u2019ve owned features end to end\n");
+    expect(record.responsibilities).toHaveLength(2);
+    expect(record.requiredItems).toHaveLength(3);
+    expect(record.missing).not.toContain("responsibilities");
+  });
+});
+
 describe("posting record: golden postings", () => {
   it("bold ALL-CAPS layout: paragraphs under 'looking for' are the role overview, not requirements", () => {
     const record = buildPostingRecord(BOLD_CAPS);

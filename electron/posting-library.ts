@@ -221,7 +221,7 @@ export async function nextQueuedCandidate(root: string, activeId: string | null)
     if (candidate.id === activeId || candidate.status === "archived") continue;
     const queue = await readJobQueue(await candidatePath(root, candidate.id));
     const waiting = queue.items.filter((item) => item.status === "queued" && (queue.autoRun || item.manual)).length;
-    if (waiting && !queue.items.some((item) => item.status === "needs_attention")) return { id: candidate.id, name: candidate.displayName, waiting };
+    if (waiting) return { id: candidate.id, name: candidate.displayName, waiting };
   }
   return null;
 }

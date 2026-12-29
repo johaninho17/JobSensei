@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { markDraftStopped } from "../electron/run-status";
 import { FIX_DRAFT, STOP_RUN, finalizeApplication, finalizeFailureMessage } from "../electron/application-finalize";
 import { buildRatingPrompt } from "../electron/job-search";
 import { buildQuestionPrompt } from "../electron/question-agent";
@@ -38,6 +39,21 @@ describe("finalize failures say Fix or Stop", () => {
     expect(skill).toContain(STOP_RUN);
     expect(skill).not.toMatch(/finalize[^.\n]*exactly once|exactly once[^.\n]*finalize/i);
     expect(readFileSync("AGENTS.md", "utf8")).toContain("the skill owns this");
+  });
+});
+
+describe("a finalize that ends the run", () => {
+  it("marks the draft stopped, so it doesn't count as running and hold the queue", async () => {
+    const root = await mkdtemp(join(tmpdir(), "finalize-"));
+    temps.push(root);
+    const state = join(root, "jobs", "northstar-support", ".sensei");
+    await mkdir(state, { recursive: true });
+    await writeFile(join(state, "run_timing.json"), JSON.stringify({ startedAt: "2026-10-25T12:55:00Z" }));
+    expect(await markDraftStopped(root, "northstar-support")).toBe(true);
+    expect(JSON.parse(readFileSync(join(state, "run_timing.json"), "utf8")).stoppedAt).toEqual(expect.any(String));
+    expect(await markDraftStopped(root, "northstar-support")).toBe(false);
+    const command = readFileSync("electron/application-finalize.ts", "utf8");
+    expect(command).toMatch(/startsWith\(STOP_RUN\)\) await markDraftStopped/);
   });
 });
 
