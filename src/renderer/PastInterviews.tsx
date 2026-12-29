@@ -36,8 +36,8 @@ export function usePastInterviews(input: { jobs: JobFolderSummary[]; overviews: 
   return useMemo(() => recordings && overviews && readings && mocks ? pastInterviews({ jobs, overviews, recordings, readings, mocks: mocks.list, mockReadings: mocks.readings, today }) : null, [jobs, overviews, recordings, readings, mocks, today]);
 }
 
-function Result({ result }: { result: PastResult }) {
-  if (result.kind === "score") return <Score value={result.score} />;
+export function Result({ result }: { result: PastResult }) {
+  if (result.kind === "score") return <span className={`mock-score ${scoreClass(result.score)}`}>{result.score.toFixed(1)} / 5</span>;
   if (result.kind === "verdict") return <span className={`mock-verdict ${VERDICT[result.verdict].tone}`}>{VERDICT[result.verdict].label}</span>;
   return <span className="past-words" title={result.why ?? undefined}>{result.words}</span>;
 }

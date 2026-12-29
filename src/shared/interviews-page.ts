@@ -185,3 +185,52 @@ export function pastInterviews({ jobs, overviews, recordings, readings, mocks, m
 
   return rows.sort((a, b) => (b.day ?? "").localeCompare(a.day ?? "") || b.at.localeCompare(a.at) || a.id.localeCompare(b.id)).map(({ at: _at, ...entry }) => entry);
 }
+
+/** Whether a recording was read, in the words of the Recordings table (#800); `why` says what stands behind it. */
+export type RecordingRead = { state: "read" | "reading" | "not-read" | "failed"; words: string; why: string | null };
+export type RecordingRow = {
+  path: string;
+  day: string | null;
+  /** The day is only the one its file was added. */
+  dayAdded: boolean;
+  /** Its job's, or its practice interview's; null when nothing links it. */
+  company: string | null;
+  role: string | null;
+  jobId: string | null;
+  kind: "Real" | "Practice" | "Notes";
+  /** The round, or what the file calls itself. */
+  title: string;
+  read: RecordingRead;
+  result: PastResult | null;
+  mock: string | null;
+};
+
+const notRead = (why: string | null): RecordingRead => ({ state: "not-read", words: "Not read", why });
+
+function recordingRead(recording: RecordingInfo, entry: Reading<{ kind?: string; kindReason?: string; overall: unknown; update?: unknown }> | undefined, isMock: boolean): RecordingRead {
+  if (entry?.state === "reviewing") return { state: "reading", words: "Being read", why: null };
+  if (entry?.state === "failed") return { state: "failed", words: "Didn't finish", why: entry.message };
+  if (entry?.review) return entry.review.overall || entry.review.update ? { state: "read", words: "Read", why: null } : notRead(entry.review.kind === "not-interview" ? "Not an interview" : entry.review.kindReason ?? null);
+  if (!isMock && recording.state === "skipped") return notRead("Skipped");
+  if (!isMock && recording.words < SHORT_RECORDING_WORDS) return notRead(`${recording.words} ${recording.words === 1 ? "word" : "words"}. Agy reads ${SHORT_RECORDING_WORDS} words or more.`);
+  return notRead(entry ? "Waiting to be read" : null);
+}
+
+/** Interviews → Recordings: one row per file, newest first; exact copies are left to the page's own line. */
+export function recordingRows({ jobs, recordings, readings, mocks, mockReadings }: { jobs: JobFolderSummary[]; recordings: RecordingInfo[]; readings: RecordingReadings; mocks: SavedMock[]; mockReadings: MockReadings }): RecordingRow[] {
+  const at = (recording: RecordingInfo) => (recording.date ? parseDay(recording.date) : new Date(recording.addedAt)).getTime();
+  return recordings.filter((recording) => recording.state !== "duplicate").sort((a, b) => at(b) - at(a)).map((recording) => {
+    const mock = mockOfRecording(recording.path, mocks);
+    const job = jobs.find((candidate) => candidate.id === (recording.jobId ?? mock?.session.jobId)) ?? null;
+    const entry = mock ? mockReadings[mock.file] : readings[recording.path];
+    const read = recordingRead(recording, entry, Boolean(mock));
+    const said = Boolean(recording.date) && recording.dateFrom !== "added";
+    return {
+      path: recording.path, day: said ? recording.date : localDay(new Date(recording.addedAt)), dayAdded: !said,
+      company: job ? jobCompany(job) : mock?.session.company ?? null, role: job ? job.title ?? null : mock?.session.title ?? null, jobId: job?.id ?? null,
+      kind: recording.kind === "practice" ? "Practice" : recording.kind === "notes" ? "Notes" : "Real",
+      title: mock?.session.roundLabel ?? (recording.title || recordingLabel(recording.path, null, recording.jobId)),
+      read, result: read.state === "read" && entry?.review ? reviewed(entry.review) : null, mock: mock?.file ?? null,
+    };
+  });
+}

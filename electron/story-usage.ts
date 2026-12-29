@@ -4,7 +4,7 @@ import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { storyUsageLine, type StoryUse } from "../src/shared/story-bank";
 import { readAnswerBank } from "./answer-bank";
-import { questionBankUsage } from "./interviews/interview-context";
+import { questionBankUsage } from "../src/shared/question-bank-usage";
 import { readJson, readTextFile } from "./persistence";
 import { workspaceFile } from "./workspace";
 
