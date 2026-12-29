@@ -716,7 +716,7 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 .setup-editor p { margin: 0; font-size: var(--fs-15); }
 .setup-field { display: grid; align-content: start; gap: 4px; font-size: var(--fs-15); }
 .setup-field span { color: var(--muted); }
-.setup-field input, .setup-field textarea { width: 100%; }
+.setup-field input:not([type="checkbox"]), .setup-field textarea { width: 100%; }
 
 .tune-areas { display: grid; gap: var(--space-4); }
 .tune-list { display: grid; margin: var(--space-3) 0 0; padding: 0; list-style: none; }
