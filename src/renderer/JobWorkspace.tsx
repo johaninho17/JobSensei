@@ -259,7 +259,7 @@ export function JobWorkspaceDashboard({ draftProblem = null, onSignIn, evaluatio
           </div>
             {draftProblem && <Problem>{draftProblem}{onSignIn && <> <button className="btn-quiet" onClick={onSignIn}>Sign in</button></>}</Problem>}
             {/* One main button that follows the job (U208): what it says is mainAction in job-main-action.ts. */}
-            <div className="job-head-action">
+            <div className="job-head-action" data-keep-focus>
               {queuePlace && (queuePlace.state !== "stopped" || main?.kind === "agy") && <p className="job-head-waiting" role="status">{queuePlace.text}{queuePlace.state === "waiting" && onSignIn ? <> <button className="btn-quiet" onClick={onSignIn}>Sign in</button></> : queuePlace.state !== "running" && onOpenJobs && <> <button className="btn-link" onClick={onOpenJobs}>{queuePlace.link}</button></>}</p>}
               {queuePlace?.state === "waiting" && !onSignIn && onDraftNow && <button className="btn-primary" title="Before the other waiting jobs" onClick={onDraftNow}>Draft now</button>}
               <PdfChips jobId={job.id} onOpen={onSelect} />
@@ -288,7 +288,7 @@ export function JobWorkspaceDashboard({ draftProblem = null, onSignIn, evaluatio
               </details>
             </div>
         </div>
-        <div className="job-head-meta">
+        <div className="job-head-meta" data-keep-focus>
           <StageSelect job={job} label="Application status" onChange={setStatus} />
           {/* Making the PDFs marks the job applied; this takes it back the same day, also after a restart (#718). */}
           {unsent && <button className="btn-link" onClick={() => void onUpdateTracker(unsent)}>I didn't send it</button>}

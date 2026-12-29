@@ -60,7 +60,7 @@ export function JobQueueBox({ open, focus, onClose, queue, jobs, agyReady, onOpe
   const QUEUE_LIST = <>
     {visible.length > 0 && <ol className="queue-list" aria-label="Job queue">{visible.map((item) => {
       const job = item.jobId ? jobs.find((candidate) => candidate.id === item.jobId) : null;
-      return <li key={item.id} className={`queue-item is-${item.status}`}>
+      return <li key={item.id} className={`queue-item is-${item.status}`} data-keep-focus>
         <span className="queue-state">{item.status === "queued" && !queue.autoRun && !item.manual ? "Paused" : QUEUE_LABEL[item.status]}</span>
         <span className="queue-url">{nameOf(item)}{item.status === "needs_attention" && item.reason ? <span className="muted"> · {item.reason}</span> : null}</span>
         <span className="queue-actions">
@@ -75,7 +75,7 @@ export function JobQueueBox({ open, focus, onClose, queue, jobs, agyReady, onOpe
   </>;
   // The form opens from the header's Add jobs button (U79); the queue itself stays visible while it has items.
   if (!open && !visible.length) return null;
-  return <section id="job-queue" className="job-queue" aria-label="Add jobs">
+  return <section id="job-queue" className="job-queue" aria-label="Add jobs" data-keep-focus>
     {open && <form className="add-job" onSubmit={add}>
       <label htmlFor="add-job-url">Add jobs</label>
       <textarea id="add-job-url" autoFocus={focus} rows={!manyLinks && (isLink || !value) ? 1 : 4} value={input} onChange={(event) => { setInput(event.target.value); setProblem(null); }} onPaste={(event) => { const html = event.clipboardData.getData("text/html"); pastedHtml.current = html ? { text: event.clipboardData.getData("text/plain"), html } : null; }} placeholder="Paste a job link or description" aria-describedby="add-job-help" />

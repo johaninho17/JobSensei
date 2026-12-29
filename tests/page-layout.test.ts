@@ -62,7 +62,7 @@ describe("The job page, compact (U79, #157)", () => {
     const page = await readFile("src/renderer/JobWorkspace.tsx", "utf8");
     const head = page.slice(page.indexOf('<header className="job-head">'), page.indexOf("</header>", page.indexOf('<header className="job-head">')));
     // #225: the next step is the one primary action, on the title's line, under a breadcrumb.
-    expect(head).toMatch(/<div className="job-head-title">\s*<div className="job-head-name">\s*<CompanyMark [^>]*\/>\s*<h1 [^\n]*<\/h1>\s*<\/div>[\s\S]*<div className="job-head-action">/);
+    expect(head).toMatch(/<div className="job-head-title">\s*<div className="job-head-name">\s*<CompanyMark [^>]*\/>\s*<h1 [^\n]*<\/h1>\s*<\/div>[\s\S]*<div className="job-head-action"[^>]*>/);
     expect(head).toContain('className="job-head-crumbs"');
     // Counts live on the tabs, and the PDFs have no menu here (U208).
     expect(head).not.toMatch(/check-chip|pdf-menu|next-split/);
