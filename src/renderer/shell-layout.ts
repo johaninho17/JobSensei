@@ -41,6 +41,15 @@ export function listFolds(width: number): boolean {
   return width < LIST_MIN + LIST_GAP + DOC_READABLE;
 }
 
+/** The finished page is drawn this wide at full size (612 points at 1.25, in Documents.tsx). */
+export const PDF_PAGE = 765;
+
+/** The same rule while the finished page is shown (#805): the list gives way before the page drops under nine tenths of its size. */
+export function pageFolds(width: number): boolean {
+  const beside = width - LIST_GAP - Math.max(LIST_MIN, (width - LIST_GAP) * 0.4);
+  return beside < PDF_PAGE * 0.9;
+}
+
 export function useWindowWidth(): number {
   const [width, setWidth] = useState(() => globalThis.window?.innerWidth ?? 1440);
   useEffect(() => {

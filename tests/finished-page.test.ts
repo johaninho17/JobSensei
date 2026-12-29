@@ -1,10 +1,11 @@
 // The finished page on a job (#799) comes from the code that makes the PDF, and looking at it changes nothing. Fictional people only.
-import { mkdir, mkdtemp, readdir, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, expect, it, vi } from "vitest";
 import { exportMarkdownPdf, previewPdf } from "../electron/pdf-export";
 import { pagesTooLong } from "../src/renderer/two-texts";
+import { listFolds, pageFolds } from "../src/renderer/shell-layout";
 
 const printed = vi.hoisted(() => ({ pages: 1, html: [] as string[] }));
 /** A PDF of blank pages, enough to count them. */
@@ -47,4 +48,16 @@ it("shows a document that is too long and says so, though its PDF is refused", a
   expect(page).toMatchObject({ pages: 3, tooLong: true, allowedPages: 1 });
   expect(pagesTooLong("letter", page)).toBe("The letter takes 3 pages and may take 1. Shorten it before you make the PDF.");
   await expect(exportMarkdownPdf(root, letter)).rejects.toThrow(/3 pages/);
+});
+
+it("gets the whole width before the requests shrink it (#805)", async () => {
+  // 924: a 1440 window with the Agy panel open, where the list stayed beside a page at 70 %.
+  expect(listFolds(924)).toBe(false);
+  expect(pageFolds(924)).toBe(true);
+  // 1361: the same window with the panel closed. The page is at full size, so nothing changes.
+  expect(pageFolds(1361)).toBe(false);
+  const source = (name: string) => readFile(join(__dirname, "..", "src", "renderer", name), "utf8");
+  expect(await source("JobWorkspace.tsx")).toContain("page={onPage}");
+  // Folded, the list stays mounted, so it comes back as it was.
+  expect(await source("TwoTexts.tsx")).toContain("hidden={!listOn}");
 });

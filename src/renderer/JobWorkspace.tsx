@@ -368,6 +368,9 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
   const [editingDetails, setEditingDetails] = useState(false);
   const documentPath = document === "resume" ? resumePath : document === "letter" ? letterPath : null;
 
+  // The finished page is on screen: `TwoTexts` gives it more room (#805).
+  const onPage = asPage && documentPath !== null && drafted && Boolean(shownDocument) && !unreadable && !editing && !comparing;
+
   const documentSide = <SubTabPanel idPrefix="job" value={openTab}>
     {document && documentPath && drafted && shownDocument && !unreadable && !editing && !comparing && <div className="segmented page-switch" role="group" aria-label={`How to show the ${document}`}>
       <button type="button" aria-pressed={!asPage} onClick={() => setAsPage(false)}>What changed</button>
@@ -463,7 +466,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, job, stat
         <InterviewView job={job} overview={overview} loading={interviewLoading} initialRoundId={activeRoundId} actionSlot={actionSlot} onOverview={(next) => setKept({ jobId: job.id, overview: next })} onRoundChange={goRound} onOpenFile={(path) => onSelect(path)} onInsertPrompt={(text, label) => onInsertPrompt({ prompt: text, label })} />
         {tracked !== "saved" && tracked !== "applied" && <DebriefPanel job={job} prepared={(overview?.rounds ?? []).filter((round) => round.status !== "planned").length} closed={tracked === "rejected" || tracked === "withdrawn"} onUpdateTracker={onUpdateTracker} onInsertPrompt={onInsertPrompt} />}
       </SubTabPanel>
-    </> : <TwoTexts listTitle="What they ask for" list={list} picked={picked} requests={requests}>
+    </> : <TwoTexts listTitle="What they ask for" list={list} picked={picked} requests={requests} page={onPage}>
       {tabRow}
       <div ref={sheet} tabIndex={-1} className="job-document">{documentSide}</div>
     </TwoTexts>}

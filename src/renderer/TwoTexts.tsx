@@ -1,7 +1,7 @@
 // Two texts side by side (U229): what they ask at the left, the document at the right. Choosing one side marks the other
 // and brings it into view. The focus moves only when a line is asked for from outside. Where both don't fit, the list folds to a button (shell-layout.ts).
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { listFolds, useWidthRule } from "./shell-layout";
+import { listFolds, pageFolds, useWidthRule } from "./shell-layout";
 import { changedLines, firstRequests, pairOf, requestGroups, type Picked, type Request } from "./two-texts";
 import { MetMark, SourceMark } from "./StageMark";
 import { REQUEST_MET, REQUEST_WORDS } from "./words";
@@ -13,19 +13,22 @@ function show(root: HTMLElement | null, kind: "line" | "request", id: string | u
   if (id) root?.querySelector(`[data-${kind}="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest", behavior: calm() ? "auto" : "smooth" });
 }
 
-export function TwoTexts({ listTitle, list, picked, requests, children }: {
+export function TwoTexts({ listTitle, list, picked, requests, page = false, children }: {
   listTitle: string;
   /** Usually a RequestList; it can be anything that stands beside the document, such as the full posting. */
   list: ReactNode;
   /** Kept in state by the page: a new object, even for the same line, brings it into view again. */
   picked: Picked;
   requests: Request[];
+  /** The document is the finished page, which needs more room than lines of text do (#805). */
+  page?: boolean;
   /** The document. Its lines carry `data-line` (LineCard does). */
   children: ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
-  const folded = useWidthRule(root, listFolds);
+  const folded = useWidthRule(root, page ? pageFolds : listFolds);
   const [asked, setAsked] = useState(false);
+  useEffect(() => setAsked(false), [page]);
   const listOn = !folded || asked;
   const pair = pairOf(picked, requests);
   const first = useRef(true);
@@ -53,7 +56,8 @@ export function TwoTexts({ listTitle, list, picked, requests, children }: {
   }, [picked]);
   return <div className={folded ? "two-texts is-folded" : "two-texts"} ref={root}>
     {folded && <button type="button" className="btn-quiet two-texts-switch" aria-expanded={asked} onClick={() => setAsked(!asked)}>{asked ? "Back to the document" : listTitle}</button>}
-    {listOn && <section className="two-texts-list" aria-label={listTitle}>{!folded && <h2 className="source-head by-posting"><SourceMark source="posting" />{listTitle}</h2>}{list}</section>}
+    {/* Folded, not gone: it comes back as it was, with all its requests open if they were. */}
+    <section className="two-texts-list" aria-label={listTitle} hidden={!listOn}>{!folded && <h2 className="source-head by-posting"><SourceMark source="posting" />{listTitle}</h2>}{list}</section>
     {/* Hidden, not gone: words being typed in it stay. */}
     <div className="two-texts-doc" hidden={folded && asked}>{children}</div>
   </div>;
