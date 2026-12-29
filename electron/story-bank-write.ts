@@ -2,7 +2,7 @@
 // one writer) with the next free S number, after a content backup, and files a matching row in the interview-stories
 // record so the story has evidence. Undo takes both out again. Owner of story-bank writes from the app.
 import { stat } from "node:fs/promises";
-import { formatStory, nextStoryId, parseStoryBank, type Story } from "../src/shared/story-bank";
+import { editStory, formatStory, nextStoryId, parseStoryBank, type Story, type StoryEdit } from "../src/shared/story-bank";
 import { questionSimilarity, type StoryProposal } from "../src/shared/mock-review";
 import { RECORD_TABLE_HEADER, writeRecordRow } from "./answer-filing";
 import { backupContentFile } from "./content-refresh";
@@ -73,6 +73,26 @@ export async function removeStoryFromBank(workspace: string, storyId: string, ev
     await writeTextAtomic(workspaceFile(workspace, STORY_BANK_FILE), `${kept.map((block) => block.replace(/\s*$/, "")).join("\n\n")}\n`);
   });
   if (evidenceId) await writeRecordRow(workspace, INTERVIEW_STORIES_RECORD, "remove", { evidenceId, year: "", project: "", claim: "", scope: "", locator: "", publicUse: "" }, now).catch(() => null);
+}
+
+/** The story bank as it is on disk; empty when there is none yet. */
+export const readStoryBank = read;
+
+/**
+ * One story changed by the person on the Story bank page. `expected` is the file they were shown: when it changed since
+ * (a recording was read, another editor saved), nothing is written.
+ */
+export async function saveStoryEdit(workspace: string, storyId: string, edit: StoryEdit, expected: string, now = new Date()): Promise<string> {
+  return withWriteLock(CAREER_LOCK, async () => {
+    const bank = await readTextFile(workspaceFile(workspace, STORY_BANK_FILE)).catch(() => null);
+    if (bank === null) throw new Error("The story bank file isn't there any more. Nothing was saved.");
+    if (bank !== expected) throw new Error("The story bank changed on disk since you opened it. Nothing was saved.");
+    const next = editStory(bank, storyId, edit);
+    if (next === bank) return bank;
+    await backupContentFile(workspace, STORY_BANK_FILE, now);
+    await writeTextAtomic(workspaceFile(workspace, STORY_BANK_FILE), next);
+    return next;
+  });
 }
 
 /** Most cues a story keeps: a story told again adds what is new until then (U203). */

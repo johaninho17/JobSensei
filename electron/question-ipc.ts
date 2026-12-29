@@ -7,7 +7,7 @@ import type { FeatureContext } from "./feature-context";
 import { ANSWER_SCHEMA, QuestionAgent } from "./question-agent";
 import { headlessAgy } from "./headless-agy";
 import { resolveAgyExecutable } from "./terminal";
-import { deleteSavedAnswer, readAnswerBank } from "./answer-bank";
+import { deleteSavedAnswer, readAnswerBank, updateSavedAnswer } from "./answer-bank";
 
 export function registerQuestionIpc(ctx: FeatureContext): void {
   // Written application questions: answered by a separate headless Agy in the background (never the terminal Agy).
@@ -55,6 +55,10 @@ export function registerQuestionIpc(ctx: FeatureContext): void {
   ipcMain.handle("answer-bank:remove", async (_event, id: unknown) => {
     if (typeof id !== "string" || !/^answer-[a-z0-9-]{1,40}$/.test(id)) throw new Error("Invalid saved answer.");
     return deleteSavedAnswer(ctx.requireWorkspace(), id);
+  });
+  ipcMain.handle("answer-bank:update", async (_event, id: unknown, answer: unknown, expected: unknown) => {
+    if (typeof id !== "string" || typeof answer !== "string" || typeof expected !== "string" || answer.length > 20_000) throw new Error("Invalid saved answer.");
+    return updateSavedAnswer(ctx.requireWorkspace(), id, answer, expected);
   });
   ipcMain.handle("questions:retry", async (_event, jobId: unknown) => {
     const id = questionJobId(jobId);

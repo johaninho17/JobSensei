@@ -28,3 +28,15 @@ export async function deleteSavedAnswer(workspace: string, id: string): Promise<
   await writeJsonAtomic(workspaceFile(workspace, ANSWER_BANK_FILE), next);
   return next;
 }
+
+/** A saved answer's text changed on the Saved answers page; everything else about it stays. */
+export async function updateSavedAnswer(workspace: string, id: string, answer: string, expected: string): Promise<AnswerBank> {
+  const text = answer.trim();
+  if (!text) throw new Error("An answer can't be empty. Remove it instead.");
+  const bank = await readAnswerBank(workspace);
+  const saved = bank.answers.find((entry) => entry.id === id);
+  if (!saved || saved.answer !== expected) throw new Error("This answer changed since you opened it. Nothing was saved.");
+  const next = { ...bank, answers: bank.answers.map((entry) => (entry === saved ? { ...entry, answer: text } : entry)) };
+  await writeJsonAtomic(workspaceFile(workspace, ANSWER_BANK_FILE), next);
+  return next;
+}

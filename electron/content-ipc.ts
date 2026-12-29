@@ -19,8 +19,12 @@ import { createRecordingReader } from "./review-queue";
 import { getBetter } from "./get-better-read";
 import { parseStoryBank } from "../src/shared/story-bank";
 import { readTextFile } from "./persistence";
-import { STORY_BANK_FILE } from "./story-bank-write";
+import { readStoryBank, saveStoryEdit, STORY_BANK_FILE } from "./story-bank-write";
+import { storyUses } from "./story-usage";
+import { z } from "zod";
 import { resolveAgyExecutable } from "./terminal";
+
+const storyEditSchema = z.object({ title: z.string().max(300), when: z.string().max(200), themes: z.array(z.string().max(200)).max(30), cues: z.array(z.string().max(1000)).max(40), shows: z.string().max(1000), framingLimit: z.string().max(2000) });
 
 export function registerContentIpc(ctx: FeatureContext): void {
   // Recordings are read on their own (U203, U204): every reviewable recording with no review of the file as it is
@@ -103,6 +107,15 @@ export function registerContentIpc(ctx: FeatureContext): void {
     const workspace = ctx.requireWorkspace();
     const markdown = await readTextFile(assertInsideWorkspace(workspace, workspaceFile(workspace, STORY_BANK_FILE))).catch(() => "");
     return Object.fromEntries(parseStoryBank(markdown).filter((story) => story.title).map((story) => [story.id, story.title]));
+  });
+  // The Story bank page (#800): the file as it is, and where its stories were used. A change names the file it was made on.
+  ipcMain.handle("content:story-bank", async () => {
+    const workspace = ctx.requireWorkspace();
+    return { markdown: await readStoryBank(workspace, STORY_BANK_FILE), uses: await storyUses(workspace, await ctx.jobNames().catch(() => ({}))) };
+  });
+  ipcMain.handle("content:save-story", async (_event, id: unknown, edit: unknown, expected: unknown) => {
+    if (typeof id !== "string" || !/^S\d{1,5}$/.test(id) || typeof expected !== "string") throw new Error("Invalid story.");
+    return saveStoryEdit(ctx.requireWorkspace(), id, storyEditSchema.parse(edit), expected);
   });
   // Try again on one recording (a failed review, or one Undo took back that the user wants read again).
   ipcMain.handle("content:review-debrief", async (_event, path: unknown) => { if (typeof path === "string") enqueue(path); });

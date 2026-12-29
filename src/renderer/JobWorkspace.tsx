@@ -844,19 +844,18 @@ function EvaluationPanel({ jobId, view }: { jobId: string; view: EvaluationView 
   </div>;
 }
 
-export function DocInline({ path, label, lineNotes, missing }: { path: string | null; label: string; lineNotes?: DocumentNotes; /** What to say while the file does not exist yet. */ missing?: string }) {
+export function DocInline({ path, label, lineNotes }: { path: string | null; label: string; lineNotes?: DocumentNotes }) {
   const [preview, setPreview] = useState<FilePreview | null>(null);
-  const [failed, setFailed] = useState<false | "missing" | "unread">(false);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     let cancelled = false;
     setPreview(null);
     setFailed(false);
     if (!path) return;
-    void window.sensei.files.preview(path).then((next) => { if (!cancelled) setPreview(next); }).catch((caught) => { if (!cancelled) setFailed(/ENOENT|not found|no such file/i.test(messageOf(caught, "")) ? "missing" : "unread"); });
+    void window.sensei.files.preview(path).then((next) => { if (!cancelled) setPreview(next); }).catch(() => { if (!cancelled) setFailed(true); });
     return () => { cancelled = true; };
   }, [path]);
   if (!path) return <p className="doc-inline-empty">No {label} yet. Ask Agy to draft the application.</p>;
-  if (failed === "missing" && missing) return <p className="doc-inline-empty">{missing}</p>;
   if (failed) return <p className="doc-inline-empty">The {label} could not be read.</p>;
   if (!preview || preview.relativePath !== path) return <p className="doc-inline-empty">Reading the {label}…</p>;
   return <div className="doc-inline"><DocumentView key={`${preview.relativePath}:${preview.modifiedAt}`} preview={preview} isBaseResume={false} exportHere={false} lineNotes={lineNotes} onExported={() => undefined} onSaved={async (saved) => setPreview(saved)} /></div>;

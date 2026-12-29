@@ -6,7 +6,7 @@ import { Section } from "./Section";
 import { WorkspaceFolders } from "./WorkspaceFolders";
 import { keptOnResumeNote, logisticsUpdate, parseNames, readLogistics, readStoryFields, storyUpdate, type StoryFields } from "../shared/profile-fields";
 import { messageOf } from "./app-shared";
-import { DocInline } from "./JobWorkspace";
+import { StoryBank } from "./StoryBank";
 import { useUnsavedEdits, whenSaved } from "./unsaved";
 import { AppPage, ViewSwitch } from "./Templates";
 import { useSharedUiState, useUiState } from "./ui-state";
@@ -226,6 +226,6 @@ export function ContextHome({ notice, setup, sources, findings, savedAnswers, bu
       {view === "notes" && notes}
       {view === "resumes" && resumes}
       {view === "jobs" && jobFiles}
-      {FEATURES.interviewProfile && view === "stories" && <DocInline path="profile/story_bank.md" label="story bank" missing="No story bank yet. It is made on your first interview prep." />}
+      {FEATURES.interviewProfile && view === "stories" && <StoryBank onOpenFile={onOpen} />}
   </AppPage>;
 }

@@ -207,10 +207,6 @@
 .pq-list { display: grid; margin: 0; padding: 0; list-style: none; }
 .pq-item { padding: var(--space-3) 0; border-top: 1px solid var(--line); font-size: var(--fs-15); }
 .pq-item:first-child { border-top: 0; padding-top: 0; }
-.saved-answer { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
-.saved-answer details { flex: 1; min-width: 0; }
-.saved-answer summary { cursor: pointer; }
-.saved-answer details p { margin: var(--space-2) 0 0; white-space: pre-wrap; }
 .pq-text { margin: 0 0 var(--space-2); font-weight: 600; }
 .pq-answer { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .pq-inline { display: flex; flex: 1 1 280px; gap: var(--space-2); min-width: 0; }
@@ -2196,3 +2192,43 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .job-paste { display: grid; justify-items: start; gap: var(--space-3); }
 .job-paste .field { width: 100%; }
 .job-paste textarea { width: 100%; }
+
+/* Lists of the person's own data (#800): the Jobs list's table (RowTable.tsx). --cols is the wide page, --cols-narrow the
+   narrow one, where a column marked is-low goes under the row with its name in front. */
+.row-table .row-table-row { grid-template-columns: var(--cols); }
+.row-table [role="rowgroup"] + [role="rowgroup"] { border-top: 1px solid var(--line); }
+.row-table .job-row { padding-block: var(--space-2); border-bottom: 0; overflow-wrap: anywhere; }
+.row-table .job-row:not(.can-open):hover { background: none; }
+.row-table .can-open { cursor: pointer; }
+.row-table strong { font-weight: 600; }
+.row-table small { display: block; color: var(--muted); font-size: var(--fs-14); }
+.row-table-detail { padding: var(--space-3) var(--space-4) var(--space-4); border-top: 1px solid var(--line); }
+.row-table-detail > div { display: grid; gap: var(--space-3); }
+.row-table-detail .property-row { grid-template-columns: 130px minmax(0, 1fr); font-size: var(--fs-15); }
+.row-table-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.row-table-form { display: grid; gap: var(--space-3); max-width: var(--form-max); }
+.row-table-form.panel { max-width: none; }
+.row-table-form :is(input, textarea) { font-size: var(--fs-15); }
+.list-page { display: grid; gap: var(--space-3); }
+.list-page-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-height: var(--control-l); }
+.list-page-head h2 { margin: 0; font: 600 var(--fs-16)/1.4 var(--font-ui); }
+.list-page-head h2 .muted { margin-left: var(--space-1); font-weight: 400; }
+.list-page-head > .doc-more, .list-page-action { margin-left: auto; }
+.list-page-rest h3 { margin: 0; }
+.list-page-rest p, .as-written { white-space: pre-wrap; }
+.list-page-rest p { margin: 0; }
+.plain-list { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.stacked { display: grid; }
+.tag { padding: 0 var(--space-2); border-radius: var(--radius-pill); background: var(--sunken); font-size: var(--fs-14); }
+.one-line { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.story-table { --cols: minmax(220px, 1.6fr) 150px minmax(180px, 1fr); --cols-narrow: minmax(0, 1fr) 130px; }
+.story-table.has-use { --cols: minmax(220px, 1.6fr) 150px minmax(180px, 1fr) 150px; }
+.answer-table { --cols: minmax(200px, 1fr) 190px minmax(200px, 1.3fr); --cols-narrow: minmax(0, 1fr) 170px; }
+.bullet-table { --cols: minmax(0, 1fr) 220px; --cols-narrow: minmax(0, 1fr) 150px; }
+@container app-page (max-width: 820px) {
+  .row-table .row-table-row { grid-template-columns: var(--cols-narrow); row-gap: var(--space-1); }
+  .row-table .job-list-head > .is-low { display: none; }
+  .row-table .job-row > .is-low { display: flex; grid-column: 1 / -1; gap: var(--space-2); order: 1; }
+  .row-table .job-row > .is-low::before { flex: 0 0 92px; color: var(--muted); font-size: var(--fs-14); content: attr(data-label); }
+  .row-table .job-row > .is-low > * { min-width: 0; }
+}
