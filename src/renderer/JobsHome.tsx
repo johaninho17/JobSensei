@@ -9,12 +9,12 @@ import { createPortal } from "react-dom";
 import { TRACKER_STATUSES, type JobQueue, type JobTrackerUpdate, type TrackerStatus, type JobFolderSummary } from "../shared/schemas";
 import { jobsToCsv } from "../shared/jobs-csv";
 import { STALE_DAYS, STATUS_GROUPS, TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, statusGroupLabel, statusGroupOf, liveApplicationCount, readyToSend, statusLabel, reachedInterview, staleApplications, isArchived, type StatusGroup } from "../shared/tracker";
-import { agySignedIn, type Readiness } from "../shared/readiness";
+import { agySignedIn, needsOnlyAgy, type Readiness } from "../shared/readiness";
 import { CompanyStrip, JobFilters, SavedViews, storeJobViews, storedJobViews } from "./JobOrganize";
 import { NARROW_PAGE } from "./shell-layout";
 import { AppPage, CompanyMark, GroupHead, ViewSwitch } from "./Templates";
 import { GROUPINGS, NO_FACETS, countWithin, facetChips, settingsSortKey, groupJobs, matchesFacets, type Grouping, type JobFacets, type JobView } from "../shared/job-organize";
-import { FitBadge, type JobWorkspaceTab, type QueueJob, jobCompany, formatJobDate, messageOf, plural, saveFavoriteJobIds, storedFavoriteJobIds } from "./app-shared";
+import { FitBadge, type JobWorkspaceTab, type QueueJob, jobCompany, formatJobDate, knownFact, messageOf, plural, saveFavoriteJobIds, storedFavoriteJobIds } from "./app-shared";
 import { useDismiss } from "./menu-dismiss";
 import { localDay, parseDay } from "../shared/dates";
 import { bulkMovedLine } from "./move-toasts";
@@ -114,6 +114,11 @@ const beforeApplying = (job: JobFolderSummary): StatusGroup => job.hasApplicatio
 /** The statuses a job can have, in order: what the ⋯ menu offers. */
 /** The statuses a job can have, in order. Nobody rejects or withdraws what was never sent: Archive puts that away. */
 const statusChoices = (job: JobFolderSummary): StatusGroup[] => [beforeApplying(job), "applied", "interviewing", "offer", ...(effectiveStatus(job) === "saved" ? [] : END_GROUPS)];
+/** The search on the page: every word, in any order. */
+export function findsJob(job: JobFolderSummary, query: string): boolean {
+  const text = `${job.company ?? ""} ${job.title ?? ""} ${job.name} ${job.location ?? ""} ${effectiveStatus(job)} ${job.interviewRoundLabel ?? ""} ${job.tracker?.notes ?? ""}`.toLowerCase();
+  return query.toLowerCase().split(/\s+/).every((word) => text.includes(word));
+}
 /** Whether a card can be dropped on a column: the menu's choices, except where it already is. */
 export function canMoveTo(job: JobFolderSummary, status: StatusGroup): boolean {
   return status !== statusGroupOf(job) && statusChoices(job).includes(status);
@@ -215,7 +220,7 @@ export function JobsHome({ jobs, onArchiveQuiet, onOrderChange, onOpenJob, onOpe
   const tabCounts = useMemo(() => jobsTabsWithCounts(jobs), [jobs]);
   // The jobs the open tab, filters, and search show; a quick filter's count is how many of these it keeps (#15).
   const normalizedQuery = query.trim().toLowerCase();
-  const inView = (job: JobFolderSummary) => inTab(job, tab) && matchesFacets(job, facets) && (!normalizedQuery || `${job.company ?? ""} ${job.title ?? ""} ${job.name} ${job.location ?? ""} ${effectiveStatus(job)} ${job.interviewRoundLabel ?? ""} ${job.tracker?.notes ?? ""}`.toLowerCase().includes(normalizedQuery));
+  const inView = (job: JobFolderSummary) => inTab(job, tab) && matchesFacets(job, facets) && findsJob(job, normalizedQuery);
   const filterCounts = countWithin(jobs, inView, ["all", "active", "interviewing", "review", "favorites", "quiet"] as JobsFilter[], matches);
   const visibleJobs = useMemo(() => {
     const text = (value: string | null | undefined, fallback: string) => (value ?? fallback).toLowerCase();
@@ -317,7 +322,7 @@ export function JobsHome({ jobs, onArchiveQuiet, onOrderChange, onOpenJob, onOpe
       <span role="cell"><FitBadge rating={job.rating} gate={jobSettingsScore(job.settingsScore).behavior.fit.gate} /></span>
       <span role="cell" className="job-row-role">{job.title ?? <span className="muted">Role not recorded</span>}</span>
       <span role="cell" className="job-row-company"><CompanyMark name={name(job)} /><span>{name(job)}</span></span>
-      {fields.location && <span role="cell" className="job-row-muted job-col-wide">{job.location ?? "Not stated"}</span>}
+      {fields.location && <span role="cell" className="job-row-muted job-col-wide">{(knownFact(job, "location") && job.location) || "Not stated"}</span>}
       <span role="cell" className="job-col-mid">{statusSelect(job)}</span>
       {fields.added && <span role="cell" className={`job-row-muted tabular ${dateColumn}`}>{byApplied ? effectiveAppliedAt(job) && formatJobDate(effectiveAppliedAt(job)!) : formatJobDate(job.createdAt)}</span>}
       <span role="cell" className="jobs-row-actions"><button className={`job-favorite ${favorites.has(job.id) ? "is-favorite" : ""}`} aria-pressed={favorites.has(job.id)} aria-label={`Favorite ${name(job)}, ${job.title ?? "role"}`} onClick={(event) => { event.stopPropagation(); toggleFavorite(job.id); }}>{favorites.has(job.id) ? "★" : "☆"}</button><JobMenuButton job={job} handlers={menuHandlers(job)} /></span>
@@ -470,7 +475,13 @@ export function jobsHeadCount(jobs: JobFolderSummary[], shown: number): string {
 
 const SETUP_LINE_KEY = "sensei-setup-line-dismissed";
 /** One line on the Jobs page while setup isn't complete: what is missing, and a link to Setup. */
-export function SetupLine({ readiness, onOpen }: { readiness: Readiness | null; onOpen: () => void }) {
+export function SetupLine({ readiness, onOpen, agyOpen, onAgy }: {
+  readiness: Readiness | null;
+  onOpen: () => void;
+  /** The Agy panel is on screen: it holds the button for the missing step, so the line points there. */
+  agyOpen: boolean;
+  onAgy: () => void;
+}) {
   // Jobs can always be saved, so no line says they can't be added; what is missing only holds up the drafts (#597).
   // The "make your drafts better" line can be dismissed; it comes back when the missing steps change (U79). The
   // blocking line ("Finish setup") can't be dismissed.
@@ -478,10 +489,14 @@ export function SetupLine({ readiness, onOpen }: { readiness: Readiness | null; 
   if (!readiness) return null;
   const missing = readiness.items.filter((item) => item.level === "recommended" && item.state === "missing");
   const recommended = missing.length;
-  if (readiness.ready && !agySignedIn(readiness)) return <section className="setup-banner is-blocking" aria-labelledby="setup-banner-title">
-    <strong id="setup-banner-title">Sign in to Agy</strong>
-    <span>You can add jobs now. Agy writes the drafts once you sign in.</span>
-    <button className="btn-link" onClick={onOpen}>Open Setup</button>
+  const agyStep = needsOnlyAgy(readiness) ? readiness.agyInstalling
+    ? { title: "Finish setup to get drafts", text: "Getting Agy from Google. This can take a few minutes." }
+    : { title: "Finish setup to get drafts", text: "Agy isn't on this computer yet.", inPanel: "Agy isn't on this computer yet. Get it in the Agy panel.", action: "Get Agy from Google" }
+    : readiness.ready && !agySignedIn(readiness) ? { title: "Agy isn't signed in", text: "You can add jobs now. Agy writes the drafts once you sign in.", inPanel: "You can add jobs now. Agy writes the drafts once you sign in, in the Agy panel.", action: "Sign in to Agy" } : null;
+  if (agyStep) return <section className="setup-banner is-blocking" aria-labelledby="setup-banner-title">
+    <strong id="setup-banner-title">{agyStep.title}</strong>
+    <span>{agyOpen && agyStep.inPanel || agyStep.text}</span>
+    {agyStep.action && !agyOpen && <button className="btn-link" onClick={onAgy}>{agyStep.action}</button>}
   </section>;
   if (readiness.ready && !recommended) return null;
   const signature = missing.map((item) => item.id).join(",");

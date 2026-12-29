@@ -10,4 +10,8 @@ describe("Link to a job", () => {
   it("hides the picker when no job is Interviewing", () => {
     expect(source).toContain('kind === "interview" && sorted.length > 0 && <details className="debrief-job">');
   });
+
+  it("does not carry the job over to the next recording", () => {
+    expect(source.match(/setJobId\(""\)/g)).toHaveLength(2);
+  });
 });

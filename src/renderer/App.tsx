@@ -846,13 +846,17 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       (caught) => setError(messageOf(caught, "Unable to start the search.")));
   }
 
+  /** Why a draft asked for on a job's page didn't start; that page says it at its button. */
+  const [draftProblem, setDraftProblem] = useState<{ jobId: string; message: string } | null>(null);
   async function draftSavedJob(jobId: string): Promise<void> {
-    setError(null);
+    setError(null); setDraftProblem(null);
     try {
       const ahead = await queueJob({ kind: "saved", jobId }, true);
       showToast(`Sent for drafts${ahead ? ` (${ahead} ahead in the queue)` : ""}.`);
     } catch (caught) {
-      setError(messageOf(caught, "Unable to send this job for drafts."));
+      const message = messageOf(caught, "Unable to send this job for drafts.");
+      if (currentLocation.kind === "job" && viewedJob?.id === jobId) setDraftProblem({ jobId, message });
+      else setError(message);
     }
   }
 
@@ -1278,6 +1282,8 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     : "Open the local workspace to begin";
   const actionTargetJob = viewedJob ?? (activeJobs.length === 1 ? activeJobs[0] : null);
   const currentLocation = navigationHistory[navigationIndex] ?? { kind: "jobs-home" as const };
+  // The reason belongs to the visit it was asked on.
+  useEffect(() => setDraftProblem(null), [navigationIndex]);
   // Each page and job tab comes back scrolled where the user left it (#452).
   const viewerRef = useRef<HTMLElement>(null);
   useScrollMemory(locationKey(currentLocation), viewerRef);
@@ -1441,7 +1447,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
           onRefresh={loadReadiness} onAddJob={() => openAddJob(null)} /> : preview ? <>
           <div className="viewer-header"><div><h1>{preview.name}</h1>{preview.jobCompany && <p className="viewer-subtitle">{[preview.jobCompany, preview.jobTitle].filter(Boolean).join(", ")}</p>}</div><div className="viewer-header-actions"><span className={`label ${preview.canPreview ? "source" : "muted"}`}>{preview.fileType.toUpperCase()}</span><button className="btn-quiet" onClick={closeDocument}>Close</button></div></div>
           <DocumentView key={`${preview.relativePath}:${currentLocation.kind === "document" ? currentLocation.anchor ?? "" : ""}`} preview={preview} isBaseResume={preview.relativePath === baseResume} focusAnchor={currentLocation.kind === "document" ? currentLocation.anchor : undefined} onExported={() => void refresh()} onSaved={markdownSaved} />
-        </> : currentLocation.kind === "job" && viewedJob ? <JobWorkspaceDashboard onAskAgy={() => setRightPanelOpen(true)} evaluationRequest={evaluationRequest} onOpenJobs={() => void showPage("jobs-home")} job={viewedJob} status={applicationStatus} applicationLoading={applicationLoading} overview={interviewOverview} interviewLoading={interviewLoading} jobTree={jobTree} jobActions={jobActions} queuePlace={queuePlace(jobQueue, viewedJob.id, needsSignIn)} onStatus={setApplicationStatus} onSelect={selectFile} activeTab={currentLocation.tab} activeRoundId={currentLocation.roundId} onNavigate={openJobView} onInsertPrompt={insertJobPrompt} onUpdateTracker={async (update) => { await updateTracker(viewedJob.id, update); }} onJobChanged={(next) => { setJobs((current) => current.map((job) => job.id === next.id ? next : job)); showToast(`${jobCompany(next)}: details saved`); }} onJobRenamed={(oldId, next) => { setJobs((current) => current.map((job) => job.id === oldId ? next : job)); openJobView(next.id, currentLocation.tab); showToast(next.id === oldId ? "The folder already matches" : `Renamed to ${next.id}`); }} />
+        </> : currentLocation.kind === "job" && viewedJob ? <JobWorkspaceDashboard draftProblem={draftProblem?.jobId === viewedJob.id ? draftProblem.message : null} onAskAgy={() => setRightPanelOpen(true)} evaluationRequest={evaluationRequest} onOpenJobs={() => void showPage("jobs-home")} job={viewedJob} status={applicationStatus} applicationLoading={applicationLoading} overview={interviewOverview} interviewLoading={interviewLoading} jobTree={jobTree} jobActions={jobActions} queuePlace={queuePlace(jobQueue, viewedJob.id, needsSignIn)} onStatus={setApplicationStatus} onSelect={selectFile} activeTab={currentLocation.tab} activeRoundId={currentLocation.roundId} onNavigate={openJobView} onInsertPrompt={insertJobPrompt} onUpdateTracker={async (update) => { await updateTracker(viewedJob.id, update); }} onJobChanged={(next) => { setJobs((current) => current.map((job) => job.id === next.id ? next : job)); showToast(`${jobCompany(next)}: details saved`); }} onJobRenamed={(oldId, next) => { setJobs((current) => current.map((job) => job.id === oldId ? next : job)); openJobView(next.id, currentLocation.tab); showToast(next.id === oldId ? "The folder already matches" : `Renamed to ${next.id}`); }} />
           // Until the first read is done these pages would say "Nothing here"; the line below says it is reading.
           : loading && !jobs.length && ["overview-home", "jobs-home", "interviews-home", "mock-home"].includes(currentLocation.kind) ? null
           : FEATURES.jobSearch && currentLocation.kind === "search-home" ? <JobSearchView key={currentLocation.focus ?? ""} ranking={effectiveBehavior(candidateProfile?.preferences.agy).search} status={searchStatus} focusId={currentLocation.focus} onQueueFound={(id, auto) => queueJob({ kind: "found", id, auto }, !auto)} onQueueSaved={(jobId) => queueJob({ kind: "saved", jobId }, true)} onOpenJob={openJob} onToast={showToast} />
@@ -1503,7 +1509,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
             bullets={FEATURES.candidates ? undefined : <BulletBankPanel onToast={showToast} />}
             jobFiles={<section className="panel"><h2>Job files in context</h2><button className="btn-link" onClick={() => { setSelectedJobFiles([]); void updateContext(selectedCareerPaths, []); }} disabled={!selectedJobFiles.length}>Clear job files ({selectedJobFiles.length})</button><div className="context-tree">{jobTree.length ? jobTree.map((node) => <TreeNode key={node.relativePath} node={node} selectedPath={selectedPath} baseResume={baseResume} onSelect={selectFile} selectedPaths={selectedJobFiles} onTogglePath={togglePath} onDelete={deletePath} revealPath={treeRevealPath} />) : <p className="empty-small">No job folders yet.</p>}</div></section>}
           />
-          : <JobsHome jobs={jobs} onArchiveQuiet={FEATURES.overview ? archiveDays === null ? () => void startAutoArchive() : null : undefined} onOrderChange={(ids) => { jobOrder.current = ids; }} onOpenJob={openJob} onOpenJobView={openJobView} onOpenEvaluation={(jobId) => { setEvaluationRequest({ jobId, at: Date.now() }); openJobView(jobId, "application"); }} onMoveToTrash={(jobId) => deletePath(`jobs/${jobId}`)} onUpdateTracker={updateTracker} onToast={showToast} statusGroup={jobsStatusGroup} onStatusGroup={setJobsStatusGroup} queue={jobQueue} agyReady={agyReady} onOpenAgy={() => setRightPanelOpen(true)} onSaveQueue={(next) => void saveQueue(next)} onQueueJob={queueJob} onAddJob={() => openAddJob(null)} setup={<SetupLine readiness={readiness} onOpen={() => showPage("setup-home")} />} />}
+          : <JobsHome jobs={jobs} onArchiveQuiet={FEATURES.overview ? archiveDays === null ? () => void startAutoArchive() : null : undefined} onOrderChange={(ids) => { jobOrder.current = ids; }} onOpenJob={openJob} onOpenJobView={openJobView} onOpenEvaluation={(jobId) => { setEvaluationRequest({ jobId, at: Date.now() }); openJobView(jobId, "application"); }} onMoveToTrash={(jobId) => deletePath(`jobs/${jobId}`)} onUpdateTracker={updateTracker} onToast={showToast} statusGroup={jobsStatusGroup} onStatusGroup={setJobsStatusGroup} queue={jobQueue} agyReady={agyReady} onOpenAgy={() => setRightPanelOpen(true)} onSaveQueue={(next) => void saveQueue(next)} onQueueJob={queueJob} onAddJob={() => openAddJob(null)} setup={<SetupLine readiness={readiness} onOpen={() => showPage("setup-home")} agyOpen={rightPanelOpen} onAgy={() => runSetupAction("agy")} />} />}
         {loading && <div className="viewer-state">Reading local workspace…</div>}
         {error && <p className="error-copy viewer-error">{error}</p>}
       </section>

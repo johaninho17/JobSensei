@@ -244,9 +244,10 @@ export function ReviewView({ review, onToast, onPractice, onDecide, passTitle = 
   const averages = review.answers.length ? (["structure", "specifics", "relevance"] as const).map((key) => ({ key, value: review.answers.reduce((sum, answer) => sum + answer.scores[key], 0) / review.answers.length })) : [];
   const weakest = review.answers.length ? Math.min(...review.answers.map((answer) => answerScore(answer))) : null;
   return <details className="mock-review">
-    <summary><span className={`mock-verdict ${verdict.tone}`}>{verdict.label}</span>{review.answers.length > 0 && <span className={`mock-score ${scoreClass(review.score)}`}>{review.score.toFixed(1)} / 5</span>}{open.length > 0 && <span className="muted">{open.length} to approve</span>}</summary>
+    <summary>{review.answers.length > 0 ? <span className={`mock-score ${scoreClass(review.score)}`}>Answers {review.score.toFixed(1)} / 5</span> : <span className={`mock-verdict ${verdict.tone}`}>{verdict.label}</span>}{open.length > 0 && <span className="muted">{open.length} to approve</span>}</summary>
     <section className="review-summary">
-      <p className="review-reason">{review.overall.verdictReason}</p>
+      {/* A verdict beside scores can say something else than they do, so it stands only when no answer was scored. */}
+      {!review.answers.length && <p className="review-reason">{review.overall.verdictReason}</p>}
       {averages.length > 0 && <div className="review-meters" aria-label="Average scores">{averages.map(({ key, value }) => <span key={key} className="review-meter"><span className="review-meter-label">{key[0]!.toUpperCase() + key.slice(1)}</span><span className="review-meter-track"><span className={`review-meter-fill ${scoreClass(value)}`} style={{ width: `${(value / 5) * 100}%` }} /></span><span className="tabular">{value.toFixed(1)}</span></span>)}</div>}
       <h3>{passTitle}</h3>
       <ol className="review-fixes">{review.overall.topFixes.map((fix) => <li key={fix}>{fix}</li>)}</ol>

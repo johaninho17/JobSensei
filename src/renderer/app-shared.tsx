@@ -59,6 +59,9 @@ export function FitBadge({ rating, gate = FIT_GATE }: { rating: number | null; /
   return <span className={`fit-badge tabular is-${tone}`} role="img" aria-label={words} title={words}>{rating.toFixed(1)}</span>;
 }
 
+/** Whether a fact about the job may be shown: read from its posting, or typed by the person. Without a posting it is a guess. */
+export const knownFact = (job: Pick<JobFolderSummary, "health" | "editedFields">, field: JobFolderSummary["editedFields"][number]): boolean => job.health?.posting !== "missing" || (job.editedFields ?? []).includes(field);
+
 /** A pop-up for something that just finished ("Saved."): a toast, never a label that stays on the page (U89). */
 export function toast(message: string, /** Shows Undo beside it. */ undo?: () => void): void { window.dispatchEvent(new CustomEvent("sensei-announce", { detail: undo ? { message, undo } : message })); }
 export const OPEN_SETTINGS_EVENT = "sensei-open-settings";

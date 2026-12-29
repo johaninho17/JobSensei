@@ -1,6 +1,7 @@
 // Pipeline (Recruiter Edition, plan R5): every job across candidates, filtered by candidate and status, optionally
 // grouped by posting, with CSV export and status changes for several jobs at once. Rendered only when
 // FEATURES.candidates is on.
+import { FitBadge } from "./app-shared";
 import { jobCompany, jobLabel } from "../shared/job-company";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PipelineRow } from "../shared/candidate-match";
@@ -94,7 +95,7 @@ export function PipelineView({ activeId, onOpenJob, onOpenCandidate, onToast }: 
           <td><button className="btn-link" title={`Open ${row.candidateName}`} onClick={() => onOpenCandidate(row.candidateId)}>{row.candidateName}</button>{row.candidateId === activeId && <small className="muted"> · open</small>}</td>
           <td><button className="btn-link" onClick={() => onOpenJob(row.candidateId, row.id)}>{jobCompany(row)}</button></td>
           <td>{row.title ?? ""}</td>
-          <td>{row.rating === null ? "—" : row.rating.toFixed(1)}</td>
+          <td><FitBadge rating={row.rating} /></td>
           <td>{statusLabel(row)}</td>
           <td>{effectiveAppliedAt(row) ?? ""}</td>
           <td>{row.submission ? <span title={`Resume version ${row.submission.resumeVersion}`}>{row.submission.platform ?? "Recorded"}</span> : ""}</td>

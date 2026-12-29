@@ -41,7 +41,7 @@ describe("Jobs header and sidebar views (U79, #156)", () => {
     // Add job opens the add-job panel (#516); the Recruiter Edition keeps its Add jobs box.
     expect(jobs).toContain('onClick={onAddJob}>Add job</button>');
     expect(jobs).toContain('{addOpen ? "Close" : "Add jobs"}');
-    expect(jobs).toContain("if (!open && !visible.length) return null;");
+    expect(await readFile("src/renderer/JobQueueBox.tsx", "utf8")).toContain("if (!open && !visible.length) return null;");
     expect(jobs).toMatch(/<summary>Display<\/summary>[\s\S]*Layout[\s\S]*Sort jobs[\s\S]*Group jobs/);
     expect(app).toContain('className="side-sub"');
     expect(app).toContain("jobsTabsWithCounts(jobs)");
@@ -60,7 +60,7 @@ describe("The job page, compact (U79, #157)", () => {
     const page = await readFile("src/renderer/JobWorkspace.tsx", "utf8");
     const head = page.slice(page.indexOf('<header className="job-head">'), page.indexOf("</header>", page.indexOf('<header className="job-head">')));
     // #225: the next step is the one primary action, on the title's line, under a breadcrumb.
-    expect(head).toMatch(/<div className="job-head-title">\s*<div className="job-head-name">\s*<CompanyMark [^>]*\/>\s*<h1>[^\n]*<\/h1>\s*<\/div>[\s\S]*<div className="job-head-action">/);
+    expect(head).toMatch(/<div className="job-head-title">\s*<div className="job-head-name">\s*<CompanyMark [^>]*\/>\s*<h1 [^\n]*<\/h1>\s*<\/div>[\s\S]*<div className="job-head-action">/);
     expect(head).toContain('className="job-head-crumbs"');
     // Counts live on the tabs, and the PDFs have no menu here (U208).
     expect(head).not.toMatch(/check-chip|pdf-menu|next-split/);
@@ -210,8 +210,10 @@ describe("Show less, reveal on demand: job page (U89, #184)", () => {
     const docs = await readFile("src/renderer/Documents.tsx", "utf8");
     expect(page).not.toContain("function JobPdfExportButton");
     expect(page).toContain('toast(coverLetterMarkdown ? "PDFs saved." : "Resume PDF saved.")');
-    expect(docs.slice(docs.indexOf("export function PdfChip"), docs.indexOf("function PdfFileItems"))).toContain("if (!pdf?.pdf) return null;");
-    expect(docs.slice(docs.indexOf("function PdfFileItems"))).toContain("copyPdfPath");
+    expect(docs.slice(docs.indexOf("export function PdfChip"), docs.indexOf("function pdfFileActions"))).toContain("if (!pdf?.pdf) return null;");
+    // The chip can only be dragged with a pointer, so it opens the same file actions as the menu (#792).
+    expect(docs.match(/pdfFileActions\(\{ \.\.\./g)).toHaveLength(2);
+    expect(docs.slice(docs.indexOf("function pdfFileActions"), docs.indexOf("function PdfFileItems"))).toMatch(/revealPdf[\s\S]*copyPdfPath|copyPdfPath[\s\S]*revealPdf/);
   });
 });
 
@@ -228,7 +230,7 @@ describe("Show less, reveal on demand: Agy panel (U89, #186)", () => {
     const panel = await readFile("src/renderer/TerminalPanel.tsx", "utf8");
     expect(panel).toContain('className="chat-agy-head"');
     expect(panel).not.toContain("chat-timer-badge");
-    expect(panel).toContain('<details className="jobs-more terminal-more">');
+    expect(panel).toContain('<details className="jobs-more terminal-more" hidden={aboutLine !== null}>');
     expect(panel).not.toContain('aria-label="Hide terminal panel" onClick={onClose}>Hide</button>');
     expect(panel).toContain("jobActions.filter((action) => action.recommended).slice(0, 1)");
   });
@@ -261,7 +263,7 @@ describe("Show less, reveal on demand: sidebar and saved messages (U89, #187)", 
 
   it("finished saves are a toast, not a label that stays", async () => {
     const shared = await readFile("src/renderer/app-shared.tsx", "utf8");
-    expect(shared).toContain("export function toast(message: string)");
+    expect(shared).toContain("export function toast(message: string");
     for (const file of ["AgyBehaviorSettings", "BrowserSetting", "CandidateProfile", "RecruiterSettings"]) {
       const source = await readFile(`src/renderer/${file}.tsx`, "utf8");
       expect(source, file).toContain("toast(");
@@ -317,8 +319,9 @@ describe("Fit is one list, gaps first (U208, changes U107)", () => {
   it("shows blockers, then what to learn, and folds what is met", async () => {
     const page = await readFile("src/renderer/JobWorkspace.tsx", "utf8");
     expect(page).not.toContain("FitTabs");
-    expect(page).toMatch(/list\(of\("blocker"\)[^\n]*list\(of\("learnable"\)/);
-    expect(page).toContain('`${met.length} met`');
+    expect(page).toMatch(/rows\(of\("blocker"\)[^\n]*rows\(of\("learnable"\)[^\n]*rows\(gaps[^\n]*rows\(met/);
+    // The first five stand open; the button names how many there are (#789).
+    expect(page).toMatch(/Show all \$\{rows\.length\}|Show all \{rows\.length\}/);
   });
 });
 
@@ -407,8 +410,8 @@ describe("check group names and the Overview drafted count", () => {
     expect(issueKind("EVIDENCE_MAP_INCOMPLETE")).toBe("Lines weren't checked against your evidence");
     expect(issueKind("RESUME_GROUNDING_INVALID")).toBe("Lines your evidence doesn't clearly back");
     expect(issueKind("RESUME_MISSING")).toBe("Missing or out-of-date document");
-    expect(issueKind("RESUME_KEYWORD_REWORDED")).toBe("Skills Agy matched in other words");
     expect(issueKind("RESUME_KEYWORDS_MISSING")).toBe("Keywords the resume leaves out");
+    expect(staleCopy(["jobs/a/original_jd.md"])).toBe("The posting changed after this draft was written. Draft it again to use it.");
     expect(issueKind("ATS_PDF_STALE")).toBe("PDF text for applicant systems");
   });
 });

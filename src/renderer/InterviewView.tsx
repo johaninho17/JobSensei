@@ -395,7 +395,7 @@ export function InterviewView({ job, overview: loaded, loading, initialRoundId, 
             <div aria-live="polite">
               {card.kind !== "question" && <p className="qa-kind">{KIND_LABEL[card.kind]}</p>}
               <h2>{card.question} <MockScore score={scores.get(card.id)?.score ?? null} /></h2>
-              <CardFields card={card} stories={files.stories} />
+              <CardFields card={card} stories={files.stories} nextTime={scores.get(card.id)?.nextTime ?? null} />
             </div>
             <div className="qa-actions"><button className="btn-link" onClick={() => setLiveIndex(liveCards.indexOf(card))}>Open in live mode</button>{FEATURES.mockInterview && card.kind !== "ask" && <button className="btn-link" onClick={() => { setPractice(card.question); setView("mock"); }}>Practice this one (mock)</button>}</div>
           </article> : <p className="iv-empty">Nothing matches “{query}”.</p>}
@@ -427,7 +427,7 @@ function ProofText({ value, stories }: { value: string; stories: Record<string, 
  * An answer in the order it is needed: what to say and what to land on, large, then the details. A gap has no points
  * to say, so its closest experience and ramp plan take that place.
  */
-export function CardFields({ card, stories, live = false }: { card: InterviewCard; stories: Record<string, string>; live?: boolean }) {
+export function CardFields({ card, stories, live = false, nextTime = null }: { card: InterviewCard; stories: Record<string, string>; live?: boolean; /** What the latest review of this question said to do next time. */ nextTime?: string | null }) {
   const [followQuestion, followCue] = (card.followUp ?? "").split(/\s*→\s*/);
   const main = Boolean(card.cues.length || card.approach.length || card.closest || card.ramp || card.landOn);
   // Live mode leaves out the notes and why they ask, unless that is all the card has: older cards keep their answer there.
@@ -435,7 +435,7 @@ export function CardFields({ card, stories, live = false }: { card: InterviewCar
   const notes = card.notes ? readableNotes(card.notes) : "";
   const showNotes = Boolean(notes && (!live || bare));
   const showWhy = Boolean(card.why && (!live || (bare && !notes)));
-  const details = Boolean(card.example || card.followUp || card.careful || card.gap || showWhy || showNotes);
+  const details = Boolean(card.example || card.followUp || card.careful || card.gap || nextTime || showWhy || showNotes);
   return <div className="answer">
     {main && <div className="answer-main">
     {card.cues.length > 0 && <ul className="answer-say" aria-label="Say">{card.cues.map((cue) => <li key={cue}>{cue}</li>)}</ul>}
@@ -448,6 +448,7 @@ export function CardFields({ card, stories, live = false }: { card: InterviewCar
       {card.example && <><dt>Proof</dt><dd><ProofText value={card.example} stories={stories} /></dd></>}
       {card.followUp && <><dt>They may ask</dt><dd>{followQuestion}{followCue && <strong> → {followCue}</strong>}</dd></>}
       {card.careful && <><dt>Careful</dt><dd className="is-careful">{card.careful}</dd></>}
+      {nextTime && <><dt>Next time</dt><dd>{nextTime}</dd></>}
       {showWhy && <><dt>Why they ask</dt><dd>{card.why}</dd></>}
       {showNotes && <><dt>Notes</dt><dd className="iv-markdown" dangerouslySetInnerHTML={{ __html: markdownHtml(notes, [], { readable: true }) }} /></>}
     </dl>}
@@ -574,6 +575,12 @@ const ROUND_WORDS: Array<[RegExp, RegExp]> = [
   [/final|panel|onsite/i, /final|panel|onsite|on-site/i],
 ];
 
+/** Whether a recording's name says it was this round. */
+export function isOfRound(path: string, round: Pick<InterviewRound, "id" | "label"> | null): boolean {
+  const words = round && ROUND_WORDS.find(([pattern]) => pattern.test(`${round.id} ${round.label}`))?.[1];
+  return Boolean(words && words.test(path.split("/").pop() ?? ""));
+}
+
 /**
  * This job's debriefs (#282): recordings the scan links to the job by file name, this round's first, each opening in
  * the app's viewer. Practice mocks are listed on the Mock tab, not here.
@@ -589,8 +596,7 @@ export function JobDebriefs({ job, round, onOpenFile }: { job: JobFolderSummary;
     return () => { cancelled = true; };
   }, [job.id]);
   if (!paths?.length) return null;
-  const roundWords = round ? ROUND_WORDS.find(([roundPattern]) => roundPattern.test(`${round.id} ${round.label}`))?.[1] ?? null : null;
-  const thisRound = (path: string) => Boolean(roundWords?.test(path.split("/").pop() ?? ""));
+  const thisRound = (path: string) => isOfRound(path, round);
   const sorted = [...paths].sort((a, b) => Number(thisRound(b)) - Number(thisRound(a)) || b.localeCompare(a));
   return <section className="panel job-debriefs" aria-labelledby={`debriefs-${job.id}`}>
     <h3 id={`debriefs-${job.id}`}>Debriefs for this job</h3>

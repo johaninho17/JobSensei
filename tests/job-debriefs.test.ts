@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { isOfRound } from "../src/renderer/InterviewView";
 import { matchJob } from "../electron/content-refresh";
 
 // #282: a job's debriefs (linked by file name) show on its Interview tab, this round's first.
@@ -13,5 +14,7 @@ describe("a job's debriefs", () => {
     expect(view).toContain("<JobDebriefs job={job} round={null} onOpenFile={onOpenFile} />");
     expect(view).toContain("recording.jobId === job.id");
     expect(view).toContain("This round");
+    expect(isOfRound("debrief/northwind-hiring-manager-notes.md", { id: "02-hiring-manager", label: "Hiring manager" })).toBe(true);
+    expect(isOfRound("debrief/northwind-recruiter.md", { id: "02-hiring-manager", label: "Hiring manager" })).toBe(false);
   });
 });

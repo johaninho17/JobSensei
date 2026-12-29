@@ -149,6 +149,9 @@ describe("review v2 screens (#264)", () => {
   it("shows the summary first, one folded line per answer, practice-again, and the weak-answer option (U137)", async () => {
     const { readFileSync } = await import("node:fs");
     const view = readFileSync("src/renderer/MockInterviewView.tsx", "utf8");
+    // A score and a verdict that say different things never stand side by side: scored answers, or else the verdict.
+    expect(view).toMatch(/<summary>\{review\.answers\.length > 0 \? <span[^:]*Answers[^:]*: <span className=\{`mock-verdict/);
+    expect(view).toContain("!review.answers.length && <p className=\"review-reason\">");
     for (const text of ["How to pass this round", "review-summary", "review-meters", "<details className=\"review-answer\">", "Missed", "Next time", "Practice this again", "weakest answer", "mock-trend"]) expect(view).toContain(text);
   });
 });
@@ -156,12 +159,12 @@ describe("review v2 screens (#264)", () => {
 describe("question cards learn from mocks (#269)", () => {
   it("gives a card the newest review's score for the most alike question, and nothing for questions no mock asked", async () => {
     const { cardScores, questionSimilarity } = await import("../src/shared/mock-review");
-    const answer = (question: string, value: number) => ({ question, scores: { structure: value, specifics: value, relevance: value } });
+    const answer = (question: string, value: number) => ({ question, nextTime: `Better, ${value}`, scores: { structure: value, specifics: value, relevance: value } });
     const reviews = [
       { reviewedAt: "2026-11-20", answers: [answer("Tell me about a hard integration you fixed", 2)] },
       { reviewedAt: "2026-11-27", answers: [answer("A hard integration you fixed", 4), answer("Why this company", 3)] },
     ] as never;
-    expect(cardScores(["Walk me through a hard integration you fixed.", "What salary are you looking for?"], reviews)).toEqual([{ score: 4, reviewedAt: "2026-11-27" }, null]);
+    expect(cardScores(["Walk me through a hard integration you fixed.", "What salary are you looking for?"], reviews)).toEqual([{ score: 4, reviewedAt: "2026-11-27", nextTime: "Better, 4" }, null]);
     expect(questionSimilarity("Why Parcelwren?", "Why do you want to work at Parcelwren?")).toBeGreaterThan(0.2);
   });
 
@@ -169,6 +172,7 @@ describe("question cards learn from mocks (#269)", () => {
     const { readFileSync } = await import("node:fs");
     const view = readFileSync("src/renderer/InterviewView.tsx", "utf8");
     expect(view).toContain("Practice this one (mock)");
+    expect(view).toContain("nextTime={scores.get(card.id)?.nextTime ?? null}");
     expect(view).toContain("Weak first");
     expect(readFileSync("src/renderer/MockInterviewView.tsx", "utf8")).toContain("instructions: practiceInstructions(practice)");
   });
@@ -225,7 +229,7 @@ describe("job check findings (U137, #299)", () => {
     const { readFileSync } = await import("node:fs");
     const page = readFileSync("src/renderer/JobWorkspace.tsx", "utf8");
     expect(page).toContain("<CheckIssues issues={issues} sent={sent} />");
-    expect(page).toContain('[/GROUNDING|BEYOND_EVIDENCE|PAST_FRAMING/, "Lines your evidence doesn\'t clearly back"]');
+    expect(page).toContain('[/GROUNDING/, "Lines your evidence doesn\'t clearly back"]');
     expect(page).not.toContain("{issue.code} · {issue.artifact}");
     expect(page).not.toContain('className="application-issue-explanation"');
   });

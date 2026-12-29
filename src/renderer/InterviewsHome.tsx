@@ -1,7 +1,8 @@
 import { jobLabel } from "../shared/job-company";
 import { useEffect, useMemo, useState } from "react";
 import { ContentNotice } from "./ContentNotice";
-import { SHORT_RECORDING_WORDS, isRecordingPath, type RecordingKind } from "../shared/recordings";
+import { parseDay } from "../shared/dates";
+import { SHORT_RECORDING_WORDS, isRecordingPath, recordingLabel, type RecordingKind } from "../shared/recordings";
 import { RecordingStatus, useDebriefReviews } from "./DebriefReview";
 import { GetBetterView, useTrendInputs } from "./GetBetter";
 import { type RecordingInfo, type InterviewOverview, type JobFolderSummary } from "../shared/schemas";
@@ -21,6 +22,15 @@ import { DropArea } from "./DropArea";
 
 /** The Interviews page subtab, kept for the session; other pages write it to open a subtab. */
 export const INTERVIEWS_VIEW_KEY = "interviews:view";
+/** The last recorded interview day, else when the job last changed: past interviews stand latest first. */
+export const lastInterview = (job: JobFolderSummary): string => (job.tracker?.interviews ?? []).map((event) => event.date ?? "").sort().at(-1) || job.modifiedAt;
+
+/** What a recording is called: the title the file gives itself, else its file name in words (#730). */
+export const recordingTitle = (recording: Pick<RecordingInfo, "path" | "title" | "jobId">): string => recording.title || recordingLabel(recording.path, null, recording.jobId);
+/** The day of the interview when the file says it; otherwise the day it was added, and it says so (#730). */
+export const recordingDay = (recording: Pick<RecordingInfo, "date" | "dateFrom" | "addedAt">): string => recording.date && recording.dateFrom !== "added" ? addedOn(parseDay(recording.date)) : `Added ${addedOn(recording.addedAt)}`;
+const recordingTime = (recording: RecordingInfo): number => (recording.date ? parseDay(recording.date) : new Date(recording.addedAt)).getTime();
+
 type InterviewsView = "active" | "past" | "better" | "learned";
 
 export function InterviewsHome({ onSignIn, allJobs, onSendPrompt, onOpen, onOpenFile, onOpenMock }: { /** Get Agy, or sign in to it. */ onSignIn: () => void; allJobs: JobFolderSummary[]; onSendPrompt: (action: Pick<JobAction, "prompt" | "label">) => void; onOpen: (jobId: string, roundId?: string) => void; onOpenFile: (path: string) => void; /** Mock Interview, where mock findings are approved. */ onOpenMock?: () => void }) {
@@ -52,7 +62,7 @@ export function InterviewsHome({ onSignIn, allJobs, onSendPrompt, onOpen, onOpen
     // The round that's next, after the interviews the user recorded; once none is left, the last one.
     const step = steps.find((candidate) => candidate.state === "now") ?? steps.at(-1) ?? null;
     return { job, steps, step, day: step && step.state !== "done" ? roundDay(step.date) : null };
-  }).sort((a, b) => Number(interviewIsPast(a.job)) - Number(interviewIsPast(b.job)) || (a.day ?? "9999").localeCompare(b.day ?? "9999") || Date.parse(b.job.modifiedAt) - Date.parse(a.job.modifiedAt));
+  }).sort((a, b) => Number(interviewIsPast(a.job)) - Number(interviewIsPast(b.job)) || (interviewIsPast(a.job) ? lastInterview(b.job).localeCompare(lastInterview(a.job)) : 0) || (a.day ?? "9999").localeCompare(b.day ?? "9999") || Date.parse(b.job.modifiedAt) - Date.parse(a.job.modifiedAt));
   /** The one thing to do next for a process, by the same rule as the round's own main button. */
   const nextAction = (job: JobFolderSummary, step: InterviewStep | null) => {
     if (!step) return null;
@@ -171,7 +181,7 @@ export function LearningsView({ learn, layout }: { learn: Learnings; layout: Ove
 }
 
 const RECORDING_KIND: Record<RecordingInfo["kind"], string> = { interview: "Interview", practice: "Practice", notes: "Notes" };
-const addedOn = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", ...(new Date(iso).getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
+const addedOn = (iso: string | Date) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", ...(new Date(iso).getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
 /**
  * Your recordings (U203, U204). Every recording added is read on its own, one at a time; what it changed in Get better,
  * your interview facts, and your story bank shows in one line with Undo.
@@ -193,7 +203,7 @@ function YourContent({ jobs, onOpenFile }: { jobs: JobFolderSummary[]; onOpenFil
     <option value="none">No job</option>
     {[...jobs].sort((a, b) => jobLabel(a).localeCompare(jobLabel(b))).map((job) => <option key={job.id} value={job.id}>{jobLabel(job)}</option>)}
   </select>;
-  const recordings = [...(data?.recordings ?? [])].filter((recording) => recording.state !== "duplicate").sort((a, b) => b.addedAt.localeCompare(a.addedAt));
+  const recordings = [...(data?.recordings ?? [])].filter((recording) => recording.state !== "duplicate").sort((a, b) => recordingTime(b) - recordingTime(a));
   const flagged = (data?.recordings ?? []).filter((recording) => recording.state === "duplicate");
   const working = Object.values(reviews).filter((entry) => entry.state === "queued" || entry.state === "reviewing" || entry.state === "none").length;
   const why = (recording: RecordingInfo) => recording.state === "skipped" ? "Skipped" : recording.words < SHORT_RECORDING_WORDS ? `Kept, not read: ${plural(recording.words, "word")}. Agy reads ${SHORT_RECORDING_WORDS} words or more.` : null;
@@ -208,7 +218,7 @@ function YourContent({ jobs, onOpenFile }: { jobs: JobFolderSummary[]; onOpenFil
       {working > 0 && <p className="muted" role="status">Reading {plural(working, "recording")}, one at a time.</p>}
       {recordings.length ? <ul className="recording-list">{recordings.map((recording) => <li key={recording.path}>
         <span className="setup-state">{RECORDING_KIND[recording.kind]}</span>
-        <span><strong>{recording.path.split("/").pop()}</strong><small>{addedOn(recording.addedAt)} · {changing === recording.path ? picker(recording, "Job for this recording")
+        <span><strong title={recording.path}>{recordingTitle(recording)}</strong><small>{recordingDay(recording)} · {changing === recording.path ? picker(recording, "Job for this recording")
           : recording.chosen ? <button className="btn-link" title="Change the job" onClick={() => setChanging(recording.path)}>{jobName(recording.jobId) ?? "Not linked to a job"}</button>
           : jobName(recording.jobId) ?? "Not linked to a job"}{changing !== recording.path && jobName(recording.suggestedJobId) && <> · <button className="btn-link" onClick={() => void link(recording, recording.suggestedJobId)}>Link to {jobName(recording.suggestedJobId)}</button> · {picker(recording, "Another job or none")}</>}</small></span>
         <button className="btn-link" onClick={() => onOpenFile(recording.path)}>Open</button>
@@ -231,6 +241,8 @@ function RecordingAdder({ jobs, onAdded }: { jobs: JobFolderSummary[]; onAdded: 
     try {
       const result = paths ? await window.sensei.content.importRecordingPaths(paths, kind, jobId || null) : await window.sensei.content.addRecordings(kind, jobId || null);
       if (!result.added.length && !result.skipped.length) return;
+      // The next recording is of another interview.
+      if (result.added.length) setJobId("");
       const skipped = result.skipped.filter((item) => !item.reason.startsWith("already added"));
       onAdded([result.added.length ? `Added ${plural(result.added.length, "file")}.` : "", ...skipped.map((item) => `${item.name}: ${item.reason}.`)].filter(Boolean).join(" "));
     } catch (caught) { onAdded(messageOf(caught, "Couldn't add those files.")); }
@@ -239,6 +251,7 @@ function RecordingAdder({ jobs, onAdded }: { jobs: JobFolderSummary[]; onAdded: 
     try {
       await window.sensei.content.importRecordingText(pasted, kind, jobId || null);
       setPasted("");
+      setJobId("");
       onAdded("Added your notes.");
     } catch (caught) { onAdded(messageOf(caught, "Couldn't add those notes.").replace(/^Error invoking remote method '[^']+': (Error: )?/, "")); }
   }

@@ -27,13 +27,14 @@ import { readSession, useTypedDraft, useUiState, writeSession } from "./ui-state
 import { ReviewPanel } from "./Review";
 import type { BulletChange, ResumeChanges } from "../shared/resume-changes";
 import { TagEditor } from "./JobOrganize";
-import { type JobWorkspaceTab, FitBadge, checkCountLabel, TrackerPill, displayJobName, jobCompany, fileNodes, findNode, formatJobDate, formatRelativeDate, messageOf, openAgyBehavior, plural, toast } from "./app-shared";
+import { type JobWorkspaceTab, FitBadge, checkCountLabel, TrackerPill, displayJobName, jobCompany, fileNodes, findNode, formatJobDate, formatRelativeDate, knownFact, messageOf, openAgyBehavior, plural, toast } from "./app-shared";
 import { askAbout, lineShown, useAgyLine, useDocumentOnScreen, useJobLines } from "./agy-line";
 import type { LineChoice } from "./line-card";
 import { ASK_AGY, notesOf, openFindings } from "./line-marks";
 import { documentText, linesOf } from "../shared/job-lines";
 import { theirWords } from "../shared/whose";
 import { Field } from "./Field";
+import { Problem } from "./States";
 import { ToolNotes, useToolNotes } from "./ToolNotes";
 import { DocumentView, FinishedPage, PdfTextSizeSelect, documentsChanged, pdfsCreated, usePdfFreshness, type DocumentNotes } from "./Documents";
 import { jobSteps, mainAction, type JobStep, type PdfState } from "./job-main-action";
@@ -66,7 +67,7 @@ function TrackerPanel({ job, onUpdate }: { job: JobFolderSummary; onUpdate: (upd
   </section>;
 }
 
-export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, onAskAgy, job, status, applicationLoading, overview: loadedOverview, interviewLoading: overviewLoading, jobTree, jobActions, queuePlace = null, onStatus, onSelect, activeTab, activeRoundId, onNavigate, onInsertPrompt, onUpdateTracker, onJobChanged, onJobRenamed }: { evaluationRequest?: { jobId: string; at: number } | null; onOpenJobs?: () => void; /** Opens the Agy panel on the line it was asked about. */ onAskAgy?: () => void; job: JobFolderSummary; status: ApplicationStatus | null; applicationLoading: boolean; overview: InterviewOverview | null; interviewLoading: boolean; jobTree: FileTreeNode[]; jobActions: JobAction[]; /** Where the job is in Agy's line, if it is in it (#595). */ queuePlace?: QueuePlace | null; onStatus: (status: ApplicationStatus) => void; onSelect: (path: string, anchor?: string) => void; activeTab: JobWorkspaceTab; activeRoundId?: string; onNavigate: (jobId: string, tab: JobWorkspaceTab, roundId?: string) => void; onInsertPrompt: (action: Pick<JobAction, "prompt" | "label">) => void; onUpdateTracker: (update: JobTrackerUpdate) => Promise<void>; onJobChanged: (job: JobFolderSummary) => void; onJobRenamed?: (oldId: string, job: JobFolderSummary) => void }) {
+export function JobWorkspaceDashboard({ draftProblem = null, evaluationRequest, onOpenJobs, onAskAgy, job, status, applicationLoading, overview: loadedOverview, interviewLoading: overviewLoading, jobTree, jobActions, queuePlace = null, onStatus, onSelect, activeTab, activeRoundId, onNavigate, onInsertPrompt, onUpdateTracker, onJobChanged, onJobRenamed }: { /** Why a draft asked for on this page did not start. */ draftProblem?: string | null; evaluationRequest?: { jobId: string; at: number } | null; onOpenJobs?: () => void; /** Opens the Agy panel on the line it was asked about. */ onAskAgy?: () => void; job: JobFolderSummary; status: ApplicationStatus | null; applicationLoading: boolean; overview: InterviewOverview | null; interviewLoading: boolean; jobTree: FileTreeNode[]; jobActions: JobAction[]; /** Where the job is in Agy's line, if it is in it (#595). */ queuePlace?: QueuePlace | null; onStatus: (status: ApplicationStatus) => void; onSelect: (path: string, anchor?: string) => void; activeTab: JobWorkspaceTab; activeRoundId?: string; onNavigate: (jobId: string, tab: JobWorkspaceTab, roundId?: string) => void; onInsertPrompt: (action: Pick<JobAction, "prompt" | "label">) => void; onUpdateTracker: (update: JobTrackerUpdate) => Promise<void>; onJobChanged: (job: JobFolderSummary) => void; onJobRenamed?: (oldId: string, job: JobFolderSummary) => void }) {
   const pageRef = useRef<HTMLElement>(null);
   const narrowPage = useNarrowPage(pageRef);
   // Opening a job, from a row that is gone now or from the job before it, puts the focus on its name (#792).
@@ -277,6 +278,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, onAskAgy,
             <CompanyMark name={jobCompany(job)} size="l" />
             <h1 ref={titleRef} tabIndex={-1}>{job.title ?? "Role not recorded"}</h1>
           </div>
+            {draftProblem && <Problem>{draftProblem}</Problem>}
             {/* One main button that follows the job (U208): what it says is mainAction in job-main-action.ts. */}
             <div className="job-head-action">
               {queuePlace && (queuePlace.state !== "stopped" || main?.kind === "agy") && <p className="job-head-waiting" role="status">{queuePlace.text}{queuePlace.state !== "running" && onOpenJobs && <> <button className="btn-link" onClick={onOpenJobs}>{queuePlace.link}</button></>}</p>}
@@ -309,7 +311,7 @@ export function JobWorkspaceDashboard({ evaluationRequest, onOpenJobs, onAskAgy,
           {job.rating !== null && (evaluation
             ? <button className="job-head-fit" aria-label={`Fit ${job.rating.toFixed(1)} of 5, open the evaluation`} onClick={() => openAppView("evaluation")}>Fit <strong>{job.rating.toFixed(1)}</strong></button>
             : <span>Fit <strong>{job.rating.toFixed(1)}</strong></span>)}
-          {locationLine(job.location, job.role?.workMode ?? null) && <span>{locationLine(job.location, job.role?.workMode ?? null)}</span>}
+          {(knownFact(job, "location") || knownFact(job, "workMode")) && locationLine(job.location, job.role?.workMode ?? null) && <span>{locationLine(job.location, job.role?.workMode ?? null)}</span>}
         </div>
       </div>
     </header>

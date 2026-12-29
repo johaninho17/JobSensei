@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { JobsHome, boardColumns, canMoveTo, cardFact, emptyJobsLine, secondPressOpensJob, type JobsTab } from "../src/renderer/JobsHome";
+import { JobsHome, boardColumns, canMoveTo, findsJob, cardFact, emptyJobsLine, type JobsTab } from "../src/renderer/JobsHome";
 import { bulkMovedLine, movedLine, undoApplies, withoutMovesOf } from "../src/renderer/move-toasts";
 import { jobFolderSummarySchema, jobTrackerSchema, type JobFolderSummary, type TrackerStatus } from "../src/shared/schemas";
 
@@ -23,7 +23,9 @@ afterEach(() => { vi.unstubAllGlobals(); });
 describe("Where a card can be dropped (#586)", () => {
   it("lets any job move to Applied and later, and back only to the column it would really land in", () => {
     const saved = job("a", "saved"), drafted = job("b", "saved", { hasApplicationMaterials: true }), offer = job("c", "offer", { hasApplicationMaterials: true });
-    for (const group of ["applied", "interviewing", "offer", "rejected", "withdrawn"] as const) expect(canMoveTo(saved, group)).toBe(true);
+    for (const group of ["applied", "interviewing", "offer"] as const) expect(canMoveTo(saved, group)).toBe(true);
+    // Nobody is rejected by, or withdraws from, a job never sent: Archive puts that away.
+    for (const group of ["rejected", "withdrawn"] as const) { expect(canMoveTo(saved, group)).toBe(false); expect(canMoveTo(offer, group)).toBe(true); }
     expect(canMoveTo(saved, "drafted")).toBe(false);
     expect(canMoveTo(drafted, "saved")).toBe(false);
     expect(canMoveTo(offer, "drafted")).toBe(true);
@@ -78,8 +80,12 @@ describe("Board columns (#586, #578)", () => {
     const html = page([job("a", "saved", { rating: 4.4 })]);
     const card = html.slice(html.indexOf('<li class="job-card'), html.indexOf("</li>", html.indexOf('<li class="job-card')));
     expect(card).toContain('draggable="true"');
-    expect(card).toContain('aria-label="Fit 4.4 of 5"');
-    expect(card).toContain("fit-badge is-high");
+    // The number and its color, never the word on screen (#790); the tooltip and a screen reader hear what it is.
+    expect(card).toContain('aria-label="Fit 4.4 of 5, a strong match"');
+    expect(card).toContain("fit-badge tabular is-high");
+    expect(card.replace(/<[^>]+>/g, " ")).not.toMatch(/\bfit\b/i);
+    const tones = [4, 3.5, 3.1].map((rating) => /fit-badge tabular is-(\w+)/.exec(page([job("a", "saved", { rating })]))?.[1]);
+    expect(tones).toEqual(["high", "mid", "low"]);
     expect(card).not.toMatch(/Austin|Added|☆|★|Saved/);
     expect(card.match(/<button/g)).toHaveLength(2);
   });
@@ -100,18 +106,13 @@ describe("The empty Jobs page (#578)", () => {
   });
 });
 
-describe("Double-click on a row whose first click opened the preview (#584)", () => {
-  it("opens the row of the first click, wherever the second press lands", () => {
-    expect(secondPressOpensJob({ detail: 2, pending: "a" })).toBe(true);
-    // Double-clicking a word in a preview that was already open selects the word.
-    expect(secondPressOpensJob({ detail: 2, pending: null })).toBe(false);
-    expect(secondPressOpensJob({ detail: 1, pending: "a" })).toBe(false);
-  });
-  it("has no second way to open a row, which would open the row that moved under the pointer", () => {
+describe("A click on a job (U233)", () => {
+  it("opens the job, in the list and on the board, and never a preview beside them", () => {
     const source = readFileSync("src/renderer/JobsHome.tsx", "utf8");
-    // In select mode a click opens no preview, so rows stay put and a row may open itself.
+    expect(source).not.toMatch(/PeekPanel|peekJob/);
+    // While selecting, a click only selects, so a second one opens the row.
     expect(source.match(/onDoubleClick=\{[^}]*\}/g)).toEqual(["onDoubleClick={selecting ? () => onOpenJob(job.id) : undefined}"]);
-    expect(source).not.toContain('closest?.(".job-row")');
+    for (const view of ["list", "board"] as const) expect(page([job("a", "applied")], "active", view)).not.toContain("peek-panel");
   });
 });
 
@@ -144,7 +145,8 @@ describe("The toast after a move (#586)", () => {
     expect(app).toContain("withoutMovesOf(current, jobId)");
     expect(app).toContain("showToast(`${movedLine({ ...job, tracker })}");
     expect(app).toMatch(/if \(!undoApplies\(now, options\.undoOf\)\) return;/);
-    expect(app).toContain("{ quiet: true, undoOf: tracker.status }");
+    expect(app).toContain("{ quiet: true, undoOf: update.status && tracker.status }");
+    expect(app).toContain("window.sensei.jobs.restoreTracker(jobId, job.tracker, tracker.updatedAt)");
     expect(home).toContain("onToast(bulkMovedLine(chosen, status)");
     expect(home).toContain("for (const undo of undos) await undo?.()");
     expect(home).toContain('{ undo: true, status: "applied" }, { quiet: true, undoOf: "rejected" }');
@@ -157,5 +159,23 @@ describe("A long word on a card (#586)", () => {
     expect(css).toMatch(/^\.job-card \{ display: grid; grid-template-columns: minmax\(0, 1fr\);/m);
     expect(css).toMatch(/^\.job-card p \{[^}]*overflow-wrap: break-word/m);
     expect(css).toMatch(/^\.job-card-fact-text \{[^}]*overflow-wrap: anywhere/m);
+  });
+});
+
+describe("What a job's row may say", () => {
+  it("finds every word in any order", () => {
+    const own = job("northwind-lead", "saved", { company: "Northwind", title: "Support Lead" });
+    expect(findsJob(own, "lead northwind")).toBe(true);
+    expect(findsJob(own, "north sup")).toBe(true);
+    expect(findsJob(own, "northwind nurse")).toBe(false);
+  });
+  it("names no place for a job without a posting, unless the person typed it", () => {
+    const own = job("a", "saved", { location: "Lisbon" });
+    const missing = { ...own, health: { posting: "missing" } as JobFolderSummary["health"] };
+    const place = (own: JobFolderSummary) => /job-row-muted job-col-wide">([^<]*)/.exec(page([own], "active", "list"))?.[1];
+    expect(place(missing)).toBe("Not stated");
+    expect(place({ ...missing, editedFields: ["location"] })).toBe("Lisbon");
+    expect(place(own)).toBe("Lisbon");
+    expect(readFileSync("src/renderer/JobWorkspace.tsx", "utf8")).toContain('(knownFact(job, "location") || knownFact(job, "workMode")) && locationLine(');
   });
 });
