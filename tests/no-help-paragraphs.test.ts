@@ -11,8 +11,9 @@ const GONE: Array<[string, string]> = [
   ["AgyBehaviorSettings.tsx", "become adjustable here once they are connected"],
   ["SetupAndContext.tsx", "What employer forms ask for."],
   ["JobSearchView.tsx", "Checked on every run through their public job boards"],
-  ["Recordings.tsx", "Real interviews only, as recorded"],
-  ["Recordings.tsx", "What each update took from a recording."],
+  ["InterviewsHome.tsx", "Real interviews only, as recorded"],
+  ["InterviewsHome.tsx", "Tools the posting asked for that"],
+  ["InterviewsHome.tsx", "What each update took from a recording."],
   ["App.tsx", "Check each one, then tick it below"],
   ["App.tsx", "Add a job's files when you want Agy to use them"],
 ];

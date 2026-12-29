@@ -1,3 +1,4 @@
+import { toast } from "./app-shared";
 // Job Search page: search settings, Run now, and the inbox of found postings ranked by quick fit.
 // Agy only finds links; the app opened, saved, and rated every posting shown here (electron/job-search.ts).
 import { FitRing, InfoTip } from "./BentoPrimitives";
@@ -140,7 +141,8 @@ export function JobSearchView({ ranking = DEFAULT_RANKING, status, focusId, onQu
   async function rate(ids: string[]) {
     setError("");
     try {
-      await window.sensei.jobSearch.rate(ids.slice(0, 10));
+      const { waits } = await window.sensei.jobSearch.rate(ids.slice(0, 10));
+      if (waits) toast("Agy is out of quota. It rates them when it's back.");
       setSelecting(false);
       setSelected(new Set());
     } catch (reason) {
