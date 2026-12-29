@@ -18,7 +18,7 @@ describe("job card status dot (U79)", () => {
   });
 });
 
-describe("About you (U229)", () => {
+describe("Your facts (U229)", () => {
   it("is one page: a section is part of the place, and leaving one asks about unsaved text", async () => {
     const app = await readFile("src/renderer/App.tsx", "utf8");
     expect(app).toContain('currentLocation.kind === "setup-home" ? aboutPage(currentLocation.section ?? "missing")');

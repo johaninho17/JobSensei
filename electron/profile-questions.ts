@@ -18,7 +18,7 @@ import { toolsIn } from "../src/shared/tool-names";
 import { readToolAnswers } from "./tool-statements";
 
 /**
- * Questions for you (shown in About you) and their answers. Questions are computed from the user's own files;
+ * Questions for you (shown in Your facts) and their answers. Questions are computed from the user's own files;
  * a skill answer is filed into the matching career record by Agy in the background (electron/answer-filing.ts).
  * The file names predate the Profile move and are kept so existing workspaces keep their questions and answers.
  */

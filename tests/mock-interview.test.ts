@@ -77,7 +77,7 @@ describe("saved mocks", () => {
   });
 
   it("the page has its place and every ending saves", () => {
-    expect(readFileSync("src/renderer/about.ts", "utf8")).toContain('id: "mocks", label: "Mock interviews"');
+    expect(readFileSync("src/renderer/InterviewsPage.tsx", "utf8")).toContain("<MockInterviewView ");
     expect(readFileSync("src/renderer/MockInterviewView.tsx", "utf8")).toContain("useEffect(() => () => call.current?.end(), [])");
   });
 });

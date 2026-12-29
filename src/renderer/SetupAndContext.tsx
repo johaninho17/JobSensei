@@ -1,4 +1,4 @@
-// About you → What is missing and Your files (U229): the setup steps, each filled in where it stands, and the files Agy
+// Your facts → What is missing and Your files (U229): the setup steps, each filled in where it stands, and the files Agy
 // may use as facts. src/shared/readiness.ts owns the steps.
 import { useEffect, useState, type ReactNode } from "react";
 import { LogisticsForm, PrivateNamesField, StoryFieldsForm, VoiceFileField } from "./ProfileFields";

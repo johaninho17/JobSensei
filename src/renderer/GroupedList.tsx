@@ -59,7 +59,7 @@ export function GroupedList({ label, groups, storeKey, columns, openId = null, o
   /** Remembers which groups are shown whole, while the app runs. */
   storeKey: string;
   /** A list whose rows have `facts`: its column widths are in parts.css. */
-  columns?: "jobs" | "recordings";
+  columns?: "jobs" | "recordings" | "done";
   openId?: string | null;
   onOpenRow?: (id: string | null) => void;
 }) {

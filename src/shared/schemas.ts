@@ -1595,7 +1595,7 @@ export interface SenseiApi {
     apply(): Promise<LayoutPlan>;
     undo(): Promise<{ restored: number; skipped: string[] }>;
   };
-  /** Questions for you in About you (electron/profile-questions.ts). */
+  /** Questions for you in Your facts (electron/profile-questions.ts). */
   profileQuestions: {
     get(): Promise<QuestionsView>;
     answer(id: string, answer: string): Promise<{ queued: boolean }>;
@@ -1609,7 +1609,7 @@ export interface SenseiApi {
     answerTool(jobId: string, name: string, answer: import("./tool-names").ToolAnswer | null, where?: string): Promise<void>;
     onChanged(callback: () => void): () => void;
   };
-  /** Data analysis in About you (#200, electron/data-analysis.ts). */
+  /** Data analysis in Your facts (#200, electron/data-analysis.ts). */
   analysis: {
     get(): Promise<import("./data-analysis").AnalysisView>;
     /** Starts the check in the background; the result arrives through onChanged. */

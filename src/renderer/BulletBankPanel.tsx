@@ -1,4 +1,4 @@
-// Reusable bullets, in About you (#567): verified resume bullets reused when a job asks
+// Reusable bullets, in Your facts (#567): verified resume bullets reused when a job asks
 // for the same work (R6). This is the candidate's data, so it lives with their other lists, not with preferences.
 import { useEffect, useState } from "react";
 import type { BulletBank, BulletBankItem } from "../shared/schemas";

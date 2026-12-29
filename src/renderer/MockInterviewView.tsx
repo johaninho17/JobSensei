@@ -1,7 +1,7 @@
-// Mock interviews, in About you and on a job's Interview tab (#257): pick a job and round, add instructions if you want, and talk with a Gemini
+// Mock interviews, on Interviews → Practice and on a job's Interview tab (#257): pick a job and round, add instructions if you want, and talk with a Gemini
 // interviewer. The call lives on this page (src/renderer/mock/live-call.ts); every ending saves the session to
 // debrief/mocks, where Agy reviews it (#258).
-import { UndoUpdate } from "./GetBetter";
+import { MockDetail, errorText, mockState, useMocks, type SavedMock } from "./MockDetail";
 import { useEffect, useRef, useState } from "react";
 import type { JobFolderSummary } from "../shared/schemas";
 import { GENERAL_JOB_ID, MOCK_MODEL, type MockSession, type MockTurn } from "../shared/mock-interview";
@@ -9,29 +9,28 @@ import { answerScore, weakQuestions, type MockReview } from "../shared/mock-revi
 import { LiveCall, MicSource, RecordedSource } from "./mock/live-call";
 import { GroupedList } from "./GroupedList";
 import { openSettingsAt } from "./app-shared";
-import { askConfirm } from "./confirm";
 import { markdownHtml, sanitizeHtml } from "./markdown";
 import { PrepFocus, PrepPanels, QuestionList, ResearchPanels } from "./InterviewDocs";
 import { Field } from "./Field";
 import { flag, useUiState } from "./ui-state";
 import { Problem } from "./States";
 
-const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason)).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
 const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor((ms % 60_000) / 1000)).padStart(2, "0")}`;
-const ENDED: Record<MockSession["endedBy"], string> = { gemini: "Completed", user: "Ended by you", time: "Time limit", quota: "Quota reached", error: "Connection failed" };
 
 /** `fixed` embeds it in a round page (#268): that job and round only, no pickers, and only that round's past mocks. */
-export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice = null, onPracticeStarted, defaultRoundId }: { jobs: JobFolderSummary[]; onToast: (message: string) => void; onOpenFile: (path: string) => void; fixed?: { jobId: string; roundId?: string };
+export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice = null, onPracticeStarted, defaultRoundId, defaultJobId, defaultRole = "" }: { jobs: JobFolderSummary[]; onToast: (message: string) => void; onOpenFile: (path: string) => void; fixed?: { jobId: string; roundId?: string };
   /** "Practice out loud" and a question's "Practice this one" (#269): starts at once, the whole round or that question. */
   practice?: { question: string | null } | null; onPracticeStarted?: () => void;
   /** The round picked first in a job's Mock tab (#279); the round picker stays, so any round can be practiced. */
-  defaultRoundId?: string }) {
-  const [jobId, setJobId] = useState(fixed?.jobId ?? jobs[0]?.id ?? GENERAL_JOB_ID);
+  defaultRoundId?: string;
+  /** The job picked first on the Practice page, or "general" with its role (#798). */
+  defaultJobId?: string; defaultRole?: string }) {
+  const [jobId, setJobId] = useState(fixed?.jobId ?? defaultJobId ?? jobs[0]?.id ?? GENERAL_JOB_ID);
   /** A mock with no company (#359) names the role it practices; suggestions come from role memory and the profile. */
-  const [role, setRole] = useState("");
+  const [role, setRole] = useState(defaultRole);
   const [roleSuggestions, setRoleSuggestions] = useState<string[]>([]);
   const general = jobId === GENERAL_JOB_ID;
-  const pickedGeneral = useRef(false);
+  const pickedGeneral = useRef(defaultJobId === GENERAL_JOB_ID);
   const [rounds, setRounds] = useState<Array<{ id: string; label: string; prepared: boolean }>>([]);
   const [roundId, setRoundId] = useState("");
   const [instructions, setInstructions] = useState("");
@@ -49,8 +48,8 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
   /** No Gemini key yet: the line under Start leads to where it is added. */
   const [needsKey, setNeedsKey] = useState(false);
   const [openMock, setOpenMock] = useState<string | null>(null);
-  const [mocks, setMocks] = useState<Array<{ file: string; session: MockSession }>>([]);
-  const [reviews, setReviews] = useState<Awaited<ReturnType<typeof window.sensei.mock.reviews>>>({});
+  const { mocks: saved, reviews, load: loadMocks } = useMocks();
+  const mocks = saved ?? [];
   const call = useRef<LiveCall | null>(null);
   const started = useRef<{ jobId: string; roundId: string; instructions: string; role?: string }>({ jobId: "", roundId: "", instructions: "" });
   const [weakFirst, setWeakFirst] = useState(false);
@@ -62,11 +61,6 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
   // "No company" stays only when picked; as a stand-in for an empty list it gives way to the first job.
   useEffect(() => { if (jobId === GENERAL_JOB_ID ? !pickedGeneral.current && jobs.length > 0 : !jobs.some((candidate) => candidate.id === jobId)) setJobId(fixed?.jobId ?? jobs[0]?.id ?? GENERAL_JOB_ID); }, [jobs.map((candidate) => candidate.id).join(","), fixed?.jobId]);
   useEffect(() => { if (fixed) return; void window.sensei.mock.roles().then((list) => { setRoleSuggestions(list); setRole((current) => current || list[0] || ""); }).catch(() => undefined); }, []);
-  const loadMocks = () => {
-    void window.sensei.mock.list().then(setMocks).catch(() => setMocks([]));
-    void window.sensei.mock.reviews().then(setReviews).catch(() => setReviews({}));
-  };
-  useEffect(() => { loadMocks(); return window.sensei.mock.onChanged(loadMocks); }, []);
   useEffect(() => {
     setRounds([]);
     setRoundId("");
@@ -83,7 +77,7 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
   useEffect(() => {
     if (!practice || phase !== "setup" || !roundId || !jobId) return;
     onPracticeStarted?.();
-    void start({ jobId, roundId, instructions: practice.question ? practiceInstructions(practice.question) : "" });
+    void start({ jobId, roundId, role: general ? role : undefined, instructions: practice.question ? practiceInstructions(practice.question) : "" });
   }, [practice, roundId, jobId, phase]);
   // Leaving the page ends the call and still saves it.
   useEffect(() => () => call.current?.end(), []);
@@ -92,12 +86,6 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
   // Questions answered weakly in earlier mocks for this job and round, for a mock that starts with them.
   const weak = weakQuestions(mocks.filter((mock) => mock.session.jobId === jobId && mock.session.roundId === roundId).flatMap((mock) => reviews[mock.file]?.review ? [reviews[mock.file]!.review!] : []));
   const round = rounds.find((candidate) => candidate.id === roundId);
-
-  async function removeMock(file: string) {
-    if (!(await askConfirm({ title: "Delete this mock?", body: "It moves to the Trash with its review.", confirmLabel: "Move to Trash", risk: "loses" }))) return;
-    try { await window.sensei.mock.remove(file); onToast("Mock moved to the Trash."); loadMocks(); }
-    catch (reason) { onToast(errorText(reason)); }
-  }
 
   async function start(override?: { jobId: string; roundId: string; instructions: string; role?: string }) {
     const pick = override ?? { jobId, roundId, role: general ? role : undefined, instructions: [weakFirst && weak.length ? `Start with these questions the candidate answered weakly before, in this order, then continue normally: ${weak.map((question, index) => `${index + 1}. ${question}`).join(" ")}` : "", instructions].filter(Boolean).join("\n") };
@@ -155,27 +143,14 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
 
   const shownMocks = fixed ? mocks.filter((mock) => mock.session.jobId === fixed.jobId && (!fixed.roundId || mock.session.roundId === fixed.roundId)) : mocks;
   /** One mock in the list: who it was with, when, and the first thing to do better; the row opens its review. */
-  const mockRow = ({ file, session }: { file: string; session: MockSession }) => {
-    const entry = reviews[file];
-    const review = entry?.review ?? null;
-    return {
-      id: file,
-      title: [session.company ?? session.title ?? "No company", session.roundLabel].filter(Boolean).join(", "),
-      more: review?.overall.topFixes[0],
-      place: `${new Date(session.startedAt).toLocaleDateString([], { month: "short", day: "numeric" })}, ${Math.max(1, Math.round((Date.parse(session.endedAt) - Date.parse(session.startedAt)) / 60_000))} min`,
-      state: entry?.state === "reviewing" ? "Agy is reading it…" : entry?.state === "failed" ? "Not reviewed" : session.endedBy === "gemini" || session.endedBy === "user" ? "" : ENDED[session.endedBy],
-      detail: <div className="mock-detail">
-        {entry?.state === "failed" && <Problem>{entry.message}</Problem>}
-        {review && <ReviewView review={review} onToast={onToast} onDecide={(id, accept) => window.sensei.mock.decideEvidence(file, id, accept)} onPractice={phase === "setup" ? (question) => { pickedGeneral.current = session.jobId === GENERAL_JOB_ID; setJobId(session.jobId); void start({ jobId: session.jobId, roundId: session.roundId, role: session.jobId === GENERAL_JOB_ID ? session.title ?? "" : undefined, instructions: practiceInstructions(question) }); } : null} />}
-        <div className="line-choices">
-          <button className="btn-quiet btn-small" onClick={() => onOpenFile(`debrief/mocks/${file.replace(/\.json$/, ".md")}`)}>Open the transcript</button>
-          {review?.update && <UndoUpdate update={review.update} onUndo={() => window.sensei.mock.undo(file)} />}
-          {entry?.state === "failed" && <button className="btn-quiet btn-small" onClick={() => void window.sensei.mock.review(file)}>Try again</button>}
-          <button className="btn-link" onClick={() => void removeMock(file)}>Delete</button>
-        </div>
-      </div>,
-    };
-  };
+  const mockRow = ({ file, session }: SavedMock) => ({
+    id: file,
+    title: [session.company ?? session.title ?? "No company", session.roundLabel].filter(Boolean).join(", "),
+    more: reviews[file]?.review?.overall.topFixes[0],
+    place: `${new Date(session.startedAt).toLocaleDateString([], { month: "short", day: "numeric" })}, ${Math.max(1, Math.round((Date.parse(session.endedAt) - Date.parse(session.startedAt)) / 60_000))} min`,
+    state: mockState(session, reviews[file]),
+    detail: <MockDetail file={file} entry={reviews[file]} onToast={onToast} onOpenFile={onOpenFile} onRemoved={loadMocks} onPractice={phase === "setup" ? (question) => { pickedGeneral.current = session.jobId === GENERAL_JOB_ID; setJobId(session.jobId); void start({ jobId: session.jobId, roundId: session.roundId, role: session.jobId === GENERAL_JOB_ID ? session.title ?? "" : undefined, instructions: practiceInstructions(question) }); } : null} />,
+  });
   return <section className={`mock-page${prepOpen ? " has-prep" : ""}`} aria-label="Mock interviews">
     {prepOpen && jobId && !general && roundId && <MockPrepPanel jobId={jobId} roundId={roundId} onClose={() => setPrepOpen(false)} />}
     {phase === "setup" || phase === "saving" ? <div className="mock-setup" role="group" aria-label="Start a mock interview">

@@ -1,4 +1,4 @@
-// Saved answers, in About you (#162): written application answers the person copied or edited, reused on later jobs.
+// Saved answers, in Your facts (#162): written application answers the person copied or edited, reused on later jobs.
 import { useEffect, useState } from "react";
 import type { AnswerBank } from "../shared/answer-bank";
 import { GroupedList } from "./GroupedList";

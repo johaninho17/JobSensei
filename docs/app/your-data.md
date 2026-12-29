@@ -1,7 +1,7 @@
 # Your data
 
 <!-- feature:!candidates -->
-Everything lives in your workspace folder on this computer. **About you → What is missing** has a row that shows it in Finder (or Explorer). The names below are the original folder layout; with tidy folders (About you → Your files → Your folders) the same files sit under plainer names.
+Everything lives in your workspace folder on this computer. **Your facts → What is missing** has a row that shows it in Finder (or Explorer). The names below are the original folder layout; with tidy folders (Your facts → Your files → Your folders) the same files sit under plainer names.
 
 | Folder or file | What it is | Who changes it |
 |---|---|---|

@@ -35,10 +35,12 @@ button.wordmark { cursor: pointer; }
 /* The search gives way first; of the places only a long candidate's name does, never the others. */
 .place { display: inline-flex; flex: none; align-items: center; min-width: 0; }
 .place:has(.candidate-switcher) { flex: 0 1 auto; }
-.place-link { align-self: stretch; min-width: 0; padding: 2px var(--space-3) 0; overflow: hidden; border: 0; border-bottom: 2px solid transparent; color: var(--muted); background: none; font: var(--fw-normal) var(--fs-16) var(--font-ui); text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.place-link { display: inline-flex; align-items: center; gap: 6px; align-self: stretch; min-width: 0; padding: 2px var(--space-3) 0; overflow: hidden; border: 0; border-bottom: 2px solid transparent; color: var(--muted); background: none; font: var(--fw-normal) var(--fs-16) var(--font-ui); white-space: nowrap; cursor: pointer; }
+.place-link > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.place-link > .stage-mark { flex: none; }
 .place-link:hover { color: var(--ink); }
 .place-link:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
-.place-link[aria-current="page"] { border-bottom-color: var(--accent); color: var(--ink); font-weight: var(--fw-strong); }
+.place-link[aria-current="page"] { border-bottom-color: var(--accent); color: var(--accent); background: var(--own-tint); font-weight: var(--fw-strong); }
 .search-trigger { display: inline-flex; flex: 1 1 0; max-width: 260px; align-items: center; justify-content: space-between; gap: var(--space-3); min-width: 88px; min-height: var(--control-l); margin-left: auto; padding: 0 var(--space-2) 0 var(--space-3); border: 1px solid var(--line-control); border-radius: var(--radius-s); color: var(--muted); background: var(--canvas); font: inherit; cursor: text; }
 .search-trigger > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .search-trigger kbd { color: var(--muted); font: var(--fs-13) var(--font-ui); }
@@ -61,6 +63,8 @@ button.wordmark { cursor: pointer; }
 
 /* Short of room, the words that say something the rest already says go first. */
 @container frame (max-width: 1000px) { .search-trigger kbd { display: none; } .update-pill { display: none; } .place-link { padding-inline: var(--space-2); } }
-@container frame (max-width: 820px) { .wordmark-name { display: none; } .places { margin-left: 0; } }
+@container frame (max-width: 940px) { .wordmark-name { display: none; } .places { margin-left: 0; } }
+/* Four places in the narrowest window: the words stay, their icons go. */
+@container frame (max-width: 800px) { .place-link > .stage-mark { display: none; } }
 /* Larger text in a small window: the places get a row of their own. */
 @container frame (max-width: 700px) { .topbar { flex-wrap: wrap; padding-top: var(--space-2); } .places { order: 1; flex-basis: 100%; min-height: 40px; } .search-trigger { flex-basis: 88px; } .place:first-child .place-link { padding-left: 0; } }

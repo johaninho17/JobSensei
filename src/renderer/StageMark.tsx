@@ -3,6 +3,7 @@
 // employer's posting, purple is what Agy wrote, green is the person's own.
 import type { ReactNode } from "react";
 import type { GroupId } from "./jobs-list";
+import type { PlaceId } from "./places";
 
 const ICONS: Record<GroupId, ReactNode> = {
   new: <><path d="M2.5 9.5 4 3.5h8l1.5 6v3h-11z" /><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3" /></>,
@@ -28,3 +29,21 @@ const SOURCE_ICONS: Record<Source, ReactNode> = {
 export function MetMark() { return <Mark><path d="m3 8.5 3.5 3.5L13 4.5" /></Mark>; }
 /** Who a thing on a job's page comes from. Its color is the class `by-<source>` in parts.css. */
 export function SourceMark({ source }: { source: Source }) { return <Mark>{SOURCE_ICONS[source]}</Mark>; }
+
+/** The places of the top bar. */
+const PLACE_ICONS: Record<PlaceId, ReactNode> = {
+  candidates: <><circle cx="6" cy="5.5" r="2.5" /><path d="M1.5 13c.4-2.8 2.2-4 4.5-4s4.1 1.2 4.5 4M10.5 3.3a2.5 2.5 0 0 1 0 4.4M12 9.4c1.4.6 2.3 1.8 2.5 3.6" /></>,
+  jobs: <><path d="M2 5h12v8H2zM2 8.5h12" /><path d="M5.5 5V3h5v2" /></>,
+  interviews: ICONS.interviews,
+  record: SOURCE_ICONS.you,
+  settings: <><path d="M2 5h6M12 5h2M2 11h2M8 11h6" /><circle cx="10" cy="5" r="2" /><circle cx="6" cy="11" r="2" /></>,
+};
+export function PlaceMark({ place }: { place: PlaceId }) { return <Mark>{PLACE_ICONS[place]}</Mark>; }
+
+/** What a past interview left behind. The word stands beside it. */
+const KEPT_ICONS = {
+  recording: <><rect x="6" y="2" width="4" height="7" rx="2" /><path d="M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2" /></>,
+  practice: ICONS.interviews,
+  round: <><path d="M2.5 3.5h11v10h-11zM2.5 6.5h11M5.5 2v2.5M10.5 2v2.5" /></>,
+};
+export function KeptMark({ kind }: { kind: keyof typeof KEPT_ICONS }) { return <Mark>{KEPT_ICONS[kind]}</Mark>; }

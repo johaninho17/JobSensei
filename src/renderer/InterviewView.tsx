@@ -26,7 +26,8 @@ import { MockInterviewView } from "./MockInterviewView";
 import { messageOf, plural, toast } from "./app-shared";
 import { singleKeysOn } from "./single-keys";
 import { cardScores, type MockReview } from "../shared/mock-review";
-import { JobDebriefs, addJobRecordings, isOfRound } from "./Recordings";
+import { JobDebriefs, addJobRecordings } from "./Recordings";
+import { isOfRound } from "../shared/recordings";
 import type { DebriefReviewMap } from "./DebriefReview";
 import { EmptyLine, Loading, Problem } from "./States";
 

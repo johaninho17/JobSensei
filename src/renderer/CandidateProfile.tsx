@@ -1,4 +1,4 @@
-// Recruiter Edition (plan Q1): the open candidate's own sections of About you, their base resume as written and their
+// Recruiter Edition (plan Q1): the open candidate's own sections of Your facts, their base resume as written and their
 // settings. Only rendered when FEATURES.candidates is on.
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "./app-shared";

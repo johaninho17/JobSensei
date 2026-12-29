@@ -29,9 +29,9 @@ describe("in-app docs", () => {
     for (const phrase of ["Postings", "the candidate → Notes", "Mark applied", "Instructions for Agy", "every checked file"]) expect(recruiter.toLowerCase(), phrase).toContain(phrase.toLowerCase());
     const solo = DOCS.map((name) => featureText(featuresFor("solo"), read(name))).join("\n");
     for (const phrase of ["Postings", "the candidate → Notes", "Mark applied"]) expect(solo, phrase).not.toContain(phrase);
-    // The regular app's page is About you (U229); "Career context" and "Your content" are old names (U207 docs pass).
-    expect(solo).toContain("About you → Your files");
-    for (const stale of ["Career context", "Your content", ", Closed)"]) expect(solo, stale).not.toContain(stale);
+    // The regular app's page is Your facts (U236); "Career context" and "Your content" are old names (U207 docs pass).
+    expect(solo).toContain("Your facts → Your files");
+    for (const stale of ["Career context", "Your content", "About you", ", Closed)"]) expect(solo, stale).not.toContain(stale);
   });
 
   it("keeps text marked for an edition without a feature only in that edition", () => {

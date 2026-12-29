@@ -1,8 +1,8 @@
-// Recordings and notes of real interviews and practice (U203, U229): the list, one row each, and the window that adds
-// one. A row says which interview it was and the first thing to do better; it opens for the whole reading.
+// Recordings and notes of real interviews and practice (U203, U229): what a row says and opens, the job page's list, and
+// the window that adds one. The list of all of them is on Interviews (InterviewsPage.tsx). A row says which interview it was and the first thing to do better; it opens for the whole reading.
 import { useEffect, useState } from "react";
 import { jobLabel } from "../shared/job-company";
-import { SHORT_RECORDING_WORDS, isRecordingPath, recordingLabel, stageOf, type RecordingKind } from "../shared/recordings";
+import { SHORT_RECORDING_WORDS, isOfRound, isRecordingPath, recordingLabel, stageOf, type RecordingKind } from "../shared/recordings";
 import { parseDay } from "../shared/dates";
 import type { InterviewRound, JobFolderSummary, RecordingInfo } from "../shared/schemas";
 import { effectiveStatus } from "../shared/tracker";
@@ -11,28 +11,28 @@ import { Dialog } from "./Dialog";
 import { DropArea } from "./DropArea";
 import { Field } from "./Field";
 import { GroupedList, type ListRow } from "./GroupedList";
-import { EmptyLine, Loading, Problem } from "./States";
+import { Problem } from "./States";
 import { jobCompany, messageOf, plural, toast } from "./app-shared";
 import { useUiState } from "./ui-state";
 
 /** What a recording says about itself, once the app reads it (#730). A file without a fact shows none. */
 type Facts = { title?: string | null; date?: string; dateFrom?: "file" | "name" | "added"; who?: string | null; suggestedJobId?: string | null };
-type Recording = RecordingInfo & Facts;
+export type Recording = RecordingInfo & Facts;
 type LinkRecording = (path: string, jobId: string | null) => Promise<void>;
 const linkRecording = (): LinkRecording | undefined => (window.sensei.content as { linkRecording?: LinkRecording }).linkRecording;
 
-const dayOf = (date: Date) => date.toLocaleDateString(undefined, { month: "short", day: "numeric", ...(date.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
+export const dayOf = (date: Date) => date.toLocaleDateString(undefined, { month: "short", day: "numeric", ...(date.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
 /** The day of the interview when the file says it; otherwise the day it was added, and it says so. */
 export function recordingDay(recording: Pick<Recording, "date" | "dateFrom" | "addedAt">): string {
   return recording.date && recording.dateFrom !== "added" ? dayOf(parseDay(recording.date)) : `Added ${dayOf(new Date(recording.addedAt))}`;
 }
 
 const jobName = (job: JobFolderSummary) => [jobCompany(job), job.title].filter(Boolean).join(", ");
-const sentence = (text: string) => text && text[0]!.toUpperCase() + text.slice(1);
+export const sentence = (text: string) => text && text[0]!.toUpperCase() + text.slice(1);
 
 /** Which interview it was: the linked job, else the file's own title, else its name in words. */
 /** When it took place, or when it was added while nothing says more. */
-const recordingDate = (recording: Recording): Date => recording.date ? parseDay(recording.date) : new Date(recording.addedAt);
+export const recordingDate = (recording: Recording): Date => recording.date ? parseDay(recording.date) : new Date(recording.addedAt);
 /** Rows under the month they belong to, in the order given. */
 export function byMonth<T>(rows: T[], when: (row: T) => Date): Array<{ id: string; title: string; rows: T[] }> {
   const months: Array<{ id: string; title: string; rows: T[] }> = [];
@@ -49,43 +49,63 @@ export function recordingTitle(recording: Recording, job: JobFolderSummary | nul
 
 const WAITING: Partial<Record<string, string>> = { queued: "Waiting to be read", none: "Waiting to be read", reviewing: "Reading…", failed: "Not read" };
 
-const FIX_LABEL = "First thing to do better";
+export const FIX_LABEL = "First thing to do better";
 const fixOf = (entry: DebriefReviewMap[string] | undefined) => entry?.review?.overall?.topFixes[0];
 
-function recordingRow(recording: Recording, { jobs, reviews, inJob = false, onOpenFile, onChanged }: { jobs: JobFolderSummary[]; reviews: DebriefReviewMap; /** On the job's own page its name is known: the row leads with the round. */ inJob?: boolean; onOpenFile: (path: string) => void; onChanged: () => void }): ListRow {
-  const job = jobs.find((candidate) => candidate.id === recording.jobId) ?? null;
-  const suggested = recording.jobId ? null : jobs.find((candidate) => candidate.id === recording.suggestedJobId) ?? null;
+/** What a row says about a recording, on its job's page and on Interviews alike. */
+export function recordingFacts(recording: Recording, jobs: JobFolderSummary[], reviews: DebriefReviewMap) {
   const entry = reviews[recording.path];
   const short = recording.state !== "skipped" && recording.words < SHORT_RECORDING_WORDS;
   const said = stageOf((recording.path.split("/").pop() ?? "").replace(recording.jobId ?? "", ""))?.replace(/-/g, " ") ?? "";
-  const stage = said === "interview" ? "" : sentence(said);
-  const fix = fixOf(entry);
-  const link = async (jobId: string | null) => {
-    try { await linkRecording()?.(recording.path, jobId); onChanged(); } catch (caught) { toast(messageOf(caught, "Couldn't link it.")); }
-  };
+  const fix = entry?.review?.overall?.topFixes[0];
   return {
-    id: recording.path,
-    title: inJob ? stage || recording.title || "Interview" : recordingTitle(recording, job),
-    // The round is said once: a recording with no job and no title is named after it.
-    place: recording.who || (inJob || !(job || recording.title) ? null : stage) || (recording.kind === "practice" ? "Practice" : recording.kind === "notes" ? "Notes" : null),
-    facts: [recordingDay(recording)],
-    quiet: !fix,
+    job: jobs.find((candidate) => candidate.id === recording.jobId) ?? null,
+    suggested: recording.jobId ? null : jobs.find((candidate) => candidate.id === recording.suggestedJobId) ?? null,
+    entry, short, fix,
+    stage: said === "interview" ? "" : said,
     state: fix ?? (short ? "Short, not read" : recording.state === "skipped" ? "Skipped" : WAITING[entry?.state ?? ""] ?? ""),
-    actions: suggested && linkRecording() ? <button type="button" className="btn-quiet btn-small" title={jobName(suggested)} onClick={() => void link(suggested.id)}>Link to {jobCompany(suggested)}</button> : undefined,
-    detail: <div className="recording-detail">
-      {short ? <p className="muted">{plural(recording.words, "word")}, kept for you. Agy reads {SHORT_RECORDING_WORDS} words or more.</p> : <RecordingStatus path={recording.path} entry={entry} />}
-      <div className="line-choices">
-        <button type="button" className="btn-quiet btn-small" onClick={() => onOpenFile(recording.path)}>Open the file</button>
-        {!inJob && linkRecording() && <label className="recording-job"><span>Job</span><select value={recording.jobId ?? ""} onChange={(event) => void link(event.target.value || null)}>
-          <option value="">No job</option>
-          {jobs.filter((candidate) => candidate.id === recording.jobId || candidate.id === recording.suggestedJobId || ["interviewing", "offer"].includes(effectiveStatus(candidate))).map((candidate) => <option key={candidate.id} value={candidate.id}>{jobName(candidate)}</option>)}
-        </select></label>}
-      </div>
-    </div>,
   };
 }
 
-function useRecordings() {
+async function linkTo(recording: Recording, jobId: string | null, onChanged: () => void) {
+  try { await linkRecording()?.(recording.path, jobId); onChanged(); } catch (caught) { toast(messageOf(caught, "Couldn't link it.")); }
+}
+
+/** Offers the job a recording's title names; it is linked only on a click (#730). */
+export function LinkSuggestion({ recording, job, onChanged }: { recording: Recording; job: JobFolderSummary; onChanged: () => void }) {
+  return linkRecording() ? <button type="button" className="btn-quiet btn-small" title={jobName(job)} onClick={() => void linkTo(recording, job.id, onChanged)}>Link to {jobCompany(job)}</button> : null;
+}
+
+/** The whole reading, the file, and the job it belongs to. */
+export function RecordingDetail({ recording, jobs, entry, short, inJob = false, onOpenFile, onOpenJob, onChanged }: { recording: Recording; jobs: JobFolderSummary[]; entry: DebriefReviewMap[string] | undefined; short: boolean; inJob?: boolean; onOpenFile: (path: string) => void; onOpenJob?: (jobId: string) => void; onChanged: () => void }) {
+  return <div className="recording-detail">
+    {short ? <p className="muted">{plural(recording.words, "word")}, kept for you. Agy reads {SHORT_RECORDING_WORDS} words or more.</p> : <RecordingStatus path={recording.path} entry={entry} />}
+    <div className="line-choices">
+      <button type="button" className="btn-quiet btn-small" onClick={() => onOpenFile(recording.path)}>Open the file</button>
+      {onOpenJob && recording.jobId && jobs.some((job) => job.id === recording.jobId) && <button type="button" className="btn-quiet btn-small" onClick={() => onOpenJob(recording.jobId!)}>Open the job</button>}
+      {!inJob && linkRecording() && <label className="recording-job"><span>Job</span><select value={recording.jobId ?? ""} onChange={(event) => void linkTo(recording, event.target.value || null, onChanged)}>
+        <option value="">No job</option>
+        {jobs.filter((candidate) => candidate.id === recording.jobId || candidate.id === recording.suggestedJobId || ["interviewing", "offer"].includes(effectiveStatus(candidate))).map((candidate) => <option key={candidate.id} value={candidate.id}>{jobName(candidate)}</option>)}
+      </select></label>}
+    </div>
+  </div>;
+}
+
+/** A row on the job's own page, where its name is known: the row leads with the round. */
+function jobRecordingRow(recording: Recording, { job, reviews, onOpenFile, onChanged }: { job: JobFolderSummary; reviews: DebriefReviewMap; onOpenFile: (path: string) => void; onChanged: () => void }): ListRow {
+  const facts = recordingFacts(recording, [job], reviews);
+  return {
+    id: recording.path,
+    title: sentence(facts.stage) || recording.title || "Interview",
+    place: recording.who || (recording.kind === "notes" ? "Notes" : null),
+    facts: [recordingDay(recording)],
+    quiet: !facts.fix,
+    state: facts.state,
+    detail: <RecordingDetail recording={recording} jobs={[job]} entry={facts.entry} short={facts.short} inJob onOpenFile={onOpenFile} onChanged={onChanged} />,
+  };
+}
+
+export function useRecordings() {
   const [recordings, setRecordings] = useUiState<Recording[] | null>("recordings:list", null);
   const [problem, setProblem] = useState("");
   const load = () => void window.sensei.content.recordings().then((next) => { setRecordings(next.recordings); setProblem(""); }).catch((caught) => setProblem(messageOf(caught, "Couldn't read your recordings.")));
@@ -97,38 +117,6 @@ function useRecordings() {
 
 const newestFirst = (a: Recording, b: Recording) => (b.date ?? b.addedAt).localeCompare(a.date ?? a.addedAt) || b.addedAt.localeCompare(a.addedAt);
 
-/** Every recording, the latest interview first. Exact copies are named once, under the list. */
-export function RecordingsList({ jobs, onOpenFile }: { jobs: JobFolderSummary[]; onOpenFile: (path: string) => void }) {
-  const { recordings, problem, load } = useRecordings();
-  const reviews = useDebriefReviews();
-  const [openId, setOpenId] = useState<string | null>(null);
-  if (problem) return <Problem>{problem}</Problem>;
-  if (!recordings) return <Loading>Reading your recordings…</Loading>;
-  const copies = recordings.filter((recording) => recording.state === "duplicate");
-  const own = recordings.filter((recording) => recording.state !== "duplicate").sort(newestFirst);
-  if (!own.length) return <EmptyLine>No recordings yet.</EmptyLine>;
-  const months = byMonth(own, recordingDate);
-  // The column is named once, where its first entry stands.
-  const named = months.findIndex((month) => month.rows.some((recording) => fixOf(reviews[recording.path])));
-  return <>
-    <GroupedList label="Recordings" storeKey="recordings" columns="recordings" openId={openId} onOpenRow={setOpenId} groups={months.map((month, index) => ({ ...month, tone: "look" as const, label: index === named ? FIX_LABEL : undefined, rows: month.rows.map((recording) => recordingRow(recording, { jobs, reviews, onOpenFile, onChanged: load })) }))} />
-    {copies.length > 0 && <ul className="recording-copies muted">{copies.map((recording) => <li key={recording.path}>{recording.path.split("/").pop()} is an exact copy of {recording.duplicateOf?.split("/").pop()}.</li>)}</ul>}
-  </>;
-}
-
-/** Words in a recording's file name that say which round it was. */
-const ROUND_WORDS: Array<[RegExp, RegExp]> = [
-  [/recruit|screen/i, /recruit|screen|phone/i],
-  [/hiring|manager/i, /hiring|manager|\bhm\b/i],
-  [/practical|technical|challenge|case/i, /practical|technical|tech|challenge|case|assessment/i],
-  [/final|panel|onsite/i, /final|panel|onsite|on-site/i],
-];
-/** Whether a recording's file name says it is of this round. */
-export function isOfRound(path: string, round: Pick<InterviewRound, "id" | "label"> | null): boolean {
-  const words = round && ROUND_WORDS.find(([pattern]) => pattern.test(`${round.id} ${round.label}`))?.[1];
-  return Boolean(words && words.test(path.split("/").pop() ?? ""));
-}
-
 /** One job's recordings and notes on its Interview tab (#282), this round's first. Practice is in the Practice view. */
 export function JobDebriefs({ job, round, onOpenFile }: { job: JobFolderSummary; round: InterviewRound | null; onOpenFile: (path: string) => void }) {
   const { recordings, load } = useRecordings();
@@ -137,7 +125,7 @@ export function JobDebriefs({ job, round, onOpenFile }: { job: JobFolderSummary;
   const own = (recordings ?? []).filter((recording) => recording.jobId === job.id && recording.kind !== "practice" && recording.state !== "duplicate");
   if (!own.length) return null;
   const sorted = [...own].sort((a, b) => Number(isOfRound(b.path, round)) - Number(isOfRound(a.path, round)) || newestFirst(a, b));
-  return <GroupedList label="Recordings and notes of this job" storeKey={`job-recordings:${job.id}`} columns="recordings" openId={openId} onOpenRow={setOpenId} groups={[{ id: "recordings", title: "This job", tone: "look", label: sorted.some((recording) => fixOf(reviews[recording.path])) ? FIX_LABEL : undefined, rows: sorted.map((recording) => recordingRow(recording, { jobs: [job], reviews, inJob: true, onOpenFile, onChanged: load })) }]} />;
+  return <GroupedList label="Recordings and notes of this job" storeKey={`job-recordings:${job.id}`} columns="recordings" openId={openId} onOpenRow={setOpenId} groups={[{ id: "recordings", title: "This job", tone: "look", label: sorted.some((recording) => fixOf(reviews[recording.path])) ? FIX_LABEL : undefined, rows: sorted.map((recording) => jobRecordingRow(recording, { job, reviews, onOpenFile, onChanged: load })) }]} />;
 }
 
 /** Adds recording files straight to one job, from its Interview tab: the picker opens at once. */

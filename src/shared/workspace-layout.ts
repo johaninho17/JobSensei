@@ -10,6 +10,8 @@
 // Job folders are `jobs/<job-id>/` in both versions. Only the functions here translate; no other file may
 // hard-code a version-2 name.
 
+import { theirWords } from "./whose";
+
 export const LAYOUT_FILE = ".sensei/layout.json";
 export const LAYOUT_VERSIONS = [1, 2] as const;
 export type LayoutVersion = (typeof LAYOUT_VERSIONS)[number];
@@ -92,7 +94,7 @@ function suggestHome(entry: RootEntry, version: LayoutVersion, notes: string, re
   if (/^run\.paste-.*\.json$/i.test(entry.name)) return "Leftover from an old run. Move it to archive/.";
   if (DOCUMENT.test(entry.name) && /(resume|résumé|\bcv\b)/i.test(entry.name)) return "Looks like a resume. Move it to resumes/.";
   if (RECORDING.test(entry.name)) return `Looks like an interview recording. Move it into ${recordings}/ (Tidy files names it).`;
-  if (DOCUMENT.test(entry.name)) return `If it's about your career, add it from About you → Your files (it goes to ${notes}/).`;
+  if (DOCUMENT.test(entry.name)) return theirWords(`If it's about your career, add it from Your facts → Your files (it goes to ${notes}/).`);
   return "The app doesn't read files here. Move it into a folder, or to archive/.";
 }
 

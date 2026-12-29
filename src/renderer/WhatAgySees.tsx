@@ -2,6 +2,7 @@
 // career story give Agy on the next application. Read when the tab opens, so it always shows the saved state.
 import { useEffect, useState } from "react";
 import { agyInputLine, type AgyInputs } from "../shared/agy-inputs";
+import { theirWords } from "../shared/whose";
 import { EmptyLine } from "./States";
 
 type Preview = { styleRules: string[]; instructions: string[]; interviewLogistics: string[]; inputs: AgyInputs };
@@ -18,7 +19,7 @@ export function WhatAgySees() {
     <h3>Voice and story</h3>
     {preview.styleRules.length
       ? <ul className="settings-preview-list">{preview.styleRules.map((rule) => <li key={rule}>{rule}</li>)}</ul>
-      : <EmptyLine>Nothing yet. Add your writing voice and career story in About you.</EmptyLine>}
+      : <EmptyLine>{theirWords("Nothing yet. Add your writing voice and career story in Your facts.")}</EmptyLine>}
     <h3>Rules for every application</h3>
     <ul className="settings-preview-list">{preview.instructions.map((rule) => <li key={rule}>{rule}</li>)}</ul>
     {preview.interviewLogistics.length > 0 && <>

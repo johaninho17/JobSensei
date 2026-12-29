@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 import { MenuButton, type MenuChoice } from "./Menu";
 import { PLACES, isOpenPage, pageRow, placeOf, type PageKind, type PlaceId } from "./places";
 import { IS_MAC } from "./app-shared";
+import { PlaceMark } from "./StageMark";
+import { theirWords } from "../shared/whose";
 
 export function Wordmark({ onHome }: { onHome?: () => void }) {
   const mark = <><span className="wordmark-mark" aria-hidden="true">S</span><span className="wordmark-name">JobSensei{EDITION.subtitle && <small className="wordmark-edition">{EDITION.subtitle}</small>}</span></>;
@@ -34,7 +36,7 @@ export function TopBar({ open, onHome, onPlace, onSearch, onAddJob, recordName, 
     <Wordmark onHome={onHome} />
     <nav className="places" aria-label="Main">
       {PLACES.map((place) => <span key={place.id} className="place">
-        <button className="place-link" aria-current={place.id === here ? "page" : undefined} onClick={() => onPlace(place.id)}>{place.id === "record" && recordName ? recordName : place.label}</button>
+        <button className="place-link" aria-current={place.id === here ? "page" : undefined} onClick={() => onPlace(place.id)}><PlaceMark place={place.id} /><span>{place.id === "record" && recordName ? recordName : theirWords(place.label)}</span></button>
         {place.id === "record" && recordSwitch}
       </span>)}
     </nav>
@@ -56,7 +58,7 @@ export function PageRow({ open, onPage, notes }: { open: string; onPage: (kind: 
   const pages = pageRow(open);
   if (!pages.length) return null;
   const place = PLACES.find((candidate) => candidate.id === placeOf(open))!;
-  return <nav className="page-row" aria-label={`Pages in ${place.label}`}>
+  return <nav className="page-row" aria-label={`Pages in ${theirWords(place.label)}`}>
     {pages.map((page) => { const note = notes?.[page.kind]; return <button key={page.kind} aria-current={isOpenPage(page, open) ? "page" : undefined} onClick={() => onPage(page.kind)}>{page.label}{note && <span title={note.title}>{note.text}</span>}</button>; })}
   </nav>;
 }

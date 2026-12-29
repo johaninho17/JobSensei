@@ -45,6 +45,7 @@ import { showLine, useLineNews, type LineRef } from "./agy-line";
 import { moveToCandidate, openCandidate, showAllCandidates } from "./switch-candidate";
 import { hasUnsavedEdits, leaveBoxOnClose, leaveEdits, whenSaved } from "./unsaved";
 import { AboutYou } from "./AboutYou";
+import { InterviewsPage, type InterviewsView } from "./InterviewsPage";
 import { ABOUT_SECTIONS, type AboutSection } from "./about";
 import { PLACES, pageName, windowTitle, type PageKind, type PlaceId } from "./places";
 import { RECORD_PLACE } from "./words";
@@ -64,7 +65,7 @@ const emptySettings: Settings = { schemaVersion: 1, workspacePath: null, baseRes
 const AGY_PANEL_MIN = 300;
 const AGY_PANEL_MAX = 900;
 type JobLocation = { kind: "job"; jobId: string; tab: JobWorkspaceTab; roundId?: string };
-type PageLocation = { kind: Exclude<PageKind, "setup-home"> } | { kind: "setup-home"; /** The open section of About you; what is missing without one. */ section?: AboutSection };
+type PageLocation = { kind: Exclude<PageKind, "setup-home" | "interviews-home"> } | { kind: "interviews-home"; /** Practice is a page of its own under Interviews. */ view?: InterviewsView } | { kind: "setup-home"; /** The open section of Your facts; what is missing without one. */ section?: AboutSection };
 type WorkspaceLocation =
   | PageLocation
   | JobLocation
@@ -74,6 +75,7 @@ type WorkspaceLocation =
 function locationKey(location: WorkspaceLocation): string {
   if (location.kind === "job") return `job:${location.jobId}:${location.tab}:${location.roundId ?? ""}`;
   if (location.kind === "document") return `document:${location.relativePath}`;
+  if (location.kind === "interviews-home") return `interviews:${location.view ?? "home"}`;
   if (location.kind === "setup-home") return `about:${location.section ?? "missing"}`;
   return location.kind;
 }
@@ -132,7 +134,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   const promptRequestId = useRef(0);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  /** The section of About you that was open last; its place in the top bar comes back to it. */
+  /** The section of Your facts that was open last; its place in the top bar comes back to it. */
   const lastAbout = useRef<AboutSection>("missing");
   const [update, setUpdate] = useState<{ version: string; url: string } | null>(null);
   const [notificationsOn, setNotificationsOn] = useState(() => { try { return readSaved("sensei-notifications") !== "off"; } catch { return true; } });
@@ -415,7 +417,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       if (Date.now() - goPrefix.current < 1200) {
         goPrefix.current = 0;
         const page = goTarget(event.key, { jobSearch: FEATURES.jobSearch, interviews: FEATURES.interviews, agyPage: FEATURES.agyPage });
-        if (page) { event.preventDefault(); void (page === "setup-home" ? openAbout("files") : page === "interviews" ? showJobsList("interviewing") : showPage(page)); }
+        if (page) { event.preventDefault(); void (page === "setup-home" ? openAbout("files") : showPage(page)); }
         return;
       }
       const location = navigationHistory[navigationIndex];
@@ -743,7 +745,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     pushLocation({ kind: "job", jobId, tab: "overview" });
   }
 
-  /** About you on one section, from anywhere. */
+  /** Your facts on one section, from anywhere. */
   async function openAbout(section: AboutSection) {
     lastAbout.current = section;
     if (currentLocation.kind === "setup-home" && (currentLocation.section ?? "missing") === section) return;
@@ -752,10 +754,17 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   }
   async function showPage(kind: PageLocation["kind"]) {
     if (kind === "setup-home") return openAbout("missing");
+    if (kind === "interviews-home") return openInterviews("home");
     // Already there: nothing is left, so nothing is asked or marked as saved.
     if (currentLocation.kind === kind) return;
     if (!(await leaveEdits())) return;
     pushLocation({ kind });
+  }
+  /** Interviews, or its Practice page. */
+  async function openInterviews(view: InterviewsView) {
+    if (currentLocation.kind === "interviews-home" && (currentLocation.view ?? "home") === view) return;
+    if (!(await leaveEdits())) return;
+    pushLocation({ kind: "interviews-home", view });
   }
   /** A place in the top bar opens its first page. */
   function openPlace(place: PlaceId) {
@@ -824,7 +833,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       return;
     }
     if (run.call === "open-conversations") return;
-    if (run.call === "open-recordings") { void openAbout("recordings"); return; }
+    if (run.call === "open-recordings") { void openInterviews("home"); return; }
     if (run.call === "open-job-search") { showPage("search-home"); return; }
     setError(null);
     void window.sensei.jobSearch.run(run.call === "search-watched" ? "watched" : "search").then(
@@ -1123,10 +1132,10 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       writeSaved("sensei-known-context", JSON.stringify(seen));
       const copied = result.added.length - result.skipped.filter((item) => item.reason.startsWith("already added")).length;
       const skipped = result.skipped.filter((item) => !item.reason.startsWith("already added"));
-      // New files are read into evidence rows to approve in About you (U145); the check runs in the background.
+      // New files are read into evidence rows to approve in Your facts (U145); the check runs in the background.
       if (copied && FEATURES.dataAnalysis) void window.sensei.analysis.run().catch(() => undefined);
       const fresh = newlyAdded(result);
-      showToast([copied ? `Added ${plural(copied, "file")} to career files${FEATURES.dataAnalysis ? ". Facts to approve will appear in About you" : ", checked for Agy"}` : "", skipped.length ? `Skipped ${skipped.map((item) => `${item.name} (${item.reason})`).join("; ")}` : ""].filter(Boolean).join(". ") || "Those files were already in context", fresh.length ? () => void undoAdded(fresh) : undefined);
+      showToast([copied ? `Added ${plural(copied, "file")} to career files${FEATURES.dataAnalysis ? ". Facts to approve will appear in Your facts" : ", checked for Agy"}` : "", skipped.length ? `Skipped ${skipped.map((item) => `${item.name} (${item.reason})`).join("; ")}` : ""].filter(Boolean).join(". ") || "Those files were already in context", fresh.length ? () => void undoAdded(fresh) : undefined);
       void loadReadiness();
     } catch (caught) { setError(messageOf(caught, "Unable to add those files.")); }
   }
@@ -1273,7 +1282,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     ...favoriteJobs.map((job) => ({ id: `favorite:${job.id}`, title: `${jobCompany(job)}, ${job.title ?? "Role not recorded"}`, subtitle: "Favorite", keywords: "favorite starred", run: () => void openJob(job.id) })),
     ...PLACES.flatMap((place) => place.pages).filter((page) => page.kind !== "settings-home" && page.kind !== "setup-home").map((page) => ({ id: `go-${page.kind}`, title: `Go to ${page.label}`, subtitle: "", keywords: page.finds, run: () => void showPage(page.kind) })),
     ...(FEATURES.jobSearch ? [{ id: "go-search", title: "Go to the job search", subtitle: "Settings, runs, and jobs dealt with", keywords: "matches find companies watch schedule dismissed saved", run: () => void showPage("search-home") }] : []),
-    ...ABOUT_SECTIONS.map((section) => ({ id: `go-about-${section.id}`, title: `Go to ${section.label}`, subtitle: aboutName, keywords: `${section.finds} about you`, run: () => void openAbout(section.id) })),
+    ...ABOUT_SECTIONS.map((section) => ({ id: `go-about-${section.id}`, title: `Go to ${section.label}`, subtitle: aboutName, keywords: `${section.finds} your facts about you`, run: () => void openAbout(section.id) })),
     ...[["interviewing", "Interviewing"], ["applied", "Applied"], ["offer", "Offer"], ["archived", "Archived"], ["saved", "Saved"]].map(([group, label]) => ({ id: `filter:${group}`, title: `Show ${label.toLowerCase()} jobs`, subtitle: "Filter the Jobs page by status", keywords: `status:${group} filter`, run: () => showJobsList(group!) })),
     ...recentForStatus.flatMap((job) => TRACKER_STATUSES.filter((status) => status !== effectiveStatus(job)).map((status) => ({ id: `tracker:${job.id}:${status}`, title: `Mark ${jobCompany(job)} as ${TRACKER_LABELS[status].toLowerCase()}`, subtitle: job.title ?? "Recent job", keywords: `status ${status}`, run: () => void updateTracker(job.id, { status }) }))),
     { id: "export-csv", title: "Export all jobs to CSV", subtitle: "Save a spreadsheet of every job", keywords: "csv excel spreadsheet download", run: () => void window.sensei.jobs.exportCsv(jobsToCsv(jobs, CSV_COLUMNS)).then((path) => { if (path) showToast(`Saved ${jobs.length} jobs to ${path.split(/[\\/]/).pop()}`); }) },
@@ -1327,13 +1336,12 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   const careerFiles = <><ContextAdder onAdd={(kind, paths) => void addContextFiles(kind, paths)} /><div className="context-tree">{tree.length ? tree.map((node) => <TreeNode key={node.relativePath} node={node} selectedPath={selectedPath} baseResume={baseResume} onSelect={selectFile} selectedPaths={selectedCareerPaths} onTogglePath={togglePath} onDelete={deletePath} revealPath={treeRevealPath} />) : <EmptyLine>No career files yet.</EmptyLine>}</div></>;
   const resumeFiles = <ResumeFiles base={resumeSettings.baseResumePath} others={resumeSettings.secondaryResumePaths} onOpen={(path) => void selectFile(path)} onChoose={(role) => void chooseResume(role).then(() => loadReadiness())} onRemove={removeSecondary} />;
   const jobFileTree = <div className="context-tree">{jobTree.length ? jobTree.map((node) => <TreeNode key={node.relativePath} node={node} selectedPath={selectedPath} baseResume={baseResume} onSelect={selectFile} selectedPaths={selectedJobFiles} onTogglePath={togglePath} onDelete={deletePath} revealPath={treeRevealPath} />) : <EmptyLine>No job folders yet.</EmptyLine>}</div>;
-  // About you carries the open candidate's name in the Recruiter Edition.
-  const aboutPage = (section: AboutSection) => <AboutYou onSignIn={() => runSetupAction("agy")} name={aboutName} section={section} onSection={(next) => void openAbout(next)} loading={loading && !jobs.length} jobs={jobs}
-    onOpenFile={(path) => void selectFile(path)} onOpenInterview={(jobId, roundId) => void openJobView(jobId, "interview", roundId)}
+  // Your facts carries the open candidate's name in the Recruiter Edition.
+  const aboutPage = (section: AboutSection) => <AboutYou onSignIn={() => runSetupAction("agy")} name={aboutName} section={section} onSection={(next) => void openAbout(next)} loading={loading && !jobs.length}
     setup={<SetupSteps readiness={readiness} profile={candidateProfile} onProfileSaved={(next) => { if (next) setCandidateProfile(next); }} onRefresh={() => void loadReadiness()} onAction={runSetupAction} onReveal={(path) => void selectFile(path)} onAddLinkedin={() => void chooseResume("linkedin").then(() => loadReadiness())} />}
     newFiles={<NewFiles paths={newContextFiles} used={selectedCareerPaths} onOpen={(path) => void selectFile(path)} onReviewed={markContextReviewed} />}
     files={<YourFiles resumes={FEATURES.candidates ? undefined : resumeFiles} career={careerFiles} jobFiles={jobFileTree} jobFileCount={selectedJobFiles.length} onClearJobFiles={() => { setSelectedJobFiles([]); void updateContext(selectedCareerPaths, []); }} onToast={showToast} onFoldersChanged={() => void loadReadiness()} />}
-    numbers={FEATURES.overview ? <OverviewView jobs={jobs} onArchiveQuiet={archiveDays === null ? () => void startAutoArchive() : null} deleted={deletedJobs} onForget={(application) => void forgetApplication(application)} onOpenJobs={showJobsHome} onOpenList={showJobsList} onOpenInterviews={() => void openAbout("past")} /> : null}
+    numbers={FEATURES.overview ? <OverviewView jobs={jobs} onArchiveQuiet={archiveDays === null ? () => void startAutoArchive() : null} deleted={deletedJobs} onForget={(application) => void forgetApplication(application)} onOpenJobs={showJobsHome} onOpenList={showJobsList} onOpenInterviews={() => void openInterviews("home")} /> : null}
     candidate={FEATURES.candidates ? {
       resume: <BaseResumeTab path={baseResume} read={readiness?.items.find((item) => item.id === "resume")?.lines ?? []} viewer={<DocInline path={baseResume} label="base resume" />} onReplace={() => void chooseResume("base").then(() => loadReadiness())} />,
       resumes: resumeFiles,
@@ -1396,6 +1404,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
             if (candidateId === candidates?.activeId) { showPage("jobs-home"); return; }
             void openCandidate(candidateId).catch((caught) => setError(messageOf(caught, "Couldn't open that candidate.")));
           }} />
+          : FEATURES.interviews && currentLocation.kind === "interviews-home" ? <InterviewsPage view={currentLocation.view ?? "home"} onView={(view) => void openInterviews(view)} loading={loading && !jobs.length} jobs={jobs} onOpenFile={(path) => void selectFile(path)} onOpenInterview={(jobId, roundId) => void openJobView(jobId, "interview", roundId)} onOpenJobs={showJobsHome} />
           : currentLocation.kind === "setup-home" ? aboutPage(currentLocation.section ?? "missing")
           : currentLocation.kind === "docs-home" ? <DocsView />
           : !FEATURES.candidates && currentLocation.kind === "settings-home" ? <SettingsView archiveDays={archiveDays ?? null} onArchiveDays={async (days) => { setArchiveDays(await window.sensei.jobs.setAutoArchiveDays(days)); if (days !== null) void sweepQuiet(); }} profile={candidateProfile} settings={resumeSettings}

@@ -989,7 +989,6 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .section-nav button { display: block; width: 100%; min-height: var(--control-s); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-s); color: var(--muted); background: none; font: var(--fw-normal) var(--fs-14) var(--font-ui); text-align: left; cursor: pointer; }
 .section-nav button:hover { background: var(--hover); color: var(--ink); }
 .section-nav button[aria-current="page"] { color: var(--ink); background: var(--raised); box-shadow: 0 0 0 1px var(--line); font-weight: var(--fw-strong); }
-.section-nav-group { margin: var(--space-3) 0 var(--space-1); padding: 0 var(--space-3); color: var(--muted); font: var(--fw-strong) var(--fs-13) var(--font-ui); }
 .detail-columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-items: start; }
 .detail-columns.has-rail { grid-template-columns: minmax(0, 1fr) var(--rail-w); }
 .detail-rail { display: grid; gap: var(--space-3); position: sticky; top: 0; }

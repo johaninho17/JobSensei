@@ -30,7 +30,7 @@ try {
     const target = name.startsWith("Job") ? "Jobs" : name;
     const inRow = page.locator(".page-row button", { hasText: target });
     const section = page.locator(".about-page .section-nav button", { hasText: target });
-    // The place that has the page: by its own name, by its row of pages, or by a section of About you.
+    // The place that has the page: by its own name, by its row of pages, or by a section of Your facts.
     for (const place of await page.locator(".place-link").all()) {
       await place.click(); await page.waitForTimeout(300);
       if ((await place.innerText()).trim() === target) break;

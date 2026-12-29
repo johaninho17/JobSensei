@@ -1,17 +1,19 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { placesFor } from "../src/renderer/places";
+import { goTarget } from "../src/shared/shortcuts";
 
-// U229: the interviews that are on stand on the Jobs page, the past ones, Get better and Recordings in About you.
+// U236: everything about interviews has its own place; the jobs that are interviewing stand on the Jobs page too.
 describe("where interviews live", () => {
   const home = readFileSync("src/renderer/JobsHome.tsx", "utf8");
   const about = readFileSync("src/renderer/AboutYou.tsx", "utf8");
   const recordings = readFileSync("src/renderer/Recordings.tsx", "utf8");
-  it("Past interviews, Get better and Recordings stand in About you", () => {
-    expect(about).toContain("<PastInterviews ");
-    expect(about).toContain("<GetBetterView ");
-    expect(about).toContain("<RecordingsList ");
+  const page = readFileSync("src/renderer/InterviewsPage.tsx", "utf8");
+  it("Interviews holds what is coming, the coaching and everything done, and Your facts none of it", () => {
+    for (const part of ["<ComingCard ", "<BetterCard ", "<BetterRest ", "<Done "]) expect(page).toContain(part);
+    expect(about).not.toMatch(/Recordings|MockInterview|BetterCard|PastInterviews/);
     // No role memory or interview voice files: Get better replaced them.
-    for (const page of [home, about, recordings]) expect(page).not.toMatch(/interview_voice|interview-memory|Role memory/);
+    for (const text of [home, about, recordings, page]) expect(text).not.toMatch(/interview_voice|interview-memory|Role memory/);
   });
   it("draws every process from the shared list of rounds, so a recorded interview shows (#587)", () => {
     expect(home).toContain("interviewsOpen(job), isArchived(job))");
@@ -22,21 +24,29 @@ describe("where interviews live", () => {
   });
   it("lists the jobs the shared rule names, and the job page's round line shows recorded interviews (#590)", () => {
     expect(home).toContain("activeInterviews(jobs)");
-    expect(readFileSync("src/renderer/PastInterviews.tsx", "utf8")).toContain("interviewJobs(jobs).filter(interviewIsPast)");
     expect(readFileSync("src/renderer/JobWorkspace.tsx", "utf8")).toContain('(tracked !== "saved" || steps.length > 0 || view === "interview")');
   });
   it("says what fills Get better: a recording Agy reads or a mock it reviews (#590)", () => {
     const better = readFileSync("src/renderer/GetBetter.tsx", "utf8");
     expect(better).not.toContain("first recorded interview");
-    // Both ways to fill it are buttons at the top of the page, on every section (U208, U229).
-    expect(about).toMatch(/onClick=\{startMock\}>Practice out loud/);
-    expect(about).toMatch(/onClick=\{\(\) => setAdding\(true\)\}>Add a recording/);
+    // Both ways to fill it are buttons at the top of the page (U208, U236).
+    expect(page).toMatch(/onClick=\{\(\) => practice\(\{\}\)\}>Practice/);
+    expect(page).toMatch(/onClick=\{\(\) => setAdding\(true\)\}>Add a recording/);
   });
-  it("each fact is asked about once, on What is missing, and Get better folds all but the first three (U208)", () => {
+  it("each fact is asked about once, on What is missing, and the coaching shows one item until the rest is asked for (U236)", () => {
     const better = readFileSync("src/renderer/GetBetter.tsx", "utf8");
-    expect(better).toContain("const FIRST = 3;");
+    expect(page).toContain("restOpen && <BetterRest ");
     expect(better).not.toContain("<FactsToApprove />");
     expect(about.match(/<FactsToApprove \/>/g)).toHaveLength(1);
+  });
+  it("the old places open the new page: the shortcut, Agy's actions, and Numbers (U236)", () => {
+    expect(goTarget("i", { jobSearch: true, interviews: true })).toBe("interviews-home");
+    const app = readFileSync("src/renderer/App.tsx", "utf8");
+    expect(app).toContain('if (run.call === "open-recordings") { void openInterviews("home"); return; }');
+    expect(app).toContain('onOpenInterviews={() => void openInterviews("home")}');
+    // The search finds it by the names its parts had.
+    const finds = placesFor({ agyPage: true, candidates: false, interviews: true }).find((place) => place.id === "interviews")!.pages[0]!.finds;
+    for (const old of ["recordings", "mock", "get better", "past interviews"]) expect(finds).toContain(old);
   });
   it("says why career files can't be read, instead of doing nothing (#654)", () => {
     const notice = readFileSync("src/renderer/ContentNotice.tsx", "utf8");

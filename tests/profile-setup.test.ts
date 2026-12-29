@@ -69,11 +69,11 @@ describe("What is missing (U229)", () => {
   });
 });
 
-describe("the sections of About you (U229)", () => {
-  const solo = { candidates: false, interviews: true, mockInterview: true, overview: true, contentRefresh: true, interviewProfile: true };
-  const recruiter = { candidates: true, interviews: false, mockInterview: false, overview: false, contentRefresh: false, interviewProfile: false };
-  it("start with what is missing, then the person's facts, then their interviews", () => {
-    expect(aboutSections(solo).map((entry) => entry.label)).toEqual(["What is missing", "Your files", "Story bank", "Answers and bullets", "Get better", "Recordings", "Mock interviews", "Past interviews", "Numbers"]);
+describe("the sections of Your facts (U229, U236)", () => {
+  const solo = { candidates: false, overview: true, interviewProfile: true };
+  const recruiter = { candidates: true, overview: false, interviewProfile: false };
+  it("start with what is missing, then the person's own; interviews are a place of their own", () => {
+    expect(aboutSections(solo).map((entry) => entry.label)).toEqual(["What is missing", "Your files", "Story bank", "Answers and bullets", "Numbers"]);
   });
   it("the Recruiter Edition has the candidate's own, and nothing about interviews", () => {
     expect(aboutSections(recruiter).map((entry) => entry.label)).toEqual(["What is missing", "Base resume", "Files", "Other resumes", "Notes", "Their settings"]);

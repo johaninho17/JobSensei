@@ -14,6 +14,7 @@
 /* A list in groups. */
 .grouped-list { --list-cols: minmax(0, 6fr) minmax(0, 2.2fr) minmax(0, 3.2fr); container: grouped-list / inline-size; }
 .grouped-list[data-columns="recordings"] { --list-cols: minmax(0, 4.4fr) minmax(0, 2fr) minmax(0, 1fr) minmax(0, 5fr); }
+.grouped-list[data-columns="done"] { --list-cols: minmax(0, 3.4fr) minmax(0, 2.4fr) minmax(0, 1fr) 84px minmax(0, 4.6fr); }
 .grouped-list ul { margin: 0; padding: 0; list-style: none; }
 .list-group { padding-bottom: var(--space-4); }
 /* The heading stands in the rows' own columns, so its label is above the last one, and stays in sight over a long group. */
@@ -73,6 +74,12 @@ button.list-open { cursor: pointer; }
 .list-group .list-state.is-alert { color: var(--risk); font-weight: var(--fw-strong); }
 /* Where no heading says the stage: search results. */
 .list-stage { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 1px var(--space-2); border-radius: var(--radius-pill); color: var(--stage); background: var(--stage-tint); font-size: var(--fs-14); font-weight: var(--fw-strong); }
+/* How an interview went, always in words. */
+.outcome { display: inline-block; padding: 1px var(--space-2); border-radius: var(--radius-pill); color: var(--ink); background: var(--hover); font-size: var(--fs-14); font-weight: var(--fw-strong); white-space: nowrap; }
+.outcome.is-well { color: var(--accent); background: var(--own-tint); }
+.outcome.is-weak { color: var(--risk); background: var(--risk-tint); }
+/* The mark of what is kept, before its word. */
+[data-columns="done"] .list-title .stage-mark { margin-right: var(--space-2); color: var(--muted); vertical-align: -2px; }
 .list-stage .stage-mark { width: 14px; height: 14px; }
 .list-detail { margin-right: var(--space-3); padding: var(--space-3) var(--space-wide) var(--space-4); border-top: 1px solid var(--line); }
 /* Every row of a list with columns ends in the same 32 px, so its cells stand under the heading's. */
@@ -80,8 +87,8 @@ button.list-open { cursor: pointer; }
 [data-columns] .group-row > :not(.list-open) { position: absolute; right: 0; }
 [data-columns] .group-row > .job-more, [data-columns] .group-row > .jobs-menu .job-more { width: 32px; }
 [data-columns] .group-row > .btn-small { right: 40px; }
-[data-columns="recordings"] .group-row:has(> .btn-small) .list-state { padding-right: 140px; }
-[data-columns="recordings"] .group-row > .btn-small { right: 0; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+:is([data-columns="recordings"], [data-columns="done"]) .group-row:has(> .btn-small) .list-state { padding-right: 140px; }
+:is([data-columns="recordings"], [data-columns="done"]) .group-row > .btn-small { right: 0; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
 /* A job (#791, U234): the role and where it stands, then company and place under it, at every width. */
 [data-columns="jobs"] .list-open { display: flex; flex-wrap: wrap; gap: 2px var(--space-4); }
 [data-columns="jobs"] .list-group .list-open { padding-block: 10px; }
@@ -108,17 +115,17 @@ button.list-open { cursor: pointer; }
 }
 /* A recording's thing to do better is read whole, so narrow it gets the line under the name. */
 @container grouped-list (max-width: 760px) {
-  [data-columns="recordings"] .list-open { display: flex; flex-wrap: wrap; gap: 0 14px; }
-  [data-columns="recordings"] .list-title { flex: 1 1 40%; }
-  [data-columns="recordings"] :is(.list-place, .list-fact) { font-size: var(--fs-14); }
-  [data-columns="recordings"] .list-state { flex: 1 0 100%; padding-left: 20px; font-size: var(--fs-14); }
-  [data-columns="recordings"] .list-label { display: none; }
-  [data-columns="recordings"] .list-head > div { grid-column: 1 / -1; }
-  [data-columns="recordings"] .group-row { flex-wrap: wrap; row-gap: 0; }
-  [data-columns="recordings"] .group-row::after { display: none; }
-  [data-columns="recordings"] .group-row .list-open { flex-basis: 100%; }
-  [data-columns="recordings"] .group-row > .btn-small { position: static; margin: 0 0 var(--space-2) 20px; }
-  [data-columns="recordings"] .group-row:has(> .btn-small) .list-state { padding-right: 0; }
+  :is([data-columns="recordings"], [data-columns="done"]) .list-open { display: flex; flex-wrap: wrap; gap: 0 14px; }
+  :is([data-columns="recordings"], [data-columns="done"]) .list-title { flex: 1 1 40%; }
+  :is([data-columns="recordings"], [data-columns="done"]) :is(.list-place, .list-fact) { font-size: var(--fs-14); }
+  :is([data-columns="recordings"], [data-columns="done"]) .list-state { flex: 1 0 100%; padding-left: 20px; font-size: var(--fs-14); }
+  :is([data-columns="recordings"], [data-columns="done"]) .list-label { display: none; }
+  :is([data-columns="recordings"], [data-columns="done"]) .list-head > div { grid-column: 1 / -1; }
+  :is([data-columns="recordings"], [data-columns="done"]) .group-row { flex-wrap: wrap; row-gap: 0; }
+  :is([data-columns="recordings"], [data-columns="done"]) .group-row::after { display: none; }
+  :is([data-columns="recordings"], [data-columns="done"]) .group-row .list-open { flex-basis: 100%; }
+  :is([data-columns="recordings"], [data-columns="done"]) .group-row > .btn-small { position: static; margin: 0 0 var(--space-2) 20px; }
+  :is([data-columns="recordings"], [data-columns="done"]) .group-row:has(> .btn-small) .list-state { padding-right: 0; }
 }
 @container grouped-list (max-width: 620px) {
   .list-head > div { flex-wrap: wrap; row-gap: 0; }

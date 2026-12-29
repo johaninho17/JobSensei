@@ -3,13 +3,14 @@
  * entries. The row is scaffolding: a journey that takes a page into another one deletes its line here, and a place
  * left with one page shows no row. tests/places.test.ts checks that every page has exactly one place.
  */
+import { theirWords } from "../shared/whose";
 import { JOB_SEARCH, RECORD_PLACE } from "./words";
 
-export type PageKind = "jobs-home" | "search-home" | "setup-home" | "settings-home" | "agy-home" | "docs-home" | "pipeline-home" | "postings-home" | "reports-home";
-export type PlaceId = "candidates" | "jobs" | "record" | "settings";
+export type PageKind = "jobs-home" | "search-home" | "interviews-home" | "setup-home" | "settings-home" | "agy-home" | "docs-home" | "pipeline-home" | "postings-home" | "reports-home";
+export type PlaceId = "candidates" | "jobs" | "interviews" | "record" | "settings";
 
 /** What an edition has of the pages that not every edition has. */
-export type PlaceFeatures = { agyPage: boolean; candidates: boolean };
+export type PlaceFeatures = { agyPage: boolean; candidates: boolean; interviews: boolean };
 
 export type PlacePage = {
   kind: PageKind;
@@ -29,11 +30,15 @@ const TABLE: Place[] = [
     { kind: "reports-home", label: "Reports", finds: "numbers weekly", only: "candidates" },
   ] },
   { id: "jobs", label: "Jobs", pages: [
-    { kind: "jobs-home", also: "search-home", label: "Jobs", finds: "home list board queue interviews offers" },
+    { kind: "jobs-home", also: "search-home", label: "Jobs", finds: "home list board queue offers" },
+  ] },
+  { id: "interviews", label: "Interviews", only: "interviews", pages: [
+    // One page (U236); the names its parts had when they were pages of their own still find it.
+    { kind: "interviews-home", label: "Interviews", finds: "coming up recordings practice mock get better do better past interviews transcript", only: "interviews" },
   ] },
   { id: "record", label: RECORD_PLACE, pages: [
     // One page; its sections are listed in about.ts, and the search finds each of them.
-    { kind: "setup-home", label: RECORD_PLACE, finds: "profile" },
+    { kind: "setup-home", label: RECORD_PLACE, finds: "profile about you" },
   ] },
   { id: "settings", label: "Settings", pages: [
     { kind: "settings-home", label: "Settings", finds: "preferences writing letter privacy backup identity" },
@@ -48,7 +53,7 @@ export function placesFor(features: PlaceFeatures): Place[] {
   return TABLE.filter(on).map((place) => ({ ...place, pages: place.pages.filter(on) }));
 }
 
-export const PLACES = placesFor({ agyPage: FEATURES.agyPage, candidates: FEATURES.candidates });
+export const PLACES = placesFor({ agyPage: FEATURES.agyPage, candidates: FEATURES.candidates, interviews: FEATURES.interviews });
 
 const holds = (page: PlacePage, kind: string) => page.kind === kind || page.also === kind;
 
@@ -70,4 +75,4 @@ export function windowTitle(page: string | null, person: string | null | undefin
   return [page, person === page ? null : person, product].filter(Boolean).join(" · ");
 }
 /** A page by its name; the job search has none in the table. */
-export const pageName = (kind: string): string | null => kind === "search-home" ? JOB_SEARCH : PLACES.flatMap((place) => place.pages).find((page) => page.kind === kind)?.label ?? null;
+export const pageName = (kind: string): string | null => kind === "search-home" ? JOB_SEARCH : theirWords(PLACES.flatMap((place) => place.pages).find((page) => page.kind === kind)?.label ?? "") || null;

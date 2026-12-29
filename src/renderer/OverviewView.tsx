@@ -1,4 +1,4 @@
-/** Numbers, in About you (#490): how your search is going, from data the app already has. Not a Today page (U91): only
+/** Numbers, in Your facts (#490): how your search is going, from data the app already has. Not a Today page (U91): only
  * what needs you when something does, your numbers, and Agy's quota. */
 import { useEffect, useMemo, useState } from "react";
 import { TASK_DEFAULTS, poolLabel } from "../shared/agy-models";

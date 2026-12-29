@@ -124,23 +124,17 @@ export function SettingsRow({ title, note, tip, control, htmlFor, wide }: { titl
   </div>;
 }
 
-/** A vertical list of sections (Settings, Docs): one is open at a time. Optional group labels sit between items. */
+/** A vertical list of sections (Settings, Docs): one is open at a time. */
 export function SectionNav<T extends string>({ label, items, value, onChange }: {
   label: string;
-  items: Array<{ id: T; label: string; group?: string }>;
+  items: Array<{ id: T; label: string }>;
   value: T;
   onChange: (id: T) => void;
 }) {
-  let group: string | undefined;
   return <nav className="section-nav" aria-label={label}>
-    {items.map((item) => {
-      const heading = item.group && item.group !== group ? item.group : null;
-      group = item.group ?? group;
-      return <div key={item.id} className="section-nav-item">
-        {heading && <p className="section-nav-group">{heading}</p>}
-        <button type="button" aria-current={item.id === value ? "page" : undefined} onClick={() => onChange(item.id)}>{item.label}</button>
-      </div>;
-    })}
+    {items.map((item) => <div key={item.id} className="section-nav-item">
+      <button type="button" aria-current={item.id === value ? "page" : undefined} onClick={() => onChange(item.id)}>{item.label}</button>
+    </div>)}
   </nav>;
 }
 

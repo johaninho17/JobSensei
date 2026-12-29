@@ -11,9 +11,9 @@ JobSensei tailors applications from your own files: your base resume, your caree
 
 ## What makes it much better
 
-- **Work records** (About you → Your files). Add what you have in any form: notes, an old resume, a PDF or Word file. Agy reads each new file and suggests short facts from it in About you → What is missing; the ones you accept are what drafts are built from.
+- **Work records** (Your facts → Your files). Add what you have in any form: notes, an old resume, a PDF or Word file. Agy reads each new file and suggests short facts from it in Your facts → What is missing; the ones you accept are what drafts are built from.
 - **When things happened.** Say which work belongs to your current role and which was earlier (a role change inside the same company counts). Drafts and interview answers then tell your current work as "now" and the rest in order.
-- **Other resumes and your LinkedIn export** (About you → Your files). They confirm dates and older roles.
+- **Other resumes and your LinkedIn export** (Your facts → Your files). They confirm dates and older roles.
 - **A writing voice** (Settings → Writing). A few lines on how you write; letters and answers then sound like you.
 - **Names to keep private** (Settings → Truth and privacy). Clients and partners are described, never named, in anything you send.
 <!-- /feature -->
@@ -36,8 +36,8 @@ JobSensei Recruiter Edition tailors resumes for your candidates from their own f
 - **Resumes only.** The Recruiter Edition writes no cover letters: you send the client the resume and your own note.
 <!-- /feature -->
 <!-- feature:interviews -->
-- **A story bank** (About you → Story bank). Six to eight real stories, each opening with what happened and ending with how it turned out. Interview prep picks from these.
-- **Recordings of interviews and practice interviews** (your `debrief` folder, then About you → Recordings). They teach the app how you speak, which questions you find hard, and new stories.
+- **A story bank** (Your facts → Story bank). Six to eight real stories, each opening with what happened and ending with how it turned out. Interview prep picks from these.
+- **Recordings of interviews and practice interviews** (your `debrief` folder, then the Interviews page). They teach the app how you speak, which questions you find hard, and new stories.
 <!-- /feature -->
 
 ## A good routine
@@ -54,5 +54,5 @@ JobSensei Recruiter Edition tailors resumes for your candidates from their own f
 4. Keep the status current. **Reports** turns it into a client update, and shows jobs waiting for a candidate's approval.
 <!-- /feature -->
 <!-- feature:profileQuestions -->
-4. When **About you** shows **Questions for you**, answer them: each answer updates your career records.
+4. When **Your facts** shows **Questions for you**, answer them: each answer updates your career records.
 <!-- /feature -->

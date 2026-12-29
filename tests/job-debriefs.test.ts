@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { isOfRound } from "../src/renderer/Recordings";
+import { isOfRound } from "../src/shared/recordings";
 import { matchJob } from "../electron/content-refresh";
 
 // #282: a job's debriefs (linked by file name) show on its Interview tab, this round's first.

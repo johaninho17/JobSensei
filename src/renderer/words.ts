@@ -2,7 +2,7 @@
 // bar and the shared parts included; nothing else writes them out (tests/redesign-rules.test.ts).
 
 /** The place with everything about the person. The Recruiter Edition shows the open candidate's name instead. */
-export const RECORD_PLACE = "About you";
+export const RECORD_PLACE = "Your facts";
 /** Takes back "applied" on a job marked today. */
 export const NOT_SENT = "I didn't send it";
 /** The page where the app looks for jobs. */

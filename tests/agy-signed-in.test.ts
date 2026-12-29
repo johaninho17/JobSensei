@@ -43,7 +43,7 @@ describe("Agy's sign-in on the Jobs page and the top bar", () => {
       expect(line(state)).toContain(`>${step}</button>`);
       expect(line(state, true)).toContain("in the Agy panel.");
       expect(line(state, true)).not.toContain("<button");
-      expect(line(state) + line(state, true)).not.toMatch(/About you|Open the Agy panel/);
+      expect(line(state) + line(state, true)).not.toMatch(/Your facts|Open the Agy panel/);
     }
     expect(line({ ...none, agyInstalling: true })).toContain("Getting Agy from Google.");
     expect(line(readiness("missing", false))).toContain("Open About you");

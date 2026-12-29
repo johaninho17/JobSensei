@@ -21,7 +21,7 @@ Without a Google AI Pro subscription, Antigravity offers only Gemini 4 Hydrogen,
 ## A draft says something that isn't true, or misses something real
 
 <!-- feature:!candidates -->
-Drafts only use your work records. Add or fix the record (About you → Your files), then run the job again from its ⋯ menu. Editing the draft by hand fixes only that one job.
+Drafts only use your work records. Add or fix the record (Your facts → Your files), then run the job again from its ⋯ menu. Editing the draft by hand fixes only that one job.
 <!-- /feature -->
 <!-- feature:candidates -->
 Drafts only use the candidate's files and your notes. Add a line to their notes or fix the file (the candidate → Notes or Files), then run the job again from its ⋯ menu. Editing the draft by hand fixes only that one job. A rule for every job (wording, things never to write) goes in Instructions for Agy instead (Settings, or the candidate → Their settings for one).
@@ -47,7 +47,7 @@ Postings marks why: no base resume yet, the company is on their skip list or is 
 
 ## The base resume isn't accepted
 
-Use Word (.docx), Markdown (.md), or a PDF with selectable text. A scanned PDF has no text to read: export the resume as a PDF again from Word or Google Docs, or use the Word file. **About you → What is missing** lists what JobSensei read so you can check it.
+Use Word (.docx), Markdown (.md), or a PDF with selectable text. A scanned PDF has no text to read: export the resume as a PDF again from Word or Google Docs, or use the Word file. **Your facts → What is missing** lists what JobSensei read so you can check it.
 <!-- feature:interviews -->
 
 ## Interview prep tells old facts
