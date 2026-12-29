@@ -103,6 +103,12 @@ describe("the app's background runs and a job's last conversation", () => {
     expect(background.map((entry) => conversationLines(entry, jobs)[0])).toEqual([{ jobId: null, company: null, role: "Clinic Nurse at Harbor Pine", what: "Answered application questions", own: false }]);
   });
 
+  it("the page labels the columns, and the background runs stay closed with their count", async () => {
+    const page = await readFile("src/renderer/AgyConversations.tsx", "utf8");
+    for (const head of ["Job", "When", "What was done"]) expect(page).toContain(`<span role="columnheader">${head}</span>`);
+    expect(page).toMatch(/title="The app's background runs" count=\{background\.length\} defaultOpen=\{false\}/);
+  });
+
   it("the job's menu offers it only when there is one, and only with the Agy page", async () => {
     const page = await readFile("src/renderer/JobWorkspace.tsx", "utf8");
     expect(page).toContain("{lastConversation?.jobId === job.id && <button");

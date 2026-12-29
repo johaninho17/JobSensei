@@ -26,10 +26,12 @@ export function AgyMemory() {
     </div>
     {busy && <p role="status" className="agy-busy">Stopping Agy and deleting…</p>}
     {problem && <p role="alert" className="form-error">{problem}</p>}
-    {items && items.length > 0 && <ul className="agy-actions">{items.map((item) => <li key={item.id}>
-      <div><strong>Saved {when(item.updatedAt)}</strong><p className="muted">{size(item.bytes)}</p></div>
-      <span />
-      <button className="btn-quiet" disabled={busy} onClick={() => void remove([item.id])}>Delete</button>
-    </li>)}</ul>}
+    {items && items.length > 0 && <div className="job-list" role="table" aria-label="What Agy remembers">
+      <div role="row" className="agy-memory-row agy-conversation-head"><span role="columnheader">Saved</span><span role="columnheader">Size</span><span role="columnheader"><span className="sr-only">Delete</span></span></div>
+      {items.map((item) => <div key={item.id} role="row" className="agy-memory-row">
+        <strong role="cell" className="tabular">{when(item.updatedAt)}</strong><span role="cell">{size(item.bytes)}</span>
+        <span role="cell"><button className="btn-quiet" disabled={busy} aria-label={`Delete the item saved ${when(item.updatedAt)}`} onClick={() => void remove([item.id])}>Delete</button></span>
+      </div>)}
+    </div>}
   </div>;
 }

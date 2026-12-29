@@ -6,6 +6,7 @@ import { toast } from "./app-shared";
 import { useUnsavedEdits } from "./unsaved";
 import { CONNECTED, DEFAULT_AGY_BEHAVIOR, FRAMING_FLOOR, FRAMING_LABELS, FRAMING_STOPS, type FramingStop, agyBehaviorSchema, bandFor, effectiveBehavior, settingScore, type AgyBehavior, type BehaviorSetting } from "../shared/agy-behavior";
 import { FIT_STRICTNESS, FIT_STRICTNESS_LABELS, strictnessCredit, type FitStrictness } from "../shared/fit-credit";
+import { BEHAVIOR_EFFECTS, type BehaviorEffect } from "../shared/behavior-effects";
 import { theirWords } from "../shared/whose";
 
 const SETTING_ROWS: Array<{ id: BehaviorSetting; title: string; value: (behavior: AgyBehavior) => string; help: string }> = [
@@ -14,6 +15,15 @@ const SETTING_ROWS: Array<{ id: BehaviorSetting; title: string; value: (behavior
   { id: "fit-gate", title: "Fit needed to apply", value: (behavior) => `${behavior.fit.gate} of 5`, help: "Jobs at or above this fit are marked worth applying to." },
   { id: "lines-reworked", title: "Resume lines reworked", value: (behavior) => behavior.linesReworked === 0 ? "None: bullets stay as written, skills lines are tailored" : `Up to ${behavior.linesReworked} bullets per resume`, help: "The most bullets that may be rewritten for a job. One is rewritten only when your evidence shows something the job asks for; earlier roles count too." },
 ];
+
+/** What a setting changes, as labelled values beside it (#801). Only on the Agy page; the Recruiter Edition keeps its rows. */
+function Effect({ effect, leniency }: { effect: BehaviorEffect; leniency?: number }) {
+  return <dl className="behavior-effect">
+    <div><dt>Changes</dt><dd>{effect.changes}</dd></div>
+    {effect.leaves && <div><dt>Stays the same</dt><dd>{effect.leaves}</dd></div>}
+    {leniency !== undefined && <div><dt>Leniency</dt><dd className="tabular">{leniency} of 10</dd></div>}
+  </dl>;
+}
 
 /** A number box for one fit setting; out-of-range values are clamped on save by the schema. */
 function NumberField({ label, value, min, max, step, onChange }: { label: string; value: number; min: number; max: number; step: number; onChange: (value: number) => void }) {
@@ -54,13 +64,19 @@ export function AgyBehaviorSettings({ saved, onSave }: { saved: AgyBehavior; onS
   };
   return <>
     <p className={`settings-score-big is-${score.band}`}><strong className="tabular">{score.score}</strong> of 100 · {band.label}</p>
-    <ul className="agy-actions">{SETTING_ROWS.map((row) => <li key={row.id}>
+    {FEATURES.agyPage ? <ul className="behavior-list">{SETTING_ROWS.map((row) => <li key={row.id}>
+      <div className="behavior-head"><strong>{row.title}</strong><span className="agy-where">{CONNECTED.has(row.id) ? "Your setting" : "App rule"}</span></div>
+      {CONNECTED.has(row.id) && editors[row.id]}
+      <Effect effect={BEHAVIOR_EFFECTS[row.id](behavior)} leniency={score.parts[row.id]} />
+      <details className="behavior-about"><summary aria-label={`About ${row.title.toLowerCase()}`}>About this setting</summary><p>{`${row.value(behavior)}. ${row.help}`}</p></details>
+    </li>)}</ul> : <ul className="agy-actions">{SETTING_ROWS.map((row) => <li key={row.id}>
       <div><strong>{row.title}</strong><p>{theirWords(`${row.value(behavior)}. ${row.help}`)}</p>{CONNECTED.has(row.id) && editors[row.id]}</div>
       <span className="agy-where">{score.parts[row.id]} of 10</span>
       <span className="agy-where">{CONNECTED.has(row.id) ? "Your setting" : "App rule"}</span>
-    </li>)}</ul>
+    </li>)}</ul>}
     <section className="behavior-weights" aria-labelledby="behavior-weights-title">
       <h2 id="behavior-weights-title">Fit score weights</h2>
+      {FEATURES.agyPage && <Effect effect={BEHAVIOR_EFFECTS.weights(behavior)} />}
       <div className="behavior-fields">
         <NumberField label="Core work" value={draft.fit.weights.core} min={1} max={100} step={1} onChange={(value) => setWeight("core", value)} />
         <NumberField label="Technical" value={draft.fit.weights.technical} min={0} max={100} step={1} onChange={(value) => setWeight("technical", value)} />
@@ -73,6 +89,7 @@ export function AgyBehaviorSettings({ saved, onSave }: { saved: AgyBehavior; onS
     </section>
     {FEATURES.jobSearch && <section className="behavior-ranking" aria-labelledby="behavior-ranking-title">
       <h2 id="behavior-ranking-title">How Job Search ranks matches</h2>
+      {FEATURES.agyPage && <Effect effect={BEHAVIOR_EFFECTS.ranking(behavior)} />}
       {RANKING_SLIDERS.map((slider) => <label key={slider.key} className="behavior-slider"><span>{slider.label} <strong className="tabular">{draft.search[slider.key].toFixed(2).replace(/0$/, "")}</strong></span>
         <input type="range" min={0} max={slider.max} step={0.05} value={draft.search[slider.key]} aria-describedby={`rank-${slider.key}`} onChange={(event) => { const value = Number(event.target.value); setDraft((current) => ({ ...current, search: { ...current.search, [slider.key]: value } })); setState("idle"); }} />
         <small id={`rank-${slider.key}`} className="muted">{slider.help}</small>
