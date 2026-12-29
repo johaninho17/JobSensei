@@ -35,7 +35,7 @@ describe("a narrow window keeps the page readable", () => {
   });
 
   it("uses the same width for the click, the job tabs and the styles, and the window can reach 720", () => {
-    expect(readFileSync("src/renderer/layout.css", "utf8")).toContain("@container app-page (max-width: 699.98px) {\n  .peek-panel { display: none; }");
+    expect(readFileSync("src/renderer/layout.css", "utf8")).toContain("@container app-page (max-width: 699.98px) {\n  .workspace-tabs-row .workspace-tabs { gap: var(--space-3); }");
     expect(readFileSync("electron/main.ts", "utf8")).toContain("minWidth: 720");
   });
 });

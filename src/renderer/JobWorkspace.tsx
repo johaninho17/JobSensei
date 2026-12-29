@@ -979,15 +979,17 @@ function FitPanel({ job }: { job: JobFolderSummary }) {
 type AskedRow = { id: string; text: string; tone: "blocker" | "learnable" | "met" | "open"; mark: string; says: string };
 /** How many requests stand open; the rest is behind one button (#789). */
 const FIRST_ASKED = 5;
-/** What the posting asks for, each with its mark: those to look at first, five of them, then Show all. */
+/** How many rows show at first: a button is worth it only when it hides three or more. */
+export const firstAsked = (rows: number, asks: number): number => { const first = Math.max(FIRST_ASKED, asks); return rows - first < 3 ? rows : first; };
+/** What the posting asks for, each with its mark: those to look at first, then Show all. */
 function AskedList({ rows, under }: { rows: AskedRow[]; under?: (row: AskedRow) => React.ReactNode }) {
   const [all, setAll] = useState(false);
   // A row with a question under it is never hidden.
   const asks = rows.filter((row) => under?.(row));
-  const shown = all ? rows : [...asks, ...rows.filter((row) => !asks.includes(row))].slice(0, Math.max(FIRST_ASKED, asks.length));
+  const shown = all ? rows : [...asks, ...rows.filter((row) => !asks.includes(row))].slice(0, firstAsked(rows.length, asks.length));
   if (!rows.length) return null;
   return <><ul className="fit-list">{shown.map((row) => <li key={row.id} className={`is-${row.tone}`}><span aria-hidden="true">{row.mark}</span><span>{row.says && <span className="sr-only">{row.says}: </span>}{row.text}{under?.(row)}</span></li>)}</ul>
-    {rows.length > shown.length || all && rows.length > FIRST_ASKED ? <button className="btn-link" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${rows.length}`}</button> : null}</>;
+    {rows.length > shown.length || all && firstAsked(rows.length, asks.length) < rows.length ? <button className="btn-link" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${rows.length}`}</button> : null}</>;
 }
 
 /** Before a draft: what the posting asks for, and once for a tool the files don't show, whether it was used (#733). */

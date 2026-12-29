@@ -1032,7 +1032,7 @@ details.jobs-group > summary { padding: var(--space-2) 0; border-top: 1px solid 
 /* Agy → Actions: a model per task and usage (#110). */
 .agy-models li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-3) 0; }
 .agy-models li > div { flex: 1 1 220px; min-width: 0; }
-.agy-models .behavior-field { flex: 0 1 260px; min-width: 0; }
+.agy-models .behavior-field { flex: 0 1 320px; min-width: 0; }
 .agy-models select { width: 100%; }
 .agy-models .behavior-error { margin-top: 2px; }
 .agy-usage-table { width: 100%; border-collapse: collapse; margin-bottom: var(--space-3); font: var(--fs-14) var(--font-ui); }
@@ -1814,14 +1814,6 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .detail-columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-items: start; }
 .detail-columns.has-rail { grid-template-columns: minmax(0, 1fr) var(--rail-w); }
 .detail-rail { display: grid; gap: var(--space-3); position: sticky; top: 0; }
-.peek-panel { position: sticky; top: calc(var(--space-4) * -1); align-self: flex-start; flex: none; width: var(--peek-w); max-height: calc(100vh - 140px); overflow: auto; margin-top: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); }
-.peek-press { display: contents; }
-.peek-close { position: absolute; top: var(--space-2); right: var(--space-2); }
-.peek-section { padding: var(--space-4); border-bottom: 1px solid var(--line); }
-.peek-section:last-child { border-bottom: 0; }
-.peek-section h3 { margin: 0 0 var(--space-2); color: var(--muted); font: 600 var(--fs-14) var(--font-ui); }
-.peek-title { margin: 0 0 var(--space-1); padding-right: var(--space-5); font-size: var(--fs-20); }
-.peek-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
 .company-mark { display: inline-grid; flex: none; place-items: center; width: 22px; height: 22px; border-radius: 5px; color: var(--on-accent); font: 700 var(--fs-13)/1 var(--font-ui); }
 .company-mark.is-l { width: 40px; height: 40px; border-radius: 9px; font-size: var(--fs-20); }
 .company-mark.tone-0 { background: var(--mark-0); } .company-mark.tone-1 { background: var(--mark-1); } .company-mark.tone-2 { background: var(--mark-2); }
@@ -1830,7 +1822,7 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .panel-grid.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .panel-grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .panel { margin: 0 0 var(--space-3); }
-.panel-grid > .panel, .detail-rail > .panel, .overview-col > .panel, .panel .panel, .peek-panel .panel { margin: 0; }
+.panel-grid > .panel, .detail-rail > .panel, .overview-col > .panel, .panel .panel { margin: 0; }
 .panel > :first-child { margin-top: 0; }
 .panel > :last-child { margin-bottom: 0; }
 .panel > p { max-width: var(--measure); }
@@ -1840,10 +1832,8 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .list-row:hover { background: var(--hover); }
 @container app-page (max-width: 900px) { .panel-grid.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container app-page (max-width: 640px) { .panel-grid.cols-4, .panel-grid.cols-2 { grid-template-columns: minmax(0, 1fr); } }
-/* Short of room, the peek floats over the list instead of squeezing it, and the list drops its optional columns. */
 @container app-page (max-width: 1080px) {
   .app-page.has-aside .app-page-main { padding-right: 0; }
-  .peek-panel { position: absolute; z-index: 20; top: 0; right: 0; box-shadow: var(--shadow); }
 }
 @container app-page (max-width: 980px) { .detail-columns.has-rail { grid-template-columns: minmax(0, 1fr); } }
 /* Jobs list (#551, mock A): a header row, sticky status groups, one row per job. Role and Company are their own
@@ -1854,7 +1844,7 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .job-row { min-height: 40px; border-bottom: 1px solid var(--line); cursor: default; }
 .job-row:last-child { border-bottom: 0; }
 .job-row:hover { background: var(--hover); }
-.job-row.is-peeked, .job-row.is-selected { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.job-row.is-selected { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .job-row:focus-visible { outline: 2px solid var(--brass); outline-offset: -2px; }
 .job-row > * { min-width: 0; }
 .peek-fit { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-2); }
@@ -1878,9 +1868,8 @@ summary.run-status-line::-webkit-details-marker { display: none; }
   .job-list-head, .job-row { grid-template-columns: var(--job-grid-tiny); }
   .job-col-mid { display: none; }
 }
-/* No room beside the list: a click opens the job instead (U211), so a preview left open by a wider window hides. The job's main button goes under its title. */
+/* The job's main button goes under its title. */
 @container app-page (max-width: 699.98px) {
-  .peek-panel { display: none; }
   .workspace-tabs-row .workspace-tabs { gap: var(--space-3); }
   .job-head-name { flex-basis: 100%; }
   .job-head-title > .job-head-action, .job-head-name .job-head-action { margin-left: 0; }
@@ -1936,7 +1925,9 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .qa-list button:focus-visible { outline: none; box-shadow: var(--focus); }
 .qa-list .mock-score { flex: none; }
 .qa-answer { container: qa-answer / inline-size; }
-.qa-answer h2 { margin: 0; font-size: var(--fs-20); line-height: 1.35; }
+.qa-answer h2 { margin: 0; font-size: var(--fs-20); line-height: 1.35; text-wrap: wrap; }
+/* Straight under the question there is nothing to divide. */
+.answer > .answer-details:only-child { padding-top: var(--space-3); border-top: 0; }
 .qa-kind { margin: 0 0 var(--space-1); color: var(--muted); font-size: var(--fs-14); font-weight: 600; }
 .qa-step { display: none; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); }
 .qa-actions { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin-top: var(--space-5); font-size: var(--fs-14); }
@@ -2100,7 +2091,9 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .agy-line-chat { justify-self: start; }
 .tool-notes { display: grid; gap: var(--space-2); }
 .fit-list .is-open > :first-child { color: var(--muted); }
-.compare-toggle + .compare-toggle { margin-left: var(--space-2); }
+/* The views of a document stand together at the right edge of the tabs. */
+.workspace-tabs + .compare-toggle { margin-left: auto; }
+.compare-toggle + .compare-toggle { margin-left: calc(var(--space-2) * -1); }
 
 /* The first thing Tab reaches; shown only then (#792). */
 .skip-link { position: absolute; z-index: 60; top: var(--space-2); left: var(--space-2); }

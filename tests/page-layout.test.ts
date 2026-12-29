@@ -3,7 +3,7 @@
 import { keepEdits } from "../src/renderer/SettingsView";
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
-import { issueKind, staleCopy } from "../src/renderer/JobWorkspace";
+import { firstAsked, issueKind, staleCopy } from "../src/renderer/JobWorkspace";
 
 describe("job card status dot (U79)", () => {
   it("interviewing leaf, applied pine, a blocker while saved risk, otherwise none", async () => {
@@ -320,6 +320,8 @@ describe("Fit is one list, gaps first (U208, changes U107)", () => {
     const page = await readFile("src/renderer/JobWorkspace.tsx", "utf8");
     expect(page).not.toContain("FitTabs");
     expect(page).toMatch(/rows\(of\("blocker"\)[^\n]*rows\(of\("learnable"\)[^\n]*rows\(gaps[^\n]*rows\(met/);
+    expect([4, 6, 7, 8].map((rows) => firstAsked(rows, 0))).toEqual([4, 6, 7, 5]);
+    expect(firstAsked(12, 6)).toBe(6);
     // The first five stand open; the button names how many there are (#789).
     expect(page).toMatch(/Show all \$\{rows\.length\}|Show all \{rows\.length\}/);
   });

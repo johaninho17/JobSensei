@@ -328,7 +328,7 @@ try {
     // Words, files and buttons in one box that lie on top of each other, or stick out of it; the run fails (#791).
     overlaps: async (css) => {
       const found = await page.locator(css).first().evaluate((box) => {
-        const parts = [...box.querySelectorAll("p, a, button, summary, .pdf-chip-file")].filter((el) => el.getClientRects().length);
+        const parts = [...box.querySelectorAll("p, a, button, summary, .pdf-chip-file")].filter((el) => el.checkVisibility()); // a closed menu still has boxes, but nothing of it is drawn
         const rect = (el) => { if (el.tagName !== "P") return el.getBoundingClientRect(); const range = document.createRange(); range.selectNodeContents(el); return range.getBoundingClientRect(); };
         const name = (el) => el.textContent.trim().slice(0, 30), edge = box.getBoundingClientRect();
         const out = parts.filter((el) => rect(el).right > edge.right + 1 || rect(el).left < edge.left - 1).map((el) => `${name(el)} sticks out`);
