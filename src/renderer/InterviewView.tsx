@@ -314,7 +314,7 @@ export function InterviewView({ job, overview: loaded, loading, initialRoundId, 
   // One main button (#587). The page it opens has its own, so it steps aside there.
   const main = roundAction(step!, FEATURES.mockInterview, today);
   const liveTitle = "For a real call: your cue cards, one question at a time. Shortcut: L";
-  const live = (primary: boolean) => <button key="live" className={primary ? "btn-primary" : "btn-quiet"} disabled={!liveCards.length} title={liveTitle} onClick={() => setLiveIndex(firstLive)}>Start live mode</button>;
+  const live = (primary: boolean) => <button key="live" data-live-start className={primary ? "btn-primary" : "btn-quiet"} disabled={!liveCards.length} title={liveTitle} onClick={() => setLiveIndex(firstLive)}>Start live mode</button>;
   const mock = (primary: boolean) => FEATURES.mockInterview && shown !== "mock" && <button key="mock" className={primary ? "btn-primary" : "btn-quiet"} onClick={() => setView("mock")}>Mock interview</button>;
   const buttons = <span className="round-actions" role="group" aria-label="This round">
     {main === "live" ? liveCards.length ? <>{mock(false)}{live(true)}</> : mock(true)
@@ -480,6 +480,8 @@ function CallSheetView({ sheet, onAdd, onOpenResume }: { sheet: CallSheet; onAdd
 
 function LiveMode({ cards, index, stories, reminder, title, sheet, onIndex, onClose }: { cards: InterviewCard[]; index: number; stories: Record<string, string>; reminder: string | null; title: string; /** The screen before question 1, at index -1. */ sheet: ReactNode; onIndex: (index: number) => void; onClose: () => void }) {
   const [seconds, setSeconds] = useState(0);
+  // Known before the dialog takes the focus; opened by a key, the way back is the Start live mode button (#817).
+  const [opener] = useState(() => document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const card = cards[index];
@@ -491,9 +493,8 @@ function LiveMode({ cards, index, stories, reminder, title, sheet, onIndex, onCl
   }, [index]);
   useEffect(() => { const timer = window.setInterval(() => setSeconds((value) => value + 1), 1000); return () => window.clearInterval(timer); }, []);
   useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
     dialogRef.current?.focus();
-    return () => opener?.focus?.();
+    return () => (opener?.isConnected ? opener : document.querySelector<HTMLElement>("[data-live-start]"))?.focus();
   }, []);
   /** Down, Space and Up read through a long card first; they change the card once its end or top is reached. */
   function scrollKey(event: ReactKeyboardEvent<HTMLDivElement>): boolean {

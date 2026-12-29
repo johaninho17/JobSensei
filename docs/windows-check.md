@@ -21,8 +21,8 @@ For each step, write down **worked**, **didn't work** or **unclear**, and what y
 
 ## Write an application
 
-6. Press **Add a job**, paste the link or the text of a posting, and add it. Are the title, company and place right?
-7. Press **Write resume and letter** and wait. It takes a few minutes. Can you tell that it is working, and when it is done?
+6. Press **Add job**, paste the link or the text of a posting, and add it. Are the title, company and place right?
+7. Press **Draft with Agy** and wait. It takes a few minutes. Can you tell that it is working, and when it is done?
 8. Read both. Does anything claim more than your resume says? Click a line and change a word.
 9. Open **Finished page**. Is it readable?
 10. Make the PDFs. Open one: does it look like the finished page?
