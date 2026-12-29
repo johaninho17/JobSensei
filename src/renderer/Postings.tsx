@@ -1,3 +1,4 @@
+import { looksLikePastedPosting, pasteProblem } from "../shared/paste-limits";
 // Recruiter Edition (plan Q4): the recruiter's postings. Add job links or a pasted posting once, choose which
 // candidates each one is for, and see who every posting already went to. This is the only place that asks "Who is
 // this for?"; inside a candidate, a job is simply for that candidate. Only rendered when FEATURES.candidates is on.
@@ -44,7 +45,7 @@ export function PostingsView({ activeId, onActive, onToast }: { activeId: string
     if (!value) return;
     const links = value.split(/\s+/).filter(Boolean);
     const allLinks = links.every((link) => /^https?:\/\/\S+$/i.test(link));
-    if (!allLinks && value.length < 400) { setError("Paste job links (one per line) or a whole job description."); return; }
+    if (!allLinks && !looksLikePastedPosting(value)) { setError(pasteProblem(value)); return; }
     setBusy(true); setError(null);
     const failed: string[] = [];
     let same: string[] | null = null;
