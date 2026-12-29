@@ -1460,10 +1460,6 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .debrief-review > p { margin: 0 0 var(--space-1); font-size: var(--fs-15); }
 
 /* Scores over time (U134, #289): one row per reviewed interview or mock. */
-.score-trend-wrap { overflow-x: auto; }
-.score-trend { min-width: 0; }
-.score-trend td small { display: block; color: var(--muted); }
-.score-trend-label { overflow-wrap: anywhere; }
 
 /* Interview reviews, summary first (U137, #299): one card with the verdict, three meters, and fixes; answers are one
    line each and open for detail; evidence, progress, and etiquette fold. Tight spacing, body text size. */
@@ -2200,6 +2196,7 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .recording-table { --cols: 100px minmax(220px, 1.5fr) minmax(150px, 1fr) 130px 120px; --cols-narrow: 76px minmax(0, 1fr) 100px 88px; }
 .better-table { --cols: minmax(200px, 1.2fr) minmax(200px, 1.3fr) 170px 84px 110px; --cols-narrow: minmax(0, 1fr) 72px 104px; }
 .keep-table { --cols: minmax(0, 1fr) 110px; --cols-narrow: minmax(0, 1fr) 100px; }
+.scores-table { --cols: 90px minmax(200px, 1fr) 90px 90px 90px 60px 110px; --cols-narrow: repeat(12, minmax(0, 1fr)); }
 .asked-table { --cols: minmax(0, 1fr) 54px 90px; --cols-narrow: minmax(0, 1fr) 54px 90px; }
 .better-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-4) var(--space-5); align-items: start; margin-top: var(--space-2); }
 .list-page > .job-list { min-width: 0; }
@@ -2228,5 +2225,11 @@ summary.run-status-line::-webkit-details-marker { display: none; }
   .row-table .job-row > .is-low { display: flex; grid-column: 1 / -1; gap: var(--space-2); order: 1; }
   .row-table .job-row > .is-low > .stacked { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); }
   .row-table .job-row > .is-low::before { flex: 0 0 92px; color: var(--muted); font-size: var(--fs-15); content: attr(data-label); }
+  /* The three parts of a score share one line under the interview. */
+  .scores-table .row-table-row > :nth-child(1), .scores-table .row-table-row > :nth-child(6) { grid-column: span 2; }
+  .scores-table .row-table-row > :nth-child(2) { grid-column: span 5; }
+  .scores-table .row-table-row > :nth-child(7) { grid-column: span 3; }
+  .scores-table .job-row > .is-low { grid-column: span 4; }
+  .scores-table .job-row > .is-low::before { flex-basis: auto; }
   .row-table .job-row > .is-low > * { min-width: 0; }
 }

@@ -7,7 +7,7 @@ import { RecordingStatus, useLoadedDebriefReviews, type DebriefReviewMap } from 
 import { PastInterviews, Result, usePastInterviews } from "./PastInterviews";
 import { MockReviewView, Score } from "./MockInterviewView";
 import { jobsWithInterviews, recordingRows, type MockReadings, type RecordingRow, type SavedMock } from "../shared/interviews-page";
-import { GetBetterView, useTrendInputs } from "./GetBetter";
+import { GetBetterView } from "./GetBetter";
 import { type InterviewOverview, type JobFolderSummary } from "../shared/schemas";
 import { effectiveStatus, isArchived, statusGroupOf } from "../shared/tracker";
 import { StagePill } from "./StagePill";
@@ -22,7 +22,6 @@ import { activeInterviews, dayWords, interviewSteps, interviewsOpen, roundAction
 import { jobCompany, messageOf, plural, shortDay, toast } from "./app-shared";
 import { AppPage, CompanyMark, PropertyList, ViewSwitch } from "./Templates";
 import { NoValue, RowTable } from "./RowTable";
-import { reviewTrend } from "../shared/review-trend";
 import { DropArea } from "./DropArea";
 
 
@@ -119,29 +118,6 @@ export function InterviewsHome({ onSignIn, allJobs, onSendPrompt, onOpen, onOpen
   </AppPage>;
 }
 
-const VERDICT_LABEL: Record<string, string> = { "likely-pass": "Likely pass", borderline: "Borderline", "not-yet": "Not yet" };
-const signed = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : "±"}${Math.abs(value).toFixed(1)}`;
-
-/**
- * How your answers score over time (U134, #289): every reviewed real interview and mock, oldest first, with the
- * average structure, specifics, and relevance; with four or more, how the latest three compare with the ones before.
- */
-function ScoreTrend() {
-  const inputs = useTrendInputs();
-  const { rows, change } = useMemo(() => reviewTrend(inputs ?? []), [inputs]);
-  if (!rows.length) return null;
-  return <Section id="learn-scores" title="How your answers score" count={rows.length} defaultOpen={false}>
-    {change && <p className="learn-note">Your latest {change.recent} against the {change.earlier} before: structure {signed(change.structure)}, specifics {signed(change.specifics)}, relevance {signed(change.relevance)}.</p>}
-    <div className="score-trend-wrap"><table className="learn-table score-trend"><thead><tr><th>Date</th><th>Interview</th><th>Structure</th><th>Specifics</th><th>Relevance</th><th>Score</th><th>Verdict</th></tr></thead>
-      <tbody>{rows.map((row) => <tr key={`${row.source}${row.reviewedAt}${row.label}`}>
-        <td className="tabular">{new Date(row.reviewedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</td>
-        <td><span className="score-trend-label">{row.label}</span><small>{row.source === "real" ? "Real interview" : "Mock"} · {plural(row.answers, "answer")}</small></td>
-        <td className="tabular">{row.structure.toFixed(1)}</td><td className="tabular">{row.specifics.toFixed(1)}</td><td className="tabular">{row.relevance.toFixed(1)}</td>
-        <td><Score value={row.score} /></td><td>{row.verdict ? VERDICT_LABEL[row.verdict] ?? row.verdict : "—"}</td>
-      </tr>)}</tbody></table></div>
-  </Section>;
-}
-
 /**
  * What the search so far says: how far applications got, the questions asked most
  * (role memory), delivery fixes, and which stories the prep used most. Computed from the workspace; nothing is saved.
@@ -153,7 +129,6 @@ export function LearningsView({ learn, layout }: { learn: Learnings; layout: Ove
   const percent = (part: number, whole: number) => whole ? ` · ${Math.round((part / whole) * 100)}%` : "";
   const money = (value: number | null) => value === null ? "—" : `$${Math.round(value / 1000)}k`;
   return <div className="learnings">
-    <ScoreTrend />
     {!layout.empty && <Section id="learn-1" title="How far applications got" defaultOpen={true}>
       <dl className="learn-stats">
         <div><dt><StagePill stage="applied" /></dt><dd className="tabular">{learn.applied}</dd></div>

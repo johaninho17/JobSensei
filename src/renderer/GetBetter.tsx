@@ -2,11 +2,11 @@
 // on (how, and the moment in an interview that shows it), what to keep doing, and the questions interviews ask, most
 // asked first. One table, what is still to do first (#800); a row opens for the words that show it. A list to read; Agy edits it as each transcript is read (electron/get-better.ts).
 import { parseDay } from "../shared/dates";
-import { Score } from "./MockInterviewView";
+import { Score, VERDICT } from "./MockInterviewView";
 import { useEffect, useMemo, useState } from "react";
 import type { CoachingItem, GetBetter } from "../shared/get-better";
-import { TREND_MIN_ANSWERS, improvement, reviewTrend, type TrendInput } from "../shared/review-trend";
-import { toast } from "./app-shared";
+import { TREND_MIN_ANSWERS, improvement, reviewTrend, type TrendInput, type TrendRow } from "../shared/review-trend";
+import { plural, toast } from "./app-shared";
 import { NoValue, RowTable } from "./RowTable";
 import { Panel, PropertyList } from "./Templates";
 import { withStoryTitles } from "../shared/story-bank";
@@ -21,8 +21,8 @@ const day = (iso: string | null) => {
 const withoutCodes = (text: string) => text.replace(/\s*\(\s*S\d+(?:\s*[,/]\s*S\d+)*\s*\)/g, "");
 const withoutCodeLists = (text: string) => text.replace(/\s*\(\s*S\d+(?:\s*[,/]\s*S\d+)+\s*\)/g, "");
 
-/** Every reviewed mock and real interview, for the score lines here and on the Overview page. */
-export function useTrendInputs(): TrendInput[] | null {
+/** Every reviewed mock and real interview, for the scores. */
+function useTrendInputs(): TrendInput[] | null {
   const [inputs, setInputs] = useState<TrendInput[] | null>(null);
   useEffect(() => {
     const load = () => void Promise.all([
@@ -49,15 +49,39 @@ export function seenAt(from: string): { company: string; round: string | null } 
   return { company: company === "Mock" ? "Practice" : company!, round: round.join(" · ") || null };
 }
 
-function ScoreLine() {
-  const inputs = useTrendInputs();
-  const now = useMemo(() => improvement(reviewTrend(inputs ?? []).rows), [inputs]);
+const Change = ({ by }: { by: number }) => <strong className={by > 0 ? "is-up" : by < 0 ? "is-down" : undefined}>{by > 0 ? `Up ${by.toFixed(1)}` : by < 0 ? `Down ${Math.abs(by).toFixed(1)}` : "The same"}</strong>;
+
+function ScoreLine({ rows }: { rows: TrendRow[] }) {
+  const now = useMemo(() => improvement(rows), [rows]);
   if (!now) return null;
   return <dl className="score-facts" title={`Real interviews and mocks with ${TREND_MIN_ANSWERS} or more scored answers`}>
     <div><dt>{now.earlier === 0 ? now.recent === 1 ? "First scored interview" : "Last interview" : "Last 3 interviews"}</dt><dd><Score value={now.average} /></dd></div>
-    {now.earlier > 0 ? <div><dt>{now.earlier === 1 ? "Against the one before" : `Against the ${now.earlier} before`}</dt><dd className="tabular"><strong className={now.change > 0 ? "is-up" : now.change < 0 ? "is-down" : undefined}>{now.change > 0 ? `Up ${now.change.toFixed(1)}` : now.change < 0 ? `Down ${Math.abs(now.change).toFixed(1)}` : "The same"}</strong></dd></div>
+    {now.earlier > 0 ? <><div><dt>{now.earlier === 1 ? "Against the one before" : `Against the ${now.earlier} before`}</dt><dd className="tabular"><Change by={now.change} /></dd></div>
+      {PARTS.map((part) => <div key={part.key}><dt>{part.head}</dt><dd className="tabular"><Change by={now.parts[part.key]} /></dd></div>)}</>
       : now.recent > 1 && <div><dt>Trend</dt><dd>From four interviews</dd></div>}
   </dl>;
+}
+
+const PARTS = [{ key: "structure", head: "Structure" }, { key: "specifics", head: "Specifics" }, { key: "relevance", head: "Relevance" }] as const;
+const SCORES_SHOWN = 5;
+
+/** Every scored interview and mock, newest first, with the parts its score is made of (U134; on the Overview page until #827). */
+function ScoresTable({ rows }: { rows: TrendRow[] }) {
+  const [all, setAll] = useState(false);
+  if (!rows.length) return null;
+  const newest = [...rows].reverse();
+  return <section className="list-page">
+    <header className="list-page-head"><h2>Scores <span className="muted tabular">{rows.length}</span></h2></header>
+    <RowTable label="Scores" className="scores-table" rows={all ? newest : newest.slice(0, SCORES_SHOWN)} id={(row) => `${row.source}${row.reviewedAt}${row.label}`}
+      columns={[
+        { head: "Date", cell: (row) => <span className="tabular">{day(row.reviewedAt)}</span> },
+        { head: "Interview", cell: (row) => <><span>{row.label}</span><small>{row.source === "real" ? "Real interview" : "Practice"}, {plural(row.answers, "answer")}</small></> },
+        ...PARTS.map((part) => ({ head: part.head, low: true, cell: (row: TrendRow) => <span className="tabular">{row[part.key].toFixed(1)}</span> })),
+        { head: "Score", cell: (row) => <Score value={row.score} /> },
+        { head: "Verdict", cell: (row) => { const verdict = row.verdict ? VERDICT[row.verdict as keyof typeof VERDICT] : null; return verdict ? <span className={`mock-verdict ${verdict.tone}`}>{verdict.label}</span> : <NoValue />; } },
+      ]} />
+    {rows.length > SCORES_SHOWN && <button className="btn-link list-page-more" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `${rows.length - SCORES_SHOWN} more`}</button>}
+  </section>;
 }
 
 type Fact = { file: string; id: string; fact: string; quote: string; from: string };
@@ -105,6 +129,8 @@ export function GetBetterView({ onTryMock, onAddRecording }: { onTryMock?: () =>
   const [titles, setTitles] = useState<Record<string, string>>({});
   const [openId, setOpenId] = useState<string | null>(null);
   const [allAsked, setAllAsked] = useState(false);
+  const inputs = useTrendInputs();
+  const scores = useMemo(() => reviewTrend(inputs ?? []), [inputs]);
   useEffect(() => {
     let cancelled = false;
     // Titles are read with the list: a review can add a story to the bank as it updates the list.
@@ -115,8 +141,8 @@ export function GetBetterView({ onTryMock, onAddRecording }: { onTryMock?: () =>
     return () => { cancelled = true; offRecordings(); offMocks(); };
   }, []);
   if (problem) return <p className="inline-error" role="alert">{problem}</p>;
-  if (!list) return null;
-  if (!list.items.length && !list.keepDoing.length && !list.questions.length) return <div className="better-empty">
+  if (!list || !inputs) return null;
+  if (!scores.length && !list.items.length && !list.keepDoing.length && !list.questions.length) return <div className="better-empty">
     <h2>Nothing here until your first interview</h2>
     <div>{FEATURES.mockInterview && onTryMock && <button className="btn-primary" onClick={onTryMock}>Try a mock interview</button>}{onAddRecording && <button className="btn-quiet" onClick={onAddRecording}>Add a recording</button>}</div>
   </div>;
@@ -125,7 +151,7 @@ export function GetBetterView({ onTryMock, onAddRecording }: { onTryMock?: () =>
   const count = (status: CoachingItem["status"]) => items.filter((item) => item.status === status).length;
   const how = (item: CoachingItem) => withStoryTitles(withoutCodeLists(item.how), titles);
   return <div className="get-better list-page">
-    <ScoreLine />
+    <ScoreLine rows={scores} />
     <FactsToApprove />
     <header className="list-page-head"><h2>{count("new") ? "Work on these first" : "Nothing new to work on"}</h2>
       {items.length > 0 && <span className="state-counts">{(["new", "improving", "done"] as const).filter(count).map((status) => <span key={status}>{STATE[status]} <strong className="tabular">{count(status)}</strong></span>)}</span>}</header>
@@ -156,6 +182,7 @@ export function GetBetterView({ onTryMock, onAddRecording }: { onTryMock?: () =>
         {list.questions.length > MOST_ASKED && <button className="btn-link list-page-more" aria-expanded={allAsked} onClick={() => setAllAsked(!allAsked)}>{allAsked ? "Show fewer" : `${list.questions.length - MOST_ASKED} more`}</button>}
       </section>}
     </div>
+    <ScoresTable rows={scores} />
   </div>;
 }
 
