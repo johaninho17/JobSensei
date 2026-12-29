@@ -109,6 +109,8 @@ describe("old background conversations from before the record", () => {
     expect(await answerOlder(root, workspace, "delete")).toEqual([id("before")]);
     expect(await left()).toEqual(["person", "young"]);
     expect(indexed(cli)).toEqual([id("person"), id("young")]);
+    // The yes was for the ones it counted: "young" was not one of them, so growing old doesn't remove it.
+    expect(await pruneHeadlessConversations(root, workspace, { keep: 0, now: new Date(Date.now() + 60 * DAY) })).toEqual([]);
     expect(await olderConversations(root, workspace)).toBeNull();
   });
 

@@ -65,7 +65,7 @@ export function OlderConversations({ onDeleted }: { onDeleted: () => void }) {
     try { await window.sensei.terminal.answerOlderConversations(choice); setOlder(null); if (choice === "delete") onDeleted(); } catch { setProblem("They couldn't be deleted now. Try again in a minute."); } finally { setBusy(false); }
   };
   return <div className="agy-older">
-    <p>{older.count === 1 ? "1 old conversation" : `${older.count.toLocaleString()} old conversations`} from the app's own background work ({megabytes(older.bytes)}). You wrote in none of them.</p>
+    <p>{older.count === 1 ? "1 old conversation" : `${older.count.toLocaleString()} old conversations`} from the app's own background work ({megabytes(older.bytes)}). You wrote in none of them. Deleted ones can't be brought back.</p>
     <div className="row-actions">
       <button className="btn-quiet" disabled={busy} onClick={() => void answer("delete")}>{busy ? "Deleting…" : "Delete them"}</button>
       <button className="btn-quiet" disabled={busy} onClick={() => void answer("keep")}>Keep them</button>

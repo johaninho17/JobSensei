@@ -4,7 +4,7 @@
 //   (src/shared/agy-prompts.ts), so nobody wrote in it; opening it in the Agy panel also makes it the person's for good
 // - no file of a job or of the workspace's state names it, and Agy wouldn't continue it next
 // - it was last touched more than 14 days ago and isn't among the newest 20
-// - it is in the app's record; ones from before the record only after the person said yes, once per workspace
+// - it is in the app's record; ones from before the record go only by the person's yes, and only those the question counted
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { changeRecord, conversationBytes, deleteConversations, lastConversations, listConversations, readRecord, type AgyConversation } from "./agy-conversations";
@@ -39,12 +39,11 @@ async function oldOnes(agyHome: string, workspace: string, { olderThanDays = DAY
   return old.filter((entry) => !used.has(entry.id));
 }
 
-/** Removes the old ones: the recorded ones beyond the app's newest `keep`, and with a yes also those from before the record. */
+/** Removes the old recorded ones beyond the app's newest `keep`. */
 export async function pruneHeadlessConversations(agyHome: string, workspace: string, options: Limits = {}): Promise<string[]> {
   const { keep = 20 } = options;
-  const older = (await readRecord(agyHome)).older[workspace];
   const newest = new Set((await listConversations(agyHome, workspace)).filter((entry) => entry.background).slice(0, keep).map((entry) => entry.id));
-  const old = (await oldOnes(agyHome, workspace, options)).filter((entry) => !newest.has(entry.id) && (entry.recorded || older === "delete"));
+  const old = (await oldOnes(agyHome, workspace, options)).filter((entry) => !newest.has(entry.id) && entry.recorded);
   return deleteConversations(agyHome, old.map((entry) => entry.id));
 }
 
