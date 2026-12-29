@@ -79,7 +79,7 @@ describe("fit scoring", () => {
     const rows = sampleRequirements.map((row) => `| ${row.requirement} | ${row.category} | ${row.weight}% | ${row.material ? "yes" : "no"} | ${row.classification} | ${row.evidence} |`).join("\n");
     const markdown = `# Evaluation\n\n- **Weighted Fit Score:** 4.90 / 5\n- **Fit Confidence:** high\n\n### Requirement Scoring\n| Requirement | Category | Weight | Material | Classification | Evidence |\n| --- | --- | ---: | --- | --- | --- |\n${rows}\n\n## Direct Matches\n`;
     const normalized = normalizeEvaluationScore(markdown);
-    expect(normalized).toContain("**Weighted Fit Score:** 4.20 / 5");
+    expect(normalized).toContain("**Score:** 4.20 / 5");
     expect(normalized).toContain("**Fit Confidence:** medium");
     expect(normalized).not.toContain("4.90 / 5");
     expect(normalized).toContain("**Gate Status:** accepted");
@@ -146,8 +146,11 @@ describe("fit scoring", () => {
     const rows = sampleRequirements.map((row) => `| ${row.requirement} | ${row.category} | ${row.weight}% | ${row.material ? "yes" : "no"} | ${row.classification} | ${row.evidence} |`).join("\n");
     const markdown = `# Evaluation\n\n- **Weighted Fit Score**: 4.7 / 5.0\n- **Fit Confidence**: high\n\n### Requirement Scoring\n| Requirement | Category | Weight | Material | Classification | Evidence |\n| --- | --- | ---: | --- | --- | --- |\n${rows}\n`;
     const normalized = normalizeEvaluationScore(markdown);
-    expect(normalized.match(/Weighted Fit Score/g)).toHaveLength(1);
-    expect(normalized).toContain("**Weighted Fit Score:** 4.20 / 5");
+    expect(normalized).not.toContain("Weighted Fit Score");
+    expect(normalized.match(/^- \*\*Score:/gm)).toHaveLength(1);
+    // A file that already says Score is updated in place, never given a second line (#827).
+    expect(normalizeEvaluationScore(normalized).match(/^- \*\*Score:/gm)).toHaveLength(1);
+    expect(normalized).toContain("**Score:** 4.20 / 5");
     expect(normalized).toContain("**Fit Confidence:** medium");
   });
 
@@ -418,7 +421,7 @@ describe("must-have requirements", () => {
 
   it("always lists unmet must-haves as gaps in the normalized evaluation", () => {
     const normalized = normalizeEvaluationScore(evaluation(["| Proficiency in a JVM language | learnable | | Coursework only |"]));
-    expect(normalized).toContain("**Weighted Fit Score:** 4.05 / 5");
+    expect(normalized).toContain("**Score:** 4.05 / 5");
     expect(normalized).toContain("Fit before must-have gaps:** 4.20 / 5");
     expect(normalized).toContain("**Proficiency in a JVM language** (must-have, learnable)");
     expect(normalized).toContain("**Gate Status:** accepted");

@@ -10,6 +10,7 @@ import { DEFAULT_PDF_TEXT_SIZE, type PdfFreshness, type ChallengeExercise, type 
 import * as pdfjsLib from "pdfjs-dist/build/pdf.mjs";
 import pdfWorker from "pdfjs-dist/build/pdf.worker.mjs?url";
 import { filterChallengeExercises, parseChallengePractice, type ChallengeFilter } from "./challenge-practice";
+import { SCORE_NAME } from "../shared/evaluation";
 import { evaluationCategoryLabels, evaluationCredits, evaluationLabel, evaluationSection, parseEvaluationRequirements } from "./evaluation-model";
 import { parseQuestionBank, type QuestionEntry } from "./question-navigation";
 import { inferCodeLanguage, markdownHtml, sanitizeHtml } from "./markdown";
@@ -367,7 +368,7 @@ function EvaluationDocument({ markdown }: { markdown: string }) {
   const requirements = parseEvaluationRequirements(markdown);
   const [openCategory, setOpenCategory] = useState<string | null>(null);
   if (!requirements.length) return <div dangerouslySetInnerHTML={{ __html: markdownHtml(markdown) }} />;
-  const score = evaluationLabel(markdown, /(?:Weighted Fit Score|Total\s*\/\s*Final Score)/i) ?? "Not recorded";
+  const score = evaluationLabel(markdown, SCORE_NAME) ?? "Not recorded";
   const recommendation = evaluationLabel(markdown, /Apply Recommendation/i) ?? evaluationLabel(markdown, /Gate Status/i) ?? "Review the evidence breakdown";
   const confidence = evaluationLabel(markdown, /Fit Confidence/i) ?? "Not recorded";
   const insightSections = [

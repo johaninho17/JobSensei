@@ -12,6 +12,11 @@ export const FIT_CATEGORIES = ["core", "technical", "scope", "outcomes", "domain
 export const FIT_CLASSIFICATIONS = ["direct", "strong_transferable", "adjacent_transferable", "unclear", "gap"] as const;
 export const MUST_HAVE_STATUSES = ["met", "learnable", "blocker"] as const;
 
+/** The score's line in evaluation.md. New files say "Score"; files made before #827 say "Weighted Fit Score", older ones "Total / Final Score". */
+export const scoreLine = (score: number) => `- **Score:** ${score.toFixed(2)} / 5`;
+/** The score's name in a file of any age, never the end of another name such as "Canonical fit score". */
+export const SCORE_NAME = /(?:Weighted Fit Score|Total\s*\/\s*Final Score|(?<!\w[ \t]*)Score)/i;
+
 /** A short line Agy may leave out: unknown stays null (rule: unknown is empty, never filler). */
 const optionalLine = z.string().trim().max(300).nullable().default(null)
   .refine((value) => value === null || !FILLER.test(value), "Leave a line you can't support as null, not filler.");
