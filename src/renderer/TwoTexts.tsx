@@ -2,9 +2,9 @@
 // and brings it into view. The focus moves only when a line is asked for from outside. Where both don't fit, the list folds to a button (shell-layout.ts).
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { listFolds, useWidthRule } from "./shell-layout";
-import { changedLines, inOrder, pairOf, type Picked, type Request } from "./two-texts";
-import { SourceMark } from "./StageMark";
-import { REQUEST_WORDS } from "./words";
+import { changedLines, firstRequests, pairOf, requestGroups, type Picked, type Request } from "./two-texts";
+import { MetMark, SourceMark } from "./StageMark";
+import { REQUEST_MET, REQUEST_WORDS } from "./words";
 import { theirWords } from "../shared/whose";
 
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -62,17 +62,30 @@ export function TwoTexts({ listTitle, list, picked, requests, children }: {
 /** The requests of a posting. One that goes with no line can't be chosen, so it is text. */
 export function RequestList({ requests, picked, lineWords, onPick, under }: { requests: Request[]; picked: Picked; /** The words of a line, to name the one the chosen request goes with. */ lineWords: (id: string) => string | undefined; onPick: (id: string | null) => void; /** What stands below a request, outside its button. */ under?: (id: string) => ReactNode }) {
   const marked = pairOf(picked, requests).requests;
-  return <ul className="request-list">{inOrder(requests).map((request) => {
+  const [all, setAll] = useState(false);
+  const first = firstRequests(requests);
+  // One more than the few is shown too: a button for a single request saves nothing. A request the person chose joins the few.
+  const open = all || requests.length <= first.size + 1;
+  const shown = (id: string) => open || first.has(id) || marked.includes(id);
+  const row = (request: Request) => {
     const on = marked.includes(request.id);
     // Only for the request the person chose: a chosen line is already marked, and its words under every request it
     // answers would only push the list down.
     const goesWith = on && picked?.side === "request" ? request.lines.map(lineWords).find(Boolean) : undefined;
-    const words = <>{request.text}{request.state && request.state !== "met" && <small className={request.state === "missing" ? "is-missing" : undefined}>{theirWords(REQUEST_WORDS[request.state])}</small>}{goesWith && <small className="goes-with">Goes with: {goesWith}</small>}</>;
+    const met = request.state === "met" && <span className="request-met" title={theirWords(REQUEST_MET)}><MetMark /><span className="sr-only">{theirWords(REQUEST_MET)}</span></span>;
+    const words = <>{request.text}{met}{request.state && request.state !== "met" && <small className={request.state === "missing" ? "is-missing" : undefined}>{theirWords(REQUEST_WORDS[request.state])}</small>}{goesWith && <small className="goes-with">Goes with: {goesWith}</small>}</>;
     return <li key={request.id} data-request={request.id} className={on ? "is-on" : undefined}>
       {request.lines.length ? <button type="button" aria-pressed={on} onClick={() => onPick(on ? null : request.id)}>{words}</button> : <div>{words}</div>}
       {under?.(request.id)}
     </li>;
-  })}</ul>;
+  };
+  const groups = requestGroups(requests).map((group) => ({ ...group, requests: group.requests.filter((request) => shown(request.id)) })).filter((group) => group.requests.length);
+  return <>{groups.map((group) => <section key={group.title ?? "all"} aria-label={group.title ?? undefined}>
+    {group.title && <h3 className="request-group">{group.title}</h3>}
+    <ul className="request-list">{group.requests.map(row)}</ul>
+  </section>)}
+    {requests.length > first.size + 1 && <button type="button" className="btn-link request-more" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${requests.length}`}</button>}
+  </>;
 }
 
 /**

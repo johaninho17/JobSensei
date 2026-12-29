@@ -50,6 +50,7 @@ The app runs hidden (`scripts/quiet-window.cjs`), so a run never covers the user
 | `drag <card text> -> <status>` | a real mouse drag of a board card; `lift <card text>` holds it, `release` lets go |
 | `mark-as <status>` | in select mode, set the status of the selected jobs |
 | `spills` | text drawn wider than its board card |
+| `overlaps <css>` | words and buttons in that box on top of each other; fails the run |
 | `widths` | the width of the page and the Agy panel, and whether the page scrolls sideways |
 | `focused` | the element that has the focus, and whether a focus ring shows |
 | `theme <light\|dark>`, `agy <open\|closed>` | the theme, the Agy panel |

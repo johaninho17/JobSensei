@@ -11,7 +11,7 @@ describe("formatting sweep", () => {
 
   it("documents in the app use app-sized headings", async () => {
     const css = await readFile("src/renderer/layout.css", "utf8");
-    expect(css).toContain(".doc-inline .markdown-document h1 { margin-top: 0; font-size: var(--fs-22);");
+    expect(css).toContain(".doc-inline .markdown-document h1 { margin-top: 0; font-size: var(--fs-24);");
   });
 
   it("the screenshot check names what overflows", async () => {

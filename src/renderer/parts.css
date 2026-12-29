@@ -2,9 +2,9 @@
 
 /* Next step: the only brass (tests/redesign-rules.test.ts). */
 .next { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); max-width: 100%; padding: 10px var(--space-4); border: 1px solid var(--line-strong); border-radius: var(--radius-m); background: var(--raised); }
-.next p { margin: 0; font-size: var(--fs-15); }
+.next p { margin: 0; font-size: var(--fs-16); }
 .next strong { font-weight: var(--fw-strong); }
-.next small { display: block; font-size: var(--fs-13); }
+.next small { display: block; font-size: var(--fs-14); }
 .next-head { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3) var(--space-5); padding: var(--space-2) 0 var(--space-6); }
 .next-head h1 { max-width: 34ch; margin: 0; font: var(--fw-strong) var(--fs-28)/var(--lh-tight) var(--font-ui); letter-spacing: -.018em; text-wrap: balance; }
 .next-head p { margin: 0; }
@@ -13,7 +13,6 @@
 
 /* A list in groups. */
 .grouped-list { --list-cols: minmax(0, 6fr) minmax(0, 2.2fr) minmax(0, 3.2fr); container: grouped-list / inline-size; }
-.grouped-list[data-columns="jobs"] { --list-cols: minmax(0, 4.1fr) minmax(0, 1.7fr) minmax(0, 2fr) minmax(0, 1.6fr) minmax(0, 2.7fr); }
 .grouped-list[data-columns="recordings"] { --list-cols: minmax(0, 4.4fr) minmax(0, 2fr) minmax(0, 1fr) minmax(0, 5fr); }
 .grouped-list ul { margin: 0; padding: 0; list-style: none; }
 .list-group { padding-bottom: var(--space-4); }
@@ -21,26 +20,28 @@
 .list-head { position: sticky; top: calc(var(--space-5) * -1); z-index: 5; display: grid; grid-template-columns: var(--list-cols) 32px; align-items: baseline; gap: 0 var(--space-4); padding: var(--space-2) 0 6px; border-bottom: 1px solid var(--line-strong); background: var(--canvas); }
 .list-head > div { display: flex; grid-column: 1 / -3; align-items: baseline; gap: var(--space-3); min-width: 0; }
 .list-head > div:only-child { grid-column: 1 / -1; }
-.list-head h2 { flex: none; margin: 0; color: var(--muted); font: var(--fw-strong) var(--fs-15)/var(--lh-tight) var(--font-ui); }
+.list-head h2 { flex: none; margin: 0; color: var(--muted); font: var(--fw-strong) var(--fs-16)/var(--lh-tight) var(--font-ui); }
 :is(.is-needs, .is-look) > .list-head h2 { color: var(--ink); }
 .list-head p { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .list-head .btn-link { flex: none; padding: 0; }
-.list-label { overflow: hidden; color: var(--muted); font-size: var(--fs-13); text-overflow: ellipsis; white-space: nowrap; }
+.list-label { overflow: hidden; color: var(--muted); font-size: var(--fs-14); text-overflow: ellipsis; white-space: nowrap; }
 .list-group .list-none { margin: 0; padding: var(--space-2) 0; color: var(--muted); }
 .list-group li { border-bottom: 1px solid var(--line); scroll-margin-top: var(--space-6); }
 .list-group li:hover { background: var(--hover); }
 .list-group li.is-open { margin: var(--space-2) 0; padding-left: 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-m); background: var(--raised); }
 .group-row { position: relative; display: flex; align-items: center; gap: var(--space-4); }
-.list-open { display: grid; flex: 1; grid-template-columns: var(--list-cols); align-items: baseline; gap: 0 var(--space-4); min-width: 0; padding: 6px 0; border: 0; color: var(--ink); background: none; font: var(--fs-14)/var(--lh-body) var(--font-ui); text-align: left; }
+.list-open { display: grid; flex: 1; grid-template-columns: var(--list-cols); align-items: baseline; gap: 0 var(--space-4); min-width: 0; padding: 6px 0; border: 0; color: var(--ink); background: none; font: var(--fs-16)/var(--lh-body) var(--font-ui); text-align: left; }
 button.list-open { cursor: pointer; }
+/* A row or card that gets the focus from below stops under the sticky heading, not behind it. */
+:is(.group-row, .job-card) button { scroll-margin-top: calc(var(--space-6) + var(--space-3)); }
 .list-title, .list-place, .list-fact { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .is-open .list-title { white-space: normal; }
-.list-title small { display: block; overflow: hidden; color: var(--muted); font-size: var(--fs-13); font-weight: var(--fw-normal); letter-spacing: 0; text-overflow: ellipsis; }
+.list-title small { display: block; overflow: hidden; color: var(--muted); font-size: var(--fs-14); font-weight: var(--fw-normal); letter-spacing: 0; text-overflow: ellipsis; }
 .list-fact { color: var(--muted); font-variant-numeric: tabular-nums; }
 .list-state { min-width: 0; color: var(--muted); }
 [data-columns="jobs"] .list-state { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :is(.is-needs, .is-look) .list-open { padding-block: var(--space-2); }
-:is(.is-needs, .is-look) .list-title { font-size: var(--fs-15); font-weight: var(--fw-strong); }
+:is(.is-needs, .is-look) .list-title { font-size: var(--fs-16); font-weight: var(--fw-strong); }
 :is(.is-needs, .is-look) .list-state { color: var(--ink); }
 .is-needs .list-state { font-weight: var(--fw-strong); }
 .list-group .list-state.is-quiet { color: var(--muted); font-weight: var(--fw-normal); }
@@ -67,12 +68,11 @@ button.list-open { cursor: pointer; }
 .has-stage li:last-child { border-bottom: 0; border-radius: 0 0 var(--radius-m) var(--radius-m); }
 .has-stage .list-open { padding-block: 6px; }
 .has-stage .list-title { padding-left: 0; font-weight: var(--fw-strong); }
-.has-stage .can-open .list-title::before { position: static; display: inline-block; margin: 0 var(--space-2) 2px 0; }
 .has-stage button.list-open:hover .list-title { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 .stage-interviews .list-state { color: var(--ink); font-weight: var(--fw-strong); }
 .list-group .list-state.is-alert { color: var(--risk); font-weight: var(--fw-strong); }
 /* Where no heading says the stage: search results. */
-.list-stage { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 1px var(--space-2); border-radius: var(--radius-pill); color: var(--stage); background: var(--stage-tint); font-size: var(--fs-13); font-weight: var(--fw-strong); }
+.list-stage { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 1px var(--space-2); border-radius: var(--radius-pill); color: var(--stage); background: var(--stage-tint); font-size: var(--fs-14); font-weight: var(--fw-strong); }
 .list-stage .stage-mark { width: 14px; height: 14px; }
 .list-detail { margin-right: var(--space-3); padding: var(--space-3) var(--space-wide) var(--space-4); border-top: 1px solid var(--line); }
 /* Every row of a list with columns ends in the same 32 px, so its cells stand under the heading's. */
@@ -82,27 +82,36 @@ button.list-open { cursor: pointer; }
 [data-columns] .group-row > .btn-small { right: 40px; }
 [data-columns="recordings"] .group-row:has(> .btn-small) .list-state { padding-right: 140px; }
 [data-columns="recordings"] .group-row > .btn-small { right: 0; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
-/* Narrow: the role and its fact, then company, place and pay in one line under it. */
+/* A job (#791, U234): the role and where it stands, then company and place under it, at every width. */
+[data-columns="jobs"] .list-open { display: flex; flex-wrap: wrap; gap: 2px var(--space-4); }
+[data-columns="jobs"] .list-group .list-open { padding-block: 10px; }
+[data-columns="jobs"] .list-open::after { content: ""; order: 1; flex-basis: 100%; height: 0; }
+[data-columns="jobs"] :is(.list-place, .list-fact) { order: 2; font-size: var(--fs-14); }
+[data-columns="jobs"] .list-place { color: var(--ink); }
+[data-columns="jobs"] :is(.list-place, .list-fact):empty { display: none; }
+[data-columns="jobs"] .list-title { flex: 1 1 0; }
+[data-columns="jobs"] .list-state { order: 1; flex: 0 0 auto; max-width: 50%; font-size: var(--fs-14); text-align: right; }
+[data-columns="jobs"] .list-head .list-label { text-align: right; }
+[data-columns="jobs"] .list-head { grid-template-columns: minmax(0, 1fr) auto 32px; }
+[data-columns="jobs"] .list-head:has(.list-label) > div { grid-column: 1; }
+/* It opens in place: a small arrow after the role, so every role starts at the same edge. */
+.has-stage .can-open .list-title::before { content: none; }
+.has-stage .can-open .list-title::after { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 0 3px 10px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.has-stage .can-open.is-open .list-title::after { margin-bottom: -1px; transform: rotate(-135deg); }
+/* Wide: two groups beside each other, so new jobs and sent ones are both at the top and a date stands near its job. */
+@container grouped-list (min-width: 1001px) {
+  .list-groups:has(> .stage-new):has(> .stage-applied) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 0 var(--space-4); }
+  .list-groups > .stage-interviews { grid-column: 1 / -1; }
+}
 @container grouped-list (max-width: 1000px) {
   .list-head p { white-space: normal; }
-  [data-columns="jobs"] .list-open { display: flex; flex-wrap: wrap; gap: 0 14px; }
-  [data-columns="jobs"] .has-stage .list-open { padding-block: 6px; }
-  [data-columns="jobs"] .list-open::after { content: ""; order: 1; flex-basis: 100%; height: 0; }
-  [data-columns="jobs"] :is(.list-place, .list-fact) { order: 2; font-size: var(--fs-13); }
-  [data-columns="jobs"] :is(.list-place, .list-fact):empty { display: none; }
-  [data-columns="jobs"] .list-place { margin-left: 20px; }
-  [data-columns="jobs"] .has-stage .list-place { margin-left: 0; }
-  [data-columns="jobs"] .list-title { flex: 1 1 calc(100% - 270px); }
-  [data-columns="jobs"] .list-state { order: 1; flex: 0 0 250px; }
-  [data-columns="jobs"] .list-head:has(.list-label) { grid-template-columns: minmax(0, 1fr) 250px 32px; }
-  [data-columns="jobs"] .list-head:has(.list-label) > div { grid-column: 1; }
 }
 /* A recording's thing to do better is read whole, so narrow it gets the line under the name. */
 @container grouped-list (max-width: 760px) {
   [data-columns="recordings"] .list-open { display: flex; flex-wrap: wrap; gap: 0 14px; }
   [data-columns="recordings"] .list-title { flex: 1 1 40%; }
-  [data-columns="recordings"] :is(.list-place, .list-fact) { font-size: var(--fs-13); }
-  [data-columns="recordings"] .list-state { flex: 1 0 100%; padding-left: 20px; font-size: var(--fs-13); }
+  [data-columns="recordings"] :is(.list-place, .list-fact) { font-size: var(--fs-14); }
+  [data-columns="recordings"] .list-state { flex: 1 0 100%; padding-left: 20px; font-size: var(--fs-14); }
   [data-columns="recordings"] .list-label { display: none; }
   [data-columns="recordings"] .list-head > div { grid-column: 1 / -1; }
   [data-columns="recordings"] .group-row { flex-wrap: wrap; row-gap: 0; }
@@ -112,9 +121,6 @@ button.list-open { cursor: pointer; }
   [data-columns="recordings"] .group-row:has(> .btn-small) .list-state { padding-right: 0; }
 }
 @container grouped-list (max-width: 620px) {
-  [data-columns="jobs"] .list-title { flex-basis: calc(100% - 180px); }
-  [data-columns="jobs"] .list-state { flex-basis: 160px; }
-  [data-columns="jobs"] .list-head:has(.list-label) { grid-template-columns: minmax(0, 1fr) 160px 32px; }
   .list-head > div { flex-wrap: wrap; row-gap: 0; }
   .list-head p { flex-basis: 100%; order: 1; }
 }
@@ -123,23 +129,29 @@ button.list-open { cursor: pointer; }
 .two-texts { display: grid; grid-template-columns: minmax(300px, 2fr) minmax(0, 3fr); align-items: start; gap: 32px; }
 .two-texts.is-folded { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
 .two-texts-switch { justify-self: start; }
-.two-texts h2 { margin: 0 0 var(--space-3); font-size: var(--fs-18); }
+.two-texts h2 { margin: 0 0 var(--space-3); font-size: var(--fs-20); }
 .two-texts-list { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); }
 .line-card { --source: var(--muted); --source-tint: transparent; }
 .by-posting { --source: var(--posting); --source-tint: var(--posting-tint); }
 .by-agy { --source: var(--agy); --source-tint: var(--agy-tint); }
 .by-you { --source: var(--accent); --source-tint: var(--own-tint); }
 .by-check { --source: var(--risk); --source-tint: transparent; }
-.two-texts .source-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: var(--space-2); margin: 0; padding: var(--space-2) var(--space-3); color: var(--source); background: linear-gradient(var(--source-tint), var(--source-tint)), var(--raised); font-size: var(--fs-15); }
+.two-texts .source-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: var(--space-2); margin: 0; padding: var(--space-2) var(--space-3); color: var(--source); background: linear-gradient(var(--source-tint), var(--source-tint)), var(--raised); font-size: var(--fs-16); }
 .two-texts:not(.is-folded) > .two-texts-list { position: sticky; top: 0; max-height: calc(100vh - var(--bar-h) - var(--space-6)); overflow: auto; }
 .two-texts-doc { min-width: 0; }
 .request-list { margin: 0; padding: 0; list-style: none; }
+.request-group { margin: 0; padding: var(--space-2) var(--space-3) var(--space-1) calc(var(--space-3) + 3px); color: var(--posting); font-size: var(--fs-14); font-weight: var(--fw-strong); }
 .request-list li { border-left: 3px solid transparent; border-bottom: 1px solid var(--line); }
-.request-list li > * { display: block; width: 100%; padding: 9px 12px; border: 0; color: var(--ink); background: none; font: var(--fs-14)/1.45 var(--font-ui); text-align: left; }
+.request-list li > * { display: block; width: 100%; padding: var(--space-2) var(--space-3); border: 0; color: var(--ink); background: none; font: var(--fs-16)/1.45 var(--font-ui); text-align: left; }
 .request-list button { cursor: pointer; }
 .request-list button:hover { background: var(--hover); }
 .request-list li.is-on { border-left-color: var(--posting); background: var(--posting-tint); }
-.request-list small { display: block; margin-top: 2px; color: var(--muted); font-size: var(--fs-13); }
+.request-list small { display: block; margin-top: 2px; color: var(--muted); font-size: var(--fs-14); }
+.request-more { margin: var(--space-2) var(--space-3); }
+.request-list li > button { position: relative; padding-right: var(--space-6); }
+.request-list li > button::after { content: "›"; position: absolute; top: 50%; right: var(--space-3); transform: translateY(-50%); color: var(--posting); }
+.request-met { margin-left: var(--space-1); color: var(--accent); white-space: nowrap; }
+.request-met .stage-mark { vertical-align: -2px; }
 .request-list small.is-missing { color: var(--risk); }
 .request-list li > .tool-notes { display: grid; gap: var(--space-2); padding-top: 0; }
 .tool-choices { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-1); }
@@ -147,7 +159,7 @@ button.list-open { cursor: pointer; }
 .request-list small.goes-with { color: var(--ink); font-weight: var(--fw-strong); }
 
 /* One line of the document. */
-.line-card { margin: 2px 0; border: 1px solid transparent; border-left-width: 3px; scroll-margin: var(--space-5) 0; font-size: var(--fs-15); line-height: 1.5; }
+.line-card { margin: 2px 0; border: 1px solid transparent; border-left-width: 3px; scroll-margin: var(--space-5) 0; font-size: var(--fs-16); line-height: 1.5; }
 .line-card.is-changed { border-left-color: var(--line-strong); }
 .line-card:is(.by-agy, .by-you, .by-check) { border-left-color: var(--source); background: var(--source-tint); }
 .line-card.is-on { margin: var(--space-2) 0; border-color: var(--source); border-radius: var(--radius-s); }
@@ -155,24 +167,25 @@ button.list-open { cursor: pointer; }
 .line-text { display: block; width: 100%; padding: 5px 12px; border: 0; color: var(--ink); background: none; font: inherit; text-align: left; cursor: pointer; }
 .line-text:hover { background: var(--hover); }
 .is-on > .line-text { font-weight: var(--fw-strong); }
-.line-text em { display: flex; align-items: center; gap: var(--space-1); color: var(--source); font-size: var(--fs-12); font-style: normal; font-weight: var(--fw-strong); }
+.line-text em { display: flex; align-items: center; gap: var(--space-1); color: var(--source); font-size: var(--fs-13); font-style: normal; font-weight: var(--fw-strong); }
+.line-text ins { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .line-text .stage-mark { width: 14px; height: 14px; }
-.line-why { padding: var(--space-1) 12px 14px; font-size: var(--fs-14); }
+.line-why { padding: var(--space-1) 12px 14px; font-size: var(--fs-16); }
 .line-why:focus { outline: none; }
 .line-why dl { display: grid; gap: 6px; margin: 0 0 var(--space-3); }
-.line-why dl > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; }
+.line-why dl > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 6px 12px; }
 .line-why dt { font-weight: var(--fw-strong); }
-.line-why dd { margin: 0; }
+.line-why dd { grid-column: 2; margin: 0; }
 .line-why .is-check dt { color: var(--risk); }
 .line-why :is(.by-posting, .by-you) dt { color: var(--source); }
 .line-why .is-before dd { color: var(--muted); }
-.line-why textarea { width: 100%; margin-bottom: var(--space-2); font-size: var(--fs-15); }
+.line-why textarea { width: 100%; margin-bottom: var(--space-2); font-size: var(--fs-16); }
 .line-choices { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
 /* A labelled field. */
 .field { display: grid; justify-items: start; gap: var(--space-1); }
 .field > label { font-weight: var(--fw-strong); }
-.field > small { color: var(--muted); font-size: var(--fs-13); }
+.field > small { color: var(--muted); font-size: var(--fs-14); }
 .field > :is(input, select, textarea) { width: 100%; max-width: var(--form-max); min-height: var(--control-l); }
 
 /* A window over the page. */
@@ -181,7 +194,7 @@ button.list-open { cursor: pointer; }
 .dialog.is-m { width: min(560px, 100%); }
 .dialog.is-l { width: min(760px, 100%); }
 .dialog:focus { outline: none; }
-.dialog > h2 { margin: 0; font: var(--fw-strong) var(--fs-18)/var(--lh-tight) var(--font-ui); }
+.dialog > h2 { margin: 0; font: var(--fw-strong) var(--fs-20)/var(--lh-tight) var(--font-ui); }
 .dialog p { margin: 0; }
 .dialog > p { color: var(--muted); }
 .dialog > input { min-height: var(--control-l); }

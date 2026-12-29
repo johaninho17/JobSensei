@@ -1,9 +1,12 @@
 // What they ask and what the resume says, and how the two belong together (U229). TwoTexts.tsx draws it.
-import type { RequestState } from "./words";
+import type { PagePreview } from "../shared/schemas";
+import { REQUEST_GROUPS, type RequestState } from "./words";
 
 export type Request = {
   id: string;
   text: string;
+  /** A requirement or a duty of the job; absent where the list holds something else. */
+  kind?: "required" | "responsibility" | null;
   /** Null before a draft, or when the saved evaluation names no evidence: then nothing is said about it. */
   state: RequestState | null;
   /** The lines of the document it goes with. */
@@ -24,6 +27,22 @@ export function inOrder(requests: Request[]): Request[] {
   return [...requests.filter(needsLook), ...requests.filter((request) => !needsLook(request))];
 }
 
+/** Requirements and duties apart (#789), each with its heading; one list without headings when only one kind is known. */
+export function requestGroups(requests: Request[]): Array<{ title: string | null; requests: Request[] }> {
+  const duties = requests.filter((request) => request.kind === "responsibility");
+  const rest = requests.filter((request) => request.kind !== "responsibility");
+  if (!duties.length || !rest.some((request) => request.kind === "required")) return [{ title: null, requests: inOrder(requests) }];
+  return [{ title: REQUEST_GROUPS.required, requests: inOrder(rest) }, { title: REQUEST_GROUPS.responsibility, requests: inOrder(duties) }];
+}
+
+/** How many requests stand open; the rest is behind one button, because few people read twelve of them (#789). */
+export const FIRST_REQUESTS = 5;
+/** The requests to read first: those that need a look, then the posting's own order, what the job requires before duties. */
+export function firstRequests(requests: Request[]): Set<string> {
+  const urgent = (request: Request) => request.state === "missing" || request.state === "unused" ? 0 : request.state === "close" ? 1 : request.kind === "responsibility" ? 3 : 2;
+  return new Set([...requests].sort((a, b) => urgent(a) - urgent(b)).slice(0, FIRST_REQUESTS).map((request) => request.id));
+}
+
 /** The lines whose words were not in the document before, except those the person wrote here just now. */
 export function changedLines(before: Array<{ text: string }>, after: Array<{ id: string; text: string }>, own: ReadonlySet<string> = new Set()): string[] {
   const left = new Map<string, number>();
@@ -34,3 +53,7 @@ export function changedLines(before: Array<{ text: string }>, after: Array<{ id:
     return !own.has(text);
   }).map(({ id }) => id);
 }
+
+/** Beside the finished page of a document that is longer than it may be (#799). */
+export const pagesTooLong = (name: string, page: Pick<PagePreview, "pages" | "allowedPages">) =>
+  `The ${name} takes ${page.pages} pages and may take ${page.allowedPages}. Shorten it before you make the PDF.`;

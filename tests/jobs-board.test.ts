@@ -46,15 +46,15 @@ describe("The one fact on a card (#586)", () => {
     expect(cardFact(job("c", "saved"), NOW)).toBeNull();
   });
   it("is the days since applying, then the round, then the days since the offer", () => {
-    expect(cardFact(job("a", "applied", {}, { appliedAt: "2026-12-11" }), NOW)).toEqual({ text: "12 days ago", title: "Applied 12 days ago" });
-    expect(cardFact(job("b", "applied", {}, { appliedAt: "2026-12-22" }), NOW)).toMatchObject({ text: "Yesterday" });
+    expect(cardFact(job("a", "applied", {}, { appliedAt: "2026-12-11" }), NOW)).toEqual({ text: "Dec 11", title: "Applied Dec 11" });
+    expect(cardFact(job("b", "applied", {}, { appliedAt: "2026-12-22" }), NOW)).toMatchObject({ text: "Dec 22" });
     // A date a day ahead (saved in another time zone) never reads as "-1 days ago".
     expect(cardFact(job("c", "applied", {}, { appliedAt: "2026-12-24" }), NOW)).toMatchObject({ text: "Today" });
     expect(cardFact(job("d", "interviewing", { interviewRoundLabel: "Hiring manager" }), NOW)).toEqual(FEATURES.interviews ? { text: "Hiring manager" } : null);
     const at = (day: number, second = 0) => new Date(2026, 11, day, 9, 0, second).toISOString();
-    expect(cardFact(job("e", "offer", {}, { appliedAt: "2026-12-01", history: [{ at: at(2), status: "applied" }, { at: at(21), status: "offer" }] }), NOW)).toEqual({ text: "2 days ago", title: "Offer 2 days ago" });
+    expect(cardFact(job("e", "offer", {}, { appliedAt: "2026-12-01", history: [{ at: at(2), status: "applied" }, { at: at(21), status: "offer" }] }), NOW)).toEqual({ text: "Dec 21", title: "Offer Dec 21" });
     // Moved away by mistake and put back with Undo: the offer keeps its date.
-    expect(cardFact(job("f", "offer", {}, { history: [{ at: at(13), status: "offer" }, { at: at(23), status: "rejected" }, { at: at(23, 4), status: "offer" }] }), NOW)).toMatchObject({ text: "10 days ago" });
+    expect(cardFact(job("f", "offer", {}, { history: [{ at: at(13), status: "offer" }, { at: at(23), status: "rejected" }, { at: at(23, 4), status: "offer" }] }), NOW)).toMatchObject({ text: "Dec 13" });
     expect(cardFact(job("g", "applied"), NOW)).toBeNull();
     expect(cardFact(job("h", "rejected", { rating: 4 }), NOW)).toBeNull();
   });
@@ -93,7 +93,7 @@ describe("The list (U229)", () => {
     }
   });
   // Lead decision 17a: the PDFs mark a job applied, and taking that back stands in the row itself.
-  it.runIf(FEATURES.pdfsMarkApplied)("a job marked applied today by its PDFs stands first under Applied with Not sent yet in its row", () => {
+  it.runIf(FEATURES.pdfsMarkApplied)("a job marked applied today by its PDFs stands first under Applied with its undo in its row", () => {
     vi.useFakeTimers(); vi.setSystemTime(NOW);
     const at = NOW.toISOString();
     const marked = job("today", "applied", { hasApplicationMaterials: true, createdAt: "2026-11-01T12:00:00Z" }, { appliedAt: "2026-12-23", history: [{ at, status: "applied", via: "pdf" }] });
@@ -102,8 +102,15 @@ describe("The list (U229)", () => {
     const applied = html.slice(html.indexOf('aria-label="Applied"'));
     expect(applied.indexOf('data-row="today"')).toBeGreaterThan(0);
     expect(applied.indexOf('data-row="today"')).toBeLessThan(applied.indexOf('data-row="older"'));
-    expect(applied.slice(applied.indexOf('data-row="today"'), applied.indexOf('data-row="older"'))).toContain("Not sent yet</button>");
+    expect(applied.slice(applied.indexOf('data-row="today"'), applied.indexOf('data-row="older"'))).toContain("I didn&#x27;t send it</button>");
     expect(html).not.toContain('aria-label="Drafted"');
+  });
+  it("a row shows the fit before applying as the board does, and no pay at any stage (#791, #802)", () => {
+    const pay = { createdAt: new Date().toISOString(), role: { pay: "$120,000 - $140,000 a year" } as JobFolderSummary["role"] };
+    const row = (own: JobFolderSummary) => { const html = page([own], "list"); expect(html).toContain(`data-row="${own.id}"`); return html.slice(html.indexOf(`data-row="${own.id}"`)); };
+    expect(row(job("new", null, { rating: 4.2, ...pay }))).not.toContain("fit-badge"); // U229: no scores in the list
+    expect(row(job("sent", "applied", { rating: 4.2, ...pay }, { appliedAt: "2026-12-20" }))).not.toContain("fit-badge");
+    for (const own of [job("new", null, pay), job("sent", "applied", pay, { appliedAt: "2026-12-20" })]) expect(row(own)).not.toMatch(/120|140/);
   });
   // U233: opening a job is what a click on it does, at every stage.
   it("a job's row opens its page and never unfolds", () => {

@@ -351,6 +351,19 @@ try {
       console.log(`  ${Math.round(ms)} ms`); await settle(300);
     },
     focused: async () => { console.log(`  focus: ${await page.evaluate(() => { const el = document.activeElement; return el ? `${el.tagName.toLowerCase()} "${el.getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 80) ?? ""}"${el.matches(":focus-visible") && (getComputedStyle(el).boxShadow !== "none" || getComputedStyle(el).outlineStyle !== "none") ? ", ring" : ", no ring"}` : "none"; })}`); },
+    // Words, files and buttons in one box that lie on top of each other, or stick out of it; the run fails (#791).
+    overlaps: async (css) => {
+      const found = await page.locator(css).first().evaluate((box) => {
+        const parts = [...box.querySelectorAll("p, a, button, summary, .pdf-chip-file")].filter((el) => el.getClientRects().length);
+        const rect = (el) => { if (el.tagName !== "P") return el.getBoundingClientRect(); const range = document.createRange(); range.selectNodeContents(el); return range.getBoundingClientRect(); };
+        const name = (el) => el.textContent.trim().slice(0, 30), edge = box.getBoundingClientRect();
+        const out = parts.filter((el) => rect(el).right > edge.right + 1 || rect(el).left < edge.left - 1).map((el) => `${name(el)} sticks out`);
+        parts.forEach((a, at) => parts.slice(at + 1).forEach((b) => { if (a.contains(b) || b.contains(a)) return; const x = rect(a), y = rect(b); if (Math.min(x.right, y.right) - Math.max(x.left, y.left) > 1 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 1) out.push(`${name(a)} on ${name(b)}`); }));
+        return { parts: parts.length, out };
+      });
+      console.log(`  ${found.parts} parts, on top of each other: ${found.out.join(" | ") || "none"}`);
+      if (found.out.length || !found.parts) throw new Error(`Overlap in ${css}`);
+    },
     // Text drawn wider than its card (#586).
     spills: async () => {
       const wide = await page.locator(".job-card").evaluateAll((cards) => cards.flatMap((card) => {

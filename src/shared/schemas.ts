@@ -305,6 +305,8 @@ export type PdfTextSize = z.infer<typeof pdfTextSizeSchema>;
 /** Default PDF text size: 5% larger reads best on one page. Single owner. */
 export const DEFAULT_PDF_TEXT_SIZE: PdfTextSize = "large";
 
+/** A document drawn by the code that makes its PDF. `allowedPages`: the pages it may have, those of the base resume. */
+export type PagePreview = { dataUrl: string; pages: number; tooLong: boolean; allowedPages: number };
 export const pdfExportRequestSchema = z.object({
   relativePath: z.string().min(1),
   textSize: pdfTextSizeSchema.default(DEFAULT_PDF_TEXT_SIZE),
@@ -1718,6 +1720,8 @@ export interface SenseiApi {
     /** The local path of a file dropped on the window (empty when it has none). */
     pathForFile(file: File): string;
     getBaseResume(): Promise<string | null>;
+    /** The page as its PDF will look; nothing is saved (#799). */
+    previewPdf(relativePath: string, textSize?: PdfTextSize): Promise<PagePreview>;
     /** One job's PDFs, saved together: all of them or none. */
     exportJobPdfs(relativePaths: string[], textSize?: PdfTextSize): Promise<ExportedPdf[]>;
     exportMarkdownPdf(relativePath: string, textSize?: PdfTextSize): Promise<ExportedPdf>;

@@ -3,7 +3,7 @@
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { validateJobApplication } from "../electron/application-validation";
 import { noteOwnSave } from "../electron/document-state";
 import { saveMarkdownFile } from "../electron/files";
@@ -84,6 +84,9 @@ describe("reading the lines", () => {
     const ran = linesOf(read.resume).find((candidate) => candidate.text.startsWith("Ran PostgreSQL"))!;
     expect(sql.lines.resume).toContain(ran.id);
     expect(ran.asks).toContain(sql.text);
+    // What the job requires and what the person would do there are told apart (#789).
+    expect(sql.kind).toBe("required");
+    expect(read.requests.find((request) => request.text.startsWith("Track down"))!.kind).toBe("responsibility");
   });
 
   it("says nothing about requests when the draft saved no records", async () => {
@@ -305,6 +308,43 @@ describe("a part the person changed themselves (#718)", () => {
   });
 });
 
+describe("the way back to Agy's words (#792)", () => {
+  const AGYS = "Architected and scaled";
+  /** The app was closed and opened: nothing it held in memory is left. */
+  const restarted = async () => { vi.resetModules(); return import("../electron/job-lines"); };
+
+  it("stays on the line after the earlier one is back, also after a restart, and restores the file letter for letter", async () => {
+    const before = await resume();
+    const agys = await line(AGYS);
+    expect(agys.agysLine).toBeNull();
+    await choose(AGYS, "back");
+    const app = await restarted();
+    const back = linesOf((await app.jobLinesFor(root, JOB)).resume).find((candidate) => candidate.id === agys.id)!;
+    expect(back).toMatchObject({ kind: "same", text: agys.before, agysLine: agys.text });
+    await app.chooseLine(root, JOB, { document: "resume", id: back.id, line: back.text, choice: "useAgy" });
+    expect(await resume()).toBe(before);
+    expect(await line(AGYS)).toMatchObject({ by: "agy", text: agys.text, before: agys.before, agysLine: null });
+  });
+
+  it("isn't offered for the person's own words, nor after a new draft", async () => {
+    const agys = await line(AGYS);
+    await choose(AGYS, "reword", "Built and scaled integration adapters across core platform domains.");
+    await choose("Built and scaled integration", "back");
+    const at = async () => linesOf((await jobLinesFor(root, JOB)).resume).find((candidate) => candidate.id === agys.id)!;
+    expect(await at()).toMatchObject({ kind: "same", agysLine: null });
+    await chooseLine(root, JOB, { document: "resume", id: agys.id, line: (await at()).text, choice: "reword", text: agys.text });
+    const state = join(root, "jobs", JOB, ".sensei", "document-state.json");
+    await writeFile(state, JSON.stringify({ replaced: [{ document: "resume", runId: "an-earlier-draft", line: "x", rows: ["- x"], ask: null }] }));
+    await choose(AGYS, "back");
+    expect((await at()).agysLine).toBe(agys.text);
+    const saved = JSON.parse(await readFile(state, "utf8"));
+    expect(saved.replaced).toHaveLength(1);
+    await writeFile(state, JSON.stringify({ ...saved, replaced: [{ ...saved.replaced[0], runId: "an-earlier-draft" }] }));
+    expect((await at()).agysLine).toBeNull();
+    await expect(chooseLine(root, JOB, { document: "resume", id: agys.id, line: (await at()).text, choice: "useAgy" })).rejects.toThrow("isn't there any more");
+  });
+});
+
 describe("asking Agy to change one line", () => {
   const writer = (reply: (prompt: string) => string | Promise<string>, changed: () => void = () => undefined) => new LineWriter(async () => async (prompt, { signal }) => { if (signal) signals.push(signal); return { response: await reply(prompt), conversationId: null }; }, changed);
   let signals: AbortSignal[] = [];
@@ -329,6 +369,12 @@ describe("asking Agy to change one line", () => {
     await choose(LINE, "undoAgy");
     expect(await resume()).toBe(before);
     expect(await asks()).toEqual([]);
+    // Agy's words can come back, and wait for a choice as before (#792).
+    expect((await line(LINE)).agysLine).toBe(now.text);
+    await choose(LINE, "useAgy");
+    expect(await line(LINE)).toMatchObject({ text: now.text, beforeAgy: old.text, agysLine: null });
+    await choose(LINE, "undoAgy");
+    expect(await resume()).toBe(before);
   });
 
   it("says so when Agy adds what nobody asked for and no file shows", async () => {

@@ -1,9 +1,10 @@
 import { useUnsavedEdits, whenSaved } from "./unsaved";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { askConfirm, confirmDiscard } from "./confirm";
+import { MenuButton, type MenuChoice } from "./Menu";
 import { mayMakePdfs } from "./pdf-question";
 import { createPortal } from "react-dom";
-import { DEFAULT_PDF_TEXT_SIZE, type PdfFreshness, type ChallengeExercise, type ChallengePractice, type FilePreview, type PdfTextSize } from "../shared/schemas";
+import { DEFAULT_PDF_TEXT_SIZE, type PdfFreshness, type ChallengeExercise, type ChallengePractice, type FilePreview, type PagePreview, type PdfTextSize } from "../shared/schemas";
 // pdfjs-dist ships the browser runtime without declarations for this subpath.
 // @ts-expect-error The Vite browser bundle is intentionally imported directly.
 import * as pdfjsLib from "pdfjs-dist/build/pdf.mjs";
@@ -13,6 +14,8 @@ import { evaluationCategoryLabels, evaluationCredits, evaluationLabel, evaluatio
 import { parseQuestionBank, type QuestionEntry } from "./question-navigation";
 import { inferCodeLanguage, markdownHtml, sanitizeHtml } from "./markdown";
 import { formatBytes, messageOf, toast, useAnnounce } from "./app-shared";
+import { Loading, Problem } from "./States";
+import { pagesTooLong } from "./two-texts";
 import { useUiState } from "./ui-state";
 import { dataViewOf } from "../shared/data-view";
 import { DataDocument } from "./DataDocument";
@@ -541,30 +544,32 @@ export function PdfChip({ source, brief = false }: { source: string; /** In the 
   const what = pdf.kind === "resume" ? "resume" : "cover letter";
   const stale = pdf.state === "stale";
   return <span className={`pdf-chip${stale ? " is-stale" : ""}`}>
-    <span className="pdf-chip-file" draggable title={stale ? `Made before your last edit. Drag it onto a file field, or Update first.` : `${pdf.pdf.split("/").pop()}: drag onto the application's file field`}
-      onDragStart={(event) => { event.preventDefault(); window.sensei.files.startPdfDrag(pdf.pdf!); }}>
+    <MenuButton className="pdf-chip-file-place" listClassName="tab-menu-list" label={`The ${what} PDF`} choices={pdfFileActions({ ...pdf, pdf: pdf.pdf })} buttonProps={{ className: "pdf-chip-file", draggable: true, title: stale ? `Made before your last edit. Drag it onto a file field, or Update first.` : `${pdf.pdf.split("/").pop()}: drag onto the application's file field`,
+      onDragStart: (event) => { event.preventDefault(); window.sensei.files.startPdfDrag(pdf.pdf!); } }}>
       <svg aria-hidden="true" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><path d="M5 2h7l4 4v12H5z" /><path d="M12 2v4h4" /></svg>
       <span className="pdf-chip-text"><strong>{what === "resume" ? "Resume PDF" : brief ? "Letter PDF" : "Cover letter PDF"}</strong>{(stale || !brief) && <small>{stale ? "Out of date" : "Drag into the application"}</small>}</span>
-    </span>
+    </MenuButton>
     {stale && <button className="editor-button" disabled={working} onClick={make} aria-label={`Update the ${what} PDF`}>{working ? "Updating…" : "Update"}</button>}
   </span>;
 }
 
-/** A finished PDF's file actions, in its document's ⋯ menu (#127, U208). Copying an out-of-date one asks first. */
-export function PdfFileItems({ source }: { source: string }) {
-  const item = usePdfFreshness(source.split("/")[1] ?? null).find((entry) => entry.source === source);
-  if (!item?.pdf) return null;
-  const pdf = item.pdf;
-  const kind = item.kind === "resume" ? "resume" : "cover letter";
+/** What can be done with a finished PDF's file, in its chip and in its document's ⋯ menu (#127, U208). Copying an out-of-date one asks first. */
+function pdfFileActions({ pdf, kind: document, state }: { pdf: string; kind: string; state: string }): MenuChoice[] {
+  const kind = document === "resume" ? "resume" : "cover letter";
   async function copyPath() {
-    if (item!.state === "stale" && !await askConfirm({ title: `Copy the out-of-date ${kind} PDF?`, body: "It was made before your last edit, so it has the old text. Update it first to send the new one.", confirmLabel: "Copy anyway", risk: "old" })) return;
+    if (state === "stale" && !await askConfirm({ title: `Copy the out-of-date ${kind} PDF?`, body: "It was made before your last edit, so it has the old text. Update it first to send the new one.", confirmLabel: "Copy anyway", risk: "old" })) return;
     try { await window.sensei.files.copyPdfPath(pdf); toast(`The ${kind} PDF's path is copied.`); }
     catch (caught) { toast(messageOf(caught, "Couldn't copy the path.")); }
   }
-  return <>
-    <button className="menu-item" onClick={() => void window.sensei.files.revealPdf(pdf).catch((caught: unknown) => toast(messageOf(caught, "Couldn't show the PDF.")))}>Show the PDF in {navigator.userAgent.includes("Mac") ? "Finder" : "Explorer"}</button>
-    <button className="menu-item" onClick={() => void copyPath()}>Copy the PDF's path</button>
-  </>;
+  return [
+    { id: "show", label: `Show the PDF in ${navigator.userAgent.includes("Mac") ? "Finder" : "Explorer"}`, run: () => void window.sensei.files.revealPdf(pdf).catch((caught: unknown) => toast(messageOf(caught, "Couldn't show the PDF."))) },
+    { id: "copy", label: "Copy the PDF's path", run: () => void copyPath() },
+  ];
+}
+export function PdfFileItems({ source }: { source: string }) {
+  const item = usePdfFreshness(source.split("/")[1] ?? null).find((entry) => entry.source === source);
+  if (!item?.pdf) return null;
+  return <>{pdfFileActions({ ...item, pdf: item.pdf }).map((action) => <button key={action.id} className="menu-item" onClick={action.run}>{action.label}</button>)}</>;
 }
 
 function MarkdownExportButton({ relativePath, onExported }: { relativePath: string; onExported: () => void }) {
@@ -597,7 +602,29 @@ function MarkdownExportButton({ relativePath, onExported }: { relativePath: stri
   return <span className="markdown-actions"><PdfTextSizeSelect value={textSize} onChange={setTextSize} disabled={state === "working"} /><button className="export-button" disabled={state === "working"} onClick={() => void exportPdf()}>{state === "working" ? "Creating PDF…" : stale ? "Update PDF" : "Approve & Export PDF"}</button>{stale && state !== "working" ? <span className="export-message is-stale" role="status">PDF out of date</span> : message && <span className={`export-message ${state === "error" ? "is-error" : ""}`} title={message}>{state === "done" ? "PDF saved" : state === "warning" ? "PDF saved - review 2 pages" : message}</span>}</span>;
 }
 
-function PdfDocument({ preview }: { preview: FilePreview }) {
+/**
+ * A drafted resume or letter as its PDF will look (#799), drawn by the code that makes the PDF. Looking at it saves
+ * nothing. `text` is the document's words: when they change, the page is drawn again.
+ */
+export function FinishedPage({ path, name, text, textSize }: { path: string; name: string; text: string; textSize: PdfTextSize }) {
+  const [page, setPage] = useState<PagePreview | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    setProblem(null);
+    void window.sensei.files.previewPdf(path, textSize).then((next) => { if (!cancelled) setPage(next); }, (caught: unknown) => { if (!cancelled) setProblem(messageOf(caught, "The page could not be drawn.")); });
+    return () => { cancelled = true; };
+  }, [path, text, textSize]);
+  if (problem) return <Problem>{problem}</Problem>;
+  if (!page) return <Loading>Drawing the page…</Loading>;
+  return <>
+    {page.tooLong && <Problem>{pagesTooLong(name, page)}</Problem>}
+    <div role="img" aria-label={`The ${name} as its PDF will look, ${page.pages} page${page.pages === 1 ? "" : "s"}`}><PdfDocument preview={{ dataUrl: page.dataUrl }} /></div>
+  </>;
+}
+
+
+function PdfDocument({ preview }: { preview: Pick<FilePreview, "dataUrl"> }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -610,11 +637,14 @@ function PdfDocument({ preview }: { preview: FilePreview }) {
       for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
         if (cancelled || !hostRef.current) return;
         const page = await pdf.getPage(pageNumber);
-        const viewport = page.getViewport({ scale: 1.25 });
+        // As many dots as the screen has, so the text is as sharp as the app's own.
+        const dots = Math.max(1, window.devicePixelRatio || 1);
+        const viewport = page.getViewport({ scale: 1.25 * dots });
         const canvas = document.createElement("canvas");
         canvas.className = "pdf-page";
         canvas.width = viewport.width;
         canvas.height = viewport.height;
+        canvas.style.width = `${viewport.width / dots}px`;
         hostRef.current.appendChild(canvas);
         await page.render({ canvas, viewport }).promise;
       }

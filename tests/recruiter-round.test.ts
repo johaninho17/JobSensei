@@ -93,6 +93,7 @@ describe("the recruiter is not the applicant", () => {
     setWritesForOthers(true);
     expect(theirWords("Your files")).toBe("Their files");
     expect(theirWords("Compare with your base resume")).toBe("Compare with their base resume");
+    expect(theirWords("A line with no mark is in your own resume, word for word.")).toBe("A line with no mark is in their own resume, word for word.");
     expect(theirWords("Close to something in your files")).toBe("Close to something in their files");
     expect(theirWords("This goes further than your career files show: “Ran your files desk”")).toBe("This goes further than their career files show: “Ran your files desk”");
     expect(theirWords("Keep it, or draft again to replace your change.")).toBe("Keep it, or draft again to replace your change.");

@@ -63,6 +63,8 @@ export function useWidthRule(ref: RefObject<HTMLElement | null>, is: (width: num
   return on;
 }
 
+/** The groups of the Jobs list stand in one column up to this width (parts.css, `grouped-list`). */
+export const listStacks = (width: number): boolean => width <= 1000;
 const isNarrow = (width: number) => width < NARROW_PAGE;
 /** True while the element's content is narrower than NARROW_PAGE, the width its `app-page` container queries use. */
 export const useNarrowPage = (ref: RefObject<HTMLElement | null>): boolean => useWidthRule(ref, isNarrow);

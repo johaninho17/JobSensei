@@ -1,8 +1,8 @@
 import { useEffect, useRef, type RefObject } from "react";
 
 /**
- * One rule for every menu and popover (#531): a click anywhere outside closes it, and so does Escape (focus goes back
- * to its button). `<details>` menus are closed by the listener installed once in main.tsx; menus shown by React state
+ * One rule for every menu and popover (#531): a click anywhere outside closes it, and so does the focus moving outside
+ * (Tab), and Escape (focus goes back to its button). `<details>` menus are closed by the listener installed once in main.tsx; menus shown by React state
  * use `useDismiss`. No component adds its own outside-click listener (tests/menu-dismiss.test.ts scans for one).
  */
 
@@ -26,6 +26,12 @@ export function notBehind<T extends Node>(open: readonly T[], dialogs: readonly 
   return open.filter((popover) => dialogs.every((dialog) => popover.contains(dialog) || dialog.contains(popover)));
 }
 
+/** The open popovers the focus left. A question asked from a menu takes the focus and gives it back, so the menu waits. */
+export function leftByFocus<T extends Node>(open: readonly T[], target: unknown): T[] {
+  const dialog = (target as Element | null)?.closest?.("[aria-modal='true']");
+  return popoversToClose(dialog ? notBehind(open, [dialog as Node]) : open, target);
+}
+
 function openPopovers(root: Document): HTMLDetailsElement[] {
   return [...root.querySelectorAll<HTMLDetailsElement>("details[open]")].filter((details) =>
     [...details.children].some((child) => child.matches(POPOVER_BODY)));
@@ -36,6 +42,9 @@ export function installMenuDismiss(root: Document = document): void {
   root.addEventListener("pointerdown", (event) => {
     for (const details of popoversToClose(openPopovers(root), event.target)) details.open = false;
   }, true);
+  root.addEventListener("focusin", (event) => {
+    for (const details of leftByFocus(openPopovers(root), event.target)) details.open = false;
+  });
   root.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || event.defaultPrevented) return;
     const details = popoverForEscape(notBehind(openPopovers(root), [...root.querySelectorAll("[aria-modal='true']")]));
@@ -56,8 +65,10 @@ export function useDismiss(ref: RefObject<HTMLElement | null>, open: boolean, on
     if (!open) return;
     const outside = (event: PointerEvent) => { if (ref.current && !trigger?.current?.contains(event.target as globalThis.Node) && popoversToClose([ref.current], event.target).length) close.current(); };
     const escape = (event: KeyboardEvent) => { if (event.key === "Escape" && !event.defaultPrevented) { event.preventDefault(); close.current(); } };
+    const left = (event: FocusEvent) => { if (ref.current && !trigger?.current?.contains(event.target as globalThis.Node) && leftByFocus([ref.current], event.target).length) close.current(); };
     document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("focusin", left);
     document.addEventListener("keydown", escape);
-    return () => { document.removeEventListener("pointerdown", outside, true); document.removeEventListener("keydown", escape); };
+    return () => { document.removeEventListener("pointerdown", outside, true); document.removeEventListener("focusin", left); document.removeEventListener("keydown", escape); };
   }, [open, ref, trigger]);
 }

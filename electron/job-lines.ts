@@ -16,7 +16,7 @@ import { readBaseCoverLetter } from "./base-cover-letter";
 import { isBaseResumeRow } from "./candidate-evidence";
 import { resumeBulletSections } from "./canonical-resume";
 import { changeDocumentState, changeStateLocked, fingerprint, noteOwnSaveLocked, partKey, protectedDrifts, type DocumentState } from "./document-state";
-import { evaluationView, fitSettingsOf } from "./fit-scoring";
+import { evaluationView, fitSettingsOf, jobRequirements } from "./fit-scoring";
 import { missingKeywords, namesTerm } from "./keyword-check";
 import { readJson, writeJsonAtomic, writeTextAtomic } from "./persistence";
 import { lineKey } from "./stretch-score";
@@ -97,22 +97,32 @@ export function unprovenAfterAsk(loaded: LoadedApplication, document: NoteDocume
   return names.length ? unseenWords(names, true) : null;
 }
 
+/** What the draft cited for a line. */
+function citedBy(loaded: LoadedApplication, document: NoteDocument, raw: string) {
+  const text = lineText(plainLine(raw));
+  const mappings = (document === "resume" ? loaded.evidence?.resume.claimMappings : loaded.evidence?.coverLetter?.claimMappings) ?? [];
+  return mappings.filter((mapping) => document === "resume" ? lineText(plainLine(mapping.publicText)) === text : text.includes(lineText(plainLine(mapping.publicText))));
+}
+/**
+ * Agy names what each sentence it wrote rests on, and a line reworded on this page is recorded with the line it stood
+ * for. Words changed anywhere else could be anyone's.
+ */
+const writtenBy = (state: DocumentState, document: NoteDocument, text: string, asked: boolean, cited: boolean): JobLine["by"] =>
+  asked ? "agy" : state.reworded.some((entry) => entry.document === document && entry.line === lineKey(text)) || earlierLine(state, document, text) !== null ? "you" : cited ? "agy" : null;
+/** Agy's rows an earlier line stands in place of, while the draft is the same. */
+const replacedBy = (state: DocumentState, runId: string | null, document: NoteDocument, text: string) => state.replaced.find((entry) => entry.document === document && entry.runId === runId && entry.line === lineKey(text));
+
 export async function jobLinesFor(workspacePath: string, jobId: string, /** Requests Agy is working on now; one the app no longer runs has failed. */ running: ReadonlySet<string> = new Set()): Promise<JobLines> {
   const loaded = await loadApplication(workspacePath, jobId);
   const report = await validateJobApplication(workspacePath, jobId, false);
   const state = loaded.documentState;
   const documents = await readDocuments(workspacePath, loaded);
   const rows = new Map((loaded.snapshot?.evidenceRows ?? []).map((row) => [row.evidenceId, row]));
-  const mappings = { resume: loaded.evidence?.resume.claimMappings ?? [], letter: loaded.evidence?.coverLetter?.claimMappings ?? [] };
   const evaluation = loaded.evaluationMarkdown ? evaluationView(loaded.evaluationMarkdown, fitSettingsOf(loaded.snapshot)) : null;
   const asked = evaluation?.requirements ?? [];
   const paired = asked.some((row) => row.evidenceId);
   const openedNow = new Set(state.opened.runId === (loaded.run?.runId ?? null) ? state.opened.lines : []);
 
-  const citedBy = (document: NoteDocument, raw: string) => {
-    const text = lineText(plainLine(raw));
-    return mappings[document].filter((mapping) => document === "resume" ? lineText(plainLine(mapping.publicText)) === text : text.includes(lineText(plainLine(mapping.publicText))));
-  };
   const requestLines: Array<Record<NoteDocument, string[]>> = asked.map(() => ({ resume: [], letter: [] }));
 
   const draw = (document: NoteDocument, read: ReadDocument, name: string): JobDocument => {
@@ -130,16 +140,15 @@ export async function jobLinesFor(workspacePath: string, jobId: string, /** Requ
     const lines = new Map(read.places.map((place): [number, { place: Place; line: JobLine }] => {
       const text = plainLine(place.raw);
       const id = `${document}-${place.at}`;
-      const cited = citedBy(document, place.raw);
+      const cited = citedBy(loaded, document, place.raw);
       const earlier = place.change?.state === "added" ? earlierOf(text) : null;
       const kind = place.change?.state === "reworded" || earlier ? "changed" as const : place.change?.state === "added" ? "new" as const : "same" as const;
       const own = notes.filter((note) => note.sentence && lineText(text).includes(lineText(plainLine(note.sentence))));
       own.forEach((note) => placed.add(note));
       const ask = state.agy.find((candidate) => candidate.state === "changed" && candidate.document === document && lineKey(candidate.line) === lineKey(text));
       const kept = isKept(loaded, text);
-      // Agy names what each sentence it wrote rests on, and a line reworded on this page is recorded with the line it
-      // stood for. Words changed anywhere else could be anyone's.
-      const by = ask ? "agy" as const : state.reworded.some((entry) => entry.document === document && entry.line === lineKey(text)) || earlierLine(state, document, text) !== null ? "you" as const : cited.length ? "agy" as const : null;
+      const by = writtenBy(state, document, text, Boolean(ask), cited.length > 0);
+      const replaced = replacedBy(state, loaded.run?.runId ?? null, document, text);
       // Words nobody cited anything for: the person's own rewording. Its numbers and tools are looked up again.
       const unseen = !own.length && !cited.length && kind !== "same" && !ask && loaded.snapshot ? unseenIn(text, read.base, loaded.snapshot, loaded.evidence?.keywords ?? []) : [];
       const reasons = [...new Set(own.filter((note) => note.mustFix || !kept).map((note) => note.what))];
@@ -153,6 +162,7 @@ export async function jobLinesFor(workspacePath: string, jobId: string, /** Requ
         id, text, kind, by, bold: boldStart(place.raw),
         before: place.change?.state === "reworded" ? place.change.before : earlier,
         beforeAgy: ask?.before ? plainLine(ask.before.replace(BULLET, "")) : null,
+        agysLine: replaced ? plainLine(joined(replaced.rows, 0, replaced.rows.length)) : null,
         check,
         asks: [],
         source: sourceFor(loaded, text, cited, rows),
@@ -179,11 +189,12 @@ export async function jobLinesFor(workspacePath: string, jobId: string, /** Requ
   const resume = documents.resume ? draw("resume", documents.resume, loaded.resumeName!) : null;
   const letter = documents.letter ? draw("letter", documents.letter, "cover_letter.md") : null;
   const unused = missingKeywords(loaded.resumeMarkdown ?? "", loaded.evidence?.keywords ?? []);
+  const kinds = new Map((loaded.jobDescriptionText ? jobRequirements(loaded.jobDescriptionText) : []).map((row) => [lineKey(plainLine(row.text)), row.kind]));
   const requests: JobRequest[] = asked.map((row, index) => {
     const lines = requestLines[index]!;
     const known = (loaded.evidence?.keywords ?? []).filter((keyword) => namesTerm(row.requirement, keyword.term));
     return {
-      id: `ask-${index + 1}`, text: row.requirement, lines,
+      id: `ask-${index + 1}`, text: row.requirement, lines, kind: kinds.get(lineKey(plainLine(row.requirement))) ?? null,
       state: requestState(row, {
         paired, hasLines: lines.resume.length + lines.letter.length > 0,
         unusedSkill: Boolean(loaded.resumeMarkdown) && !lines.resume.length && known.some((keyword) => unused.includes(keyword.term)),
@@ -290,7 +301,11 @@ async function restoreLocked(workspacePath: string, jobId: string, document: Not
   const after = file.join("\n");
   await writeTextAtomic(path, after);
   await noteOwnSaveLocked(workspacePath, jobId, document, before, after);
-  if (ask) await changeStateLocked(workspacePath, jobId, (state) => { state.agy.push(ask); });
+  const { line } = takenOut[index]!;
+  await changeStateLocked(workspacePath, jobId, (state) => {
+    if (ask) state.agy.push(ask);
+    state.replaced = state.replaced.filter((entry) => entry.document !== document || entry.line !== line);
+  });
   takenOut.splice(index, 1);
 }
 
@@ -312,6 +327,26 @@ async function putBackLocked(workspacePath: string, jobId: string, loaded: Loade
   await restoreLocked(workspacePath, jobId, input.document, path, before, file, index);
 }
 
+/** Agy's words again, letter for letter, where the person had put an earlier line; a request they settled waits again. */
+async function agysRowsLocked(workspacePath: string, jobId: string, loaded: LoadedApplication, document: NoteDocument, read: ReadDocument, place: Place): Promise<void> {
+  const runId = loaded.run?.runId ?? null;
+  const entry = replacedBy(loaded.documentState, runId, document, plainLine(place.raw));
+  if (!entry) throw new Error("Agy's line isn't there any more.");
+  const path = documentPath(loaded, document);
+  const before = read.file.join("\n");
+  if (await readFile(path, "utf8") !== before) throw new Error("The document just changed on disk. Look at the line again and choose once more.");
+  const file = [...read.file];
+  file.splice(place.at, place.span, ...entry.rows);
+  const after = file.join("\n");
+  await writeTextAtomic(path, after);
+  await noteOwnSaveLocked(workspacePath, jobId, document, before, after);
+  await changeStateLocked(workspacePath, jobId, (state) => {
+    if (entry.ask) state.agy.push(entry.ask);
+    state.replaced = state.replaced.filter((other) => other.document !== document || other.line !== entry.line);
+    openedIn(state, runId, [plainLine(joined(entry.rows, 0, entry.rows.length))]);
+  });
+}
+
 /** Saves what the person decided about one line. */
 export async function chooseLine(workspacePath: string, jobId: string, input: LineChoiceInput): Promise<void> {
   await withWriteLock(jobLock(jobId), async () => {
@@ -322,6 +357,7 @@ export async function chooseLine(workspacePath: string, jobId: string, input: Li
     if (input.choice === "oldWords") { await oldWordsLocked(workspacePath, jobId, loaded, input); return; }
     const place = findPlace(read, input.line, input.id);
     const ask = loaded.documentState.agy.find((candidate) => candidate.state === "changed" && candidate.document === input.document && lineKey(candidate.line) === lineKey(input.line));
+    if (input.choice === "useAgy") { await agysRowsLocked(workspacePath, jobId, loaded, input.document, read, place); return; }
     const settle = (written: string | null = null) => changeStateLocked(workspacePath, jobId, (state) => {
       if (ask) state.agy = state.agy.filter((candidate) => candidate.id !== ask.id);
       // Words the person chose themselves need no second look.
@@ -344,6 +380,13 @@ export async function chooseLine(workspacePath: string, jobId: string, input: Li
     await writeLineLocked(workspacePath, jobId, loaded, input.document, read, place, raw);
     await settle(raw);
     const path = documentPath(loaded, input.document);
+    if (raw !== null && input.choice !== "reword" && writtenBy(loaded.documentState, input.document, plainLine(place.raw), Boolean(ask), citedBy(loaded, input.document, place.raw).length > 0) === "agy") {
+      const line = lineKey(plainLine(raw));
+      const runId = loaded.run?.runId ?? null;
+      await changeStateLocked(workspacePath, jobId, (state) => {
+        state.replaced = [...state.replaced.filter((entry) => entry.runId === runId && (entry.document !== input.document || entry.line !== line)), { document: input.document, runId, line, rows: read.file.slice(place.at, place.at + place.span), ask: ask ?? null }];
+      });
+    }
     if (input.choice === "reword" && raw !== null) {
       const text = plainLine(place.raw);
       const stoodFor = place.change?.state === "reworded" ? place.change.before : read.base.find((line) => lineKey(plainLine(line)) === lineKey(text)) ?? earlierLine(loaded.documentState, input.document, text);

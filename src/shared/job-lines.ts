@@ -4,7 +4,7 @@ import { theirWords } from "./whose";
 import { FIT_CLASSIFICATIONS } from "./evaluation";
 import type { NoteDocument } from "./line-notes";
 
-export type LineChoice = "keep" | "back" | "undoAgy" | "takeOut" | "reword";
+export type LineChoice = "keep" | "back" | "undoAgy" | "useAgy" | "takeOut" | "reword";
 
 export type JobLine = {
   /** The document and the place of the line in its file. */
@@ -17,6 +17,8 @@ export type JobLine = {
   by: "agy" | "you" | null;
   before: string | null;
   beforeAgy: string | null;
+  /** Agy's words, when the person put an earlier line in their place. */
+  agysLine: string | null;
   check: string | null;
   asks: string[];
   source: { says: string; of: string } | null;
@@ -47,7 +49,8 @@ export type JobDocument = {
   compared: boolean;
 };
 export type RequestState = "met" | "close" | "missing" | "unused";
-export type JobRequest = { id: string; text: string; state: RequestState | null; lines: Record<NoteDocument, string[]> };
+/** `kind`: what the job requires, or what the person would do there; null when the draft kept no posting (#789). */
+export type JobRequest = { id: string; text: string; kind: "required" | "responsibility" | null; state: RequestState | null; lines: Record<NoteDocument, string[]> };
 
 export type AgyAskState = "waiting" | "working" | "changed" | "same" | "failed";
 /** One line the person asked Agy to change. At most one per line; a new request about the same line replaces it. */
@@ -64,6 +67,8 @@ export type JobLines = {
   asks: AgyAsk[];
 };
 
+/** All the words of a document, in order; it changes when the file does, not when a line is opened. */
+export const documentText = (document: JobDocument): string => document.blocks.map((block) => block.kind === "line" ? block.line.text : block.markdown).join("\n");
 export const linesOf = (document: JobDocument | null): JobLine[] => document?.blocks.flatMap((block) => block.kind === "line" ? [block.line] : []) ?? [];
 export const needsLook = (line: JobLine): boolean => Boolean(line.check || line.beforeAgy);
 /** Everything in a document that waits for the person: its lines, then what is about the document. */

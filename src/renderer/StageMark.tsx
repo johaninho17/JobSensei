@@ -24,5 +24,7 @@ const SOURCE_ICONS: Record<Source, ReactNode> = {
   you: <><circle cx="8" cy="5" r="2.5" /><path d="M3 13.5c.5-3 2.5-4.5 5-4.5s4.5 1.5 5 4.5" /></>,
   check: <><path d="M8 2.5 14 13.5H2z" /><path d="M8 6.5v3M8 11.5v.01" /></>,
 };
+/** A request of the posting that the person's documents answer. */
+export function MetMark() { return <Mark><path d="m3 8.5 3.5 3.5L13 4.5" /></Mark>; }
 /** Who a thing on a job's page comes from. Its color is the class `by-<source>` in parts.css. */
 export function SourceMark({ source }: { source: Source }) { return <Mark>{SOURCE_ICONS[source]}</Mark>; }

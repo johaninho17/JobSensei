@@ -9,7 +9,7 @@
 .job-title p { margin: 0; }
 .job-step { max-width: 100%; }
 .job-step .next { gap: var(--space-2) var(--space-4); }
-.job-title-row h1 { min-width: 0; margin: 0; font: var(--fw-strong) var(--fs-22)/1.25 var(--font-ui); letter-spacing: -.012em; overflow-wrap: anywhere; }
+.job-title-row h1 { min-width: 0; margin: 0; font: var(--fw-strong) var(--fs-24)/1.25 var(--font-ui); letter-spacing: -.012em; overflow-wrap: anywhere; }
 .job-top-actions { display: flex; flex: none; align-items: center; gap: var(--space-2); }
 .job-status { position: relative; }
 .job-status-list { position: absolute; z-index: 20; top: calc(100% + 4px); right: 0; }
@@ -36,36 +36,39 @@
 @container app-page (max-width: 760px) {
   .job-step { flex: 1 1 100%; }
   .job-step .next { display: flex; flex-wrap: nowrap; gap: var(--space-3); padding: var(--space-2) var(--space-3); }
-  .job-step .next > p { flex: 1; min-width: 0; font-size: var(--fs-14); line-height: 1.3; }
+  .job-step .next > p { flex: 1; min-width: 0; font-size: var(--fs-16); line-height: 1.3; }
   .job-step .next > :not(p) { flex: none; }
   .job-step .next button { padding-inline: var(--space-3); }
   .job-step .next .btn-link { padding-inline: 0; }
+  /* With the PDFs in the box there is no room beside them: the sentence stands above, or it was squeezed under them (#791). */
+  .job-step .next:has(.pdf-chip) { flex-wrap: wrap; }
+  .job-step .next:has(.pdf-chip) > p { flex: 1 0 100%; }
   .job-step .next:has(.pdf-chip) small { display: none; }
   .job-step .pdf-chip svg { display: none; }
-  .job-step .pdf-chip-file { padding-inline: var(--space-2); }
+  .job-step .next .pdf-chip-file { padding-inline: var(--space-2); }
 }
 
 /* Agy open below in a narrow window: the header gives up its air, so the document is still in view. */
 .is-agy-drawer .viewer-panel:has(.job-page) { padding-top: var(--space-2); }
 .is-agy-drawer .job-page { gap: var(--space-2); }
 .is-agy-drawer .job-top { gap: 0; }
-.is-agy-drawer .job-title-row h1 { font-size: var(--fs-18); }
+.is-agy-drawer .job-title-row h1 { font-size: var(--fs-20); }
 .is-agy-drawer .job-sheet { padding-top: var(--space-3); }
 
 /* The resume or letter. */
-.job-sheet { padding: var(--space-5) clamp(var(--space-3), 4%, var(--space-6)) var(--space-6); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); font-size: var(--fs-15); line-height: 1.5; }
-.job-sheet h1 { margin: 0 0 2px; font: var(--fw-strong) var(--fs-22)/1.3 var(--font-ui); }
-.job-sheet h2 { margin: var(--space-5) 0 var(--space-2); padding-bottom: var(--space-1); border-bottom: 1px solid var(--line); font: var(--fw-strong) var(--fs-15)/1.4 var(--font-ui); }
-.job-sheet h3, .job-sheet h4 { margin: var(--space-4) 0 var(--space-1); font: var(--fw-strong) var(--fs-15)/1.4 var(--font-ui); }
+.job-sheet { padding: var(--space-5) clamp(var(--space-3), 4%, var(--space-6)) var(--space-6); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); font-size: var(--fs-16); line-height: 1.5; }
+.job-sheet h1 { margin: 0 0 2px; font: var(--fw-strong) var(--fs-24)/1.3 var(--font-ui); }
+.job-sheet h2 { margin: var(--space-5) 0 var(--space-2); padding-bottom: var(--space-1); border-bottom: 1px solid var(--line); font: var(--fw-strong) var(--fs-16)/1.4 var(--font-ui); }
+.job-sheet h3, .job-sheet h4 { margin: var(--space-4) 0 var(--space-1); font: var(--fw-strong) var(--fs-16)/1.4 var(--font-ui); }
 /* A web address in a resume is part of its text; it looks like one, not like a control. */
 .job-sheet a { color: inherit; }
 .job-sheet p { margin: 0 0 var(--space-1); }
 .job-sheet-text { padding-left: 3px; overflow-wrap: anywhere; }
 .job-sheet.is-letter .line-card { margin-block: var(--space-2); }
-.job-source { display: flex; align-items: center; gap: var(--space-2); margin: 0; color: var(--source); font-size: var(--fs-13); font-weight: var(--fw-strong); }
-.job-left-out { font-size: var(--fs-14); }
+.job-source { display: flex; align-items: center; gap: var(--space-2); margin: 0; color: var(--source); font-size: var(--fs-14); font-weight: var(--fw-strong); }
+.job-left-out { font-size: var(--fs-16); }
 .job-left-out summary, .job-posting-fold > summary { padding: var(--space-2) 0; font-weight: var(--fw-strong); cursor: pointer; }
-.job-note { padding: var(--space-3) var(--space-4); border: 1px solid var(--line-strong); border-left: 3px solid var(--line-strong); border-radius: var(--radius-s); background: var(--raised); font-size: var(--fs-14); }
+.job-note { padding: var(--space-3) var(--space-4); border: 1px solid var(--line-strong); border-left: 3px solid var(--line-strong); border-radius: var(--radius-s); background: var(--raised); font-size: var(--fs-16); }
 .job-note.is-fix { border-left-color: var(--risk); }
 .job-note p { margin: 0 0 var(--space-2); }
 .job-note dl { display: grid; gap: 6px; margin: 0 0 var(--space-3); }
@@ -74,21 +77,21 @@
 .job-note dd { margin: 0; overflow-wrap: anywhere; }
 
 /* The posting. */
-.job-posting { font-size: var(--fs-14); overflow-wrap: anywhere; }
+.job-posting { font-size: var(--fs-16); overflow-wrap: anywhere; }
 .job-posting-fold { margin-top: var(--space-3); }
 .job-paste { display: grid; justify-items: start; gap: var(--space-3); }
 .job-paste .field { width: 100%; }
 
 /* Looking things up: checks and fit, files, details. */
 .job-look-up { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-4); }
-.job-look-up h2 { margin: 0; font-size: var(--fs-18); }
+.job-look-up h2 { margin: 0; font-size: var(--fs-20); }
 .job-checks { display: grid; gap: var(--space-5); max-width: var(--form-max); }
 .job-checks-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .job-checks-head p { margin: 0; }
 .job-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--space-5) var(--space-7); max-width: var(--form-max); }
 .job-details > section > .btn-quiet { justify-self: start; }
 .job-details > section { display: grid; align-content: start; gap: var(--space-4); }
-.job-details h2 { margin: 0; font-size: var(--fs-15); }
+.job-details h2 { margin: 0; font-size: var(--fs-16); }
 
 /* The box for one line in the Agy panel. The chat stays mounted behind it, so what was typed there is kept. */
 .terminal-panel.is-line [hidden] { display: none; }
@@ -98,14 +101,16 @@
 .agy-line-said { display: grid; justify-items: start; gap: var(--space-1); }
 .agy-line-said:empty { display: none; }
 .agy-line-said:focus { outline: none; }
-.agy-line-said h3 { color: var(--muted); font: var(--fw-strong) var(--fs-13)/1.4 var(--font-ui); }
+.agy-line-said h3 { color: var(--muted); font: var(--fw-strong) var(--fs-14)/1.4 var(--font-ui); }
 .agy-line-said .btn-link, .agy-line-chat { padding-inline: 0; }
 .agy-line form { display: grid; gap: var(--space-2); }
 .agy-line label { font-weight: var(--fw-strong); }
 .agy-line textarea { width: 100%; }
 .agy-line form > div { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
-.agy-line small { color: var(--muted); font-size: var(--fs-13); }
+.agy-line small { color: var(--muted); font-size: var(--fs-14); }
 .agy-line-chat { justify-self: start; }
 /* In the drawer the words to write come first; the line itself is in view above. */
 .is-agy-drawer .agy-line { gap: var(--space-2); padding: var(--space-3) var(--space-5); }
 .is-agy-drawer .agy-line-quote { min-height: 1.7em; overflow: hidden; padding-bottom: var(--space-1); text-overflow: ellipsis; white-space: nowrap; }
+.job-document .subtabs-panel > .page-switch { width: auto; }
+.job-document .pdf-document { min-height: 0; padding: 0; }

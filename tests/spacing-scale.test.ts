@@ -10,7 +10,7 @@ const sheets = readdirSync(dir).filter((name) => name.endsWith(".css") && name !
 /** Still typed by hand, per stylesheet. Lower a number when a sheet improves; never raise one. */
 const LEFT: Record<string, number> = {
   "job.css": 10,
-  "parts.css": 15,
+  "parts.css": 13,
 };
 
 // The named exceptions. 0, percentages, em values and var() are never counted.
@@ -18,7 +18,7 @@ const LEFT: Record<string, number> = {
 const INNER_GAPS = [1, 2, 6, 10];
 /** Above this, a margin or padding is room kept for something placed there, not a step of the scale. */
 const LARGEST_STEP = 48;
-/** A height from 16 to 48px is a control's and comes from a token (28, 32 or 36px), except these, by selector. */
+/** A height from 16 to 48px is a control's and comes from a token (32, 36 or 40px), except these, by selector. */
 const NAMED_HEIGHTS: Record<string, string> = {
   // Marks, which are not pressed.
   ".wordmark-mark": "the app's letter mark",
@@ -78,8 +78,8 @@ describe("one spacing scale (#752)", () => {
     expect(count("border-radius", "0 var(--radius-s) 5px 50%")).toBe(1);
     expect(count("min-height", "34px")).toBe(1);
     expect(count("height", "8px")).toBe(0);
-    expect(count("font", "650 var(--fs-13)/1.4 var(--font-ui)")).toBe(2);
-    expect(count("font", "var(--fw-strong) var(--fs-13)/1 var(--font-ui)")).toBe(0);
+    expect(count("font", "650 var(--fs-14)/1.4 var(--font-ui)")).toBe(2);
+    expect(count("font", "var(--fw-strong) var(--fs-14)/1 var(--font-ui)")).toBe(0);
     expect(count("line-height", "var(--lh-body)")).toBe(0);
   });
   it.each(sheets)("%s types no new value by hand", (name) => {
