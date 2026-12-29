@@ -1,5 +1,5 @@
 import { JobQueueBox } from "./JobQueueBox";
-import { setQueuePaused, stoppedItem } from "../shared/job-queue";
+import { setQueuePaused } from "../shared/job-queue";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent } from "react";
 import { jobSettingsScore } from "../shared/agy-behavior";
 import { looksLikePastedPosting } from "../shared/paste-limits";

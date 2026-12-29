@@ -1,7 +1,7 @@
 // The jobs waiting for Agy, above the list: what is written now, what stopped and why, and the one pause switch (U207).
 // In the Recruiter Edition the bar's "Add a job" opens its form for links and pasted postings here.
 import { useRef, useState } from "react";
-import { quotaWaitText, setQueuePaused, stoppedItem, tryQuotaNow } from "../shared/job-queue";
+import { quotaWaitText, setQueuePaused, tryQuotaNow } from "../shared/job-queue";
 import { looksLikePastedPosting } from "../shared/paste-limits";
 import type { JobFolderSummary, JobQueue } from "../shared/schemas";
 import { jobCompany, messageOf, type QueueJob } from "./app-shared";
@@ -55,9 +55,7 @@ export function JobQueueBox({ open, focus, onClose, queue, jobs, agyReady, onOpe
   const waiting = queue.items.filter((item) => item.status === "queued").length;
   // Not paused but Agy isn't ready: the switch line says what the queue waits for.
   const quota = quotaWaitText(queue);
-  const waitsForAgy = !quota && queue.autoRun && !queue.items.some((item) => item.status === "needs_attention") && waiting > 0 && !agyReady && !queue.items.some((item) => item.status === "running");
-  // One stopped job holds everything behind it, so the queue names it instead of saying it runs (#595).
-  const stopped = stoppedItem(queue);
+  const waitsForAgy = !quota && queue.autoRun && waiting > 0 && !agyReady && !queue.items.some((item) => item.status === "running");
   const nameOf = (item: JobQueue["items"][number]) => { const job = jobs.find((candidate) => candidate.id === item.jobId); return job ? `${jobCompany(job)}, ${job.title ?? "role"}` : item.label ?? item.url ?? "Pasted job description"; };
   const QUEUE_LIST = <>
     {visible.length > 0 && <ol className="queue-list" aria-label="Job queue">{visible.map((item) => {
@@ -85,6 +83,6 @@ export function JobQueueBox({ open, focus, onClose, queue, jobs, agyReady, onOpe
     </form>}
     {QUEUE_LIST}
     {/* The queue's one pause switch, in both editions, beside the queue it controls (U207). Add job never changes it. */}
-    {stopped && waiting > 0 ? <p className="queue-switch"><strong>Queue stopped</strong> · {nameOf(stopped)} needs attention. Try it again or remove it, and the {waiting === 1 ? "waiting job goes" : `${waiting} waiting jobs go`} on.</p> : <p className="queue-switch"><strong>{!queue.autoRun ? "Queue paused" : quota ? quota : waitsForAgy ? "Queue waiting" : "Queue running"}</strong>{queue.autoRun ? (quota ? <> · <button className="btn-link" onClick={() => onSave(tryQuotaNow(queue))}>Try now</button> ·</> : waitsForAgy ? <> · it starts once Agy is open and signed in. <button className="btn-link" onClick={onOpenAgy}>Open Agy</button> ·</> : " · the next job goes to Agy when it is free.") : queue.items.some((item) => item.status === "queued" && item.manual) ? " · only a job you sent since then goes to Agy." : " · nothing goes to Agy until you start it."} <button className="btn-link" onClick={() => onSave(setQueuePaused(queue, queue.autoRun))}>{queue.autoRun ? "Pause the queue" : waiting > 0 ? `Start the queue (${waiting})` : "Start the queue"}</button></p>}
+    <p className="queue-switch"><strong>{!queue.autoRun ? "Queue paused" : quota ? quota : waitsForAgy ? "Queue waiting" : "Queue running"}</strong>{queue.autoRun ? (quota ? <> · <button className="btn-link" onClick={() => onSave(tryQuotaNow(queue))}>Try now</button> ·</> : waitsForAgy ? <> · it starts once Agy is open and signed in. <button className="btn-link" onClick={onOpenAgy}>Open Agy</button> ·</> : " · the next job goes to Agy when it is free.") : queue.items.some((item) => item.status === "queued" && item.manual) ? " · only a job you sent since then goes to Agy." : " · nothing goes to Agy until you start it."} <button className="btn-link" onClick={() => onSave(setQueuePaused(queue, queue.autoRun))}>{queue.autoRun ? "Pause the queue" : waiting > 0 ? `Start the queue (${waiting})` : "Start the queue"}</button></p>
   </section>;
 }

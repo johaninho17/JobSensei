@@ -65,7 +65,10 @@ describe("fit scoring", () => {
     const noLearning = assignCategoryWeights(markdown.replace("| Learning | learning | 1% | no | direct | context:g |\n", ""));
     expect(noLearning).toContain("| Primary role | core | 42.11% |");
     expect(() => scoreEvaluation(noLearning)).not.toThrow();
-    expect(() => scoreEvaluation(assignCategoryWeights(markdown.replace("| Primary role | core |", "| Primary role | scope |")))).toThrow(/no `core` row/);
+    // A posting whose duties weren't read has no core row: rated on what it has, never refused.
+    const noCore = scoreEvaluation(assignCategoryWeights(markdown.replace("| Primary role | core |", "| Primary role | scope |")))!;
+    expect(noCore.score).toBeGreaterThan(0);
+    expect(Object.values(noCore).filter((value) => typeof value === "number").every(Number.isFinite)).toBe(true);
   });
 
   it("rejects category-level arithmetic that does not preserve fixed weights", () => {

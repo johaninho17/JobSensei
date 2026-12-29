@@ -4,6 +4,9 @@ import type { JobQueue, JobQueueItem, RunStatus } from "./schemas";
 /** Minutes a sent link may run without a finished application before it needs attention. */
 export const QUEUE_TIMEOUT_MINUTES = 12;
 
+/** The issue code of a run that ended without a result. */
+export const RUN_STOPPED = "RUN_STOPPED";
+
 /** The one line Agy gets for a pasted JD; Agy loads it with `sensei jd:fetch --staged <paste-id>`. */
 export function pastedJdPrompt(pasteId: string, label: string | null = null, note: string | null = null): string {
   const oneLine = (value: string, max: number) => value.replace(/[\r\n]+/g, " ").slice(0, max);
@@ -50,16 +53,19 @@ export function advanceQueue(queue: JobQueue, latest: RunStatus | null, now: num
   if (running?.sentAt) {
     const sentAt = Date.parse(running.sentAt);
     if (latest?.kind === "application" && Date.parse(latest.at) >= sentAt && latest.state !== "running") {
-      Object.assign(running, { status: "done", finishedAt: new Date(now).toISOString(), jobId: latest.jobId });
+      const stopped = latest.issues.some((issue) => issue.code === RUN_STOPPED);
+      Object.assign(running, { status: stopped ? "needs_attention" : "done", finishedAt: new Date(now).toISOString(), jobId: latest.jobId });
     } else if (now - sentAt > QUEUE_TIMEOUT_MINUTES * 60_000) {
       Object.assign(running, { status: "needs_attention", finishedAt: new Date(now).toISOString() });
     }
   }
-  const busy = items.some((item) => item.status === "running") || latest?.state === "running";
-  const blocked = items.some((item) => item.status === "needs_attention");
+  // A run the queue gave up on may still read as running; with Agy idle at its prompt it holds nobody up.
+  const givenUp = latest !== null && items.some((item) => item.status === "needs_attention" && item.sentAt && Date.parse(latest.at) >= Date.parse(item.sentAt));
+  const busy = items.some((item) => item.status === "running") || (latest?.state === "running" && !givenUp);
+  // A job that failed waits for the user by itself; the jobs behind it go on.
   // Items wait (and keep queueing) until Agy is running, signed in, and idle; one runs at a time.
   // Items sent from the chat run even while automatic running is paused. Without quota none is sent (#735).
-  const next = agyReady && !busy && !blocked && !queue.quotaWait ? items.find((item) => item.status === "queued" && (queue.autoRun || item.manual)) ?? null : null;
+  const next = agyReady && !busy && !queue.quotaWait ? items.find((item) => item.status === "queued" && (queue.autoRun || item.manual)) ?? null : null;
   if (next) Object.assign(next, { status: "running", sentAt: new Date(now).toISOString() });
   return { queue: { ...queue, items }, send: next };
 }
@@ -69,14 +75,9 @@ export function queueItemFor(queue: JobQueue, jobId: string | null | undefined):
   return jobId ? queue.items.find((item) => item.jobId === jobId && item.status !== "done") ?? null : null;
 }
 
-/** The item that stopped the line: nothing behind it is sent until the user tries it again or removes it. */
-export function stoppedItem(queue: JobQueue): JobQueueItem | null {
-  return queue.items.find((item) => item.status === "needs_attention") ?? null;
-}
-
 /**
  * Adds an item, keeping each job in the line once (#595): `added` is false when the job already waits or runs. A job that
- * stopped the line goes back in as the new item, so drafting it again also lets the line move on. The queue holds 50
+ * failed goes back in as the new item. The queue holds 50
  * items, so the oldest finished ones make room.
  */
 export function joinQueue(queue: JobQueue, item: JobQueueItem): { queue: JobQueue; added: boolean; ahead: number } {
@@ -116,8 +117,6 @@ export function queuePlace(queue: JobQueue, jobId: string, /** Agy is not signed
   if (!item) return null;
   if (item.status === "running") return { state: "running", text: "Agy is drafting this job", link: "See the queue" };
   if (item.status === "needs_attention") return { state: "stopped", text: item.reason ?? "The last draft didn't finish", link: "See the queue" };
-  const stopped = stoppedItem(queue);
-  if (stopped) return { state: "waiting", text: `Waiting: ${stopped.label ?? stopped.url ?? "another job"} stopped the queue.`, link: "Try it again or remove it" };
   if (!queue.autoRun && !item.manual) return { state: "waiting", text: "Waiting: the queue is paused.", link: "Start the queue" };
   if (needsSignIn) return { state: "waiting", text: "Waiting for you to sign in to Agy.", link: "See the queue" };
   const quota = quotaWaitText(queue);
@@ -181,7 +180,7 @@ export function tryQuotaNow(queue: JobQueue): JobQueue {
 
 /** "Waiting for Agy until 3:40 PM", or null when the quota is not what holds the line. */
 export function quotaWaitText(queue: JobQueue, now = Date.now()): string | null {
-  if (!queue.quotaWait || quotaWaitOver(queue, now) || stoppedItem(queue)) return null;
+  if (!queue.quotaWait || quotaWaitOver(queue, now)) return null;
   if (!queue.items.some((item) => item.status === "queued" && (queue.autoRun || item.manual))) return null;
   return queue.quotaWait.known ? `Waiting for Agy until ${clockTime(queue.quotaWait.until, now)}` : "Waiting until Agy has quota again";
 }

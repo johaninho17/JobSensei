@@ -90,7 +90,8 @@ export function calculateFitScore(requirements: FitRequirement[], settings: FitS
     if (!Number.isFinite(row.weight) || row.weight <= 0) throw new Error(`Requirement weights must be positive: ${row.requirement}.`);
     categoryWeights[row.category] += row.weight;
   }
-  if (categoryWeights.core === 0) throw new Error("The evaluation has no `core` row; rate at least one core responsibility.");
+  // A posting whose duties weren't read has no `core` row. It is rated on the rows it has, never refused: a finished
+  // draft must not be lost over its rating.
   const targets = categoryTargets(FIT_CATEGORIES.filter((category) => categoryWeights[category] > 0), settings.weights);
   for (const category of FIT_CATEGORIES) {
     if (Math.abs(categoryWeights[category] - targets[category]) > 0.05) {
@@ -107,11 +108,11 @@ export function calculateFitScore(requirements: FitRequirement[], settings: FitS
   const directWeight = requirements.filter((row) => row.classification === "direct").reduce((sum, row) => sum + row.weight, 0);
   const coreRows = requirements.filter((row) => row.category === "core");
   const directCoreWeight = coreRows.filter((row) => row.classification === "direct").reduce((sum, row) => sum + row.weight, 0);
-  const directCorePercent = directCoreWeight / targets.core * 100;
+  const directCorePercent = coreRows.length ? directCoreWeight / targets.core * 100 : directWeight;
   const materialTransferableCoreCount = coreRows.filter((row) => row.material && row.classification !== "direct").length;
   const materialCore = coreRows.filter((row) => row.material);
   // Core caps scale with how much of the core is missing, so splitting core into many rows can't dodge them.
-  const coreShare = (classification: FitClassification) => materialCore.filter((row) => row.classification === classification).reduce((sum, row) => sum + row.weight, 0) / targets.core;
+  const coreShare = (classification: FitClassification) => coreRows.length ? materialCore.filter((row) => row.classification === classification).reduce((sum, row) => sum + row.weight, 0) / targets.core : 0;
   let score = rawScore;
   if (directCorePercent < 80) score = Math.min(score, 4.4);
   if (coreShare("gap") >= 0.25) score = Math.min(score, 3.4);
@@ -579,7 +580,7 @@ export function headingMeaning(text: string): string {
 export const means = (pattern: RegExp, heading: string): boolean => pattern.test(headingMeaning(heading));
 
 /** Headings are matched by meaning (`means`), not exact text, across ATS formats (Workday, Greenhouse, Lever, Ashby, bank postings). */
-export const REQUIRED_HEADING = /\b(?:required|requirements?|minimum|essential (?:skills|criteria|experience|knowledge)|person specification|to qualify|your profile|basic qualifications|qualifications|what you will need|what you need|what you will bring|what you bring|we are looking for(?! you to)|who we are looking for|what we look for|what we need(?: to see)?|what we require|what we are seeking|what excites us|excited by people who|must[- ]haves?|you have|you will have|you should have|who you are|about you|ideal candidates?|(?:great|good) fit|a fit if|skills and experience|looking for someone|someone who (?:has|is)|you are someone who|you should (?:apply|join) if|you might (?:excel|thrive|be a (?:great )?fit)|you will (?:love|thrive in|excel in) this (?:job|role) if|perfect for this role if|could be great for|candidates? (?:will )?have|your (?:background|experience|skills)|experience (?:and|&) skills|skills you will need|(?:your |key )?strengths|what makes you (?:a )?(?:great )?(?:fit|successful)|what will help you succeed|to be successful|if you have got it|it requires|you bring$|^to be considered(?: you (?:will need|need|must have|should have))?$)\b/i;
+export const REQUIRED_HEADING = /\b(?:required|requirements?|minimum|essential (?:skills|criteria|experience|knowledge)|person specification|to qualify|your profile|basic qualifications|qualifications|what you will need|what you need|what you will bring|what you bring|we are looking for(?! you to)|who we are looking for|what we look for|what we need(?: to see)?|what we require|what we are seeking|what excites us|excited by people who|must[- ]haves?|you have|you will have|you should have|who you are|about you|ideal candidates?|(?:great|good) fit|a fit if|skills and experience|looking for someone|someone who (?:has|is)|you are someone who|you should (?:apply|join) if|you might (?:excel|thrive|be a (?:great )?fit)|you will (?:love|thrive in|excel in) this (?:job|role) if|you will (?:do well|thrive|succeed|excel)(?: here)? if|perfect for this role if|could be great for|candidates? (?:will )?have|your (?:background|experience|skills)|experience (?:and|&) skills|skills you will need|(?:your |key )?strengths|what makes you (?:a )?(?:great )?(?:fit|successful)|what will help you succeed|to be successful|if you have got it|it requires|you bring$|^to be considered(?: you (?:will need|need|must have|should have))?$)\b/i;
 export const NOT_REQUIRED_HEADING = /\b(?:preferred|nice|bonus|stand out|set you apart|plus(?:es)?|desired|desirable|optional|extra credit|benefits|perks|compensation|salary|about us|about the company|required fields?|not (?:be )?(?:a |the )?(?:right )?(?:fit|role)|not for you|what this role is not)\b/i;
 /**
  * The posting itself, without the application form a fetched page often ends with, and with headings that were
@@ -891,10 +892,10 @@ const YEARS_THEN_PREFERRED = /^(?:at least |minimum (?:of )?)?(?:\d+\+?|one|two|
 /** One nice-to-have inside a requirements list ("Spanish preferred"). */
 export const isPreferredItem = (item: string) => PREFERRED_ITEM.test(item) && !YEARS_THEN_PREFERRED.test(item);
 
-export const RESPONSIBILITY_HEADING = /\b(?:responsibilit(?:y|ies)|activities|(?:your |key |main )?tasks|what you will (?:actually )?(?:do|own|tackle|work on|achieve)|what you will (?:actually )?be (?:doing|working on)|what you own|what you get to do|you will be responsible for|you will work on|looking for you to|the role|in this role|in this position|your role|your impact|impact you will (?:have|own|make)|how you will (?:make|drive) (?:an )?impact|your contribution|areas of ownership|key ownership areas|day[- ]to[- ]day|duties|your missions?|(?:essential|primary|principal|key|core|major|job) (?:job )?functions|the work|the job|what the job involves|you will$)\b/i;
+export const RESPONSIBILITY_HEADING = /\b(?:responsibilit(?:y|ies)|activities|(?:your |key |main )?tasks|what you will (?:actually )?(?:do|own|tackle|work on|achieve|build|ship|deliver)|what you will (?:actually )?be (?:doing|working on)|what you own|what you get to do|you will be responsible for|you will work on|looking for you to|the role|in this role|in this position|your role|your impact|impact you will (?:have|own|make)|how you will (?:make|drive) (?:an )?impact|your contribution|areas of ownership|key ownership areas|day[- ]to[- ]day|duties|your missions?|(?:essential|primary|principal|key|core|major|job) (?:job )?functions|the work|the job|what the job involves|you will$)\b/i;
 
 /** Headings that name the duties outright; "the role" / "your role" headings are often an overview instead. */
-const DUTY_HEADING = /\b(?:responsibilit(?:y|ies)|activities|(?:your |key |main )?tasks|what you will (?:actually )?(?:do|own|tackle|work on|achieve)|what you will (?:actually )?be (?:doing|working on)|what you own|what you get to do|you will be responsible for|you will work on|looking for you to|in this role|in this position|your impact|impact you will (?:have|own|make)|how you will (?:make|drive) (?:an )?impact|your contribution|areas of ownership|key ownership areas|day[- ]to[- ]day|duties|your missions?|(?:essential|primary|principal|key|core|major|job) (?:job )?functions|you will$)\b/i;
+const DUTY_HEADING = /\b(?:responsibilit(?:y|ies)|activities|(?:your |key |main )?tasks|what you will (?:actually )?(?:do|own|tackle|work on|achieve|build|ship|deliver)|what you will (?:actually )?be (?:doing|working on)|what you own|what you get to do|you will be responsible for|you will work on|looking for you to|in this role|in this position|your impact|impact you will (?:have|own|make)|how you will (?:make|drive) (?:an )?impact|your contribution|areas of ownership|key ownership areas|day[- ]to[- ]day|duties|your missions?|(?:essential|primary|principal|key|core|major|job) (?:job )?functions|you will$)\b/i;
 
 function responsibilityScan(body: string, headingRe: RegExp): string[] {
   const heading = (line: string) => line.replace(/^#+\s*/, "").replace(/[*_]/g, "").replace(/:\s*$/, "").trim();
