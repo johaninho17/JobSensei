@@ -11,6 +11,7 @@ import { listPipeline, setPipelineStatus } from "./pipeline";
 import { zipFolder } from "./zip-folder";
 import { skipInBackup } from "./pdf-file-actions";
 import { addCandidateWithIntake, candidateSettingsStore, type CandidateIntake } from "./candidate-intake";
+import { applicationReview } from "./application-review";
 import { savingContactChanges } from "./contact-changes";
 import { saveApplicationFacts, type FactsInput } from "./candidate-facts";
 import { attachConfirmation, readSubmission, recordSubmission, undoSubmission } from "./submission";
@@ -147,6 +148,7 @@ export function registerCandidateIpc(ctx: CandidateContext): void {
     const rows = (await listPipeline(ctx.root())).filter((row) => row.candidateId === id(candidateId));
     return reportRows(rows.map((row) => ({ ...row, postingUrl: row.role?.source && /^https?:/i.test(row.role.source) ? row.role.source : null, statusText: statusLabel(row) })), day(from), day(to));
   });
+  ipcMain.handle("review:get", async (_event, jobId: unknown) => applicationReview(await activeFolder(), id(jobId)));
   ipcMain.handle("candidates:notes", async () => readRecruiterNotes(await activeFolder()));
   /** Saves the open candidate's recruiter notes; returns the context path so the renderer checks it for Agy. */
   ipcMain.handle("candidates:save-notes", async (_event, notes: unknown) => {
