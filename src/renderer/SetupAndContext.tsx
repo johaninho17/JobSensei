@@ -142,10 +142,11 @@ const ACTION_LABEL: Partial<Record<ReadinessItem["action"], string>> = { profile
  * signed in (the queue waits for it), so "Ready" alone would contradict an Agy row still to do: that case names it.
  */
 export function setupStatus(readiness: Readiness, recruiter: boolean): string {
-  if (recruiter) return readiness.ready ? "Ready for jobs." : !readiness.agyInstalled && readiness.items.find((item) => item.id === "resume")?.state === "done" ? "Get Agy to start tailoring." : "Add the base resume to start tailoring.";
-  if (!readiness.ready) return "Finish the required steps so JobSensei can send jobs to Agy.";
   const agy = readiness.items.find((item) => item.id === "agy");
-  if (agy && agy.state !== "done") return "You can add jobs. Sign in to Agy to draft them.";
+  const signIn = "You can add jobs. Sign in to Agy to draft them.";
+  if (recruiter) return readiness.ready ? (agy && agy.state !== "done" ? signIn : "Ready for jobs.") : !readiness.agyInstalled && readiness.items.find((item) => item.id === "resume")?.state === "done" ? "Get Agy to start tailoring." : "Add the base resume to start tailoring.";
+  if (!readiness.ready) return "Finish the required steps so JobSensei can send jobs to Agy.";
+  if (agy && agy.state !== "done") return signIn;
   return "Ready. The recommended steps make drafts and prep better.";
 }
 

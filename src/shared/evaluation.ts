@@ -96,3 +96,12 @@ export const CATEGORY_LABELS: Record<string, string> = {
 export const CLASSIFICATION_LABELS: Record<string, string> = {
   direct: "Direct", strong_transferable: "Strong transferable", adjacent_transferable: "Adjacent", unclear: "Unclear", gap: "Gap",
 };
+
+const sameAsked = (text: string) => text.toLowerCase().replace(/\*/g, "").replace(/\s+/g, " ").replace(/[.;:\s]+$/, "").trim();
+/** Each asked thing once on the Evaluation page (#829): a must-have joins its rated row; the ones nothing rated stand apart. */
+export function askedOnce(view: Pick<EvaluationView, "requirements" | "mustHaves">) {
+  const musts = new Map(view.mustHaves.map((row) => [sameAsked(row.requirement), row]));
+  const rated = view.requirements.map((row) => ({ ...row, must: musts.get(sameAsked(row.requirement)) ?? null }));
+  const joined = new Set(rated.map((row) => sameAsked(row.requirement)));
+  return { rated, unrated: view.mustHaves.filter((row) => !joined.has(sameAsked(row.requirement))) };
+}

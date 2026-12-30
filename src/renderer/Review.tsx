@@ -35,7 +35,7 @@ export function ReviewPanel({ job, resume, onUpdateTracker, onOpen }: { job: Job
     <div className="review-bar">
       {submission
         ? <span><strong>Sent {submission.date}</strong>{submission.platform ? ` via ${submission.platform}` : ""} · resume version {submission.resumeVersion} · {submission.files.length} PDF{submission.files.length === 1 ? "" : "s"} kept{submission.screenshot ? " · confirmation saved" : ""}</span>
-        : <span><strong>{statusLabel(job)}</strong>{applied && effectiveAppliedAt(job) ? ` on ${effectiveAppliedAt(job)}` : ""} · {review.changed} of {review.total} resume lines changed from the base{review.letter ? " · cover letter written" : ""}</span>}
+        : <span><strong>{statusLabel(job)}</strong>{applied && effectiveAppliedAt(job) ? ` on ${effectiveAppliedAt(job)}` : ""} · {review.changed} of {review.total} resume lines changed from the base{FEATURES.coverLetters && review.letter ? " · cover letter written" : ""}</span>}
       <span className="review-actions">
         <button className="btn-link" onClick={() => onOpen("resume")}>Open to edit</button>
         {submission && <button className="btn-link" onClick={() => void window.sensei.files.reveal(submission.files[0]?.split("/").slice(0, -1).join("/") ?? `jobs/${job.id}/submitted`).catch(() => undefined)}>Show sent files</button>}

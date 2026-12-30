@@ -36,12 +36,12 @@ import { theirWords } from "../shared/whose";
 import { Field } from "./Field";
 import { Problem } from "./States";
 import { ToolNotes, useToolNotes } from "./ToolNotes";
-import { DocumentView, FinishedPage, PdfChips, PdfTextSizeSelect, documentsChanged, pdfsCreated, usePdfFreshness, type DocumentNotes } from "./Documents";
+import { isLetterFile, DocumentView, FinishedPage, PdfChips, PdfTextSizeSelect, documentsChanged, pdfsCreated, usePdfFreshness, type DocumentNotes } from "./Documents";
 import { agyProblem } from "../shared/agy-waits";
 import { mainAction, type NextStep, type PdfState } from "./job-main-action";
 import type { NoteDocument } from "../shared/line-notes";
 import { askConfirm } from "./confirm";
-import { CATEGORY_LABELS, CLASSIFICATION_LABELS, type EvaluationView } from "../shared/evaluation";
+import { askedOnce, CATEGORY_LABELS, CLASSIFICATION_LABELS, type EvaluationView } from "../shared/evaluation";
 import { answerSections } from "../shared/answer-bank";
 import { localDay } from "../shared/dates";
 
@@ -84,7 +84,8 @@ export function JobWorkspaceDashboard({ draftProblem = null, onSignIn, evaluatio
   }, [jobTree, job.id]);
   const applicationFiles = files.filter((file) => /evaluation|resume|cover_letter|original_jd/i.test(file.name));
   const resumeMarkdown = resumeFile(files);
-  const coverLetterMarkdown = files.find((file) => file.name.toLowerCase() === "cover_letter.md");
+  // The Recruiter Edition has no letters: one left from the regular app stays a file, not a document of the job (U171).
+  const coverLetterMarkdown = !FEATURES.coverLetters ? undefined : files.find((file) => file.name.toLowerCase() === "cover_letter.md");
   // Recruiter plan R7: why this run wrote no letter (src/shared/cover-letter-policy.ts), from the validation report.
   const letterSkipped = status?.validation?.coverLetterSkipped ?? null;
   const evaluation = files.find((file) => file.name.toLowerCase() === "evaluation.md");
@@ -142,7 +143,7 @@ export function JobWorkspaceDashboard({ draftProblem = null, onSignIn, evaluatio
   }
   const hasQuestions = useHasQuestions(FEATURES.applicationQuestions && job.hasApplicationMaterials ? job.id : null);
   // Both PDFs at once, from the main button or the header's menu (U208). Making them marks a drafted job applied (App.tsx, U62).
-  const freshness = usePdfFreshness(job.id).filter((item) => item.source.startsWith(`jobs/${job.id}/`));
+  const freshness = usePdfFreshness(job.id).filter((item) => item.source.startsWith(`jobs/${job.id}/`) && (FEATURES.coverLetters || !isLetterFile(item.source)));
   const pdfState: PdfState | null = freshness.length === 0 ? null : freshness.some((item) => item.state === "none") ? "none" : freshness.some((item) => item.state === "stale") ? "stale" : "current";
   const [makingPdfs, setMakingPdfs] = useState(false);
   const [textSize, setTextSize] = useUiState<PdfTextSize>(`job:${job.id}:pdf-size`, DEFAULT_PDF_TEXT_SIZE);
@@ -769,6 +770,7 @@ function EvaluationPanel({ jobId, view }: { jobId: string; view: EvaluationView 
   // Agy leaves a line it can't support empty; the user fills or corrects it in place (#309).
   const { edits, save } = useFieldEdits(jobId);
   const lines = [["Strength", "topStrength", view.topStrength], ["Main gap", "mainGap", view.mainGap], ["Recommendation", "recommendation", view.recommendation]] as const;
+  const { rated, unrated } = askedOnce(view);
   return <div className="eval">
     <section className="panel eval-head">
       <p className="eval-score"><strong className="tabular">{view.score.toFixed(1)}</strong><span className="muted"> / 5</span></p>
@@ -777,15 +779,15 @@ function EvaluationPanel({ jobId, view }: { jobId: string; view: EvaluationView 
     </section>
     <section className="panel">
       <h2>Requirements</h2>
-      <ul className="eval-rows">{view.requirements.map((row, index) => <li key={`${index}-${row.requirement}`}>
-        <span className="eval-req">{row.requirement}</span>
-        <span className="eval-area muted">{CATEGORY_LABELS[row.category] ?? row.category} · <span className="tabular">{Math.round(row.weight)}%</span></span>
-        <span className={`eval-chip is-${MATCH_TONE[row.classification] ?? "gap"}`} title={row.hasEvidence ? "Backed by your records" : "No record cited"}>{CLASSIFICATION_LABELS[row.classification] ?? row.classification}</span>
+      <ul className="eval-rows">{rated.map((row, index) => <li key={`${index}-${row.requirement}`}>
+        <span className="eval-req">{row.requirement}{row.must?.note && <span className="eval-note muted">{row.must.note}</span>}</span>
+        <span className="eval-area muted">{row.must && "Must-have · "}{CATEGORY_LABELS[row.category] ?? row.category} · <span className="tabular">{Math.round(row.weight)}%</span></span>
+        <span className={`eval-chip is-${row.must?.status === "blocker" ? "gap" : MATCH_TONE[row.classification] ?? "gap"}`} title={row.hasEvidence ? "Backed by your records" : "No record cited"}>{row.must?.status === "blocker" ? MUST_LABEL.blocker : CLASSIFICATION_LABELS[row.classification] ?? row.classification}</span>
       </li>)}</ul>
     </section>
-    {view.mustHaves.length > 0 && <section className="panel">
-      <h2>Must-haves</h2>
-      <ul className="eval-rows">{view.mustHaves.map((row, index) => <li key={`${index}-${row.requirement}`}>
+    {unrated.length > 0 && <section className="panel">
+      <h2>Other must-haves</h2>
+      <ul className="eval-rows">{unrated.map((row, index) => <li key={`${index}-${row.requirement}`}>
         <span className="eval-req">{row.requirement}{row.note && <span className="eval-note muted">{row.note}</span>}</span>
         <span className={`eval-chip is-${row.status === "blocker" ? "gap" : row.status}`}>{MUST_LABEL[row.status]}</span>
       </li>)}</ul>

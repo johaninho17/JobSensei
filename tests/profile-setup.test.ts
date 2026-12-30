@@ -41,6 +41,9 @@ describe("One status that agrees with the checklist (#566)", () => {
   });
   it("names the required steps when one is missing", () => {
     expect(setupStatus(readiness([item("resume", "required", "missing")], false), false)).toMatch(/Finish the required steps/);
+    // A candidate is not "Ready for jobs" while Agy still needs a sign-in (#829).
+    expect(setupStatus(readiness([item("resume", "required", "done"), item("agy", "required", "missing")], true), true)).toMatch(/Sign in to Agy/);
+    expect(setupStatus(readiness([item("resume", "required", "done"), item("agy", "required", "done")], true), true)).toBe("Ready for jobs.");
   });
 });
 
