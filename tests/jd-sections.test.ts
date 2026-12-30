@@ -212,12 +212,12 @@ describe("requirement edge cases from real postings (fictional text)", () => {
       "- Work From Home",
     ].join("\n");
     expect(extractRequiredItems(jd)).toEqual([
-      "Recent graduate of a Computer Science program",
-      "0–2 years of experience in implementation roles",
       "Programming experience in Python or JavaScript",
       "Familiarity with databases (SQL or NoSQL)",
       "Exposure to cloud platforms",
       "Version control basics (Git)",
+      "Recent graduate of a Computer Science program",
+      "0–2 years of experience in implementation roles",
     ]);
   });
 });

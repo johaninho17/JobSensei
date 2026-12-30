@@ -524,8 +524,11 @@ export async function saveDocumentPdf(source: string, textSize: PdfTextSize = DE
  * application's file field or press to open (#823). The header's main button makes the PDFs (U208), so nothing shows before that. One older
  * than the last edit says so, with Update; it still drags, since the user may want the sent version.
  */
+/** A cover letter's Markdown, by its file name. */
+export const isLetterFile = (path: string) => /(^|\/)cover_letter\.md$/i.test(path);
+
 export function PdfChips({ jobId, onOpen }: { jobId: string; onOpen: (path: string) => void }) {
-  const made = usePdfFreshness(jobId).filter((entry) => entry.pdf && entry.source.startsWith(`jobs/${jobId}/`));
+  const made = usePdfFreshness(jobId).filter((entry) => entry.pdf && entry.source.startsWith(`jobs/${jobId}/`) && (FEATURES.coverLetters || !isLetterFile(entry.source)));
   if (!made.length) return null;
   return <div className="pdf-chips">{made.map((entry) => <PdfChip key={entry.source} pdf={entry} onOpen={onOpen} />)}</div>;
 }

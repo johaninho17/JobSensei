@@ -7,46 +7,26 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { readJson, writeJsonAtomic } from "./persistence";
-import { extractRequiredItems, extractResponsibilityItems, headingMeaning, isGroupHeading, isHeadingLike, isPreferredItem, isProse, isRequiredHeading, jobRequirements, means, NOT_REQUIRED_HEADING, postingBody, RESPONSIBILITY_HEADING, sectionHeadingText } from "./fit-scoring";
+import { isGroupHeading, isHeadingLike, isProse, jobRequirements, postingBody, sectionHeadingText, unratedRequired } from "./fit-scoring";
+import { languageOf, LEGAL, postingLists, PROCESS_LINE, sectionKind } from "./posting-lists";
 import { locationHeadingLine, parseJobDescriptionMetadata } from "./job-description";
 import { postingReading } from "../src/shared/posting-reading";
 import { POSTING_BOARDS, POSTING_EXPECTED_FIELDS, type PostingBlock, type PostingSection, type PostingSectionKind, POSTING_SCHEMA_VERSION, postingRecordSchema, type PostingPay, type PostingRecord, type PostingWorkSetup } from "../src/shared/posting";
 import { mistypedAmount, salaryInThousands, sharedThousands } from "../src/shared/pay";
 
 /** Bump when any parsing rule changes: saved records with an older version are rebuilt. */
-export const POSTING_PARSER_VERSION = 28;
+export const POSTING_PARSER_VERSION = 29;
+export { sectionKind };
 export const POSTING_RECORD_FILE = ".sensei/posting.json";
 
 type SectionKind = PostingSectionKind;
 type Section = { heading: string; kind: SectionKind; items: string[]; prose: string[] };
 
 const BULLET = /^\s*(?:[-*•▪◦]|\d+[.)])\s+(.*)$/;
-const LEGAL = /\b(?:equal (?:employment )?opportunity|eeo|accommodations?|privacy|notice|disclaimer|recruitment process|recruiting process|fraud|e-verify|automated employment|pay transparency|applicant)\b/i;
-const PREFERRED = /\b(?:preferred|nice[- ]to[- ]haves?|stand out|set you apart|bonus|pluses|desired|desirable|extra credit)\b/i;
-const BENEFITS = /\b(?:benefits|perks|what we offer|we offer|you can expect|why (?:join|work)|what is in it for you|what you will get|the role offers|why you will love)\b/i;
-const PAY_HEADING = /\b(?:compensation|salary|pay(?: range)?|total rewards)\b/i;
-const COMPANY = /^(?:about (?!the (?:role|job|position)|this (?:role|job|position)|you\b)|who we are|our (?:mission|company|story|team)|company (?:overview|description))/i;
-const ROLE = /\b(?:about the (?:role|job|position|team)|about this (?:role|job|position)|the opportunity|role overview|position (?:overview|summary)|job (?:summary|description|overview)|overview|summary|the role)\b|^description$/i;
-
-/** The kind of section a heading opens, read by meaning (`headingMeaning`: "You'll" and "You will" alike). */
-export function sectionKind(raw: string): SectionKind {
-  const heading = headingMeaning(raw);
-  if (LEGAL.test(heading)) return "legal";
-  if (PREFERRED.test(heading)) return "preferred";
-  if (BENEFITS.test(heading)) return "benefits";
-  if (PAY_HEADING.test(heading) && !/\bbenefits?\b/i.test(heading)) return "pay";
-  if (COMPANY.test(heading)) return "company";
-  if (isRequiredHeading(heading)) return "requirements";
-  if (means(RESPONSIBILITY_HEADING, heading) && !ROLE.test(heading)) return "responsibilities";
-  if (ROLE.test(heading)) return "role";
-  if (means(NOT_REQUIRED_HEADING, heading)) return "other";
-  return "other";
-}
-
 /** Header lines the fetch or paste adds ("Source URL: …", "- Location: …"): facts, never overview or company prose. */
-const META_LINE = /^(?:[-*•]\s*)?(?:\*\*)?(?:source(?: url)?|url|job url|company|employer|location|job id|requisition id|posted(?: on)?|date posted|department|team|employment type|job type)(?:\*\*)?\s*:|https?:\/\//i;
+const META_LINE = /^(?:[-*•]\s*)?(?:\*\*)?(?:source(?: url)?|url|job url|company|employer|location|job id|requisition id|posted(?: on)?|date posted|department|team|employment type|job type|standort|arbeitsort|einsatzort|lieu(?: de travail)?|ubicaci[oó]n|lugar de trabajo|vertragsart|type de contrat|tipo de contrato)(?:\*\*)?\s*:|https?:\/\//i;
 /** Header facts with a value ("**Pay:** $90,000–$120,000/year"): facts, never section headings (issue #173). */
-const FACT_LINE = /^(?:[-*•]\s*)?(?:\*\*)?(?:work setup|workplace type|remote type|pay|compensation|salary|time type)(?:\*\*)?\s*:(?:\*\*)?\s*\S/i;
+const FACT_LINE = /^(?:[-*•]\s*)?(?:\*\*)?(?:work ?(?:setup|setting)|workplace type|remote type|pay|compensation|salary|time type|gehalt|salaire|salario)(?:\*\*)?\s*:(?:\*\*)?\s*\S/i;
 const clean = (line: string) => line.replace(/[*_`]/g, "").replace(/([a-z])\.([A-Z])/g, "$1. $2").replace(/\s+/g, " ").trim();
 const isTag = (line: string) => /^#[A-Za-z][\w-]*$/.test(line.trim());
 
@@ -226,17 +206,17 @@ const firstSentence = (text: string) => short((/^(.+?[.!?])(?:\s|$)/.exec(text)?
 // ---- Pay -------------------------------------------------------------------------------------------------
 const AMOUNT = String.raw`[$£€]\s?\d[\d,]*(?:\.\d+)?\s*[kK]?`;
 // LinkedIn writes the period after both ends ("$58K/yr - $66K/yr").
-const RANGE = new RegExp(String.raw`(?:between\s+)?(${AMOUNT})\s*(?:USD|GBP|EUR)?(?:\s*\/\s*(?:year|yr|hour|hr|month|mo))?\s*(?:[-–—]|to|and)\s*(${AMOUNT.replace("[$£€]\\s?", "[$£€]?\\s?")})(\s*(?:USD|GBP|EUR))?(\s*(?:\/|per|a|an)\s*(?:year|yr|annum|annually|hour|hr|month|mo)\b|\s*annually)?`, "i");
+const RANGE = new RegExp(String.raw`(?:between\s+)?(${AMOUNT})\s*(?:USD|GBP|EUR)?(?:\s*\/\s*(?:year|yr|hour|hr|h|month|mo)\b)?\s*(?:[-–—]|to|and)\s*(${AMOUNT.replace("[$£€]\\s?", "[$£€]?\\s?")})(\s*(?:USD|GBP|EUR))?(\s*(?:\/|per|a|an)\s*(?:year|yr|annum|annually|hour|hr|h|month|mo)\b|\s*annually)?`, "i");
 const amount = (value: string) => {
   if (mistypedAmount(value)) return null;
   const number = Number(value.replace(/[^\d.]/g, ""));
   return Number.isFinite(number) && number > 0 ? (/k\s*$/i.test(value) ? number * 1000 : number) : null;
 };
 
-const PAY_LABEL = /^(?:salary|pay|compensation|base salary|pay range|salary range)\b[^:]{0,20}:/i;
-const PAY_WORDS = /\b(?:salary|base|compensation|pay|wage|ote|on[- ]target|earnings|per (?:year|hour|annum)|annual(?:ly)?|hourly|\/\s?(?:yr|year|hr|hour))\b/i;
+const PAY_LABEL = /^(?:gehalt|vergütung|salaire|rémunération|salario|retribución|salary|pay|compensation|base salary|pay range|salary range)\b[^:]{0,20}:/i;
+const PAY_WORDS = /\b(?:salary|base|compensation|pay|wage|ote|on[- ]target|earnings|per (?:year|hour|annum)|annual(?:ly)?|hourly|\/\s?(?:yr|year|hr|hour)|(?:\w+)?gehalt|stundenlohn|vergütung|brutto|salaire|brut|rémunération|salario|brutos?|pro (?:monat|jahr|stunde)|par (?:mois|an|heure)|al (?:mes|año)|por hora)\b/iu;
 /** Money that isn't pay: the company's revenue, funding, valuation, customers' numbers, perks. */
-const NOT_PAY = /\b(?:arr|mrr|revenue|raised|raise|funding|funded|series [a-e]|seed|valuation|valued|investors?|backed|customers?|users?|gmv|aum|saved|savings|401\(?k\)?|stipend|reimburse\w*|allowance|bonus of|referral|budget)\b/i;
+const NOT_PAY = /\b(?:increases?|premium|differential|discounts?|arr|mrr|revenue|raised|raise|funding|funded|series [a-e]|seed|valuation|valued|investors?|backed|customers?|users?|gmv|aum|saved|savings|401\(?k\)?|stipend|reimburse\w*|allowance|bonus of|referral|budget|gutscheine?|zuschuss|umsatz|chiffre d'affaires|tickets?[- ]restaurant|facturaci[oó]n)\b/i;
 const MILLIONS = /^\s*(?:m|mm|b|bn|million|billion)\b/i;
 
 /**
@@ -247,10 +227,21 @@ const MILLIONS = /^\s*(?:m|mm|b|bn|million|billion)\b/i;
 function withSigns(line: string): string {
   const sign: Record<string, string> = { USD: "$", GBP: "£", EUR: "€" };
   return line
+    // "3.400 € bis 4.100 €", "de 3.400 à 4.100 €", "€ 3.400 – € 4.100", "3.400,00 €": points between thousands, a comma
+    // before the cents, and the words for "to" (#829).
+    .replace(/(\d{1,3}(?:\.\d{3})+),\d{2}(?=\s?€)/g, "$1")
+    .replace(/€\s?(\d{1,3}(?:\.\d{3})+)(?![\d,.]*\d)/g, (_, value: string) => `€${value.replace(/\./g, ",")}`)
+    .replace(/(^|[^\d.,€$£])(\d{1,3}(?:[. \u00a0\u202f]\d{3})+|\d{4,6})(\s?€)?\s*(?:[-–—]|bis(?: zu)?|à|a|y|et)\s*(\d{1,3}(?:[. \u00a0\u202f]\d{3})+|\d{4,6})\s?€(?!\d)/giu, "$1$2 € – $4 €")
     // "$49,850 (Step 1) to $71,300 (Step 12) per year": a note beside an end is not part of the range.
     .replace(new RegExp(String.raw`(${AMOUNT})\s*\([^()$£€]{1,30}\)(\s*(?:[-–—]|to|and)\s*${AMOUNT})(?:\s*\([^()$£€]{1,30}\)(?=\s*(?:\/|per|an?|annually)\b|\s*\/|[,.;]|\s*$))?`, "g"), "$1$2")
     // "48 000 €", "48.000 €": the sign last and a space or point between thousands.
     .replace(/(^|[^\d.,€$£])(\d{1,3}(?:[ .\u00a0\u202f]\d{3})+|\d{4,6})\s?€/g, (_, before: string, value: string) => `${before}€${Number(value.replace(/\D/g, "")).toLocaleString("en-US")}`)
+    // "14,50 €": a comma before two decimals; "40-45 k€", "45K€": thousands with the sign last.
+    .replace(/(^|[^\d.,€$£])(\d{1,3}),(\d{2})\s?€/g, "$1€$2.$3")
+    .replace(/(^|[^\d.,€$£])(\d{2,3})\s?(?:k€?\s?)?(?:[-–—]|à|a|bis|to)\s?(\d{2,3})\s?k\s?€/gi, "$1€$2k–€$3k")
+    .replace(/(^|[^\d.,€$£–])(\d{2,3})\s?k\s?€/gi, "$1€$2k")
+    // "76,000.00 - 133,000.00 USD": the code after the range is both ends'.
+    .replace(/(^|[^$£€\d,.])(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{2,7}(?:\.\d+)?)(\s*(?:[-–—]|to)\s*)(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{2,7}(?:\.\d+)?)\s?(USD|GBP|EUR)\b/g, (_, before: string, low: string, dash: string, high: string, code: string) => `${before}${sign[code]}${low}${dash}${sign[code]}${high} ${code}`)
     .replace(/\b(USD|GBP|EUR)\s?(\d[\d,]*(?:\.\d+)?\s*[kK]?)/g, (_, code: string, value: string) => `${sign[code]}${value}`)
     .replace(/(^|[^$£€\d,.])(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{4,7}(?:\.\d+)?)\s?(USD|GBP|EUR)\b/g, (_, before: string, value: string, code: string) => `${before}${sign[code]}${value} ${code}`);
 }
@@ -292,8 +283,8 @@ const VARIABLE = new RegExp(String.raw`${AMOUNT}\s*(?:in\s+|of\s+)?(?:commission
  * The posting's pay. Commission pay keeps the base as the pay (its min and max), with the on-target total named beside
  * it: "… · OTE $130,000–$140,000". A posting stating only the total is labelled "OTE …" and has no base amounts (#611).
  */
-export function parsePay(posting: string): PostingPay | null {
-  const lines = posting.split("\n").map((value) => clean(value.replace(BULLET, "$1"))).filter(Boolean);
+export function parsePay(posting: string, place: string | null = null): PostingPay | null {
+  const lines = withoutReadPay(posting.split("\n").map((value) => clean(value.replace(BULLET, "$1"))).filter(Boolean));
   let ote: { figure: string; line: string } | null = null;
   const rest = lines.map((value) => {
     let left = withSigns(value);
@@ -308,17 +299,36 @@ export function parsePay(posting: string): PostingPay | null {
     }
     return found ? left.replace(VARIABLE, " ") : value;
   });
-  if (!ote) return basePay(lines);
+  if (!ote) return basePay(lines, place);
   const total: { figure: string; line: string } = ote;
   // Beside an OTE, only a line that speaks of pay gives the base, and the total repeated on a "Pay:" line is not one.
-  const base = basePay(rest.filter((value) => PAY_LABEL.test(value) || PAY_WORDS.test(value)));
+  const base = basePay(rest.filter((value) => PAY_LABEL.test(value) || PAY_WORDS.test(value)), place);
   const [low, high = low] = [...total.figure.matchAll(/\d[\d,]*(?:\.\d+)?\s*[kK]?/g)].map((match) => amount(match[0]));
   const repeated = base && base.min === low && base.max === high;
   return base && !repeated ? { ...base, text: `${base.text} · OTE ${total.figure}`, line: short(total.line) }
     : { text: `OTE ${total.figure}`, min: null, max: null, currency: currencyOf(total.figure), period: "year", line: short(total.line) };
 }
 
-function basePay(originals: string[]): PostingPay | null {
+const HEADER_PAY = /^(?:pay|compensation|salary)\s*:/i;
+const amountsOf = (line: string) => [...withSigns(line).matchAll(new RegExp(AMOUNT, "g"))].map((match) => amount(match[0])).filter((value) => value !== null);
+/**
+ * The header's "Pay:" line was often written by the app itself, from the same text. When a line of the posting holds
+ * the same amounts, that line is read again instead, with its own words ("per class", "increase"), so a reading an
+ * older version got wrong doesn't stay (#829). A pay only the board's data gives has no such line and stands.
+ */
+function withoutReadPay(lines: string[]): string[] {
+  const source = lines.findIndex((line) => /^source(?: url)?\s*:/i.test(line));
+  const at = lines.slice(0, Math.max(source, 0)).findIndex((line) => HEADER_PAY.test(line));
+  if (at < 0) return lines;
+  const base = amountsOf(lines[at]!.split(/\s·\s/)[0]!);
+  const stated = base.length > 0 && lines.slice(source + 1).some((line) => { if (/\bOTE\b|on[- ]target/i.test(line)) return false; const found = amountsOf(line); return base.every((value) => found.includes(value)); });
+  return stated ? lines.filter((_line, index) => index !== at) : lines;
+}
+
+function basePay(originals: string[], place: string | null = null): PostingPay | null {
+  // Of two lines that state a pay ("Seattle - $80,000…", "Dallas - $70,000…"), the one naming the job's own town.
+  const town = place?.split(/[,;(/]/)[0]?.trim().toLowerCase() ?? "";
+  const here = (line: string) => town.length > 2 && !/^remote/.test(town) && line.toLowerCase().includes(town) ? 0.5 : 0;
   // The line most likely to state pay, never the first money in the posting ("scaled sales from $0 to $30M in ARR").
   // Read with currency codes as signs; the posting's own wording is what `line` keeps.
   let line: string | null = null;
@@ -327,7 +337,7 @@ function basePay(originals: string[]): PostingPay | null {
   for (const value of originals) {
     const signed = withSigns(value);
     const score = payScore(signed);
-    if (score > best) { best = score; line = signed; original = value; }
+    if (score >= 1 && score + here(signed) > best) { best = score + here(signed); line = signed; original = value; }
   }
   if (!line || best < 1) return null;
   const match = RANGE.exec(line);
@@ -336,8 +346,9 @@ function basePay(originals: string[]): PostingPay | null {
     const at = new RegExp(AMOUNT).exec(line);
     if (!single || !at) return null;
     // One amount keeps its period in the text, as a range does: "$38" alone doesn't say hour or year.
-    const period = periodOf(sentenceAt(line, at.index, at[0].length), amount(single));
-    return { text: `${single.trim().replace(/[,.]+$/, "")}${period ? `/${period}` : ""}`, min: amount(single), max: amount(single), currency: currencyOf(single), period, line: short(original) };
+    const unit = unitAfter(line.slice(at.index + at[0].length));
+    const period = unit ? null : periodOf(sentenceAt(line, at.index, at[0].length), amount(single));
+    return { text: `${single.trim().replace(/[,.]+$/, "")}${unit ? ` per ${unit}` : period ? `/${period}` : ""}`, min: amount(single), max: amount(single), currency: currencyOf(single), period, line: short(original) };
   }
   let min = amount(match[1]!);
   let max = amount(match[2]!.match(/^[$£€]/) ? match[2]! : `${match[1]!.trim()[0]}${match[2]}`);
@@ -347,8 +358,9 @@ function basePay(originals: string[]): PostingPay | null {
   // A salary written without its "K" is in thousands, and one "K" after a range covers both ends.
   if (min !== null && max !== null && salaryInThousands(min, max, sentence)) [min, max, from, to] = [min * 1000, max * 1000, `${from}K`, `${to}K`];
   else if (min !== null && /k$/i.test(to) && !/k$/i.test(from) && sharedThousands(min, max)) [min, from] = [min * 1000, `${from}K`];
-  const period = periodOf(match[4] ?? sentence, min);
-  const text = `${from}–${to}${period ? `/${period}` : ""}`;
+  const unit = match[4] ? null : unitAfter(line.slice(match.index + match[0].length));
+  const period = unit ? null : periodOf(match[4] ?? sentence, min);
+  const text = `${from}–${to}${unit ? ` per ${unit}` : period ? `/${period}` : ""}`;
   return { text, min, max, currency: currencyOf(match[1]!) ?? (match[3]?.trim().toUpperCase() || null), period, line: short(original) };
 }
 /**
@@ -361,25 +373,32 @@ function sentenceAt(line: string, start: number, length: number): string {
   const stop = line.slice(start + length).search(/[.;!?](?:\s|$)/);
   return line.slice(from, stop < 0 ? line.length : start + length + stop);
 }
+/** "$60–$80 per class": what the amount is paid for, when that is not an hour, a month or a year. */
+const unitAfter = (rest: string): string | null => /^\s*(?:USD|GBP|EUR)?\s*(?:\/|per|an?|each)\s*(class|session|visit|shift|day|week|lesson|game|event|mile|delivery|piece)\b/i.exec(rest)?.[1]?.toLowerCase() ?? null;
 const currencyOf = (value: string) => value.includes("$") ? "USD" : value.includes("£") ? "GBP" : value.includes("€") ? "EUR" : null;
 function periodOf(sentence: string, min: number | null): PostingPay["period"] {
   // "(10-month contract)", "after 6 months": how long something lasts, never what the pay is counted by.
   const text = sentence.replace(/\b(?:\d+|six|nine|ten|eleven|twelve)[- ](?:month|year|hour)s?\b/gi, " ");
-  if (/\b(?:hour|hr|hourly)\b/i.test(text)) return "hour";
-  if (/\b(?:month|mo)\b/i.test(text)) return "month";
+  if (/\b(?:hour|hr|h|hourly|stunde|std|heure|hora)\b/i.test(text)) return "hour";
+  if (/\b(?:month|mo|monat|mois|mensuel(?:le)?s?|mes|mensual(?:es)?)\b/i.test(text) || (/\bmonatlich\w*/i.test(text) && (min === null || min < 20000))) return "month";
   // "$5,412 - $6,578 Monthly"; a yearly salary "paid monthly" stays yearly.
   if (/(?<!paid )\bmonthly\b/i.test(text) && (min === null || (min >= 200 && min < 20000))) return "month";
-  if (/\b(?:year|yr|annum|annual(?:ly)?)\b/i.test(text)) return "year";
+  if (/\b(?:year|yr|annum|annual(?:ly)?|jahr|jahrlich|jährlich|an|annuel|año|anual(?:es)?)\b/i.test(text.replace(/\ban (?!\W|$)/gi, " "))) return "year";
   return min === null ? null : min >= 10000 ? "year" : min < 200 ? "hour" : null;
 }
 
 // ---- Work setup ------------------------------------------------------------------------------------------
+/** The posting's own words for a job done in one place: "This is an on-site role", "FIFO", "not a remote position". */
+const PLACED_JOB = /\bwork (?:setting|setup|arrangement|location)\s*:\s*(?:on[- ]?site|in[- ]person|in[- ]office)\b|\b(?:this is an? |fully |100% |(?:role|position|job) is (?:based )?|must (?:be|work) )(?:on[- ]?site|in[- ]person|in[- ]office)\b|\bnot (?:a )?remote\b|\b(?:FIFO|fly[- ]in[ ,/-]+fly[- ]out)\b|\bcannot be (?:done|performed|worked) remotely\b/i;
+const REMOTE_JOB = /\b(?:remote(?:ly)? (?:role|position|job|work|first|team)|work(?:ing)? remotely|fully remote|100% remote|work from home|this (?:role|position|job) is remote)\b/i;
 const WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5 };
+/** "From one of our hubs or remotely": either, so nobody has to come in. */
+const EITHER_PLACE = /\b(?:hubs?|offices?|on[- ]?site|in[- ]person)\b.{0,80}\bor (?:work(?:ing)? )?(?:fully )?remote(?:ly)?\b/i;
 export function parseWorkSetup(text: string): PostingWorkSetup | null {
   const tag = /#LI-(Remote|Hybrid|Onsite|On-?site|Office)\b/i.exec(text)?.[1]?.toLowerCase();
   // A stated work setup ("Work setup: Hybrid", from the board's own field or the posting's facts) is the employer's
   // setting, like the tag; sentences are only read when the posting states none (issue #172).
-  const stated = /^\s*(?:[-*•]\s*)?\*{0,2}(?:work setup|workplace(?: type)?|remote type|work arrangement)\*{0,2}\s*:\*{0,2}\s*(.+)$/im.exec(text)?.[1]?.toLowerCase() ?? "";
+  const stated = /^\s*(?:[-*•]\s*)?\*{0,2}(?:work ?(?:setup|setting|arrangement)|workplace(?: type)?|remote type)\*{0,2}\s*:\*{0,2}\s*(.+)$/im.exec(text)?.[1]?.toLowerCase() ?? "";
   const statedMode: PostingWorkSetup["mode"] = /\bhybrid\b/.test(stated) ? "hybrid" : /\bremote\b/.test(stated) ? "remote" : /\b(?:on[- ]?site|in[- ]office|in[- ]person)\b/.test(stated) ? "onsite" : null;
   const tagMode: PostingWorkSetup["mode"] = tag === "remote" ? "remote" : tag === "hybrid" ? "hybrid" : tag ? "onsite" : null;
   // Plain sentences, plus bullets that label the location or work type ("- Location: Remote (US)") or are a short
@@ -388,19 +407,25 @@ export function parseWorkSetup(text: string): PostingWorkSetup | null {
     const item = BULLET.exec(value)?.[1];
     if (item === undefined) return clean(value).split(/(?<=[.!?])\s+/);
     const plain = clean(item);
-    return /^(?:location|work(?:place)?(?: type| arrangement| model)?|employment type|remote policy|office)\s*:/i.test(plain) || (plain.split(/\s+/).length <= 6 && /^(?:fully |100% )?(?:remote|hybrid|on[- ]?site|in[- ]office|in[- ]person)\b/i.test(plain)) ? [plain] : [];
+    return /^(?:location|work(?:place)?(?: type| arrangement| model)?|employment type|remote policy|office)\s*:/i.test(plain) || (plain.split(/\s+/).length <= 6 && /^(?:fully |100% )?(?:remote|hybrid|on[- ]?site|in[- ]office|in[- ]person)\b(?! (?:desktop|support|access|monitoring|sensing|control|tools?|sessions?)\b)/i.test(plain)) ? [plain] : [];
   });
-  const line = candidates.find((value) => !isTag(value) && value.length <= 200 && /\b(remote|hybrid|on[- ]site|onsite|in[- ]office|in[- ]person|days? (?:in|a week|per week))\b/i.test(value) && !/\b(?:benefit|stipend|reimburse)/i.test(value)) ?? null;
+  const line = (statedMode === "onsite" && !tagMode ? candidates.find((value) => value.length <= 200 && value.split(/\s+/).length > 6 && EITHER_PLACE.test(value)) : null) ?? candidates.find((value) => !isTag(value) && value.length <= 200 && /\b(remote(?! desktop)|or remotely|hybrid|on[- ]site|onsite|in[- ]office|in[- ]person|days? (?:in|a week|per week))\b/i.test(value) && !/\b(?:benefit|stipend|reimburse)/i.test(value)) ?? null;
   const days = /\b(\d|one|two|three|four|five)\+?\s+days?\s*(?:a|per|each|\/)\s*week\b/i.exec(line ?? "") ?? /\b(\d|one|two|three|four|five)\s+days?\s+(?:in|at)\s+(?:the|our)\s+office\b/i.exec(line ?? "");
   // Some in-person time plus working from home is hybrid ("some in person meetings, but flexibility to work from home").
   const mixed = !!line && /\b(?:work(?:ing)? from home|wfh|work remotely)\b/i.test(line) && /\b(?:in[- ]person|in[- ]office|on[- ]?site)\b/i.test(line) && !/\b(?:fully|100%) remote\b/i.test(line);
-  const lineMode: PostingWorkSetup["mode"] = !line ? null : /\bhybrid\b/i.test(line) || mixed || (days && /\bremote\b/i.test(line)) ? "hybrid" : /\b(?:fully |100% )?remote\b/i.test(line) && !/\bnot remote\b/i.test(line) ? "remote" : /\b(?:on[- ]?site|in[- ]office|in[- ]person)\b/i.test(line) ? days && Number(WORDS[days[1]!.toLowerCase()] ?? days[1]) < 5 ? "hybrid" : "onsite" : null;
+  // A board's "Remote" flag loses to a text that plainly puts the job on a site (#829).
+  const placed = statedMode === "remote" && !tagMode && PLACED_JOB.test(text) && !REMOTE_JOB.test(text.replace(/^.*work setup.*$/im, ""));
+  // With office days named, the choice between a hub and home is hybrid.
+  const either = !!line && EITHER_PLACE.test(line);
+  const lineMode: PostingWorkSetup["mode"] = !line ? null : either ? (days || /\bdays?\s*\/\s*week\b/i.test(line) ? "hybrid" : "remote") : /\bhybrid\b/i.test(line) || mixed || (days && /\bremote\b/i.test(line)) ? "hybrid" : /\b(?:fully |100% )?remote\b/i.test(line) && !/\bnot remote\b/i.test(line) ? "remote" : /\b(?:on[- ]?site|in[- ]office|in[- ]person)\b/i.test(line) ? days && Number(WORDS[days[1]!.toLowerCase()] ?? days[1]) < 5 ? "hybrid" : "onsite" : null;
   // The board's own tag (#LI-Hybrid) is the employer's setting; a line that disagrees is about something else.
-  const mode = tagMode ?? statedMode ?? lineMode;
+  // …and its "On-site" flag loses to a line that offers remote work beside the office.
+  const offered = statedMode === "onsite" && !tagMode && either ? lineMode : null;
+  const mode = placed ? "onsite" : offered ?? tagMode ?? statedMode ?? lineMode;
   if (!mode && !line) return null;
   const daysInOffice = days ? Number(WORDS[days[1]!.toLowerCase()] ?? days[1]) : null;
   const label = mode ? mode === "onsite" ? "On-site" : mode[0]!.toUpperCase() + mode.slice(1) : "";
-  const setting = tagMode ?? statedMode;
+  const setting = placed ? "onsite" : offered ?? tagMode ?? statedMode;
   const detail = line && (!setting || lineMode === setting) ? line.replace(/^(?:location|work setup|work(?:place)?(?: type| arrangement| model)?|remote (?:policy|type))\s*:\s*/i, "") : "";
   return { mode, daysInOffice: daysInOffice !== null && daysInOffice <= 7 ? daysInOffice : null, text: short(detail || label) };
 }
@@ -436,18 +461,18 @@ export function seniorityOf(title: string | null, experience: string | null): Po
 }
 
 // "Sponsor" counts only as immigration sponsorship: a duty naming a sponsor (a project's or an investor) is not (#609).
-const AUTHORIZATION = /\b(?:visa|work authori[sz]ation|authori[sz]ation to work|authori[sz]ed to work|(?:without|employer) sponsorship|citizen(?:ship)?|security clearance|clearance|green card|permanent resident|(?:immigration|employment|work|no) sponsorship|sponsorship (?:is |will )?(?:not )?(?:be )?(?:available|offered|provided)|(?:offer|provide|require|need)s? (?:\w+ ){0,2}sponsorship|(?:not|cannot|can't|unable to|able to|can|will|do|does) (?:not )?sponsor(?!\w* (?:the|a|an|our|this) )(?:ship)?|sponsor(?:ship)? (?:for )?(?:work )?visas?)\b/i;
+const AUTHORIZATION = /\b(?:visa|work (?:authori[sz]ation|permit)|(?:authori[sz]ation|authori[sz]ed|eligib\w*|right|entitled|permitted) to (?:legally |lawfully )?work|arbeitserlaubnis|permis de travail|autorisation de travail|permiso de trabajo|(?:without|employer) sponsorship|citizen(?:ship)?|security clearance|clearance|green card|permanent resident|(?:immigration|employment|work|no) sponsorship|sponsorship (?:is |will )?(?:not )?(?:be )?(?:available|offered|provided)|(?:offer|provide|require|need)s? (?:\w+ ){0,2}sponsorship|(?:not|cannot|can't|unable to|able to|can|will|do|does) (?:not )?sponsor(?!\w* (?:the|a|an|our|this) )(?:ship)?|sponsor(?:ship)? (?:for )?(?:work )?visas?)\b/i;
 const TRAVEL = /\btravel\b/i;
 const NOT_TOOLS = new Set(["US", "USA", "UK", "EU", "EEO", "OTE", "PTO", "HR", "CEO", "CTO", "CFO", "COO", "VP", "II", "III", "IV", "LLC", "INC", "NYC", "SF", "LA", "AM", "PM", "ID", "OK", "TBD", "FAQ", "MS", "BS", "BA", "MBA", "PHD", "GPA", "ADA", "B2B", "B2C", "KPI", "KPIs", "ROI", "AE", "SME", "SOP", "POC",
   // Job titles, sales measures, and licences or certificates: none is a tool (#596).
-  "SDR", "BDR", "CSM", "ARR", "MRR", "ACV", "TCV", "CPA", "CFA", "MBA", "PMP", "RN", "LPN", "CNA", "BLS", "ACLS", "PALS", "CDL"]);
+  "SDR", "BDR", "CSM", "ARR", "MRR", "ACV", "TCV", "CPA", "CFA", "MBA", "PMP", "RN", "LPN", "CNA", "BLS", "ACLS", "CDD", "CDI", "PALS", "CDL"]);
 /** A capitalized word right before one of these is part of a title or a programme name ("Float Pool", "Member Services Representative"). */
 const TITLE_END = /^(?:coordinator|representative|specialist|associate|assistant|manager|director|nurse|receptionist|pool|program|programme)s?$/i;
 const STATE_WORDS = new Set(Object.keys(US_STATES).flatMap((name) => name.toLowerCase().split(" ")));
 
 const TWO_LETTER_SKILLS = new Set(["AI", "ML", "UI", "UX", "QA", "CI", "CD", "BI", "AR", "VR", "R"]);
 /** Tool-shaped names (acronyms, CamelCase, letters with digits) in the rated requirements, with the IDs that name them. */
-function toolsOf(requirements: PostingRecord["requirements"], company: string | null): PostingRecord["tools"] {
+function toolsOf(requirements: PostingRecord["requirements"], company: string | null, language: ReturnType<typeof languageOf>): PostingRecord["tools"] {
   const tools = new Map<string, Set<string>>();
   const companyWords = new Set((company ?? "").toLowerCase().split(/\s+/));
   for (const requirement of requirements) {
@@ -462,7 +487,10 @@ function toolsOf(requirements: PostingRecord["requirements"], company: string | 
       const sentenceStart = index === 0 || /[.!?:]$/.test(words[index - 1] ?? "");
       const named = !sentenceStart && /^[A-Z][a-z]+(?:\.js)?$/.test(word) && !COMMON_CAPITALIZED.has(word.toLowerCase()) && !/(?:tion|sion|ship|ment|ness|ity|ing|ist|ance|ence)$/.test(word) && !companyWords.has(word.toLowerCase())
         && !STATE_WORDS.has(word.toLowerCase()) && !(/^[A-Z]/.test(words[index + 1] ?? "") && TITLE_END.test((words[index + 1] ?? "").replace(/[^A-Za-z]+$/, "")));
-      if (!shaped && !named) return;
+      // German writes every noun with a capital: there only a name on the list of well-known tools counts.
+      if (!shaped && !(language === "de" ? KNOWN_TOOLS.has(word.toLowerCase()) : named && !(language !== "en" && PRONOUNS.has(word.toLowerCase())))) return;
+      // "B2-Niveau", "35H", "24/7": a language level or a number of hours. The employer's own name is no tool either.
+      if (/^[ABC][12](?:$|-)|^\d+h$/i.test(word) || companyWords.has(word.toLowerCase())) return;
       const name = /^[A-Z0-9]{2,}s$/.test(word) ? word.slice(0, -1) : word;
       if (NOT_TOOLS.has(name)) return;
       if (!tools.has(name)) tools.set(name, new Set());
@@ -472,6 +500,8 @@ function toolsOf(requirements: PostingRecord["requirements"], company: string | 
   return [...tools].map(([name, ids]) => ({ name, requirementIds: [...ids] }));
 }
 
+const PRONOUNS = new Set(["vous", "nous", "tu", "usted", "ustedes"]);
+const KNOWN_TOOLS = new Set("excel word outlook powerpoint access teams office windows linux salesforce jira confluence python java figma photoshop indesign illustrator autocad revit solidworks datev lexware navision dynamics oracle tableau docker kubernetes typo wordpress shopify slack zendesk asana miro google adobe microsoft".split(" "));
 /** Capitalized words in requirements that are job vocabulary, places, or degrees, not tools or skills. */
 const COMMON_CAPITALIZED = new Set(("customer customers success sales product engineering engineer engineers support solutions solution technical account accounts manager management marketing operations team teams "
   + "bachelor bachelors master masters degree degrees computer science english spanish french german business information systems enterprise mid market commercial government public sector federal "
@@ -505,20 +535,32 @@ function labeled(body: string, label: RegExp): string | null {
   return null;
 }
 
+/** Notices a page prints among its text: visas, a state's rules for applicants, who a line is for. */
+const NOTICE = /\bvisa sponsorship\b|^this (?:role|position|job) is (?:a )?(?:fully )?(?:hybrid|remote|on-?site)\b|\bnotifications? for applicants\b|^[^.]{3,60}\bcandidates:|^experience (?:&|and) qualifications\b/i;
+
+/** Statements about fairness, personal data and how to apply: never what the job is. */
+const STATEMENT = /\b(?:regardless of|irrespective of|without regard to|equal(?:ity)? (?:opportunit|and diversity)\w*|all (?:applications|applicants|backgrounds)|we (?:are|(?:'|’)re) committed to (?:an? )?(?:divers|inclus|equal|building an? (?:divers|inclus)|creating an? (?:divers|inclus)|board|workforce)\w*|(?:fostering|creating|building) an? (?:inclusive|diverse)|process(?:es|ing)? (?:your|personal) (?:personal )?(?:data|information)|(?:personal|personenbezogene) (?:data|information|daten)|collect personal|donn[ée]es (?:personnelles|pour g[ée]rer)|datos personales|(?:sus|tus) datos|(?:ihre|deine) (?:daten|bewerbung)|(?:votre|ta) candidature|(?:su|tu) candidatura)\b/iu;
+
+/** A line that speaks of the job itself, wherever it stands: "We're looking for an analyst…", "This role…", "As a clerk, you…". */
+const ROLE_LINE = /\b(?:looking for|seeking|hiring|searching for|recruiting|in search of) (?:an?|our|another|new|experienced|talented|passionate|motivated)\b|\b(?:this|the) (?:role|position|job)\b|^as (?:an?|our|part of)\b.*\byou\b|\bis responsible for\b|\byou(?:'|’)?(?:ll| will) (?:be|work|help|join|support|lead)\b|\b(?:vous|tu) (?:rejoindr|participer|intégrer|ser)\p{L}+|\ben tant que\b|\bals\b[^.]{3,60}\b(?:sie|du)\b|\bnous recrutons\b|\bcomo\b[^.]{3,40}\b(?:ser[áa]s|tendr[áa]s)\b|\b(?:apoyarás|tendrás|te unirás|serás)\b|\b(?:wirst du|du wirst|unterstützt du)\b|\b(?:wir suchen|suchen wir|nous recherchons|buscamos)\b/iu;
+
 /** A line describing the company itself ("Northwind is the platform for…", "The same principles … our team"), not the role. */
 function aboutCompany(line: string, company: string | null): boolean {
   // "Northwind is looking to hire…" is about the role.
   if (/\b(?:is|are) (?:looking|hiring|seeking)\b/i.test(line.slice(0, 80))) return false;
   if (company && line.toLowerCase().startsWith(`${company.toLowerCase()} `) && /^\S+(?:\s+\S+){0,3}?\s+(?:is|was|enables|helps|builds|makes|provides|powers)\b/i.test(line)) return true;
-  return /^(?:the same principles|our (?:mission|values|culture)|we(?:'|’)re (?:proud|a (?:global|remote))|founded in)\b/i.test(line);
+  return /^(?:about (?!(?:the|this|your) (?:role|job|position|team))|the same principles|our (?:mission|values|culture)|we(?:'|’)re (?:proud|a (?:global|remote))|founded in)\b/i.test(line);
 }
+
+const isListed = (kind: SectionKind | undefined) => !!kind && GROUPS.has(kind);
 
 export function buildPostingRecord(posting: string): PostingRecord {
   const body = postingBody(posting);
   const metadata = parseJobDescriptionMetadata(posting);
   const all = sections(body);
-  const required = extractRequiredItems(posting);
-  const responsibilities = extractResponsibilityItems(posting).map(clean);
+  const lists = postingLists(posting);
+  const required = lists.required;
+  const responsibilities = lists.duties.map(clean);
   const requirements = jobRequirements(posting).map((item) => ({ ...item, text: clean(item.text) }));
   // One normal form per field (src/shared/posting-fields.ts), whatever the source.
   const companyName = normalCompany(metadata.company);
@@ -527,8 +569,17 @@ export function buildPostingRecord(posting: string): PostingRecord {
     && !/\b(?:committed to|equal opportunity|inclusive|accommodations?|diversity|recruitment process|apply)\b/i.test(line)
     && ((companyName && line.toLowerCase().includes(companyName.toLowerCase())) || /^(?:we|our)\b|\b(?:we are|we're|we build|we help)\b/i.test(line))) ?? null;
   // The role overview: prose under role headings (or before any heading), without the company paragraph.
+  const overview = (line: string) => line.length > 60 && !LEGAL.test(line.slice(0, 120)) && !PROCESS_LINE.test(line.toLowerCase()) && !NOTICE.test(line) && !STATEMENT.test(line);
   const rolePara = all.filter((section) => section.kind === "role").flatMap((section) => section.prose)
-    .filter((line) => line.length > 60 && line !== companyPara && !LEGAL.test(line.slice(0, 120)) && !(companyName && line.toLowerCase().startsWith(`at ${companyName.toLowerCase()}`)) && !aboutCompany(line, companyName));
+    .filter((line) => overview(line) && line !== companyPara && !(companyName && line.toLowerCase().startsWith(`at ${companyName.toLowerCase()}`)) && !aboutCompany(line, companyName));
+  // No role section: the lines that speak of the role, wherever they stand ("About Acme", "Who we are"), then the
+  // paragraphs of the company's own section (#829).
+  if (!rolePara.length) {
+    const prose = all.filter((section) => ["role", "company", "other", "requirements", "responsibilities"].includes(section.kind)).flatMap((section) => section.prose.map((line) => ({ line, kind: section.kind }))).filter(({ line }) => overview(line) && !responsibilities.includes(line) && !required.includes(line));
+    const titleWords = (normalTitle(metadata.title, companyName) ?? "").toLowerCase().split(/[^\p{L}]+/u).filter((word) => word.length > 3).slice(0, 3);
+    const ofRole = prose.filter(({ line }) => ROLE_LINE.test(line) || (titleWords.length > 1 && titleWords.every((word) => line.toLowerCase().includes(word))));
+    rolePara.push(...(ofRole.length ? ofRole : prose.filter(({ line, kind }) => (kind === "company" || kind === "role") && line !== companyPara)).map(({ line }) => line));
+  }
   const lines = body.split("\n").map((line) => clean(line.replace(BULLET, "$1"))).filter(Boolean);
   const experience = experienceOf(required, body);
   const record: PostingRecord = {
@@ -544,11 +595,12 @@ export function buildPostingRecord(posting: string): PostingRecord {
     companyLine: companyPara ? firstSentence(companyPara) : null,
     requirements,
     requiredItems: required.map(clean),
+    unratedItems: unratedRequired(posting).map(clean),
     responsibilities,
-    // Preferred sections, and the single preferred lines of a requirements list (#796).
-    preferred: all.flatMap((section) => section.kind === "preferred" ? section.items.length ? section.items : section.prose : section.kind === "requirements" ? section.items.filter(isPreferredItem) : []).map(short),
-    benefits: all.filter((section) => section.kind === "benefits").flatMap((section) => section.items).map(short),
-    pay: parsePay(body),
+    // Preferred sections, and what a must-have line names as a plus (#796, #829).
+    preferred: lists.preferred.map(short),
+    benefits: all.filter((section) => section.kind === "benefits" && !isListed(lists.kinds.get(section.heading))).flatMap((section) => section.items).map(short),
+    pay: parsePay(body, metadata.location),
     // A setup stated only under a location heading ("LOCATION" / "- Hybrid: 3 days in the office…", #528).
     workSetup: parseWorkSetup(body) ?? parseWorkSetup(`Location: ${locationHeadingLine(posting) ?? ""}`),
     travel: lines.find((line) => TRAVEL.test(line) && line.length <= 200 && !/\b(?:stipend|reimburse|benefit)/i.test(line)) ?? null,
@@ -558,8 +610,9 @@ export function buildPostingRecord(posting: string): PostingRecord {
     postedAt: normalPostedDate(labeled(posting, /posted(?: on)?|date posted|posting date/)),
     jobId: labeled(posting, /job id|requisition id|req(?:uisition)? ?(?:id|#|number)|job number/)?.slice(0, 40) ?? null,
     workAuthorization: lines.find((line) => AUTHORIZATION.test(line) && line.length <= 300 && !LEGAL.test(line.slice(0, 60))) ?? null,
-    tools: toolsOf(requirements, companyName),
-    sections: readingSections(posting),
+    tools: toolsOf(requirements, companyName, languageOf(body)),
+    // A section whose heading says nothing takes the kind its lines gave it.
+    sections: readingSections(posting).map((section) => (section.kind === "other" || (section.kind === "benefits" && isListed(lists.kinds.get(section.heading)))) && lists.kinds.has(section.heading) ? { ...section, kind: lists.kinds.get(section.heading)! } : section),
     missing: [],
   };
   record.missing = POSTING_EXPECTED_FIELDS.filter((field) => {

@@ -38,7 +38,7 @@ import { withBaseLanguages } from "./spoken-languages";
 import { changedSnapshotSources } from "./evidence-snapshot";
 import { mergeEvaluationAudit } from "./evaluation-audit";
 import { evaluationMarkdownFromAgy } from "../src/shared/evaluation";
-import { fitSettingsOf, gateStatusFor, normalizeEvaluationScore, scoreEvaluation } from "./fit-scoring";
+import { fitSettingsOf, gateStatusFor, nameUnrated, normalizeEvaluationScore, scoreEvaluation } from "./fit-scoring";
 import { citedEvidenceIds, validateJobApplication } from "./application-validation";
 import { writeJsonAtomic, writeTextAtomic, readTextFile } from "./persistence";
 import { assertInsideWorkspace } from "./workspace";
@@ -465,7 +465,7 @@ async function finalizeApplicationUnchecked(workspacePath: string, jobId: string
     .catch(() => "");
   const posting = postingRecordFor(jobDescription);
   const logistics = { areas: await readCandidateAreas(workspace, candidateProfile), workAuthorization: candidateProfile?.preferences.interview.workAuthorization || null, postingLocation: posting.location };
-  const normalizedEvaluation = normalizeEvaluationScore(evaluationMarkdown, snapshot, posting.requiredItems, posting.requirements, logistics);
+  const normalizedEvaluation = nameUnrated(normalizeEvaluationScore(evaluationMarkdown, snapshot, posting.requiredItems.filter((item) => !posting.unratedItems.includes(item)), posting.requirements, logistics), posting.unratedItems);
   // The rating gate decides whether application documents exist. Grounding and
   // content checks annotate the persisted drafts for review; they do not suppress them.
   await Promise.all([

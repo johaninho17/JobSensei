@@ -71,6 +71,8 @@ export const postingRecordSchema = z.object({
   /** What the evaluation rates: required items, then main responsibilities, with stable IDs. */
   requirements: z.array(postingRequirementSchema),
   requiredItems: z.array(z.string()),
+  /** The required items a run doesn't rate, when the posting lists more than it can (the least telling ones). */
+  unratedItems: z.array(z.string()).default([]),
   responsibilities: z.array(z.string()),
   preferred: z.array(z.string()),
   benefits: z.array(z.string()),

@@ -13,15 +13,34 @@ export const APPLICATION_FORM = /^\s*#{0,6}\s*\**\s*(?:apply for this job|apply 
 /** Zero-width and other invisible characters that break heading matches ("Key R͏esponsibilities"). */
 const INVISIBLE = /[­͏؜ᅟᅠ឴឵᠎​-‏‪-‮⁠-⁤⁪-⁯﻿]/g;
 /** Lines that are page buttons or navigation, not posting text. */
-const BUTTON_LINE = /^\s*(?:apply(?: now| here| today)?|back to (?:jobs|all jobs|search)|save(?: job)?|share(?: this job)?|print|view all jobs|see all jobs)\s*$/i;
+const BUTTON_LINE = /^\s*(?:apply(?: now| here| today| for this (?:job|position))?|back to (?:jobs|all jobs|search)|save(?: job)?|share(?: this job)?|print|view all jobs|see all jobs)\s*$/i;
 /** Labels whose value sits on the next line in copied career pages ("Job Category" / "Software Engineering"). */
 const LABELS = ["job identification", "job id", "requisition id", "req id", "job category", "category", "business unit", "department", "team", "posting date", "date posted", "posted", "location", "locations", "apply before", "closing date", "job schedule", "schedule", "employment type", "job type", "base pay/salary", "base pay", "salary", "pay range", "compensation", "work arrangement", "workplace type", "experience level", "seniority level"];
 
 /** The posting and, when the text ends in an application form, that form's text. */
 export function splitApplicationForm(text: string): { posting: string; form: string | null } {
-  const match = APPLICATION_FORM.exec(text);
-  if (!match) return { posting: text, form: null };
-  return { posting: text.slice(0, match.index).trimEnd(), form: text.slice(match.index).trim() };
+  for (const match of text.matchAll(new RegExp(APPLICATION_FORM.source, "gim"))) {
+    const [before, rest] = [text.slice(0, match.index), text.slice(match.index)];
+    if (opensForm(before, rest)) return { posting: before.trimEnd(), form: rest.trim() };
+  }
+  return { posting: text, form: null };
+}
+
+/** What a form asks for right after it opens: its fields and their marks. */
+const FORM_FIELD = /\b(?:first name|last name|full name|legal name|e-?mail|phone|resume|cv|cover letter|linkedin|attach|upload|autofill|required fields?|gender|veteran|disability)\b|[*✱]\s*$|\?\s*[*✱]?\s*$/im;
+/** Headings only a posting has: its duties, what it asks for, what it is about. */
+const POSTING_HEADING = /^\s*(?:#{1,6}\s*|\*\*\s*)?(?:(?:job|role|position) (?:summary|description|purpose)|about (?:the|this) (?:role|job|position)|(?:\w+ ){0,2}(?:responsibilities|duties|requirements|qualifications)|main duties.*|person specification|essential|desirable|what you(?:'|’)?ll do|what you(?:'|’)?ll need|(?:deine|ihre) aufgaben|(?:dein|ihr) profil|(?:vos|tes) missions|(?:votre|ton) profil|funciones|requisitos)\s*:?\s*(?:\*\*)?\s*$/gim;
+/**
+ * Whether "Apply for this job" opens the form. The same words are a button at the top of many pages: there the posting
+ * itself still follows, so nothing is cut (#829).
+ */
+function opensForm(before: string, rest: string): boolean {
+  const headings = (part: string) => (part.match(POSTING_HEADING) ?? []).length;
+  const lists = (part: string) => (part.match(/^\s*[-*•]\s*\S/gm) ?? []).length;
+  // The posting is still to come: its headings stand after the button, and hardly anything of it before.
+  if (headings(rest) > headings(before) && rest.length > before.length) return false;
+  if (FORM_FIELD.test(rest.split("\n").slice(1, 25).join("\n"))) return true;
+  return rest.length <= before.length || lists(rest) <= lists(before);
 }
 
 export function stripInvisible(text: string): string {

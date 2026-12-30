@@ -1,6 +1,7 @@
 import { noFitCredit } from "./candidate-evidence";
 import { checkYearsOfWork } from "./years-of-work";
 import { splitApplicationForm, stripInvisible } from "./posting-clean";
+import { GOAL_HEADING, postingLists, sectionKind } from "./posting-lists";
 import { parseJobDescriptionMetadata } from "./job-description";
 import { isPageMarkLine, normalCompany } from "../src/shared/posting-fields";
 import { DEFAULT_AGY_BEHAVIOR, type AgyBehavior } from "../src/shared/agy-behavior";
@@ -570,6 +571,8 @@ export function normalizeEvidenceClassifications(markdown: string, snapshot: Evi
  */
 export function headingMeaning(text: string): string {
   return sectionHeadingText(text).toLowerCase()
+    // Without accents, so "Qualités" and "Über uns" are matched by plain patterns.
+    .replace(/ß/g, "ss").normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
     .replace(/[’‘`´]/g, "'")
     .replace(/\bwon't\b/g, "will not").replace(/\bcan't\b/g, "can not").replace(/\b(\w+)n't\b/g, "$1 not")
     .replace(/\b(you|we|they|i)'ll\b/g, "$1 will").replace(/\b(you|we|they)'re\b/g, "$1 are").replace(/\b(you|we|they|i)'ve\b/g, "$1 have")
@@ -579,26 +582,87 @@ export function headingMeaning(text: string): string {
 /** Whether a heading means what `pattern` (written in `headingMeaning` form) says. */
 export const means = (pattern: RegExp, heading: string): boolean => pattern.test(headingMeaning(heading));
 
+/** A heading pattern with the same meaning in German, French and Spanish, written as `headingMeaning` gives them. */
+const inLanguages = (english: RegExp, others: string): RegExp => new RegExp(`${english.source}|\\b(?:${others})\\b`, "i");
+
 /** Headings are matched by meaning (`means`), not exact text, across ATS formats (Workday, Greenhouse, Lever, Ashby, bank postings). */
-export const REQUIRED_HEADING = /\b(?:required|requirements?|minimum|essential (?:skills|criteria|experience|knowledge)|person specification|to qualify|your profile|basic qualifications|qualifications|what you will need|what you need|what you will bring|what you bring|we are looking for(?! you to)|who we are looking for|what we look for|what we need(?: to see)?|what we require|what we are seeking|what excites us|excited by people who|must[- ]haves?|you have|you will have|you should have|who you are|about you|ideal candidates?|(?:great|good) fit|a fit if|skills and experience|looking for someone|someone who (?:has|is)|you are someone who|you should (?:apply|join) if|you might (?:excel|thrive|be a (?:great )?fit)|you will (?:love|thrive in|excel in) this (?:job|role) if|you will (?:do well|thrive|succeed|excel)(?: here)? if|perfect for this role if|could be great for|candidates? (?:will )?have|your (?:background|experience|skills)|experience (?:and|&) skills|skills you will need|(?:your |key )?strengths|what makes you (?:a )?(?:great )?(?:fit|successful)|what will help you succeed|to be successful|if you have got it|it requires|you bring$|^to be considered(?: you (?:will need|need|must have|should have))?$)\b/i;
-export const NOT_REQUIRED_HEADING = /\b(?:preferred|nice|bonus|stand out|set you apart|plus(?:es)?|desired|desirable|optional|extra credit|benefits|perks|compensation|salary|about us|about the company|required fields?|not (?:be )?(?:a |the )?(?:right )?(?:fit|role)|not for you|what this role is not)\b/i;
+export const REQUIRED_HEADING = inLanguages(/\b(?:required|requirements?|minimum|essential (?:skills|criteria|experience|knowledge)|person specification|to qualify|your profile|basic qualifications|qualifications|what you will need|what you need|what you will bring|what you bring|we are looking for(?! you to)|who we are looking for|what we look for|what we need(?: to see)?|what we require|what we are seeking|what excites us|excited by people who|must[- ]haves?|you have|you will have|you should have|who you are|about you|ideal candidates?|(?:great|good) fit|a fit if|skills and experience|looking for someone|someone who (?:has|is)|you are someone who|you should (?:apply|join) if|you might (?:excel|thrive|be a (?:great )?fit)|you will (?:love|thrive in|excel in) this (?:job|role) if|you will (?:do well|thrive|succeed|excel)(?: here)? if|perfect for this role if|could be great for|candidates? (?:will )?have|your (?:background|experience|skills)|experience (?:and|&) skills|skills you will need|(?:what )?skills (?:do )?(?:i|you) need|you (?:likely|probably|ideally|already) have|you (?:are|have)\/(?:are|have)|(?:skills|knowledge|expertise) (?:(?:and|&) )?(?:knowledge|expertise|abilities|competenc\w+)|our (?:kind of )?person if|\bif(?: you(?: are| have)?)?$|(?:your |key )?strengths|what makes you (?:a )?(?:great )?(?:fit|successful)|what will help you succeed|to be successful|if you have got it|it requires|you bring$|^licen[cs](?:es?|ure|ing)(?: (?:and|or|&) certifications?)?$|^certifications?(?: (?:and|or|&) licen[cs]\w+)?$|^education(?: ?(?:and\/or|and|&|\/) ?(?:work )?(?:experience|training))?$|^to be considered(?: you (?:will need|need|must have|should have))?$)\b/i,
+  "(?:dein|ihr|das) (?:profil|anforderungsprofil)|^profil|(?:das )?(?:bringst du|bringen sie) mit|was (?:du mitbringst|sie mitbringen|dich auszeichnet|sie auszeichnet|wir (?:erwarten|suchen|uns wunschen))|wer du bist|wen wir suchen|anforderungen|qualifikation(?:en)?|voraussetzungen|(?:damit|womit|so) (?:begeisterst|uberzeugst|punktest) du|(?:damit|womit|so) (?:begeistern|uberzeugen|punkten) sie|zeichnet (?:dich|sie) aus|(?:votre|ton|le) profil|profil recherche|competences(?: requises)?|pre-?requis|ce que nous (?:recherchons|attendons)|qui etes-vous|exigences|requisitos|(?:tu |el )?perfil(?: buscado)?|(?:que|lo que) (?:buscamos|estamos buscando|necesitas|esperamos|pedimos)|formacion y experiencia");
+export const NOT_REQUIRED_HEADING = /\b(?:preferred|nice|bonus|(?:additional|added|extra|other) (?:strengths|assets)|von vorteil|wunschenswert|idealerweise|idealement|idealmente|se valorara|les plus|atouts?|valorables?|deseables?|wir bieten|bieten wir|nous (?:vous )?(?:offrons|proposons)|avantages|ofrecemos|beneficios|stand out|set you apart|plus(?:es)?|desired|desirable|optional|extra credit|not (?:strictly |necessarily )?required|(?:even better|great|nice|it helps) if|benefits|perks|compensation|salary|about us|about the company|required fields?|not (?:be )?(?:a |the )?(?:right )?(?:fit|role)|not for you|what this role is not)\b/i;
 /**
  * The posting itself, without the application form a fetched page often ends with, and with headings that were
  * glued together on copy ("Who You AreQualifications") split back into words.
  */
 export function postingBody(jobDescription: string): string {
   const body = splitApplicationForm(stripInvisible(jobDescription.replaceAll("\r\n", "\n"))).posting
+    // "-Load and unload freight": a list whose marks have no space behind them.
+    .replace(/^([ \t]*[-•])(?=\p{Lu}[\p{Ll} ]|\d+\+)/gmu, "$1 ")
     // A bullet marker alone on its line, with the item on the next ("-" then the text): one bullet (#422).
     .replace(/^([ \t]*)([-*•▪◦–])[ \t]*\n(?:[ \t]*\n)*[ \t]*(?=\S)(?![-*•▪◦–#][ \t]*$)/gm, "$1$2 ");
   // A printed page's running header or number ("Northstar | Role Page 2") is not the posting's text (#527).
   const lines = body.split("\n").filter((line) => !isPageMarkLine(line));
-  return joinWrappedLines(lines).flatMap((line) => {
+  return joinOptions(joinWrappedLines(lines)).flatMap(gluedHeadings).map(bulletHeading).flatMap((line) => {
     // A sentence and the next heading glued into one bold line ("**…4x per week.Your Impact**", #265): the sentence
     // stays as text, the heading becomes its own line.
     const glued = /^(\s*)\*\*(.+?[a-z0-9)][.!?])\s*([A-Z][A-Za-z'’&/ ]{2,40})\*\*(:?)\s*$/.exec(line);
     if (glued) return [`${glued[1]}${glued[2]}`, `${glued[1]}**${glued[3]!.trim()}**${glued[4]}`];
     return [/^\s*(?:#|\*\*)/.test(line) ? line.replace(/([a-z\u2019'])([A-Z][a-z])/g, "$1 $2") : line];
   }).join("\n");
+}
+/**
+ * Two lines the copy ran together, where the second is a heading the app knows (#829): two bold headings
+ * ("**Bonus points:Work experience:**", "**Privacy noticeWho we are:**"), or a list item and the next heading
+ * ("- Forklift card **PREFERREDRequired Skills:**").
+ */
+function gluedHeadings(line: string): string[] {
+  const bold = /^\s*\*\*([^*]{6,120}?):?\*\*:?\s*$/.exec(line)?.[1];
+  if (bold) {
+    const labels = /^([^:]{3,40}):\s*([A-Z][^:]{2,50})$/.exec(bold);
+    if (labels && sectionKind(labels[1]!) !== "other") return [`**${labels[1]}**`, `**${labels[2]}**`];
+    const glue = /^(.{3,}?[a-z.!?)])([A-Z][a-z].{4,})$/.exec(bold);
+    if (glue && sectionKind(glue[2]!) !== "other" && sectionKind(glue[1]!) !== sectionKind(glue[2]!) && !/\S+(?:Mc|Mac|De|Le)$/.test(glue[1]!)) return [`**${glue[1]}**`, `**${glue[2]}**`];
+    return [line];
+  }
+  const tail = /^(\s*[-*•▪◦]\s.*?(?:[a-z.)]|[A-Z]{4}))((?:[A-Z][a-z]+)(?:[ ,&/]+[\w-]+){0,7}):\**\s*$/.exec(line);
+  return tail && tail[2]!.length <= 60 && sectionKind(tail[2]!) !== "other" ? [tail[1]!, `**${tail[2]}**`] : [line];
+}
+/** Where the page's own title stands ("# Paralegal (Clearance Required)"): it names the job, never a section. -1 when it has none. */
+export function titleLine(lines: string[]): number {
+  const first = lines.findIndex((line) => line.trim());
+  return first >= 0 && /^#\s/.test(lines[first]!) && !/^#\s+\W*(?:requirements|qualifications|responsibilities)\W*$/i.test(lines[first]!) ? first : -1;
+}
+/** "- Qualifications:", a list item that is a heading itself (#829). */
+function bulletHeading(line: string): string {
+  const name = /^\s*[-*•▪◦–]\s+(?:\*\*\s*)?(\p{Lu}[^:*.]{3,50}?)\s*(?::\s*(?:\*\*)?|\*\*\s*:)\s*$/u.exec(line)?.[1];
+  return name && name.split(/\s+/).length <= 6 && ["requirements", "responsibilities", "preferred", "benefits"].includes(sectionKind(name)) ? `**${name}:**` : line;
+}
+/**
+ * Ways to meet one ask, written one under the other with OR between them ("A degree in nursing; OR" / "Four years on a
+ * ward"): one item that keeps its options, behind the title it stands under ("- **Education**") (#829).
+ */
+function joinOptions(lines: string[]): string[] {
+  const out: string[] = [];
+  const bare = (line: string) => line.replace(/^\s*[-*•▪◦–]\s+/, "").replace(/\*\*/g, "").trim();
+  const goesOn = (line: string) => /(?:^|[\s;,.)])OR$/.test(bare(line)) || /^or$/i.test(bare(line));
+  for (let index = 0; index < lines.length; index += 1) {
+    const options: string[] = [];
+    let at = index;
+    const next = (from: number) => { let to = from + 1; while (to < lines.length && !lines[to]!.trim()) to += 1; return to; };
+    // "OR" alone on the next line belongs to the option above it.
+    const continues = (from: number) => goesOn(lines[from]!) ? next(from) : lines[next(from)] !== undefined && /^or$/i.test(bare(lines[next(from)]!)) ? next(next(from)) : -1;
+    if (lines[index]!.trim() && !/^\s*#/.test(lines[index]!) && !/^or$/i.test(bare(lines[index]!))) {
+      for (let to = continues(at); to > 0 && to < lines.length && !/^\s*#/.test(lines[to]!); to = continues(at)) { if (!options.length) options.push(bare(lines[index]!)); options.push(bare(lines[to]!)); at = to; }
+    }
+    if (!options.length) { out.push(lines[index]!); continue; }
+    const text = options.map((option) => option.replace(/[\s;,]*\bOR$/, "").trim()).join(" OR ");
+    let above = out.length - 1;
+    while (above >= 0 && !out[above]!.trim()) above -= 1;
+    const title = /^\s*[-*•▪◦–]\s+\*\*([^*:]{3,60}):?\s*\*\*:?\s*$/.exec(out[above] ?? "")?.[1]?.trim();
+    if (title && !/^\s*[-*•▪◦–]\s/.test(lines[index]!)) out.splice(above, out.length - above, `- ${title}: ${text}`);
+    else out.push(`- ${text}`);
+    index = at;
+  }
+  return out;
 }
 /** A word a sentence can't end on: a line ending in one was cut by the copy's line width, not by the writer. */
 const OPEN_ENDING = /(?:,|\b(?:the|a|an|and|or|but|of|to|in|on|for|with|by|from|at|as|into|across|between|your|our|their|its|that|which|who|is|are|be|will|can|you|we))$/i;
@@ -631,10 +695,10 @@ export function joinWrappedLines(lines: string[]): string[] {
 export function isHeadingLike(line: string): boolean {
   const trimmed = line.trim();
   if (/^\s*(?:[-*•▪◦]|\d+[.)])\s+/.test(line) || trimmed.length > 80) return false;
-  return /^#/.test(trimmed) || /^\*\*[^*]+\*\*:?$/.test(trimmed) || /:$/.test(trimmed) || (trimmed.length <= 60 && !/[.!?]$/.test(trimmed));
+  return /^#/.test(trimmed) || /^\*\*[^*]+\*\*:?$/.test(trimmed) || /:$/.test(trimmed) || (trimmed.length <= 60 && (!/[.!?]$/.test(trimmed) || /\.{3}$/.test(trimmed)));
 }
 export function isRequiredHeading(text: string): boolean {
-  return means(REQUIRED_HEADING, text) && !means(NOT_REQUIRED_HEADING, text);
+  return means(REQUIRED_HEADING, text) && !means(NOT_REQUIRED_HEADING, text) && !means(GOAL_HEADING, text) && !means(/\bimpact you will\b/, text);
 }
 export const OTHER_SECTION = /\b(?:about|benefits|what we offer|(?:the )?role offers|we offer|perks|equal opportunity|compensation|salary|pay range|our (?:team|company|culture|mission|values)|why (?:join|you will love)|how to apply|applications?|keywords)\b/i;
 export const sectionHeadingText = (line: string) => line.replace(/^#+\s*/, "").replace(/[*_]/g, "").replace(/:\s*$/, "").trim();
@@ -653,9 +717,8 @@ function isSectionBreak(line: string): boolean {
 const PREFERRED_ENDING = /^\S+(?:\s+\S+)*\s+(?:is|are) (?:an? (?:big |huge |definite )?(?:plus|bonus)|preferred|desired|desirable|helpful)\.?$|^\S+(?:\s+\S+){3,}\s+(?:preferred|a plus)\.?$/i;
 /** A line in capitals only ("SUPPLEMENTAL INFORMATION"): the next section, in a posting whose headings are in capitals. */
 const isCapitalsLine = (line: string) => line === line.toUpperCase() && (line.match(/[A-Z]{4,}/g) ?? []).length >= 2;
-const MAX_REQUIRED_ITEMS = 12;
 /** Headings that never title a group of duties or requirements: they open the company's own sections. */
-export const GROUP_STOP = /^(?:why|our|how we|what we (?:offer|value|do|build)|who we are|about|success|interview|equal|location|level|compensation|benefits|perks)\b|\b(?:values|principles|success (?:looks|measures|metrics)|is measured)\b/;
+export const GROUP_STOP = /^(?:employer|address|contact|disclosure|certificate of|supporting documents|date posted|closing date|reference number|working pattern|details|for questions|why|our|how we|what we (?:offer|value|do|build)|who we are|about|success|interview|equal|location|level|compensation|benefits|perks)\b|\b(?:values|principles|success (?:looks|measures|metrics)|is measured)\b/;
 /**
  * A marked heading (#, bold) that titles a group inside a duty or requirement list ("## Responsibilities" then
  * "### Build & Ship", "### Data & Integrations"): it names no section kind of its own.
@@ -680,7 +743,7 @@ const PLACE_LINE = /\b(?:in[- ]person|on-?site|in[- ]office|hybrid|resid(?:e|es|
 /** "based in Austin", "live near our SF office": a place word, then a named place. */
 const LIVE_IN_PLACE = /\b(?:based|located|live|living) (?:in|near|within|out of) (?:the |our )?(?:sf|nyc|bay area|[A-Z][\w.]+)/;
 const WORK_IN_PLACE = /\bwork(?:ing)? (?:in|from|out of) (?:sf|nyc|[A-Z][\w.]+)/;
-const AUTHORIZATION_LINE = /\b(?:authori[sz]ed to work|work authori[sz]ation|(?:visa )?sponsorship|eligib\w* to work|right to work|green card|permanent resident|u\.?s\.? citizen\w*)\b/i;
+const AUTHORIZATION_LINE = /\b(?:(?:authori[sz]ed|authori[sz]ation|permitted|entitled|eligib\w*|right) to (?:legally |lawfully )?(?:work|be employed)|work (?:authori[sz]ation|permit)|(?:visa )?sponsorship|arbeitserlaubnis|autorisation de travail|permis de travail|permiso de trabajo|green card|permanent resident|u\.?s\.? citizen\w*)\b/i;
 /** "Willingness to travel", "able to be on call", "travel up to 25%": a yes-or-no about the job's terms, not a skill (#422). */
 const WILLING_LINE = /\b(?:willing(?:ness)?|able|available|open|comfortable|happy) to (?:travel|relocate|commute|be on[- ]?call|work (?:evenings|weekends|nights|overtime|shifts|on[- ]?call|in(?: the)? office|from (?:the|our) office))\b|\btravel(?:ing|s)? (?:up to|regularly|frequently|occasionally|as needed|to (?:customers?|clients?|client sites?|customer sites?))\b|\b\d+\s*%\s*(?:of the time )?travel\b|\bon[- ]?call (?:rotation|shifts?|duties)\b/i;
 const SKILL_ASK = /\b(?:experience|years?|proficien\w*|knowledge|familiar\w*|skills?|expertise|background in|degree|deploy\w*|implement\w*)\b/i;
@@ -713,11 +776,15 @@ export function logisticsStatus(line: string, context: LogisticsContext): "met" 
   return context.postingLocation ? (inArea(context.postingLocation) ? "met" : "outside") : null;
 }
 
+/** The posting's must-haves and its duties, all of them, in its own order (electron/posting-lists.ts reads them). */
+export const extractRequiredItems = (jobDescription: string): string[] => [...postingLists(jobDescription).required];
+export const extractResponsibilityItems = (jobDescription: string): string[] => [...postingLists(jobDescription).duties];
+
 /**
- * The posting's required items: the bullets under its requirements heading, stopping at the
- * next heading (so "Nice to have" / "Preferred" never count). Empty when no such section exists.
+ * The items of the posting's first requirements section: the bullets under its heading, stopping at the next heading,
+ * and the lists whose heading names skills. `postingLists` adds the sections this scan stops before.
  */
-export function extractRequiredItems(jobDescription: string): string[] {
+export function extractHeadedRequirements(jobDescription: string): string[] {
   const heading = (line: string) => line.replace(/^#+\s*/, "").replace(/[*_]/g, "").replace(/:\s*$/, "").trim();
   const bullet = /^\s*(?:[-*•▪◦]|\d+[.)])\s+(.*)$/;
   const lines = postingBody(jobDescription).split("\n");
@@ -726,8 +793,9 @@ export function extractRequiredItems(jobDescription: string): string[] {
   let plain = false;
   let grouped = false;
   let capitals = false;
-  for (const line of lines) {
-    if (!line.trim()) continue;
+  const title = titleLine(lines);
+  for (const [index, line] of lines.entries()) {
+    if (!line.trim() || index === title) continue;
     const item = bullet.exec(line)?.[1]?.replace(/[*_]/g, "").trim();
     // Titled groups right under the heading ("### Technical skills", "### Domain"): their bullets are the list.
     if (inside && !item && (grouped || !items.length) && isGroupHeading(line)) { grouped = true; plain = false; continue; }
@@ -769,19 +837,11 @@ export function extractRequiredItems(jobDescription: string): string[] {
   }
   if (plain && (isProse(items) || isParagraphs(items))) items.length = 0;
   const extra = skillSectionItems(lines).filter((item) => !items.includes(item));
-  // No requirements heading at all: the experience and tech-stack lines are what the posting asks for.
-  if (!items.length && !extra.length) extra.push(...askedLines(lines));
-  return [...items, ...extra]
-    .flatMap(splitSkillList)
-    .filter((item) => !isSoftItem(item))
-    // "…is preferred", "…advantageous" lines inside a requirements list are nice-to-haves, not must-haves.
-    .filter((item) => !isPreferredItem(item) && !NOT_A_REQUIREMENT.test(item) && !BENEFIT_ITEM.test(item))
-    // An intro line ("Must have:", "…skills in these areas:") opens items; it isn't one.
-    .filter((item) => !(item.length < 80 && /:\s*$/.test(item)))
-    // A posting that repeats a line (two copies of one section) lists it once.
-    .filter((item, index, all) => all.indexOf(item) === index)
-    .slice(0, MAX_REQUIRED_ITEMS);
+  return [...items, ...extra].flatMap(splitSkillList).filter((item) => !isSoftItem(item));
 }
+
+/** No requirements anywhere: the experience and tech-stack lines are what the posting asks for. */
+export const askedAnywhere = (jobDescription: string): string[] => askedLines(postingBody(jobDescription).split("\n"));
 
 /** "3+ years of experience…", "2-5 YOE as a solutions engineer": an experience ask, wherever it sits. */
 const EXPERIENCE_ASK = /\b\d+\s*(?:[-–]\s*\d+\s*)?\+?\s*(?:years?|yrs)\b[^.]{0,60}\b(?:experience|in an? |as an? |of (?:professional|hands-on|relevant|industry|working))|^(?:\d+\s*(?:[-–]\s*\d+\s*)?\+?\s*)?yoe\b|\byoe as\b/i;
@@ -844,22 +904,22 @@ export function isProse(lines: string[]): boolean {
 const TRAIT_LEAD = /^(?:an?\s+)?(?:(?:very\s+)?(?:high|strong|genuine|real|deep|natural|relentless)\s+)?(?:sense of (?:urgency|ownership)|bias (?:for|toward|towards) action|growth mindset|low ego|self-starter|intellectual curiosity|curiosity|passion|hunger|grit|work ethic)\b/i;
 
 /** Personality items are dropped only when short; a long technical item that mentions teamwork is kept. */
-function isSoftItem(item: string): boolean {
+export function isSoftItem(item: string): boolean {
   return TRAIT_LEAD.test(item.trim()) || (SOFT_REQUIREMENT.test(item) && item.split(/\s+/).length <= 15);
 }
 
 /** Facts about the job (where, hours, pay), not something the candidate must have. */
-const NOT_A_REQUIREMENT = /^(?:job\s+)?location\s*:|^(?:full|part)[- ]time\b|\bsalary\b|\bper (?:year|hour|annum)\b|^pay(?: range)?\s*:|^(?:please )?note\s*:|\brecruit(?:ing|ment) (?:communications?|emails?)\b/i;
+export const NOT_A_REQUIREMENT = /^we(?:(?:'|’)ll| will| offer)\b|^[^.;(—]{0,80}\b(?:is|are) not (?:strictly |necessarily )?(?:required|necessary|needed)\.?$|^(?:job\s+)?location\s*:|^pay (?:transparency|rate)\b|^(?:reasonable )?accommodations?\b|[$£€]\s?\d[\d,.]*\s*(?:\/|per|an?)\s*(?:hour|hr|year|class|session|visit|shift|day|week|month)\b|^(?:full|part)[- ]time\b|\bsalary\b|\bper (?:year|hour|annum)\b|^pay(?: range)?\s*:|^pay range\b|^(?:please )?note\s*:|\brecruit(?:ing|ment) (?:communications?|emails?)\b/i;
 /** Benefits that lost their heading and ended up at the end of a qualifications list. */
-const BENEFIT_ITEM = /^(?:training(?: &| and) development|work from home|remote work|health(?:care)? insurance|dental|vision|401\(?k\)?|pto|paid time off|paid (?:parental )?leave|equity|stock options?|wellness|learning budget|career growth)\b/i;
+export const BENEFIT_ITEM = /^(?:training(?: &| and) development|work from home|remote work|health(?:care)? insurance|dental|vision|401\(?k\)?|pto|paid time off|paid (?:parental )?leave|equity|stock options?|wellness|learning budget|career growth)\b/i;
 const REQUIREMENT_SHAPED = /^(?:\d+\s*[-–]?\s*\d*\+?\s*years?|(?:programming |hands-on |working |professional )?experience|familiarity|exposure|proficiency|knowledge|(?:basic |solid |strong )?understanding|ability|degree|bachelor|master|fluency)\b/i;
 
 /**
  * "…requires experience with the following: A; B; C" packs several required skills into one long
  * line; each becomes its own item.
  */
-function splitSkillList(item: string): string[] {
-  if (item.length < 200 || !item.includes(";")) return [item];
+export function splitSkillList(item: string): string[] {
+  if (item.length < 200 || !item.includes(";") || /\sOR\s/.test(item)) return [item];
   return item.replace(/^[\s\S]*?\bfollowing\s*:\s*/i, "").split(/;\s*/).map((part) => part.trim()).filter((part) => part.split(/\s+/).length >= 4);
 }
 
@@ -885,17 +945,64 @@ function skillSectionItems(lines: string[]): string[] {
   });
 }
 
-const PREFERRED_ITEM = /\b(?:is|are) (?:preferred|a plus|desired|desirable|advantageous)\b|\b(?:advantageous|nice to have|a (?:big |huge )?plus|bonus points?)\b|^bonus\b|^[^;]*\bpreferred\.?$/i;
+/** The words that make a line or its tail a plus, in the languages the app reads. */
+const PLUS_WORDS = String.raw`(?:is|are|would be|will be|being)?\s*(?:(?:an?|considered an?|seen as an?)\s+)?(?:(?:strongly|highly|very|big|huge|definite|strong|real|added|distinct|major|great|sind|ist|wären?)\s+)*(?:preferred|plus|bonus|asset|advantage|desired|desirable|advantageous|beneficial|nice[- ]to[- ]have|von vorteil|wünschenswert|(?:serai(?:t|ent) |est |sont |constituent? |sería |es )?(?:un )?(?:vrai |gros |r[ée]el )?(?:plus|atouts?)|(?:se )?(?:valora|valoran|valorarán)|appréciée?s?|valorable|deseable|se valorará)`;
+/** A clause that ends in those words: "Spanish preferred", "a design degree is a plus", "HR licence desirable". */
+const PLUS_CLAUSE = new RegExp(String.raw`(?:^|\s)${PLUS_WORDS}\s*[.;!)]*$`, "i");
+/** The words inside the clause, before what it goes on to say: "Retail experience preferred, including…". */
+const PLUS_INSIDE = /^[^,;.(]*\b(?:(?:is|are) (?:strongly |highly )?(?:preferred|desired|desirable|advantageous|beneficial)|preferred|an? (?:big |huge |added |definite )?(?:plus|bonus|advantage|asset))\b(?:\s*,|\s+(?:including|especially|but|besides|for|if|in|when|over|as)\b)/i;
+const PLUS_START = /^(?:bonus\b|nice[- ]to[- ]have|preferred\b|preferably|ideally|a plus\b|optional|idealerweise|wünschenswert|idéalement|un plus|idealmente|se valorará|(?:muy )?(?:deseable|valorable)\b|wünschenswert\b|souhaité|de préférence)/i;
+/** A line that says it is a must stays one, whatever else it names. */
+const isPlusClause = (clause: string) => (PLUS_CLAUSE.test(clause.trim()) || PLUS_INSIDE.test(clause.trim()) || PLUS_START.test(clause.trim())) && !/\bnot (?:a |an )?(?:preferred|plus|optional)\b/i.test(clause);
+/** A head that asks for something by itself: years, a "required", a licence, or a clause of its own. */
+const YEARS_HEAD = /^(?:at least |minimum (?:of )?)?(?:\d+\+?|one|two|three|four|five|six|seven|eight|nine|ten)\+?(?:\s*[-–]\s*\d+\+?)?\s*(?:years?|yrs)\b[^,;]*[a-z]/i;
 
-/** "One year in a front office, medical preferred": the years are asked for; only what follows the comma is preferred. */
-const YEARS_THEN_PREFERRED = /^(?:at least |minimum (?:of )?)?(?:\d+\+?|one|two|three|four|five|six|seven|eight|nine|ten)\+? years?\b[^,;]*[a-z][^,;]*,[^,;]*\bpreferred\.?$/i;
-/** One nice-to-have inside a requirements list ("Spanish preferred"). */
-export const isPreferredItem = (item: string) => PREFERRED_ITEM.test(item) && !YEARS_THEN_PREFERRED.test(item);
+/**
+ * One owner of the rule "a must stays a must when only its tail names a plus" (#829). "5+ years of X. Y is a plus" is
+ * the must "5+ years of X" and the plus "Y is a plus"; "Spanish preferred" is wholly a plus.
+ */
+export function splitPreferred(item: string): { must: string | null; plus: string | null } {
+  // "Bonus: latte art; a barista course": the label covers the whole line.
+  if (/^\W*(?:bonus|nice[- ]to[- ]haves?|preferred|a plus|optional|von vorteil|idealerweise|un plus|se valorar[áa])\b[^:.;]{0,25}:/i.test(item)) return { must: null, plus: item.trim() };
+  // "… is a plus, not required": the second half says nothing new.
+  const text = item.trim().replace(/,?\s*(?:\(|\b(?:but|and)\s+)?not (?:strictly |necessarily )?(?:required|a must|mandatory)\)?\.?$/i, (tail, at: number) => isPlusClause(item.trim().slice(0, at)) ? "" : tail);
+  // A bracket holding the plus: "a clean licence (HR preferred)", "motion tools (After Effects, Premiere is a plus)".
+  for (const found of text.matchAll(/\s*\(([^()]*)\)/g)) {
+    const [before, after] = [text.slice(0, found.index).trim(), text.slice(found.index + found[0].length)];
+    if (!before || !isPlusClause(found[1]!) || isPlusClause(`${before}${after}`)) continue;
+    const parts = found[1]!.split(/[,;]\s+/);
+    const kept = parts.slice(0, -1).join(", ");
+    return { must: `${before}${kept ? ` (${kept})` : ""}${after}`.trim(), plus: parts.at(-1)!.trim() };
+  }
+  if (!isPlusClause(text) && !text.split(/(?<=[.;])\s+/).some(isPlusClause)) return { must: text, plus: null };
+  // Sentences and semicolon parts: each is a must or a plus by itself.
+  const clauses = text.split(/(?<=[.;])\s+(?=\S)/);
+  if (clauses.length > 1) {
+    // "Sugar work is a plus; tempering, moulding or casting": what follows the semicolon explains the plus.
+    const explains = (index: number) => index > 0 && /;$/.test(clauses[index - 1]!) && isPlusClause(clauses[index - 1]!) && !/\b(?:required|must|minimum|\d+\+? years?)\b/i.test(clauses[index]!);
+    const read = clauses.map((clause, index) => explains(index) || NOT_NEEDED.test(clause.replace(/;$/, "")) ? { must: null, plus: clause } : splitPreferred(clause.replace(/;$/, "")));
+    const must = read.flatMap((clause) => clause.must ? [clause.must] : []).join(" ");
+    return { must: must.split(/\s+/).length >= 3 ? must : null, plus: read.flatMap((clause) => clause.plus ? [clause.plus] : []).join(" ") || null };
+  }
+  // "…, with AP experience strongly preferred", "3 years in an office, dental preferred", "Diploma required, degree preferred".
+  const tail = /^(.+),\s+((?!or\b|and\b)[^,]+)$/.exec(text);
+  if (tail && isPlusClause(tail[2]!) && !isPlusClause(tail[1]!) && (YEARS_HEAD.test(tail[1]!) || /\b(?:required|must)\b/i.test(tail[1]!) || /^(?:with|but|ideally|preferably)\b/i.test(tail[2]!))) return { must: tail[1]!.trim(), plus: tail[2]!.replace(/^(?:with|but)\s+/i, "").trim() };
+  // "Deutsch auf Niveau B2, Englisch von Vorteil": the head names a level or a paper of its own.
+  if (tail && FOREIGN_PLUS.test(tail[2]!) && !FOREIGN_PLUS.test(tail[1]!) && /\b[ABC][12]\b|\d|\b(?:abgeschlossen\w*|ausbildung|abschluss|führerschein|titulaire|diplôme|permis|titulaci[óo]n|t[íi]tulo|carnet)\b/iu.test(tail[1]!)) return { must: tail[1]!.trim(), plus: tail[2]!.trim() };
+  return { must: null, plus: text };
+}
+const FOREIGN_PLUS = /(?:von vorteil|wünschenswert|un (?:plus|atout)|appréciée?s?|valorará|valorable|deseable)\W*$/iu;
+/** "A diploma is not required": says what is no must, so it stays with the plus beside it. */
+const NOT_NEEDED = /\b(?:is|are) not (?:strictly |necessarily )?(?:required|necessary|needed|mandatory)\.?$/i;
+/** One nice-to-have inside a requirements list ("Spanish preferred"): wholly a plus, no must before it. */
+export const isPreferredItem = (item: string) => splitPreferred(item).must === null;
 
-export const RESPONSIBILITY_HEADING = /\b(?:responsibilit(?:y|ies)|activities|(?:your |key |main )?tasks|what you will (?:actually )?(?:do|own|tackle|work on|achieve|build|ship|deliver)|what you will (?:actually )?be (?:doing|working on)|what you own|what you get to do|you will be responsible for|you will work on|looking for you to|the role|in this role|in this position|your role|your impact|impact you will (?:have|own|make)|how you will (?:make|drive) (?:an )?impact|your contribution|areas of ownership|key ownership areas|day[- ]to[- ]day|duties|your missions?|(?:essential|primary|principal|key|core|major|job) (?:job )?functions|the work|the job|what the job involves|you will$)\b/i;
+/** Duty headings in German, French and Spanish. */
+const DUTY_WORDS = "aufgaben(?:gebiet|bereich)?|tatigkeiten|verantwortlichkeiten|verantwortungsbereich|was dich erwartet|was sie erwartet|(?:das|was) (?:machst|bewegst|tust) du|was du (?:bei uns )?(?:machst|bewegst|tust)|(?:sieht|gestaltet sich) dein (?:arbeits)?tag|dein (?:arbeits)?(?:tag|alltag)|deine rolle|(?:vos|tes|les|votre|ta) missions?(?: principales?)?|responsabilites|activites(?: principales)?|taches|description du poste|au quotidien|funciones|responsabilidades|tareas|que haras|tus retos|tu mision|tu dia a dia|descripcion del puesto";
+export const RESPONSIBILITY_HEADING = inLanguages(/\b(?:responsibilit(?:y|ies)|activities|(?:your |key |main )?tasks|what you (?:will|would|'d|d) (?:actually )?(?:do|own|tackle|work on|achieve|build|ship|deliver)|what you will (?:actually )?be (?:doing|working on)|what you own|what will (?:i|you) (?:be )?(?:do|doing)|accountabilities|^role$|what you get to do|you will be responsible for|you will work on|looking for you to|the role|in this role|in this position|your role|your impact|impact you will (?:have|own|make)|how you will (?:make|drive) (?:an )?impact|your contribution|areas of ownership|key ownership areas|day[- ]to[- ]day|duties|your missions?|(?:essential|primary|principal|key|core|major|job) (?:job )?functions|the work|the job|what the job involves|you will$)\b/i, DUTY_WORDS);
 
 /** Headings that name the duties outright; "the role" / "your role" headings are often an overview instead. */
-const DUTY_HEADING = /\b(?:responsibilit(?:y|ies)|activities|(?:your |key |main )?tasks|what you will (?:actually )?(?:do|own|tackle|work on|achieve|build|ship|deliver)|what you will (?:actually )?be (?:doing|working on)|what you own|what you get to do|you will be responsible for|you will work on|looking for you to|in this role|in this position|your impact|impact you will (?:have|own|make)|how you will (?:make|drive) (?:an )?impact|your contribution|areas of ownership|key ownership areas|day[- ]to[- ]day|duties|your missions?|(?:essential|primary|principal|key|core|major|job) (?:job )?functions|you will$)\b/i;
+const DUTY_HEADING = inLanguages(/\b(?:responsibilit(?:y|ies)|activities|(?:your |key |main )?tasks|what you (?:will|would|'d|d) (?:actually )?(?:do|own|tackle|work on|achieve|build|ship|deliver)|what you will (?:actually )?be (?:doing|working on)|what you own|what will (?:i|you) (?:be )?(?:do|doing)|accountabilities|^role$|what you get to do|you will be responsible for|you will work on|looking for you to|in this role|in this position|your impact|impact you will (?:have|own|make)|how you will (?:make|drive) (?:an )?impact|your contribution|areas of ownership|key ownership areas|day[- ]to[- ]day|duties|your missions?|(?:essential|primary|principal|key|core|major|job) (?:job )?functions|you will$)\b/i, DUTY_WORDS.replace("|description du poste", "").replace("|descripcion del puesto", ""));
 
 function responsibilityScan(body: string, headingRe: RegExp): string[] {
   const heading = (line: string) => line.replace(/^#+\s*/, "").replace(/[*_]/g, "").replace(/:\s*$/, "").trim();
@@ -933,16 +1040,16 @@ function responsibilityScan(body: string, headingRe: RegExp): string[] {
   return items;
 }
 
+/** The bullets under the headings that name the duties outright ("What you'll do"). */
+export const extractHeadedDuties = (jobDescription: string): string[] => responsibilityScan(postingBody(jobDescription), DUTY_HEADING);
+
 /**
- * The posting's responsibilities: bullets under its "What you'll do" heading. Plain sub-headings
- * inside that section are skipped; the next markdown or requirements heading ends it.
+ * The duties of a posting that lists none under a heading: "About the role" style sections (often an overview, issue
+ * #173), then the bullets under "Job Description", then the sentences that say what the reader will do.
  */
-export function extractResponsibilityItems(jobDescription: string): string[] {
+export function fallbackDuties(jobDescription: string): string[] {
   const body = postingBody(jobDescription);
-  // Explicit duty headings first; "About the role" style headings only when the posting has none (its overview is
-  // not a duty list), then the bullets under "Job Description" (issue #173).
-  const items = responsibilityScan(body, DUTY_HEADING);
-  if (!items.length) items.push(...withoutCompanyParagraphs(responsibilityScan(body, RESPONSIBILITY_HEADING), jobDescription));
+  const items = withoutCompanyParagraphs(responsibilityScan(body, RESPONSIBILITY_HEADING), jobDescription);
   if (!items.length) items.push(...jobDescriptionBullets(body));
   if (!items.length) items.push(...shiftSentences(body));
   if (!items.length) items.push(...youWillSentences(body));
@@ -951,7 +1058,7 @@ export function extractResponsibilityItems(jobDescription: string): string[] {
     const paragraph = /^(?:duties|responsibilities|key responsibilities|what you(?:'|’)?ll do)\s*:\s*(.{40,})$/im.exec(body)?.[1] ?? "";
     items.push(...paragraph.split(/(?<=[.!?])\s+/).map((sentence) => sentence.trim()).filter((sentence) => sentence.split(/\s+/).length >= 4).slice(0, 6));
   }
-  return items.slice(0, MAX_REQUIRED_ITEMS);
+  return items;
 }
 
 const YOU_WILL = /\byou(?:'|’)?ll\b|\byou will\b/i;
@@ -1178,19 +1285,64 @@ export function assignCategoryWeights(markdown: string, weights?: Record<FitCate
 }
 
 export type JobRequirement = { id: string; text: string; kind: "required" | "responsibility" };
+/** What one run rates: enough to judge the fit, few enough that each gets its own evidence. */
+const MAX_REQUIRED_ROWS = 12;
 const MAX_RESPONSIBILITY_ROWS = 6;
+
+/** A paper the work can't be done without: a licence, a permit, a certification, a degree. Always rated (#829). */
+const CREDENTIAL = /\b(?:degree|diploma|bachelor|master'?s|doctorate|ph\.?d|ged|licen[cs](?:e|es|ed|ure)|permit|certifi(?:ed|cate|cation)s?|registered nurse|registration|abschluss|ausbildung|studium|fuhrerschein|führerschein|dipl[oô]m[ée]?|permis|titulaci[oó]n|t[ií]tulo|licenciatura|carnet)\b/iu;
+const isCredential = (text: string) => CREDENTIAL.test(text) && !/\b(?:software|product|saas) licen[cs]|\bcertificate management\b/i.test(text);
+
+/** How much a line says about the fit: a degree, years or a licence first, what every job asks for last. */
+function lineWeight(text: string): number {
+  let weight = isCredential(text) ? 10 : 0;
+  if (/\b\d+\s*\+?\s*(?:[-–]\s*\d+\s*\+?\s*)?(?:years?|yrs)\b|\bdegree\b|\bdiploma\b|\bbachelor|\bmaster'?s\b|\blicen[cs]\w*|\bcertifi\w+|\bregistration\b/i.test(text)) weight += 3;
+  if (/\b(?:must|required|minimum|essential)\b/i.test(text)) weight += 2;
+  if (/\b(?:experience|expertise|proficien\w*|fluen\w*|knowledge)\b/i.test(text)) weight += 1;
+  if (/\b(?:lift|carry|stand|walk|bend|stoop|seated|sitting|manual dexterity|pounds|lbs|attendance)\b/i.test(text)) weight -= 3;
+  if (SOFT_REQUIREMENT.test(text) || /\b(?:time management|multitask|organi[sz]ed|positive|friendly|honest|ethical)\b/i.test(text)) weight -= 2;
+  if (/\bother duties\b|\bas assigned\b|\bapplicable (?:laws|regulations)\b/i.test(text)) weight -= 3;
+  if (text.split(/\s+/).length <= 3) weight -= 1;
+  return weight;
+}
+/** The `limit` weightiest lines, in the posting's order; of two that weigh the same, the earlier one. */
+function weightiest(items: string[], limit: number): string[] {
+  if (items.length <= limit) return items;
+  const kept = new Set(items.map((text, index) => ({ index, weight: lineWeight(text) })).sort((left, right) => right.weight - left.weight || left.index - right.index).slice(0, limit).map((row) => row.index));
+  return items.filter((_item, index) => kept.has(index));
+}
+
+/** The must-haves the evaluation rates. Logistics lines are checked against the profile, never scored (#347). */
+const ratedRequired = (jobDescription: string): string[] => {
+  const items = extractRequiredItems(jobDescription).filter((item) => !isLogisticsLine(item));
+  return weightiest(items, Math.max(MAX_REQUIRED_ROWS, items.filter(isCredential).length));
+};
+
+/** The must-haves of a long posting that no run rates, so they can be named instead of dropped without a word (#829). */
+export function unratedRequired(jobDescription: string): string[] {
+  const rated = new Set(ratedRequired(jobDescription));
+  return extractRequiredItems(jobDescription).filter((item) => !isLogisticsLine(item) && !rated.has(item));
+}
+
+const UNRATED_SECTION = /\n*###\s+Also Asked, Not Rated\s*\n[\s\S]*?(?=\n#{1,3}\s+|\n<!--|$)/i;
+/** The evaluation with the required items it doesn't rate named under their own heading; written anew on every finalize. */
+export function nameUnrated(markdown: string, unrated: string[]): string {
+  const without = markdown.replace(UNRATED_SECTION, "");
+  if (!unrated.length) return without;
+  const section = `### Also Asked, Not Rated\n${unrated.map((item) => `- ${item}`).join("\n")}`;
+  const mustHaves = /###\s+Must-Have Requirements\s*\n[\s\S]*?(?=\n#{1,3}\s+|\n<!--|$)/i;
+  return mustHaves.test(without) ? without.replace(mustHaves, (table) => `${table.trimEnd()}\n\n${section}\n`) : `${without.trimEnd()}\n\n${section}\n`;
+}
 
 /**
  * What the evaluation rates: the posting's required items, then its main responsibilities (those not
- * already covered by a required item), each with a stable `req:N` ID. Empty when the posting has
- * neither section; the evaluation then falls back to six capability rows.
+ * already covered by a required item), each with a stable ID the model fills by. A posting that lists more than a run
+ * rates is bounded by weight, not by order.
  */
 export function jobRequirements(jobDescription: string): JobRequirement[] {
-  // Logistics lines stay in the must-have table (checked against the profile) but are never scored (#347).
-  const required = extractRequiredItems(jobDescription).filter((item) => !isLogisticsLine(item));
-  const responsibilities = extractResponsibilityItems(jobDescription)
-    .filter((item) => !required.some((requirement) => tokenCoverage(requirement, item) >= 0.6))
-    .slice(0, MAX_RESPONSIBILITY_ROWS);
+  const required = ratedRequired(jobDescription);
+  const responsibilities = weightiest(extractResponsibilityItems(jobDescription)
+    .filter((item) => !required.some((requirement) => tokenCoverage(requirement, item) >= 0.6)), MAX_RESPONSIBILITY_ROWS);
   return [
     ...required.map((text) => ({ kind: "required" as const, text })),
     ...responsibilities.map((text) => ({ kind: "responsibility" as const, text })),
@@ -1244,7 +1396,8 @@ function writeRequirementTable(markdown: string, requirements: JobRequirement[])
   const section = /###\s+Requirement Scoring\s*\n[\s\S]*?(?=\n#{1,3}\s+|$)/i;
   return section.test(markdown)
     ? markdown.replace(section, `### Requirement Scoring\n${table}\n`)
-    : markdown.replace(/^(#{1,2}\s+[^\n]+\n)/, `$1\n### Requirement Scoring\n${table}\n`);
+    // Behind the lines under the title, which would otherwise count as part of the table and be lost the next time.
+    : markdown.replace(/^(#{1,2}\s+[^\n]+(?:\n(?!#{1,3}\s)[^\n]*)*)/, (opening) => `${opening.trimEnd()}\n\n### Requirement Scoring\n${table}\n`);
 }
 
 /**
@@ -1347,6 +1500,7 @@ export function normalizeEvaluationScore(markdown: string, snapshot?: EvidenceSn
     }).join("\n");
     normalized += `\n\n<!-- jobsensei-score-calibration:start -->\n## Score Calibration\n${findings}\n<!-- jobsensei-score-calibration:end -->\n`;
   }
-  return normalized;
+  // One blank line before each heading, so finalizing the same evaluation twice writes the same text (#829).
+  return normalized.replace(/([^\n])\n(?=#{1,3} )/g, "$1\n\n").replace(/\n{3,}/g, "\n\n");
 }
 import type { EvidenceSnapshot } from "../src/shared/schemas";
