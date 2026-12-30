@@ -1246,6 +1246,8 @@ export const applicationRunSchema = z.object({
   maxValidationAttempts: z.literal(1).default(1),
   /** Drafts refused for their shape. The first one doesn't use up the check, so Agy can fix it (#602). */
   draftRefusals: z.number().int().nonnegative().default(0),
+  /** Agy was asked once to put backed keywords on a resume it returned unchanged (#834). */
+  keywordsAsked: z.boolean().default(false),
   lastValidationStatus: z.enum(["passed", "failed", "not_ready"]).nullable().default(null),
 });
 export type ApplicationRun = z.infer<typeof applicationRunSchema>;

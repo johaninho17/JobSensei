@@ -1314,6 +1314,7 @@ async function pinApplicationRun(jobPath: string, statePath: string, snapshot: E
     validationAttempts: 0,
     maxValidationAttempts: 1,
     draftRefusals: 0,
+    keywordsAsked: false,
     lastValidationStatus: null,
   });
   await writeJsonAtomic(path, run);
