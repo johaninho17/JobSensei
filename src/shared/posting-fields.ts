@@ -90,6 +90,9 @@ export function locationLine(location: string | null, workMode: "remote" | "hybr
 /** US state names as their two-letter codes, so "San Francisco, California" reads "San Francisco, CA". */
 export const US_STATES: Record<string, string> = { "Alabama": "AL", "Alaska": "AK", "Arizona": "AZ", "Arkansas": "AR", "California": "CA", "Colorado": "CO", "Connecticut": "CT", "Delaware": "DE", "Florida": "FL", "Georgia": "GA", "Hawaii": "HI", "Idaho": "ID", "Illinois": "IL", "Indiana": "IN", "Iowa": "IA", "Kansas": "KS", "Kentucky": "KY", "Louisiana": "LA", "Maine": "ME", "Maryland": "MD", "Massachusetts": "MA", "Michigan": "MI", "Minnesota": "MN", "Mississippi": "MS", "Missouri": "MO", "Montana": "MT", "Nebraska": "NE", "Nevada": "NV", "New Hampshire": "NH", "New Jersey": "NJ", "New Mexico": "NM", "New York": "NY", "North Carolina": "NC", "North Dakota": "ND", "Ohio": "OH", "Oklahoma": "OK", "Oregon": "OR", "Pennsylvania": "PA", "Rhode Island": "RI", "South Carolina": "SC", "South Dakota": "SD", "Tennessee": "TN", "Texas": "TX", "Utah": "UT", "Vermont": "VT", "Virginia": "VA", "Washington": "WA", "West Virginia": "WV", "Wisconsin": "WI", "Wyoming": "WY", "District of Columbia": "DC" };
 
+/** Three-letter country codes some boards write as the whole place ("SGP"), as names. */
+const COUNTRY_CODES: Record<string, string> = { ARE: "United Arab Emirates", ARG: "Argentina", AUS: "Australia", AUT: "Austria", BEL: "Belgium", BRA: "Brazil", CAN: "Canada", CHE: "Switzerland", CHL: "Chile", CHN: "China", COL: "Colombia", CRI: "Costa Rica", CZE: "Czechia", DEU: "Germany", DNK: "Denmark", EGY: "Egypt", ESP: "Spain", EST: "Estonia", FIN: "Finland", FRA: "France", GBR: "United Kingdom", GRC: "Greece", HKG: "Hong Kong", HUN: "Hungary", IDN: "Indonesia", IND: "India", IRL: "Ireland", ISR: "Israel", ITA: "Italy", JPN: "Japan", KEN: "Kenya", KOR: "South Korea", LTU: "Lithuania", LUX: "Luxembourg", LVA: "Latvia", MAR: "Morocco", MEX: "Mexico", MYS: "Malaysia", NGA: "Nigeria", NLD: "Netherlands", NOR: "Norway", NZL: "New Zealand", PER: "Peru", PHL: "Philippines", POL: "Poland", PRT: "Portugal", ROU: "Romania", SAU: "Saudi Arabia", SGP: "Singapore", SRB: "Serbia", SVK: "Slovakia", SWE: "Sweden", THA: "Thailand", TUR: "Turkey", TWN: "Taiwan", UKR: "Ukraine", VNM: "Vietnam", ZAF: "South Africa" };
+
 const COUNTRY = /^(?:united states(?: of america)?|usa|us|u\.s\.a?\.?)$/i;
 
 /**
@@ -119,7 +122,7 @@ export function normalLocation(value: string | null | undefined): string | null 
   // "Country - City" (Workday) becomes "City, Country".
   const dashed = text.match(/^([A-Za-z .]+?)\s+-\s+([A-Za-z .]+)$/);
   if (dashed && !/,/.test(text)) return `${dashed[2]!.trim()}, ${dashed[1]!.trim()}`;
-  const parts = text.split(/\s*,\s*/).filter(Boolean).map((part) => part.replace(/\s+office$/i, ""));
+  const parts = text.split(/\s*,\s*/).filter(Boolean).map((part) => part.replace(/\s+office$/i, "")).map((part) => COUNTRY_CODES[part] ?? part);
   if (parts.length >= 2 && COUNTRY.test(parts.at(-1)!)) parts.pop();
   if (parts.length >= 2) parts[parts.length - 1] = US_STATES[parts.at(-1)!.replace(/\b\w/g, (c) => c.toUpperCase())] ?? parts.at(-1)!;
   return parts.join(", ");

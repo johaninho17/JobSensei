@@ -1,6 +1,7 @@
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import { assertInsideWorkspace } from "./workspace";
+import { boardOf } from "../src/shared/boards";
 import { normalLocation, US_STATES } from "../src/shared/posting-fields";
 
 export type JobDescriptionMetadata = {
@@ -214,6 +215,84 @@ export function aboutHeadingCompany(markdown: string): string | null {
   return null;
 }
 
+/** The posting's own words, without the header lines a fetch or paste writes over them. */
+const belowHeader = (markdown: string) => markdown.replace(/^[\s\S]{0,1200}?^\*{0,2}Source(?: URL)?:?\*{0,2}:?[^\n]*$/im, "");
+
+/**
+ * The employer a career site belongs to, as the page writes it: the site's own domain ("jobs.northwindclinic.org")
+ * named in the text ("Northwind Clinic"). Null on a job board's domain, or when the text never says it.
+ */
+function siteCompany(url: string | null, markdown: string): string | null {
+  const host = /^https?:\/\/([^/?#:]+)/i.exec(url ?? "")?.[1]?.toLowerCase().split(".") ?? [];
+  if (host.length < 2) return null;
+  // A known board has its own ID; any other site comes back as its host.
+  if (!boardOf(url)?.includes(".")) return null;
+  const label = (host.length > 2 && /^(?:co|com|org|ac|gov|net)$/.test(host.at(-2)!) ? host.at(-3)! : host.at(-2)!).replace(/-/g, "");
+  if (label.length < 3) return null;
+  const found = new Map<string, number>();
+  for (const run of belowHeader(markdown).match(/\p{Lu}[\p{L}\d&'’]*(?:[ -]\p{Lu}[\p{L}\d&'’]*)*/gu) ?? []) {
+    const words = run.split(/[ -]/);
+    for (let from = 0; from < words.length; from += 1) for (let to = from + 1; to <= Math.min(words.length, from + 4); to += 1) {
+      const name = words.slice(from, to).join(" ").replace(/['’]s?$/, "");
+      if (name.toLowerCase().replace(/[^\p{L}\d]/gu, "") === label) found.set(name, (found.get(name) ?? 0) + 1);
+    }
+  }
+  return [...found].sort((left, right) => right[1] - left[1])[0]?.[0] ?? null;
+}
+
+/** The name as the text goes on with it: "Northwind" is "Northwind Clinic" when most of its mentions say so. */
+function fullName(name: string, text: string): string {
+  const mentions = text.split(name).length - 1;
+  const next = new Map<string, number>();
+  for (const match of text.matchAll(new RegExp(`(?<![\\p{L}\\d])${escape(name)} (\\p{Lu}\\p{Ll}+)`, "gu"))) next.set(match[1]!, (next.get(match[1]!) ?? 0) + 1);
+  const [word, count] = [...next].sort((left, right) => right[1] - left[1])[0] ?? ["", 0];
+  return count >= 2 && count * 5 >= mentions * 3 ? `${name} ${word}` : name;
+}
+
+/** Who the text itself says you would work for ("Join Northwind", "We at Northwind"), named at least three times. */
+function spokenCompany(text: string): string | null {
+  const names = new Map<string, number>();
+  for (const match of text.matchAll(/\b(?:[Ww]e at|[Hh]ere at|[Jj]oin|JOIN|[Ww]ork(?:ing)? (?:at|for)|[Cc]areers? (?:at|with)) (\p{Lu}[\p{L}\d&'’.-]*)/gu)) {
+    const name = match[1]!.replace(/['’]s$|[.'’]$/g, "");
+    if (name.length >= 3 && !NOT_A_NAME.test(name) && !ABOUT_NOT_COMPANY.test(name) && !isRole(name)) names.set(name, (text.match(new RegExp(`(?<![\\p{L}\\d])${escape(name)}(?![\\p{L}\\d])`, "gu")) ?? []).length);
+  }
+  const best = [...names].sort((left, right) => right[1] - left[1])[0];
+  return best && best[1] >= 3 ? fullName(best[0], text) : null;
+}
+
+/** What a board adds to the employer's name: "Northwind External", "Northwind US". */
+const BOARD_ENDING = /\s+(?:[-–|]\s*)?(?:[Ee]xternal|EXTERNAL|[Ii]nternal|INTERNAL|US|USA|U\.S\.|UK|EMEA|APAC|LATAM|North America|Global)$/;
+const A_REGION = new RegExp(`^(?:${REGIONS}|EMEA|APAC|LATAM|Europe|Asia|North America|Global|Worldwide|Remote|External|Internal)$`, "i");
+
+/**
+ * The employer a posting's "company" names: never a region or a country, and never a board's own version of the name
+ * ("Northwind External") when the page itself says who it is (#829).
+ */
+export function employerName(named: string | null, markdown: string, url: string | null): string | null {
+  const name = named?.trim() || null;
+  if (name && !A_REGION.test(name) && !BOARD_ENDING.test(name)) return name;
+  const text = belowHeader(markdown);
+  const says = (value: string) => new RegExp(`(?<![\\p{L}\\d])${escape(value)}(?![\\p{L}\\d])`, "u").test(text);
+  if (name && !A_REGION.test(name) && says(name)) return name;
+  const bare = name && !A_REGION.test(name) ? name.replace(BOARD_ENDING, "").trim() : null;
+  return siteCompany(url, markdown) ?? (bare && says(bare) ? fullName(bare, text) : null) ?? (name ? aboutHeadingCompany(markdown) ?? spokenCompany(text) : null) ?? (bare && /\s(?:external|internal)$/i.test(name!) ? bare : bare ? name : null);
+}
+
+/** "Account Executive - Austin, Texas, United States; Remote": a place at the end of a title that names no other. */
+function titlePlace(title: string | null): { title: string; location: string } | null {
+  const [, role = "", place = ""] = /^(.{3,}?)\s+(?:[-–—|]|in)\s+([^–—|]+)$/.exec(title ?? "") ?? [];
+  const parts = place.split(/\s*[;/]\s*/).filter(Boolean);
+  const read = parts.map((part) => placeLine(part) ?? (COUNTRY_TAIL.test(part) ? normalLocation(part) : null));
+  return isRole(role) && read.length > 0 && read.every(Boolean) ? { title: role, location: read.join("; ") } : null;
+}
+const COUNTRY_TAIL = new RegExp(`^[A-Z][\\p{L}.'’ -]{1,40},\\s*[A-Z][\\p{L} ]+,\\s*(?:${REGIONS})$`, "u");
+
+/** A line under the title that is only a place, in a page whose data states none. */
+function openingPlace(markdown: string): string | null {
+  const lines = belowHeader(markdown).split("\n").map((line) => line.replace(/^#+\s*/, "").replace(/\*\*/g, "").trim()).filter(Boolean).slice(0, 10);
+  return lines.map((line) => line.split(/\s*;\s*/).map((part) => placeLine(part) ?? (COUNTRY_TAIL.test(part) ? normalLocation(part) : null))).find((parts) => parts[0])?.filter(Boolean).join("; ") ?? null;
+}
+
 /** Headings that name where the job is: "Location", "LOCATIONS", "Work location", "Where you'll work" (#528). */
 const LOCATION_HEADING = /^(?:job |work |office )?locations?$|^where you(?:'|’| wi)ll (?:work|be(?: based)?)$/i;
 const WORK_WORD = /^(?:fully |100% )?(?:remote|hybrid|on[- ]?site|in[- ]office|in[- ]person)\b/i;
@@ -264,13 +343,18 @@ function labeledLocation(markdown: string): string | null {
 export function parseJobDescriptionMetadata(markdown: string, options: { headingFallback?: boolean } = { headingFallback: true }): JobDescriptionMetadata {
   const pasted = options.headingFallback && !/^#\s/m.test(markdown) ? pastedIdentity(markdown) : null;
   const introduced = pasted && !pasted.company ? introducedEmployer(markdown) : null;
+  const url = [labeledValue(markdown, ["Source URL", "Job URL", "URL"]), labeledValue(markdown, ["Source"])].find((value) => value && /^https?:\/\//i.test(value)) ?? null;
+  const company = labeledValue(markdown, ["Company", "Employer", "Company Name", "Employer Name"]) ?? pasted?.company ?? (options.headingFallback ? aboutHeadingCompany(markdown) : null) ?? introduced?.company ?? null;
+  const title = labeledValue(markdown, ["Job Title", "Position Title", "Role Title", "Role", "Position"]) ?? (options.headingFallback ? headingTitle(markdown) ?? pasted?.title ?? openingTitleLabel(markdown) : null);
+  const location = labeledLocation(markdown) ?? (options.headingFallback ? placeIn(locationHeadingLine(markdown) ?? "") : null)
+    ?? (pasted ? openingBlock(openingLines(markdown)).location : null) ?? introduced?.location ?? null;
+  const placed = options.headingFallback && !location ? titlePlace(title) : null;
   return {
-    company: labeledValue(markdown, ["Company", "Employer", "Company Name", "Employer Name"]) ?? pasted?.company ?? (options.headingFallback ? aboutHeadingCompany(markdown) : null) ?? introduced?.company ?? null,
-    title: labeledValue(markdown, ["Job Title", "Position Title", "Role Title", "Role", "Position"]) ?? (options.headingFallback ? headingTitle(markdown) ?? pasted?.title ?? openingTitleLabel(markdown) : null),
-    location: labeledLocation(markdown) ?? (options.headingFallback ? placeIn(locationHeadingLine(markdown) ?? "") : null)
-      ?? (pasted ? openingBlock(openingLines(markdown)).location : null) ?? introduced?.location ?? null,
+    company: options.headingFallback ? employerName(company, markdown, url) : company,
+    title: placed?.title ?? title,
+    location: location ?? placed?.location ?? (options.headingFallback && !pasted ? openingPlace(markdown) : null),
     jobId: labeledValue(markdown, ["Job ID", "Requisition ID"]),
-    url: [labeledValue(markdown, ["Source URL", "Job URL", "URL"]), labeledValue(markdown, ["Source"])].find((value) => value && /^https?:\/\//i.test(value)) ?? null,
+    url,
   };
 }
 
