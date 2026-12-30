@@ -13,7 +13,7 @@ import { chooseBaseLetter } from "../electron/base-letter-writer";
 import { knownRootEntries } from "../src/shared/workspace-layout";
 
 const demo = async () => { const root = await mkdtemp(join(tmpdir(), "tailor-")); await cp("examples/demo-workspace", root, { recursive: true }); return root; };
-const RESUME = "**SAM REED**\nsam@example.test\n\n**SUMMARY**\nHelps customers.\n\n**SKILLS**\n**Tools:** Salesforce\n\n**EXPERIENCE**\n**Northstar** Rep\n- Booked meetings by cold calling.\n\n**PROJECTS**\n- A site.\n\n**EDUCATION & CERTIFICATIONS**\nB.A.\n";
+const RESUME = "**SAM REED**\nsam@example.com\n\n**SUMMARY**\nHelps customers.\n\n**SKILLS**\n**Tools:** Salesforce\n\n**EXPERIENCE**\n**Northstar** Rep\n- Booked meetings by cold calling.\n\n**PROJECTS**\n- A site.\n\n**EDUCATION & CERTIFICATIONS**\nB.A.\n";
 
 describe("the job types (#836)", () => {
   it("each have a full rubric, keywords and format, and one ID", () => {
