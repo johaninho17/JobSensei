@@ -12,7 +12,7 @@ import { languageOf, LEGAL, postingLists, PROCESS_LINE, sectionKind } from "./po
 import { locationHeadingLine, parseJobDescriptionMetadata } from "./job-description";
 import { postingReading } from "../src/shared/posting-reading";
 import { POSTING_BOARDS, POSTING_EXPECTED_FIELDS, type PostingBlock, type PostingSection, type PostingSectionKind, POSTING_SCHEMA_VERSION, postingRecordSchema, type PostingPay, type PostingRecord, type PostingWorkSetup } from "../src/shared/posting";
-import { mistypedAmount, HOURLY, periodOf, sharedThousandsAfter, writtenThousands, sharedThousands } from "../src/shared/pay";
+import { mistypedAmount, salaryInThousands, HOURLY, periodOf, sharedThousandsAfter, writtenThousands, sharedThousands } from "../src/shared/pay";
 
 /** Bump when any parsing rule changes: saved records with an older version are rebuilt. */
 export const POSTING_PARSER_VERSION = 30;
@@ -326,7 +326,7 @@ function withoutReadPay(lines: string[]): string[] {
   const body = lines.slice(source + 1).filter((line) => !/\bOTE\b|on[- ]target/i.test(line)).map(endsOf);
   if (base.length > 0 && body.some((found) => base.every((value) => found.includes(value)))) return lines.filter((_line, index) => index !== at);
   const all = body.flat();
-  const added = base.length > 0 && base.every((value) => value >= 1000 && !all.includes(value) && all.includes(value / 1000));
+  const added = base.length > 0 && base.every((value) => value >= 1000 && value < 100_000 && !all.includes(value) && all.includes(value / 1000));
   return added ? lines.map((line, index) => index === at ? line.replace(/(\d)\s?[kK]\b/g, "$1").replace(/\s*(?:\/\s*year\b|\ba year\b)/i, "") : line) : lines;
 }
 /** A line's signed amounts, and a range's end written without its sign ("$21 - 24"). */
@@ -378,8 +378,9 @@ function basePay(originals: string[], place: string | null = null): PostingPay |
   const sentence = sentenceAt(line, match.index, match[0].length);
   const written = (value: string) => value.trim().replace(/[,.]+$/, "");
   let [from, to] = [written(match[1]!), written(match[2]!).replace(/^(?![$£€])/, match[1]!.trim()[0]!)];
-  // One "K" written for a range covers both ends.
-  if (min !== null && max !== null && /k$/i.test(to) && !/k$/i.test(from) && sharedThousands(min, max)) [min, from] = [min * 1000, `${from}K`];
+  // "$140–$180 a year" is in thousands, and one "K" written for a range covers both ends.
+  if (min !== null && max !== null && salaryInThousands(min, max, sentence)) [min, max, from, to] = [min * 1000, max * 1000, `${from}K`, `${to}K`];
+  else if (min !== null && max !== null && /k$/i.test(to) && !/k$/i.test(from) && sharedThousands(min, max)) [min, from] = [min * 1000, `${from}K`];
   else if (min !== null && max !== null && /k$/i.test(from) && !/k$/i.test(to) && sharedThousandsAfter(min, max)) [max, to] = [max * 1000, `${to}K`];
   const unit = match[4] ? null : unitAfter(line.slice(match.index + match[0].length));
   let period = unit ? null : periodOf(match[4] ?? sentence, min);

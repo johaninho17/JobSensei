@@ -44,14 +44,18 @@ describe("Lever's own fields", () => {
   });
 });
 
-describe("thousands are only what the posting writes (#832)", () => {
+describe("thousands in a pay (#832)", () => {
   it("reads a K written for the range or for one end", () => {
     expect(parsePay("Salary: $140-$180K")).toMatchObject({ min: 140_000, max: 180_000, period: "year", text: "$140K–$180K/year" });
     expect(normalPayText("$140 - $180K")).toBe("$140,000 – $180,000 a year");
   });
-  it("adds none to a small amount called yearly", () => {
-    expect(parsePay("Pay: $140–$180/year")).toMatchObject({ min: 140, max: 180, period: null, text: "$140–$180" });
-    expect(normalPayText("$140–$180 per year plus bonus")).toBe("$140 – $180");
+  it("reads a three-digit yearly range in thousands: nobody is paid $140 a year", () => {
+    expect(parsePay("Pay: $140–$180/year")).toMatchObject({ min: 140_000, max: 180_000, period: "year", text: "$140K–$180K/year" });
+    expect(normalPayText("$140–$180 per year plus bonus")).toBe("$140,000 – $180,000 a year");
+  });
+  it("adds none to two digits a page calls yearly", () => {
+    expect(parsePay("Pay: $40–$80/year")).toMatchObject({ min: 40, max: 80, period: null, text: "$40–$80" });
+    expect(normalPayText("$40–$80 per year plus bonus")).toBe("$40 – $80");
   });
   it("leaves hourly, daily, and monthly pay as written", () => {
     expect(parsePay("Pay: $120-$150 per hour")).toMatchObject({ min: 120, max: 150, period: "hour" });

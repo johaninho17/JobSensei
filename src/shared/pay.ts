@@ -47,9 +47,21 @@ export function periodOf(sentence: string, min: number | null): PayPeriod | null
   return min !== null && min >= 10000 ? "year" : null;
 }
 
+/** Words for pay counted by something other than the year. */
+const NOT_YEARLY = /\b(?:hour|hr|hourly|day|daily|week|weekly|month|monthly|mo|session|shift|visit|class|lesson|post|video|project|stipend|allowance|review(?:s|ed)?|(?:annual|yearly) bonus)\b/i;
+
+/**
+ * "$140–$180 a year" can only be a salary written without its "K". Three digits and a yearly word are needed:
+ * two digits may be an hourly rate a page calls annual ("annual: $21–$24"), and stay as written (#832).
+ */
+export function salaryInThousands(min: number, max: number | null, text: string): boolean {
+  if (max === null || max <= min || min < 100 || max >= 1000 || NOT_YEARLY.test(text)) return false;
+  return /\b(?:year|yr|annum|annual(?:ly)?)\b/i.test(text);
+}
+
 /**
  * Thousands a posting writes as a word ("$120 – $150 thousand", "(in thousands)") written as "K". Thousands are never
- * added to an amount otherwise (#832).
+ * added to an amount otherwise (#832), but for `salaryInThousands`.
  */
 export function writtenThousands(text: string): string {
   if (/\(\s*(?:in )?thousands\s*\)|\bin thousands\b/i.test(text)) return text.replace(/([$£€]\s?\d{1,3}(?:\.\d+)?)(?![\d,.]*[\dkK])(\s*(?:[-–—]|to|and)\s*[$£€]?\s?\d{1,3}(?:\.\d+)?(?![\d,.]*[\dkK]))?/g, (_, from: string, to?: string) => `${from}K${to ? `${to}K` : ""}`);
@@ -96,7 +108,8 @@ export function normalPayText(text: string | null | undefined): string | null {
   const symbol = found.find((entry) => entry.symbol)?.symbol ?? null;
   const code = symbol ? SYMBOL_CODES[symbol]! : (/\b(USD|CAD|AUD|EUR|GBP|CHF)\b/i.exec(value)?.[1]?.toUpperCase() ?? "USD");
   let [min, max] = [found[0]!.amount, found.length > 1 ? found[1]!.amount : null];
-  if (found[1]?.k && !found[0]!.k && sharedThousands(min, max)) min *= 1000;
+  if (salaryInThousands(min, max, value)) [min, max] = [min * 1000, max! * 1000];
+  else if (found[1]?.k && !found[0]!.k && sharedThousands(min, max)) min *= 1000;
   else if (found[0]!.k && found[1] && !found[1].k && sharedThousandsAfter(min, max)) max! *= 1000;
   const period = periodOf(value, min);
   // "$60–$80 per class" is paid for something else than an hour or a year: the words stay.
