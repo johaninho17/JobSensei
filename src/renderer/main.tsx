@@ -6,7 +6,7 @@ import { installMenuPlacement } from "./menu-placement";
 import { installMenuDismiss } from "./menu-dismiss";
 import { installDialogFocus } from "./dialog-focus";
 import { installKeepFocus } from "./keep-focus";
-import "@fontsource-variable/atkinson-hyperlegible-next";
+import "@fontsource-variable/inter";
 import "./tokens.css";
 import "./styles.css";
 import "./layout.css";

@@ -25,7 +25,7 @@ import { SubTabPanel, SubTabs } from "./SubTabs";
 import { DropArea } from "./DropArea";
 import { readSession, useTypedDraft, useUiState, writeSession } from "./ui-state";
 import { ReviewPanel } from "./Review";
-import type { BulletChange, ResumeChanges } from "../shared/resume-changes";
+import type { ResumeChanges } from "../shared/resume-changes";
 import { TagEditor } from "./JobOrganize";
 import { type JobWorkspaceTab, FitBadge, checkCountLabel, displayJobName, jobCompany, fileNodes, findNode, formatJobDate, formatRelativeDate, knownFact, messageOf, plural, toast } from "./app-shared";
 import { askAbout, lineShown, useAgyLine, useDocumentOnScreen, useJobLines } from "./agy-line";
@@ -36,7 +36,7 @@ import { theirWords } from "../shared/whose";
 import { Field } from "./Field";
 import { Problem } from "./States";
 import { ToolNotes, useToolNotes } from "./ToolNotes";
-import { isLetterFile, DocumentView, FinishedPage, PdfChips, PdfTextSizeSelect, documentsChanged, pdfsCreated, usePdfFreshness, type DocumentNotes } from "./Documents";
+import { isLetterFile, ComparePages, DocumentView, FinishedPage, PdfChips, PdfTextSizeSelect, documentsChanged, pdfsCreated, usePdfFreshness, type DocumentNotes } from "./Documents";
 import { agyProblem } from "../shared/agy-waits";
 import { mainAction, type NextStep, type PdfState } from "./job-main-action";
 import type { NoteDocument } from "../shared/line-notes";
@@ -230,7 +230,9 @@ export function JobWorkspaceDashboard({ draftProblem = null, onSignIn, evaluatio
   }, [show, job.id]);
   useDocumentOnScreen(job.id, activeTab === "application" && (appView === "resume" || appView === "letter") ? appView : null);
   // The document as its PDF will look (#799); looking at it saves nothing. It stays on from the resume to the letter.
-  const [finished, setFinished] = useUiState<boolean>(`job:${job.id}:finished`, false);
+  // Every job opens as text: a page left on for one job made that job alone look like a PDF (#839).
+  const [finished, setFinished] = useState(false);
+  useEffect(() => { setFinished(false); }, [job.id]);
   const [comparing, setComparing] = useUiState<boolean>(`job:${job.id}:compare`, false);
   const [letterChanges, setLetterChanges] = useState<ResumeChanges | null>(null);
   useEffect(() => {
@@ -332,8 +334,10 @@ export function JobWorkspaceDashboard({ draftProblem = null, onSignIn, evaluatio
           more.length > 0 && <JobMoreMenu key="more" items={more} active={more.find(isActive) ?? null} onPick={go} />,
         ];
       })()}</nav>
-      {activeTab === "application" && (view === "resume" ? resumeMarkdown : view === "letter" ? coverLetterMarkdown : null) && <button className="btn-quiet btn-small compare-toggle" aria-pressed={finished} title="The page as its PDF will look. Looking at it saves nothing." onClick={() => whenSaved(() => { setComparing(false); setFinished(!finished); })}>{finished ? `Show the ${view === "resume" ? "resume" : "letter"}` : "Finished page"}</button>}
-      {showCompare && <button className="btn-quiet btn-small compare-toggle" aria-pressed={comparing} title={theirWords(`Show what changed from your base ${view === "resume" ? "resume" : "letter"}`)} onClick={() => whenSaved(() => { setFinished(false); setComparing(!comparing); })}>{comparing ? `Show the ${view === "resume" ? "resume" : "letter"}` : "Compare with base"}{!comparing && compareChanges?.changed ? <span className="count">{plural(compareChanges.changed, "change")}</span> : null}</button>}
+      <div className="doc-views">
+      {activeTab === "application" && (view === "resume" ? resumeMarkdown : view === "letter" ? coverLetterMarkdown : null) && <button className="btn-quiet btn-small compare-toggle" aria-pressed={finished} title={finished ? "The words, to read or change" : "The page as its PDF will look. Looking at it saves nothing."} onClick={() => whenSaved(() => { setComparing(false); setFinished(!finished); })}>{finished ? `Show the ${view === "resume" ? "resume" : "letter"}` : "Finished page"}</button>}
+      {showCompare && <button className="btn-quiet btn-small compare-toggle" aria-pressed={comparing} title={theirWords(`Show what changed from your base ${view === "resume" ? "resume" : "letter"}`)} onClick={() => whenSaved(() => { setFinished(false); setComparing(!comparing); })}>Compare with base{!comparing && compareChanges && <span className="count">{compareChanges.changed ? plural(compareChanges.changed, "change") : "Same as base"}</span>}</button>}
+      </div>
     </div>
     {activeTab === "overview" && <div className="job-overview">
       {FEATURES.interviews && (trackerStatus === "rejected" || trackerStatus === "withdrawn" || trackerStatus === "interviewing" || trackerStatus === "offer") && <DebriefPanel job={job} prepared={rounds.filter((round) => round.status !== "planned").length} closed={trackerStatus === "rejected" || trackerStatus === "withdrawn"} onUpdateTracker={onUpdateTracker} onInsertPrompt={onInsertPrompt} />}
@@ -356,8 +360,8 @@ export function JobWorkspaceDashboard({ draftProblem = null, onSignIn, evaluatio
     {activeTab === "application" && <>
       <div role="tabpanel" aria-label="Application document" className="app-doc-panel">
         {FEATURES.candidates && view === "review" && <ReviewPanel job={job} onUpdateTracker={onUpdateTracker} resume={resumeMarkdown?.relativePath ?? null} onOpen={openAppView} />}
-        {view === "resume" && (finished && resumeMarkdown ? <FinishedPage path={resumeMarkdown.relativePath} name="resume" text={pageText("resume")} textSize={textSize} /> : comparing && resumeChanges ? <ChangesView changes={resumeChanges} base="resume" /> : <DocAlone><DocInline key={docVersion} path={resumeMarkdown?.relativePath ?? null} label="resume" lineNotes={{ notes: resumeNotes, onAction: (value) => void lineAction("resume", value) }} /></DocAlone>)}
-        {view === "letter" && (letterSkipped ? <p className="muted doc-skipped">No cover letter: {letterSkipped}</p> : finished && coverLetterMarkdown ? <FinishedPage path={coverLetterMarkdown.relativePath} name="letter" text={pageText("letter")} textSize={textSize} /> : comparing && letterChanges ? <ChangesView changes={letterChanges} base="cover letter" /> : <DocAlone><DocInline key={docVersion} path={coverLetterMarkdown?.relativePath ?? null} label="cover letter" lineNotes={{ notes: letterNotes, onAction: (value) => void lineAction("letter", value) }} /></DocAlone>)}
+        {view === "resume" && (finished && resumeMarkdown ? <FinishedPage path={resumeMarkdown.relativePath} name="resume" text={pageText("resume")} textSize={textSize} /> : comparing && resumeMarkdown ? <ComparePages path={resumeMarkdown.relativePath} name="resume" text={pageText("resume")} textSize={textSize} /> : <DocAlone><DocInline key={docVersion} path={resumeMarkdown?.relativePath ?? null} label="resume" lineNotes={{ notes: resumeNotes, onAction: (value) => void lineAction("resume", value) }} /></DocAlone>)}
+        {view === "letter" && (letterSkipped ? <p className="muted doc-skipped">No cover letter: {letterSkipped}</p> : finished && coverLetterMarkdown ? <FinishedPage path={coverLetterMarkdown.relativePath} name="letter" text={pageText("letter")} textSize={textSize} /> : comparing && coverLetterMarkdown ? <ComparePages path={coverLetterMarkdown.relativePath} name="letter" text={pageText("letter")} textSize={textSize} /> : <DocAlone><DocInline key={docVersion} path={coverLetterMarkdown?.relativePath ?? null} label="cover letter" lineNotes={{ notes: letterNotes, onAction: (value) => void lineAction("letter", value) }} /></DocAlone>)}
         {FEATURES.applicationQuestions && view === "questions" && <QuestionsPanel jobId={job.id} onSignIn={onSignIn} />}
         {/* The posting with the facts rail beside it (#551, mock C): the must-haves while you read. */}
         {view === "posting" && <DetailColumns main={<PostingView path={jobDescription?.relativePath ?? null} />} rail={<>
@@ -396,29 +400,6 @@ export function pdfNotes(made: Array<Pick<ExportedPdf, "artifactType" | "pageCou
 
 type ApplicationView = "review" | "resume" | "changes" | "letter" | "questions" | "evaluation" | "posting" | "checks";
 
-const CHANGE_LABEL = { reworded: "Reworded", added: "Added", removed: "Removed" } as const;
-
-/** Compare with base (#351, #550): each changed line with its words marked; unchanged lines fold into one line per section. */
-function ChangesView({ changes, base }: { changes: ResumeChanges; base: "resume" | "cover letter" }) {
-  if (!changes.changed) return <p className="doc-inline-empty">{theirWords(`Every line matches your base ${base === "resume" ? "resume" : "letter"}.`)}</p>;
-  const count = (state: BulletChange["state"]) => changes.sections.reduce((total, section) => total + section.changes.filter((change) => change.state === state).length, 0);
-  const summary = (["reworded", "added", "removed"] as const).map((state) => [count(state), CHANGE_LABEL[state].toLowerCase()] as const).filter(([value]) => value > 0).map(([value, label]) => `${value} ${label}`).join(" · ");
-  return <div className="resume-changes">
-    <p className="resume-changes-summary">{summary}</p>
-    {changes.sections.map((section, index) => {
-      const changed = section.changes.filter((change) => change.state !== "unchanged");
-      const same = section.changes.filter((change) => change.state === "unchanged");
-      return <section key={`${section.name}-${index}`} className="resume-changes-section">
-        <h4>{section.name}</h4>
-        {changed.length > 0 && <ul>{changed.map((change, at) => <li key={at} className={`resume-change is-${change.state}`}>
-          <span className="resume-change-tag">{CHANGE_LABEL[change.state as keyof typeof CHANGE_LABEL]}</span>
-          <span className="resume-change-text">{change.state === "reworded" ? change.words.map((part, partAt) => part.change === "same" ? <span key={partAt}>{part.text} </span> : part.change === "added" ? <ins key={partAt}>{part.text} </ins> : <del key={partAt}>{part.text} </del>) : change.text}</span>
-        </li>)}</ul>}
-        {same.length > 0 && <details className="resume-changes-same"><summary>{plural(same.length, "unchanged line")}</summary><ul>{same.map((change, at) => <li key={at}>{change.text}</li>)}</ul></details>}
-      </section>;
-    })}
-  </div>;
-}
 
 /**
  * Written questions from the posting's application form (or pasted here), answered by a background Agy that never
@@ -680,7 +661,7 @@ function DebriefPanel({ job, prepared, closed, onUpdateTracker, onInsertPrompt }
       <label><span>Result</span><select value={outcome?.result ?? defaultResult ?? ""} onChange={(event) => saveOutcome({ result: (event.target.value || null) as JobOutcome["result"] })}>
         <option value="">Not set</option>{OUTCOME_RESULTS.map((value) => <option key={value} value={value}>{RESULT_LABELS[value]}</option>)}
       </select></label>
-      <label className="outcome-reason"><span>Why it ended, in your words</span><input value={reason} placeholder="e.g. wanted deeper Kubernetes experience" onChange={(event) => setReason(event.target.value)} onBlur={() => { if (reason.trim() !== savedReason || legacyReason) saveOutcome({ reason: reason.trim() }); }} onKeyDown={(event) => { if (event.key === "Enter") (event.target as HTMLInputElement).blur(); }} /></label>
+      <label className="outcome-reason"><span>Why it ended, in your words</span><input value={reason} placeholder="e.g. wanted more years of experience" onChange={(event) => setReason(event.target.value)} onBlur={() => { if (reason.trim() !== savedReason || legacyReason) saveOutcome({ reason: reason.trim() }); }} onKeyDown={(event) => { if (event.key === "Enter") (event.target as HTMLInputElement).blur(); }} /></label>
     </div>}
     {interviews.length > 0 && <button className="btn-link" onClick={() => onInsertPrompt({ prompt: `${named} debrief (job: ${job.id})`, label: "Debrief this interview" })}>Ask Agy to debrief</button>}
   </section>;

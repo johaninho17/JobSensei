@@ -22,7 +22,7 @@ A private, local workbench for a job seeker in any field. Two jobs matter most: 
 Light is the default theme. Dark is neutral graphite with green accents, not dark green. Every text token passes WCAG AA (4.5:1) on `--canvas` and `--raised` in both themes; check new pairs before adding them.
 
 ## Type
-- UI and body: Atkinson Hyperlegible Next (bundled, OFL), chosen for legibility during live calls.
+- UI and body: Inter (bundled, OFL), made for reading on screens. The small arrows (▸ ▾) come from the system font.
 - Titles use the same sans at `--fw-strong` (#541, U193: no serif). h1 24px, h2 20px, h3 16px.
 - Two weights: `--fw-normal` (400) and `--fw-strong` (600).
 - Three line heights: `--lh-tight` (1.25) for headings and one-line controls, `--lh-body` (1.45) for the app's text, `--lh-read` (1.65) for long reading. A single glyph uses 1.

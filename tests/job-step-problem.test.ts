@@ -34,5 +34,11 @@ describe("the main button follows the job", () => {
     expect(make).not.toMatch(/issues|askConfirm|errors/);
     expect(mainAction({ ...input, resume: false })).toBeNull();
     expect(mainAction({ ...input, closed: true })).toBeNull();
+    // Marked applied with no PDFs yet (#843); once they are made, or before that is known, nothing is offered.
+    const applied = { ...input, ready: false, next: undefined };
+    expect(mainAction({ ...applied, pdf: "none" })).toEqual({ kind: "pdfs", label: "Make PDFs" });
+    expect(mainAction({ ...applied, pdf: "current" })).toBeNull();
+    expect(mainAction({ ...applied, pdf: null })).toBeNull();
+    expect(mainAction({ ...applied, pdf: "none", closed: true })).toBeNull();
   });
 });

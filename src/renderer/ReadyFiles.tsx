@@ -5,10 +5,10 @@ import { messageOf, openSettingsAt, toast } from "./app-shared";
 import { ReadyChip } from "./Documents";
 import { DocInline } from "./JobWorkspace";
 import { Loading } from "./States";
-import { Panel, PanelGrid, PropertyList } from "./Templates";
+import { Panel, PropertyList, ViewSwitch } from "./Templates";
+import { whenSaved } from "./unsaved";
 
 const NAME = { resume: "resume", "cover-letter": "cover letter" } as const;
-const fileName = (path: string) => path.split("/").pop() ?? path;
 
 /** The base resume, the base cover letter and the details forms ask for, to send without an application in the app. */
 export function ProfileOverview({ profile, resumePath, onReplaceResume, onOpen }: { profile: CandidateProfile | null; resumePath: string | null; onReplaceResume: () => void; onOpen: (path: string) => void }) {
@@ -41,19 +41,20 @@ export function ProfileOverview({ profile, resumePath, onReplaceResume, onOpen }
     { label: "Name", value: identity?.fullName }, { label: "Email", value: identity?.email }, { label: "Phone", value: identity?.phone }, { label: "Location", value: identity?.location },
     ...(identity?.links ?? []).map((link) => ({ label: /linkedin/i.test(link) ? "LinkedIn" : /github/i.test(link) ? "GitHub" : "Link", value: link })),
   ];
+  const replace = () => shown === "resume" ? onReplaceResume() : void chooseLetter();
   return <>
-    <PanelGrid>
-      {files.map((file) => <Panel key={file.kind} title={file.kind === "resume" ? "Base resume" : "Base cover letter"} className="ready-panel"
-        action={file.source ? <button className="btn-quiet" onClick={() => file.kind === "resume" ? onReplaceResume() : void chooseLetter()}>Replace</button> : undefined}>
-        {file.source
-          ? <><p className="muted">{fileName(file.source)}</p><div className="ready-actions"><ReadyChip {...file} source={file.source} onOpen={onOpen} onMade={load} />{shown !== file.kind && <button className="btn-quiet" onClick={() => setShown(file.kind)}>Read it below</button>}</div></>
-          : <><p className="muted">None yet.</p><div className="ready-actions"><button className="btn-primary" onClick={() => file.kind === "resume" ? onReplaceResume() : void chooseLetter()}>Choose a file</button>
-            {file.kind === "cover-letter" && <button className="btn-quiet" disabled={writing} onClick={() => void writeLetter()}>{writing ? "Agy is writing it…" : "Have Agy write one"}</button>}</div></>}
-      </Panel>)}
-    </PanelGrid>
     <Panel title="Your details" className="ready-details" action={<button className="btn-quiet" onClick={() => openSettingsAt("identity")}>Edit</button>}>
-      <PropertyList rows={details.map(({ label, value }, index) => ({ key: `${label}-${index}`, label, value: value ? <span className="ready-detail">{value}<button className="btn-link" aria-label={`Copy ${label.toLowerCase()}`} onClick={() => void navigator.clipboard.writeText(value).then(() => toast(`${label} copied.`), () => toast("Couldn't copy it."))}>Copy</button></span> : null }))} />
+      <PropertyList rows={details.map(({ label, value }, index) => ({ key: `${label}-${index}`, label, value: value ? <span className="ready-detail">{value.replace(/^https?:\/\/(www\.)?/, "")}<button className="btn-link" aria-label={`Copy ${label.toLowerCase()}`} onClick={() => void navigator.clipboard.writeText(value).then(() => toast(`${label} copied.`), () => toast("Couldn't copy it."))}>Copy</button></span> : null }))} />
     </Panel>
-    {current?.source && <section className="ready-reader" aria-label={`Your base ${NAME[current.kind]}`}><DocInline path={current.source} label={`base ${NAME[current.kind]}`} /></section>}
+    {/* One switch above the page itself (#839): the file shown is the one its buttons act on. */}
+    <section className="ready-reader" aria-label={`Your base ${NAME[shown]}`}>
+      <div className="ready-bar">
+        <ViewSwitch label="Your base files" value={shown} onChange={(next) => whenSaved(() => setShown(next))} views={[{ id: "resume", label: "Base resume" }, { id: "cover-letter", label: "Base cover letter" }]} />
+        {current?.source && <div className="ready-actions"><ReadyChip key={current.source} {...current} source={current.source} onOpen={onOpen} onMade={load} /><button className="btn-quiet" onClick={replace}>Replace</button></div>}
+      </div>
+      {current?.source ? <div className="doc-alone"><DocInline path={current.source} label={`base ${NAME[shown]}`} /></div>
+        : <div className="ready-empty"><p>No base {NAME[shown]} yet.</p><div className="ready-actions"><button className="btn-primary" onClick={replace}>Choose a file</button>
+          {shown === "cover-letter" && <button className="btn-quiet" disabled={writing} onClick={() => void writeLetter()}>{writing ? "Agy is writing it…" : "Have Agy write one"}</button>}</div></div>}
+    </section>
   </>;
 }

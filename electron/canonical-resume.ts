@@ -308,6 +308,11 @@ export function nthRole<T extends { name: string }>(roles: T[], name: string, oc
   return roles.filter((role) => key(role.name) === key(name))[occurrence];
 }
 
+/** The base resume itself as the app writes one: every line its own. */
+export function baselineMarkdown(baseline: CanonicalResumeBaseline): string {
+  return composeCanonicalResume(baseline, { skillsLines: baseline.originalSkillsLines, employers: baseline.employers.map((employer) => ({ name: employer.name, bullets: employer.originalBullets })) } as ApplicationDraft["resume"]);
+}
+
 export function composeCanonicalResume(
   baseline: CanonicalResumeBaseline,
   draft: ApplicationDraft["resume"],

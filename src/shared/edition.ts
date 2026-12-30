@@ -37,7 +37,7 @@ export type Features = {
   agyPage: boolean;
   /** Profile → Tailor: a resume and letter for a kind of job, without a posting (#836). */
   tailor: boolean;
-  /** The Overview page: your numbers, what needs you, Agy quota (#490). */
+  /** The Dashboard page: your numbers, what needs you, Agy quota (#490). */
   overview: boolean;
 };
 

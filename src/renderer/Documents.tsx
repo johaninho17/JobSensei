@@ -4,7 +4,8 @@ import { useUnsavedEdits } from "./unsaved";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { askConfirm, confirmDiscard } from "./confirm";
 import { createPortal } from "react-dom";
-import { DEFAULT_PDF_TEXT_SIZE, type PdfFreshness, type ChallengeExercise, type ChallengePractice, type FilePreview, type PagePreview, type PdfTextSize } from "../shared/schemas";
+import { theirWords } from "../shared/whose";
+import { DEFAULT_PDF_TEXT_SIZE, type PdfFreshness, type ChallengeExercise, type ChallengePractice, type ComparedPages, type FilePreview, type PagePreview, type PdfTextSize } from "../shared/schemas";
 // pdfjs-dist ships the browser runtime without declarations for this subpath.
 // @ts-expect-error The Vite browser bundle is intentionally imported directly.
 import * as pdfjsLib from "pdfjs-dist/build/pdf.mjs";
@@ -647,6 +648,26 @@ export function FinishedPage({ path, name, text, textSize }: { path: string; nam
   </>;
 }
 
+
+/** Compare with base (#839): the base page and this job's page beside each other, the differing words marked. */
+export function ComparePages({ path, name, text, textSize }: { path: string; name: string; text: string; textSize: PdfTextSize }) {
+  const [pages, setPages] = useState<ComparedPages | null | undefined>(undefined);
+  const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    setProblem(null);
+    void window.sensei.files.comparePages(path, textSize).then((next) => { if (!cancelled) setPages(next); }, (caught: unknown) => { if (!cancelled) setProblem(messageOf(caught, "The pages could not be drawn.")); });
+    return () => { cancelled = true; };
+  }, [path, text, textSize]);
+  if (problem) return <Problem>{problem}</Problem>;
+  if (pages === undefined) return <Loading>Drawing both pages…</Loading>;
+  if (!pages) return <p className="doc-inline-empty">{theirWords(`There is no base ${name} to compare with.`)}</p>;
+  return <div className="compare-pages">
+    {!pages.changed && <p className="compare-same" role="status">{theirWords(`This ${name} is the same as your base ${name}, word for word.`)}</p>}
+    <section><h3>{theirWords(`Your base ${name}`)}</h3>{pages.changed > 0 && <p className="muted">Red: not in this job's {name}</p>}<PdfDocument preview={{ dataUrl: pages.base }} /></section>
+    <section><h3>This job's {name}</h3>{pages.changed > 0 && <p className="muted">{theirWords(`Green: not in your base ${name}`)}</p>}<PdfDocument preview={{ dataUrl: pages.draft }} /></section>
+  </div>;
+}
 
 function PdfDocument({ preview }: { preview: Pick<FilePreview, "dataUrl"> }) {
   const hostRef = useRef<HTMLDivElement>(null);

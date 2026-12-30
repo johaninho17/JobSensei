@@ -1,4 +1,4 @@
-/** Overview (#490): how your search is going, from data the app already has. Not a Today page (U91): no tasks, only
+/** Dashboard (#490, named Overview until #839): how your search is going, from data the app already has. Not a Today page (U91): no tasks, only
  * what needs you when something does, your numbers, and Agy's quota. The app still opens on Jobs. */
 import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { StagePill } from "./StagePill";
@@ -38,7 +38,7 @@ export function OverviewView({ jobs, deleted, onForget, onArchiveQuiet, onOpenJo
   const peak = Math.max(1, ...view.months.map((month) => month.applied));
   const tasks = (usage?.tasks ?? []).filter((task) => task.runs > 0).sort((a, b) => b.runs - a.runs);
 
-  return <AppPage className="ov-page" title="Overview">
+  return <AppPage className="ov-page" title="Dashboard">
     {needs.length > 0 && <div className="ov-needs" role="status" aria-label="Needs you">
       {needs.map((item) => <span key={item.text} className="ov-need"><span>{item.shown}</span> <button className="btn-link" aria-label={`${item.action} ${item.text}`} onClick={item.go}>{item.action}</button>{item.also && <> <button className="btn-link" aria-label={`${item.also.action} ${item.text}`} onClick={item.also.go}>{item.also.action}</button></>}</span>)}
     </div>}

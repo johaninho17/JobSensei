@@ -59,7 +59,7 @@ import { capWorkspaceNpmCache, initializeWorkspace, syncWorkspaceAgentFiles, typ
 import { agyInstalling, installAgy } from "./agy-install";
 import { TerminalSession, appRoot as terminalAppRoot, resolveAgyExecutable } from "./terminal";
 import { buildContextManifest, contextSources, readActiveContextManifest, refreshActiveContextManifest } from "./context";
-import { exportMarkdownPdf, exportMarkdownPdfs, previewPdf } from "./pdf-export";
+import { exportMarkdownPdf, comparePages, exportMarkdownPdfs, previewPdf } from "./pdf-export";
 import { invalidateSearchIndex, searchWorkspace } from "./search";
 import { getJobApplicationStatus, oldContactFindings, validateJobApplication } from "./application-validation";
 import { computeReadiness } from "./setup-readiness";
@@ -484,6 +484,10 @@ ipcMain.handle("workspace:export-backup", async () => {
 ipcMain.handle("files:export-markdown-pdf", async (_event, input) => {
   const request = pdfExportRequestSchema.parse(input);
   return exportMarkdownPdf(requireWorkspace(), request.relativePath, request.textSize);
+});
+ipcMain.handle("files:compare-pages", async (_event, input) => {
+  const request = pdfExportRequestSchema.parse(input);
+  return comparePages(requireWorkspace(), request.relativePath, request.textSize);
 });
 ipcMain.handle("files:preview-pdf", async (_event, input) => {
   const request = pdfExportRequestSchema.parse(input);
