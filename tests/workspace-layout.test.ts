@@ -104,7 +104,7 @@ describe("workspace layout", () => {
 
 describe("workspace map and stray items", () => {
   it("names the folders that exist in each layout", async () => {
-    expect(workspaceMap(2).map((row) => row.folder)).toEqual(["profile", "resumes", "career/records", "career/notes", "jobs", "interviews/recordings", "interviews/memory", "archive"]);
+    expect(workspaceMap(2).map((row) => row.folder)).toEqual(["profile", "resumes", "career/records", "career/notes", "jobs", "interviews/recordings", "interviews/memory", "ready-to-send", "archive"]);
     const original = workspaceMap(1).map((row) => row.folder);
     expect(original).toEqual(["profile", "resumes", "context", "context/structured", "context/broad", "jobs", "debrief", "debrief/interview-memory"]);
     // Every folder the original map names is one a fresh workspace on that layout really has.

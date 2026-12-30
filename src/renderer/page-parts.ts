@@ -19,11 +19,12 @@ export const SEARCH_PARTS: ViewOption<SearchView>[] = [
   { id: "runs", label: "Runs", group: "Search" },
 ];
 
-export type ContextView = "setup" | "sources" | "resumes" | "jobs" | "notes" | "findings" | "answers" | "bullets" | "stories";
+export type ContextView = "overview" | "tailor" | "setup" | "sources" | "resumes" | "jobs" | "notes" | "findings" | "answers" | "bullets" | "stories";
 export const PROFILE_VIEW_KEY = "profile:view";
 /** This edition's parts. Each flag is named where its part stands: Vite replaces only FEATURES.<name>, and the names of
  * pages the Recruiter Edition leaves out must not reach its bundle (tests/edition-bundle.test.ts). */
 export const PROFILE_PARTS: ViewOption<ContextView>[] = [
+  ...(FEATURES.tailor ? [{ id: "overview" as const, label: "Overview" }, { id: "tailor" as const, label: "Tailor" }] : []),
   { id: "setup", label: "Setup" },
   { id: "sources", label: "Sources", group: "Career files" },
   { id: "resumes", label: "Resumes", group: "Career files" },

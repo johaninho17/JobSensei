@@ -15,7 +15,7 @@ describe("the sidebar's entries", () => {
   it("are the pages' own tabs, by name", () => {
     expect(labels(INTERVIEW_PARTS)).toEqual(["Current", "Past", "Get better", "Recordings"]);
     expect(labels(SEARCH_PARTS)).toEqual(["Matches", "Sent for drafts", "Saved", "Dismissed", "Search settings", "Runs"]);
-    expect(labels(PROFILE_PARTS)).toEqual(["Setup", "Sources", "Resumes", "Job files", "Findings", "Saved answers", "Reusable bullets", "Story bank"]);
+    expect(labels(PROFILE_PARTS)).toEqual(["Overview", "Tailor", "Setup", "Sources", "Resumes", "Job files", "Findings", "Saved answers", "Reusable bullets", "Story bank"]);
     expect(labels(AGY_PARTS)).toEqual(["Runs", "Actions", "Behavior", "Memory", "Conversations", "How it works", "What Agy sees"]);
   });
   it("and the page read one list and one open part", () => {

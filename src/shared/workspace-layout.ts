@@ -39,6 +39,7 @@ export const LAYOUT_V2_FOLDERS: ReadonlyArray<readonly [folder: string, purpose:
   ["jobs", "One folder per job"],
   ["interviews/recordings", "Interview recordings and transcripts, one folder, named by company and stage"],
   ["interviews/memory", "What interviewers asked, by kind of role"],
+  ["ready-to-send", "Finished files to send outside the app: your base PDFs, and versions tailored to a kind of job"],
   ["archive", "Older and duplicate files the app no longer uses; nothing is deleted"],
 ];
 
@@ -52,7 +53,7 @@ const ORIGINAL_PURPOSES: Readonly<Record<string, string>> = {
 /** What each folder is for, named as it sits on disk in this layout (Setup → Your folders). */
 export function workspaceMap(version: LayoutVersion): WorkspaceMapRow[] {
   if (version === 2) return LAYOUT_V2_FOLDERS.map(([folder, purpose]) => ({ folder, purpose }));
-  const rows = LAYOUT_V2_FOLDERS.filter(([folder]) => folder !== "archive")
+  const rows = LAYOUT_V2_FOLDERS.filter(([folder]) => folder !== "archive" && folder !== "ready-to-send")
     .map(([folder, purpose]) => ({ folder: toLogical(folder, 2), purpose: ORIGINAL_PURPOSES[folder] ?? purpose }));
   rows.splice(rows.findIndex((row) => row.folder.startsWith("context/")), 0, { folder: "context", purpose: "Your career files, plus your writing voice and names to keep private" });
   return rows;
@@ -60,7 +61,7 @@ export function workspaceMap(version: LayoutVersion): WorkspaceMapRow[] {
 
 /** Everything the app expects at the top of a workspace in this layout. Hidden and system files are never listed. */
 export function knownRootEntries(version: LayoutVersion): Set<string> {
-  return new Set(["AGENTS.md", ".agents", ".sensei", "archive", ...workspaceMap(version).map((row) => row.folder.split("/")[0])]);
+  return new Set(["AGENTS.md", ".agents", ".sensei", "archive", "ready-to-send", ...workspaceMap(version).map((row) => row.folder.split("/")[0])]);
 }
 
 export type RootEntry = { name: string; kind: "file" | "dir" };

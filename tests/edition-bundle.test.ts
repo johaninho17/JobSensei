@@ -12,6 +12,7 @@ const LEFT_OUT = ["Everything Agy can do for you", "No interview rounds yet", "A
   // Recruiter plan R8: the edition stops at applying and never treats a candidate as the user.
   "Prepare recruiter interview", "Start current-round mock", "Analyze latest debrief", "Went to interview", "Follow up on", "Follow-up due",
   "Get JobSensei ready", "Make it better", "facts about you", "tailor your application", "Tone and positioning presets", "Role themes and reusable bullets", "Interactive clarifying questions", "Claims I never make", "scores your fit", "application and interview prep",
+  "Sales Development Representative", "Find a job type",
   // Resumes only (#444, #718).
   "Review cover letter", "evaluation, resume, cover letter"];
 

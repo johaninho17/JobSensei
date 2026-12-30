@@ -244,9 +244,16 @@ const api: SenseiApi = {
     update: (id, answer, expected) => ipcRenderer.invoke("answer-bank:update", id, answer, expected),
     remove: (id) => ipcRenderer.invoke("answer-bank:remove", id),
   },
+  baseFiles: { list: () => ipcRenderer.invoke("base-files:list") },
+  tailor: {
+    state: () => ipcRenderer.invoke("tailor:state"),
+    run: (typeId) => ipcRenderer.invoke("tailor:run", typeId),
+    stop: () => ipcRenderer.invoke("tailor:stop"),
+  },
   baseLetter: {
     status: () => ipcRenderer.invoke("base-letter:status"),
     write: () => ipcRenderer.invoke("base-letter:write"),
+    choose: () => ipcRenderer.invoke("base-letter:choose"),
   },
   questions: {
     get: (jobId) => ipcRenderer.invoke("questions:get", jobId),

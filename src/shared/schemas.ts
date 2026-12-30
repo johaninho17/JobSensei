@@ -329,6 +329,13 @@ export type ExportedPdf = z.infer<typeof exportedPdfSchema>;
 /** One application document and its PDF: none made yet, current, or made before the document's last edit (`electron/pdf-freshness.ts`). */
 export type PdfFreshness = { source: string; kind: "resume" | "cover-letter"; pdf: string | null; state: "none" | "current" | "stale" };
 
+/** The base resume or base letter, and the file to send for it (electron/ready-files.ts). */
+export type BaseFile = { kind: "resume" | "cover-letter"; source: string | null; send: string | null; state: PdfFreshness["state"]; /** A Markdown source: the app makes its PDF. */ canMake: boolean };
+/** A resume and letter tailored to a kind of job (electron/tailor.ts). */
+export type TailoredFile = { kind: "resume" | "cover-letter"; source: string; pdf: string | null; state: PdfFreshness["state"] };
+export type TailoredSet = { typeId: string; madeAt: string; files: TailoredFile[]; /** The type's keywords the resume names, and the ones it doesn't. */ named: string[]; unnamed: string[]; edited: boolean };
+export type TailorState = { running: string | null; made: TailoredSet[] };
+
 /** Application tracker, one per job: `jobs/<id>/.sensei/tracker.json`. Written only when the user changes it. */
 export const TRACKER_STATUSES = ["saved", "applied", "interviewing", "offer", "rejected", "withdrawn"] as const;
 export const trackerStatusSchema = z.enum(TRACKER_STATUSES);
@@ -1851,10 +1858,20 @@ export interface SenseiApi {
     update(id: string, answer: string, expected: string): Promise<import("./answer-bank").AnswerBank>;
     remove(id: string): Promise<import("./answer-bank").AnswerBank>;
   };
+  /** The base resume and letter to send as they are (#835). */
+  baseFiles: { list(): Promise<BaseFile[]> };
+  /** A resume and letter for a kind of job, without a posting (#836). */
+  tailor: {
+    state(): Promise<TailorState>;
+    run(typeId: string): Promise<{ error: string | null }>;
+    stop(): Promise<void>;
+  };
   /** The base cover letter written for a candidate who has none (#469). */
   baseLetter: {
     status(): Promise<"present" | "off" | "needed">;
     write(): Promise<{ path: string | null; error: string | null }>;
+    /** The person picks their own letter; it is copied into cover-letters/ and becomes the base. Null when cancelled. */
+    choose(): Promise<string | null>;
   };
   questions: {
     get(jobId: string): Promise<{ state: QuestionsState | null; running: boolean }>;
