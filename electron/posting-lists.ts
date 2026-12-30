@@ -14,7 +14,7 @@ const PREFERRED = /\b(?:preferred|nice[- ]to[- ]haves?|stand out|set you apart|b
 const BENEFITS = /\b(?:benefits|perks|what we offer|we offer|you can expect|why (?:join|work)|what is in it for you|what you will get|the role offers|why you will love|we will (?:also )?(?:help|support)|wir bieten|bieten wir|unser angebot|(?:deine|ihre) (?:vorteile|benefits)|(?:nous|on) (?:(?:vous|te|t) )?(?:offrons|proposons|offre|propose)|avantages|pourquoi nous (?:rejoindre|choisir)|(?:que |te |lo que )*ofrecemos|beneficios|ventajas|se ofrece)\b/i;
 const PAY_HEADING = /\b(?:compensation|salary|pay(?: range)?|total rewards|gehalt|vergutung|remuneration|salario|retribucion)\b/i;
 const COMPANY = /^(?:about (?!the (?:role|job|position)|(?:this|your) (?:role|job|position)|you\b)|who we are(?! (?:looking|seeking|hiring|searching))|the company\b|our (?:mission|company|story|team)|company (?:overview|description)|uber (?:uns|das unternehmen)|unternehmensbeschreibung|description de (?:l'entreprise|la societe)|descripcion de la empresa|wer wir sind|das sind wir|das unternehmen|qui sommes[- ]nous|a propos(?! du (?:poste|role))|l'entreprise|notre entreprise|quienes somos|sobre nosotros|acerca de|la empresa)/i;
-const ROLE = /\b(?:about the (?:role|job|position|team)|about (?:this|your) (?:role|job|position)|the opportunity|role overview|position (?:overview|summary)|job (?:summary|description|overview)|overview|summary|the role|sobre el (?:puesto|rol)|sobre la (?:posicion|vacante)|uber (?:die stelle|die rolle|den job)|a propos du (?:poste|role)|le poste)\b|^description$/i;
+const ROLE = /\b(?:why (?:this|the) (?:role|position|job) (?:exists|matters)|stellenbeschreibung|descri(?:ption|pcion) (?:du|del) (?:poste|puesto|empleo)|about the (?:role|job|position|team)|about (?:this|your) (?:role|job|position)|the opportunity|role overview|position (?:overview|summary)|job (?:summary|description|overview)|overview|summary|the role|sobre el (?:puesto|rol)|sobre la (?:posicion|vacante)|uber (?:die stelle|die rolle|den job)|a propos du (?:poste|role)|le poste)\b|^description$/i;
 /** A heading that names the team and the role ("About the team + role"): the role's own words are under it. */
 const TEAM_AND_ROLE = /\b(?:role|position|job)\b/;
 
@@ -122,6 +122,8 @@ const JUNK_HEADING = /^(?:share(?: this)? job|similar jobs|more jobs|other jobs|
 const NEVER_WORK = /^(?:why|we\b|(?:additional|other|further) information|informations? (?:complementaires?|supplementaires?)|zusatzliche informationen|informacion adicional|not\b|.*\bnot\b|our (?:values|culture|principles|benefits|commitment)|how we)\b|\b(?:values|principles|culture|success (?:looks|measures|metrics)|priorities)\b/;
 /** Headings that promise something without naming benefits ("What you can expect"): their lines decide. */
 const WEAK_OFFER = /\b(?:you can expect|the role offers)\b/;
+/** "Job description" in the other languages: an introduction, then the list of the work. */
+const JOB_DESCRIPTION = /^(?:stellenbeschreibung|description du poste|descripcion del (?:puesto|empleo))$/;
 const NEVER_ASKED = /^(?:why|our|we)\b|\b(?:values|principles|culture|success (?:looks|measures|metrics)|priorities)\b|\bsuccess$|\bnot\b|^soft skills$/;
 /** "In your first 90 days, you will have…": goals are work to do, not something the candidate must have. */
 export const GOAL_HEADING = /\b(?:in|within|by|during|after|your)\b.{0,12}\bfirst (?:few |couple of )?(?:\d+|one|two|three|six|twelve|year|month|weeks?|days?|months?)\b|^(?:an?|one|two|three|six) (?:years?|months?) from now\b/;
@@ -261,7 +263,7 @@ function readLists(posting: string): PostingLists {
     if (read.kind === "requirements" && !NEVER_ASKED.test(meaning) && block.heading && ((items.length >= 2 && read.share >= 0.6) || follows === "requirements" || items.every((item) => HARD_ASK.test(item)))) kind = follows === "preferred" && block.kind === "other" && !block.marked ? "preferred" : read.kind;
     if (read.kind === "preferred" && block.heading) kind = read.kind;
     // The list right under "The role" is the work, whatever its lines start with.
-    if (!kind && read.kind !== "benefits" && read.kind !== "legal" && block.kind === "role" && !dutiesNamed && block.bullets.length > 1 && /^(?:the|about the|your) (?:role|job|position)$/.test(meaning)) kind = "responsibilities";
+    if (!kind && read.kind !== "benefits" && read.kind !== "legal" && block.kind === "role" && !dutiesNamed && block.bullets.length > 1 && (/^(?:the|about the|your) (?:role|job|position)$/.test(meaning) || JOB_DESCRIPTION.test(meaning))) kind = "responsibilities";
     if (read.kind === "benefits" || read.kind === "legal") kind = read.kind;
     if (!kind) return;
     block.kind = kind;
@@ -289,7 +291,7 @@ function readLists(posting: string): PostingLists {
   const asked = [...headed.filter((item) => !elsewhere(item, "requirements") && !besideWork(item)), ...listed.filter((item) => !headed.some((whole) => whole.length > item.length && itemKey(whole).includes(itemKey(item))))];
   if (!asked.length) asked.push(...askedAnywhere(posting).filter((item) => !["goals", "legal", "benefits"].includes(placeOf(item)?.kind ?? "")));
   const pluses: string[] = [];
-  const required = inOrder(asked).filter((item) => !NOT_A_REQUIREMENT.test(item) && !BENEFIT_ITEM.test(item) && !FACT_ITEM.test(item) && !introLine(item) && !CAPS_TITLE.test(item) && !(lineMeaning(item, language) === "process" && !ASK_START[language].test(fold(item))) && !/^(?:what|how|why) we\b/i.test(item)).flatMap((item) => {
+  const required = inOrder(asked).filter((item) => !NOT_A_REQUIREMENT.test(item) && !BENEFIT_ITEM.test(item) && !FACT_ITEM.test(item) && !introLine(item) && !CAPS_TITLE.test(item) && !BARE_PART.test(headingMeaning(item)) && !(lineMeaning(item, language) === "process" && !ASK_START[language].test(fold(item))) && !/^(?:what|how|why) we\b/i.test(item)).flatMap((item) => {
     const { must, plus } = splitPreferred(item);
     if (plus) pluses.push(plus);
     return must && !isSoftItem(must) && !NOT_A_REQUIREMENT.test(must) ? [must] : [];

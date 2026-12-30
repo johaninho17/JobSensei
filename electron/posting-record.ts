@@ -522,15 +522,18 @@ function labeled(body: string, label: RegExp): string | null {
 /** Notices a page prints among its text: visas, a state's rules for applicants, who a line is for. */
 const NOTICE = /\bvisa sponsorship\b|^this (?:role|position|job) is (?:a )?(?:fully )?(?:hybrid|remote|on-?site)\b|\bnotifications? for applicants\b|^[^.]{3,60}\bcandidates:|^experience (?:&|and) qualifications\b/i;
 
+/** Statements about fairness, personal data and how to apply: never what the job is. */
+const STATEMENT = /\b(?:regardless of|irrespective of|without regard to|equal(?:ity)? (?:opportunit|and diversity)\w*|all (?:applications|applicants|backgrounds)|we (?:are|(?:'|’)re) committed to (?:an? )?(?:divers|inclus|equal|building an? (?:divers|inclus)|creating an? (?:divers|inclus)|board|workforce)\w*|(?:fostering|creating|building) an? (?:inclusive|diverse)|process(?:es|ing)? (?:your|personal) (?:personal )?(?:data|information)|(?:personal|personenbezogene) (?:data|information|daten)|collect personal|donn[ée]es (?:personnelles|pour g[ée]rer)|datos personales|(?:sus|tus) datos|(?:ihre|deine) (?:daten|bewerbung)|(?:votre|ta) candidature|(?:su|tu) candidatura)\b/iu;
+
 /** A line that speaks of the job itself, wherever it stands: "We're looking for an analyst…", "This role…", "As a clerk, you…". */
-const ROLE_LINE = /\b(?:looking for|seeking|hiring|searching for|recruiting|in search of) (?:an?|our|another|new|experienced|talented|passionate|motivated)\b|\b(?:this|the) (?:role|position|job)\b|^as (?:an?|our|part of)\b.*\byou\b|\bis responsible for\b|\byou(?:'|’)?(?:ll| will) (?:be|work|help|join|support|lead)\b|\b(?:vous|tu) (?:rejoindr|participer|intégrer|ser)\p{L}+|\ben tant que\b|\b(?:apoyarás|tendrás|te unirás|serás)\b|\b(?:wirst du|du wirst|unterstützt du)\b|\b(?:wir suchen|suchen wir|nous recherchons|buscamos)\b/iu;
+const ROLE_LINE = /\b(?:looking for|seeking|hiring|searching for|recruiting|in search of) (?:an?|our|another|new|experienced|talented|passionate|motivated)\b|\b(?:this|the) (?:role|position|job)\b|^as (?:an?|our|part of)\b.*\byou\b|\bis responsible for\b|\byou(?:'|’)?(?:ll| will) (?:be|work|help|join|support|lead)\b|\b(?:vous|tu) (?:rejoindr|participer|intégrer|ser)\p{L}+|\ben tant que\b|\bals\b[^.]{3,60}\b(?:sie|du)\b|\bnous recrutons\b|\bcomo\b[^.]{3,40}\b(?:ser[áa]s|tendr[áa]s)\b|\b(?:apoyarás|tendrás|te unirás|serás)\b|\b(?:wirst du|du wirst|unterstützt du)\b|\b(?:wir suchen|suchen wir|nous recherchons|buscamos)\b/iu;
 
 /** A line describing the company itself ("Northwind is the platform for…", "The same principles … our team"), not the role. */
 function aboutCompany(line: string, company: string | null): boolean {
   // "Northwind is looking to hire…" is about the role.
   if (/\b(?:is|are) (?:looking|hiring|seeking)\b/i.test(line.slice(0, 80))) return false;
   if (company && line.toLowerCase().startsWith(`${company.toLowerCase()} `) && /^\S+(?:\s+\S+){0,3}?\s+(?:is|was|enables|helps|builds|makes|provides|powers)\b/i.test(line)) return true;
-  return /^(?:the same principles|our (?:mission|values|culture)|we(?:'|’)re (?:proud|a (?:global|remote))|founded in)\b/i.test(line);
+  return /^(?:about (?!(?:the|this|your) (?:role|job|position|team))|the same principles|our (?:mission|values|culture)|we(?:'|’)re (?:proud|a (?:global|remote))|founded in)\b/i.test(line);
 }
 
 const isListed = (kind: SectionKind | undefined) => !!kind && GROUPS.has(kind);
@@ -550,7 +553,7 @@ export function buildPostingRecord(posting: string): PostingRecord {
     && !/\b(?:committed to|equal opportunity|inclusive|accommodations?|diversity|recruitment process|apply)\b/i.test(line)
     && ((companyName && line.toLowerCase().includes(companyName.toLowerCase())) || /^(?:we|our)\b|\b(?:we are|we're|we build|we help)\b/i.test(line))) ?? null;
   // The role overview: prose under role headings (or before any heading), without the company paragraph.
-  const overview = (line: string) => line.length > 60 && !LEGAL.test(line.slice(0, 120)) && !PROCESS_LINE.test(line.toLowerCase()) && !NOTICE.test(line);
+  const overview = (line: string) => line.length > 60 && !LEGAL.test(line.slice(0, 120)) && !PROCESS_LINE.test(line.toLowerCase()) && !NOTICE.test(line) && !STATEMENT.test(line);
   const rolePara = all.filter((section) => section.kind === "role").flatMap((section) => section.prose)
     .filter((line) => overview(line) && line !== companyPara && !(companyName && line.toLowerCase().startsWith(`at ${companyName.toLowerCase()}`)) && !aboutCompany(line, companyName));
   // No role section: the lines that speak of the role, wherever they stand ("About Acme", "Who we are"), then the

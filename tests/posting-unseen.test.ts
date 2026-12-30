@@ -46,3 +46,20 @@ describe("\"Apply for this job\" near the top of a page", () => {
     expect(split).toContain("Why do you want this job?");
   });
 });
+
+describe("the overview", () => {
+  const tail = ["## What you'll do", "- Fit and test heat pumps", "- Record each visit", "## Requirements", "- 2 years fitting boilers"];
+  const intro = "Demand for home heating has doubled in our valley, so this new post will plan and fit heat pumps in older houses.";
+  it("is why the role exists, never a statement on fairness or data", () => {
+    const record = read("## Why this role exists", intro, ...tail, "## Our promise", "Northwind is dedicated to fostering an inclusive workplace where every colleague is treated fairly and with respect.", "Northwind processes your data to manage your application and decide whether you suit the position you want.");
+    expect(record.summary).toEqual([intro]);
+  });
+  it("is the introduction under a job description, in French and German too, and never a duty", () => {
+    const french = read("## Description du poste", "Afin de mieux accueillir nos patients, nous recrutons un secrétaire médical pour renforcer l'équipe du cabinet.", "**VOTRE QUOTIDIEN**", "- Vous accueillez les patients", "- Vous gérez les rendez-vous", "**PROFIL**", "- Vous avez 2 ans d'expérience en cabinet");
+    expect(french.summary[0]).toMatch(/^Afin de mieux/);
+    expect(french.responsibilities).toHaveLength(2);
+    const german = read("## Unternehmensbeschreibung", "Als Konditor (m/w/d) übernehmen Sie die Herstellung der Torten für unsere drei Filialen in der Altstadt.", "## Stellenbeschreibung", "**Ihre Aufgaben:**", "- Herstellung von Torten", "- Planung der Bestellungen", "**Ihr Profil:**", "- Abgeschlossene Ausbildung als Konditor");
+    expect(german.summary[0]).toMatch(/^Als Konditor/);
+    expect(german.responsibilities).toHaveLength(2);
+  });
+});
