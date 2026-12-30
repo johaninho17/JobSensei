@@ -25,6 +25,8 @@ export function sectionKind(raw: string): PostingSectionKind {
   // "Salary range: $60,000 (bonus eligible)": the amount says it is the pay, whatever else it names.
   if (/[$£€]\s?\d/.test(raw) && PAY_HEADING.test(heading)) return "pay";
   if (PREFERRED.test(heading)) return "preferred";
+  // "In this role, you can expect to": the verbs that finish the sentence are the work, never what is offered.
+  if (/\byou (?:can|should) expect to(?: do)?$/.test(heading)) return "responsibilities";
   if (BENEFITS.test(heading)) return "benefits";
   if (PAY_HEADING.test(heading) && !/\bbenefits?\b/i.test(heading)) return "pay";
   if (/^about the team\b/.test(heading) && TEAM_AND_ROLE.test(heading)) return "role";
@@ -85,7 +87,7 @@ const FOREIGN_DUTY: Record<Exclude<Language, "en">, RegExp> = {
 };
 const OFFER_LINE = /\b(?:insurance|401\(?k\)?|paid (?:time|holidays?|vacation|parental|leave|volunteer|sick)|pto|vacation|pension|(?:staff|employee|in-store|membership) discounts?|discounts?\b.*\b(?:products|membership)|stipend|perks?|wellness|well-?being|stock options?|parental leave|sick leave|competitive (?:salary|pay|compensation|starting)|career (?:growth|progression)|free (?:meals?|lunch|parking|coffee)|days off|reimbursement|retirement|tuition|urlaub\w*|gehalt|stundenlohn|altersvorsorge|weihnachtsgeld|personalrabatt|jobrad|jobticket|mutuelle|tickets? restaurant|rtt|conges|teletravail|interessement|seguro medico|vacaciones|retribucion|salario|descuentos|contrato indefinido)\b/;
 /** A line about the hiring process or the employer's duties under the law: never the work, never an ask. */
-export const PROCESS_LINE = /\b(?:(?:attach|submit|send|include|upload)\b.{0,12}\b(?:your|an? (?:updated|current)|a resume|a cv)\b.{0,40}\b(?:cv|resume|application|portfolio|cover letter)|shortlisted (?:candidates|applicants)|(?:candidates|applicants) (?:are|will be) (?:contacted|invited|notified|asked|shortlisted)|invited? .{0,20}\bto (?:an? )?interview|offers? of employment (?:is|are|will)|medical questionnaire|equal opportunity|apply (?:now|today)\b|(?:consider|before) applying\b|best candidate experience|(?:your|our) recruiters?\b.{0,30}\bwill|regardless of (?:race|age|gender)|bewerbungsunterlagen|deine bewerbung|votre candidature|tu candidatura)/;
+export const PROCESS_LINE = /\b(?:(?:candidates|applicants) (?:may|can|must|should|will)(?: not| only)? (?:re-?apply|submit|apply)\b|(?:may not|cannot|can not) re-?apply\b|(?:attach|submit|send|include|upload)\b.{0,12}\b(?:your|an? (?:updated|current)|a resume|a cv)\b.{0,40}\b(?:cv|resume|application|portfolio|cover letter)|shortlisted (?:candidates|applicants)|(?:candidates|applicants) (?:are|will be) (?:contacted|invited|notified|asked|shortlisted)|invited? .{0,20}\bto (?:an? )?interview|offers? of employment (?:is|are|will)|medical questionnaire|equal opportunity|apply (?:now|today)\b|(?:consider|before) applying\b|best candidate experience|(?:your|our) recruiters?\b.{0,30}\bwill|regardless of (?:race|age|gender)|bewerbungsunterlagen|deine bewerbung|votre candidature|tu candidatura)/;
 
 /** What a line says about the job: work to do, something asked, something offered, the hiring process, or none of them. */
 export function lineMeaning(line: string, language: Language = "en"): LineMeaning {
@@ -118,6 +120,8 @@ const FACT_ITEM = /^(?:job|requisition|req|reference|posting) ?(?:id|number|no\.
 const JUNK_HEADING = /^(?:share(?: this)? job|similar jobs|more jobs|other jobs|related jobs|jobs you may like|create a job alert|job alerts?|people also viewed|recommended jobs)$/;
 /** Sections about the employer whose lines read like work ("Act with care", "Move fast") but never are. */
 const NEVER_WORK = /^(?:why|we\b|(?:additional|other|further) information|informations? (?:complementaires?|supplementaires?)|zusatzliche informationen|informacion adicional|not\b|.*\bnot\b|our (?:values|culture|principles|benefits|commitment)|how we)\b|\b(?:values|principles|culture|success (?:looks|measures|metrics)|priorities)\b/;
+/** Headings that promise something without naming benefits ("What you can expect"): their lines decide. */
+const WEAK_OFFER = /\byou can expect\b/;
 const NEVER_ASKED = /^(?:why|our|we)\b|\b(?:values|principles|culture|success (?:looks|measures|metrics)|priorities)\b|\bsuccess$|\bnot\b|^soft skills$/;
 /** "In your first 90 days, you will have…": goals are work to do, not something the candidate must have. */
 export const GOAL_HEADING = /\b(?:in|within|by|during|after|your)\b.{0,12}\bfirst (?:few |couple of )?(?:\d+|one|two|three|six|twelve|year|month|weeks?|days?|months?)\b|^(?:an?|one|two|three|six) (?:years?|months?) from now\b/;
@@ -239,6 +243,10 @@ function readLists(posting: string): PostingLists {
   const kinds = new Map<string, PostingSectionKind>();
   const dutiesNamed = blocks.some((block) => block.kind === "responsibilities" && listOf(block).length > 0);
   blocks.forEach((block, index) => {
+    if (block.kind === "benefits" && WEAK_OFFER.test(headingMeaning(block.heading)) && block.bullets.length > 1) {
+      const said = listMeaning(block.bullets, language);
+      if (said.kind === "responsibilities" && said.share >= 0.75 && !dutiesNamed) { block.kind = said.kind; kinds.set(block.heading, said.kind); }
+    }
     if (block.kind === "goals" || block.kind === "legal" || block.kind === "benefits" || block.kind === "pay" || isListKind(block.kind)) return;
     const items = listOf(block);
     // Lines about the company ("About Northwind") are never the work; "Who we are" sometimes opens the team's own.

@@ -533,6 +533,8 @@ function aboutCompany(line: string, company: string | null): boolean {
   return /^(?:the same principles|our (?:mission|values|culture)|we(?:'|’)re (?:proud|a (?:global|remote))|founded in)\b/i.test(line);
 }
 
+const isListed = (kind: SectionKind | undefined) => !!kind && GROUPS.has(kind);
+
 export function buildPostingRecord(posting: string): PostingRecord {
   const body = postingBody(posting);
   const metadata = parseJobDescriptionMetadata(posting);
@@ -578,7 +580,7 @@ export function buildPostingRecord(posting: string): PostingRecord {
     responsibilities,
     // Preferred sections, and what a must-have line names as a plus (#796, #829).
     preferred: lists.preferred.map(short),
-    benefits: all.filter((section) => section.kind === "benefits").flatMap((section) => section.items).map(short),
+    benefits: all.filter((section) => section.kind === "benefits" && !isListed(lists.kinds.get(section.heading))).flatMap((section) => section.items).map(short),
     pay: parsePay(body, metadata.location),
     // A setup stated only under a location heading ("LOCATION" / "- Hybrid: 3 days in the office…", #528).
     workSetup: parseWorkSetup(body) ?? parseWorkSetup(`Location: ${locationHeadingLine(posting) ?? ""}`),
@@ -591,7 +593,7 @@ export function buildPostingRecord(posting: string): PostingRecord {
     workAuthorization: lines.find((line) => AUTHORIZATION.test(line) && line.length <= 300 && !LEGAL.test(line.slice(0, 60))) ?? null,
     tools: toolsOf(requirements, companyName),
     // A section whose heading says nothing takes the kind its lines gave it.
-    sections: readingSections(posting).map((section) => section.kind === "other" && lists.kinds.has(section.heading) ? { ...section, kind: lists.kinds.get(section.heading)! } : section),
+    sections: readingSections(posting).map((section) => (section.kind === "other" || (section.kind === "benefits" && isListed(lists.kinds.get(section.heading)))) && lists.kinds.has(section.heading) ? { ...section, kind: lists.kinds.get(section.heading)! } : section),
     missing: [],
   };
   record.missing = POSTING_EXPECTED_FIELDS.filter((field) => {

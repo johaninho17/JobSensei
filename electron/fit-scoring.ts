@@ -907,7 +907,7 @@ function skillSectionItems(lines: string[]): string[] {
 /** The words that make a line or its tail a plus, in the languages the app reads. */
 const PLUS_WORDS = String.raw`(?:is|are|would be|will be|being)?\s*(?:(?:an?|considered an?|seen as an?)\s+)?(?:(?:strongly|highly|very|big|huge|definite|strong|real|added|distinct|major|great)\s+)*(?:preferred|plus|bonus|asset|advantage|desired|desirable|advantageous|beneficial|nice[- ]to[- ]have|von vorteil|wünschenswert|(?:serait |est )?(?:un )?(?:plus|atout)|appréciée?s?|valorable|deseable|se valorará)`;
 /** A clause that ends in those words: "Spanish preferred", "a design degree is a plus", "HR licence desirable". */
-const PLUS_CLAUSE = new RegExp(String.raw`(?:^|\s)${PLUS_WORDS}[.!)]*$`, "i");
+const PLUS_CLAUSE = new RegExp(String.raw`(?:^|\s)${PLUS_WORDS}[.;!)]*$`, "i");
 /** The words inside the clause, before what it goes on to say: "Retail experience preferred, including…". */
 const PLUS_INSIDE = /^[^,;.(]*\b(?:(?:is|are) (?:strongly |highly )?(?:preferred|desired|desirable|advantageous|beneficial)|preferred|an? (?:big |huge |added |definite )?(?:plus|bonus|advantage|asset))\b(?:\s*,|\s+(?:including|especially|but|besides|for|if|in|when|over|as)\b)/i;
 const PLUS_START = /^(?:bonus\b|nice[- ]to[- ]have|preferred\b|preferably|ideally|a plus\b|optional|idealerweise|wünschenswert|idéalement|un plus|idealmente|se valorará|(?:muy )?(?:deseable|valorable)\b|wünschenswert\b|souhaité|de préférence)/i;
@@ -935,7 +935,9 @@ export function splitPreferred(item: string): { must: string | null; plus: strin
   // Sentences and semicolon parts: each is a must or a plus by itself.
   const clauses = text.split(/(?<=[.;])\s+(?=\S)/);
   if (clauses.length > 1) {
-    const read = clauses.map((clause) => splitPreferred(clause.replace(/;$/, "")));
+    // "Sugar work is a plus; tempering, moulding or casting": what follows the semicolon explains the plus.
+    const explains = (index: number) => index > 0 && /;$/.test(clauses[index - 1]!) && isPlusClause(clauses[index - 1]!) && !/\b(?:required|must|minimum|\d+\+? years?)\b/i.test(clauses[index]!);
+    const read = clauses.map((clause, index) => explains(index) || NOT_NEEDED.test(clause.replace(/;$/, "")) ? { must: null, plus: clause } : splitPreferred(clause.replace(/;$/, "")));
     const must = read.flatMap((clause) => clause.must ? [clause.must] : []).join(" ");
     return { must: must.split(/\s+/).length >= 3 ? must : null, plus: read.flatMap((clause) => clause.plus ? [clause.plus] : []).join(" ") || null };
   }
@@ -944,6 +946,8 @@ export function splitPreferred(item: string): { must: string | null; plus: strin
   if (tail && isPlusClause(tail[2]!) && !isPlusClause(tail[1]!) && (YEARS_HEAD.test(tail[1]!) || /\b(?:required|must)\b/i.test(tail[1]!) || /^(?:with|but|ideally|preferably)\b/i.test(tail[2]!))) return { must: tail[1]!.trim(), plus: tail[2]!.replace(/^(?:with|but)\s+/i, "").trim() };
   return { must: null, plus: text };
 }
+/** "A diploma is not required": says what is no must, so it stays with the plus beside it. */
+const NOT_NEEDED = /\b(?:is|are) not (?:strictly |necessarily )?(?:required|necessary|needed|mandatory)\.?$/i;
 /** One nice-to-have inside a requirements list ("Spanish preferred"): wholly a plus, no must before it. */
 export const isPreferredItem = (item: string) => splitPreferred(item).must === null;
 
