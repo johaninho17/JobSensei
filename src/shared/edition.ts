@@ -35,13 +35,15 @@ export type Features = {
   pdfsMarkApplied: boolean;
   /** The Agy page: actions as buttons and how Agy works (`src/shared/agy-actions.ts`). Regular app first. */
   agyPage: boolean;
+  /** Profile → Tailor: a resume and letter for a kind of job, without a posting (#836). */
+  tailor: boolean;
   /** The Overview page: your numbers, what needs you, Agy quota (#490). */
   overview: boolean;
 };
 
 const FEATURES: Record<Edition, Features> = {
-  solo: { interviews: true, applicationQuestions: true, contentRefresh: true, learnings: true, interviewProfile: true, newFilesNotice: true, jobSearch: true, candidates: false, candidateFilesEligible: false, coverLetters: true, profileQuestions: true, dataAnalysis: true, mockInterview: true, pdfsMarkApplied: true, agyPage: true, overview: true },
-  recruiter: { interviews: false, applicationQuestions: false, contentRefresh: false, learnings: false, interviewProfile: false, newFilesNotice: false, jobSearch: false, candidates: true, candidateFilesEligible: true, coverLetters: false, profileQuestions: false, dataAnalysis: false, mockInterview: false, pdfsMarkApplied: false, agyPage: false, overview: false },
+  solo: { interviews: true, applicationQuestions: true, contentRefresh: true, learnings: true, interviewProfile: true, newFilesNotice: true, jobSearch: true, candidates: false, candidateFilesEligible: false, coverLetters: true, profileQuestions: true, dataAnalysis: true, mockInterview: true, pdfsMarkApplied: true, agyPage: true, tailor: true, overview: true },
+  recruiter: { interviews: false, applicationQuestions: false, contentRefresh: false, learnings: false, interviewProfile: false, newFilesNotice: false, jobSearch: false, candidates: true, candidateFilesEligible: true, coverLetters: false, profileQuestions: false, dataAnalysis: false, mockInterview: false, pdfsMarkApplied: false, agyPage: false, tailor: false, overview: false },
 };
 
 export type EditionInfo = {

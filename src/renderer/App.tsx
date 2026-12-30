@@ -1,3 +1,5 @@
+import { ProfileOverview } from "./ReadyFiles";
+import { Tailor } from "./Tailor";
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { OverviewView, describeApplication } from "./OverviewView";
 import { lastConversationOf } from "../shared/agy-conversation-words";
@@ -152,7 +154,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   const [interviewsPart, openInterviewsPart] = useSharedUiState<InterviewsView>(INTERVIEWS_VIEW_KEY, "active");
   const [searchPart, openSearchPart] = useSharedUiState<SearchView>(SEARCH_VIEW_KEY, "matches");
   const [agyPart, openAgyPart] = useSharedUiState<AgyTab>(AGY_TAB_KEY, "activity", AGY_TAB_KEPT);
-  const [profilePart, openProfilePart] = useSharedUiState<ContextView>(PROFILE_VIEW_KEY, "setup");
+  const [profilePart, openProfilePart] = useSharedUiState<ContextView>(PROFILE_VIEW_KEY, FEATURES.tailor ? "overview" : "setup");
   /** Interviews ▸ Mock Interview (#279): the mock page, where any current job and any round can be practiced. */
   const openMockInterview = () => void showPage("mock-home");
   const [update, setUpdate] = useState<{ version: string; url: string } | null>(null);
@@ -1534,8 +1536,10 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
             settings={<CandidateSettingsTab key={candidateProfile ? "read" : "reading"} profile={candidateProfile} onSaved={(next) => { setCandidateProfile(next); void loadReadiness(); }} />}
           />
           : currentLocation.kind === "context-home" || currentLocation.kind === "setup-home" ? <ContextHome key={`${currentLocation.kind}:${profileVisit}`}
+            overview={FEATURES.tailor ? <ProfileOverview profile={candidateProfile} resumePath={baseResume} onReplaceResume={() => void chooseResume("base").then(() => loadReadiness())} onOpen={(path) => void selectFile(path)} /> : undefined}
+            tailor={FEATURES.tailor ? <Tailor hasResume={Boolean(baseResume)} onOpen={(path) => void selectFile(path)} onAddResume={() => void chooseResume("base").then(() => loadReadiness())} /> : undefined}
             setup={setupHomeBlock}
-            startView={currentLocation.kind === "setup-home" ? currentLocation.view ?? "setup" : "sources"}
+            startView={currentLocation.kind === "setup-home" ? currentLocation.view ?? (FEATURES.tailor && !needsSetup ? "overview" : "setup") : "sources"}
             onOpen={(path) => void selectFile(path)}
             notes={recruiterNotesBlock}
             notice={(show) => <>{FEATURES.profileQuestions && <ProfileQuestions onToast={showToast} logisticsAbove={readiness?.items.some((item) => item.id === "logistics" && item.state !== "done")} />}<section className="panel list-lines" aria-label="Your lists">{FEATURES.contentRefresh && <ContentNotice onOpenFindings={FEATURES.mockInterview ? openMockInterview : undefined} onSignIn={() => runSetupAction("agy")} />}{FEATURES.dataAnalysis && <DataAnalysisLine onOpen={() => show("findings")} />}{FEATURES.applicationQuestions && <SavedAnswersLine onOpen={() => show("answers")} />}</section>{FEATURES.newFilesNotice && newContextFiles.length > 0 && <section className="panel new-files" aria-labelledby="new-files-title">

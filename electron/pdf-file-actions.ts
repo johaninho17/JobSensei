@@ -2,16 +2,18 @@ import { localDay } from "../src/shared/dates";
 import { stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import { JOB_LIST_CACHE_FILE } from "./job-list-cache";
+import { READY_PDF } from "./ready-files";
 import { assertInsideWorkspace } from "./workspace";
 
 /**
  * What the app may do with a job's PDFs outside the app (#127): drag one out, copy its path, show it in Finder/Explorer.
- * Only a PDF the app made (`jobs/<job-id>/pdfs/<name>.pdf`) qualifies; nothing else in the workspace leaves this way.
+ * Only a PDF the app made qualifies (`jobs/<job-id>/pdfs/<name>.pdf`, or one in `ready-to-send/`), and the person's own
+ * base resume and base letter (`own`, from ready-files.ts); nothing else in the workspace leaves this way.
  */
 const JOB_PDF = /^jobs\/[A-Za-z0-9][A-Za-z0-9._-]{0,120}\/pdfs\/[^/\\]+\.pdf$/i;
 
-export async function jobPdfPath(workspacePath: string, relativePath: unknown): Promise<string> {
-  if (typeof relativePath !== "string" || !JOB_PDF.test(relativePath) || relativePath.includes("..")) throw new Error("That isn't one of this job's PDFs.");
+export async function jobPdfPath(workspacePath: string, relativePath: unknown, own: () => Promise<string[]> = async () => []): Promise<string> {
+  if (typeof relativePath !== "string" || relativePath.includes("..") || !(JOB_PDF.test(relativePath) || READY_PDF.test(relativePath) || (await own()).includes(relativePath))) throw new Error("That isn't one of this job's PDFs.");
   const path = assertInsideWorkspace(workspacePath, resolve(workspacePath, relativePath));
   const info = await stat(path).catch(() => null);
   if (!info?.isFile()) throw new Error("That PDF no longer exists. Create the PDFs again.");

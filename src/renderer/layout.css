@@ -1842,7 +1842,7 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .settings-page > .app-page-head { position: sticky; top: calc(-1 * var(--space-4)); z-index: 20; margin-top: calc(-1 * var(--space-4)); padding-top: var(--space-4); background: var(--canvas); }
 .settings-row-text .inline-error { display: block; margin: var(--space-1) 0 0; }
 .section-page-main { display: grid; flex: 1; gap: var(--space-3); min-width: 0; }
-.section-page-main > h2 { margin: 0; font: 600 var(--fs-20)/1.3 var(--font-ui); }
+.section-page-main > h2, .tailor-head h2 { margin: 0; font: 600 var(--fs-20)/1.3 var(--font-ui); }
 .section-page-main > .muted { margin: 0; }
 .section-page-main .profile-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--space-3); }
 .section-page-main .profile-fields > .muted, .section-page-main .setup-field:has(textarea) { grid-column: 1 / -1; margin: 0; }
@@ -2232,3 +2232,25 @@ summary.run-status-line::-webkit-details-marker { display: none; }
   .scores-table .job-row > .is-low { grid-column: span 4; }
   .scores-table .job-row > .is-low::before { flex-basis: auto; }
 }
+
+/* Profile → Overview and Tailor (#835, #836): files to send without an application in the app. */
+.ready-panel > p { margin: 0 0 var(--space-3); }
+.ready-panel > header { min-height: var(--control-m); }
+.ready-details .property-list > div { grid-template-columns: 130px minmax(0, 1fr); }
+.tailor-facts p { margin: 0; }
+.tailor-facts ul + p, .tailor-facts p + p { margin-top: var(--space-2); }
+.tailor-page .ready-panel > p { margin-bottom: var(--space-3); }
+.ready-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
+.ready-panel > .ready-actions:last-child { margin-bottom: 0; }
+.ready-detail { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-3); overflow-wrap: anywhere; }
+.ready-reader { margin-top: var(--space-3); }
+.tailor-list { display: grid; flex: none; gap: var(--space-2); width: 260px; }
+.tailor-list input { width: 100%; min-height: var(--control-m); padding: 0 var(--space-3); border: 1px solid var(--line-control); border-radius: var(--radius-s); background: var(--canvas); color: var(--ink); font: var(--fs-15) var(--font-ui); }
+.tailor-list > nav { width: 100%; }
+.tailor-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.tailor-head > div { flex: 1; min-width: 220px; }
+.tailor-head h2, .tailor-head p { margin: 0; }
+.tailor-facts ul { margin: 0; padding-left: var(--space-5); }
+.tailor-page .ready-panel, .tailor-page .tailor-facts { padding: var(--space-4); }
+.tailor-page .segmented { justify-self: start; width: fit-content; }
+@container app-page (max-width: 800px) { .tailor-list { width: 100%; } .tailor-list > nav { max-height: 220px; overflow-y: auto; } }

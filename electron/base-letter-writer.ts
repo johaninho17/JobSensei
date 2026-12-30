@@ -2,9 +2,10 @@
 // story, with nothing about any company or job; the app checks it, saves it in cover-letters/, and selects it. Every
 // later letter starts from it (electron/evidence-snapshot.ts owns how). Agy never rewrites it: only the candidate does.
 import { promptOpening } from "../src/shared/agy-prompts";
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-import { COVER_LETTERS_DIR, baseLetterParagraphs } from "../src/shared/base-cover-letter";
+import { constants } from "node:fs";
+import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { basename, dirname, extname, join, resolve } from "node:path";
+import { COVER_LETTERS_DIR, baseLetterParagraphs, isLetterFile } from "../src/shared/base-cover-letter";
 import { coverLetterPlanFor } from "../src/shared/cover-letter-policy";
 import { featuresFor } from "../src/shared/edition";
 import { currentEdition } from "./edition";
@@ -13,6 +14,7 @@ import { DEFAULT_COVER_LETTER_LENGTH, type CandidateProfile } from "../src/share
 import { parseStoryBank } from "../src/shared/story-bank";
 import { spokenPhrases } from "../src/shared/get-better";
 import { readGetBetter } from "./get-better-read";
+import { documentText } from "./document-text";
 import { readBaseCoverLetter } from "./base-cover-letter";
 import { readCandidateProfile, updateCandidateProfilePreferences } from "./candidate-profile";
 import type { AgyRunner } from "./headless-agy";
@@ -147,4 +149,27 @@ export async function writeBaseLetter(workspace: string, runner: AgyRunner): Pro
   try { await writeFile(file, text, { flag: "wx" }); } catch { return null; }
   await updateCandidateProfilePreferences(workspace, { ...profile.preferences, coverLetter: { ...profile.preferences.coverLetter, baseLetter: BASE_LETTER_PATH } });
   return { path: BASE_LETTER_PATH };
+}
+
+/** Makes the person's own letter the base (#835): copied into cover-letters/ under a free name, never over another file. */
+export async function chooseBaseLetter(workspace: string, source: string): Promise<string> {
+  const profile = await readCandidateProfile(workspace);
+  if (!profile) throw new Error("Add your base resume first; your profile is made from it.");
+  const folder = assertInsideWorkspace(workspace, join(workspace, COVER_LETTERS_DIR));
+  await mkdir(folder, { recursive: true });
+  const end = extname(source);
+  const stem = basename(source, end);
+  if (!isLetterFile(basename(source))) throw new Error("Choose a PDF, Word, Markdown or text file.");
+  const text = await readFile(source).then((content) => documentText(source, content));
+  if (!text || !baseLetterParagraphs(text).length) throw new Error("No letter text could be read from that file. Try a Word or text version.");
+  let name = basename(source);
+  if (dirname(resolve(source)) !== resolve(folder)) {
+    for (let copy = 2; ; copy += 1) {
+      try { await copyFile(source, join(folder, name), constants.COPYFILE_EXCL); break; }
+      catch (error) { if ((error as NodeJS.ErrnoException).code !== "EEXIST" || copy > 99) throw error; name = `${stem} ${copy}${end}`; }
+    }
+  }
+  const path = `${COVER_LETTERS_DIR}/${name}`;
+  await updateCandidateProfilePreferences(workspace, { ...profile.preferences, coverLetter: { ...profile.preferences.coverLetter, baseLetter: path } });
+  return path;
 }

@@ -118,6 +118,10 @@ The detailed rules live in `.agents/skills/jobsensei-interview-pipeline/SKILL.md
 - `profile/story_bank.md`: your true stories. It grows from your interviews: the app reads each recording and adds the stories you told that it doesn't have, with the next ID. You can edit it too. Every round and written answer picks from all of it, with a line saying which stories recent applications used.
 - Transcripts are performance records. A work story you told, in your own words, becomes a row in `context/structured/interview-stories.md`; then resumes, letters, and interviews can use it.
 
+Profile opens on Overview: your base resume, your base cover letter and your contact details, to send without an application in the app. Drag a file onto a form, open it, or replace it; a Markdown file gets a Make PDF button first. Nothing here marks a job applied.
+
+Profile → Tailor makes a resume and letter for a kind of job, without a posting. Pick one of the job types (`src/shared/job-types.ts`: SDR, account executive, customer success engineer, project manager, nurse, and more); each has a set rubric, keywords and format, the same for everyone, shown before anything runs. The truth rules are the same as for a posting: only what your own files show goes on the resume. The version is saved in `ready-to-send/<job-type>/`, names no company, and creates no job.
+
 Profile → Story bank lists every story: its title, when, its themes, and what it was used for. Click a story to read all of it or change it; only the lines you change are written, and nothing is saved if the file changed on disk meanwhile. The ⋯ menu opens the whole file.
 
 ### Recordings are read on their own

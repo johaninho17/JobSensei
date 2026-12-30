@@ -20,17 +20,17 @@ describe("job card status dot (U79)", () => {
 });
 
 describe("Profile page (U78)", () => {
-  it("Setup and Career context are one page: Setup is its first tab, one sidebar item", async () => {
+  it("Setup and Career context are one page: Overview is its first tab, one sidebar item", async () => {
     const [app, context] = await Promise.all(["src/renderer/App.tsx", "src/renderer/SetupAndContext.tsx"].map((path) => readFile(path, "utf8")));
     expect(app).toContain('currentLocation.kind === "context-home" || currentLocation.kind === "setup-home" ? <ContextHome key={`${currentLocation.kind}:${profileVisit}`}');
     expect(app).toContain("setup={setupHomeBlock}");
     // Open Sources and Forward land on Sources, whichever Profile tab was shown last.
-    expect(app).toContain('startView={currentLocation.kind === "setup-home" ? currentLocation.view ?? "setup" : "sources"}');
+    expect(app).toContain('startView={currentLocation.kind === "setup-home" ? currentLocation.view ?? (FEATURES.tailor && !needsSetup ? "overview" : "setup") : "sources"}');
     // A half-typed answer outlives a switch to another tab.
     expect(await readFile("src/renderer/ProfileQuestions.tsx", "utf8")).toContain("useUiState(`profile-question:${question.id}`");
     expect(app).toContain("const setupHomeBlock = <SetupHome embedded ");
-    expect(PROFILE_PARTS[0]).toEqual({ id: "setup", label: "Setup" });
-    expect(context).toContain("missing: Partial<Record<ContextView, boolean>> = { setup: !setup,");
+    expect(PROFILE_PARTS[0]).toEqual({ id: "overview", label: "Overview" });
+    expect(context).toContain("missing: Partial<Record<ContextView, boolean>> = { overview: !overview, tailor: !tailor, setup: !setup,");
     expect(context).toContain('<AppPage className="context-home" title={setup ? "Profile" : "Career context"}');
   });
 });
@@ -218,7 +218,7 @@ describe("Show less, reveal on demand: job page (U89, #184)", () => {
     expect(page).toContain('toast(coverLetterMarkdown ? "PDFs saved." : "Resume PDF saved.")');
     expect(docs.slice(docs.indexOf("export function PdfChip"), docs.indexOf("function pdfFileActions"))).toContain("if (!pdf.pdf) return null;");
     // The chip can only be dragged with a pointer, so it opens the same file actions as the menu (#792).
-    expect(docs.match(/pdfFileActions\(\{ \.\.\./g)).toHaveLength(2);
+    expect(docs.match(/pdfFileActions\(\{ \.\.\./g)).toHaveLength(1);
     expect(docs.slice(docs.indexOf("function pdfFileActions"), docs.indexOf("function PdfFileItems"))).toMatch(/revealPdf[\s\S]*copyPdfPath|copyPdfPath[\s\S]*revealPdf/);
   });
 });
@@ -349,10 +349,10 @@ describe("Job page alignment (#235)", () => {
 });
 
 describe("Page tabs grouped into dropdowns (#239)", () => {
-  it("Job Search, Profile and Agy group related tabs, so each row has at most four", async () => {
+  it("Job Search, Profile and Agy group related tabs, so each row stays short", async () => {
     const tabs = (parts: Array<{ label: string; group?: string }>) => [...new Set(parts.map((part) => part.group ?? part.label))];
     expect(tabs(SEARCH_PARTS)).toEqual(["Matches", "Search"]);
-    expect(tabs(PROFILE_PARTS)).toEqual(["Setup", "Career files", "Your data", "Interview"]);
+    expect(tabs(PROFILE_PARTS)).toEqual(["Overview", "Tailor", "Setup", "Career files", "Your data", "Interview"]);
     expect(tabs(AGY_PARTS)).toEqual(["Runs", "Actions", "Behavior", "Conversations", "How it works"]);
   });
 });

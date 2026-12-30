@@ -10,7 +10,11 @@ import { agyCompactEnv, prepareAgyHome, writeSenseiLauncher } from "./agy-home";
 import { syncWorkspaceAgentFiles } from "./workspace-init";
 
 /** Workspace `.sensei` folders a draft never reads: caches, backups, and other features' state. */
-const SKIPPED_STATE = new Set(["npm-cache", "backups", "content-backups", "redraft-backups", "regeneration-backups", "staged-jds", "job-search", "debrief-reviews", "job-list-cache.json"]);
+const SKIPPED_STATE = new Set(["npm-cache", "backups", "content-backups", "redraft-backups", "regeneration-backups", "staged-jds", "job-search", "debrief-reviews", "job-list-cache.json", "tailor-run"]);
+/** Recordings can be gigabytes and no draft reads them; the rest of the workspace is small. */
+const RECORDING = /\.(m4a|mp3|mp4|wav|mov|webm)$/i;
+/** Folders no draft reads. */
+const SKIPPED_FOLDERS = new Set(["jobs", "archive", "ready-to-send"]);
 /** What a job keeps in the copy: its posting and identity, so it drafts as a fresh, open job. */
 const KEPT_JOB_STATE = new Set(["job.json", "job_record.json", "posting.json", "job-overrides.json", "application_form.md"]);
 
@@ -41,6 +45,7 @@ export interface DraftRun {
   files: string[];
   /** Agy's own reply, so a run that stops without drafting says why (#509). */
   reply: string | null;
+  conversationId: string | null;
 }
 
 /** The prompt the app's "Draft application" action sends (src/renderer/job-actions.ts). */
@@ -57,14 +62,14 @@ export async function prepareDraftCopy(workspace: string, jobId: string, dest: s
   await rm(dest, { recursive: true, force: true });
   await mkdir(join(dest, "jobs", jobId, ".sensei"), { recursive: true });
   for (const entry of await readdir(workspace, { withFileTypes: true })) {
-    if (entry.name === "jobs") continue;
+    if (SKIPPED_FOLDERS.has(entry.name)) continue;
     if (entry.name === ".sensei" && entry.isDirectory()) {
       for (const state of await readdir(join(workspace, ".sensei"), { withFileTypes: true })) {
         if (!SKIPPED_STATE.has(state.name)) await cp(join(workspace, ".sensei", state.name), join(dest, ".sensei", state.name), { recursive: true });
       }
       continue;
     }
-    await cp(join(workspace, entry.name), join(dest, entry.name), { recursive: true });
+    await cp(join(workspace, entry.name), join(dest, entry.name), { recursive: true, filter: (source) => !RECORDING.test(source) });
   }
   const job = join(workspace, "jobs", jobId);
   for (const name of ["original_jd.md", "original_jd.txt"]) await cp(join(job, name), join(dest, "jobs", jobId, name)).catch(() => undefined);
@@ -118,7 +123,7 @@ export async function runDraft(options: { agyPath: string; agyHome: string; copy
   const started = clock();
   const args = ["-p", draftPrompt(options.jobId, names.company, names.title), ...modelFlag(options.model), "--output-format", "json", "--print-timeout", `${options.timeoutSeconds ?? 1800}s`];
   const env = {
-    ...process.env, ...agyCompactEnv(), HOME: options.agyHome,
+    ...process.env, ...agyCompactEnv(), HOME: options.agyHome, ...(process.platform === "win32" ? { USERPROFILE: options.agyHome } : {}),
     PATH: `${join(options.agyHome, "bin")}${delimiter}${process.env.PATH ?? ""}`,
     SENSEI_WORKSPACE: options.copy, SENSEI_AGY_MODEL: options.model ?? "", SENSEI_AGY_MODEL_SOURCE: options.model ? "builder" : "",
   };
@@ -131,7 +136,7 @@ export async function runDraft(options: { agyPath: string; agyHome: string; copy
     child.on("error", (error) => resolve({ code: -1, stdout: out, stderr: `${err}${error.message}` }));
     child.on("close", (exit) => resolve({ code: exit, stdout: out, stderr: err }));
   });
-  let parsed: { status?: string; error?: string; response?: string; usage?: { input_tokens?: number; output_tokens?: number; thinking_tokens?: number; total_tokens?: number }; duration_seconds?: number } = {};
+  let parsed: { status?: string; error?: string; response?: string; conversation_id?: string; usage?: { input_tokens?: number; output_tokens?: number; thinking_tokens?: number; total_tokens?: number }; duration_seconds?: number } = {};
   try { parsed = JSON.parse(stdout) as typeof parsed; } catch { /* not JSON: judged by exit code and text */ }
   const message = [parsed.error, stderr, code === 0 ? "" : stdout].filter(Boolean).join("\n").trim();
   const failed = code !== 0 || parsed.status === "error";
@@ -148,6 +153,7 @@ export async function runDraft(options: { agyPath: string; agyHome: string; copy
     verdict: await readVerdict(jobPath),
     files: (await listFiles(jobPath)).filter((file) => !before.has(file)),
     reply: typeof parsed.response === "string" ? parsed.response.trim().slice(0, 2000) : null,
+    conversationId: parsed.conversation_id ?? null,
   };
 }
 

@@ -17,7 +17,7 @@ function electronShell(): typeof import("electron").shell {
 const MAX_PREVIEW_BYTES = 4 * 1024 * 1024;
 const MAX_BINARY_PREVIEW_BYTES = 16 * 1024 * 1024;
 const ignoredNames = new Set([".DS_Store", ".sensei", "node_modules", "example_evals", "fallback-references"]);
-const protectedRoots = new Set(["context", "jobs", "resumes", "cover-letters", "debrief"]);
+const protectedRoots = new Set(["context", "jobs", "resumes", "cover-letters", "debrief", "ready-to-send"]);
 
 function fileType(path: string): FilePreview["fileType"] {
   const extension = extname(path).toLowerCase();
@@ -125,7 +125,7 @@ export async function saveMarkdownFile(workspacePath: string, input: MarkdownSav
   const workspaceRoot = resolve(workspacePath);
   const path = assertInsideWorkspace(workspaceRoot, resolve(workspaceRoot, parsed.relativePath));
   const safeRelativePath = logicalPath(workspaceRoot, path);
-  if (!safeRelativePath.match(/^(jobs|debrief|resumes)\//)) throw new Error("Career source files are read-only. Only job, debrief, and resume Markdown can be edited.");
+  if (!safeRelativePath.match(/^(jobs|debrief|resumes|ready-to-send)\//)) throw new Error("Career source files are read-only. Only job, debrief, and resume Markdown can be edited.");
   if (extname(path).toLowerCase() !== ".md") throw new Error("Only Markdown files can be edited.");
 
   const info = await stat(path).catch(() => null);

@@ -14,6 +14,7 @@ import { agyUsageView, forgetSpent, listAgyModels, markSpent, pickModel } from "
 import { handleLinks } from "./open-link";
 import { availableBrowsers, BROWSER_NAMES, browserOpener, readBrowserChoice, saveBrowserChoice } from "./browser-choice";
 import { pdfFreshness } from "./pdf-freshness";
+import { baseFiles } from "./ready-files";
 import { backupName, jobPdfPath, skipInBackup } from "./pdf-file-actions";
 import { zipFolder } from "./zip-folder";
 import { installLogFile } from "./log-file";
@@ -440,9 +441,13 @@ ipcMain.handle("files:pdf-freshness", async (_event, jobId: unknown) => {
   const workspace = requireWorkspace();
   return pdfFreshness(workspace, jobId, (await readCandidateProfile(workspace))?.identity.artifactPrefix ?? undefined);
 });
+// The base resume and letter to send as they are (#835); the person's own files may leave the app like a job's PDFs.
+const readBaseFiles = async () => baseFiles(requireWorkspace(), (await settingsStore.get()).baseResumePath);
+const ownFiles = async () => (await readBaseFiles()).flatMap((file) => file.send ?? []);
+ipcMain.handle("base-files:list", readBaseFiles);
 // A job's PDFs outside the app (#127): drag one onto a browser's file field, copy its path, or show it in Finder/Explorer.
-ipcMain.handle("files:copy-pdf-path", async (_event, relativePath: unknown) => { clipboard.writeText(await jobPdfPath(requireWorkspace(), relativePath)); });
-ipcMain.handle("files:reveal-pdf", async (_event, relativePath: unknown) => { shell.showItemInFolder(await jobPdfPath(requireWorkspace(), relativePath)); });
+ipcMain.handle("files:copy-pdf-path", async (_event, relativePath: unknown) => { clipboard.writeText(await jobPdfPath(requireWorkspace(), relativePath, ownFiles)); });
+ipcMain.handle("files:reveal-pdf", async (_event, relativePath: unknown) => { shell.showItemInFolder(await jobPdfPath(requireWorkspace(), relativePath, ownFiles)); });
 // One job PDF saved where the user picks (#236); only jobs/<id>/pdfs/*.pdf can leave this way (jobPdfPath).
 let pdfDragIcon: Electron.NativeImage | null = null;
 /** A small page shape for the drag image (macOS refuses a drag without one); drawn once, no image file needed. */
@@ -461,7 +466,7 @@ function dragIcon(): Electron.NativeImage {
 // Drags start synchronously from the page's dragstart, so this is a send, not an invoke; a bad path just doesn't drag.
 ipcMain.on("files:start-pdf-drag", (event, relativePath: unknown) => {
   void (async () => {
-    const path = await jobPdfPath(requireWorkspace(), relativePath).catch(() => null);
+    const path = await jobPdfPath(requireWorkspace(), relativePath, ownFiles).catch(() => null);
     if (path) event.sender.startDrag({ file: path, icon: dragIcon() });
   })();
 });
@@ -892,6 +897,7 @@ async function registerFeatureIpc(): Promise<void> {
   if (features.interviews) { const module = await import("./interviews/interview-ipc.js"); module.registerInterviewIpc(featureContext); interviewIpc = module; }
   if (features.applicationQuestions) (await import("./question-ipc.js")).registerQuestionIpc(featureContext);
   // A base letter for a candidate who has none (#469): the regular app only, as the Recruiter Edition writes no letters.
+  if (features.tailor) (await import("./tailor-ipc.js")).registerTailorIpc(featureContext);
   if (features.applicationQuestions) (await import("./base-letter-ipc.js")).registerBaseLetterIpc(featureContext);
   if (features.contentRefresh) (await import("./content-ipc.js")).registerContentIpc(featureContext);
   if (features.jobSearch) (await import("./search-ipc.js")).registerSearchIpc(featureContext);

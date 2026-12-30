@@ -4,6 +4,7 @@ import { basename, dirname, extname, join, relative, resolve, sep } from "node:p
 import { DEFAULT_PDF_TEXT_SIZE, exportedPdfSchema, type ExportedPdf, type PagePreview, type PdfTextSize } from "../src/shared/schemas";
 import { classifyApplicationArtifact, type ApplicationArtifactType } from "./application-artifacts";
 import { pdfOutputName } from "./pdf-freshness";
+import { READY_DIR, baseLetterPdf, readyPdfName } from "./ready-files";
 import { assertInsideWorkspace } from "./workspace";
 import { savePdfSet, withinTime } from "./pdf-set";
 import { withWriteLock } from "./write-lock";
@@ -245,17 +246,21 @@ export async function previewPdf(workspacePath: string, relativePath: string, te
 
 async function renderPdf(workspacePath: string, relativePath: string, textSize: PdfTextSize): Promise<{ path: string; data: Uint8Array; readAt: Date; exported: ExportedPdf; basePages: number }> {
   const isResumeSource = relativePath.startsWith("resumes/");
-  if ((!relativePath.startsWith("jobs/") && !isResumeSource) || extname(relativePath).toLowerCase() !== ".md") throw new Error("Only Markdown files inside a job workspace or resumes directory can be exported.");
+  const isBaseLetter = relativePath.startsWith("cover-letters/");
+  const isReady = relativePath.startsWith(`${READY_DIR}/`);
+  if ((!relativePath.startsWith("jobs/") && !isResumeSource && !isBaseLetter && !isReady) || extname(relativePath).toLowerCase() !== ".md") throw new Error("Only Markdown files inside a job workspace or resumes directory can be exported.");
   const sourcePath = assertInsideWorkspace(workspacePath, resolve(workspacePath, relativePath));
   const sourceInfo = await stat(sourcePath);
   if (!sourceInfo.isFile()) throw new Error("The selected Markdown path is not a file.");
   const parts = relative(workspacePath, sourcePath).split(sep);
   const jobId = parts[1];
-  const artifactType: ApplicationArtifactType = isResumeSource ? "resume" : classifyApplicationArtifact(sourcePath);
+  const artifactType: ApplicationArtifactType = isResumeSource ? "resume" : isBaseLetter ? "cover-letter" : classifyApplicationArtifact(sourcePath);
   const profile = await readCandidateProfile(workspacePath);
-  if (!isResumeSource && (!jobId || parts[0] !== "jobs")) throw new Error("Markdown file is not inside data/jobs.");
+  if (!isResumeSource && !isBaseLetter && !isReady && (!jobId || parts[0] !== "jobs")) throw new Error("Markdown file is not inside data/jobs.");
   const outputPath = isResumeSource
     ? assertInsideWorkspace(workspacePath, join(dirname(sourcePath), `${basename(sourcePath, ".md")}.pdf`))
+    : isBaseLetter ? assertInsideWorkspace(workspacePath, join(workspacePath, baseLetterPdf(profile?.identity.artifactPrefix)))
+    : isReady ? assertInsideWorkspace(workspacePath, join(dirname(sourcePath), readyPdfName(sourcePath, artifactType, profile?.identity.artifactPrefix)))
     : assertInsideWorkspace(workspacePath, join(workspacePath, "jobs", jobId, "pdfs", pdfOutputName(sourcePath, artifactType, profile?.identity.artifactPrefix)));
   const readAt = new Date();
   const markdown = await readFile(sourcePath, "utf8");
