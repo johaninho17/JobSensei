@@ -222,7 +222,6 @@ export function SettingsView({ archiveDays, onArchiveDays, profile, settings, on
           <Panel><SettingsRow title="Tailor the professional summary" htmlFor="settings-summary"
             note={theirWords(preview?.baseResumeHasSummary === false ? "Your base resume has no summary, so this has no effect" : "Off keeps your base resume's summary exactly as written")}
             control={<input id="settings-summary" type="checkbox" checked={draft.includeSummary} onChange={(event) => set({ includeSummary: event.target.checked })} />} /></Panel>
-          <p className="muted">{theirWords("Length and bullets follow your base resume: each job keeps its number of bullets, and the resume keeps its number of pages.")}</p>
         </>}
 
         {section === "identity" && <Panel>

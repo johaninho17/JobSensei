@@ -116,7 +116,7 @@ export function matchesFacets(job: JobFolderSummary, facets: JobFacets, now = Da
 export const facetsActive = (facets: JobFacets) => facetChips(facets).length;
 
 const CHIP_WORK: Record<WorkMode, string> = { remote: "Remote", hybrid: "Hybrid", onsite: "On-site", unknown: "Work setup not stated" };
-const CHIP_FIT: Record<FitBand, string> = { high: "Fit 4.0 and up", mid: "Fit 3.0 to 3.9", low: "Fit below 3.0", unrated: "Not rated" };
+const CHIP_FIT: Record<FitBand, string> = { high: "Score 4.0 and up", mid: "Score 3.0 to 3.9", low: "Score below 3.0", unrated: "Not rated" };
 /** Each filter that is on, as a removable chip under the search bar (#518): its label and the filters without it. */
 export function facetChips(facets: JobFacets): Array<{ key: string; label: string; without: JobFacets }> {
   const chips: Array<{ key: string; label: string; without: JobFacets }> = [];

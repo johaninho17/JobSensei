@@ -7,14 +7,14 @@ Agy gets only what a task needs, not everything you have. Each skill below is a 
 **When:** a job reaches the front of the queue.
 <!-- feature:!candidates -->
 **Agy reads:** the posting, the rows of your work records that match it (usually about twenty), your base resume's layout, your writing voice, and your preferences.
-**It writes:** a tailored resume, a cover letter, and a fit rating against the posting's own requirements.
+**It writes:** a tailored resume, a cover letter, and a score against the posting's own requirements.
 **What helps most:** work records with clear dates and results; a base resume in the shape you want to send.
 - Bullets that already fit stay as they are; the rest are reworded from your records, never invented.
 - Your current role is written as current; earlier roles and earlier phases as past.
 <!-- /feature -->
 <!-- feature:candidates -->
 **Agy reads:** the posting, the lines from the open candidate's files and your notes that match it, their base resume's layout, and your instructions for Agy (Settings) with the candidate's own (the candidate → Their settings), which win over yours. Only that candidate's folder; never another candidate's.
-**It writes:** a tailored resume and a fit rating against the posting's own requirements.
+**It writes:** a tailored resume and a score against the posting's own requirements.
 **What helps most:** notes with where and when ("at Northstar Labs since 2022…"); a base resume in the shape you want to send.
 - At the current job, three or four bullets are reworded for the posting and the rest kept; earlier jobs stay as written.
 - The truth rules sit above your instructions: wording may be stronger, but nothing the files don't state is added.
@@ -24,7 +24,7 @@ Agy gets only what a task needs, not everything you have. Each skill below is a 
 
 You pick a style in Settings → Writing: Career story (the default), What I'm looking for, Examples, or Technical. Each style's rules are shown there; change them or reset them to the default. With a base letter, every letter keeps your letter's paragraphs, format, and voice. It keeps your opening, names the job, and adds one plain sentence on why this company (what it's trying to do and who it helps, never its products). The app picks the one of your stories whose work is closest to the job; Agy tells it in the paragraph about your work. Nothing else has to change. If you have no base letter, Agy writes one before your first draft, from your voice and career story with nothing about any company, and saves it in cover-letters/. Edit it in Settings → Writing (Edit base letter); Agy never changes it after that. Choose None there to go without one.
 
-## Fit rating
+## Score
 
 Each requirement from the posting is rated against your records: met, close, learnable, or a gap. Must-haves you lack lower the score but never block you, unless they're legal blockers. Lines about where, when, or how the job is worked (location, office days, travel, on-call) and your right to work are never scored and stay out of the must-have list; only a right-to-work line you can't meet shows, as a blocker. A requirement that asks for years ("5+ years in sales engineering") is checked by the app against the dated months of your records whose work matches it, counting the work 65% and the title you held 35%; falling short lowers that rating, and the must-have list shows the count. How much close and partial matches count is your choice on Agy → Behavior: Generous, Balanced (the default), Strict, or your own numbers.
 <!-- feature:applicationQuestions -->
@@ -99,7 +99,7 @@ Nothing here sends your files anywhere except to Agy for the task named, and eac
 ## What never uses Agy
 
 <!-- feature:!candidates -->
-Reading job boards, checking whether postings closed, quick fit scores, Setup checks, Learnings, and counting the content not read yet (career files, mock findings to approve) are the app's own work, with no AI.
+Reading job boards, checking whether postings closed, quick scores, Setup checks, Learnings, and counting the content not read yet (career files, mock findings to approve) are the app's own work, with no AI.
 <!-- /feature -->
 <!-- feature:candidates -->
 Reading postings, suggesting which candidates a posting fits, the Review screen, Mark applied, the Pipeline, and Reports are the app's own work, with no AI.

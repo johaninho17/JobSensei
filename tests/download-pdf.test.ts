@@ -50,7 +50,7 @@ describe("Save PDF (#236, #303)", () => {
 });
 
 describe("one PDF chip drags a PDF into an application (#536)", () => {
-  it("only PdfChip starts a PDF drag, and the resume and letter toolbar shows it", async () => {
+  it("only PdfChip starts a PDF drag, and the job header shows both, on every tab (#823)", async () => {
     const { readdir } = await import("node:fs/promises");
     const files = (await readdir("src/renderer")).filter((name) => /\.tsx$/.test(name));
     const starters: string[] = [];
@@ -58,6 +58,6 @@ describe("one PDF chip drags a PDF into an application (#536)", () => {
     expect(starters).toEqual(["Documents.tsx"]);
     const documents = await readFile("src/renderer/Documents.tsx", "utf8");
     expect(documents.match(/startPdfDrag\(/g)).toHaveLength(1);
-    expect(documents).toContain("<PdfChip source={preview.relativePath} />");
+    expect(await readFile("src/renderer/JobWorkspace.tsx", "utf8")).toContain("<PdfChips jobId={job.id} onOpen={onSelect} />");
   });
 });

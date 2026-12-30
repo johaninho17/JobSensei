@@ -81,9 +81,10 @@ function TidyFiles({ onToast, onChanged }: { onToast: (message: string) => void;
       onChanged();
     } catch (reason) { setProblem(message(reason)); } finally { setBusy(false); }
   }
+  if (!count && !plan.canUndo && !problem) return null;
   return <div className="tidy-files">
     <h3>Tidy files</h3>
-    {count === 0 ? <p className="muted">Every recording has a plain name.</p> : <>
+    {count > 0 && <>
       {plan.moves.length > 0 && <details className="folders-moves"><summary>{plan.moves.length} recording{plan.moves.length === 1 ? "" : "s"} to rename or move</summary>
         <ul>{plan.moves.map((move) => <li key={move.from}><code>{move.from}</code> → <code>{move.to}</code></li>)}</ul></details>}
       {plan.toBackup.length > 0 && <details className="folders-moves"><summary>{plan.toBackup.length} leftover{plan.toBackup.length === 1 ? "" : "s"} to the backup</summary>

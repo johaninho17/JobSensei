@@ -2,6 +2,8 @@
 // before it's asked for.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { RUN_STOPPED } from "../src/shared/job-queue";
+import { runFailed } from "../src/renderer/TerminalPanel";
 import { describe, expect, it } from "vitest";
 
 const source = (name: string) => readFileSync(join(__dirname, "..", "src", "renderer", name), "utf8");
@@ -61,9 +63,11 @@ describe("the Agy run card has no count of its own (U207)", () => {
   it("shows the run's state, not a count that can disagree with the job's latest check", () => {
     const panel = readFileSync("src/renderer/TerminalPanel.tsx", "utf8");
     expect(panel).not.toContain("checkCountLabel");
-    expect(panel).toContain("{RUN_STATE_LABEL[run.state]}</span>");
-    // Said once: when the badge shows the state, the detail line leaves it out.
-    expect(panel).toContain('{[toCheck > 0 && run.state !== "passed" ? null : RUN_STATE_LABEL[run.state], duration,');
+    // A finished draft reads as done whatever its check found (#823); only an unread posting is a failure.
+    expect(panel).not.toMatch(/Needs fixes|Passed with warnings|run\.fitScore|run\.gate/);
+    expect(runFailed({ kind: "application", state: "failed", issues: [{ code: "COVER_LENGTH" }] } as never)).toBe(false);
+    expect(runFailed({ kind: "application", state: "failed", issues: [{ code: RUN_STOPPED }] } as never)).toBe(true);
+    expect(runFailed({ kind: "fetch", state: "failed" } as never)).toBe(true);
   });
 });
 

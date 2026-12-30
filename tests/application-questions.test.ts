@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { ashbyFields, fetchApplicationForm, formSource, greenhouseFields, isLogistics, leverFields, parsePastedQuestions, sentenceLimit, wordLimit, writtenQuestions } from "../electron/application-questions";
+import { ashbyFields, fetchApplicationForm, formSource, greenhouseFields, isFactQuestion, leverFields, parsePastedQuestions, sentenceLimit, wordLimit, writtenQuestions } from "../electron/application-questions";
 
 // Fictional labels in the shapes seen on real Greenhouse, Ashby, and Lever forms (2026-10-27/28).
-// true = plainly logistics (skipped without asking Agy); false = sent to Agy, which decides.
+// true = a fact the person fills in on the form (never listed or sent); false = sent to Agy.
 const LABELS: Array<[string, boolean]> = [
   ["Tell us about a customer outcome you delivered in your most recent role: a go-live or a renewal. What was the result, and what did you do to get there?", false],
   ["What's the most recent tool you taught yourself for work? What did you learn along the way? [150 words max. Please write this one yourself.]", false],
@@ -19,15 +19,22 @@ const LABELS: Array<[string, boolean]> = [
   ["This role requires onsite work Monday to Friday. Are you able to do this?", true],
   ["Where do you plan on working from (for payroll tax purposes)?", true],
   ["What is your earliest start date?", true],
+  ["Where are you located?", true],
+  ["Which city and state do you currently live in?", true],
+  ["Are you currently based in the United States?", true],
+  ["What are your pronouns?", true],
+  ["Are you at least 18 years old? (yes/no)", true],
+  ["Describe a time you led a hybrid team through a hard launch.", false],
+  ["What do you like about our location-sharing product?", false],
   ["Here's some encoded text. Figure out the secret and submit it below. Tell us how you did it.", true],
 ];
 
 describe("written question filter", () => {
-  it("marks only plain logistics; every real question goes to Agy", () => {
-    for (const [label, logistics] of LABELS) expect(isLogistics(label), label).toBe(logistics);
+  it("tells the facts a form asks for from the questions that need writing", () => {
+    for (const [label, logistics] of LABELS) expect(isFactQuestion(label), label).toBe(logistics);
   });
 
-  it("drops uploads, choices, and contact fields, and keeps text questions with their logistics flag", () => {
+  it("drops uploads, choices, and contact fields, and facts, and keeps the questions that need writing", () => {
     const questions = writtenQuestions([
       { label: "First Name", type: "short", required: true, description: "" },
       { label: "Preferred First Name", type: "short", required: false, description: "" },
@@ -38,7 +45,7 @@ describe("written question filter", () => {
       { label: "Do you have at least 6 months of experience?", type: "choice", required: true, description: "" },
       { label: LABELS[7]![0], type: "short", required: true, description: "" },
     ]);
-    expect(questions.map((question) => [question.label, question.logistics])).toEqual([[LABELS[3]![0], false], [LABELS[7]![0], true]]);
+    expect(questions.map((question) => question.label)).toEqual([LABELS[3]![0]]);
     expect(questions[0]).toMatchObject({ sentenceLimit: 3, wordLimit: 75 });
   });
 
@@ -51,12 +58,12 @@ describe("written question filter", () => {
     expect(sentenceLimit("In one sentence, why?")).toBe(1);
     expect(sentenceLimit("Tell us about a project")).toBeNull();
     const [question] = writtenQuestions([{ label: LABELS[1]![0], type: "long", required: true, description: "" }]);
-    expect(question).toMatchObject({ id: "q:1", wordLimit: 150, writeYourself: true, logistics: false });
+    expect(question).toMatchObject({ id: "q:1", wordLimit: 150, writeYourself: true });
   });
 
-  it("parses pasted questions one per line or one per block, flags logistics, and trims stray commas", () => {
+  it("parses pasted questions one per line or one per block, leaves facts out, and trims stray commas", () => {
     const lines = parsePastedQuestions("1. Tell us about a hard customer.\n- How did you find this job posting?,\n");
-    expect(lines.map((q) => [q.label, q.logistics])).toEqual([["Tell us about a hard customer.", false], ["How did you find this job posting?", true]]);
+    expect(lines.map((q) => q.label)).toEqual(["Tell us about a hard customer."]);
     const blocks = parsePastedQuestions("Describe a launch you owned.\nWhat changed?\n\nWhat tool did you learn last? [100 words max]");
     expect(blocks.map((q) => [q.label, q.wordLimit])).toEqual([["Describe a launch you owned. What changed?", null], ["What tool did you learn last? [100 words max]", 100]]);
   });
@@ -77,7 +84,7 @@ describe("form readers", () => {
     const card = JSON.stringify({ text: "Role questions", fields: [{ type: "textarea", text: LABELS[0]![0], required: true }, { type: "text", text: LABELS[6]![0], required: true }] }).replaceAll('"', "&quot;");
     const fields = leverFields(`<div><input type="hidden" value="${card}" name="cards[x][baseTemplate]" /></div>`);
     expect(fields.map((field) => [field.type, field.required])).toEqual([["long", true], ["short", true]]);
-    expect(writtenQuestions(fields).map((q) => [q.label, q.logistics])).toEqual([[LABELS[0]![0], false], [LABELS[6]![0], false]]);
+    expect(writtenQuestions(fields).map((q) => q.label)).toEqual([LABELS[0]![0], LABELS[6]![0]]);
   });
 
   it("knows which links have readable forms and leaves every other board alone", async () => {

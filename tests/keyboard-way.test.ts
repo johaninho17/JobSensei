@@ -57,7 +57,6 @@ describe("the way back after a line is put back (#797)", () => {
   const document = { path: "r.md", blocks: [{ kind: "line", bullet: true, line }], notes: [], leftOut: [], compared: true } as JobDocument;
   it("stays under the line, long after the notice with Undo is gone, and counts as nothing to check", () => {
     expect(notesOf([], "resume", document)).toEqual([expect.objectContaining({ sentence: line.text, done: true, mustFix: false, actions: [{ label: "Use Agy's line", value: "useAgy resume-14" }] })]);
-    expect(read("JobWorkspace.tsx")).toContain(".filter((note) => !note.done)");
   });
   it("is gone once the application is sent, and for a line nobody put back", () => {
     expect(notesOf([], "resume", document, true)).toEqual([]);

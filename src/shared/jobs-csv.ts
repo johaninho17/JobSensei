@@ -2,7 +2,7 @@ import type { JobFolderSummary } from "./schemas";
 import { effectiveAppliedAt, statusLabel } from "./tracker";
 import { localDay } from "./dates";
 
-const ALL_COLUMNS = ["Company", "Title", "Status", "Applied", "Fit", "Interview", "Location", "Added", "Notes", "Job ID"] as const;
+const ALL_COLUMNS = ["Company", "Title", "Status", "Applied", "Score", "Interview", "Location", "Added", "Notes", "Job ID"] as const;
 /** The interview column exists only where interviews do (the Recruiter Edition stops at applying). */
 export type CsvColumns = { interviews?: boolean };
 const keepFor = (options: CsvColumns) => ALL_COLUMNS.map((column) => !(column === "Interview" && options.interviews === false));

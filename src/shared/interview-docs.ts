@@ -131,7 +131,7 @@ export function renderResearch(research: Research, company: string): string {
   out.push("## Requirement match", "");
   if (!research.requirementMatch.length) out.push(NO_REQUIREMENTS_LINE);
   else {
-    out.push("| Requirement | Fit | Your evidence | How to say it |", "| --- | --- | --- | --- |");
+    out.push("| Requirement | Match | Your evidence | How to say it |", "| --- | --- | --- | --- |");
     for (const row of research.requirementMatch) out.push(`| ${[row.requirement, row.fit, row.evidence ?? "", row.cue].map((value) => value.replace(/\|/g, "/")).join(" | ")} |`);
   }
   out.push("");

@@ -7,7 +7,6 @@ import { effectiveAppliedAt, effectiveStatus, statusLabel } from "../shared/trac
 import { applicationFacts, type ApplicationFact } from "../shared/application-facts";
 import type { Submission } from "../shared/submission";
 import type { NoteDocument } from "../shared/line-notes";
-import { mayMakePdfs } from "./pdf-question";
 
 const MUST_LABEL = { met: "Met", learnable: "To learn", blocker: "Blocker" } as const;
 
@@ -29,10 +28,6 @@ export function ReviewPanel({ job, resume, onUpdateTracker, onOpen }: { job: Job
     setActionError(null);
     try { await task(); setSubmission(await window.sensei.candidates.submission(job.id)); } catch (caught) { setActionError(caught instanceof Error ? caught.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") : "That didn't work."); } finally { setWorking(false); }
   }
-  // Marking applied makes both PDFs, so the same question comes first.
-  async function markApplied() {
-    if (await mayMakePdfs([...(resume ? [resume] : []), `jobs/${job.id}/cover_letter.md`], onOpen)) await window.sensei.candidates.markApplied(job.id);
-  }
   if (error) return <p className="inline-error" role="alert">{error}</p>;
   if (review === undefined) return <p className="muted">Reading the drafts…</p>;
   if (review === null) return <p className="muted">No tailored resume yet. It appears here once Agy finishes this job.</p>;
@@ -47,14 +42,14 @@ export function ReviewPanel({ job, resume, onUpdateTracker, onOpen }: { job: Job
         {submission && !submission.screenshot && <button className="btn-link" disabled={working} onClick={() => void act(() => window.sensei.candidates.addConfirmation(job.id))}>Add confirmation</button>}
         {applied
           ? <button className="btn-quiet" disabled={working} onClick={() => void act(async () => { if (submission) await window.sensei.candidates.undoApplied(job.id); else await onUpdateTracker({ status: "saved", appliedAt: null }); })}>Undo applied</button>
-          : <button className="btn-primary" disabled={working} onClick={() => void act(markApplied)}>{working ? "Saving the PDFs…" : "Mark applied"}</button>}
+          : <button className="btn-primary" disabled={working} onClick={() => void act(() => window.sensei.candidates.markApplied(job.id))}>{working ? "Saving the PDFs…" : "Mark applied"}</button>}
       </span>
     </div>
     {actionError && <p className="inline-error" role="alert">{actionError}</p>}
     <div className="doc-split is-aside-first">
       <div className="review-job">
         <h3>The job</h3>
-        <p>{[job.company, job.title].filter(Boolean).join(" · ")}{job.rating !== null ? ` · fit ${job.rating.toFixed(1)} of 5` : ""}</p>
+        <p>{[job.company, job.title].filter(Boolean).join(" · ")}{job.rating !== null ? ` · ${job.rating.toFixed(1)} of 5` : ""}</p>
         {job.mustHaves.length > 0 && <ul className="review-musts">{job.mustHaves.map((item) => <li key={item.requirement} className={`is-${item.status}`}><span>{MUST_LABEL[item.status]}</span> {item.requirement}</li>)}</ul>}
         {job.requirementGaps.length > 0 && <><h4>Gaps</h4><ul>{job.requirementGaps.slice(0, 8).map((gap) => <li key={gap}>{gap}</li>)}</ul></>}
         <FormAnswers facts={facts} />

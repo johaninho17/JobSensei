@@ -45,7 +45,7 @@ export function JobFilters({ jobs, facets, onChange }: { jobs: JobFolderSummary[
         </select>
       </label>
       <div className="jobs-filter-row"><span>Work setup</span><div className="pill-group">{WORK_MODES.filter((mode) => options.work[mode] > 0 || facets.work.includes(mode)).map((mode) => <button key={mode} type="button" className="pill" aria-pressed={facets.work.includes(mode)} onClick={() => onChange({ ...facets, work: toggle(facets.work, mode) })}>{WORK_LABEL[mode]} <small>{options.work[mode]}</small></button>)}</div></div>
-      <div className="jobs-filter-row"><span>Fit</span><div className="pill-group">{FIT_BANDS.filter((band) => options.fit[band] > 0 || facets.fit.includes(band)).map((band) => <button key={band} type="button" className="pill" aria-pressed={facets.fit.includes(band)} onClick={() => onChange({ ...facets, fit: toggle(facets.fit, band) })}>{FIT_LABEL[band]} <small>{options.fit[band]}</small></button>)}</div></div>
+      <div className="jobs-filter-row"><span>Score</span><div className="pill-group">{FIT_BANDS.filter((band) => options.fit[band] > 0 || facets.fit.includes(band)).map((band) => <button key={band} type="button" className="pill" aria-pressed={facets.fit.includes(band)} onClick={() => onChange({ ...facets, fit: toggle(facets.fit, band) })}>{FIT_LABEL[band]} <small>{options.fit[band]}</small></button>)}</div></div>
       <div className="jobs-filter-row"><span>Agy settings</span><div className="pill-group">{JOB_SETTINGS_BANDS.filter((band) => options.settings[band] > 0 || (facets.settings ?? []).includes(band)).map((band) => <button key={band} type="button" className="pill" aria-pressed={(facets.settings ?? []).includes(band)} onClick={() => onChange({ ...facets, settings: toggle(facets.settings ?? [], band) })}>{SETTINGS_LABEL[band]} <small>{options.settings[band]}</small></button>)}</div></div>
       {FEATURES.interviews && <label className="jobs-filter-row"><span>Interview</span>
         <select value={facets.interview} onChange={(event) => onChange({ ...facets, interview: event.target.value as JobFacets["interview"] })}>
@@ -92,7 +92,7 @@ export function CompanyStrip({ jobs, company, onOpenJob, onClear }: { jobs: JobF
   return <div className="company-strip">
     <strong>{summary.name}</strong>
     <span>{summary.jobs} job{summary.jobs === 1 ? "" : "s"}: {summary.statuses.map((entry) => `${entry.count} ${entry.label.toLowerCase()}`).join(", ")}</span>
-    {summary.averageFit !== null && <span>average fit {summary.averageFit.toFixed(1)}</span>}
+    {summary.averageFit !== null && <span>average score {summary.averageFit.toFixed(1)}</span>}
     <span>{summary.interviewed ? `${summary.interviewed} went to interview` : "no interviews yet"}</span>
     {summary.researchJobId && <button type="button" className="btn-link" onClick={() => onOpenJob(summary.researchJobId!, "interview")}>Company research and prep</button>}
     <button type="button" className="btn-link" onClick={onClear}>Show all companies</button>

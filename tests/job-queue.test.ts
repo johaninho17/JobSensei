@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { readJobQueue, saveJobQueue } from "../electron/job-queue";
-import { advanceQueue, afterQuotaHit, agyReadiness, classifyAgyScreen, joinQueue, queuePlace, setQueuePaused, withJobBack, withoutJob, newQueueItem, nextAgyScreen, promptForItem, quotaHitOnRunning, RUN_STOPPED } from "../src/shared/job-queue";
+import { advanceQueue, afterQuotaHit, agyReadiness, canGoFirst, classifyAgyScreen, joinQueue, moveToFront, queuePlace, setQueuePaused, withJobBack, withoutJob, newQueueItem, nextAgyScreen, promptForItem, quotaHitOnRunning, RUN_STOPPED } from "../src/shared/job-queue";
 import { isAgyQuotaNotice } from "../src/shared/agy-models";
 import type { JobQueue, RunStatus } from "../src/shared/schemas";
 
@@ -257,6 +257,29 @@ describe("a job waits in the line once, and says what holds it up (#595)", () =>
     expect(advanceQueue(paused, null, Date.now()).send).toBeNull();
     const sent = joinQueue(paused, { ...waiting("job-bbbb", "brightway-lead"), manual: true });
     expect(advanceQueue(sent.queue, null, Date.now()).send?.id).toBe("job-bbbb");
+  });
+
+  it("Draft now goes before the waiting jobs, never before the one being drafted, and stands in the line once (#823)", () => {
+    const queue: JobQueue = { autoRun: true, items: [waiting("job-aaaa", "northstar-analyst", "running"), waiting("job-bbbb", "brightway-lead"), waiting("job-cccc", "harbor-manager")] };
+    const ids = (value: JobQueue) => value.items.map((entry) => entry.id);
+    const sent = joinQueue(queue, waiting("job-dddd", "lakeside-writer"), true);
+    expect([ids(sent.queue), sent.added, sent.ahead]).toEqual([["job-aaaa", "job-dddd", "job-bbbb", "job-cccc"], true, 1]);
+    expect(sent.queue.items[0]).toBe(queue.items[0]);
+    expect(joinQueue(sent.queue, waiting("job-eeee", "lakeside-writer"), true)).toMatchObject({ added: false });
+    // A job already waiting moves; it is not added again.
+    const moved = moveToFront(queue, "job-cccc");
+    expect(ids(moved)).toEqual(["job-aaaa", "job-cccc", "job-bbbb"]);
+    expect(moveToFront(queue, "job-aaaa")).toBe(queue);
+    expect([canGoFirst(queue, "harbor-manager"), canGoFirst(moved, "harbor-manager"), canGoFirst(queue, "northstar-analyst"), canGoFirst(queue, "unknown")]).toEqual([true, false, false, false]);
+  });
+
+  it("a paused queue still sends the job asked for now, and only that one (#823)", () => {
+    const paused = setQueuePaused({ autoRun: true, items: [waiting("job-aaaa", "northstar-analyst"), waiting("job-bbbb", "brightway-lead")] }, true);
+    expect(canGoFirst(paused, "northstar-analyst")).toBe(true);
+    const next = advanceQueue(moveToFront(paused, "job-bbbb"), null, Date.now());
+    expect(next.send?.id).toBe("job-bbbb");
+    const left = { ...next.queue, items: next.queue.items.filter((entry) => entry.id !== "job-bbbb") };
+    expect(advanceQueue(left, null, Date.now()).send).toBeNull();
   });
 
   it("drops a trashed job from the line unless Agy is already on it", () => {

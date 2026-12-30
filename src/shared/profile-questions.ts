@@ -68,7 +68,7 @@ export function candidateQuestions(input: {
     if (days < 14) continue;
     out.push({ id: `outcome:${job.id}`, kind: "outcome", subject: job.id, options: ["Still in process", "Rejected", "Offer", "I withdrew"],
       text: `What happened with ${label(job)}? Your last recorded interview was ${days} days ago.`,
-      why: "Outcomes teach Learnings and the search which jobs fit you." });
+      why: "Outcomes teach Learnings and the search which jobs suit you." });
   }
   // 3. A search title that found nothing in recent searches.
   for (const title of input.searchTitlesWithoutMatches.slice(0, 1)) {

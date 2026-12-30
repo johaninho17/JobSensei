@@ -63,9 +63,9 @@ describe("Shared surfaces (U78, #551)", () => {
 describe("Bento primitives (#125)", () => {
   const html = (element: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(element);
 
-  it("the fit ring uses the job bands and always says the fit in words", () => {
+  it("the fit ring uses the job bands and always says it is the score", () => {
     expect([4.5, 3.2, 2, null].map(fitRingBand)).toEqual(["high", "mid", "low", "unrated"]);
-    expect(html(createElement(FitRing, { rating: 4.2 }))).toContain('aria-label="Fit 4.2 of 5, strong fit"');
-    expect(html(createElement(FitRing, { rating: null }))).toContain('aria-label="Fit not rated"');
+    expect(html(createElement(FitRing, { rating: 4.2 }))).toContain('aria-label="Score 4.2 of 5"');
+    expect(html(createElement(FitRing, { rating: null }))).toContain('aria-label="Not rated"');
   });
 });

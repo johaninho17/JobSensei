@@ -1431,11 +1431,11 @@ export type ApplicationQuestion = {
   /** The question asks for the candidate's own words ("Please write this one yourself"): notes only, never a draft. */
   writeYourself: boolean;
   required: boolean;
-  /** Logistics or a choice question ("How did you hear about us?", a Yes/No dropdown): answered from the profile (src/shared/profile-answers.ts), never by Agy unless the user asks. */
+  /** Only in files saved before #823: a fact the form asks for. Such questions are left out when the file is read. */
   logistics?: boolean;
   /** The user pressed "Answer anyway": Agy must answer it, not skip it. */
   force?: boolean;
-  /** A dropdown, yes/no, or checkbox question: its options. Answered from the profile or picked by the user, never by Agy. */
+  /** Only in files saved before #823, like `logistics`: a dropdown's options. */
   options?: string[];
 };
 /** What Agy decided for a question: answer it, skip it (with a reason), or give notes only (write-yourself). */
@@ -1444,12 +1444,10 @@ export type QuestionDecision = "answer" | "skip" | "notes";
 export type QuestionKind = "experience" | "motivation" | "approach" | "personal" | "other";
 export type QuestionAnswer = {
   id: string; text: string | null; notes: string[]; evidenceIds: string[]; storyIds: string[]; words: number; issues: string[]; decision?: QuestionDecision; kind?: QuestionKind; reason?: string | null;
-  /** Where an answer came from: the candidate profile, the user typing or picking it for this job, or the answer bank. Absent for Agy's answers. */
-  source?: "profile" | "you" | "bank";
+  /** An answer taken from the answer bank. Absent for Agy's answers. */
+  source?: "bank";
   /** A bank answer (#162): the company it was first written for; null when that job named none. */
   bankedFrom?: string | null;
-  /** The profile fact this question asks for (src/shared/profile-answers.ts), so a blank one can be filled in place. */
-  factKey?: import("./profile-answers").ProfileFactKey;
   /** The question this one continues (problem → what you did → outcome): a set shares one story (U173). */
   continues?: string | null;
 };
@@ -1859,12 +1857,8 @@ export interface SenseiApi {
     auto(jobId: string): Promise<void>;
     ask(jobId: string, text: string): Promise<void>;
     retry(jobId: string): Promise<void>;
-    /** Answers a question Agy (or the logistics filter) skipped. */
+    /** Answers a question Agy skipped. */
     answerAnyway(jobId: string, questionId: string): Promise<void>;
-    /** Your own answer to one form question on this job (typed or an option picked); empty clears it. */
-    setAnswer(jobId: string, questionId: string, text: string): Promise<void>;
-    /** Saves a blank profile fact from a question (issue #161); every job's form questions then use it. */
-    saveFact(jobId: string, key: import("./profile-answers").ProfileFactKey, value: string): Promise<QuestionsState | null>;
     /** Saves answers you used to the answer bank (#162): this question when copied, or every answer an edit changed. */
     keep(jobId: string, questionId?: string): Promise<number>;
     onUpdated(callback: (jobId: string, state: QuestionsState) => void): () => void;

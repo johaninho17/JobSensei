@@ -8,7 +8,7 @@ import type { AddJobPrefill } from "./AddJobPanel";
 import { formatElapsed } from "../shared/duration";
 import { markdownHtml, sanitizeHtml } from "./markdown";
 import { clearChatHistory, loadChatHistory, saveChatHistory, type ChatEntry, type PastedBlock } from "./chat-history";
-import { agyScreenStep, agyWaitsOnScreen, chatRunState, drawnScreenText } from "../shared/job-queue";
+import { RUN_STOPPED, agyScreenStep, agyWaitsOnScreen, chatRunState, drawnScreenText } from "../shared/job-queue";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { type RunStatus } from "../shared/schemas";
@@ -53,7 +53,8 @@ function ChatSteps({ steps, running }: { steps: string[]; running: boolean }) {
 }
 
 export const RUN_KIND_LABEL: Record<RunStatus["kind"], string> = { fetch: "Job posting read", application: "Application", interview: "Interview prep" };
-export const RUN_STATE_LABEL: Record<RunStatus["state"], string> = { running: "Running", passed: "Passed", warnings: "Passed with warnings", failed: "Needs fixes" };
+/** A posting that could not be read, or a run that ended without a result; what a check found in a finished draft never reads as a failure (#823). */
+export const runFailed = (run: RunStatus) => run.state === "failed" && (run.kind === "fetch" || run.issues.some((issue) => issue.code === RUN_STOPPED));
 
 /** The latest pipeline run, refreshed every few seconds while the Agy panel is open. */
 function RunStatusBar({ run, onOpen }: { run: RunStatus | null; onOpen: (run: RunStatus) => void }) {
@@ -78,13 +79,13 @@ function RunStatusBar({ run, onOpen }: { run: RunStatus | null; onOpen: (run: Ru
     {!running && <span className="run-last">Last run ·</span>}
     <strong>{RUN_KIND_LABEL[run.kind]}</strong>
     <span className="run-label" title={run.label}>{run.label}</span>
-    {running ? <span className="run-when tabular">{duration}</span> : run.state === "passed" ? <span className="run-done" aria-label="Done">✓</span> : toCheck > 0 ? <span className={`run-count is-${run.state}`}>{RUN_STATE_LABEL[run.state]}</span> : null}
+    {running ? <span className="run-when tabular">{duration}</span> : runFailed(run) ? <span className="run-count is-failed">{run.kind === "fetch" ? "Not read" : "Stopped"}</span> : <span className="run-done" aria-label="Done">✓</span>}
   </>;
   // A running job is one live line; a finished one is one line that opens for details (U89). A failed run opens.
   if (running) return <section className="run-status is-running" aria-label="Latest run" aria-live="polite"><div className="run-status-line">{line}</div></section>;
-  return <details className={`run-status is-${run.state}`} aria-label="Latest run" open={run.state === "failed"}>
+  return <details className={`run-status is-${runFailed(run) ? "failed" : "passed"}`} aria-label="Latest run" open={runFailed(run)}>
     <summary className="run-status-line">{line}</summary>
-    <p className="run-status-meta">{[toCheck > 0 && run.state !== "passed" ? null : RUN_STATE_LABEL[run.state], duration, run.model ? modelName(run.model) : null, run.fitScore !== null ? `fit ${run.fitScore.toFixed(1)}` : null, run.gate, when].filter(Boolean).join(", ")}{run.jobId && run.kind !== "fetch" && <> · <button className="btn-link" onClick={() => onOpen(run)}>Open</button></>}</p>
+    <p className="run-status-meta">{[duration, run.model ? modelName(run.model) : null, when].filter(Boolean).join(", ")}{run.jobId && run.kind !== "fetch" && <> · <button className="btn-link" onClick={() => onOpen(run)}>Open</button></>}</p>
     {toCheck > 0 && <ul className="run-issues">{run.issues.map((issue, index) => <li key={`${issue.code}-${index}`} className={`is-${issue.severity}`}>{issue.message}</li>)}</ul>}
   </details>;
 }

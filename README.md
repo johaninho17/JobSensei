@@ -1,6 +1,6 @@
 # JobSensei
 
-**JobSensei is a free desktop app for people applying for jobs, in any field.** You give it your resume and notes about your work. For each job you add, it shows how well you fit, and drafts a tailored resume, a cover letter, and interview preparation for you to check and edit. Your files stay in a folder on your own computer.
+**JobSensei is a free desktop app for people applying for jobs, in any field.** You give it your resume and notes about your work. For each job you add, it shows a score for how well your experience matches, and drafts a tailored resume, a cover letter, and interview preparation for you to check and edit. Your files stay in a folder on your own computer.
 
 ![A job in JobSensei: how well the candidate fits, what is still to learn, and the facts from the posting](docs/images/job-overview.png)
 
@@ -47,7 +47,7 @@ The first time you open it, the app walks you through three steps: your resume (
 
 1. On the **Profile** page, add what your resume leaves out: project notes, reviews, older roles. The more it can read, the more it can back up.
 2. Add a job: paste its link or its text.
-3. JobSensei shows how well you fit, and Agy drafts a resume and a cover letter from your own records. The app checks the drafts and marks what to look at.
+3. JobSensei scores how well your experience matches, and Agy drafts a resume and a cover letter from your own records. The app checks the drafts and marks what to look at.
 4. Read and edit them, then make the PDFs. Nothing is sent for you: you apply yourself.
 5. When you're invited to an interview, prepare for that round on the job's **Interview** tab.
 
@@ -55,7 +55,7 @@ Please read every draft before you send it. An AI wrote it, and JobSensei can't 
 
 ## What else it does
 
-- **Job Search** looks through companies' public job lists for your titles and places, and ranks what it finds by fit. It can run on its own.
+- **Job Search** looks through companies' public job lists for your titles and places, and ranks what it finds by score. It can run on its own.
 - **Jobs** keeps track of what you applied to and what came back.
 - **Mock interviews** out loud, with your own free Gemini key from Google, and a review afterwards.
 - **Application questions** get a draft answer from your own records.

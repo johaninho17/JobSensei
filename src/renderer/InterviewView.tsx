@@ -285,7 +285,7 @@ export function InterviewView({ job, overview: loaded, loading, initialRoundId, 
   const jobRef = `(job: ${job.id})`;
   const named = jobLabel(job, " ");
   if (!round) {
-    // The same rule as the progress strip's Interview step (U207): before an invite, preparing is offered, not urged.
+    // Before an invite, preparing is offered, not urged.
     const invited = ["interviewing", "offer"].includes(effectiveStatus(job)) || Boolean(job.tracker?.interviews?.length);
     return <section className="iv-empty-state">
       {/* One line and its actions (#223, #324); the mock form opens on demand. What preparing writes is in Docs. */}

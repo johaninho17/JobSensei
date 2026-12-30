@@ -203,7 +203,7 @@ export function JobSearchView({ ranking = DEFAULT_RANKING, status, focusId, onQu
     const facts = [locationLine(focusLocation(item.location, areasFor(settings?.locations ?? [])), workModeOf(item.workSetup) ?? workModeOf(item.location)), normalPayText(item.pay), capital(item.level), item.postedAt ? `Posted ${shortDay(item.postedAt) ?? item.postedAt}` : null, boardName(item.board)].filter(Boolean);
     return <li key={item.id} id={foundRowId(item.id)} className={`find-row${isSelected ? " is-selected" : ""}${item.id === focusId ? " is-focused" : ""}`} onClick={selecting ? () => toggle(item.id) : undefined}>
       {selecting && <input type="checkbox" checked={isSelected} onChange={() => toggle(item.id)} onClick={(event) => event.stopPropagation()} aria-label={`Select ${item.company ?? ""} ${item.title ?? ""}`} />}
-      <span className="find-fit" title={item.agyFit ? `Agy's light rating (quick fit ${item.fit.score.toFixed(1)}); the full rating runs when you draft` : "Quick fit: the app's own check of your files against the posting, not a full rating"}><FitRing rating={effectiveFit(item)} size={40} />{item.agyFit && <small className="fit-badge-source">Agy</small>}</span>
+      <span className="find-fit" title={item.agyFit ? `Agy's light rating (quick score ${item.fit.score.toFixed(1)}); the full rating runs when you draft` : "Quick score: the app's own check of your files against the posting, not a full rating"}><FitRing rating={effectiveFit(item)} size={40} />{item.agyFit && <small className="fit-badge-source">Agy</small>}</span>
       <div className="find-main">
         {selecting ? <strong>{item.title ?? "Untitled role"}</strong> : <button className="find-title" title="Open the posting in your browser" onClick={() => void window.sensei.jobSearch.openPosting(item.id)}>{item.title ?? "Untitled role"} <span aria-hidden="true">↗</span></button>} <span className="find-company">{item.company ?? "Company not named"}</span>{item.watched && <span className="find-tag">Watched company</span>}{item.likeInterviewed && <span className="find-tag" title="Ranked a little higher: similar to a job where you got a real interview">{item.likeInterviewed}</span>}
         {facts.length > 0 && <p className="find-facts">{/* The dot stays with the fact before it, so a wrapped line never starts with one. */ facts.join("\u00a0· ")}</p>}
@@ -245,7 +245,7 @@ export function JobSearchView({ ranking = DEFAULT_RANKING, status, focusId, onQu
       <button className="btn-primary" disabled={running || !settings?.titles.length} title={settings?.titles.length ? undefined : "Add at least one job title in Search settings"} onClick={() => void runNow("search")}>{running ? "Searching…" : "Run now"}</button>
     </>}
     toolbar={tab === "dismissed" && dismissedItems.length > 0 ? <><span className="toolbar-spacer" /><button className="btn-quiet" disabled={busy} onClick={() => void removeAllDismissed()}>Remove all</button></> : tab === "matches" && live.length > 0 ? <>
-      <label className="muted find-sort">Sort <select value={sort} onChange={(event) => setSort(event.target.value as Sort)}><option value="fit">Fit</option><option value="newest">Newest</option><option value="company">Company</option></select></label>
+      <label className="muted find-sort">Sort <select value={sort} onChange={(event) => setSort(event.target.value as Sort)}><option value="fit">Score</option><option value="newest">Newest</option><option value="company">Company</option></select></label>
       <span className="toolbar-spacer" />
       <button className="btn-quiet" onClick={() => { setSelecting(!selecting); setSelected(new Set()); }}>{selecting ? "Done" : "Select"}</button>
     </> : undefined}>
@@ -272,7 +272,7 @@ export function JobSearchView({ ranking = DEFAULT_RANKING, status, focusId, onQu
           : <>No search set up yet. <button className="btn-quiet" onClick={() => setTab("settings")}>Add job titles</button></>}
         </p> : <>
         <div className="row-list">
-          <GroupHead label={`At or above your bar (${bar.toFixed(1)})`} count={above.length} action={<InfoTip label="About fit scores">Quick fit is the app's own check of your resume and checked work records against the posting's requirements (no quota). Scores marked Agy are its light rating of the requirements against a short card of your roles, skills, and story. The full rating runs when you draft an application.</InfoTip>} />
+          <GroupHead label={`At or above your bar (${bar.toFixed(1)})`} count={above.length} action={<InfoTip label="About scores">The quick score is the app's own check of your resume and checked work records against the posting's requirements (no quota). Scores marked Agy are its light rating of the requirements against a short card of your roles, skills, and story. The full rating runs when you draft an application.</InfoTip>} />
           {above.length ? <ul className="find-list">{above.map(renderItem)}</ul> : <p className="list-row muted">Nothing above your bar in this search.</p>}
           {below.length > 0 && <details className="find-below"><summary><GroupHead label="Below your bar" count={below.length} /></summary>
             <ul className="find-list">{below.map(renderItem)}</ul></details>}
@@ -341,7 +341,7 @@ function SearchSettingsForm({ settings, items, onSaved }: { settings: JobSearchS
   const text = (key: keyof typeof lists, label: string, hint: string) => <label className="search-field"><span>{label}</span>
     <input value={lists[key]} onChange={(event) => setLists((current) => ({ ...current, [key]: event.target.value }))} placeholder={hint} /></label>;
   return <form className="search-settings" role="tabpanel" aria-labelledby="job-search-tab-settings" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-    <Section id="search-look" title="What to look for" defaultOpen={true} note={"Titles, places, level, pay, and words to leave out."}>
+    <Section id="search-look" title="What to look for" defaultOpen={true}>
       {text("titles", "Job titles", "e.g. Solutions Engineer, Customer Success Manager")}
       {text("locations", "Where (separate places with ;)", "e.g. Portland, OR; Austin, TX. Empty: anywhere in the US")}
       <div className="search-field"><span>Work setup</span><div className="search-checks">{WORK_SETUPS.map((mode) => <label key={mode}><input type="checkbox" checked={draft.workSetups.includes(mode)} onChange={() => set("workSetups", toggleIn(draft.workSetups, mode))} />{SETUP_LABEL[mode]}</label>)}</div></div>
@@ -354,7 +354,7 @@ function SearchSettingsForm({ settings, items, onSaved }: { settings: JobSearchS
       {text("excludeKeywords", "Leave out postings about", "e.g. commission only, clearance")}
       {text("skipCompanies", "Never show these companies", "Optional")}
     </Section>
-    <Section id="search-where" title="Where to search" defaultOpen={false} note={"Boards Agy searches and boards the app reads directly."}>
+    <Section id="search-where" title="Where to search" defaultOpen={false}>
       <div className="search-field"><span>Boards</span><div className="search-checks">{SEARCH_BOARDS.map((board) => <label key={board.id} title={board.direct ? "The app reads companies' open jobs here itself, free" : "Agy searches this site; the companies it finds are read from their own boards"}><input type="checkbox" checked={!draft.boardsOff.includes(board.id)} onChange={() => set("boardsOff", toggleIn(draft.boardsOff, board.id))} />{board.name}<span className="muted"> · {board.direct ? "read directly" : "searched by Agy"}</span></label>)}</div></div>
       {text("extraSites", "Also search these sites", "Careers pages or boards, e.g. jobs.example.com")}
       {text("skipSites", "Never use these sites", "Domains to skip")}
@@ -362,8 +362,8 @@ function SearchSettingsForm({ settings, items, onSaved }: { settings: JobSearchS
     </Section>
     <WatchedCompanies watched={draft.watched} items={items} onRemoveQuiet={(quiet) => void removeQuiet(quiet)} onChange={(watched) => set("watched", watched)} autoWatch={draft.autoWatch} onAutoWatch={(value) => set("autoWatch", value)} watchFound={draft.watchFoundCompanies} onWatchFound={(value) => set("watchFoundCompanies", value)} />
     <ScheduleFields schedule={draft.schedule} onChange={(schedule) => set("schedule", schedule)} />
-    <Section id="search-ratings" title="Ratings and drafts" defaultOpen={false} note={"Your bar, automatic drafts, and how much each search does."}>
-      <label className="search-field"><span>Your bar (quick fit, 1–5)</span><input type="number" min={1} max={5} step={0.1} value={draft.minFit} onChange={(event) => set("minFit", Number(event.target.value) || 3)} /></label>
+    <Section id="search-ratings" title="Ratings and drafts" defaultOpen={false}>
+      <label className="search-field"><span>Your bar (quick score, 1–5)</span><input type="number" min={1} max={5} step={0.1} value={draft.minFit} onChange={(event) => set("minFit", Number(event.target.value) || 3)} /></label>
       <label className="search-check"><input type="checkbox" checked={draft.autoDraftAt !== null} onChange={(event) => set("autoDraftAt", event.target.checked ? 4 : null)} />Draft applications automatically for strong matches</label>
       {draft.autoDraftAt !== null && <div className="settings-inline-fields">
         <label className="search-field"><span>At or above</span><input type="number" min={1} max={5} step={0.1} value={draft.autoDraftAt} onChange={(event) => set("autoDraftAt", Number(event.target.value) || 4)} /></label>

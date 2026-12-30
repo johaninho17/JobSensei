@@ -11,8 +11,8 @@ import { theirWords } from "../shared/whose";
 
 const SETTING_ROWS: Array<{ id: BehaviorSetting; title: string; value: (behavior: AgyBehavior) => string; help: string }> = [
   { id: "framing", title: "How far wording may reach", value: (behavior) => FRAMING_LABELS[behavior.framing], help: `Lines that reach further than this are flagged after each run. No setting ever invents ${FRAMING_FLOOR}; at "beyond", every line past its evidence is listed so you can keep or reword it.` },
-  { id: "fit-credit", title: "Credit for partial matches", value: (behavior) => `${FIT_STRICTNESS_LABELS[behavior.fit.strictness]}: strong ${behavior.fit.strong}, adjacent ${behavior.fit.adjacent}, unclear ${behavior.fit.unclear} (a direct match is 1)`, help: "How much a transferable or unclear match counts toward the fit score." },
-  { id: "fit-gate", title: "Fit needed to apply", value: (behavior) => `${behavior.fit.gate} of 5`, help: "Jobs at or above this fit are marked worth applying to." },
+  { id: "fit-credit", title: "Credit for partial matches", value: (behavior) => `${FIT_STRICTNESS_LABELS[behavior.fit.strictness]}: strong ${behavior.fit.strong}, adjacent ${behavior.fit.adjacent}, unclear ${behavior.fit.unclear} (a direct match is 1)`, help: "How much a transferable or unclear match counts toward the score." },
+  { id: "fit-gate", title: "Score needed to apply", value: (behavior) => `${behavior.fit.gate} of 5`, help: "Jobs at or above this score are marked worth applying to." },
   { id: "lines-reworked", title: "Resume lines reworked", value: (behavior) => behavior.linesReworked === 0 ? "None: bullets stay as written, skills lines are tailored" : `Up to ${behavior.linesReworked} bullets per resume`, help: "The most bullets that may be rewritten for a job. One is rewritten only when your evidence shows something the job asks for; earlier roles count too." },
 ];
 
@@ -59,7 +59,7 @@ export function AgyBehaviorSettings({ saved, onSave }: { saved: AgyBehavior; onS
       <NumberField label="Adjacent match" value={behavior.fit.adjacent} min={0} max={1} step={0.05} onChange={(value) => setCredit("adjacent", value)} />
       <NumberField label="Unclear" value={behavior.fit.unclear} min={0} max={1} step={0.05} onChange={(value) => setCredit("unclear", value)} />
     </div>,
-    "fit-gate": <div className="behavior-fields"><NumberField label="Fit needed (of 5)" value={draft.fit.gate} min={1} max={5} step={0.1} onChange={(value) => setFit("gate", value)} /></div>,
+    "fit-gate": <div className="behavior-fields"><NumberField label="Score needed (of 5)" value={draft.fit.gate} min={1} max={5} step={0.1} onChange={(value) => setFit("gate", value)} /></div>,
     "lines-reworked": <div className="behavior-fields"><NumberField label="Lines, at most" value={draft.linesReworked} min={0} max={12} step={1} onChange={(value) => { setDraft((current) => ({ ...current, linesReworked: Math.round(value) })); setState("idle"); }} /></div>,
   };
   return <>
@@ -75,7 +75,7 @@ export function AgyBehaviorSettings({ saved, onSave }: { saved: AgyBehavior; onS
       <span className="agy-where">{CONNECTED.has(row.id) ? "Your setting" : "App rule"}</span>
     </li>)}</ul>}
     <section className="behavior-weights" aria-labelledby="behavior-weights-title">
-      <h2 id="behavior-weights-title">Fit score weights</h2>
+      <h2 id="behavior-weights-title">Score weights</h2>
       {FEATURES.agyPage && <Effect effect={BEHAVIOR_EFFECTS.weights(behavior)} />}
       <div className="behavior-fields">
         <NumberField label="Core work" value={draft.fit.weights.core} min={1} max={100} step={1} onChange={(value) => setWeight("core", value)} />
@@ -104,7 +104,7 @@ export function AgyBehaviorSettings({ saved, onSave }: { saved: AgyBehavior; onS
 }
 
 const RANKING_SLIDERS: Array<{ key: keyof AgyBehavior["search"]; label: string; max: number; help: string }> = [
-  { key: "fit", label: "Fit", max: 2, help: "How much the fit score counts (1 = as rated, 0 = ignore it)." },
+  { key: "fit", label: "Score", max: 2, help: "How much the score counts (1 = as rated, 0 = ignore it)." },
   { key: "freshness", label: "Newly posted", max: 1, help: "Points for a posting from today, falling to none at 30 days." },
   { key: "pay", label: "Pay", max: 1, help: "Points for pay: all of them at $250K a year or more, in proportion below; none when the posting has no pay." },
   { key: "likeInterviewed", label: "Like a job where you got an interview", max: 1, help: "Points for a job similar to one that got you a real interview (0.25 before this setting existed)." },

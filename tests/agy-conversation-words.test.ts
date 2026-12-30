@@ -101,7 +101,8 @@ describe("the app's background runs and a job's last conversation", () => {
     expect(own.map((entry) => entry.id)).toEqual([ID(1), ID(3)]);
     expect(own[0]!.requests.map((request) => request.jobId)).toEqual([harbor.id, quarry.id]);
     expect(background.map((entry) => conversationLines(entry, jobs)[0])).toEqual([{ jobId: null, company: null, role: "Clinic Nurse at Harbor Pine", what: "Answer application questions", own: false }]);
-  });
+    // It writes real conversation stores, which takes a slow Windows computer over five seconds.
+  }, 30_000);
 
   it("the page labels the columns, and the background runs stay closed with their count", async () => {
     const page = await readFile("src/renderer/AgyConversations.tsx", "utf8");

@@ -58,7 +58,7 @@ describe("Jobs header and sidebar views (U79, #156)", () => {
 });
 
 describe("The job page, compact (U79, #157)", () => {
-  it("the job page's next step and check count sit in the header card, and the Fit card doesn't repeat the score", async () => {
+  it("the job page's next step sits in the header card, no check is counted there (#823), and the Requirements card doesn't repeat the score", async () => {
     const page = await readFile("src/renderer/JobWorkspace.tsx", "utf8");
     const head = page.slice(page.indexOf('<header className="job-head">'), page.indexOf("</header>", page.indexOf('<header className="job-head">')));
     // #225: the next step is the one primary action, on the title's line, under a breadcrumb.
@@ -66,10 +66,13 @@ describe("The job page, compact (U79, #157)", () => {
     expect(head).toContain('className="job-head-crumbs"');
     // Counts live on the tabs, and the PDFs have no menu here (U208).
     expect(head).not.toMatch(/check-chip|pdf-menu|next-split/);
-    expect(page).toContain("aria-hidden=\"true\">+{item.badge.count}</span>");
+    expect(page).not.toMatch(/tab-badge|item\.badge|JobProgress/);
     expect(page).not.toContain('className="review-line"');
     expect(page).not.toContain('className="next-bar"');
-    expect(head.match(/className="btn-primary"/g)).toHaveLength(1);
+    // One main button at a time: "Draft now" on a waiting job stands only where the other one doesn't.
+    expect(head).toContain('queuePlace?.state === "waiting" && !onSignIn && onDraftNow && <button className="btn-primary"');
+    expect(head).toContain('queuePlace && queuePlace.state !== "stopped" ? null : main');
+    expect(head.match(/className="btn-primary"/g)).toHaveLength(2);
     expect(page).not.toContain('className="fit-bar"');
   });
 
@@ -119,13 +122,13 @@ describe("One page header (U82, #165)", () => {
 });
 
 describe("Quieter job page (U82, #166)", () => {
-  it("the header keeps status, ring and short location; the settings score is in the Fit card; the rest is in its menu (#221)", async () => {
+  it("the header keeps status, ring and short location; the settings score is on the Evaluation page; the rest is in its menu (#221)", async () => {
     const page = await readFile("src/renderer/JobWorkspace.tsx", "utf8");
     const head = page.slice(page.indexOf('<header className="job-head">'), page.indexOf("</header>", page.indexOf('<header className="job-head">')));
     expect(head).not.toContain("<StatusPill");
     expect(head).toContain("locationLine(job.location, job.role?.workMode ?? null)");
     expect(head).not.toContain("Settings <strong");
-    const fit = page.slice(page.indexOf("function FitPanel"), page.indexOf("function JobProgress"));
+    const fit = page.slice(page.indexOf("function FitPanel"), page.indexOf("type AskedRow"));
     expect(fit).toContain("Settings {settingsScoreLabel(score)}");
     expect(head).toMatch(/<details className="jobs-more job-head-more">[\s\S]*Added \{formatJobDate[\s\S]*Edit details/);
     expect(page.match(/<PdfTextSizeSelect/g)).toHaveLength(1);
@@ -160,10 +163,10 @@ describe("Lists that repeat themselves (U82, #167)", () => {
     expect(setup.indexOf('className="setup-table"')).toBeLessThan(setup.indexOf('<details className="setup-done-group'));
   });
 
-  it("Job Search keeps the Quick fit note as a tip and has no notices or per-match explanations (#201)", async () => {
+  it("Job Search keeps the quick score note as a tip and has no notices or per-match explanations (#201)", async () => {
     const search = await readFile("src/renderer/JobSearchView.tsx", "utf8");
     const css = await readFile("src/renderer/layout.css", "utf8");
-    expect(search).toContain('<InfoTip label="About fit scores">');
+    expect(search).toContain('<InfoTip label="About scores">');
     expect(search).not.toContain("find-note");
     expect(css).not.toContain(".find-callout");
     for (const gone of ["find-callout", "find-why", "find-tab-note", "Quick check:", "Ranked by", "To learn:"]) expect(search, gone).not.toContain(gone);
@@ -205,7 +208,7 @@ describe("Show less, reveal on demand: job page (U89, #184)", () => {
     const dashboard = page.slice(page.indexOf("export function JobWorkspaceDashboard"), page.indexOf("type ApplicationView"));
     expect(dashboard.match(/role="tablist"/g)).toHaveLength(1);
     expect(dashboard).not.toContain("<SubTabs<ApplicationView>");
-    for (const label of ['"Overview"', '"Resume"', '"Cover letter"', '"Posting"', '"Checks and fit"', '"Files"']) expect(dashboard).toContain(`label: ${label}`);
+    for (const label of ['"Overview"', '"Resume"', '"Cover letter"', '"Posting"', '"Evaluation"', '"Files"']) expect(dashboard).toContain(`label: ${label}`);
   });
 
   it("the main button makes the PDFs; each one's file actions are in its document's menu (U208)", async () => {
@@ -213,7 +216,7 @@ describe("Show less, reveal on demand: job page (U89, #184)", () => {
     const docs = await readFile("src/renderer/Documents.tsx", "utf8");
     expect(page).not.toContain("function JobPdfExportButton");
     expect(page).toContain('toast(coverLetterMarkdown ? "PDFs saved." : "Resume PDF saved.")');
-    expect(docs.slice(docs.indexOf("export function PdfChip"), docs.indexOf("function pdfFileActions"))).toContain("if (!pdf?.pdf) return null;");
+    expect(docs.slice(docs.indexOf("export function PdfChip"), docs.indexOf("function pdfFileActions"))).toContain("if (!pdf.pdf) return null;");
     // The chip can only be dragged with a pointer, so it opens the same file actions as the menu (#792).
     expect(docs.match(/pdfFileActions\(\{ \.\.\./g)).toHaveLength(2);
     expect(docs.slice(docs.indexOf("function pdfFileActions"), docs.indexOf("function PdfFileItems"))).toMatch(/revealPdf[\s\S]*copyPdfPath|copyPdfPath[\s\S]*revealPdf/);
@@ -224,7 +227,7 @@ describe("Show less, reveal on demand: Agy panel (U89, #186)", () => {
   it("a finished run is one line that opens; a failed run opens by itself", async () => {
     const panel = await readFile("src/renderer/TerminalPanel.tsx", "utf8");
     const bar = panel.slice(panel.indexOf("function RunStatusBar"), panel.indexOf("export function TerminalPanel"));
-    expect(bar).toContain('<details className={`run-status is-${run.state}`} aria-label="Latest run" open={run.state === "failed"}>');
+    expect(bar).toContain('<details className={`run-status is-${runFailed(run) ? "failed" : "passed"}`} aria-label="Latest run" open={runFailed(run)}>');
     expect(bar).toContain('<summary className="run-status-line">');
     expect(bar).not.toContain("Top ${run.issues.length} issues");
   });
@@ -278,12 +281,12 @@ describe("Show less, reveal on demand: sidebar and saved messages (U89, #187)", 
 });
 
 describe("Job tabs: plain tabs and one More menu (#547, #550; U195, U199)", () => {
-  it("documents are plain tabs; Checks and fit and the Posting sit in a More menu with a description each", async () => {
+  it("documents are plain tabs; Evaluation and the Posting sit in a More menu with a description each", async () => {
     const page = await readFile("src/renderer/JobWorkspace.tsx", "utf8");
     expect(page).not.toContain("<TabMenu");
     expect(page).toContain("...tabItems.filter((item) => !item.more).map(tabButton)");
     expect(page).toContain('<JobMoreMenu key="more"');
-    expect(page).toMatch(/<summary role="tab" id="job-tab-more"[^>]*>More\{waiting/);
+    expect(page).toMatch(/<summary role="tab" id="job-tab-more"[^>]*>More<span/);
     expect(page).toContain('role="menuitemradio" aria-checked={active?.id === item.id}');
   });
   it("the resume and letter offer Compare with base, not the posting beside them", async () => {
@@ -390,16 +393,6 @@ describe("Job Search match card (#345)", () => {
   });
 });
 
-describe("Fit card must-haves (U207)", () => {
-  it("counts each must-have once, gaps first", async () => {
-    const { mustHaveLine } = await import("../src/renderer/JobWorkspace");
-    const statuses = ["met", "met", "met", "met", "learnable", "learnable", "learnable", "learnable"];
-    expect(mustHaveLine(statuses.map((status) => ({ status })))).toBe("4 of 8 must-haves to learn");
-    expect(mustHaveLine([{ status: "met" }, { status: "blocker" }])).toBe("1 blocker in 2 must-haves");
-    expect(mustHaveLine([{ status: "learnable" }, { status: "blocker" }, { status: "met" }])).toBe("1 blocker and 1 to learn, of 3 must-haves");
-    expect(mustHaveLine([{ status: "met" }, { status: "met" }])).toBe("All 2 must-haves met");
-  });
-});
 
 // U207: the check groups name what is wrong, and the Overview count says drafted, not ready.
 describe("check group names and the Overview drafted count", () => {

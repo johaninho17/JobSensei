@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, expect, it, vi } from "vitest";
 import { exportMarkdownPdf, previewPdf } from "../electron/pdf-export";
+import { pdfNotes } from "../src/renderer/JobWorkspace";
 import { pagesTooLong } from "../src/renderer/Documents";
 
 const printed = vi.hoisted(() => ({ pages: 1, html: [] as string[] }));
@@ -41,10 +42,11 @@ it("is drawn from the same page as the PDF, and saves nothing", async () => {
   expect(await files()).not.toEqual(before);
 });
 
-it("shows a document that is too long and says so, though its PDF is refused", async () => {
+it("shows a document that is too long and says so, and its PDF is still made (#823)", async () => {
   printed.pages = 3;
   const page = await previewPdf(root, letter);
   expect(page).toMatchObject({ pages: 3, tooLong: true, allowedPages: 1 });
-  expect(pagesTooLong("letter", page)).toBe("The letter takes 3 pages and may take 1. Shorten it before you make the PDF.");
-  await expect(exportMarkdownPdf(root, letter)).rejects.toThrow(/3 pages/);
+  expect(pagesTooLong("letter", page)).toBe("The letter takes 3 pages and may take 1.");
+  expect(await exportMarkdownPdf(root, letter)).toMatchObject({ pageCount: 3, validationStatus: "failed" });
+  expect(pdfNotes([{ artifactType: "cover-letter", pageCount: 3, validationStatus: "failed" }], [])).toEqual(["The cover letter takes 3 pages."]);
 });

@@ -38,8 +38,17 @@ describe("Jobs page views and filters (#518)", () => {
     expect(page).not.toContain("Not prepared");
     expect(page).not.toMatch(/columnheader"?[^>]*>Interview</);
     expect(page).toContain('className="filter-chips"');
-    // One count (U98): the header names the sidebar's live-application number.
-    expect(page).toMatch(/export function jobsHeadCount[\s\S]*liveApplicationCount\(jobs\)/);
+    // The strip, Active and All show the counts, after search and filters; only a screen reader hears the number shown (#823).
+    expect(page).not.toMatch(/live application|status=\{jobs\.length/);
+    expect(page).toContain('<p className="sr-only" role="status">{plural(visibleJobs.length, "job")} shown</p>');
+    expect(page).toMatch(/counted = useMemo\(\(\) => jobs\.filter\(\(job\) => matches\(job, filter\) && found\(job\)\)/);
+  });
+
+  it("keeps the place and the date in a row where the columns have no room (#823)", async () => {
+    const css = await readFile(join(process.cwd(), "src/renderer/layout.css"), "utf8");
+    const narrow = css.slice(css.indexOf(".job-row-place { display: none; }"));
+    expect(narrow).toMatch(/max-width: 820px\) \{\n  \.job-col-wide \{ display: none; \}\n  \.job-row-place \{ display: block;/);
+    expect(narrow).toContain(".job-row > .job-cell-date { grid-area: 2 / state;");
   });
 
   it("lists Role and Company as their own columns, with no company initial standing in for the role (#551, U202)", async () => {

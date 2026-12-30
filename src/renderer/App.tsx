@@ -9,7 +9,7 @@ import { isRecordingPath } from "../shared/recordings";
 import { activeInterviews } from "../shared/interview-progress";
 import { createPortal } from "react-dom";
 import { TRACKER_STATUSES, type JobQueue, type JobTrackerUpdate, type TrackerStatus, type RunStatus, type ApplicationStatus, type CandidateProfile, type ContextManifest, type FilePreview, type FileTreeNode, type InterviewOverview, type AutoArchiveDays, type JobFolderSummary, type RememberedApplication, type SearchResult, type Settings, type WorkspaceSummary } from "../shared/schemas";
-import { newQueueItem, joinQueue, queueItemFor, queuePlace, quotaWaitText, withJobBack, withoutJob } from "../shared/job-queue";
+import { canGoFirst, newQueueItem, joinQueue, moveToFront, queueItemFor, queuePlace, quotaWaitText, withJobBack, withoutJob } from "../shared/job-queue";
 import { taskForAction } from "../shared/agy-models";
 import { jobsToCsv } from "../shared/jobs-csv";
 import { TRACKER_LABELS, effectiveAppliedAt, effectiveStatus, isArchived, liveApplicationCount, readyToSend, STALE_DAYS, staleApplications, draftedAgain, undoMove } from "../shared/tracker";
@@ -38,7 +38,7 @@ import { findDuplicateJob, NO_FACETS } from "../shared/job-organize";
 import { isTypingTarget, routeFile, routePaste } from "../shared/drop-router";
 import { autoDraftPicks, searchProgressText, type SearchRun, type SearchStatus } from "../shared/job-search";
 import { IS_MAC, type JobWorkspaceTab, type PromptRequest, displayJobName, jobCompany, filePaths, findNode, messageOf, OPEN_SETTINGS_EVENT, onFavoritesChanged, plural, storedFavoriteJobIds, workspaceLabel, jobLabel } from "./app-shared";
-import { RUN_KIND_LABEL, RUN_STATE_LABEL, TerminalPanel } from "./TerminalPanel";
+import { RUN_KIND_LABEL, runFailed, TerminalPanel } from "./TerminalPanel";
 import { CSV_COLUMNS, JobsHome, SetupLine, jobsTabsWithCounts, type JobsFilter, type JobsTab } from "./JobsHome";
 import { ContextAdder, ContextHome, SetupHome } from "./SetupAndContext";
 import { FirstSetup } from "./FirstSetup";
@@ -241,7 +241,8 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   async function queueJob(input: { kind: "link"; url: string; batch?: { index: number; size: number } } | { kind: "paste"; text: string; note?: string; html?: string } | { kind: "found"; id: string; auto?: boolean } | { kind: "saved"; jobId: string } | { kind: "staged"; id: string; url: string | null; company: string; title: string }, manual: boolean): Promise<number> {
     // The app says what setup is missing before a job reaches Agy (electron/setup-readiness.ts owns the rules).
     const ready = await loadReadiness();
-    if (ready && !ready.ready) throw new Error(needsOnlyAgy(ready) ? ready.blocker! : `${ready.blocker} Open Profile in the sidebar.`);
+    // "Draft now" joins the line without a sign-in: the job's page then says it waits for one, with the button (#823).
+    if (ready && !ready.ready && !(input.kind === "saved" && needsOnlyAgy(ready))) throw new Error(needsOnlyAgy(ready) ? ready.blocker! : `${ready.blocker} Open Profile in the sidebar.`);
     // Links are fetched here, by the app: Agy's sandbox has no network. The saved posting is queued like a paste,
     // and a page that can't be read is reported now instead of stalling the queue.
     const item = newQueueItem({ kind: "paste", label: null, note: input.kind === "paste" ? input.note : null }, new Date(), manual);
@@ -309,11 +310,11 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       const saved = await window.sensei.jobs.saveStaged(item.id).catch(() => null);
       if (saved) { item.jobId = saved.jobId; void refresh(true); }
     }
-    return addToQueue(item);
+    return addToQueue(item, input.kind === "saved");
   }
-  /** Adds a staged posting to this window's queue; returns how many jobs are ahead of it. */
-  async function addToQueue(item: JobQueue["items"][number]): Promise<number> {
-    const joined = joinQueue(queueRef.current, item);
+  /** Adds a staged posting to this window's queue, before the waiting ones for "Draft now"; returns how many jobs are ahead of it. */
+  async function addToQueue(item: JobQueue["items"][number], first = false): Promise<number> {
+    const joined = joinQueue(queueRef.current, item, first);
     if (!joined.added) throw new Error("This job is already waiting for Agy.");
     await saveQueue(joined.queue);
     return joined.ahead;
@@ -403,7 +404,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
       void window.sensei.questions.auto(run.jobId).catch(() => undefined);
     }
     if (previous?.state === "running" && run && run.state !== "running" && previous.kind === run.kind && previous.jobId === run.jobId) {
-      notify(`${RUN_KIND_LABEL[run.kind]} finished`, `${run.label}: ${RUN_STATE_LABEL[run.state]}`);
+      notify(runFailed(run) ? run.kind === "fetch" ? "A posting could not be read" : `${RUN_KIND_LABEL[run.kind]} stopped` : `${RUN_KIND_LABEL[run.kind]} finished`, run.label);
     }
   };
   useEffect(() => {
@@ -871,8 +872,12 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   async function draftSavedJob(jobId: string): Promise<void> {
     setError(null); setDraftProblem(null);
     try {
-      const ahead = await queueJob({ kind: "saved", jobId }, true);
-      showToast(`Sent for drafts${ahead ? ` (${ahead} ahead in the queue)` : ""}.`);
+      // Already waiting: it moves to the front instead of standing in the line twice (#823).
+      const waiting = queueItemFor(queueRef.current, jobId);
+      const ahead = waiting?.status === "queued"
+        ? (await saveQueue(moveToFront(queueRef.current, waiting.id)), queueRef.current.items.some((item) => item.status === "running") ? 1 : 0)
+        : await queueJob({ kind: "saved", jobId }, true);
+      showToast(ahead ? "Next in line, after the job Agy is drafting now." : "Next in line for Agy.");
     } catch (caught) {
       const message = messageOf(caught, "Unable to send this job for drafts.");
       if (currentLocation.kind === "job" && viewedJob?.id === jobId) setDraftProblem({ jobId, message });
@@ -1481,7 +1486,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
           onRefresh={loadReadiness} onAddJob={() => openAddJob(null)} /> : preview ? <>
           <div className="viewer-header"><div><h1>{preview.name}</h1>{preview.jobCompany && <p className="viewer-subtitle">{[preview.jobCompany, preview.jobTitle].filter(Boolean).join(", ")}</p>}</div><div className="viewer-header-actions"><span className={`label ${preview.canPreview ? "source" : "muted"}`}>{preview.fileType.toUpperCase()}</span><button className="btn-quiet" onClick={closeDocument}>Close</button></div></div>
           <DocumentView key={`${preview.relativePath}:${currentLocation.kind === "document" ? currentLocation.anchor ?? "" : ""}`} preview={preview} isBaseResume={preview.relativePath === baseResume} focusAnchor={currentLocation.kind === "document" ? currentLocation.anchor : undefined} onExported={() => void refresh()} onSaved={markdownSaved} />
-        </> : currentLocation.kind === "job" && viewedJob ? <JobWorkspaceDashboard {...(FEATURES.agyPage ? { findConversation: () => conversationAbout(viewedJob.id), onOpenConversation: (id: string) => void openConversation(id) } : {})} draftProblem={draftProblem?.jobId === viewedJob.id ? draftProblem.message : null} onAskAgy={() => setRightPanelOpen(true)} evaluationRequest={evaluationRequest} onOpenJobs={() => void showPage("jobs-home")} job={viewedJob} status={applicationStatus} applicationLoading={applicationLoading} overview={interviewOverview} interviewLoading={interviewLoading} jobTree={jobTree} jobActions={jobActions} queuePlace={queuePlace(jobQueue, viewedJob.id, needsSignIn)} onStatus={setApplicationStatus} onSelect={selectFile} activeTab={currentLocation.tab} activeRoundId={currentLocation.roundId} onNavigate={openJobView} onInsertPrompt={insertJobPrompt} onUpdateTracker={async (update) => { await updateTracker(viewedJob.id, update); }} onJobChanged={(next) => { setJobs((current) => current.map((job) => job.id === next.id ? next : job)); showToast(`${jobCompany(next)}: details saved`); }} onJobRenamed={(oldId, next) => { setJobs((current) => current.map((job) => job.id === oldId ? next : job)); openJobView(next.id, currentLocation.tab); showToast(next.id === oldId ? "The folder already matches" : `Renamed to ${next.id}`); }} />
+        </> : currentLocation.kind === "job" && viewedJob ? <JobWorkspaceDashboard {...(needsSignIn ? { onSignIn: () => runSetupAction("agy") } : {})} {...(FEATURES.agyPage ? { findConversation: () => conversationAbout(viewedJob.id), onOpenConversation: (id: string) => void openConversation(id) } : {})} draftProblem={draftProblem?.jobId === viewedJob.id ? draftProblem.message : null} onAskAgy={() => setRightPanelOpen(true)} evaluationRequest={evaluationRequest} onOpenJobs={() => void showPage("jobs-home")} job={viewedJob} status={applicationStatus} applicationLoading={applicationLoading} overview={interviewOverview} interviewLoading={interviewLoading} jobTree={jobTree} jobActions={jobActions} queuePlace={queuePlace(jobQueue, viewedJob.id, needsSignIn)} onDraftNow={canGoFirst(jobQueue, viewedJob.id) ? () => void draftSavedJob(viewedJob.id) : null} onStatus={setApplicationStatus} onSelect={selectFile} activeTab={currentLocation.tab} activeRoundId={currentLocation.roundId} onNavigate={openJobView} onInsertPrompt={insertJobPrompt} onUpdateTracker={async (update) => { await updateTracker(viewedJob.id, update); }} onJobChanged={(next) => { setJobs((current) => current.map((job) => job.id === next.id ? next : job)); showToast(`${jobCompany(next)}: details saved`); }} onJobRenamed={(oldId, next) => { setJobs((current) => current.map((job) => job.id === oldId ? next : job)); openJobView(next.id, currentLocation.tab); showToast(next.id === oldId ? "The folder already matches" : `Renamed to ${next.id}`); }} />
           // Until the first read is done these pages would say "Nothing here"; the line below says it is reading.
           : loading && !jobs.length && ["overview-home", "jobs-home", "interviews-home", "mock-home"].includes(currentLocation.kind) ? null
           : FEATURES.jobSearch && currentLocation.kind === "search-home" ? <JobSearchView key={currentLocation.focus ?? ""} ranking={effectiveBehavior(candidateProfile?.preferences.agy).search} status={searchStatus} focusId={currentLocation.focus} onQueueFound={(id, auto) => queueJob({ kind: "found", id, auto }, !auto)} onQueueSaved={(jobId) => queueJob({ kind: "saved", jobId }, true)} onOpenJob={openJob} onToast={showToast} />

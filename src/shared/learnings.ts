@@ -17,8 +17,6 @@ export type Learnings = {
   interviewed: number;
   /** Jobs that reached each stage or further. */
   funnel: Array<{ stage: FunnelStage; count: number }>;
-  /** Average fit by the furthest stage reached ("none" = applied, no interview). */
-  fitByStage: Array<{ stage: FunnelStage | "none"; jobs: number; averageFit: number | null }>;
   /** Interview rate by work mode and by level. */
   bySetup: Array<{ label: string; applied: number; interviewed: number }>;
   /** Interview rate by the settings band the drafts were made under (#88); applied jobs with drafts only. */
@@ -29,8 +27,6 @@ export type Learnings = {
   gapTerms: Array<{ term: string; noInterview: number; interviewed: number }>;
   /** The user's own reasons, newest first. */
   reasons: Array<{ jobId: string; company: string; stage: string; result: string; reason: string }>;
-  /** Jobs with interview prep but no recorded interview: data still to add. */
-  unrecorded: number;
 };
 
 const ROUND_TO_STAGE: Record<InterviewRoundKind, FunnelStage | null> = { recruiter: "recruiter", hiring_manager: "hiring_manager", practical: "practical", final: "final", other: "recruiter" };
@@ -44,7 +40,6 @@ export function furthestRecordedStage(job: Pick<JobFolderSummary, "tracker">): F
   return stages.sort((a, b) => FUNNEL_STAGES.indexOf(b) - FUNNEL_STAGES.indexOf(a))[0] ?? null;
 }
 
-const average = (values: number[]) => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
 function median(values: number[]): number | null {
   if (!values.length) return null;
   const sorted = [...values].sort((a, b) => a - b);
@@ -64,10 +59,6 @@ export function computeLearnings(jobs: JobFolderSummary[]): Learnings {
   const interviewed = applied.filter((job) => stageOf.get(job.id));
   const notInterviewed = applied.filter((job) => !stageOf.get(job.id));
   const funnel = FUNNEL_STAGES.map((stage) => ({ stage, count: interviewed.filter((job) => FUNNEL_STAGES.indexOf(stageOf.get(job.id)!) >= FUNNEL_STAGES.indexOf(stage)).length }));
-  const fitByStage = (["none", ...FUNNEL_STAGES] as const).map((stage) => {
-    const group = applied.filter((job) => (stageOf.get(job.id) ?? "none") === stage);
-    return { stage, jobs: group.length, averageFit: average(group.map((job) => job.rating).filter((value): value is number => value !== null)) };
-  }).filter((row) => row.jobs > 0);
   const bySetup: Learnings["bySetup"] = [];
   const addGroup = (label: string, match: (job: JobFolderSummary) => boolean) => {
     const group = applied.filter(match);
@@ -97,13 +88,11 @@ export function computeLearnings(jobs: JobFolderSummary[]): Learnings {
     applied: applied.length,
     interviewed: interviewed.length,
     funnel,
-    fitByStage,
     bySetup,
     bySettings: SETTINGS_BANDS.map((band) => { const group = applied.filter((job) => settingsBandOf(job) === band.band); return { band: band.band, label: band.label, applied: group.length, interviewed: group.filter((job) => stageOf.get(job.id)).length }; }).filter((row) => row.applied > 0),
     pay: { interviewed: median(interviewed.map(yearlyPay).filter((value): value is number => value !== null)), notInterviewed: median(notInterviewed.map(yearlyPay).filter((value): value is number => value !== null)) },
     gapTerms,
     reasons,
-    unrecorded: jobs.filter((job) => (job.interviewRoundCount ?? 0) > 0 && !reachedInterview(job)).length,
   };
 }
 

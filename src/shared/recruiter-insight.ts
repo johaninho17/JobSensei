@@ -78,7 +78,7 @@ export function shortlistText(name: string, proposals: Proposal[]): string {
   return [
     `Hi ${first},`,
     "",
-    `I found ${proposals.length} job${proposals.length === 1 ? "" : "s"} that fit what you're looking for. Reply with the numbers you'd like me to apply to:`,
+    `I found ${proposals.length} job${proposals.length === 1 ? "" : "s"} that match what you're looking for. Reply with the numbers you'd like me to apply to:`,
     "",
     ...proposals.map((proposal, index) => `${index + 1}. ${[proposal.company, proposal.title].filter(Boolean).join(": ") || "Job"}${proposal.reasons.length ? ` (${proposal.reasons.slice(0, 3).join("; ")})` : ""}${proposal.url ? `\n   ${proposal.url}` : ""}`),
   ].join("\n");

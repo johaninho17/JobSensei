@@ -19,7 +19,7 @@ export function instructionProblem(lines: string[]): string | null {
   return long >= 0 ? `Line ${long + 1} is longer than ${AGY_INSTRUCTION_LIMITS.characters} characters.` : null;
 }
 
-export const PDF_SIZE_LABEL: Record<PdfTextSize, string> = { auto: "Auto fit", large: "5% larger", largest: "10% larger" };
+export const PDF_SIZE_LABEL: Record<PdfTextSize, string> = { auto: "Automatic", large: "5% larger", largest: "10% larger" };
 const message = (caught: unknown) => (caught instanceof Error ? caught.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") : "Something went wrong.");
 
 export function RecruiterSettingsDialog({ onClose, onSaved }: { onClose: () => void; onSaved?: () => void }) {
