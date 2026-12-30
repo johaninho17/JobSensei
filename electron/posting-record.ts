@@ -12,10 +12,10 @@ import { languageOf, LEGAL, postingLists, PROCESS_LINE, sectionKind } from "./po
 import { locationHeadingLine, parseJobDescriptionMetadata } from "./job-description";
 import { postingReading } from "../src/shared/posting-reading";
 import { POSTING_BOARDS, POSTING_EXPECTED_FIELDS, type PostingBlock, type PostingSection, type PostingSectionKind, POSTING_SCHEMA_VERSION, postingRecordSchema, type PostingPay, type PostingRecord, type PostingWorkSetup } from "../src/shared/posting";
-import { mistypedAmount, salaryInThousands, sharedThousands } from "../src/shared/pay";
+import { mistypedAmount, HOURLY, periodOf, sharedThousandsAfter, writtenThousands, sharedThousands } from "../src/shared/pay";
 
 /** Bump when any parsing rule changes: saved records with an older version are rebuilt. */
-export const POSTING_PARSER_VERSION = 29;
+export const POSTING_PARSER_VERSION = 30;
 export { sectionKind };
 export const POSTING_RECORD_FILE = ".sensei/posting.json";
 
@@ -224,7 +224,8 @@ const MILLIONS = /^\s*(?:m|mm|b|bn|million|billion)\b/i;
  * funding, revenue), perks, millions, and a $0 start count against it. Below 1 it isn't treated as pay.
  */
 /** "165,000 USD" / "USD 165,000" written with the currency's sign, so one amount pattern reads every form (#172). */
-function withSigns(line: string): string {
+function withSigns(written: string): string {
+  const line = writtenThousands(written);
   const sign: Record<string, string> = { USD: "$", GBP: "£", EUR: "€" };
   return line
     // "3.400 € bis 4.100 €", "de 3.400 à 4.100 €", "€ 3.400 – € 4.100", "3.400,00 €": points between thousands, a comma
@@ -314,16 +315,35 @@ const amountsOf = (line: string) => [...withSigns(line).matchAll(new RegExp(AMOU
 /**
  * The header's "Pay:" line was often written by the app itself, from the same text. When a line of the posting holds
  * the same amounts, that line is read again instead, with its own words ("per class", "increase"), so a reading an
- * older version got wrong doesn't stay (#829). A pay only the board's data gives has no such line and stands.
+ * older version got wrong doesn't stay (#829). A header with thousands the posting never wrote loses them (#832).
+ * A pay only the board's data gives has no such line and stands.
  */
 function withoutReadPay(lines: string[]): string[] {
   const source = lines.findIndex((line) => /^source(?: url)?\s*:/i.test(line));
   const at = lines.slice(0, Math.max(source, 0)).findIndex((line) => HEADER_PAY.test(line));
   if (at < 0) return lines;
   const base = amountsOf(lines[at]!.split(/\s·\s/)[0]!);
-  const stated = base.length > 0 && lines.slice(source + 1).some((line) => { if (/\bOTE\b|on[- ]target/i.test(line)) return false; const found = amountsOf(line); return base.every((value) => found.includes(value)); });
-  return stated ? lines.filter((_line, index) => index !== at) : lines;
+  const body = lines.slice(source + 1).filter((line) => !/\bOTE\b|on[- ]target/i.test(line)).map(endsOf);
+  if (base.length > 0 && body.some((found) => base.every((value) => found.includes(value)))) return lines.filter((_line, index) => index !== at);
+  const all = body.flat();
+  const added = base.length > 0 && base.every((value) => value >= 1000 && !all.includes(value) && all.includes(value / 1000));
+  return added ? lines.map((line, index) => index === at ? line.replace(/(\d)\s?[kK]\b/g, "$1").replace(/\s*(?:\/\s*year\b|\ba year\b)/i, "") : line) : lines;
 }
+/** A line's signed amounts, and a range's end written without its sign ("$21 - 24"). */
+function endsOf(line: string): number[] {
+  const signed = withSigns(line);
+  const end = RANGE.exec(signed)?.[2];
+  const last = end ? amount(end) : null;
+  return last === null ? amountsOf(line) : [...amountsOf(line), last];
+}
+/** "Hourly Pay Range" above the amounts, or the same amounts given by the hour elsewhere ("$35/hr - $40/hr"). */
+function hourlyNear(lines: string[], at: number, min: number, max: number): boolean {
+  const above = lines[at - 1] ?? "";
+  if (HOURLY.test(lines[at]!) || (above.length <= 60 && HOURLY.test(above))) return true;
+  const hourly = lines.filter((line) => HOURLY.test(line)).flatMap(endsOf);
+  return hourly.includes(min) && hourly.includes(max);
+}
+const YEAR_WORD = /\b(?:year|yr|annum|annual(?:ly)?)\b/i;
 
 function basePay(originals: string[], place: string | null = null): PostingPay | null {
   // Of two lines that state a pay ("Seattle - $80,000…", "Dallas - $70,000…"), the one naming the job's own town.
@@ -333,11 +353,12 @@ function basePay(originals: string[], place: string | null = null): PostingPay |
   // Read with currency codes as signs; the posting's own wording is what `line` keeps.
   let line: string | null = null;
   let original = "";
+  let index = 0;
   let best = 0;
-  for (const value of originals) {
+  for (const [at, value] of originals.entries()) {
     const signed = withSigns(value);
     const score = payScore(signed);
-    if (score >= 1 && score + here(signed) > best) { best = score + here(signed); line = signed; original = value; }
+    if (score >= 1 && score + here(signed) > best) { best = score + here(signed); line = signed; original = value; index = at; }
   }
   if (!line || best < 1) return null;
   const match = RANGE.exec(line);
@@ -347,7 +368,9 @@ function basePay(originals: string[], place: string | null = null): PostingPay |
     if (!single || !at) return null;
     // One amount keeps its period in the text, as a range does: "$38" alone doesn't say hour or year.
     const unit = unitAfter(line.slice(at.index + at[0].length));
-    const period = unit ? null : periodOf(sentenceAt(line, at.index, at[0].length), amount(single));
+    const near = sentenceAt(line, at.index, at[0].length);
+    const value = amount(single);
+    const period = unit ? null : periodOf(near, value) ?? (value !== null && value < 1000 && !YEAR_WORD.test(near) && hourlyNear(originals, index, value, value) ? "hour" : null);
     return { text: `${single.trim().replace(/[,.]+$/, "")}${unit ? ` per ${unit}` : period ? `/${period}` : ""}`, min: amount(single), max: amount(single), currency: currencyOf(single), period, line: short(original) };
   }
   let min = amount(match[1]!);
@@ -355,11 +378,12 @@ function basePay(originals: string[], place: string | null = null): PostingPay |
   const sentence = sentenceAt(line, match.index, match[0].length);
   const written = (value: string) => value.trim().replace(/[,.]+$/, "");
   let [from, to] = [written(match[1]!), written(match[2]!).replace(/^(?![$£€])/, match[1]!.trim()[0]!)];
-  // A salary written without its "K" is in thousands, and one "K" after a range covers both ends.
-  if (min !== null && max !== null && salaryInThousands(min, max, sentence)) [min, max, from, to] = [min * 1000, max * 1000, `${from}K`, `${to}K`];
-  else if (min !== null && /k$/i.test(to) && !/k$/i.test(from) && sharedThousands(min, max)) [min, from] = [min * 1000, `${from}K`];
+  // One "K" written for a range covers both ends.
+  if (min !== null && max !== null && /k$/i.test(to) && !/k$/i.test(from) && sharedThousands(min, max)) [min, from] = [min * 1000, `${from}K`];
+  else if (min !== null && max !== null && /k$/i.test(from) && !/k$/i.test(to) && sharedThousandsAfter(min, max)) [max, to] = [max * 1000, `${to}K`];
   const unit = match[4] ? null : unitAfter(line.slice(match.index + match[0].length));
-  const period = unit ? null : periodOf(match[4] ?? sentence, min);
+  let period = unit ? null : periodOf(match[4] ?? sentence, min);
+  if (!unit && !period && min !== null && max !== null && max < 1000 && !YEAR_WORD.test(match[4] ?? sentence) && hourlyNear(originals, index, min, max)) period = "hour";
   const text = `${from}–${to}${unit ? ` per ${unit}` : period ? `/${period}` : ""}`;
   return { text, min, max, currency: currencyOf(match[1]!) ?? (match[3]?.trim().toUpperCase() || null), period, line: short(original) };
 }
@@ -376,17 +400,6 @@ function sentenceAt(line: string, start: number, length: number): string {
 /** "$60–$80 per class": what the amount is paid for, when that is not an hour, a month or a year. */
 const unitAfter = (rest: string): string | null => /^\s*(?:USD|GBP|EUR)?\s*(?:\/|per|an?|each)\s*(class|session|visit|shift|day|week|lesson|game|event|mile|delivery|piece)\b/i.exec(rest)?.[1]?.toLowerCase() ?? null;
 const currencyOf = (value: string) => value.includes("$") ? "USD" : value.includes("£") ? "GBP" : value.includes("€") ? "EUR" : null;
-function periodOf(sentence: string, min: number | null): PostingPay["period"] {
-  // "(10-month contract)", "after 6 months": how long something lasts, never what the pay is counted by.
-  const text = sentence.replace(/\b(?:\d+|six|nine|ten|eleven|twelve)[- ](?:month|year|hour)s?\b/gi, " ");
-  if (/\b(?:hour|hr|h|hourly|stunde|std|heure|hora)\b/i.test(text)) return "hour";
-  if (/\b(?:month|mo|monat|mois|mensuel(?:le)?s?|mes|mensual(?:es)?)\b/i.test(text) || (/\bmonatlich\w*/i.test(text) && (min === null || min < 20000))) return "month";
-  // "$5,412 - $6,578 Monthly"; a yearly salary "paid monthly" stays yearly.
-  if (/(?<!paid )\bmonthly\b/i.test(text) && (min === null || (min >= 200 && min < 20000))) return "month";
-  if (/\b(?:year|yr|annum|annual(?:ly)?|jahr|jahrlich|jährlich|an|annuel|año|anual(?:es)?)\b/i.test(text.replace(/\ban (?!\W|$)/gi, " "))) return "year";
-  return min === null ? null : min >= 10000 ? "year" : min < 200 ? "hour" : null;
-}
-
 // ---- Work setup ------------------------------------------------------------------------------------------
 /** The posting's own words for a job done in one place: "This is an on-site role", "FIFO", "not a remote position". */
 const PLACED_JOB = /\bwork (?:setting|setup|arrangement|location)\s*:\s*(?:on[- ]?site|in[- ]person|in[- ]office)\b|\b(?:this is an? |fully |100% |(?:role|position|job) is (?:based )?|must (?:be|work) )(?:on[- ]?site|in[- ]person|in[- ]office)\b|\bnot (?:a )?remote\b|\b(?:FIFO|fly[- ]in[ ,/-]+fly[- ]out)\b|\bcannot be (?:done|performed|worked) remotely\b/i;

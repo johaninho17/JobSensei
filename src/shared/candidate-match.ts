@@ -33,6 +33,8 @@ const MODE_LABEL = { remote: "Remote", hybrid: "Hybrid", onsite: "On-site" } as 
 export function yearlyPay(pay: PostingFacts["pay"]): { min: number | null; max: number | null } {
   if (!pay || (pay.currency && pay.currency !== "USD" && pay.currency !== "$")) return { min: null, max: null };
   const factor = pay.period === "hour" ? 2080 : pay.period === "month" ? 12 : 1;
+  // A small amount with no period ($21) says nothing about a year, so it is not compared with a floor (#832).
+  if (!pay.period && (pay.max ?? pay.min ?? 0) < 1000) return { min: null, max: null };
   return { min: pay.min === null ? null : pay.min * factor, max: pay.max === null ? null : pay.max * factor };
 }
 
