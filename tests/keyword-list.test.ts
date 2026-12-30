@@ -4,12 +4,12 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { workspace } from "./fixtures/sample-workspace";
 import { createEvidenceSnapshot } from "../electron/evidence-snapshot";
-import { finalizeApplication, finalizeOutput } from "../electron/application-finalize";
+import { finalizeApplication, finalizeOutput, leftOutKeywords } from "../electron/application-finalize";
 import { postingKeywordSchema } from "../src/shared/schemas";
 
 const evaluation = { requirements: [{ id: "req:1", category: "core", classification: "direct", evidenceId: null, blocker: false }, { id: "req:2", category: "technical", classification: "gap", evidenceId: null, blocker: false }], topStrength: null, mainGap: null, recommendation: null };
 
-async function finalize(extra: Record<string, unknown>, skills = "TypeScript") {
+async function finalize(extra: Record<string, unknown>, skills = "TypeScript", again = false) {
   const root = await workspace();
   await createEvidenceSnapshot(root, "sample-role");
   const state = join(root, "jobs", "sample-role", ".sensei");
@@ -18,12 +18,33 @@ async function finalize(extra: Record<string, unknown>, skills = "TypeScript") {
     resume: { skillsLines: [{ text: `**Engineering:** ${skills}`, evidenceIds: [] }], employers: [{ name: "Northstar Labs", bullets: Array.from({ length: 10 }, (_, index) => ({ text: `Configured and tested workflow ${index + 1}.`, evidenceIds: ["context:work:api"] })) }] },
     coverLetter: { date: "November 10, 2026", recipientLines: ["Hiring Manager", "Sample"], salutation: "Dear Hiring Manager,", bodyParagraphs: [{ sentences: [{ text: "I configured and tested API integrations for customer workflows.", evidenceIds: ["context:work:api"] }, { text: "I wrote the setup guides customers used for those integrations.", evidenceIds: ["context:work:docs"] }] }, { sentences: [{ text: "Thank you for your consideration.", evidenceIds: [] }] }], closing: "Sincerely," },
   }));
-  const report = await finalizeApplication(root, "sample-role", false);
+  if (again) await expect(finalizeApplication(root, "sample-role")).rejects.toThrow(/^Fix the draft and run finalize once more:.*API integration/);
+  const report = await finalizeApplication(root, "sample-role", again);
   const evidence = JSON.parse(await readFile(join(state, "application_evidence.json"), "utf8"));
   const posting = await readFile(join(root, "jobs", "sample-role", "original_jd.txt"), "utf8");
   const page = await readFile(join(root, "jobs", "sample-role", "evaluation.md"), "utf8");
   return { report, evidence, posting, evaluation: page };
 }
+
+const backed = { keywords: [{ term: "API integration", status: "backed", evidenceIds: ["context:work:api"] }] };
+
+describe("a resume that comes back as the base resume (#834)", () => {
+  it("is sent back once with the backed keywords it leaves out, and the next draft is kept as it is", async () => {
+    const { report } = await finalize(backed, "TypeScript", true);
+    expect(report.status).toBe("passed");
+    expect(report.issues.map((issue) => issue.code)).toContain("RESUME_KEYWORDS_MISSING");
+  });
+
+  it("asks only for backed keywords the resume doesn't say, and never when the skills were changed", () => {
+    const snapshot = { canonicalResume: { originalSkillsLines: ["**Engineering:** TypeScript, SQL"] } } as never;
+    const draft = (text: string, status: string) => ({ keywords: [{ term: "React", status, evidenceIds: ["a"], inEvidence: null }], resume: { skillsLines: [{ text, evidenceIds: [] }], employers: [] } }) as never;
+    const base = "**Engineering:** TypeScript, SQL";
+    expect(leftOutKeywords(draft(base, "backed"), snapshot, base)).toEqual(["React"]);
+    expect(leftOutKeywords(draft(base, "not_backed"), snapshot, base)).toEqual([]);
+    expect(leftOutKeywords(draft(base, "backed"), snapshot, `${base}\nBuilt screens in React.`)).toEqual([]);
+    expect(leftOutKeywords(draft("**Engineering:** TypeScript, Node.js", "backed"), snapshot, base)).toEqual([]);
+  });
+});
 
 describe("the keyword list in the bundle", () => {
   it.each([[{}], [{ keywords: null }], [{ keywords: [] }]])("a bundle without one (%j) finalizes, and the evaluation says so", async (extra) => {

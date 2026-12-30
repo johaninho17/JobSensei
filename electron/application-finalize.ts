@@ -32,7 +32,7 @@ import {
   roleOccurrence,
 } from "./canonical-resume";
 import { pruneUnsupportedSkills } from "./application-artifacts";
-import { checkKeywords, usableRows } from "./keyword-check";
+import { checkKeywords, missingKeywords, usableRows } from "./keyword-check";
 import { mendSkills, restoreSkillOrder } from "./resume-guards";
 import { withBaseLanguages } from "./spoken-languages";
 import { changedSnapshotSources } from "./evidence-snapshot";
@@ -189,6 +189,19 @@ export function putBackSkillOrder(bundle: ExpandedApplicationBundle, snapshot: E
   const { lines, putBack } = restoreSkillOrder(bundle.resume.skillsLines, snapshot.canonicalResume.originalSkillsLines);
   return putBack.length ? { ...bundle, warnings: [...bundle.warnings, ...putBack], resume: { ...bundle.resume, skillsLines: lines } } : bundle;
 }
+
+/**
+ * Backed keywords a resume leaves out while its skills lines are the base resume's, word for word (#834). A draft that
+ * changed its skills made its own choice and is not asked again.
+ */
+export function leftOutKeywords(bundle: Pick<ExpandedApplicationBundle, "keywords" | "resume">, snapshot: EvidenceSnapshot, resumeMarkdown: string): string[] {
+  const plain = (lines: string[]) => lines.map((line) => line.replace(/[*_\s]+/g, " ").trim()).join("\n");
+  if (!snapshot.canonicalResume || plain(bundle.resume.skillsLines.map((line) => line.text)) !== plain(snapshot.canonicalResume.originalSkillsLines)) return [];
+  return missingKeywords(resumeMarkdown, bundle.keywords ?? []);
+}
+
+/** Asked once per run; the draft that comes back is kept whatever it does with them. */
+export const keywordsAskedMessage = (keywords: string[]): string => `${FIX_DRAFT} the resume is still the base resume, and your own \`keywords\` list marks these as backed while the resume doesn't say them: ${keywords.join(", ")}. Put each one that is a skill, tool or kind of work into the skills line it fits, in the posting's words, with the evidence ID that shows it; a base skill the posting doesn't name may make room when a bullet still says it. Leave out a general word that is no skill, and leave the bullets, the ratings and the letter as they are. This doesn't use up the one correction.`;
 
 /** The bundle's evaluation as the scorer's table: from `evaluation` (#306), or a pre-#306 bundle's markdown. */
 function bundleEvaluationMarkdown(bundle: Pick<ApplicationBundle, "evaluation" | "evaluationMarkdown">): string {
@@ -449,6 +462,12 @@ async function finalizeApplicationUnchecked(workspacePath: string, jobId: string
   const escapedPrefix = (candidateProfile?.identity.artifactPrefix ?? "Candidate").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   if (!new RegExp(`^${escapedPrefix}_[A-Za-z0-9][A-Za-z0-9_-]*_Resume\\.md$`).test(resumeName)) {
     throw new Error("The evidence map does not identify a canonical public resume filename.");
+  }
+  // Before anything is written: a resume that came back as the base one, while the check accepted keywords it could say.
+  const askFor = expandedBundle && persistRunState && !run.keywordsAsked ? leftOutKeywords(expandedBundle, snapshot, resumeMarkdown) : [];
+  if (askFor.length) {
+    await writeJsonAtomic(join(statePath, "application_run.json"), { ...run, keywordsAsked: true, updatedAt: new Date().toISOString() });
+    throw new Error(keywordsAskedMessage(askFor));
   }
   const resumePath = assertInsideWorkspace(jobPath, join(jobPath, resumeName));
   const coverPath = assertInsideWorkspace(jobPath, join(jobPath, "cover_letter.md"));
