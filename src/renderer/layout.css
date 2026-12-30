@@ -356,8 +356,7 @@
 .app-check.is-stale, .app-check.is-invalid { border-left: 4px solid var(--brass); }
 .app-check-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .app-check-head h2 { margin: 0; font-size: var(--fs-24); }
-.app-check-head p, .app-check-next { margin: 2px 0 0; color: var(--muted); }
-.app-check-next strong { color: var(--ink); }
+.app-check-head p { margin: 2px 0 0; color: var(--muted); }
 .app-check-message { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-s); background: var(--sunken); }
 .app-check-docs { display: flex; flex-wrap: wrap; gap: var(--space-4); margin: 0; padding: 0; list-style: none; color: var(--muted); }
 .app-check-docs li { display: flex; gap: 6px; }
@@ -1460,10 +1459,6 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .debrief-review > p { margin: 0 0 var(--space-1); font-size: var(--fs-15); }
 
 /* Scores over time (U134, #289): one row per reviewed interview or mock. */
-.score-trend-wrap { overflow-x: auto; }
-.score-trend { min-width: 0; }
-.score-trend td small { display: block; color: var(--muted); }
-.score-trend-label { overflow-wrap: anywhere; }
 
 /* Interview reviews, summary first (U137, #299): one card with the verdict, three meters, and fixes; answers are one
    line each and open for detail; evidence, progress, and etiquette fold. Tight spacing, body text size. */
@@ -1896,6 +1891,7 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .job-list { border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--raised); overflow: clip; }
 .job-list-head, .job-row { display: grid; grid-template-columns: var(--job-grid); align-items: center; gap: var(--space-3); padding: 0 var(--space-4); }
 .job-list-head { min-height: 32px; border-bottom: 1px solid var(--line); color: var(--muted); font: 600 var(--fs-14) var(--font-ui); }
+.th-pair { display: contents; }
 .job-row { min-height: 40px; border-bottom: 1px solid var(--line); cursor: default; }
 .job-row:last-child { border-bottom: 0; }
 .job-row:hover { background: var(--hover); }
@@ -1914,6 +1910,7 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .job-row-muted { color: var(--muted); font-size: var(--fs-15); }
 .job-row .jobs-row-actions { display: flex; justify-content: flex-end; gap: 2px; }
 .toolbar-spacer { flex: 1; }
+.job-row-line { color: var(--accent); font-weight: var(--fw-strong); white-space: nowrap; }
 .job-row-place { display: none; }
 /* Where the columns have no room (beside the Agy panel, at 1024, at 200 % zoom): the company and the place stand under
    the role, and the date under the status, so nothing is cut or left out (#817, #797, #823). */
@@ -1924,11 +1921,13 @@ summary.run-status-line::-webkit-details-marker { display: none; }
   .jobs-table-list .job-list-head > * { grid-row: 1; }
   .jobs-table-list .job-row { padding-block: var(--space-2); }
   .jobs-table-list .job-row > * { grid-row: 1 / 3; }
-  .jobs-table-list .job-list-head > .job-cell-role, .jobs-table-list .job-row > .job-row-role { grid-area: 1 / main; }
-  .jobs-table-list .job-list-head > .job-cell-company { grid-area: 1 / main; justify-self: end; }
+  .th-pair { display: flex; align-items: center; gap: var(--space-1); white-space: nowrap; }
+  .th-pair > * + *::before { margin-right: var(--space-1); content: "·"; }
+  .th-pair.is-main { grid-column: main; }
+  .th-pair.is-state { grid-column: state; }
+  .jobs-table-list .job-row > .job-row-role { grid-area: 1 / main; }
   .jobs-table-list .job-row > .job-row-company { grid-area: 2 / main; }
   .jobs-table-list .job-cell-state { grid-column: state; }
-  .jobs-table-list .job-list-head > .job-cell-date { grid-area: 1 / state; justify-self: end; }
   .jobs-table-list .job-row:has(> .job-cell-date) > .job-cell-state { grid-row: 1; }
   .jobs-table-list .job-row > .job-cell-date { grid-area: 2 / state; padding-left: var(--space-3); }
   .jobs-table-list > * .jobs-row-actions, .jobs-table-list .job-list-head > :last-child { grid-column: actions; }
@@ -1938,9 +1937,9 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 @container app-page (max-width: 699.98px) {
   .workspace-tabs-row .workspace-tabs { gap: var(--space-3); }
   .job-head-name { flex-basis: 100%; }
-  .job-head-title > .job-head-action, .job-head-name .job-head-action { margin-left: 0; }
-  /* The PDFs have their own line, so the main button and its ⋯ stay side by side (#823). */
-  .pdf-chips { flex-basis: 100%; }
+  .job-head-title > .job-head-action { justify-content: flex-start; margin-left: 0; }
+  /* Beside a main button the PDFs have their own line, so the button and its ⋯ stay side by side (#823); without one all stand on one line. */
+  .job-head-action:has(> .btn-primary) .pdf-chips { flex-basis: 100%; }
 }
 .app-page-toolbar .workspace-search { flex: 0 1 300px; min-height: 30px; padding: 0 var(--space-2); }
 .app-page-toolbar .workspace-search input { min-height: 28px; padding: 0; font-size: var(--fs-15); }
@@ -2197,6 +2196,7 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .better-table { --cols: minmax(200px, 1.2fr) minmax(200px, 1.3fr) 170px 84px 110px; --cols-narrow: minmax(0, 1fr) 72px 104px; }
 .keep-table { --cols: minmax(0, 1fr) 110px; --cols-narrow: minmax(0, 1fr) 100px; }
 .asked-table { --cols: minmax(0, 1fr) 54px 90px; --cols-narrow: minmax(0, 1fr) 54px 90px; }
+.scores-table { --cols: 90px minmax(200px, 1fr) 90px 90px 90px 60px 110px; --cols-narrow: repeat(12, minmax(0, 1fr)); }
 .better-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-4) var(--space-5); align-items: start; margin-top: var(--space-2); }
 .list-page > .job-list { min-width: 0; }
 .list-page-more { justify-self: start; }
@@ -2225,4 +2225,10 @@ summary.run-status-line::-webkit-details-marker { display: none; }
   .row-table .job-row > .is-low > .stacked { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); }
   .row-table .job-row > .is-low::before { flex: 0 0 92px; color: var(--muted); font-size: var(--fs-15); content: attr(data-label); }
   .row-table .job-row > .is-low > * { min-width: 0; }
+  /* The three parts of a score share one line under the interview. */
+  .scores-table .row-table-row > :nth-child(1), .scores-table .row-table-row > :nth-child(6) { grid-column: span 2; }
+  .scores-table .row-table-row > :nth-child(2) { grid-column: span 5; }
+  .scores-table .row-table-row > :nth-child(7) { grid-column: span 3; }
+  .scores-table .job-row > .is-low { grid-column: span 4; }
+  .scores-table .job-row > .is-low::before { flex-basis: auto; }
 }

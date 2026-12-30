@@ -69,6 +69,8 @@ describe("Sensei viewer workspace", () => {
     const job = join(workspace, "jobs", "rating-formats");
     await mkdir(job, { recursive: true });
     for (const [markdown, expected] of [
+      ["- **Score:** 4.30 / 5\n- **Fit Confidence:** high", 4.3],
+      ["- **Weighted Fit Score:** 4.30 / 5", 4.3],
       ["- **Weighted Score:** 4.33 / 5.0", 4.33],
       ["- **Overall Rating**: 4.79 / 5.0", 4.79],
       ["| **Total / Final Score** | **100%** | — | **4.58 / 5.0** |", 4.58],

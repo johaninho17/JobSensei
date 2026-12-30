@@ -1,5 +1,5 @@
 import { JobQueueBox } from "./JobQueueBox";
-import { setQueuePaused } from "../shared/job-queue";
+import { queueWord, setQueuePaused } from "../shared/job-queue";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent } from "react";
 import { jobSettingsScore } from "../shared/agy-behavior";
 import { looksLikePastedPosting } from "../shared/paste-limits";
@@ -315,23 +315,26 @@ export function JobsHome({ jobs, onArchiveQuiet, onOrderChange, onOpenJob, onOpe
   const grid = { "--job-grid": jobGrid(columns, selecting), "--job-grid-stacked": `${selecting ? "28px " : ""}[fit] 52px [main] minmax(0, 1fr) [state] 144px [actions] 64px` } as React.CSSProperties;
   const listHead = <div className="job-list-head" role="row" style={grid}>
     {selecting && <span role="columnheader"><span className="sr-only">Selected</span></span>}
-    {sortHead("fit", "Score")}{sortHead("role", "Role")}{sortHead("company", "Company")}
+    {sortHead("fit", "Score")}
+    {/* Where the rows stack, two facts share a column and their headings stand side by side over it (#827). */}
+    <span role="presentation" className="th-pair is-main">{sortHead("role", "Role")}{sortHead("company", "Company")}</span>
     {fields.location && <span role="columnheader" className="job-col-wide">Location</span>}
-    <span className="job-cell-state">{sortHead("status", "Status")}</span>
-    {fields.added && <span className="job-cell-date">{sortHead("added", byApplied ? "Applied" : "Added")}</span>}
+    <span role="presentation" className="th-pair is-state">{sortHead("status", "Status")}{fields.added && sortHead("added", byApplied ? "Applied" : "Added")}</span>
     <span role="columnheader"><span className="sr-only">Favorite and actions</span></span>
   </div>;
   const place = (job: JobFolderSummary) => (knownFact(job, "location") && job.location) || null;
+  // A job in Agy's line says so where its date stands, or beside its place while dates are off (#827).
+  const inLine = (job: JobFolderSummary) => { const word = queueWord(queue, job.id); return word && <span className="job-row-line">{word}</span>; };
   const renderRows = (list: JobFolderSummary[]) => list.map((job) => <div key={job.id} role="row" data-job-id={job.id} tabIndex={0} className={`job-row${selected.has(job.id) ? " is-selected" : ""}`} aria-selected={selecting ? selected.has(job.id) : undefined} style={grid}
       onClick={(event) => rowClick(job, event)} onDoubleClick={selecting ? () => onOpenJob(job.id) : undefined}
       onKeyDown={(event) => { if (event.target !== event.currentTarget) return; if (event.key === "Enter") { event.preventDefault(); onOpenJob(job.id); } else if (event.key === " ") { event.preventDefault(); rowClick(job, event); } }}>
       {selecting && <span role="cell"><input type="checkbox" className="job-select" checked={selected.has(job.id)} aria-label={`Select ${name(job)}, ${job.title ?? "role"}`} onClick={(event) => event.stopPropagation()} onChange={(event) => toggleSelected(job.id, { shiftKey: (event.nativeEvent as globalThis.MouseEvent).shiftKey })} /></span>}
       <span role="cell"><FitBadge rating={job.rating} gate={jobSettingsScore(job.settingsScore).behavior.fit.gate} /></span>
       <span role="cell" className="job-row-role" title={job.title ?? undefined}>{job.title ?? <span className="muted">Role not recorded</span>}</span>
-      <span role="cell" className="job-row-company"><CompanyMark name={name(job)} /><span className="job-row-name" title={name(job)}>{name(job)}</span>{fields.location && place(job) && <span className="job-row-place" title={place(job)!}>{place(job)}</span>}</span>
+      <span role="cell" className="job-row-company"><CompanyMark name={name(job)} /><span className="job-row-name" title={name(job)}>{name(job)}</span>{fields.location && place(job) && <span className="job-row-place" title={place(job)!}>{place(job)}</span>}{!fields.added && inLine(job)}</span>
       {fields.location && <span role="cell" className="job-row-muted job-col-wide">{place(job) ?? "Not stated"}</span>}
       <span role="cell" className="job-cell-state">{statusSelect(job)}</span>
-      {fields.added && <span role="cell" className="job-row-muted tabular job-cell-date">{byApplied ? effectiveAppliedAt(job) && formatJobDate(effectiveAppliedAt(job)!) : formatJobDate(job.createdAt)}</span>}
+      {fields.added && <span role="cell" className="job-row-muted tabular job-cell-date">{inLine(job) ?? (byApplied ? effectiveAppliedAt(job) && formatJobDate(effectiveAppliedAt(job)!) : formatJobDate(job.createdAt))}</span>}
       <span role="cell" className="jobs-row-actions"><button className={`job-favorite ${favorites.has(job.id) ? "is-favorite" : ""}`} aria-pressed={favorites.has(job.id)} aria-label={`Favorite ${name(job)}, ${job.title ?? "role"}`} onClick={(event) => { event.stopPropagation(); toggleFavorite(job.id); }}>{favorites.has(job.id) ? "★" : "☆"}</button><JobMenuButton job={job} handlers={menuHandlers(job)} /></span>
     </div>);
   const renderList = (groups: Array<{ key: string; label: string; jobs: JobFolderSummary[]; action?: React.ReactNode }>) => <div className="job-list jobs-table-list" role="table" aria-label="Jobs">
@@ -471,7 +474,7 @@ export function JobsHome({ jobs, onArchiveQuiet, onOrderChange, onOpenJob, onOpe
 }
 
 const BOARD_FIRST = 8;
-const COLUMN_WIDTHS: Record<string, string> = { fit: "52px", role: "minmax(96px, 2.2fr)", company: "minmax(148px, 1.3fr)", location: "minmax(0, 1fr)", status: "144px", added: "76px", actions: "64px" };
+const COLUMN_WIDTHS: Record<string, string> = { fit: "52px", role: "minmax(96px, 2.2fr)", company: "minmax(148px, 1.3fr)", location: "minmax(0, 1fr)", status: "144px", added: "112px", actions: "64px" };
 /** The list's columns, the same for the header row and every job row. */
 function jobGrid(columns: string[], selecting: boolean): string {
   return [...(selecting ? ["28px"] : []), ...columns.map((column) => COLUMN_WIDTHS[column]!)].join(" ");

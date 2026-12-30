@@ -4,6 +4,8 @@ import type { RoundAction } from "../shared/interview-progress";
 import { DRAFT_ACTION_ID } from "./job-actions";
 
 export type PdfState = "none" | "stale" | "current";
+/** The open job's next step, as the Agy panel offers it. */
+export type NextStep = { label: string; run: () => void };
 export type MainAction = { kind: "agy" | "pdfs" | "applied" | "round"; label: string; /** Said on hover: what pressing it does beyond its name. */ hint?: string; /** For a round: the tab its button opens. */ tab?: "debrief" | "questions" | "mock" } | null;
 
 /**
@@ -17,7 +19,7 @@ export function mainAction(input: { next: JobAction | undefined; closed: boolean
     if (!marksApplied && pdf === "current") return { kind: "applied", label: "Mark applied" };
     return { kind: "pdfs", label: "Make PDFs", ...(marksApplied ? { hint: "Makes the PDFs and marks the job applied." } : {}) };
   }
-  if (next?.recommended && next.id === DRAFT_ACTION_ID) return { kind: "agy", label: ready ? "Draft again" : "Draft now" };
+  if (next?.recommended && next.id === DRAFT_ACTION_ID) return { kind: "agy", label: next.label };
   // The header does what the round's own button does (#587): Debrief after its day, its prep on the day, else the mock.
   if (next?.recommended && next.id === "start-current-mock") {
     if (round === "debrief") return { kind: "round", label: "Debrief", tab: "debrief" };

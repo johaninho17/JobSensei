@@ -62,7 +62,7 @@ describe("The job page, compact (U79, #157)", () => {
     const page = await readFile("src/renderer/JobWorkspace.tsx", "utf8");
     const head = page.slice(page.indexOf('<header className="job-head">'), page.indexOf("</header>", page.indexOf('<header className="job-head">')));
     // #225: the next step is the one primary action, on the title's line, under a breadcrumb.
-    expect(head).toMatch(/<div className="job-head-title">\s*<div className="job-head-name">\s*<CompanyMark [^>]*\/>\s*<h1 [^\n]*<\/h1>\s*<\/div>[\s\S]*<div className="job-head-action">/);
+    expect(head).toMatch(/<div className="job-head-title">\s*<div className="job-head-name">\s*<CompanyMark [^>]*\/>\s*<h1 [^\n]*<\/h1>\s*<\/div>[\s\S]*<div className="job-head-action"[^>]*>/);
     expect(head).toContain('className="job-head-crumbs"');
     // Counts live on the tabs, and the PDFs have no menu here (U208).
     expect(head).not.toMatch(/check-chip|pdf-menu|next-split/);
@@ -122,14 +122,14 @@ describe("One page header (U82, #165)", () => {
 });
 
 describe("Quieter job page (U82, #166)", () => {
-  it("the header keeps status, ring and short location; the settings score is on the Evaluation page; the rest is in its menu (#221)", async () => {
+  it("the header keeps status, ring and short location; the rest is in its menu (#221)", async () => {
     const page = await readFile("src/renderer/JobWorkspace.tsx", "utf8");
     const head = page.slice(page.indexOf('<header className="job-head">'), page.indexOf("</header>", page.indexOf('<header className="job-head">')));
     expect(head).not.toContain("<StatusPill");
     expect(head).toContain("locationLine(job.location, job.role?.workMode ?? null)");
     expect(head).not.toContain("Settings <strong");
-    const fit = page.slice(page.indexOf("function FitPanel"), page.indexOf("type AskedRow"));
-    expect(fit).toContain("Settings {settingsScoreLabel(score)}");
+    // Nothing could be done with a sent draft's settings number, so it is on no page; Overview compares the settings (#827).
+    expect(page).not.toContain("settingsScoreLabel");
     expect(head).toMatch(/<details className="jobs-more job-head-more">[\s\S]*Added \{formatJobDate[\s\S]*Edit details/);
     expect(page.match(/<PdfTextSizeSelect/g)).toHaveLength(1);
   });
@@ -238,7 +238,12 @@ describe("Show less, reveal on demand: Agy panel (U89, #186)", () => {
     expect(panel).not.toContain("chat-timer-badge");
     expect(panel).toContain('<details className="jobs-more terminal-more" hidden={aboutLine !== null}>');
     expect(panel).not.toContain('aria-label="Hide terminal panel" onClick={onClose}>Hide</button>');
-    expect(panel).toContain("jobActions.filter((action) => action.recommended).slice(0, 1)");
+    // The chip is the job page's own next step: same words, same effect, nothing where the page offers nothing (#827).
+    expect(panel).toContain("onClick={() => { nextStep.run(); textareaRef.current?.focus(); }}>{nextStep.label}</button>");
+    expect(panel).not.toMatch(/Next: \{|action\.recommended/);
+    const page = await readFile("src/renderer/JobWorkspace.tsx", "utf8");
+    expect(page).toContain("onNextStep?.(stepLabel ? { label: stepLabel, run: () => runStep.current() } : null);");
+    expect(page).toContain("runStep.current = canGoNow ?? runMain;");
   });
 });
 

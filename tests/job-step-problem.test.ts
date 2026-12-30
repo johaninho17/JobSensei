@@ -17,7 +17,7 @@ describe("the job page's draft button", () => {
 });
 
 describe("the main button follows the job", () => {
-  const draft = { id: DRAFT_ACTION_ID, label: "Draft", recommended: true } as JobAction;
+  const draft = { id: DRAFT_ACTION_ID, label: "Draft now", recommended: true } as JobAction;
   const input = { next: undefined, closed: false, ready: true, resume: true, pdf: "none" as const, marksApplied: true, round: undefined };
   it("goes from writing to the PDFs, and to applied only where PDFs don't mark it", () => {
     expect(mainAction({ ...input, next: draft, ready: false })).toMatchObject({ kind: "agy", label: "Draft now" });

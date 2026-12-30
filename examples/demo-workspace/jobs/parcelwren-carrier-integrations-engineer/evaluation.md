@@ -1,6 +1,6 @@
 # Application Evaluation
 
-- **Weighted Fit Score:** 4.30 / 5
+- **Score:** 4.30 / 5
 - **Fit Confidence:** medium
 - **Gate Status:** accepted
 

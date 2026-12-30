@@ -2,6 +2,7 @@
 // editions carry it (src/shared/edition.ts lists the modules only some have).
 import { spawn } from "node:child_process";
 import { isQuotaError, modelFlag, type AgyTask, type ModelPick } from "../src/shared/agy-models";
+import { NO_ANSWER } from "../src/shared/agy-waits";
 import { recordHeadlessConversation } from "./agy-conversations";
 import { agyCompactEnv } from "./agy-home";
 import { markSpent, pickModel, recordUsage, type UsageRow } from "./agy-usage";
@@ -81,13 +82,13 @@ export function headlessAgy(options: { agyPath: string; agyHome: string; cwd: st
     const over = () => { ended = true; clearInterval(watch); if (force) clearTimeout(force); signal?.removeEventListener("abort", end); };
     child.on("exit", () => { ended = true; });
     child.on("error", (error) => { over(); reject(error); });
-    child.on("close", (code) => {
+    child.on("close", () => {
       over();
       if (signal?.aborted) return;
       if (timedOut) return;
       let result: { status?: string; response?: string; conversation_id?: string; error?: string; usage?: HeadlessUsage; duration_seconds?: number };
       try { result = JSON.parse(stdout); } catch {
-        reject(new Error((stderr.trim().split("\n").pop() || `Agy exited with code ${code}.`).slice(0, 300)));
+        reject(new Error((stderr.trim().split("\n").pop() || NO_ANSWER).slice(0, 300)));
         return;
       }
       // Conversations the app starts are recorded so old ones can be cleaned up (never the terminal's own), also after a failure.

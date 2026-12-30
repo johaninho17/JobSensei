@@ -5,7 +5,7 @@ import { parseJobDescriptionMetadata } from "./job-description";
 import { isPageMarkLine, normalCompany } from "../src/shared/posting-fields";
 import { DEFAULT_AGY_BEHAVIOR, type AgyBehavior } from "../src/shared/agy-behavior";
 import { FIT_CLASSIFICATION_CREDIT, FIT_GATE } from "../src/shared/fit-credit";
-import { FIT_CATEGORIES, FIT_CLASSIFICATIONS, MUST_HAVE_STATUSES, type EvaluationView } from "../src/shared/evaluation";
+import { FIT_CATEGORIES, FIT_CLASSIFICATIONS, MUST_HAVE_STATUSES, SCORE_NAME, scoreLine, type EvaluationView } from "../src/shared/evaluation";
 export { FIT_CATEGORIES, FIT_CLASSIFICATIONS, MUST_HAVE_STATUSES };
 export type FitCategory = typeof FIT_CATEGORIES[number];
 
@@ -1278,21 +1278,21 @@ export function normalizeEvaluationScore(markdown: string, snapshot?: EvidenceSn
   const checked = verifyMustHaves(withMustHaves, requiredItems, snapshot, logistics).markdown;
   const result = scoreEvaluation(checked, fitSettingsOf(snapshot));
   if (!result) return checked;
-  const scoreLine = `- **Weighted Fit Score:** ${result.score.toFixed(2)} / 5`;
-  const scorePattern = /^.*Weighted Fit Score\*{0,2}\s*:\*{0,2}\s*\d(?:\.\d+)?\s*\/\s*5(?:\.0)?.*$/im;
+  const line = scoreLine(result.score);
+  const scorePattern = new RegExp(`^[^\\w\\n]*${SCORE_NAME.source}\\*{0,2}\\s*:\\*{0,2}\\s*\\d(?:\\.\\d+)?\\s*/\\s*5(?:\\.0)?.*$`, "im");
   let normalized = checked
     .replace(/##\s+Executive Summary\s*\n[\s\S]*?(?=\n#{1,3}\s+|$)/gi, "")
     .replace(/###\s+(?:Category Summary Arithmetic|Category Arithmetic|Category Breakdown|Scoring Breakdown)\s*\n[\s\S]*?(?=\n#{1,3}\s+|$)/gi, "")
     .replace(/\s*\(\d(?:\.\d+)?\s*\/\s*5(?:\.0)?\)/g, "")
     .replace(/\n{3,}/g, "\n\n");
   normalized = scorePattern.test(normalized)
-    ? normalized.replace(scorePattern, scoreLine)
-    : normalized.replace(/^(#{1,2}\s+[^\n]+\n)/, `$1\n${scoreLine}\n`);
+    ? normalized.replace(scorePattern, line)
+    : normalized.replace(/^(#{1,2}\s+[^\n]+\n)/, `$1\n${line}\n`);
   const confidenceLine = `- **Fit Confidence:** ${result.confidence}`;
   const confidencePattern = /^.*Fit Confidence\*{0,2}\s*:\*{0,2}\s*[^\n]+$/im;
   normalized = confidencePattern.test(normalized)
     ? normalized.replace(confidencePattern, confidenceLine)
-    : normalized.replace(scoreLine, `${scoreLine}\n${confidenceLine}`);
+    : normalized.replace(line, `${line}\n${confidenceLine}`);
   const gateLine = `- **Gate Status:** ${gateStatusFor(result, fitSettingsOf(snapshot).gate)}`;
   const gatePattern = /^.*Gate Status\*{0,2}\s*:\*{0,2}\s*[^\n]+$/im;
   normalized = gatePattern.test(normalized)
