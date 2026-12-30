@@ -63,3 +63,21 @@ describe("the overview", () => {
     expect(german.responsibilities).toHaveLength(2);
   });
 });
+
+describe("asks and work, whatever stands above them", () => {
+  it("keeps the ways to meet one ask together", () => {
+    const record = read("## Qualifications", "- 1 year caring for older people", "- **Education and/or Experience**", "A completed nursing assistant course from a recognised school; **OR**", "Four years of paid home care under a registered nurse; **OR**", "A first aid instructor certificate and two years on a ward", "**Shift pattern:**", "Days only");
+    expect(record.requiredItems).toHaveLength(2);
+    expect(record.requiredItems[1]).toBe("Education and/or Experience: A completed nursing assistant course from a recognised school OR Four years of paid home care under a registered nurse OR A first aid instructor certificate and two years on a ward");
+  });
+  it("reads third-person work as duties and a bullet that is a heading as one", () => {
+    const record = read("## Skills for success", "- Contractor shall inspect each lift monthly", "- Contractor shall replace worn cables", "- Contractor will log every fault", "- Qualifications:", "- Requires a lift mechanic licence", "- Two years of maintenance experience is required", "- Work setup: On-site");
+    expect(record.responsibilities).toHaveLength(3);
+    expect(record.requiredItems).toEqual(["Requires a lift mechanic licence", "Two years of maintenance experience is required"]);
+  });
+  it("moves third-person work out of a list of requirements", () => {
+    const record = read("## Requirements", "- 2 years in a kitchen", "- The employee will prepare 80 lunches a day", "- The ideal candidate will have a food hygiene certificate");
+    expect(record.responsibilities).toEqual(["The employee will prepare 80 lunches a day"]);
+    expect(record.requiredItems).toHaveLength(2);
+  });
+});

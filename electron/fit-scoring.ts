@@ -599,7 +599,7 @@ export function postingBody(jobDescription: string): string {
     .replace(/^([ \t]*)([-*•▪◦–])[ \t]*\n(?:[ \t]*\n)*[ \t]*(?=\S)(?![-*•▪◦–#][ \t]*$)/gm, "$1$2 ");
   // A printed page's running header or number ("Northstar | Role Page 2") is not the posting's text (#527).
   const lines = body.split("\n").filter((line) => !isPageMarkLine(line));
-  return joinWrappedLines(lines).flatMap(gluedHeadings).flatMap((line) => {
+  return joinOptions(joinWrappedLines(lines)).flatMap(gluedHeadings).map(bulletHeading).flatMap((line) => {
     // A sentence and the next heading glued into one bold line ("**…4x per week.Your Impact**", #265): the sentence
     // stays as text, the heading becomes its own line.
     const glued = /^(\s*)\*\*(.+?[a-z0-9)][.!?])\s*([A-Z][A-Za-z'’&/ ]{2,40})\*\*(:?)\s*$/.exec(line);
@@ -623,6 +623,43 @@ function gluedHeadings(line: string): string[] {
   }
   const tail = /^(\s*[-*•▪◦]\s.*?(?:[a-z.)]|[A-Z]{4}))((?:[A-Z][a-z]+)(?:[ ,&/]+[\w-]+){0,7}):\**\s*$/.exec(line);
   return tail && tail[2]!.length <= 60 && sectionKind(tail[2]!) !== "other" ? [tail[1]!, `**${tail[2]}**`] : [line];
+}
+/** Where the page's own title stands ("# Paralegal (Clearance Required)"): it names the job, never a section. -1 when it has none. */
+export function titleLine(lines: string[]): number {
+  const first = lines.findIndex((line) => line.trim());
+  return first >= 0 && /^#\s/.test(lines[first]!) && !/^#\s+\W*(?:requirements|qualifications|responsibilities)\W*$/i.test(lines[first]!) ? first : -1;
+}
+/** "- Qualifications:", a list item that is a heading itself (#829). */
+function bulletHeading(line: string): string {
+  const name = /^\s*[-*•▪◦–]\s+(?:\*\*\s*)?(\p{Lu}[^:*.]{3,50}?)\s*(?::\s*(?:\*\*)?|\*\*\s*:)\s*$/u.exec(line)?.[1];
+  return name && name.split(/\s+/).length <= 6 && ["requirements", "responsibilities", "preferred", "benefits"].includes(sectionKind(name)) ? `**${name}:**` : line;
+}
+/**
+ * Ways to meet one ask, written one under the other with OR between them ("A degree in nursing; OR" / "Four years on a
+ * ward"): one item that keeps its options, behind the title it stands under ("- **Education**") (#829).
+ */
+function joinOptions(lines: string[]): string[] {
+  const out: string[] = [];
+  const bare = (line: string) => line.replace(/^\s*[-*•▪◦–]\s+/, "").replace(/\*\*/g, "").trim();
+  const goesOn = (line: string) => /(?:^|[\s;,.)])OR$/.test(bare(line)) || /^or$/i.test(bare(line));
+  for (let index = 0; index < lines.length; index += 1) {
+    const options: string[] = [];
+    let at = index;
+    const next = (from: number) => { let to = from + 1; while (to < lines.length && !lines[to]!.trim()) to += 1; return to; };
+    // "OR" alone on the next line belongs to the option above it.
+    const continues = (from: number) => goesOn(lines[from]!) ? next(from) : lines[next(from)] !== undefined && /^or$/i.test(bare(lines[next(from)]!)) ? next(next(from)) : -1;
+    if (lines[index]!.trim() && !/^\s*#/.test(lines[index]!) && !/^or$/i.test(bare(lines[index]!))) {
+      for (let to = continues(at); to > 0 && to < lines.length && !/^\s*#/.test(lines[to]!); to = continues(at)) { if (!options.length) options.push(bare(lines[index]!)); options.push(bare(lines[to]!)); at = to; }
+    }
+    if (!options.length) { out.push(lines[index]!); continue; }
+    const text = options.map((option) => option.replace(/[\s;,]*\bOR$/, "").trim()).join(" OR ");
+    const above = out.findLastIndex((line) => line.trim());
+    const title = /^\s*[-*•▪◦–]\s+\*\*([^*:]{3,60}):?\s*\*\*:?\s*$/.exec(out[above] ?? "")?.[1]?.trim();
+    if (title && !/^\s*[-*•▪◦–]\s/.test(lines[index]!)) out.splice(above, out.length - above, `- ${title}: ${text}`);
+    else out.push(`- ${text}`);
+    index = at;
+  }
+  return out;
 }
 /** A word a sentence can't end on: a line ending in one was cut by the copy's line width, not by the writer. */
 const OPEN_ENDING = /(?:,|\b(?:the|a|an|and|or|but|of|to|in|on|for|with|by|from|at|as|into|across|between|your|our|their|its|that|which|who|is|are|be|will|can|you|we))$/i;
@@ -753,8 +790,9 @@ export function extractHeadedRequirements(jobDescription: string): string[] {
   let plain = false;
   let grouped = false;
   let capitals = false;
-  for (const line of lines) {
-    if (!line.trim()) continue;
+  const title = titleLine(lines);
+  for (const [index, line] of lines.entries()) {
+    if (!line.trim() || index === title) continue;
     const item = bullet.exec(line)?.[1]?.replace(/[*_]/g, "").trim();
     // Titled groups right under the heading ("### Technical skills", "### Domain"): their bullets are the list.
     if (inside && !item && (grouped || !items.length) && isGroupHeading(line)) { grouped = true; plain = false; continue; }
@@ -878,7 +916,7 @@ const REQUIREMENT_SHAPED = /^(?:\d+\s*[-–]?\s*\d*\+?\s*years?|(?:programming |
  * line; each becomes its own item.
  */
 export function splitSkillList(item: string): string[] {
-  if (item.length < 200 || !item.includes(";")) return [item];
+  if (item.length < 200 || !item.includes(";") || /\sOR\s/.test(item)) return [item];
   return item.replace(/^[\s\S]*?\bfollowing\s*:\s*/i, "").split(/;\s*/).map((part) => part.trim()).filter((part) => part.split(/\s+/).length >= 4);
 }
 

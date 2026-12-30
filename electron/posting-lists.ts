@@ -4,7 +4,7 @@
 import {
   BENEFIT_ITEM, extractHeadedDuties, extractHeadedRequirements, fallbackDuties, headingMeaning, askedAnywhere, isGroupHeading, isHeadingLike,
   isParagraphs, isProse, isRequiredHeading, isSoftItem, means, NOT_A_REQUIREMENT, NOT_REQUIRED_HEADING, postingBody, RESPONSIBILITY_HEADING,
-  sectionHeadingText, splitPreferred, splitSkillList,
+  sectionHeadingText, splitPreferred, splitSkillList, titleLine,
 } from "./fit-scoring";
 import { postingReading } from "../src/shared/posting-reading";
 import type { PostingSectionKind } from "../src/shared/posting";
@@ -89,6 +89,9 @@ const OFFER_LINE = /\b(?:insurance|401\(?k\)?|paid (?:time|holidays?|vacation|pa
 /** A line about the hiring process or the employer's duties under the law: never the work, never an ask. */
 export const PROCESS_LINE = /\b(?:(?:candidates|applicants) (?:may|can|must|should|will)(?: not| only)? (?:re-?apply|submit|apply)\b|(?:may not|cannot|can not) re-?apply\b|(?:attach|submit|send|include|upload)\b.{0,12}\b(?:your|an? (?:updated|current)|a resume|a cv)\b.{0,40}\b(?:cv|resume|application|portfolio|cover letter)|shortlisted (?:candidates|applicants)|(?:candidates|applicants) (?:are|will be) (?:contacted|invited|notified|asked|shortlisted)|invited? .{0,20}\bto (?:an? )?interview|offers? of employment (?:is|are|will)|medical questionnaire|equal opportunity|apply (?:now|today)\b|(?:consider|before) applying\b|best candidate experience|(?:your|our) recruiters?\b.{0,30}\bwill|regardless of (?:race|age|gender)|bewerbungsunterlagen|deine bewerbung|votre candidature|tu candidatura)/;
 
+/** "The contractor shall…", "The post holder will…": work stated in the third person. What they will have or be is an ask. */
+const THIRD_PERSON_DUTY = /^(?:(?:the|an?|this|our) )?(?:[\w-]+ ){0,2}(?:contractor|employee|incumbent|candidate|applicant|individual|person|post ?holder|jobholder)s? (?:shall|will|may)(?: also)? (?!(?:have|hold|possess|need|bring|know|understand|demonstrate|require|receive(?= (?:an?|the|paid|full|competitive|\d))|earn|be|not)\b)[a-z]+/;
+
 /** What a line says about the job: work to do, something asked, something offered, the hiring process, or none of them. */
 export function lineMeaning(line: string, language: Language = "en"): LineMeaning {
   const text = fold(line.replace(/[*_]/g, "")).replace(/^[^\p{L}\d]+/u, "").trim();
@@ -96,6 +99,7 @@ export function lineMeaning(line: string, language: Language = "en"): LineMeanin
   if (PROCESS_LINE.test(text)) return "process";
   const label = /^[^:.]{2,60}:\s*(\S.{8,})$/.exec(text)?.[1];
   const read = (part: string): LineMeaning => {
+    if (THIRD_PERSON_DUTY.test(part)) return "duty";
     if (/^(?:you (?:are|will be) )(?:accountable|responsible) for\b/.test(part)) return "duty";
     if (ASK_START[language].test(part) || (language !== "en" && ASK_START.en.test(part) && /^(?:\d|b\.?a|ph)/.test(part))) return "ask";
     if (language !== "en") return FOREIGN_DUTY[language].test(part) && !ASK_INSIDE[language].test(part) ? "duty" : ASK_INSIDE[language].test(part) ? "ask" : null;
@@ -116,7 +120,7 @@ type Block = { heading: string; kind: PostingSectionKind | "goals"; marked: bool
 
 const BULLET = /^\s*(?:[-*•▪◦]|\d+[.)])\s+(.*)$/;
 /** Facts a page prints among its lines ("Job ID: 383", "Date posted: 29/12/2026"): never a duty or an ask. */
-const FACT_ITEM = /^(?:job|requisition|req|reference|posting) ?(?:id|number|no\.?|#)\s*:|^(?:date )?posted(?: on)?\s*:|^(?:source|company|employer|department|category)\s*:|^#[A-Za-z]/i;
+const FACT_ITEM = /^(?:job|requisition|req|reference|posting) ?(?:id|number|no\.?|#)\s*:|^(?:date )?posted(?: on)?\s*:|^(?:source|company|employer|department|category)\s*:|^(?:work ?(?:setup|setting|place type|arrangement|model|location)|remote (?:type|policy)|(?:employment|job|contract) type|location|reports? to|salary|pay(?: rate| range)?|compensation|gehalt|standort|arbeitsort|einsatzort|vertragsart|lieu(?: de travail)?|salaire|type de contrat|ubicacion|ubicación|salario|tipo de contrato)\s*:\s*\S|^#[A-Za-z]/i;
 const JUNK_HEADING = /^(?:share(?: this)? job|similar jobs|more jobs|other jobs|related jobs|jobs you may like|create a job alert|job alerts?|people also viewed|recommended jobs)$/;
 /** Sections about the employer whose lines read like work ("Act with care", "Move fast") but never are. */
 const NEVER_WORK = /^(?:why|we\b|(?:additional|other|further) information|informations? (?:complementaires?|supplementaires?)|zusatzliche informationen|informacion adicional|not\b|.*\bnot\b|our (?:values|culture|principles|benefits|commitment)|how we)\b|\b(?:values|principles|culture|success (?:looks|measures|metrics)|priorities)\b/;
@@ -140,7 +144,9 @@ function blocksOf(posting: string): Block[] {
   const add = (text: string) => { out.at(-1)!.plain.push(text); out.at(-1)!.lines.push(text); };
   let group: ListKind | null = null;
   const grouped = new Set<number>();
+  const title = titleLine(lines);
   lines.forEach((line, index) => {
+    if (index === title) return;
     const item = BULLET.exec(line)?.[1];
     if (item !== undefined) { if (cleanItem(item) && !FACT_ITEM.test(cleanItem(item))) { out.at(-1)!.bullets.push(cleanItem(item)); out.at(-1)!.lines.push(cleanItem(item)); } return; }
     const text = sectionHeadingText(line);
@@ -204,6 +210,18 @@ function withoutDetails(blocks: Block[], language: Language): Block[] {
   });
 }
 
+/** "The contractor shall…" is work under any heading: those lines leave a list of asks or a heading that says nothing. */
+function withoutWork(blocks: Block[]): Block[] {
+  const works = (line: string) => THIRD_PERSON_DUTY.test(fold(line)) && !PROCESS_LINE.test(fold(line));
+  return blocks.flatMap((block) => {
+    const work = ["requirements", "preferred", "other", "role"].includes(block.kind) ? block.bullets.filter(works) : [];
+    if (!work.length) return [block];
+    const rest = block.bullets.filter((line) => !works(line));
+    const duties: Block = { heading: rest.length ? "" : block.heading, kind: "responsibilities", marked: block.marked, bullets: work, plain: [], lines: work };
+    return rest.length ? [{ ...block, bullets: rest, lines: block.lines.filter((line) => !work.includes(line)) }, duties] : [{ ...duties, plain: block.plain, lines: block.lines }];
+  });
+}
+
 /** What most of a list's lines say, or null when they don't agree. */
 function listMeaning(items: string[], language: Language): { kind: ListKind | "benefits" | "legal" | null; share: number } {
   const total = items.length;
@@ -241,7 +259,7 @@ export function postingLists(posting: string): PostingLists {
 function readLists(posting: string): PostingLists {
   const read = blocksOf(posting);
   const language = languageOf(read.flatMap((block) => [...block.bullets, ...block.plain]).join(" "));
-  const blocks = withoutDetails(read, language);
+  const blocks = withoutWork(withoutDetails(read, language));
   const kinds = new Map<string, PostingSectionKind>();
   const dutiesNamed = blocks.some((block) => block.kind === "responsibilities" && listOf(block).length > 0);
   blocks.forEach((block, index) => {
@@ -288,10 +306,12 @@ function readLists(posting: string): PostingLists {
   const headed = extractHeadedRequirements(posting);
   const listed = from("requirements").flatMap(splitSkillList);
   const besideWork = (item: string) => ["role", "company"].includes(placeOf(item)?.kind ?? "") && lineMeaning(item, language) === "duty";
-  const asked = [...headed.filter((item) => !elsewhere(item, "requirements") && !besideWork(item)), ...listed.filter((item) => !headed.some((whole) => whole.length > item.length && itemKey(whole).includes(itemKey(item))))];
+  // A part of a longer line of work ("…; reviewing case materials; …") is work too.
+  const partOfWork = (item: string) => { const key = itemKey(item); return !place.has(key) && key.length >= 12 && blocks.some((block) => block.kind === "responsibilities" && block.lines.some((line) => itemKey(line).includes(key))); };
+  const asked = [...headed.filter((item) => !elsewhere(item, "requirements") && !partOfWork(item) && !besideWork(item)), ...listed.filter((item) => !headed.some((whole) => whole.length > item.length && itemKey(whole).includes(itemKey(item))))];
   if (!asked.length) asked.push(...askedAnywhere(posting).filter((item) => !["goals", "legal", "benefits"].includes(placeOf(item)?.kind ?? "")));
   const pluses: string[] = [];
-  const required = inOrder(asked).filter((item) => !NOT_A_REQUIREMENT.test(item) && !BENEFIT_ITEM.test(item) && !FACT_ITEM.test(item) && !introLine(item) && !CAPS_TITLE.test(item) && !BARE_PART.test(headingMeaning(item)) && !(lineMeaning(item, language) === "process" && !ASK_START[language].test(fold(item))) && !/^(?:what|how|why) we\b/i.test(item)).flatMap((item) => {
+  const required = inOrder(asked).filter((item) => !NOT_A_REQUIREMENT.test(item) && !BENEFIT_ITEM.test(item) && !FACT_ITEM.test(item) && !introLine(item) && !CAPS_TITLE.test(item) && !BARE_PART.test(headingMeaning(item)) && !/^[^.;]{0,70}https?:\/\/\S+$/.test(item) && !(lineMeaning(item, language) === "process" && !ASK_START[language].test(fold(item))) && !/^(?:what|how|why) we\b/i.test(item)).flatMap((item) => {
     const { must, plus } = splitPreferred(item);
     if (plus) pluses.push(plus);
     return must && !isSoftItem(must) && !NOT_A_REQUIREMENT.test(must) ? [must] : [];
