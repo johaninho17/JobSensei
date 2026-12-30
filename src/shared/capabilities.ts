@@ -3,7 +3,13 @@
 // the words postings and evidence use for it, as regular-expression fragments matched on word boundaries. The app builds
 // the candidate's capability map from these (electron/capability-map.ts); nothing here is about one candidate.
 
-export type Capability = { id: string; name: string; terms: string[] };
+export type Capability = {
+  id: string;
+  name: string;
+  terms: string[];
+  /** Narrower kinds a posting means when it names this one. */
+  related?: string[];
+};
 
 export const CAPABILITIES: Capability[] = [
   // Customer-facing work
@@ -11,7 +17,7 @@ export const CAPABILITIES: Capability[] = [
   { id: "implementation-onboarding", name: "Customer implementation and onboarding", terms: ["implementations?", "onboard\\w*", "deployments? for customers", "go-?live", "rollouts?", "customer deployments?", "forward[- ]deployed", "professional services"] },
   { id: "solution-design", name: "Solution design and architecture", terms: ["solution design", "solutions? architect\\w*", "architect\\w*", "technical design", "system design", "scop\\w+ (?:solutions?|projects?)"] },
   { id: "integrations-apis", name: "Integrations and APIs", terms: ["integrations?", "apis?", "rest(?:ful)?", "graphql", "webhooks?", "sdks?", "connectors?"] },
-  { id: "troubleshooting-support", name: "Troubleshooting and technical support", terms: ["troubleshoot\\w*", "debug\\w*", "root[- ]cause", "escalations?", "incidents?", "technical support", "support tickets?", "issue resolution", "triag\\w*"] },
+  { id: "troubleshooting-support", name: "Troubleshooting and technical support", terms: ["troubleshoot\\w*", "troubleshot", "debug\\w*", "root[- ]cause", "escalations?", "incidents?", "technical support", "support tickets?", "issue resolution", "triag\\w*"] },
   { id: "customer-success", name: "Customer success and retention", terms: ["customer success", "retention", "renewals?", "churn", "adoption", "health scores?", "qbrs?", "business reviews?", "expansion"] },
   { id: "account-management", name: "Account and relationship management", terms: ["account management", "accounts?", "relationships?", "client(?:s|-facing)?", "customer-facing", "stakeholders?"] },
   { id: "sales-pipeline", name: "Sales and pipeline", terms: ["sales", "quotas?", "pipeline generation", "prospect\\w*", "closing", "deals?", "revenue", "bookings", "outbound", "lead generation"] },
@@ -29,7 +35,7 @@ export const CAPABILITIES: Capability[] = [
   { id: "dashboards-bi", name: "Dashboards and reporting", terms: ["dashboards?", "reporting", "(?:build|built|building|executive|operational|business|weekly|monthly|financial|custom) reports?", "looker", "tableau", "power ?bi", "visuali[sz]\\w*", "business intelligence"] },
   { id: "data-engineering", name: "Data pipelines and engineering", terms: ["data pipelines?", "etl", "elt", "data engineering", "data models?", "data modeling", "warehous\\w*", "dbt", "airflow", "spark", "kafka", "ingestion"] },
   // AI
-  { id: "ai-llm", name: "AI and LLM applications", terms: ["ai", "llms?", "large language models?", "generative ai", "genai", "gpt", "gemini", "claude", "openai", "machine learning", "ml"] },
+  { id: "ai-llm", name: "AI and LLM applications", terms: ["ai", "llms?", "large language models?", "generative ai", "genai", "gpt", "gemini", "claude", "openai", "machine[- ]learning", "ml"], related: ["ai-agents", "ai-evals"] },
   { id: "ai-evals", name: "AI evaluation and testing", terms: ["evals?", "evaluations?", "evaluation tasks?", "benchmarks?", "model quality", "llm testing", "graders?", "rubrics?"] },
   { id: "ai-agents", name: "AI agents and tool use", terms: ["agents?", "agentic", "tool use", "function calling", "mcp", "multi-agent", "adk", "langchain", "langgraph"] },
   { id: "prompt-rag", name: "Prompting and retrieval", terms: ["prompts?", "prompt engineering", "rag", "retrieval", "embeddings?", "vector (?:search|databases?|stores?)", "semantic search", "fine-?tun\\w*"] },
@@ -51,6 +57,15 @@ export const CAPABILITIES: Capability[] = [
   { id: "recruiting-people", name: "Recruiting and people operations", terms: ["recruit\\w*", "hiring", "talent acquisition", "sourcing candidates", "interviewing candidates", "hr", "people operations"] },
   { id: "leadership", name: "Leading and managing people", terms: ["led a team", "lead\\w* (?:a |the )?team", "manag\\w+ (?:a |the )?team", "people management", "direct reports?", "team lead", "leadership", "hir\\w+ and (?:train|mentor)\\w*"] },
   { id: "ownership-startup", name: "Ownership in fast-moving teams", terms: ["startups?", "early-stage", "zero to one", "0 ?to ?1", "end[- ]to[- ]end", "ownership", "owned", "founding"] },
+  // Hands-on and service work
+  { id: "patient-care", name: "Patient and personal care", terms: ["patients?", "nurses?", "patient care", "bedside", "vital signs", "vitals", "medication\\w*", "care plans?", "caregiv\\w*", "nursing", "wound care", "phlebotomy", "charting", "childcare"] },
+  { id: "logistics-warehouse", name: "Logistics, warehouse, and inventory", terms: ["logistics", "warehouse\\w*", "inventory", "forklifts?", "order picking", "packing", "freight", "supply chain", "dispatch\\w*", "stock(?:ing|room)", "procurement"] },
+  { id: "trades-maintenance", name: "Trades, repair, and maintenance", terms: ["preventive maintenance", "equipment maintenance", "repairs?", "electrical", "plumbing", "hvac", "carpentry", "welding", "machin(?:ing|ist)", "blueprints?", "construction"] },
+  { id: "safety", name: "Workplace safety", terms: ["osha", "safety (?:procedures?|standards?|inspections?|training|rules?|protocols?)", "food safety", "hazard\\w*", "ppe"] },
+  { id: "food-hospitality", name: "Food service and hospitality", terms: ["food (?:service|preparation|prep)", "kitchens?", "restaurants?", "menus?", "hospitality", "hotels?", "guests?", "catering", "baristas?"] },
+  { id: "retail-service", name: "Retail and customer service", terms: ["customer service", "retail", "cash (?:handling|register)", "cashiers?", "point of sale", "merchandis\\w*", "store operations"] },
+  { id: "admin-support", name: "Office administration and scheduling", terms: ["administrative", "scheduling", "calendars?", "data entry", "filing", "front desk", "reception\\w*", "travel arrangements", "office management"] },
+  { id: "legal", name: "Legal work and contracts", terms: ["legal", "contracts?", "litigation", "paralegal", "statutes?", "case (?:law|files?)", "discovery requests?"] },
   // Domains
   { id: "degree", name: "Degree and formal study", terms: ["degrees?", "b\\.\\s?s", "m\\.\\s?s", "b\\.\\s?a", "ph\\.?\\s?d", "bachelor'?s?", "master'?s?", "doctorate", "diploma", "graduated?", "computer science", "quantitative field"] },
   { id: "healthcare", name: "Healthcare", terms: ["health\\w*", "clinical", "medical", "patients?", "ehr", "hl7", "fhir"] },

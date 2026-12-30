@@ -162,7 +162,7 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
             {jobs.map((candidate) => <option key={candidate.id} value={candidate.id}>{[candidate.company, candidate.title].filter(Boolean).join(", ") || candidate.name}</option>)}
             <option value={GENERAL_JOB_ID}>No company (general)</option>
           </select></label>}
-          {general && <label className="search-field"><span>Role</span><input value={role} list="mock-role-suggestions" onChange={(event) => setRole(event.target.value)} placeholder="e.g. Solutions engineer" />
+          {general && <label className="search-field"><span>Role</span><input value={role} list="mock-role-suggestions" onChange={(event) => setRole(event.target.value)} placeholder="e.g. Store manager" />
             <datalist id="mock-role-suggestions">{roleSuggestions.map((name) => <option key={name} value={name} />)}</datalist></label>}
           <label className="search-field"><span>Round</span><select value={roundId} onChange={(event) => setRoundId(event.target.value)} disabled={!rounds.length}>
             {rounds.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.label}{candidate.prepared ? " · prep ready" : ""}</option>)}
@@ -170,7 +170,7 @@ export function MockInterviewView({ jobs, onToast, onOpenFile, fixed, practice =
         </div>}
         {round && !round.prepared && <p className="muted mock-note">{general ? "No questions seen in this round yet: the interviewer writes its own." : "The interviewer writes its own questions for this round."}</p>}
         <label className="search-field mock-instructions"><span>Your instructions (optional)</span>
-          <textarea rows={3} value={instructions} onChange={(event) => setInstructions(event.target.value)} placeholder="e.g. Push me on SQL. Be a tough interviewer." />
+          <textarea rows={3} value={instructions} onChange={(event) => setInstructions(event.target.value)} placeholder="e.g. Be a tough interviewer. Ask follow-ups." />
         </label>
         {weak.length > 0 && <label className="search-check mock-weak"><input type="checkbox" checked={weakFirst} onChange={(event) => setWeakFirst(event.target.checked)} />Start with my {weak.length} weakest answer{weak.length === 1 ? "" : "s"} from earlier mocks</label>}
         <div className="mock-actions">

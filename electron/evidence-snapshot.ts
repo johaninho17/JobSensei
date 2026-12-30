@@ -32,7 +32,7 @@ import { profileBaseResume } from "./resume-footprint";
 import { loadCanonicalResumeBaseline, summaryIsEditable } from "./canonical-resume";
 import { FIT_GATE } from "./fit-scoring";
 import { closestEvidence, saveCapabilityMap } from "./capability-map";
-import { capabilitiesIn } from "../src/shared/capabilities";
+import { CAPABILITIES, capabilitiesIn, capabilityName } from "../src/shared/capabilities";
 import { contextManifestHash } from "./context-manifest-hash";
 import { assertInsideWorkspace } from "./workspace";
 import { companyArgument, recordJobCompany } from "./job-company";
@@ -217,41 +217,25 @@ function routeTimeline(row: EvidenceSnapshotRow): ApplicationEvidenceRoute["time
   return "unknown";
 }
 
-const CUSTOMER_ROLE_PATTERN = /\b(?:customer[- ]facing|customer success|client[- ]facing|forward deployed|solutions engineer|sales engineer|implementation|post[- ]sales|technical account|developer success|customer engineer|solutions architect|customer environments?)\b/i;
-const CUSTOMER_EVIDENCE_PATTERN = /\b(?:customer|client|partner|onboard|discovery|demonstrat|enablement|technical guide|documentation|feedback|stakeholder|presentation|proof[- ]of[- ]value|proof[- ]of[- ]concept)\b/i;
-const AI_ROLE_PATTERN = /\b(?:artificial intelligence|generative ai|genai|machine learning|ai\/ml|llms?|ai agents?|agentic|ai[- ]driven)\b/i;
-const AI_EVIDENCE_PATTERN = /\b(?:artificial intelligence|machine learning|ai agents?|agent workflows?|named agents?|adk|llms?|rag|pytorch|tensorflow|vertex ai|model coordination)\b/i;
-const SUPPORT_ROLE_PATTERN = /\b(?:technical support|support engineer|tier [23]|deliverability|it support|helpdesk|service desk|troubleshoot|diagnost|customer support engineer|application support|escalation|email deliverability)\b/i;
-const SUPPORT_EVIDENCE_PATTERN = /\b(?:troubleshoot|postman|curl|api connectivity|authentication|diagnos|docker runtime|issue tracking|gitlab|ticket|deliverability|dns|smtp|logs?|opentelemetry|monitoring|synchronization errors?|verification routines?)\b/i;
-const APP_DEV_ROLE_PATTERN = /\b(?:applications? dev|software developer|software engineer|fullstack|full-stack|frontend|front-end|backend|back-end|web developer|ui developer|application engineer)\b/i;
-const APP_DEV_EVIDENCE_PATTERN = /\b(?:angular|typescript|javascript|frontend|ui|user interface|components?|node\.js|express|restful? api|microservices?|postgresql|cloudsql|schema|database|crud)\b/i;
-const QA_ROLE_PATTERN = /\b(?:qa|quality assurance|test engineer|software engineer in test|sdet|verification|validation engineer|test automation|testing)\b/i;
-const QA_EVIDENCE_PATTERN = /\b(?:test|testing|unit test|automated test|verification|validation|defect|bug|triage|ci\/cd|github actions|docker|postman|curl|reproduct|regression|build integrity)\b/i;
-
-function customerFacingTarget(jobDescription: string): number {
-  const matches = jobDescription.match(new RegExp(CUSTOMER_ROLE_PATTERN.source, "gi"))?.length ?? 0;
-  return matches >= 3 ? 3 : matches > 0 ? 2 : 0;
+/** Named by nearly every posting; they say nothing about which work it is. */
+const NOT_A_KIND_OF_WORK = new Set(["degree", "ownership-startup"]);
+const MOST_ASKED = 5;
+const ROWS_PER_KIND = 4;
+/**
+ * The kinds of work a posting asks for most, by capability id, most asked first (#841). Read from its own requirement and
+ * duty lines with the one capability list for every field; a posting without such lines is read whole. This replaced word
+ * lists for a few technical jobs, which gave every other field nothing.
+ */
+export function mostAskedWork(posting: string): string[] {
+  const lines = askedLines(postingRecordFor(posting));
+  const count = new Map<string, number>();
+  for (const line of lines.length ? lines : [posting]) for (const id of capabilitiesIn(line)) if (!NOT_A_KIND_OF_WORK.has(id)) count.set(id, (count.get(id) ?? 0) + 1);
+  return [...count].sort((a, b) => b[1] - a[1]).slice(0, MOST_ASKED).map(([id]) => id);
 }
-
-function isCustomerFacingEvidence(row: EvidenceSnapshotRow): boolean {
-  return CUSTOMER_EVIDENCE_PATTERN.test(`${row.project} ${row.claim} ${row.scope}`);
-}
-
-function isAiEvidence(row: EvidenceSnapshotRow): boolean {
-  return AI_EVIDENCE_PATTERN.test(`${row.project} ${row.claim} ${row.scope}`);
-}
-
-function isSupportEvidence(row: EvidenceSnapshotRow): boolean {
-  return SUPPORT_EVIDENCE_PATTERN.test(`${row.project} ${row.claim} ${row.scope}`);
-}
-
-function isAppDevEvidence(row: EvidenceSnapshotRow): boolean {
-  return APP_DEV_EVIDENCE_PATTERN.test(`${row.project} ${row.claim} ${row.scope}`);
-}
-
-function isQaEvidence(row: EvidenceSnapshotRow): boolean {
-  return QA_EVIDENCE_PATTERN.test(`${row.project} ${row.claim} ${row.scope}`);
-}
+/** The kinds a row can show for one asked kind: itself and the narrower ones it covers. */
+const answers = (asked: string) => [asked, ...(CAPABILITIES.find((item) => item.id === asked)?.related ?? [])];
+/** What the row says was done, not its scope note, which may name work that was not (#428). */
+const workIn = (row: Pick<EvidenceSnapshotRow, "project" | "claim">) => capabilitiesIn(`${row.project} ${row.claim}`);
 
 export function buildApplicationRouting(
   rows: EvidenceSnapshotRow[],
@@ -260,11 +244,8 @@ export function buildApplicationRouting(
   canonicalEmployers: string[] = [],
 ): EvidenceSnapshot["applicationRouting"] {
   const jdTokens = routingTokens(jobDescription);
-  const customerTarget = customerFacingTarget(jobDescription);
-  const aiTarget = AI_ROLE_PATTERN.test(jobDescription) ? 4 : 0;
-  const supportTarget = SUPPORT_ROLE_PATTERN.test(jobDescription) ? 4 : 0;
-  const qaTarget = QA_ROLE_PATTERN.test(jobDescription) ? 4 : 0;
-  const appDevTarget = APP_DEV_ROLE_PATTERN.test(jobDescription) ? 4 : 0;
+  const asked = mostAskedWork(jobDescription);
+  const wanted = new Set(asked.flatMap(answers));
   const scored = rows
     .filter((row) => !row.evidenceId.startsWith("job:") && row.eligibility !== "blocked")
     .map((row) => {
@@ -274,32 +255,18 @@ export function buildApplicationRouting(
       const evidenceStrength = row.eligibility === "eligible" ? 22 : 6;
       const recency = row.recencyBand === "current" ? 14 : row.recencyBand === "recent" ? 10 : row.recencyBand === "foundation" ? 5 : 0;
       const employerRepresentation = row.employer ? 6 : 1;
-      const customerPriority = customerTarget > 0 && isCustomerFacingEvidence(row) && (row.recencyBand === "current" || row.recencyBand === "recent") ? 16 : 0;
-      const aiPriority = aiTarget > 0 && isAiEvidence(row) ? 18 : 0;
-      const supportPriority = supportTarget > 0 && isSupportEvidence(row) ? 16 : 0;
-      const qaPriority = qaTarget > 0 && isQaEvidence(row) ? 16 : 0;
-      const appDevPriority = appDevTarget > 0 && isAppDevEvidence(row) ? 16 : 0;
+      const work = workIn(row).filter((id) => wanted.has(id));
       const relevanceScore = Math.min(100, Math.round(
         overlapRatio * 58
         + evidenceStrength
         + recency
         + employerRepresentation
-        + customerPriority
-        + aiPriority
-        + supportPriority
-        + qaPriority
-        + appDevPriority,
+        + (work.length ? 16 : 0),
       ));
-      const priorities = [
-        customerPriority ? "customer-facing priority" : null,
-        aiPriority ? "AI capability priority" : null,
-        supportPriority ? "technical support priority" : null,
-        qaPriority ? "QA/testing priority" : null,
-        appDevPriority ? "application development priority" : null,
-      ].filter(Boolean).join("; ");
-      const prefix = priorities ? `${priorities}; ` : "";
+      const prefix = work.length ? `work this job asks for: ${work.map(capabilityName).join(", ")}; ` : "";
       return {
         row,
+        work,
         route: applicationEvidenceRouteSchema.parse({
           evidenceId: row.evidenceId,
           relevanceScore,
@@ -338,44 +305,11 @@ export function buildApplicationRouting(
     }
   }
 
-  if (customerTarget > 0) {
+  // Every kind of work the posting asks for most gets its best rows, whatever the field.
+  for (const id of asked) {
     scored
-      .filter((candidate) => candidate.route.sourceAuthority === "primary")
-      .filter((candidate) => candidate.row.recencyBand === "current" || candidate.row.recencyBand === "recent")
-      .filter((candidate) => isCustomerFacingEvidence(candidate.row))
-      .slice(0, Math.max(6, customerTarget * 2))
-      .forEach(add);
-  }
-
-  if (aiTarget > 0) {
-    scored
-      .filter((candidate) => candidate.route.sourceAuthority === "primary")
-      .filter((candidate) => isAiEvidence(candidate.row))
-      .slice(0, Math.max(6, aiTarget * 2))
-      .forEach(add);
-  }
-
-  if (qaTarget > 0) {
-    scored
-      .filter((candidate) => candidate.route.sourceAuthority === "primary")
-      .filter((candidate) => isQaEvidence(candidate.row))
-      .slice(0, 6)
-      .forEach(add);
-  }
-
-  if (supportTarget > 0) {
-    scored
-      .filter((candidate) => candidate.route.sourceAuthority === "primary")
-      .filter((candidate) => isSupportEvidence(candidate.row))
-      .slice(0, 6)
-      .forEach(add);
-  }
-
-  if (appDevTarget > 0) {
-    scored
-      .filter((candidate) => candidate.route.sourceAuthority === "primary")
-      .filter((candidate) => isAppDevEvidence(candidate.row))
-      .slice(0, 6)
+      .filter((candidate) => candidate.route.sourceAuthority === "primary" && answers(id).some((kind) => candidate.work.includes(kind)))
+      .slice(0, ROWS_PER_KIND)
       .forEach(add);
   }
 
@@ -405,7 +339,8 @@ export function buildApplicationRouting(
 }
 
 const ROWS_FOR_WORDS = 8;
-const askedIn = (posting: ReturnType<typeof postingRecordFor>) => [...posting.requiredItems, ...posting.responsibilities, ...posting.preferred].join(" ");
+const askedLines = (posting: ReturnType<typeof postingRecordFor>) => [...posting.requiredItems, ...posting.responsibilities, ...posting.preferred];
+const askedIn = (posting: ReturnType<typeof postingRecordFor>) => askedLines(posting).join(" ");
 const plainWords = (value: string) => new Set((value.toLowerCase().match(/[a-z0-9][a-z0-9+#.-]*[a-z0-9+#]/g) ?? []).filter((word) => word.length > 2).map((word) => word.replace(/s$/, "")));
 /**
  * The few rows that add the most of the posting's words the job's rows don't show yet, rare words first (#574). It names
@@ -486,12 +421,10 @@ export function buildResumePlan(
   // Ledger R3: the base resume sets the length. Each role keeps its own number of bullets; a role may gain one bullet
   // when more routed evidence exists than it has bullets (at most two roles, most recent first), and PDF export keeps
   // the base's page count. Never fewer bullets than the base.
-  const baselineTotal = canonicalResume.employers.reduce((sum, employer) => sum + employer.originalBulletCount, 0);
   const routedCounts = new Map<string, number>();
   for (const row of rows) {
     if (row.employer) routedCounts.set(row.employer, (routedCounts.get(row.employer) ?? 0) + 1);
   }
-  const currentEmployer = canonicalResume.employers[0]?.name ?? null;
   const linesReworked = effectiveBehavior(candidateProfile?.preferences.agy).linesReworked;
   const targets = canonicalResume.employers.map((employer, index) => ({
     employer: employer.name,
@@ -506,18 +439,8 @@ export function buildResumePlan(
     if (added >= 2) break;
     if (target.maxBullets > 0 && (routedCounts.get(target.employer) ?? 0) > target.maxBullets) { target.maxBullets += 1; added += 1; }
   }
-  void baselineTotal;
-  const customerTarget = customerFacingTarget(jobDescription);
-  const customerFacingEvidenceIds = rows
-    .filter((row) => row.employer === currentEmployer)
-    .filter((row) => row.recencyBand === "current" || row.recencyBand === "recent")
-    .filter(isCustomerFacingEvidence)
-    .slice(0, 10)
-    .map((row) => row.evidenceId);
   return {
-    customerFacingRole: customerTarget > 0,
-    targetCurrentEmployerCustomerBullets: customerFacingEvidenceIds.length >= customerTarget ? customerTarget : Math.min(customerTarget, customerFacingEvidenceIds.length),
-    customerFacingEvidenceIds,
+    asksMostFor: mostAskedWork(jobDescription).map(capabilityName),
     employerTargets: targets,
   };
 }
@@ -1271,8 +1194,7 @@ export async function createEvidenceSnapshot(workspacePath: string, jobId: strin
           ? ["Every checked candidate file is evidence on its own: rows from other resumes, LinkedIn, notes, and recruiter notes (`file:` IDs among them) are eligible and may back a claim alone, as written."]
           : ["Only cite eligible evidence rows for standalone claims; do not cite a single corroboration-required row alone."]),
         "Use direct, natural wording; denylistRules always win. Apply styleRules to wording only, never as evidence.",
-        // Only when the posting is customer-facing; otherwise there is nothing for Agy to weigh.
-        ...(resumePlan.customerFacingRole ? [`This job is customer-facing: when the \`Bullets\` line allows a rewrite, show customer-facing work first, up to ${resumePlan.targetCurrentEmployerCustomerBullets} current-employer bullets counting the base's own.`] : []),
+        ...(resumePlan.asksMostFor?.length ? [`This job asks most for (owner of this rule): ${resumePlan.asksMostFor.join("; ")}. When the \`Bullets\` line allows a rewrite, show the candidate's own work of these kinds first, most asked first; what the rows don't show stays out.`] : []),
         "Write one application_bundle.json with evidence IDs beside each generated claim, then finalize (one retry only when finalize says \"Fix the draft\"; the pipeline skill owns this).",
       ],
     });
