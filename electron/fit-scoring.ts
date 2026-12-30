@@ -655,7 +655,8 @@ function joinOptions(lines: string[]): string[] {
     }
     if (!options.length) { out.push(lines[index]!); continue; }
     const text = options.map((option) => option.replace(/[\s;,]*\bOR$/, "").trim()).join(" OR ");
-    const above = out.findLastIndex((line) => line.trim());
+    let above = out.length - 1;
+    while (above >= 0 && !out[above]!.trim()) above -= 1;
     const title = /^\s*[-*•▪◦–]\s+\*\*([^*:]{3,60}):?\s*\*\*:?\s*$/.exec(out[above] ?? "")?.[1]?.trim();
     if (title && !/^\s*[-*•▪◦–]\s/.test(lines[index]!)) out.splice(above, out.length - above, `- ${title}: ${text}`);
     else out.push(`- ${text}`);

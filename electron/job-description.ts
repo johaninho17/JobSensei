@@ -331,7 +331,7 @@ export function locationHeadingLine(markdown: string): string | null {
     // An address written line by line ("Harbour Clinic" / "2 Quay Street" / "Hove" / "BN3 1AA"): the town stands before the postcode.
     const address = lines.slice(next, next + 8).map((value) => value.trim()).filter(Boolean);
     const postcode = address.findIndex((value) => /^[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2}$/.test(value));
-    if (postcode >= 2) return address.slice(1, postcode).findLast((value) => !UK_COUNTY.test(value)) ?? line ?? null;
+    if (postcode >= 2) return address.slice(1, postcode).reverse().find((value) => !UK_COUNTY.test(value)) ?? line ?? null;
     if (line && line.length <= 160) return line;
   }
   return null;
