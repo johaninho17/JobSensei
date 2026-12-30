@@ -740,7 +740,7 @@ const PLACE_LINE = /\b(?:in[- ]person|on-?site|in[- ]office|hybrid|resid(?:e|es|
 /** "based in Austin", "live near our SF office": a place word, then a named place. */
 const LIVE_IN_PLACE = /\b(?:based|located|live|living) (?:in|near|within|out of) (?:the |our )?(?:sf|nyc|bay area|[A-Z][\w.]+)/;
 const WORK_IN_PLACE = /\bwork(?:ing)? (?:in|from|out of) (?:sf|nyc|[A-Z][\w.]+)/;
-const AUTHORIZATION_LINE = /\b(?:authori[sz]ed to work|work authori[sz]ation|(?:visa )?sponsorship|eligib\w* to work|right to work|green card|permanent resident|u\.?s\.? citizen\w*)\b/i;
+const AUTHORIZATION_LINE = /\b(?:(?:authori[sz]ed|authori[sz]ation|permitted|entitled|eligib\w*|right) to (?:legally |lawfully )?(?:work|be employed)|work (?:authori[sz]ation|permit)|(?:visa )?sponsorship|arbeitserlaubnis|autorisation de travail|permis de travail|permiso de trabajo|green card|permanent resident|u\.?s\.? citizen\w*)\b/i;
 /** "Willingness to travel", "able to be on call", "travel up to 25%": a yes-or-no about the job's terms, not a skill (#422). */
 const WILLING_LINE = /\b(?:willing(?:ness)?|able|available|open|comfortable|happy) to (?:travel|relocate|commute|be on[- ]?call|work (?:evenings|weekends|nights|overtime|shifts|on[- ]?call|in(?: the)? office|from (?:the|our) office))\b|\btravel(?:ing|s)? (?:up to|regularly|frequently|occasionally|as needed|to (?:customers?|clients?|client sites?|customer sites?))\b|\b\d+\s*%\s*(?:of the time )?travel\b|\bon[- ]?call (?:rotation|shifts?|duties)\b/i;
 const SKILL_ASK = /\b(?:experience|years?|proficien\w*|knowledge|familiar\w*|skills?|expertise|background in|degree|deploy\w*|implement\w*)\b/i;
@@ -1281,9 +1281,13 @@ export type JobRequirement = { id: string; text: string; kind: "required" | "res
 const MAX_REQUIRED_ROWS = 12;
 const MAX_RESPONSIBILITY_ROWS = 6;
 
+/** A paper the work can't be done without: a licence, a permit, a certification, a degree. Always rated (#829). */
+const CREDENTIAL = /\b(?:degree|diploma|bachelor|master'?s|doctorate|ph\.?d|ged|licen[cs](?:e|es|ed|ure)|permit|certifi(?:ed|cate|cation)s?|registered nurse|registration|abschluss|ausbildung|studium|fuhrerschein|führerschein|dipl[oô]m[ée]?|permis|titulaci[oó]n|t[ií]tulo|licenciatura|carnet)\b/iu;
+const isCredential = (text: string) => CREDENTIAL.test(text) && !/\b(?:software|product|saas) licen[cs]|\bcertificate management\b/i.test(text);
+
 /** How much a line says about the fit: a degree, years or a licence first, what every job asks for last. */
 function lineWeight(text: string): number {
-  let weight = 0;
+  let weight = isCredential(text) ? 10 : 0;
   if (/\b\d+\s*\+?\s*(?:[-–]\s*\d+\s*\+?\s*)?(?:years?|yrs)\b|\bdegree\b|\bdiploma\b|\bbachelor|\bmaster'?s\b|\blicen[cs]\w*|\bcertifi\w+|\bregistration\b/i.test(text)) weight += 3;
   if (/\b(?:must|required|minimum|essential)\b/i.test(text)) weight += 2;
   if (/\b(?:experience|expertise|proficien\w*|fluen\w*|knowledge)\b/i.test(text)) weight += 1;
@@ -1301,7 +1305,10 @@ function weightiest(items: string[], limit: number): string[] {
 }
 
 /** The must-haves the evaluation rates. Logistics lines are checked against the profile, never scored (#347). */
-const ratedRequired = (jobDescription: string) => weightiest(extractRequiredItems(jobDescription).filter((item) => !isLogisticsLine(item)), MAX_REQUIRED_ROWS);
+const ratedRequired = (jobDescription: string): string[] => {
+  const items = extractRequiredItems(jobDescription).filter((item) => !isLogisticsLine(item));
+  return weightiest(items, Math.max(MAX_REQUIRED_ROWS, items.filter(isCredential).length));
+};
 
 /** The must-haves of a long posting that no run rates, so they can be named instead of dropped without a word (#829). */
 export function unratedRequired(jobDescription: string): string[] {
@@ -1381,7 +1388,8 @@ function writeRequirementTable(markdown: string, requirements: JobRequirement[])
   const section = /###\s+Requirement Scoring\s*\n[\s\S]*?(?=\n#{1,3}\s+|$)/i;
   return section.test(markdown)
     ? markdown.replace(section, `### Requirement Scoring\n${table}\n`)
-    : markdown.replace(/^(#{1,2}\s+[^\n]+\n)/, `$1\n### Requirement Scoring\n${table}\n`);
+    // Behind the lines under the title, which would otherwise count as part of the table and be lost the next time.
+    : markdown.replace(/^(#{1,2}\s+[^\n]+(?:\n(?!#{1,3}\s)[^\n]*)*)/, (opening) => `${opening.trimEnd()}\n\n### Requirement Scoring\n${table}\n`);
 }
 
 /**
@@ -1484,6 +1492,7 @@ export function normalizeEvaluationScore(markdown: string, snapshot?: EvidenceSn
     }).join("\n");
     normalized += `\n\n<!-- jobsensei-score-calibration:start -->\n## Score Calibration\n${findings}\n<!-- jobsensei-score-calibration:end -->\n`;
   }
-  return normalized;
+  // One blank line before each heading, so finalizing the same evaluation twice writes the same text (#829).
+  return normalized.replace(/([^\n])\n(?=#{1,3} )/g, "$1\n\n").replace(/\n{3,}/g, "\n\n");
 }
 import type { EvidenceSnapshot } from "../src/shared/schemas";

@@ -314,7 +314,7 @@ function readLists(posting: string): PostingLists {
   const required = inOrder(asked).filter((item) => !NOT_A_REQUIREMENT.test(item) && !BENEFIT_ITEM.test(item) && !FACT_ITEM.test(item) && !introLine(item) && !CAPS_TITLE.test(item) && !BARE_PART.test(headingMeaning(item)) && !/^[^.;]{0,70}https?:\/\/\S+$/.test(item) && !(lineMeaning(item, language) === "process" && !ASK_START[language].test(fold(item))) && !/^(?:what|how|why) we\b/i.test(item)).flatMap((item) => {
     const { must, plus } = splitPreferred(item);
     if (plus) pluses.push(plus);
-    return must && !isSoftItem(must) && !NOT_A_REQUIREMENT.test(must) ? [must] : [];
+    return must && !isSoftItem(must) && !NOT_A_REQUIREMENT.test(must) ? [must.replace(/[\s;,]+AND$/, "")] : [];
   });
 
   const named = extractHeadedDuties(posting).filter((item) => !elsewhere(item, "responsibilities") && placeOf(item)?.kind !== "company");

@@ -81,3 +81,28 @@ describe("asks and work, whatever stands above them", () => {
     expect(record.requiredItems).toHaveLength(2);
   });
 });
+
+describe("papers and permits", () => {
+  const asks = ["2 years in a bakery", "Experience with sourdough", "Knowledge of dough mixers", "Experience baking for 200 guests", "Knowledge of food costing", "Experience training apprentices", "Knowledge of allergens", "Experience with wood ovens", "Knowledge of stock rotation", "Experience at markets", "Knowledge of cake decoration", "Experience with night baking", "Minimum 3 years of experience as a head baker", "Must have 1 year of experience with laminated dough"];
+  const posting = (extra: string[]) => `# Head Baker\n\n**Company:** Northwind  \n**Source:** https://example.test/1\n\n## Requirements\n${[...asks, ...extra].map((ask) => `- ${ask}`).join("\n")}\n`;
+  it("checks every way of naming the right to work against the profile", () => {
+    for (const line of ["Authorization to work in the United States", "Must have the right to work in Ireland", "Eligible to work in Canada", "Legally authorized to work in the US", "Arbeitserlaubnis für Deutschland"]) expect(isAuthorizationLine(line), line).toBe(true);
+    const line = "Authorization to work in the United States";
+    expect(jobRequirements(posting([line])).some((row) => row.text === line)).toBe(false);
+    expect(unratedRequired(posting([line]))).not.toContain(line);
+    expect(logisticsStatus(line, { areas: [], workAuthorization: "Needs visa sponsorship: require sponsorship", postingLocation: null })).toBe("blocker");
+  });
+  it("always rates a required permit or certificate", () => {
+    const papers = ["Food handler permit", "Certified pastry chef"];
+    expect(jobRequirements(posting(papers)).map((row) => row.text)).toEqual(expect.arrayContaining(papers));
+    expect(jobRequirements(posting(papers)).filter((row) => row.kind === "required")).toHaveLength(12);
+  });
+  it("writes the same evaluation when it is finalized twice", () => {
+    const text = posting(["Food handler permit"]);
+    const rows = jobRequirements(text);
+    const table = ["| ID | Requirement | Category | Weight | Material | Classification | Evidence | Blocker |", "| --- | --- | --- | ---: | --- | --- | --- | --- |", ...rows.map((row) => `| ${row.id} | ${row.text} | core | 5% | yes | direct | context:a:1 |  |`)].join("\n");
+    const finalize = (markdown: string) => nameUnrated(normalizeEvaluationScore(markdown, undefined, rows.filter((row) => row.kind === "required").map((row) => row.text), rows), unratedRequired(text));
+    const once = finalize(`# Application Evaluation\n\n### Requirement Scoring\n${table}\n\n## Notes\n- **Top strength:** baking\n`);
+    expect(finalize(once)).toBe(once);
+  });
+});
