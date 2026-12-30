@@ -15,7 +15,7 @@
 // Steps:
 //   width <px>[x<px>]       window width, and height (1000 without one), e.g. "width 1280x800"
 //   zoom <percent>          text and everything else larger, e.g. "zoom 125"; "zoom 100" goes back
-//   page <name>             a sidebar page: Overview, Jobs, Job Search, Interviews, Profile, Agy, Docs, Settings
+//   page <name>             a sidebar page: Dashboard, Jobs, Job Search, Interviews, Profile, Agy, Docs, Settings
 //   add-posting <file>      Jobs → Add job → Paste the file's text → Read posting; prints the read fields and warnings
 //   queue                   after add-posting: press Save and draft with Agy (title and company must be filled)
 //   open-job <n|text>       open the nth job (1-based) or the first whose row contains the text

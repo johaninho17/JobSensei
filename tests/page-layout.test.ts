@@ -296,7 +296,7 @@ describe("Job tabs: plain tabs and one More menu (#547, #550; U195, U199)", () =
   });
   it("the resume and letter offer Compare with base, not the posting beside them", async () => {
     const page = await readFile("src/renderer/JobWorkspace.tsx", "utf8");
-    expect(page).toContain('"Compare with base"');
+    expect(page).toContain(">Compare with base{");
     expect(page).not.toMatch(/side-by-side|Posting side by side|WithPosting/);
   });
 });

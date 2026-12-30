@@ -2,7 +2,7 @@
 
 /** The pages as the sidebar names them. */
 const PAGE_TITLES: Record<string, string> = {
-  "overview-home": "Overview", "jobs-home": "Jobs", "search-home": "Job Search", "interviews-home": "Interviews", "mock-home": "Mock Interview", "setup-home": "Profile", "context-home": "Profile",
+  "overview-home": "Dashboard", "jobs-home": "Jobs", "search-home": "Job Search", "interviews-home": "Interviews", "mock-home": "Mock Interview", "setup-home": "Profile", "context-home": "Profile",
   "agy-home": "Agy", "docs-home": "Docs", "settings-home": "Settings", "pipeline-home": "Pipeline", "postings-home": "Postings", "reports-home": "Reports",
 };
 export const pageName = (kind: string): string | null => PAGE_TITLES[kind] ?? null;

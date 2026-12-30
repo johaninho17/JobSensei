@@ -47,7 +47,7 @@ describe("unsaved edits are never dropped in silence (#450)", () => {
     expect(calls.length).toBeGreaterThan(0);
     for (const line of calls) expect(line).toMatch(/whenSaved\(\(\) => \{.*setAppView\(/);
     // So do the two buttons that put another view in the document's place, and leaving the posting's editor.
-    expect(page.match(/whenSaved\(\(\) => \{ set(?:Comparing|Finished)\(false\); set(?:Comparing|Finished)\(!/g)).toHaveLength(2);
+    expect(page.match(/whenSaved\(\(\) => \{ set(?:Comparing|Finished)\((?:false|comparing)\); set(?:Comparing|Finished)\(!/g)).toHaveLength(2);
     expect(page).toContain("whenSaved(() => setEditing(false))}>Done</button>");
   });
 

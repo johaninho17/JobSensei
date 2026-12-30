@@ -55,7 +55,7 @@ import { setSingleKeys, singleKeysOn } from "./single-keys";
 import { pageName, windowTitle } from "./window-title";
 import { hasUnsavedEdits, leaveBoxOnClose, leaveEdits, whenSaved } from "./unsaved";
 import { InterviewsHome } from "./InterviewsHome";
-import { AGY_PARTS, AGY_TAB_KEPT, AGY_TAB_KEY, INTERVIEWS_VIEW_KEY, INTERVIEW_PARTS, PROFILE_VIEW_KEY, SEARCH_PARTS, SEARCH_VIEW_KEY, PROFILE_PARTS, type AgyTab, type ContextView, type InterviewsView, type SearchView } from "./page-parts";
+import { AGY_PARTS, AGY_TAB_KEPT, AGY_TAB_KEY, INTERVIEWS_VIEW_KEY, INTERVIEW_PARTS, PROFILE_VIEW_KEY, SEARCH_PARTS, SEARCH_VIEW_KEY, PROFILE_PARTS, sideParts, type AgyTab, type ContextView, type InterviewsView, type SearchView } from "./page-parts";
 import { SideGroup } from "./SideGroup";
 import { leaveRequest, OPEN_JOB_REQUEST, readSaved, takeRequest, useScrollMemory, useSharedUiState, writeSaved, writeSession } from "./ui-state";
 import { useDismiss } from "./menu-dismiss";
@@ -1223,7 +1223,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   async function deletePath(path: string) {
     const job = jobs.find((candidate) => candidate.relativePath === path);
     const applied = FEATURES.overview && job !== undefined && effectiveStatus(job) !== "saved";
-    if (!(await askConfirm({ title: `Move ${job ? jobLabel(job) : path} to Trash?`, body: `You can recover it from your system Trash or Recycle Bin.${applied ? " It still counts as an application on Overview." : ""}`, confirmLabel: "Move to Trash", risk: "loses" }))) return;
+    if (!(await askConfirm({ title: `Move ${job ? jobLabel(job) : path} to Trash?`, body: `You can recover it from your system Trash or Recycle Bin.${applied ? " It still counts as an application on Dashboard." : ""}`, confirmLabel: "Move to Trash", risk: "loses" }))) return;
     setError(null);
     try {
       const deletedPrefix = `${path}/`;
@@ -1252,7 +1252,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
   const configured = workspace.status === "ready" && Boolean(workspace.path);
   const resumeReady = readiness ? readiness.items.find((item) => item.id === "resume")?.state === "done" : workspace.hasBaseResume;
   // The Recruiter Edition has no first-run steps: a candidate is ready once their resume is in (recruiter plan R8).
-  // Someone who deleted every job has still used the app: their applications stay in reach on Overview (#666).
+  // Someone who deleted every job has still used the app: their applications stay in reach on Dashboard (#666).
   const jobsOnRecord = workspace.jobCount + deletedJobs.length;
   const needsSetup = configured && (FEATURES.candidates ? !resumeReady : !workspace.hasCandidateProfile || !resumeReady || (!onboardingDone && jobsOnRecord === 0));
   const setupView = setupShell({ needsSetup, candidates: FEATURES.candidates, jobCount: jobsOnRecord, signingIn: agySigningIn > 0, panelOpen: rightPanelOpen, onProfile: navigationHistory[navigationIndex]?.kind === "setup-home" });
@@ -1425,7 +1425,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
         <CandidateSwitcher state={candidates} />
       </>}
       <ul className="side-nav">
-        {FEATURES.overview && <li><button aria-current={activePage === "overview-home" ? "page" : undefined} onClick={() => showPage("overview-home")}><NavIcon name="reports" /><span className="side-label">Overview</span></button></li>}
+        {FEATURES.overview && <li><button aria-current={activePage === "overview-home" ? "page" : undefined} onClick={() => showPage("overview-home")}><NavIcon name="reports" /><span className="side-label">Dashboard</span></button></li>}
         <SideGroup id="jobs" name="job views" current={activePage === "jobs-home"} onOpen={() => void showPage("jobs-home")}
           parts={sideJobViews.map((view) => ({ id: view.id, label: view.label, current: activePage === "jobs-home" && (jobsStatusGroup ?? "active") === view.id, onOpen: () => { setJobsStatusGroup(view.id); void showPage("jobs-home"); } }))}>
           <NavIcon name="jobs" /><span className="side-label">Jobs</span>{/* Hidden at 0, so "Jobs 0" never sits above "Active 1" (#224). */}{liveApplicationCount(jobs) > 0 && <span className="side-count" title={`${liveApplicationCount(jobs)} live applications: applied, interviewing, or offer`} aria-label={`${liveApplicationCount(jobs)} live applications`}>{liveApplicationCount(jobs)}</span>}</SideGroup>
@@ -1438,7 +1438,7 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
           <NavIcon name="interviews" /><span className="side-label">Interviews</span>{activeInterviewCount > 0 && <span className="side-count" title={`${activeInterviewCount} active interview process${activeInterviewCount === 1 ? "" : "es"}`}>{activeInterviewCount}</span>}</SideGroup>}
         {/* One Profile item: Setup and Career context are one page with tabs (U78). The Recruiter Edition's candidate page has its own. */}
         <SideGroup id="profile" name="profile views" current={activePage === "setup-home" || (!FEATURES.candidates && activePage === "context-home")} onOpen={() => void showPage("setup-home")}
-          parts={FEATURES.candidates ? [] : PROFILE_PARTS.map((part) => ({ id: part.id, label: part.label, current: (activePage === "setup-home" || activePage === "context-home") && profilePart === part.id, onOpen: () => void openPart(currentLocation.kind === "context-home" ? currentLocation : { kind: "setup-home", view: part.id }, () => openProfilePart(part.id)) }))}>
+          parts={FEATURES.candidates ? [] : sideParts(PROFILE_PARTS, profilePart).map((part) => ({ id: part.id, label: part.label, current: (activePage === "setup-home" || activePage === "context-home") && part.current, onOpen: () => void openPart(currentLocation.kind === "context-home" ? currentLocation : { kind: "setup-home", view: part.id }, () => openProfilePart(part.id)) }))}>
           <NavIcon name="setup" />{FEATURES.candidates ? "Profile" : <span className="side-label">Profile</span>}{!FEATURES.candidates && FEATURES.newFilesNotice && newContextFiles.length > 0 && <span className="side-due" title={`${newContextFiles.length} new career file${newContextFiles.length === 1 ? "" : "s"} to review`}>{newContextFiles.length} new</span>}{readiness && (FEATURES.candidates ? <span className={readiness.ready && agySignedIn(readiness) ? "side-count" : "side-due"}>{readiness.ready && agySignedIn(readiness) ? "Ready" : readiness.ready || needsOnlyAgy(readiness) ? "Needs Agy" : "Needs a resume"}</span> : <span className={readiness.ready ? "side-count" : "side-due"} title={readiness.ready ? "Everything required is done" : "A required step is missing"}>{readiness.done} of {readiness.total}</span>)}</SideGroup>
       </ul>
       {/* Favorites shows once something is starred (U82); the star itself says what it does. */}

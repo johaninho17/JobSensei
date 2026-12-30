@@ -64,5 +64,5 @@ Example: `npm run drive -- --out "$SCRATCH/drive" "add-posting $SCRATCH/posting.
 
 - Drive the exact flow the change touched, then `read` the part that should differ. Quote what it printed as the proof; look at a `shot` for layout.
 - Postings you paste are fictional (Northstar Labs style), never the user's.
-- Screenshots of every page at set widths: `SHOT_WIDTHS=1480,1920 node scripts/screenshot-pages.mjs <dir> "Overview,Jobs,…"`.
+- Screenshots of every page at set widths: `SHOT_WIDTHS=1480,1920 node scripts/screenshot-pages.mjs <dir> "Dashboard,Jobs,…"`.
 - A step the script lacks goes into `scripts/drive-app.mjs` as a new entry in `steps`, not into a one-off script.

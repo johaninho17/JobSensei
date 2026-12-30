@@ -3,6 +3,9 @@ import { cp, mkdir, mkdtemp, readFile, readdir, stat, writeFile } from "node:fs/
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { JobTypeList } from "../src/renderer/Tailor";
 import { JOB_TYPES, findJobTypes, jobType, typePosting } from "../src/shared/job-types";
 import { baseFiles } from "../electron/ready-files";
 import { jobPdfPath } from "../electron/pdf-file-actions";
@@ -114,4 +117,20 @@ describe("the base files to send (#835)", () => {
     expect((await baseFiles(root, "resumes/Mine.docx"))[0]!.send).toBe("resumes/Mine.pdf");
   });
   it("have a folder the app knows", () => { for (const version of [1, 2] as const) expect(knownRootEntries(version).has("ready-to-send")).toBe(true); });
+});
+
+describe("the job type list (#839)", () => {
+  const list = (props: Partial<Parameters<typeof JobTypeList>[0]>) => renderToStaticMarkup(createElement(JobTypeList, { types: JOB_TYPES, searching: false, value: "account-executive", made: [], onPick: () => undefined, ...props }));
+  it("shows every field and only the open field's jobs", () => {
+    const html = list({});
+    for (const field of new Set(JOB_TYPES.map((type) => type.group))) expect(html).toContain(field.replace(/&/g, "&amp;"));
+    expect(html.match(/class="job-type"/g)).toHaveLength(JOB_TYPES.filter((type) => type.group === jobType("account-executive")!.group).length);
+    expect(html.match(/aria-expanded="true"/g)).toHaveLength(1);
+  });
+  it("shows a search's finds without folds", () => {
+    const found = findJobTypes("nurse");
+    const html = list({ types: found, searching: true });
+    expect(html.match(/class="job-type"/g)).toHaveLength(found.length);
+    expect(html).not.toContain("job-field");
+  });
 });

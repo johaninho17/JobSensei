@@ -1573,20 +1573,13 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .list-lines .empty-line + .empty-line { border-top: 1px solid var(--line); }
 .doc-more summary { width: 30px; height: 30px; }
 
-/* What changed (#351): changed resume lines with their words marked; unchanged lines fold away. */
-.resume-changes { display: grid; gap: var(--space-3); }
-.resume-changes-summary { margin: 0; font-size: var(--fs-15); color: var(--muted); }
-.resume-changes-section h4 { margin: 0 0 var(--space-1); font-size: var(--fs-15); }
-.resume-changes-section ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-1); }
-.resume-change { display: grid; grid-template-columns: auto 1fr; gap: var(--space-2); align-items: baseline; font-size: var(--fs-15); }
-.resume-change-tag { font-size: var(--fs-15); color: var(--muted); }
-.resume-change.is-added .resume-change-tag { color: var(--leaf); }
-.resume-change.is-removed .resume-change-tag { color: var(--risk); }
-.resume-change.is-removed .resume-change-text { color: var(--risk); text-decoration: line-through; }
-.resume-change ins { text-decoration: none; background: var(--leaf-tint); border-radius: var(--radius-m); }
-.resume-change del { color: var(--risk); }
-.resume-changes-same { font-size: var(--fs-15); color: var(--muted); }
-.resume-changes-same ul { margin-top: var(--space-1); padding-left: var(--space-3); }
+/* Compare with base (#839): both finished pages beside each other, one above the other where there is no room. */
+.compare-pages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); padding-top: var(--space-3); }
+.compare-pages h3, .compare-pages p { margin: 0; }
+.compare-pages .pdf-document { padding: var(--space-2) 0; }
+.compare-pages .pdf-page { width: 100%; height: auto; }
+.compare-same { grid-column: 1 / -1; font-weight: var(--fw-strong); }
+@container app-page (max-width: 800px) { .compare-pages { grid-template-columns: minmax(0, 1fr); } }
 
 /* Readable JSON files (DataDocument): labelled fields, items as cards. */
 .data-document dl { display: grid; gap: var(--space-2); margin: 0; }
@@ -1780,7 +1773,9 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .tab-more-text { display: grid; gap: 2px; }
 .tab-more-text small { color: var(--muted); font-size: var(--fs-15); font-weight: 400; }
 /* Compare with base (#550): sits at the right of the tab row on the resume and the letter. */
-.workspace-tabs-row .compare-toggle { margin-bottom: 6px; }
+/* The document's two views keep together: they wrap as one, at the right (#839). */
+.doc-views { display: flex; gap: var(--space-2); margin: 0 0 6px auto; }
+.doc-views:empty { display: none; }
 .compare-toggle .count { margin-left: var(--space-1); color: var(--muted); }
 .checks-fit { padding-top: var(--space-4); border-top: 1px solid var(--line); }
 .checks-fit > h2 { margin: 0 0 var(--space-3); }
@@ -2146,8 +2141,6 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 .tool-notes { display: grid; gap: var(--space-2); }
 .fit-list .is-open > :first-child { color: var(--muted); }
 /* The views of a document stand together at the right edge of the tabs. */
-.workspace-tabs + .compare-toggle { margin-left: auto; }
-.compare-toggle + .compare-toggle { margin-left: calc(var(--space-2) * -1); }
 
 /* The first thing Tab reaches; shown only then (#792). */
 .skip-link { position: absolute; z-index: 60; top: var(--space-2); left: var(--space-2); }
@@ -2236,21 +2229,33 @@ summary.run-status-line::-webkit-details-marker { display: none; }
 /* Profile → Overview and Tailor (#835, #836): files to send without an application in the app. */
 .ready-panel > p { margin: 0 0 var(--space-3); }
 .ready-panel > header { min-height: var(--control-m); }
-.ready-details .property-list > div { grid-template-columns: 130px minmax(0, 1fr); }
+.ready-details .property-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); column-gap: var(--space-6); }
+.ready-details .property-list > div { grid-template-columns: 90px minmax(0, 1fr); }
+.ready-detail .btn-link { flex: none; white-space: nowrap; }
+.ready-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.ready-bar .ready-actions { margin: 0; }
+.ready-empty { display: grid; justify-items: center; gap: var(--space-3); padding: var(--space-6) 0; }
+.ready-empty > * { margin: 0; }
 .tailor-facts p { margin: 0; }
 .tailor-facts ul + p, .tailor-facts p + p { margin-top: var(--space-2); }
 .tailor-page .ready-panel > p { margin-bottom: var(--space-3); }
 .ready-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
 .ready-panel > .ready-actions:last-child { margin-bottom: 0; }
-.ready-detail { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-3); overflow-wrap: anywhere; }
+.ready-detail { display: inline-flex; align-items: baseline; gap: var(--space-3); overflow-wrap: anywhere; }
 .ready-reader { margin-top: var(--space-3); }
 .tailor-list { display: grid; flex: none; gap: var(--space-2); width: 260px; }
 .tailor-list input { width: 100%; min-height: var(--control-m); padding: 0 var(--space-3); border: 1px solid var(--line-control); border-radius: var(--radius-s); background: var(--canvas); color: var(--ink); font: var(--fs-15) var(--font-ui); }
-.tailor-list > nav { width: 100%; }
+.job-types { display: grid; }
+.job-field { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: var(--control-s); padding: 0 var(--space-3); border: 0; background: none; color: var(--muted); font: var(--fw-strong) var(--fs-13) var(--font-ui); text-align: left; }
+.job-field:hover { color: var(--ink); }
+.job-field-types { padding-bottom: var(--space-2); }
+.job-type { display: flex; justify-content: space-between; gap: var(--space-2); width: 100%; min-height: var(--control-s); padding: var(--space-1) var(--space-3); border: 0; border-radius: var(--radius-s); background: none; color: var(--ink); font: var(--fs-16)/var(--lh-tight) var(--font-ui); text-align: left; }
+.job-type:hover { background: var(--hover); }
+.job-type[aria-current="page"] { background: var(--raised); box-shadow: 0 0 0 1px var(--line); font-weight: var(--fw-strong); }
 .tailor-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .tailor-head > div { flex: 1; min-width: 220px; }
 .tailor-head h2, .tailor-head p { margin: 0; }
 .tailor-facts ul { margin: 0; padding-left: var(--space-5); }
 .tailor-page .ready-panel, .tailor-page .tailor-facts { padding: var(--space-4); }
 .tailor-page .segmented { justify-self: start; width: fit-content; }
-@container app-page (max-width: 800px) { .tailor-list { width: 100%; } .tailor-list > nav { max-height: 220px; overflow-y: auto; } }
+@container app-page (max-width: 720px) { .tailor-list { width: 100%; } .job-types { grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); align-items: start; column-gap: var(--space-3); } .job-types > div:has(> [aria-expanded="true"]) { grid-column: 1 / -1; } }

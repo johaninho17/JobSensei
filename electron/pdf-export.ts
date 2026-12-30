@@ -1,7 +1,9 @@
 import { BrowserWindow } from "electron";
 import { readFile, stat } from "node:fs/promises";
 import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
-import { DEFAULT_PDF_TEXT_SIZE, exportedPdfSchema, type ExportedPdf, type PagePreview, type PdfTextSize } from "../src/shared/schemas";
+import { DEFAULT_PDF_TEXT_SIZE, exportedPdfSchema, type ComparedPages, type ExportedPdf, type PagePreview, type PdfTextSize } from "../src/shared/schemas";
+import { markDifferences } from "../src/shared/compare-pages";
+import { baseMarkdownFor } from "./resume-changes";
 import { classifyApplicationArtifact, type ApplicationArtifactType } from "./application-artifacts";
 import { pdfOutputName } from "./pdf-freshness";
 import { READY_DIR, baseLetterPdf, readyPdfName } from "./ready-files";
@@ -9,7 +11,7 @@ import { assertInsideWorkspace } from "./workspace";
 import { savePdfSet, withinTime } from "./pdf-set";
 import { withWriteLock } from "./write-lock";
 import { readCandidateProfile } from "./candidate-profile";
-import { composeCanonicalResume, loadCanonicalResumeBaseline } from "./canonical-resume";
+import { baselineMarkdown, loadCanonicalResumeBaseline } from "./canonical-resume";
 
 const RESUME_PRINT_HEIGHT_PX = 1035;
 const MAX_RESUME_OVERFLOW_RATIO = 1.12;
@@ -136,8 +138,7 @@ async function measureResumePages(window: BrowserWindow, markdown: string): Prom
 async function baseResumeMarkdown(workspacePath: string, baseResumePath: string | null | undefined): Promise<string | null> {
   if (!baseResumePath) return null;
   try {
-    const baseline = await loadCanonicalResumeBaseline(workspacePath, baseResumePath);
-    return composeCanonicalResume(baseline, { skillsLines: baseline.originalSkillsLines, employers: baseline.employers.map((employer) => ({ name: employer.name, bullets: employer.originalBullets })) } as Parameters<typeof composeCanonicalResume>[1]);
+    return baselineMarkdown(await loadCanonicalResumeBaseline(workspacePath, baseResumePath));
   } catch { return null; }
 }
 
@@ -244,6 +245,38 @@ export async function previewPdf(workspacePath: string, relativePath: string, te
   return { dataUrl: `data:application/pdf;base64,${Buffer.from(data).toString("base64")}`, pages: exported.pageCount, tooLong: exported.validationStatus === "failed", allowedPages: exported.artifactType === "resume" ? basePages : 1 };
 }
 
+/** One document's body as a PDF, in the one layout every page of the app and every PDF has. */
+async function printPage(window: BrowserWindow, body: string, artifactType: ApplicationArtifactType, textScale: number, basePages: number, extraCss = ""): Promise<{ pdf: Uint8Array; resumeFit: ResumeFit | null }> {
+  const html = `<!doctype html><html><head><meta charset="utf-8"><style>${layoutCss(artifactType, textScale)}${artifactType === "resume" ? multiPageCss(basePages) : ""}${extraCss}</style></head><body>${body}</body></html>`;
+  await window.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+  const resumeFit = artifactType === "resume" ? await fitResume(window, textScale, basePages) : null;
+  return { pdf: await window.webContents.printToPDF({ printBackground: true, pageSize: "Letter", margins: { top: 0, bottom: 0, left: 0, right: 0 } }), resumeFit };
+}
+
+/** The base document's finished page and the job's, each with the words the other lacks marked (#839). Saves nothing. */
+export async function comparePages(workspacePath: string, relativePath: string, textSize: PdfTextSize = DEFAULT_PDF_TEXT_SIZE): Promise<ComparedPages | null> {
+  const path = assertInsideWorkspace(workspacePath, resolve(workspacePath, relativePath));
+  const [root, jobId, name] = relative(workspacePath, path).split(sep);
+  if (root !== "jobs" || !jobId || !name || extname(name).toLowerCase() !== ".md") throw new Error("Only a job's resume or cover letter can be compared.");
+  const type = classifyApplicationArtifact(path);
+  if (type !== "resume" && type !== "cover-letter") throw new Error("Only a job's resume or cover letter can be compared.");
+  const base = await baseMarkdownFor(workspacePath, jobId, type);
+  if (!base) return null;
+  const marked = markDifferences(markdownToHtml(base, type), markdownToHtml(await readFile(path, "utf8"), type), type === "cover-letter");
+  const scale = PDF_TEXT_SCALE[textSize];
+  const window = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });
+  const mark = (color: string) => `mark{color:inherit;background:${color}}`;
+  const url = (pdf: Uint8Array) => `data:application/pdf;base64,${Buffer.from(pdf).toString("base64")}`;
+  try {
+    return await withinTime((async () => {
+      const basePages = type === "resume" ? await measureResumePages(window, base) : 1;
+      const before = await printPage(window, marked.base, type, scale, basePages, mark("#f8d5ce"));
+      const after = await printPage(window, marked.draft, type, scale, basePages, mark("#c9ead5"));
+      return { base: url(before.pdf), draft: url(after.pdf), changed: marked.changed };
+    })(), RENDER_LIMIT_MS, "Drawing the two pages took too long. Try again.");
+  } finally { window.destroy(); }
+}
+
 async function renderPdf(workspacePath: string, relativePath: string, textSize: PdfTextSize): Promise<{ path: string; data: Uint8Array; readAt: Date; exported: ExportedPdf; basePages: number }> {
   const isResumeSource = relativePath.startsWith("resumes/");
   const isBaseLetter = relativePath.startsWith("cover-letters/");
@@ -268,17 +301,13 @@ async function renderPdf(workspacePath: string, relativePath: string, textSize: 
   // Export is the user's approval action: no check blocks it, and one page too many is said, not refused (#823).
   const window = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });
   const render = async () => {
-    let resumeFit: ResumeFit | null = null;
     let basePages = 1;
     // A tailored resume gets as many pages as the candidate's base resume needs; the base itself is measured as is.
     if (artifactType === "resume") {
       const base = isResumeSource ? markdown : await baseResumeMarkdown(workspacePath, profile?.sources.baseResumePath);
       basePages = base ? await measureResumePages(window, base) : 1;
     }
-    const html = `<!doctype html><html><head><meta charset="utf-8"><style>${layoutCss(artifactType, textScale)}${artifactType === "resume" ? multiPageCss(basePages) : ""}</style></head><body>${markdownToHtml(markdown, artifactType)}</body></html>`;
-    await window.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
-    if (artifactType === "resume") resumeFit = await fitResume(window, textScale, basePages);
-    const pdf = await window.webContents.printToPDF({ printBackground: true, pageSize: "Letter", margins: { top: 0, bottom: 0, left: 0, right: 0 } });
+    const { pdf, resumeFit } = await printPage(window, markdownToHtml(markdown, artifactType), artifactType, textScale, basePages);
     const pageCount = await pdfPageCount(pdf);
     const validationStatus = pdfValidationStatus(artifactType, pageCount, resumeFit?.overflowRatio, basePages);
     const exported = exportedPdfSchema.parse({

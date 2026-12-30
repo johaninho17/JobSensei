@@ -40,7 +40,7 @@
     "drive": "node scripts/drive-app.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/atkinson-hyperlegible-next": "5.3.0",
+    "@fontsource-variable/inter": "6.0.2",
     "@google/genai": "3.6.1",
     "@vitejs/plugin-react": "6.1.2",
     "@xterm/addon-fit": "^0.11.0",

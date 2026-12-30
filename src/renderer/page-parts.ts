@@ -36,6 +36,15 @@ export const PROFILE_PARTS: ViewOption<ContextView>[] = [
   ...(FEATURES.interviewProfile ? [{ id: "stories" as const, label: "Story bank", group: "Interview" }] : []),
 ];
 
+/** The sidebar's lines for a page with grouped parts (#839): one line per group, named as the page's own tab names it.
+ * A group's line opens its first list, or stays on the list of it that is open. */
+export function sideParts<T extends string>(parts: ViewOption<T>[], open: T): Array<{ id: T; label: string; current: boolean }> {
+  return parts.filter((part, index) => !part.group || parts.findIndex((other) => other.group === part.group) === index).map((part) => {
+    const inside = part.group ? parts.find((other) => other.group === part.group && other.id === open) : undefined;
+    return { id: inside?.id ?? part.id, label: part.group ?? part.label, current: part.id === open || inside !== undefined };
+  });
+}
+
 export type AgyTab = "actions" | "activity" | "behavior" | "conversations" | "memory" | "how" | "sees";
 export const AGY_TAB_KEY = "sensei-agy-tab";
 /** Runs · Actions · Behavior ▾ (Behavior, Memory) · Conversations · How it works ▾ (How it works, What Agy sees; #239, #567, #562). */
