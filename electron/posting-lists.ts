@@ -121,7 +121,7 @@ const JUNK_HEADING = /^(?:share(?: this)? job|similar jobs|more jobs|other jobs|
 /** Sections about the employer whose lines read like work ("Act with care", "Move fast") but never are. */
 const NEVER_WORK = /^(?:why|we\b|(?:additional|other|further) information|informations? (?:complementaires?|supplementaires?)|zusatzliche informationen|informacion adicional|not\b|.*\bnot\b|our (?:values|culture|principles|benefits|commitment)|how we)\b|\b(?:values|principles|culture|success (?:looks|measures|metrics)|priorities)\b/;
 /** Headings that promise something without naming benefits ("What you can expect"): their lines decide. */
-const WEAK_OFFER = /\byou can expect\b/;
+const WEAK_OFFER = /\b(?:you can expect|the role offers)\b/;
 const NEVER_ASKED = /^(?:why|our|we)\b|\b(?:values|principles|culture|success (?:looks|measures|metrics)|priorities)\b|\bsuccess$|\bnot\b|^soft skills$/;
 /** "In your first 90 days, you will have…": goals are work to do, not something the candidate must have. */
 export const GOAL_HEADING = /\b(?:in|within|by|during|after|your)\b.{0,12}\bfirst (?:few |couple of )?(?:\d+|one|two|three|six|twelve|year|month|weeks?|days?|months?)\b|^(?:an?|one|two|three|six) (?:years?|months?) from now\b/;

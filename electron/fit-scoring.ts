@@ -678,7 +678,7 @@ const PREFERRED_ENDING = /^\S+(?:\s+\S+)*\s+(?:is|are) (?:an? (?:big |huge |defi
 /** A line in capitals only ("SUPPLEMENTAL INFORMATION"): the next section, in a posting whose headings are in capitals. */
 const isCapitalsLine = (line: string) => line === line.toUpperCase() && (line.match(/[A-Z]{4,}/g) ?? []).length >= 2;
 /** Headings that never title a group of duties or requirements: they open the company's own sections. */
-export const GROUP_STOP = /^(?:why|our|how we|what we (?:offer|value|do|build)|who we are|about|success|interview|equal|location|level|compensation|benefits|perks)\b|\b(?:values|principles|success (?:looks|measures|metrics)|is measured)\b/;
+export const GROUP_STOP = /^(?:employer|address|contact|disclosure|certificate of|supporting documents|date posted|closing date|reference number|working pattern|details|for questions|why|our|how we|what we (?:offer|value|do|build)|who we are|about|success|interview|equal|location|level|compensation|benefits|perks)\b|\b(?:values|principles|success (?:looks|measures|metrics)|is measured)\b/;
 /**
  * A marked heading (#, bold) that titles a group inside a duty or requirement list ("## Responsibilities" then
  * "### Build & Ship", "### Data & Integrations"): it names no section kind of its own.

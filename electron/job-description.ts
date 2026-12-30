@@ -22,7 +22,9 @@ function labeledValue(markdown: string, labels: string[]): string | null {
 
 /** The posting's first top-level heading (how `jd:fetch` writes the title) when no "Job Title:" label exists. */
 function headingTitle(markdown: string): string | null {
-  const heading = /^#\s+(.+?)\s*$/m.exec(markdown)?.[1]?.replace(/\*\*/g, "").trim();
+  let heading = /^#\s+(.+?)\s*$/m.exec(markdown)?.[1]?.replace(/\*\*/g, "").trim();
+  // "Job Advert": the site's name for the page. The role is the first heading under it that names one.
+  if (heading && /^(?:job|vacancy) (?:advert(?:isement)?|details?|posting|listing)$/i.test(heading)) heading = [...markdown.matchAll(/^##\s+(.+?)\s*$/gm)].slice(0, 3).map((match) => match[1]!.replace(/\*\*/g, "").trim()).find(isRole) ?? heading;
   return heading && !/^(?:original\s+)?job\s+description$|evaluation/i.test(heading) ? heading : null;
 }
 

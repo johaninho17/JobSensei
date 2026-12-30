@@ -33,3 +33,16 @@ describe("must, plus or hiring process", () => {
     expect(record.preferred.join(" ")).toContain("Sugar work is a plus");
   });
 });
+
+describe("\"Apply for this job\" near the top of a page", () => {
+  const page = ["Harbour Vet Clinic", "## Kennel Assistant", "Apply for this job", "## Job summary", "Help us look after the animals staying overnight at our clinic by the harbour.", "## Main duties", "- Feed and walk the dogs", "- Clean the kennels each morning", "## Requirements", "- 1 year with animals in care", "- Driving licence"];
+  const form = ["Apply for this job", "First name *", "Email *", "Why do you want this job?"];
+  const header = { title: "Kennel Assistant", company: "Harbour Vet Clinic", location: null, source: "pasted" };
+  it("is a button: the posting below it stays, and the form at the end is still split off", () => {
+    const { markdown, form: split } = cleanPosting([...page, ...form].join("\n"), header);
+    expect(buildPostingRecord(markdown).responsibilities).toHaveLength(2);
+    expect(buildPostingRecord(markdown).requiredItems).toHaveLength(2);
+    expect(markdown).not.toContain("First name");
+    expect(split).toContain("Why do you want this job?");
+  });
+});
