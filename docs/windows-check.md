@@ -24,7 +24,7 @@ For each step, write down **worked**, **didn't work** or **unclear**, and what y
 6. Press **Add job**, paste the link or the text of a posting, and add it. Are the title, company and place right?
 7. Press **Draft with Agy** and wait. It takes a few minutes. Can you tell that it is working, and when it is done?
 8. Read both. Does anything claim more than your resume says? Click a line and change a word.
-9. Open **Resume**. It shows the finished page. Is it readable?
+9. Open **Resume**, then **Finished page**. Is it readable?
 10. Make the PDFs. Open one: does it look like the finished page?
 11. Drag a PDF out of the app onto the desktop, and into an upload field of a website. Don't send anything.
 

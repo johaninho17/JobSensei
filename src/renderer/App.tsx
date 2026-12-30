@@ -34,7 +34,7 @@ import { BulletBankPanel } from "./BulletBankPanel";
 import { SavedAnswers, SavedAnswersLine } from "./SavedAnswers";
 import { DocsView } from "./DocsView";
 import { AgyView } from "./AgyView";
-import { agyBehaviorSchema, clearBeforeJob, effectiveBehavior } from "../shared/agy-behavior";
+import { CONTINUE_LIMIT, agyBehaviorSchema, clearBeforeJob, effectiveBehavior } from "../shared/agy-behavior";
 import type { AgyAction } from "../shared/agy-actions";
 import { findDuplicateJob, NO_FACETS } from "../shared/job-organize";
 import { isTypingTarget, routeFile, routePaste } from "../shared/drop-router";
@@ -1127,6 +1127,8 @@ function WorkspaceApp({ candidates }: { candidates?: CandidatesState }) {
     catch (caught) { setError(messageOf(caught, "Unable to update resume sources.")); }
   }
   async function applyResumeSettings(nextSettings: Settings) {
+    // A conversation that drafted from the old base resume would copy its lines, so the next job starts a new one (#839).
+    if (nextSettings.baseResumePath !== baseResume && jobsInConversation.current > 0) jobsInConversation.current = CONTINUE_LIMIT;
     setResumeSettings(nextSettings);
     setBaseResume(nextSettings.baseResumePath);
     const nextCareerPaths = [...new Set([...selectedCareerPaths, nextSettings.baseResumePath, ...nextSettings.secondaryResumePaths, nextSettings.linkedinProfilePath]

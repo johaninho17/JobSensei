@@ -230,8 +230,9 @@ export function JobWorkspaceDashboard({ draftProblem = null, onSignIn, evaluatio
   }, [show, job.id]);
   useDocumentOnScreen(job.id, activeTab === "application" && (appView === "resume" || appView === "letter") ? appView : null);
   // The document as its PDF will look (#799); looking at it saves nothing. It stays on from the resume to the letter.
-  /** A resume or letter opens as its finished page (#839); its words, to edit, are one press away. */
-  const [finished, setFinished] = useUiState<boolean>(`job:${job.id}:finished`, true);
+  // Every job opens as text: a page left on for one job made that job alone look like a PDF (#839).
+  const [finished, setFinished] = useState(false);
+  useEffect(() => { setFinished(false); }, [job.id]);
   const [comparing, setComparing] = useUiState<boolean>(`job:${job.id}:compare`, false);
   const [letterChanges, setLetterChanges] = useState<ResumeChanges | null>(null);
   useEffect(() => {
@@ -334,8 +335,8 @@ export function JobWorkspaceDashboard({ draftProblem = null, onSignIn, evaluatio
         ];
       })()}</nav>
       <div className="doc-views">
-      {activeTab === "application" && (view === "resume" ? resumeMarkdown : view === "letter" ? coverLetterMarkdown : null) && <button className="btn-quiet btn-small compare-toggle" title={finished ? "The words, to read or change" : "The page as its PDF will look. Looking at it saves nothing."} onClick={() => whenSaved(() => { setComparing(false); setFinished(!finished); })}>{finished ? "Edit text" : "Finished page"}</button>}
-      {showCompare && <button className="btn-quiet btn-small compare-toggle" aria-pressed={comparing} title={theirWords(`Show what changed from your base ${view === "resume" ? "resume" : "letter"}`)} onClick={() => whenSaved(() => { setFinished(comparing); setComparing(!comparing); })}>Compare with base{!comparing && compareChanges && <span className="count">{compareChanges.changed ? plural(compareChanges.changed, "change") : "Same as base"}</span>}</button>}
+      {activeTab === "application" && (view === "resume" ? resumeMarkdown : view === "letter" ? coverLetterMarkdown : null) && <button className="btn-quiet btn-small compare-toggle" aria-pressed={finished} title={finished ? "The words, to read or change" : "The page as its PDF will look. Looking at it saves nothing."} onClick={() => whenSaved(() => { setComparing(false); setFinished(!finished); })}>{finished ? `Show the ${view === "resume" ? "resume" : "letter"}` : "Finished page"}</button>}
+      {showCompare && <button className="btn-quiet btn-small compare-toggle" aria-pressed={comparing} title={theirWords(`Show what changed from your base ${view === "resume" ? "resume" : "letter"}`)} onClick={() => whenSaved(() => { setFinished(false); setComparing(!comparing); })}>Compare with base{!comparing && compareChanges && <span className="count">{compareChanges.changed ? plural(compareChanges.changed, "change") : "Same as base"}</span>}</button>}
       </div>
     </div>
     {activeTab === "overview" && <div className="job-overview">
@@ -660,7 +661,7 @@ function DebriefPanel({ job, prepared, closed, onUpdateTracker, onInsertPrompt }
       <label><span>Result</span><select value={outcome?.result ?? defaultResult ?? ""} onChange={(event) => saveOutcome({ result: (event.target.value || null) as JobOutcome["result"] })}>
         <option value="">Not set</option>{OUTCOME_RESULTS.map((value) => <option key={value} value={value}>{RESULT_LABELS[value]}</option>)}
       </select></label>
-      <label className="outcome-reason"><span>Why it ended, in your words</span><input value={reason} placeholder="e.g. wanted deeper Kubernetes experience" onChange={(event) => setReason(event.target.value)} onBlur={() => { if (reason.trim() !== savedReason || legacyReason) saveOutcome({ reason: reason.trim() }); }} onKeyDown={(event) => { if (event.key === "Enter") (event.target as HTMLInputElement).blur(); }} /></label>
+      <label className="outcome-reason"><span>Why it ended, in your words</span><input value={reason} placeholder="e.g. wanted more years of experience" onChange={(event) => setReason(event.target.value)} onBlur={() => { if (reason.trim() !== savedReason || legacyReason) saveOutcome({ reason: reason.trim() }); }} onKeyDown={(event) => { if (event.key === "Enter") (event.target as HTMLInputElement).blur(); }} /></label>
     </div>}
     {interviews.length > 0 && <button className="btn-link" onClick={() => onInsertPrompt({ prompt: `${named} debrief (job: ${job.id})`, label: "Debrief this interview" })}>Ask Agy to debrief</button>}
   </section>;
