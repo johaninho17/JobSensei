@@ -339,7 +339,7 @@ export function JobWorkspaceDashboard({ draftProblem = null, onSignIn, evaluatio
       {FEATURES.interviews && (trackerStatus === "rejected" || trackerStatus === "withdrawn" || trackerStatus === "interviewing" || trackerStatus === "offer") && <DebriefPanel job={job} prepared={rounds.filter((round) => round.status !== "planned").length} closed={trackerStatus === "rejected" || trackerStatus === "withdrawn"} onUpdateTracker={onUpdateTracker} onInsertPrompt={onInsertPrompt} />}
       {/* What decides the job comes first: the gaps, then the job itself. An unrated job has only the job to read (U208). */}
       <div className="overview-cols">
-        {job.rating !== null && <div className="overview-col"><FitPanel job={job} /></div>}
+        {job.rating !== null && <div className="overview-col"><FitPanel job={job} path={jobDescription?.relativePath ?? null} /></div>}
         <div className="overview-col">
           {job.health?.posting === "missing" && <PastePosting jobId={job.id} />}
           <RolePanel job={job} />
@@ -899,14 +899,16 @@ function StretchSummary({ stretch }: { stretch: NonNullable<JobFolderSummary["st
 }
 
 /** What the job asks for, gaps first, with a mark on each (U208, #823). The number itself stands in the header. */
-function FitPanel({ job }: { job: JobFolderSummary }) {
+function FitPanel({ job, path }: { job: JobFolderSummary; path: string | null }) {
+  // A long posting asks for more than a run rates; the rest is named, never dropped (#829).
+  const notRated = usePostingReading(path)?.unratedItems ?? [];
   const listed = new Set(job.mustHaves.map((item) => item.requirement.toLowerCase()));
   // These come from the whole evaluation, not the must-have list, so with must-haves shown they say so (U207).
   const gaps = (job.requirementGaps.length ? job.requirementGaps : job.ratingGaps.filter((item) => !/^none\b/i.test(item)).map((item) => item.replace(/^(?:must|req):\d+\s*/i, ""))).filter((gap) => !listed.has(gap.toLowerCase())).slice(0, 6);
   const of = (status: string) => job.mustHaves.filter((item) => item.status === status).map((item) => item.requirement);
   const met = job.mustHaves.length ? of("met") : job.ratingHighlights.slice(0, 4);
   const rows = (items: string[], tone: "blocker" | "learnable" | "met", mark: string, says: string) => items.map((text): AskedRow => ({ id: `${says}:${text}`, text, tone, mark, says }));
-  const asked = [...rows(of("blocker"), "blocker", "✕", "Blocker"), ...rows(of("learnable"), "learnable", "○", "To learn"), ...rows(gaps, "learnable", "○", "Gap"), ...rows(met, "met", "✓", "Met")];
+  const asked = [...rows(of("blocker"), "blocker", "✕", "Blocker"), ...rows(of("learnable"), "learnable", "○", "To learn"), ...rows(gaps, "learnable", "○", "Gap"), ...rows(met, "met", "✓", "Met"), ...notRated.map((text): AskedRow => ({ id: `Not rated:${text}`, text, tone: "open", mark: "·", says: "Not rated" }))];
   return asked.length ? <Panel title="Requirements" className="fit-panel"><AskedList key={job.id} rows={asked} /></Panel> : null;
 }
 
@@ -933,8 +935,10 @@ function AskedPanel({ job, path }: { job: JobFolderSummary; path: string | null 
   // The duties stand in The job already; one is listed here only when it has a question under it.
   const asked = (posting?.requirements ?? []).filter((item) => item.kind !== "responsibility" || tools.notes.some((note) => note.requestId === item.id));
   if (!asked.length) return null;
+  // Everything the posting asks for, also what a run doesn't rate (#829).
+  const rows = [...asked, ...(posting?.unratedItems ?? []).map((text) => ({ id: `also:${text}`, text }))];
   return <Panel title="Requirements" className="fit-panel">
-    <AskedList key={job.id} rows={asked.map((item) => ({ id: item.id, text: item.text, tone: "open", mark: "·", says: "" }))} under={(row) => {
+    <AskedList key={job.id} rows={rows.map((item) => ({ id: item.id, text: item.text, tone: "open", mark: "·", says: "" }))} under={(row) => {
       const notes = tools.notes.filter((note) => note.requestId === row.id);
       return notes.length ? <ToolNotes jobId={job.id} notes={notes} onAnswered={tools.reload} /> : null;
     }} />

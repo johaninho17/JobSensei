@@ -1158,6 +1158,7 @@ export async function createEvidenceSnapshot(workspacePath: string, jobId: strin
     // Lines from jobs that reached an interview (#355, electron/proven-lines.ts owns the rule), listed beside the
     // requirements whose capabilities they share.
     const provenLines = await provenLinesFor(workspace, new Set(snapshot.applicationRouting.selectedEvidenceIds), (id) => evidenceById.get(id)?.employer ?? null);
+    const notRated = postingRecordFor(jobDescriptionText).unratedItems;
     const requirementsWithEvidence = postingRecordFor(jobDescriptionText).requirements.map((requirement) => {
       const evidenceIds = closestEvidence(requirement.text, citableRouted);
       for (const id of evidenceIds) addLean(routedRows.find((candidate) => candidate.evidenceId === id)!);
@@ -1228,6 +1229,7 @@ export async function createEvidenceSnapshot(workspacePath: string, jobId: strin
       },
       footprint: snapshot.baseResumeFootprint,
       requirements: requirementsWithEvidence,
+      ...(notRated.length ? { notRated } : {}),
       fitGate: snapshot.settingsScore?.behavior.fit.gate ?? FIT_GATE,
       evidenceRows: leanRows.map((row) => {
         const route = routeById.get(row.evidenceId);
@@ -1256,6 +1258,7 @@ export async function createEvidenceSnapshot(workspacePath: string, jobId: strin
         "inputs (owner of this rule) lists every source the candidate has, present with a count or empty. An empty source has nothing in it: never fill it in, guess what it would say, or mention it.",
         bulletPlanLine(resumePlan, !snapshot.evidenceRows.some((row) => row.eligibility === "eligible" && !/^(?:job|base):/.test(row.evidenceId))),
         SKILLS_INSTRUCTION,
+        ...(notRated.length ? ["notRated (owner of this rule) lists the posting's other required items: add no evaluation entry for them; the resume may use their words where the evidence backs them."] : []),
         "Unchanged baseline bullets are the candidate's own approved claims: copy them word for word with the evidenceIds listed in baselineBullets (often none). Never attach an unrelated evidence ID to make a bullet look supported.",
         framingInstruction(snapshot.settingsScore?.behavior.framing ?? "framed") + " The base resume is evidence too (owner of this rule): rows with `base:` IDs are its own lines, so a base line reworded for this job may cite its own `base:` row. A candidate with only a base resume still gets a close tailoring: up to the `Bullets` limit, reword the bullets closest to this job in the posting's words, keeping every fact and adding none. Whatever a line cites, it may not add an event, metric, tool, or ownership the cited rows do not state. " + (baseEarnsFitCredit() ? "`base:` rows also count when rating requirements." : "`base:` rows earn no fit credit; rate requirements from the other rows."),
         ...profileInstructionLines(candidateProfile, snapshot.coverLetterPlan?.write !== false, await recruiterInstructionsFor(workspace)),
