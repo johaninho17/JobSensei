@@ -259,7 +259,7 @@ describe("postings from other fields, second round", () => {
   it("lists unbulleted lines under Qualifications, also when one ends in \"preferred\" or \"is a plus\"", () => {
     const lines = "Responsibilities:\nWelcome visitors\nAnswer the phone\nQualifications:\nTwo years at a front desk, veterinary preferred\nComfortable with booking software\nSpanish is a plus\nTidy handwriting\nBenefits:\nPaid holidays";
     const record = of(`Clinic Receptionist\nAlder Creek Vets\nBoise, ID\n${lines}`);
-    expect(record.requiredItems).toEqual(["Two years at a front desk, veterinary preferred", "Comfortable with booking software", "Tidy handwriting"]);
+    expect(record.requiredItems).toEqual(["Two years at a front desk", "Comfortable with booking software", "Tidy handwriting"]);
     expect(record.responsibilities).toEqual(["Welcome visitors", "Answer the phone"]);
   });
   it("still ends an unbulleted list at a preferred heading", () => {
