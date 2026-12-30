@@ -26,5 +26,7 @@ export function mainAction(input: { next: JobAction | undefined; closed: boolean
     if (round === "live") return { kind: "round", label: "Open prep", tab: "questions" };
     if (round === "mock") return { kind: "round", label: next.label, tab: "mock" };
   }
-  return next?.recommended ? { kind: "agy", label: next.label } : null;
+  if (next?.recommended) return { kind: "agy", label: next.label };
+  // Marked applied before its PDFs were made: they can still be made here, not only from the menu (#843).
+  return resume && pdf === "none" ? { kind: "pdfs", label: "Make PDFs" } : null;
 }
