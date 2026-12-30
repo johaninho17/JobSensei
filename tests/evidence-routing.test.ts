@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { buildApplicationRouting } from "../electron/evidence-snapshot";
 import type { EvidenceSnapshotRow } from "../src/shared/schemas";
@@ -84,7 +85,7 @@ describe("job-scoped evidence routing", () => {
 
     expect(customer.every((value) => routing?.selectedEvidenceIds.includes(value.evidenceId))).toBe(true);
     expect(routing?.routes.filter((route) => route.evidenceId.startsWith("context:customer:")).every((route) =>
-      route.reason.includes("customer-facing priority"))).toBe(true);
+      route.reason.includes("work this job asks for"))).toBe(true);
   });
 
   it("routes supported AI and agent evidence for AI roles without requiring identical JD wording", () => {
@@ -104,11 +105,11 @@ describe("job-scoped evidence routing", () => {
 
     expect(aiEvidence.every((value) => routing?.selectedEvidenceIds.includes(value.evidenceId))).toBe(true);
     expect(routing?.routes.filter((route) => route.evidenceId.startsWith("context:agents:")).every((route) =>
-      route.reason.includes("AI capability priority"))).toBe(true);
+      route.reason.includes("work this job asks for"))).toBe(true);
   });
 
   it("prioritizes support and diagnostic evidence for technical support roles", () => {
-    const general = Array.from({ length: 70 }, (_, index) => row(index, "context/structured/general.md", "general", `context:general:${index}`));
+    const general = Array.from({ length: 70 }, (_, index) => ({ ...row(index, "context/structured/general.md", "general", `context:general:${index}`), claim: `Wrote weekly newsletters ${index}.`, scope: "" }));
     const supportEvidence = Array.from({ length: 4 }, (_, index) => {
       const value = row(index, "context/structured/diagnostics.md", "diagnostics", `context:support:troubleshoot-${index}`);
       value.project = "API Support";
@@ -124,7 +125,7 @@ describe("job-scoped evidence routing", () => {
 
     expect(supportEvidence.every((value) => routing?.selectedEvidenceIds.includes(value.evidenceId))).toBe(true);
     expect(routing?.routes.filter((route) => route.evidenceId.startsWith("context:support:")).every((route) =>
-      route.reason.includes("technical support priority"))).toBe(true);
+      route.reason.includes("work this job asks for"))).toBe(true);
   });
 
   it("prioritizes application development evidence for software engineering roles", () => {
@@ -144,7 +145,7 @@ describe("job-scoped evidence routing", () => {
 
     expect(devEvidence.every((value) => routing?.selectedEvidenceIds.includes(value.evidenceId))).toBe(true);
     expect(routing?.routes.filter((route) => route.evidenceId.startsWith("context:dev:")).every((route) =>
-      route.reason.includes("application development priority"))).toBe(true);
+      route.reason.includes("work this job asks for"))).toBe(true);
   });
 
   it("prioritizes QA, verification, and automated testing evidence for quality assurance roles", () => {
@@ -164,6 +165,24 @@ describe("job-scoped evidence routing", () => {
 
     expect(qaEvidence.every((value) => routing?.selectedEvidenceIds.includes(value.evidenceId))).toBe(true);
     expect(routing?.routes.filter((route) => route.evidenceId.startsWith("context:qa:")).every((route) =>
-      route.reason.includes("QA/testing priority"))).toBe(true);
+      route.reason.includes("work this job asks for"))).toBe(true);
+  });
+
+  it.each([
+    ["nurse", "# Registered Nurse\n## Requirements\n- Bedside patient care on a busy ward\n- Medication administration and charting", "Gave bedside patient care and medication on a 30-bed ward"],
+    ["warehouse worker", "# Warehouse Associate\n## Requirements\n- Forklift and order picking experience\n- Keep inventory counts right", "Ran forklifts and counted inventory each week"],
+    ["accountant", "# Staff Accountant\n## Requirements\n- Month-end close and reconciliations\n- Accounts payable", "Reconciled ledgers for the month-end close"],
+    ["cook", "# Line Cook\n## Requirements\n- Food preparation in a fast kitchen\n- Food safety", "Handled food preparation in a hotel kitchen"],
+  ])("brings a %s's matching work forward the same way as a technical one's (#841)", (_field, posting, claim) => {
+    const general = Array.from({ length: 70 }, (_, index) => ({ ...row(index, "context/structured/general.md", "general", `context:general:${index}`), project: "Side work", claim: `Walked dogs on weekends ${index}.`, scope: "" }));
+    const own = Array.from({ length: 4 }, (_, index) => ({ ...row(index, "context/structured/work.md", "work", `context:work:${index}`), project: "Main job", claim: `${claim} ${index}.`, scope: "" }));
+    const routing = buildApplicationRouting([...general, ...own], posting);
+    expect(own.every((value) => routing?.selectedEvidenceIds.includes(value.evidenceId))).toBe(true);
+    expect(routing?.routes.filter((route) => route.reason.includes("work this job asks for")).map((route) => route.evidenceId).sort()).toEqual(own.map((value) => value.evidenceId));
+  });
+
+  it("names no job family of its own: which work comes forward is read from the one capability list", () => {
+    const code = readFileSync("electron/evidence-snapshot.ts", "utf8");
+    expect(code).not.toMatch(/(?:ROLE|EVIDENCE)_PATTERN|customerFacing/);
   });
 });

@@ -342,7 +342,7 @@ function SearchSettingsForm({ settings, items, onSaved }: { settings: JobSearchS
     <input value={lists[key]} onChange={(event) => setLists((current) => ({ ...current, [key]: event.target.value }))} placeholder={hint} /></label>;
   return <form className="search-settings" role="tabpanel" aria-labelledby="job-search-tab-settings" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
     <Section id="search-look" title="What to look for" defaultOpen={true}>
-      {text("titles", "Job titles", "e.g. Solutions Engineer, Customer Success Manager")}
+      {text("titles", "Job titles", "e.g. Registered Nurse, Account Executive")}
       {text("locations", "Where (separate places with ;)", "e.g. Portland, OR; Austin, TX. Empty: anywhere in the US")}
       <div className="search-field"><span>Work setup</span><div className="search-checks">{WORK_SETUPS.map((mode) => <label key={mode}><input type="checkbox" checked={draft.workSetups.includes(mode)} onChange={() => set("workSetups", toggleIn(draft.workSetups, mode))} />{SETUP_LABEL[mode]}</label>)}</div></div>
       <div className="search-field"><span>Level</span><div className="search-checks">{SEARCH_LEVELS.map((level) => <label key={level}><input type="checkbox" checked={draft.levels.includes(level)} onChange={() => set("levels", toggleIn(draft.levels, level))} />{level[0].toUpperCase() + level.slice(1)}</label>)}</div></div>

@@ -22,7 +22,7 @@ Requirements:
 - Frame rewritten bullets with the base resume's confidence: describe the kind of work strongly, without numbers that imply volume, and never add an event, metric, tool, or ownership that did not happen.
 - Never name clients or partners; describe them by industry instead (naming the industry is fine).
 - Follow `.sensei/application_context.json.resumePlan` as the run's deterministic allocation. Length and bullet counts are owned by the snapshot `instructions`.
-- If `resumePlan.customerFacingRole` is true, follow the customer-facing line in the snapshot `instructions`, using only `customerFacingEvidenceIds`.
+- Which of the candidate's work comes forward is owned by the "This job asks most for" line in the snapshot `instructions`.
 - Follow the plan's allocation and profile preferences while preserving employer boundaries, timeline scope, and denylist limits.
 - Which work is current and which is earlier follows the timing rule in the career-evidence skill (owner): bullets for an earlier phase never describe current responsibilities.
 - Resume summary: follow the pipeline skill's summary rule (`resumeTemplate.summary.editable`).

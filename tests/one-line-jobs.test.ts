@@ -151,7 +151,7 @@ describe("no education to list", () => {
 });
 
 describe("what Agy is told about a current job without bullets", () => {
-  const plan = (rewriteUpTo: number) => ({ customerFacingRole: false, targetCurrentEmployerCustomerBullets: 0, customerFacingEvidenceIds: [], employerTargets: [{ employer: "Prairie Distribution", baseBullets: 0, maxBullets: 0, rewriteUpTo: 0 }, { employer: "Juniper Foods", baseBullets: 2, maxBullets: 2, rewriteUpTo }] });
+  const plan = (rewriteUpTo: number) => ({ employerTargets: [{ employer: "Prairie Distribution", baseBullets: 0, maxBullets: 0, rewriteUpTo: 0 }, { employer: "Juniper Foods", baseBullets: 2, maxBullets: 2, rewriteUpTo }] });
   it("is to leave it out, never to list its bullets", () => {
     expect(bulletPlanLine(plan(0))).toContain("leave every role out of the bundle");
     expect(bulletPlanLine(plan(0))).not.toContain("baseline");

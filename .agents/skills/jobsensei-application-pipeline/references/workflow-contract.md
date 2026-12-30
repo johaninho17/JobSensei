@@ -54,7 +54,7 @@ The canonical template is immutable outside the constrained draft fields. Resume
 
 Use the pinned footprint, `resumePlan`, and candidate profile before drafting. Follow `resumePlan` employer targets and the snapshot `instructions` for length and skills. Preserve employer boundaries and never fuse projects. The cover letter follows `coverLetterBrief` in the application context, which is its only specification.
 
-For a customer-facing role, `resumePlan` supplies selected recent customer evidence and a current-employer target. Use it while retaining technical work. Tailoring changes emphasis; it does not replace the stable present-role narrative with a JD-shaped task list.
+Tailoring changes emphasis; it does not replace the stable present-role narrative with a JD-shaped task list.
 
 ## Execution Boundary
 

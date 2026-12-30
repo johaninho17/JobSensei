@@ -889,9 +889,8 @@ export type EvidenceSnapshot = z.infer<typeof evidenceSnapshotSchema>;
 export const applicationResumePlanSchema = z.object({
   /** Older plans only; the checks now add up employerTargets[].maxBullets. */
   targetTotalBullets: z.number().int().min(1).max(30).optional(),
-  customerFacingRole: z.boolean().default(false),
-  targetCurrentEmployerCustomerBullets: z.number().int().min(0).max(4).default(0),
-  customerFacingEvidenceIds: z.array(z.string().min(1)).max(10).default([]),
+  /** The kinds of work the posting asks for most, in plain words, most asked first (#841). */
+  asksMostFor: z.array(z.string().min(1)).optional(),
   // Older plans called maxBullets "targetBullets", which Agy read as a number to reach (2026-11-11).
   employerTargets: z.array(z.preprocess((value) => value && typeof value === "object" && "targetBullets" in value && !("maxBullets" in value) ? { ...(value as Record<string, unknown>), maxBullets: (value as { targetBullets: unknown }).targetBullets } : value, z.object({
     employer: z.string().min(1),
