@@ -262,8 +262,25 @@ function spokenCompany(text: string): string | null {
   return best && best[1] >= 3 ? fullName(best[0], text) : null;
 }
 
+/**
+ * Who says they are hiring, in German, French or Spanish: "Das Klinikum Seeblick sucht", "La Maison Verte recrute",
+ * "deine Arbeit bei Seeblick" (#829). A name after "bei" or "chez" has to stand in the text a second time.
+ */
+function hiringCompany(text: string): string | null {
+  const NAME = "(\\p{Lu}[\\p{L}\\d&'’.-]*(?: (?:(?:de|du|des|la|del|der|und|et|y|&) )?\\p{Lu}[\\p{L}\\d&'’.-]*){0,4})";
+  const says = new RegExp(`(?:^|[.!?*]\\s*|\\b(?:[Dd]as|[Dd]ie|[Dd]er|[Ll]e|[Ll]a|[Ee]l) )${NAME} (?:sucht|recrute|recherche|busca|contrata|selecciona)\\b`, "mu").exec(text)?.[1];
+  const clean = (name: string) => name.replace(/^(?:Das|Die|Der|Le|La(?= \p{Lu}\p{L}+ (?:sucht|busca))|El) /u, "").replace(/[.'’-]+$/, "");
+  const usable = (name: string) => name.length >= 3 && !NOT_A_NAME.test(name) && !isRole(name) && !/^(?:Wir|Nous|On|Uns|Vous|Sie|Nuestr\w+|Notre|Unser\w*|Unternehmen|Société|Empresa|Entreprise)\b/.test(name);
+  if (says && usable(clean(says))) return clean(says);
+  for (const match of text.matchAll(new RegExp(`\\b(?:bei(?: der| dem)?|beim|chez) ${NAME}`, "gu"))) {
+    const name = clean(match[1]!);
+    if (usable(name) && text.split(name).length > 2) return name;
+  }
+  return null;
+}
+
 /** What a board adds to the employer's name: "Northwind External", "Northwind US". */
-const BOARD_ENDING = /\s+(?:[-–|]\s*)?(?:[Ee]xternal|EXTERNAL|[Ii]nternal|INTERNAL|US|USA|U\.S\.|UK|EMEA|APAC|LATAM|North America|Global)$/;
+const BOARD_ENDING = /\s+(?:[-–|]\s*)?(?:[Ee]xternal|EXTERNAL|[Ii]nternal|INTERNAL|\([A-Z][\w &-]+\)|US|USA|U\.S\.|UK|EMEA|APAC|LATAM|North America|Global)$/;
 const A_REGION = new RegExp(`^(?:${REGIONS}|EMEA|APAC|LATAM|Europe|Asia|North America|Global|Worldwide|Remote|External|Internal)$`, "i");
 
 /**
@@ -301,6 +318,7 @@ const WORK_WORD = /^(?:fully |100% )?(?:remote|hybrid|on[- ]?site|in[- ]office|i
 /** "San Francisco, CA" or "San Francisco, CA, USA": capitalized words, a comma, a region, maybe a country. */
 const CITY_REGION = /\b[A-Z][\w.'’-]*(?:\s+[A-Z][\w.'’-]*){0,3},\s*[A-Z][\w.]*(?:\s+[A-Z][\w.]*){0,2}(?:,\s*[A-Z][\w.]*(?:\s+[A-Z][\w.]*){0,2})?/;
 
+const UK_COUNTY = /(?:shire|sussex|kent|essex|surrey|norfolk|suffolk|devon|cornwall|dorset|somerset|cumbria|merseyside|greater \w+|west midlands)$/i;
 /** The first line under a location heading, as written (bullet and bold removed), or null (#528). */
 export function locationHeadingLine(markdown: string): string | null {
   const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
@@ -310,6 +328,10 @@ export function locationHeadingLine(markdown: string): string | null {
     let next = index + 1;
     while (next < lines.length && !lines[next]!.trim()) next += 1;
     const line = lines[next]?.replace(/\*\*/g, "").replace(/^\s*[-*•]\s*/, "").trim();
+    // An address written line by line ("Harbour Clinic" / "2 Quay Street" / "Hove" / "BN3 1AA"): the town stands before the postcode.
+    const address = lines.slice(next, next + 8).map((value) => value.trim()).filter(Boolean);
+    const postcode = address.findIndex((value) => /^[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2}$/.test(value));
+    if (postcode >= 2) return address.slice(1, postcode).findLast((value) => !UK_COUNTY.test(value)) ?? line ?? null;
     if (line && line.length <= 160) return line;
   }
   return null;
@@ -331,7 +353,7 @@ export function placeIn(line: string): string | null {
 
 /** The "Location:" value; one that states a setup first ("Hybrid: 3 days in the office in Austin, TX") gives its place. */
 function labeledLocation(markdown: string): string | null {
-  const value = labeledValue(markdown, ["Location"]);
+  const value = labeledValue(markdown, ["Location"]) ?? labeledValue(markdown, ["Standort", "Arbeitsort", "Einsatzort", "Lieu de travail", "Lieu", "Ubicación", "Lugar de trabajo"]);
   // "Job Location:" often holds a street address: only its town is the place.
   const address = value ? null : labeledValue(markdown, ["Job Location", "Work Location"]);
   if (address) return placeIn(address.replace(/\.$/, "").replace(/\s+\d{5}(?:-\d{4})?$/, ""));
@@ -346,7 +368,7 @@ export function parseJobDescriptionMetadata(markdown: string, options: { heading
   const pasted = options.headingFallback && !/^#\s/m.test(markdown) ? pastedIdentity(markdown) : null;
   const introduced = pasted && !pasted.company ? introducedEmployer(markdown) : null;
   const url = [labeledValue(markdown, ["Source URL", "Job URL", "URL"]), labeledValue(markdown, ["Source"])].find((value) => value && /^https?:\/\//i.test(value)) ?? null;
-  const company = labeledValue(markdown, ["Company", "Employer", "Company Name", "Employer Name"]) ?? pasted?.company ?? (options.headingFallback ? aboutHeadingCompany(markdown) : null) ?? introduced?.company ?? null;
+  const company = labeledValue(markdown, ["Company", "Employer", "Company Name", "Employer Name"]) ?? pasted?.company ?? (options.headingFallback ? aboutHeadingCompany(markdown) : null) ?? introduced?.company ?? (options.headingFallback ? hiringCompany(belowHeader(markdown)) : null);
   const title = labeledValue(markdown, ["Job Title", "Position Title", "Role Title", "Role", "Position"]) ?? (options.headingFallback ? headingTitle(markdown) ?? pasted?.title ?? openingTitleLabel(markdown) : null);
   const location = labeledLocation(markdown) ?? (options.headingFallback ? placeIn(locationHeadingLine(markdown) ?? "") : null)
     ?? (pasted ? openingBlock(openingLines(markdown)).location : null) ?? introduced?.location ?? null;

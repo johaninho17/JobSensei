@@ -588,13 +588,15 @@ const inLanguages = (english: RegExp, others: string): RegExp => new RegExp(`${e
 /** Headings are matched by meaning (`means`), not exact text, across ATS formats (Workday, Greenhouse, Lever, Ashby, bank postings). */
 export const REQUIRED_HEADING = inLanguages(/\b(?:required|requirements?|minimum|essential (?:skills|criteria|experience|knowledge)|person specification|to qualify|your profile|basic qualifications|qualifications|what you will need|what you need|what you will bring|what you bring|we are looking for(?! you to)|who we are looking for|what we look for|what we need(?: to see)?|what we require|what we are seeking|what excites us|excited by people who|must[- ]haves?|you have|you will have|you should have|who you are|about you|ideal candidates?|(?:great|good) fit|a fit if|skills and experience|looking for someone|someone who (?:has|is)|you are someone who|you should (?:apply|join) if|you might (?:excel|thrive|be a (?:great )?fit)|you will (?:love|thrive in|excel in) this (?:job|role) if|you will (?:do well|thrive|succeed|excel)(?: here)? if|perfect for this role if|could be great for|candidates? (?:will )?have|your (?:background|experience|skills)|experience (?:and|&) skills|skills you will need|(?:what )?skills (?:do )?(?:i|you) need|you (?:likely|probably|ideally|already) have|you (?:are|have)\/(?:are|have)|(?:skills|knowledge|expertise) (?:(?:and|&) )?(?:knowledge|expertise|abilities|competenc\w+)|our (?:kind of )?person if|\bif(?: you(?: are| have)?)?$|(?:your |key )?strengths|what makes you (?:a )?(?:great )?(?:fit|successful)|what will help you succeed|to be successful|if you have got it|it requires|you bring$|^licen[cs](?:es?|ure|ing)(?: (?:and|or|&) certifications?)?$|^certifications?(?: (?:and|or|&) licen[cs]\w+)?$|^education(?: ?(?:and\/or|and|&|\/) ?(?:work )?(?:experience|training))?$|^to be considered(?: you (?:will need|need|must have|should have))?$)\b/i,
   "(?:dein|ihr|das) (?:profil|anforderungsprofil)|^profil|(?:das )?(?:bringst du|bringen sie) mit|was (?:du mitbringst|sie mitbringen|dich auszeichnet|sie auszeichnet|wir (?:erwarten|suchen|uns wunschen))|wer du bist|wen wir suchen|anforderungen|qualifikation(?:en)?|voraussetzungen|(?:damit|womit|so) (?:begeisterst|uberzeugst|punktest) du|(?:damit|womit|so) (?:begeistern|uberzeugen|punkten) sie|zeichnet (?:dich|sie) aus|(?:votre|ton|le) profil|profil recherche|competences(?: requises)?|pre-?requis|ce que nous (?:recherchons|attendons)|qui etes-vous|exigences|requisitos|(?:tu |el )?perfil(?: buscado)?|(?:que|lo que) (?:buscamos|estamos buscando|necesitas|esperamos|pedimos)|formacion y experiencia");
-export const NOT_REQUIRED_HEADING = /\b(?:preferred|nice|bonus|(?:additional|added|extra|other) (?:strengths|assets)|von vorteil|wunschenswert|les plus|atouts?|valorables?|deseables?|wir bieten|bieten wir|nous (?:vous )?(?:offrons|proposons)|avantages|ofrecemos|beneficios|stand out|set you apart|plus(?:es)?|desired|desirable|optional|extra credit|not (?:strictly |necessarily )?required|(?:even better|great|nice|it helps) if|benefits|perks|compensation|salary|about us|about the company|required fields?|not (?:be )?(?:a |the )?(?:right )?(?:fit|role)|not for you|what this role is not)\b/i;
+export const NOT_REQUIRED_HEADING = /\b(?:preferred|nice|bonus|(?:additional|added|extra|other) (?:strengths|assets)|von vorteil|wunschenswert|idealerweise|idealement|idealmente|se valorara|les plus|atouts?|valorables?|deseables?|wir bieten|bieten wir|nous (?:vous )?(?:offrons|proposons)|avantages|ofrecemos|beneficios|stand out|set you apart|plus(?:es)?|desired|desirable|optional|extra credit|not (?:strictly |necessarily )?required|(?:even better|great|nice|it helps) if|benefits|perks|compensation|salary|about us|about the company|required fields?|not (?:be )?(?:a |the )?(?:right )?(?:fit|role)|not for you|what this role is not)\b/i;
 /**
  * The posting itself, without the application form a fetched page often ends with, and with headings that were
  * glued together on copy ("Who You AreQualifications") split back into words.
  */
 export function postingBody(jobDescription: string): string {
   const body = splitApplicationForm(stripInvisible(jobDescription.replaceAll("\r\n", "\n"))).posting
+    // "-Load and unload freight": a list whose marks have no space behind them.
+    .replace(/^([ \t]*[-•])(?=\p{Lu}[\p{Ll} ]|\d+\+)/gmu, "$1 ")
     // A bullet marker alone on its line, with the item on the next ("-" then the text): one bullet (#422).
     .replace(/^([ \t]*)([-*•▪◦–])[ \t]*\n(?:[ \t]*\n)*[ \t]*(?=\S)(?![-*•▪◦–#][ \t]*$)/gm, "$1$2 ");
   // A printed page's running header or number ("Northstar | Role Page 2") is not the posting's text (#527).
@@ -943,9 +945,9 @@ function skillSectionItems(lines: string[]): string[] {
 }
 
 /** The words that make a line or its tail a plus, in the languages the app reads. */
-const PLUS_WORDS = String.raw`(?:is|are|would be|will be|being)?\s*(?:(?:an?|considered an?|seen as an?)\s+)?(?:(?:strongly|highly|very|big|huge|definite|strong|real|added|distinct|major|great)\s+)*(?:preferred|plus|bonus|asset|advantage|desired|desirable|advantageous|beneficial|nice[- ]to[- ]have|von vorteil|wünschenswert|(?:serait |est )?(?:un )?(?:plus|atout)|appréciée?s?|valorable|deseable|se valorará)`;
+const PLUS_WORDS = String.raw`(?:is|are|would be|will be|being)?\s*(?:(?:an?|considered an?|seen as an?)\s+)?(?:(?:strongly|highly|very|big|huge|definite|strong|real|added|distinct|major|great|sind|ist|wären?)\s+)*(?:preferred|plus|bonus|asset|advantage|desired|desirable|advantageous|beneficial|nice[- ]to[- ]have|von vorteil|wünschenswert|(?:serai(?:t|ent) |est |sont |constituent? |sería |es )?(?:un )?(?:vrai |gros |r[ée]el )?(?:plus|atouts?)|(?:se )?(?:valora|valoran|valorarán)|appréciée?s?|valorable|deseable|se valorará)`;
 /** A clause that ends in those words: "Spanish preferred", "a design degree is a plus", "HR licence desirable". */
-const PLUS_CLAUSE = new RegExp(String.raw`(?:^|\s)${PLUS_WORDS}[.;!)]*$`, "i");
+const PLUS_CLAUSE = new RegExp(String.raw`(?:^|\s)${PLUS_WORDS}\s*[.;!)]*$`, "i");
 /** The words inside the clause, before what it goes on to say: "Retail experience preferred, including…". */
 const PLUS_INSIDE = /^[^,;.(]*\b(?:(?:is|are) (?:strongly |highly )?(?:preferred|desired|desirable|advantageous|beneficial)|preferred|an? (?:big |huge |added |definite )?(?:plus|bonus|advantage|asset))\b(?:\s*,|\s+(?:including|especially|but|besides|for|if|in|when|over|as)\b)/i;
 const PLUS_START = /^(?:bonus\b|nice[- ]to[- ]have|preferred\b|preferably|ideally|a plus\b|optional|idealerweise|wünschenswert|idéalement|un plus|idealmente|se valorará|(?:muy )?(?:deseable|valorable)\b|wünschenswert\b|souhaité|de préférence)/i;
@@ -959,6 +961,8 @@ const YEARS_HEAD = /^(?:at least |minimum (?:of )?)?(?:\d+\+?|one|two|three|four
  * the must "5+ years of X" and the plus "Y is a plus"; "Spanish preferred" is wholly a plus.
  */
 export function splitPreferred(item: string): { must: string | null; plus: string | null } {
+  // "Bonus: latte art; a barista course": the label covers the whole line.
+  if (/^\W*(?:bonus|nice[- ]to[- ]haves?|preferred|a plus|optional|von vorteil|idealerweise|un plus|se valorar[áa])\b[^:.;]{0,25}:/i.test(item)) return { must: null, plus: item.trim() };
   // "… is a plus, not required": the second half says nothing new.
   const text = item.trim().replace(/,?\s*(?:\(|\b(?:but|and)\s+)?not (?:strictly |necessarily )?(?:required|a must|mandatory)\)?\.?$/i, (tail, at: number) => isPlusClause(item.trim().slice(0, at)) ? "" : tail);
   // A bracket holding the plus: "a clean licence (HR preferred)", "motion tools (After Effects, Premiere is a plus)".
@@ -982,8 +986,11 @@ export function splitPreferred(item: string): { must: string | null; plus: strin
   // "…, with AP experience strongly preferred", "3 years in an office, dental preferred", "Diploma required, degree preferred".
   const tail = /^(.+),\s+((?!or\b|and\b)[^,]+)$/.exec(text);
   if (tail && isPlusClause(tail[2]!) && !isPlusClause(tail[1]!) && (YEARS_HEAD.test(tail[1]!) || /\b(?:required|must)\b/i.test(tail[1]!) || /^(?:with|but|ideally|preferably)\b/i.test(tail[2]!))) return { must: tail[1]!.trim(), plus: tail[2]!.replace(/^(?:with|but)\s+/i, "").trim() };
+  // "Deutsch auf Niveau B2, Englisch von Vorteil": the head names a level or a paper of its own.
+  if (tail && FOREIGN_PLUS.test(tail[2]!) && !FOREIGN_PLUS.test(tail[1]!) && /\b[ABC][12]\b|\d|\b(?:abgeschlossen\w*|ausbildung|abschluss|führerschein|titulaire|diplôme|permis|titulaci[óo]n|t[íi]tulo|carnet)\b/iu.test(tail[1]!)) return { must: tail[1]!.trim(), plus: tail[2]!.trim() };
   return { must: null, plus: text };
 }
+const FOREIGN_PLUS = /(?:von vorteil|wünschenswert|un (?:plus|atout)|appréciée?s?|valorará|valorable|deseable)\W*$/iu;
 /** "A diploma is not required": says what is no must, so it stays with the plus beside it. */
 const NOT_NEEDED = /\b(?:is|are) not (?:strictly |necessarily )?(?:required|necessary|needed|mandatory)\.?$/i;
 /** One nice-to-have inside a requirements list ("Spanish preferred"): wholly a plus, no must before it. */

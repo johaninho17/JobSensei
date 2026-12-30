@@ -70,6 +70,9 @@ describe("asks and work, whatever stands above them", () => {
     expect(record.requiredItems).toHaveLength(2);
     expect(record.requiredItems[1]).toBe("Education and/or Experience: A completed nursing assistant course from a recognised school OR Four years of paid home care under a registered nurse OR A first aid instructor certificate and two years on a ward");
   });
+  it("reads a list whose marks have no space behind them", () => {
+    expect(read("**You Have:**", "-Two years on a loading dock", "-1+ years of reach truck experience", "-A forklift card").requiredItems).toEqual(["Two years on a loading dock", "1+ years of reach truck experience", "A forklift card"]);
+  });
   it("reads third-person work as duties and a bullet that is a heading as one", () => {
     const record = read("## Skills for success", "- Contractor shall inspect each lift monthly", "- Contractor shall replace worn cables", "- Contractor will log every fault", "- Qualifications:", "- Requires a lift mechanic licence", "- Two years of maintenance experience is required", "- Work setup: On-site");
     expect(record.responsibilities).toHaveLength(3);
@@ -104,5 +107,44 @@ describe("papers and permits", () => {
     const finalize = (markdown: string) => nameUnrated(normalizeEvaluationScore(markdown, undefined, rows.filter((row) => row.kind === "required").map((row) => row.text), rows), unratedRequired(text));
     const once = finalize(`# Application Evaluation\n\n### Requirement Scoring\n${table}\n\n## Notes\n- **Top strength:** baking\n`);
     expect(finalize(once)).toBe(once);
+  });
+});
+
+describe("German, French and Spanish", () => {
+  it("reads the pluses", () => {
+    const german = read("## Ihre Aufgaben", "- Pflege der Außenanlagen", "- Wartung der Maschinen", "## Ihr Profil", "- Abgeschlossene Ausbildung als Gärtner", "- Deutschkenntnisse auf Niveau B2, Englisch von Vorteil", "- Erfahrung mit Baumpflege ist wünschenswert", "**Idealerweise zusätzlich:**", "- Motorsägenschein");
+    expect(german.requiredItems).toEqual(["Abgeschlossene Ausbildung als Gärtner", "Deutschkenntnisse auf Niveau B2"]);
+    expect(german.preferred).toHaveLength(3);
+    expect(german.tools).toEqual([]);
+    const french = read("## Vos missions", "- Accueillir les clients", "- Tenir la caisse", "## Votre profil", "- Vous avez 2 ans d'expérience en boulangerie", "- Un diplôme de pâtissier serait un atout", "- L'anglais est un plus");
+    expect(french.requiredItems).toHaveLength(1);
+    expect(french.preferred).toHaveLength(2);
+    const spanish = read("## Funciones", "- Atender a los clientes", "- Reponer los productos", "## Requisitos", "- Experiencia mínima de 1 año en tiendas", "- Se valorará experiencia con pescado");
+    expect(spanish.requiredItems).toHaveLength(1);
+    expect(spanish.preferred).toHaveLength(1);
+  });
+  it("reads the pay with its period", () => {
+    for (const [line, min, max, period] of [["Gehalt: 2.900 € bis 3.300 € brutto pro Monat", 2900, 3300, "month"], ["Salaire : de 28.000 € à 32.000 € brut par an", 28000, 32000, "year"], ["Salaire : 2000€ brut mensuel", 2000, 2000, "month"], ["Salario: 1.800 € - 2.100 € brutos al mes", 1800, 2100, "month"], ["Gehalt: 41.000 - 47.000 €", 41000, 47000, "year"], ["Stundenlohn: 14,50 € pro Stunde", 14.5, 14.5, "hour"]] as const) {
+      const pay = parsePay(line);
+      expect([pay?.min, pay?.max, pay?.period], line).toEqual([min, max, period]);
+    }
+  });
+  it("reads the place and the company", () => {
+    const record = plain("# Gärtner (m/w/d)", "", "Standort: Kassel", "Gehalt: 2.900 € bis 3.300 € brutto pro Monat", "", "Das Gartenwerk Sonnhalde sucht einen Gärtner für die Parks der Stadt.", "", "## Ihre Aufgaben", "- Pflege der Beete", "- Schnitt der Hecken");
+    expect([record.company, record.location]).toEqual(["Gartenwerk Sonnhalde", "Kassel"]);
+    expect(plain("# Boulanger (H/F)", "", "Lieu : Rennes", "", "Fournil des Halles recrute un boulanger pour son équipe du matin.").company).toBe("Fournil des Halles");
+  });
+});
+
+describe("where the work is done", () => {
+  it("reads the town of an address written line by line", () => {
+    expect(plain("# Job Advert", "", "## Dental Nurse", "", "## Job locations", "Harbour Dental Practice", "2 Quay Street", "Hove", "East Sussex", "BN3 1AA", "", "## Requirements", "- 1 year in a dental practice")).toMatchObject({ title: "Dental Nurse", location: "Hove" });
+  });
+  it("tells one site, a choice and a tool's name apart", () => {
+    expect(parseWorkSetup("- Remote Desktop\n- Printers\n\nWork Setting: in-person (onsite)")?.mode).toBe("onsite");
+    expect(parseWorkSetup("Lessons are in-person and onsite at our pool.")?.mode).toBe("onsite");
+    expect(parseWorkSetup("This is a full time role held from one of our US hubs or remotely in the United States.")?.mode).toBe("remote");
+    expect(parseWorkSetup("**Work setup:** On-site\n\nYou teach from one of our hubs or remotely in Canada.")?.mode).toBe("remote");
+    expect(parseWorkSetup("Work from one of our hubs (in office 2 days/week) or remotely in the US.")?.mode).toBe("hybrid");
   });
 });
